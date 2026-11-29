@@ -1,9 +1,0 @@
-frogbot.db
-frogbot.db-*
-.env
-.env.local
-node_modules
-dist
-.next
-next-env.d.ts
-*.tsbuildinfo
