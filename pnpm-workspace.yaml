@@ -11,7 +11,6 @@ packages:
   - 'test/e2e/fixtures/service-app'
   - 'test/browser/fixtures/live-preview'
   - 'test/browser/fixtures/custom-field'
-  - 'examples/business-qa'
   - 'examples/tailwind'
 
 catalog:

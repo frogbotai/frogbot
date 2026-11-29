@@ -408,7 +408,7 @@ export default defineConfig({ build: { lib: { entry: 'src/icon.ts', formats: ['e
           '@frogbotai/next': files['@frogbotai/next'],
           '@frogbotai/ui': files['@frogbotai/ui'],
           frogbot: files.frogbot,
-          next: '16.4.2',
+          next: '16.4.6',
           react: '19.3.1',
           'react-dom': '19.3.1',
         },

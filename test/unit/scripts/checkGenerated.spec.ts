@@ -75,8 +75,8 @@ describe('check generated', () => {
 
   it('skips files outside the workspace projects', () => {
     const found = targets(
-      ['examples/simple/src/app/(frogbot)/importMap.js', 'examples/simple/src/frogbot-types.ts'],
-      { 'examples/simple/src/frogbot-types.ts': BANNER },
+      ['examples/gateway/src/app/(frogbot)/importMap.js', 'examples/gateway/src/frogbot-types.ts'],
+      { 'examples/gateway/src/frogbot-types.ts': BANNER },
       ['templates/blank'],
     );
 

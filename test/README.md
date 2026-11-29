@@ -378,7 +378,7 @@ FrogBot-branded file with `declare module 'frogbot' { export interface Generated
 ### Generating types
 
 ```sh
-# All suites, plus examples/business-qa and templates/blank (from repo root):
+# All suites, plus every template (from repo root):
 pnpm generate:types
 
 # Single suite:
