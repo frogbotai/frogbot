@@ -2,15 +2,31 @@
 
 A basic CRM for a small sales team: companies with logos, contacts, a deals pipeline from lead to
 won or lost, a calendar of calls, meetings and demos, and tasks. Every collection opens in the views
-that suit it, such as a board, a list or a calendar. An `assistant` agent knows the layout, and a
-**Load sample data** panel fills an empty CRM so you can see each view. It runs on SQLite,
+that suit it, such as a board, a list or a calendar.
+
+<!-- ai -->
+
+An `assistant` agent knows the layout, and a **Load sample data** panel fills an empty CRM so you
+can see each view. It runs on SQLite, PostgreSQL or MongoDB. No Docker is required.
+
+<!-- /ai -->
+<!-- no-ai -->
+
+A **Load sample data** panel fills an empty CRM so you can see each view. It runs on SQLite,
 PostgreSQL or MongoDB. No Docker is required.
+
+<!-- /no-ai -->
 
 ## Quick Start
 
-`create-frogbot-app` already wrote a `.env` with a generated `FROGBOT_SECRET`. If you picked an AI
-provider and entered an API key, it is in `.env` too; otherwise set it there (for example
-`OPENAI_API_KEY=...`) before you start the app.
+`create-frogbot-app` already wrote a `.env` with a generated `FROGBOT_SECRET`.
+
+<!-- ai -->
+
+If you picked an AI provider and entered an API key, it is in `.env` too; otherwise set it there
+(for example `OPENAI_API_KEY=...`) before you start the app.
+
+<!-- /ai -->
 
 FrogBot commands load `.env`, `.env.local`, and mode-specific `.env*` files with Next.js
 precedence. Existing shell variables take priority.
@@ -66,7 +82,14 @@ another role.
 | Manager | Create, edit and delete any company, contact, deal, activity, task or media, and read the audit log                                                                                                                       |
 | Member  | Read everything and create records. A member's new record is theirs (its owner, or a task's assignee), and they edit only their own. Only admins and managers change a record's owner or assignee. Members delete nothing |
 
-Everyone can edit their own name, email and password. Only admins set a user's AI budget and models.
+Everyone can edit their own name, email and password.
+
+<!-- ai -->
+
+Only admins set a user's AI budget and models.
+
+<!-- /ai -->
+
 The rules are in `src/roles.ts`; change them there.
 
 ## Import a CSV
@@ -90,16 +113,21 @@ which fields changed. Admins and managers can read it; nobody can edit it.
 
 | Path                            | Description                                                      |
 | ------------------------------- | ---------------------------------------------------------------- |
-| `src/frogbot.config.ts`         | Your FrogBot config — agents, collections, providers             |
+| `src/frogbot.config.ts`         | Your FrogBot config — collections, plugins and settings          |
 | `src/collections/`              | Companies, contacts, deals, activities, tasks, users and media   |
 | `src/roles.ts`                  | The roles and who can do what                                    |
 | `src/importExport.ts`           | Which collections import and export, and who deletes a run       |
 | `src/seed/`                     | The sample data, its logos and the `POST /api/seed` endpoint     |
 | `src/components/SeedPanel.tsx`  | The dashboard panel with the sample data button                  |
-| `src/agents/`                   | The `assistant` agent (removed with `--ai none`)                 |
 | `src/app/(frogbot)/`            | Admin panel + API routes (owned by FrogBot, safe to leave alone) |
 | `src/app/(frogbot)/api/health/` | Health check, `GET /api/health`, for hosting                     |
 | `src/frogbot-types.ts`          | Generated types (the `generate:types` script)                    |
+
+<!-- ai -->
+
+`src/agents/` holds the `assistant` agent.
+
+<!-- /ai -->
 
 ## Next steps
 
@@ -107,10 +135,14 @@ which fields changed. Admins and managers can read it; nobody can edit it.
 - Add a role, such as a read-only `viewer`, in `src/roles.ts`.
 - Put it online with `npx frogbot deploy`; see [Deploy to Dojo](https://docs.frogbot.ai/getting-started/cli#deploy-to-dojo).
 
+<!-- no-ai -->
+
 ## Add an AI provider
 
-Projects created with `--ai none` omit the agents and AI configuration. Follow the
+This app was created with `--ai none`, so it has no agents or AI configuration. Follow the
 [AI overview](https://docs.frogbot.ai/ai/overview) when you are ready to add one.
+
+<!-- /no-ai -->
 
 ## Scripts
 
