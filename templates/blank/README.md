@@ -73,7 +73,7 @@ To keep the app running in the background while you or a coding agent edit it, r
 
 | Path                            | Description                                                      |
 | ------------------------------- | ---------------------------------------------------------------- |
-| `src/frogbot.config.ts`         | Your FrogBot config — collections, plugins, AI                   |
+| `src/frogbot.config.ts`         | Your FrogBot config — collections, plugins and settings          |
 | `src/collections/`              | The `users` and `files` collections                              |
 | `src/app/(frogbot)/`            | Admin panel + API routes (owned by FrogBot, safe to leave alone) |
 | `src/app/(frogbot)/api/health/` | Health check, `GET /api/health`, for hosting                     |

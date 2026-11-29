@@ -109,7 +109,7 @@ which fields changed. Admins and managers can read it; nobody can edit it.
 
 | Path                            | Description                                                      |
 | ------------------------------- | ---------------------------------------------------------------- |
-| `src/frogbot.config.ts`         | Your FrogBot config — collections, plugins, AI                   |
+| `src/frogbot.config.ts`         | Your FrogBot config — collections, plugins and settings          |
 | `src/collections/Projects.ts`   | Projects, each with a key such as `WEB`                          |
 | `src/collections/Tasks.ts`      | Tasks with numbered keys, a list, a board and a timeline         |
 | `src/hooks/tasks.ts`            | Gives subtasks their parent's project; moves subtasks with it    |

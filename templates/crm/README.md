@@ -113,7 +113,7 @@ which fields changed. Admins and managers can read it; nobody can edit it.
 
 | Path                            | Description                                                      |
 | ------------------------------- | ---------------------------------------------------------------- |
-| `src/frogbot.config.ts`         | Your FrogBot config — collections, plugins, AI                   |
+| `src/frogbot.config.ts`         | Your FrogBot config — collections, plugins and settings          |
 | `src/collections/`              | Companies, contacts, deals, activities, tasks, users and media   |
 | `src/roles.ts`                  | The roles and who can do what                                    |
 | `src/importExport.ts`           | Which collections import and export, and who deletes a run       |

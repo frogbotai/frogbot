@@ -52,11 +52,35 @@ Your agent asks what the app is for, creates it, adds sample records and a login
 
 Start from the app closest to yours. Every template runs on SQLite, Postgres or MongoDB, and `asana` and `crm` come with sample data you load from the dashboard.
 
-| Preview                                                                                                                  | Template                                                                                                                                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| <img src="./docs/images/templates/asana.png" width="400" alt="The asana template's task board, grouped by status" />     | **`asana`**: a task tracker like Asana. Projects, tasks with keys such as `WEB-12` on a list, a board by status and a timeline, and a task panel with subtasks, attachments and comments.<br /><br />`npx create-frogbot-app@latest my-app --template asana` |
-| <img src="./docs/images/templates/crm.png" width="400" alt="The crm template's deals board, from lead to won or lost" /> | **`crm`**: a CRM for a small sales team. Companies with logos, contacts, a deals board from lead to won or lost, a calendar of calls and meetings, and tasks.<br /><br />`npx create-frogbot-app@latest my-app --template crm`                               |
-| <img src="./docs/images/templates/blank.png" width="400" alt="The blank template's dashboard" />                         | **`blank`**: users, file uploads and the admin panel, ready for your own collections.<br /><br />`npx create-frogbot-app@latest my-app --template blank`                                                                                                     |
+### `asana`
+
+A task tracker like Asana: projects, tasks with keys such as `WEB-12` on a list, a board by status and a timeline, and a task panel with subtasks, attachments and comments.
+
+<img src="./docs/images/templates/asana.png" width="640" alt="The asana template's task board, grouped by status" />
+
+```bash
+npx create-frogbot-app@latest my-app --template asana
+```
+
+### `crm`
+
+A CRM for a small sales team: companies with logos, contacts, a deals board from lead to won or lost, a calendar of calls and meetings, and tasks.
+
+<img src="./docs/images/templates/crm.png" width="640" alt="The crm template's deals board, from lead to won or lost" />
+
+```bash
+npx create-frogbot-app@latest my-app --template crm
+```
+
+### `blank`
+
+Users, file uploads and the admin panel, ready for your own collections.
+
+<img src="./docs/images/templates/blank.png" width="640" alt="The blank template's dashboard" />
+
+```bash
+npx create-frogbot-app@latest my-app --template blank
+```
 
 See [Templates](https://docs.frogbot.ai/getting-started/templates) for what each one includes and how its sample data loads.
 

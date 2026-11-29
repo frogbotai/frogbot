@@ -35,7 +35,13 @@ function skillFiles(dir = 'skills/frogbot'): string[] {
 }
 
 function templateFlags(text: string): string[] {
-  return [...text.matchAll(/--template[ =]([a-z][\w-]*)/g)].map((match) => match[1]);
+  return [...text.matchAll(/(?:--template|-t)[ =]["']?([a-z][\w-]*)/g)].map((match) => match[1]);
+}
+
+function templateMentions(text: string): string[] {
+  return [...text.matchAll(/`([a-z][\w-]*)`(?:,? and `([a-z][\w-]*)`)? templates?\b/g)].flatMap(
+    (match) => match.slice(1).filter(Boolean),
+  );
 }
 
 function templateRowNames(text: string): string[] {
@@ -56,7 +62,11 @@ describe('docs name only real templates', () => {
   it.each([...DOCS, ...skillFiles()])('%s', (file) => {
     const text = read(file);
 
-    for (const name of [...templateFlags(text), ...templateRowNames(text)]) {
+    for (const name of [
+      ...templateFlags(text),
+      ...templateRowNames(text),
+      ...templateMentions(text),
+    ]) {
       expect(names, `${file} names template "${name}"`).toContain(name);
     }
   });
@@ -78,6 +88,7 @@ describe('template READMEs with --ai none', () => {
   it.each(names)('%s describes no agent', (name) => {
     const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'frogbot-readme-'));
     roots.push(dest);
+
     fs.copyFileSync(
       path.join(repoRoot, 'templates', name, 'README.md'),
       path.join(dest, 'README.md'),
