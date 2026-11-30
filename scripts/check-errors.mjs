@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
+import { headingAnchors, headingSlug } from './lib/markdown.mjs';
 import { readJSON, ROOT } from './lib/workspace.mjs';
 
 const DOCS = path.join(ROOT, 'docs');
@@ -84,7 +85,7 @@ function definitionOf(node, strings) {
     if (key) values[key] = literal(property.initializer, strings);
   }
 
-  return typeof values.status === 'number' && 'title' in values ? values : undefined;
+  return 'status' in values && 'title' in values ? values : undefined;
 }
 
 /** The error definitions a catalog source declares: every `'code': { status, title, … }` entry. */
@@ -157,16 +158,7 @@ function raised(sources, code) {
   );
 }
 
-/** A heading's anchor, as the docs site and `check-docs-links` build it. */
-export function headingSlug(heading) {
-  return heading
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N} _-]/gu, '')
-    .replace(/ /g, '-');
-}
+export { headingSlug };
 
 /** A docs page's title and its headings by anchor, or `undefined` when no page has the path. */
 export function docsPage(page, read = (file) => readFileSync(file, 'utf8')) {
@@ -176,11 +168,9 @@ export function docsPage(page, read = (file) => readFileSync(file, 'utf8')) {
 
   const content = read(file);
   const title = /^title:\s*(.+?)\s*$/m.exec(content)?.[1].replace(/^(['"])(.*)\1$/, '$2') ?? page;
-  const headings = new Map();
-
-  for (const [, heading] of content.matchAll(/^#{2,4}[ \t]+(.+?)[ \t]*$/gm)) {
-    headings.set(headingSlug(heading), heading.replace(/`/g, ''));
-  }
+  const headings = new Map(
+    [...headingAnchors(content)].map(([anchor, heading]) => [anchor, heading.replace(/`/g, '')]),
+  );
 
   return { title, headings };
 }
@@ -209,6 +199,13 @@ export function catalogProblems({ definitions, sources, lookup = docsPage }) {
     const { code, file, line } = definition;
     const at = { file, line };
     const prefix = codePrefix(definition.package);
+
+    if (typeof definition.status !== 'number') {
+      problems.push({
+        ...at,
+        message: `${code} has a status the check cannot read; write it as a number.`,
+      });
+    }
 
     if (!definition.title) problems.push({ ...at, message: `${code} has no title.` });
     if (!definition.hint) problems.push({ ...at, message: `${code} has no hint.` });
@@ -268,7 +265,7 @@ function entry({ code, status, title, hint, retryable, docs, causes, fix }, look
 export function errorsPage(definitions, lookup = docsPage) {
   const byPackage = new Map();
 
-  for (const definition of definitions) {
+  for (const definition of definitions.filter(({ status }) => typeof status === 'number')) {
     byPackage.set(definition.package, [...(byPackage.get(definition.package) ?? []), definition]);
   }
 

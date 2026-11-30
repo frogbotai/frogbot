@@ -149,9 +149,7 @@ describe('catalogProblems', () => {
       catalogProblems({ definitions, sources: ["'doc.gone'"], lookup }).map(
         ({ message }) => message,
       ),
-    ).toEqual([
-      'doc.gone has a status the check cannot read; use a number or a constant in this file.',
-    ]);
+    ).toEqual(['doc.gone has a status the check cannot read; write it as a number.']);
   });
 
   it('names a code two catalogs define', () => {
