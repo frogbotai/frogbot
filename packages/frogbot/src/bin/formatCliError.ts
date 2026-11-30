@@ -62,7 +62,8 @@ function formatCause(cause: unknown): string {
 
 /**
  * The text `frogbot` prints for a failure: `[frogbot] <message>` and its causes. A `FrogBotError`
- * prints as `[frogbot] <code>: <detail>`, then `  Fix: <hint>` and `  Docs: <link>`.
+ * prints as `[frogbot] <code>: <detail>`, then `  Fix: <hint>`, `  Docs: <code's entry>` and
+ * `  See: <feature page>`.
  */
 export function formatCliError(error: unknown, context?: string): string {
   const message = error instanceof Error ? error.message : String(error);
@@ -75,11 +76,13 @@ export function formatCliError(error: unknown, context?: string): string {
 
   if (problem?.hint) blocks.push(`  Fix: ${problem.hint}`);
   if (problem) blocks.push(`  Docs: ${problem.type}`);
+  if (problem?.docs) blocks.push(`  See: ${problem.docs}`);
+
   const seen = new Set<unknown>([error]);
   let cause = nextCause(error);
 
   while (cause !== undefined) {
-    if (blocks.length > maxCauses || seen.has(cause)) {
+    if (seen.size > maxCauses || seen.has(cause)) {
       blocks.push('  … more causes not shown');
       break;
     }

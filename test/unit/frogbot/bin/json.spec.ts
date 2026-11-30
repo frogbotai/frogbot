@@ -5,7 +5,7 @@ import { CliError, exitCodeOf, failureJson } from '../../../../packages/frogbot/
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 
 describe('CLI output for a FrogBotError', () => {
-  it('prints the code, detail, Fix and Docs lines', () => {
+  it('prints the code, detail, Fix, Docs and See lines', () => {
     const error = frogbotError('request.invalid', '`port` must be a number.');
 
     expect(formatCliError(error)).toBe(
@@ -13,6 +13,7 @@ describe('CLI output for a FrogBotError', () => {
         '[frogbot] request.invalid: `port` must be a number.',
         '  Fix: Fix the fields named in `errors`, then send the request again.',
         '  Docs: https://docs.frogbot.ai/errors#request.invalid',
+        '  See: https://docs.frogbot.ai/rest-api/overview#errors',
       ].join('\n'),
     );
   });
@@ -40,6 +41,7 @@ describe('CLI output for a FrogBotError', () => {
         status: 400,
         retryable: false,
         type: 'https://docs.frogbot.ai/errors#request.invalid',
+        docs: 'https://docs.frogbot.ai/rest-api/overview#errors',
       },
     });
   });

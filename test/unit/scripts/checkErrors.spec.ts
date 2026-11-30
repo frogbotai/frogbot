@@ -5,15 +5,36 @@ import {
   catalogProblems,
   checkErrors,
   codePrefix,
+  docsPage,
   errorsPage,
+  headingSlug,
 } from '../../../scripts/check-errors.mjs';
+
+const PAGES: Record<string, { title: string; headings: Map<string, string> }> = {
+  'authentication/overview': {
+    title: 'Authentication',
+    headings: new Map([['sign-in', 'Sign in']]),
+  },
+  'plugins/forms': { title: 'Forms', headings: new Map() },
+};
+
+const lookup = (page: string) => PAGES[page];
 
 const CORE_CATALOG = `
 const SIGN_IN = 'Sign in, then retry.';
+const AUTH = '/authentication/overview';
 
 const authErrors = {
-  'auth.unauthenticated': { status: 401, title: 'Sign-in required.', hint: SIGN_IN, exit: 3 },
-  internal: { status: 500, title: 'Something went wrong.', hint: 'Retry once.' },
+  'auth.unauthenticated': {
+    status: 401,
+    title: 'Sign-in required.',
+    hint: SIGN_IN,
+    exit: 3,
+    docs: '/authentication/overview#sign-in',
+    causes: ['No session was sent.'],
+    fix: ['Sign in.', 'Retry.'],
+  },
+  internal: { status: 500, title: 'Something went wrong.', hint: 'Retry once.', docs: AUTH },
 } satisfies Record<string, ErrorDefinition>;
 
 export const frogbotError = defineErrors({ ...authErrors });
@@ -21,9 +42,9 @@ export const frogbotError = defineErrors({ ...authErrors });
 
 const FORMS_CATALOG = `
 export const formError = defineErrors({
-  'forms.busy': { status: 503, title: 'This form is busy.', hint: 'Try again.', retryable: true },
-  'busy': { status: 503, title: 'Busy.', hint: 'Try again.' },
-  'forms.closed': { status: 410, title: 'This form is closed.' },
+  'forms.busy': { status: 503, title: 'This form is busy.', hint: 'Try again.', retryable: true, docs: '/plugins/forms' },
+  'busy': { status: 503, title: 'Busy.', hint: 'Try again.', docs: '/plugins/forms' },
+  'forms.closed': { status: 410, title: 'This form is closed.', docs: '/plugins/forms' },
 });
 `;
 
@@ -45,7 +66,7 @@ const raisesAll = [
 ];
 
 describe('catalogDefinitions', () => {
-  it('reads each code with its status, title, hint and retryable, resolving local constants', () => {
+  it('reads each code with its status, title, hint, retryable, docs, causes and fix, resolving local constants', () => {
     expect(core).toEqual([
       expect.objectContaining({
         code: 'auth.unauthenticated',
@@ -53,10 +74,19 @@ describe('catalogDefinitions', () => {
         title: 'Sign-in required.',
         hint: 'Sign in, then retry.',
         retryable: false,
+        docs: '/authentication/overview#sign-in',
+        causes: ['No session was sent.'],
+        fix: ['Sign in.', 'Retry.'],
         package: 'frogbot',
-        line: 5,
+        line: 6,
       }),
-      expect.objectContaining({ code: 'internal', status: 500, hint: 'Retry once.' }),
+      expect.objectContaining({
+        code: 'internal',
+        status: 500,
+        hint: 'Retry once.',
+        docs: '/authentication/overview',
+        causes: [],
+      }),
     ]);
     expect(forms[0]).toMatchObject({ code: 'forms.busy', retryable: true });
   });
@@ -72,9 +102,11 @@ describe('codePrefix', () => {
 
 describe('catalogProblems', () => {
   it('names a definition without a hint and a plugin code without its prefix', () => {
-    const messages = catalogProblems({ definitions: [...core, ...forms], sources: raisesAll }).map(
-      ({ message }) => message,
-    );
+    const messages = catalogProblems({
+      definitions: [...core, ...forms],
+      sources: raisesAll,
+      lookup,
+    }).map(({ message }) => message);
 
     expect(messages).toEqual(['busy must start with forms.', 'forms.closed has no hint.']);
   });
@@ -83,6 +115,7 @@ describe('catalogProblems', () => {
     const messages = catalogProblems({
       definitions: core,
       sources: ["throw frogbotError('auth.unauthenticated');"],
+      lookup,
     }).map(({ message }) => message);
 
     expect(messages).toEqual(['internal is never raised; remove it or throw it.']);
@@ -92,40 +125,118 @@ describe('catalogProblems', () => {
     const [notReady] = catalogDefinitions({
       file: 'packages/frogbot/src/errors/catalog.ts',
       source:
-        "const e = { 'search.not-ready': { status: 503, title: 'Building.', hint: 'Wait.' } };",
+        "const e = { 'search.not-ready': { status: 503, title: 'Building.', hint: 'Wait.', docs: '/plugins/forms' } };",
       packageName: 'frogbot',
     });
 
     const sources = ['frogbotError(`search.${reason}`);', "return 'not-ready';"];
 
-    expect(catalogProblems({ definitions: [notReady], sources })).toEqual([]);
-    expect(catalogProblems({ definitions: [notReady], sources: sources.slice(0, 1) })).toHaveLength(
-      1,
-    );
+    expect(catalogProblems({ definitions: [notReady], sources, lookup })).toEqual([]);
+    expect(
+      catalogProblems({ definitions: [notReady], sources: sources.slice(0, 1), lookup }),
+    ).toHaveLength(1);
   });
 
   it('names a code two catalogs define', () => {
     const messages = catalogProblems({
       definitions: [...core, ...core.slice(0, 1)],
       sources: raisesAll,
+      lookup,
     }).map(({ message }) => message);
 
     expect(messages).toEqual([
-      'auth.unauthenticated is also defined at packages/frogbot/src/errors/catalog.ts:5.',
+      'auth.unauthenticated is also defined at packages/frogbot/src/errors/catalog.ts:6.',
     ]);
+  });
+
+  it.each([
+    [undefined, 'internal has no docs page; add `docs` with the page that explains it.'],
+    [
+      'authentication/overview',
+      'internal docs authentication/overview must be a site path such as /memory/overview.',
+    ],
+    ['/memory/overview', 'internal docs /memory/overview names no page in docs/.'],
+    [
+      '/authentication/overview#nope',
+      'internal docs /authentication/overview#nope names no heading on that page.',
+    ],
+  ])('names a docs link of %s that leads nowhere', (docs, message) => {
+    const definition = { ...core[1], docs };
+
+    expect(
+      catalogProblems({ definitions: [definition], sources: raisesAll, lookup }).map(
+        (problem) => problem.message,
+      ),
+    ).toEqual([message]);
+  });
+});
+
+describe('docsPage', () => {
+  it("reads a page's title and its headings by anchor", () => {
+    const page = docsPage('rest-api/overview', () =>
+      ['---', "title: 'REST API'", '---', '', '## Errors', '', '### Throw `frogbotError`'].join(
+        '\n',
+      ),
+    );
+
+    expect(page?.title).toBe('REST API');
+    expect([...(page?.headings ?? [])]).toEqual([
+      ['errors', 'Errors'],
+      ['throw-frogboterror', 'Throw frogbotError'],
+    ]);
+  });
+
+  it('is undefined for a page that does not exist', () => {
+    expect(docsPage('no/such-page')).toBeUndefined();
+  });
+
+  it('slugs a heading the way the docs site anchors it', () => {
+    expect(headingSlug('Run AI on users’ keys')).toBe('run-ai-on-users-keys');
   });
 });
 
 describe('errorsPage', () => {
-  it('lists core first, then each plugin, with one anchored row per code', () => {
-    const page = errorsPage([...forms.slice(0, 1), ...core]);
+  it('lists core first, then each plugin, with one anchored entry per code', () => {
+    const page = errorsPage([...forms.slice(0, 1), ...core], lookup);
 
     expect(page.indexOf('## `frogbot`')).toBeLessThan(page.indexOf('## `@frogbotai/plugin-forms`'));
     expect(page).toContain(
-      '| <code id="auth.unauthenticated">auth.unauthenticated</code> | 401 | Sign-in required. | Sign in, then retry. | No |',
+      [
+        '### <code id="forms.busy">forms.busy</code>',
+        '',
+        '`503` · Retryable',
+        '',
+        'This form is busy.',
+        '',
+        '**What to do:** Try again.',
+        '',
+        '**Read more:** [Forms](/plugins/forms)',
+      ].join('\n'),
     );
+  });
+
+  it("adds a code's causes, numbered fix steps and the heading it links to", () => {
+    const page = errorsPage(core, lookup);
+
     expect(page).toContain(
-      '| <code id="forms.busy">forms.busy</code> | 503 | This form is busy. | Try again. | Yes |',
+      [
+        '`401` · Not retryable',
+        '',
+        'Sign-in required.',
+        '',
+        '**What to do:** Sign in, then retry.',
+        '',
+        '**Common causes**',
+        '',
+        '- No session was sent.',
+        '',
+        '**To fix**',
+        '',
+        '1. Sign in.',
+        '2. Retry.',
+        '',
+        '**Read more:** [Authentication › Sign in](/authentication/overview#sign-in)',
+      ].join('\n'),
     );
   });
 });
@@ -135,15 +246,15 @@ describe('checkErrors', () => {
   const sources = raisesAll;
 
   it('passes when the page matches the catalogs', () => {
-    const current = errorsPage(definitions);
+    const current = errorsPage(definitions, lookup);
 
-    expect(checkErrors({ definitions, sources, current }).problems).toEqual([]);
+    expect(checkErrors({ definitions, sources, current, lookup }).problems).toEqual([]);
   });
 
   it('fails on a stale page', () => {
-    const current = errorsPage(definitions.slice(0, 1));
+    const current = errorsPage(definitions.slice(0, 1), lookup);
 
-    expect(checkErrors({ definitions, sources, current }).problems).toEqual([
+    expect(checkErrors({ definitions, sources, current, lookup }).problems).toEqual([
       expect.objectContaining({
         file: 'docs/errors.mdx',
         message: 'is stale; run `pnpm check errors --write`.',

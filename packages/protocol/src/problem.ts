@@ -30,6 +30,8 @@ export type Problem<TCode extends string = string> = {
   detail: string;
   /** The next step: a field to change, a command to run, a tool to call. */
   hint?: string;
+  /** The docs page that explains the feature behind this code, such as `https://docs.frogbot.ai/memory/overview#errors`. */
+  docs?: string;
   /** The same request can succeed later without changes. */
   retryable: boolean;
   /** Seconds to wait before retrying; also sent as `Retry-After`. */

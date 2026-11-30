@@ -209,6 +209,16 @@ describe('toProblem codes', () => {
       requestId: 'req_1',
     });
   });
+
+  it("links a code's docs page on the site, and leaves it out when the code names none", () => {
+    const acme = defineErrors({
+      'acme.quota': { status: 429, title: 'Quota.', hint: 'Wait.', docs: '/plugins/acme#quotas' },
+      'acme.down': { status: 503, title: 'Down.', hint: 'Wait.' },
+    });
+
+    expect(toProblem(acme('acme.quota')).docs).toBe('https://docs.frogbot.ai/plugins/acme#quotas');
+    expect(toProblem(acme('acme.down'))).not.toHaveProperty('docs');
+  });
 });
 
 describe('review fix list for PR #704', () => {
