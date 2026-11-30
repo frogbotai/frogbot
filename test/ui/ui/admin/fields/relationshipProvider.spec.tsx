@@ -61,6 +61,8 @@ afterEach(() => {
 
 describe('relationshipReducer', () => {
   it('matches numeric doc IDs against the requested string IDs', () => {
+    const kitchens = { id: 1, name: 'Kitchens' };
+    const gardens = { id: 3, name: 'Gardens' };
     const state = relationshipReducer(
       {},
       {
@@ -71,15 +73,12 @@ describe('relationshipReducer', () => {
 
     expect(
       relationshipReducer(state, {
-        docs: [
-          { id: 1, name: 'Kitchens' },
-          { id: 3, name: 'Gardens' },
-        ],
+        docs: [kitchens, gardens],
         idsToLoad: ['1', '2', '3'],
         relationTo: 'boards',
         type: 'ADD_LOADED',
       }).boards,
-    ).toEqual({ 1: { id: 1, name: 'Kitchens' }, 2: false, 3: { id: 3, name: 'Gardens' } });
+    ).toEqual({ 1: kitchens, 2: false, 3: gardens });
   });
 });
 
