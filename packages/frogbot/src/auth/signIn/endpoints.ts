@@ -151,6 +151,7 @@ export function buildSignInEndpoints({
           const account = await lookupOAuthAccount({
             piece: method,
             tokens,
+            nonce: intent.nonce,
             req,
             signal: req.signal,
           });

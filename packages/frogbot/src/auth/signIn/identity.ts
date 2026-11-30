@@ -24,7 +24,13 @@ export async function resolveSignInIdentity({
   collectionSlug: string;
   email: unknown;
 }): Promise<string | number> {
-  const parsed = z.string().trim().toLowerCase().pipe(z.email()).safeParse(accountEmail);
+  const parsed = z
+    .string()
+    .trim()
+    .pipe(z.email())
+    .transform((value) => value.toLowerCase())
+    .safeParse(accountEmail);
+
   if (!parsed.success) throw frogbotError('oauth.account');
   const email = parsed.data;
   const config = await req.frogbot.config._internal.payloadConfig;

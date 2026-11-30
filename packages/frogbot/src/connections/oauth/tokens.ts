@@ -5,6 +5,7 @@ import { pieceInstanceRuntime } from '../../pieces/definePiece.js';
 import { urlRecipe } from '../../pieces/oauth.js';
 import type { OAuthTokens, PieceInstance, PieceOAuthAccount } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { oauthEndpoints } from './discovery.js';
 
 const tokenSchema = z
   .object({
@@ -152,7 +153,7 @@ async function requestTokens({
 
   try {
     return await timed(async (signal) => {
-      const response = await fetch(recipe.tokenUrl, {
+      const response = await fetch((await oauthEndpoints(recipe)).tokenUrl, {
         method: 'POST',
         headers,
         body,
@@ -231,7 +232,12 @@ export function oauthAuth({
 const accountSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
-  email: z.string().trim().toLowerCase().pipe(z.email()).optional(),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.email())
+    .transform((value) => value.toLowerCase())
+    .optional(),
 });
 
 /** Checks an account a recipe returned: a non-empty `id` and `label`, and a valid `email`. */
@@ -242,11 +248,14 @@ export function parseOAuthAccount(account: unknown): PieceOAuthAccount {
 export async function lookupOAuthAccount({
   piece,
   tokens,
+  nonce,
   req,
   signal,
 }: {
   piece: PieceInstance;
   tokens: OAuthTokens;
+  /** The `nonce` an OpenID Connect sign-in sent, for the recipe to match in the ID token. */
+  nonce?: string;
   req: FrogBotRequest;
   signal?: AbortSignal;
 }): Promise<PieceOAuthAccount | undefined> {
@@ -264,7 +273,12 @@ export async function lookupOAuthAccount({
         signal.throwIfAborted();
 
         return parseOAuthAccount(
-          await account({ tokens: validatedTokens, client, req: callbackRequest({ req, signal }) }),
+          await account({
+            tokens: validatedTokens,
+            client,
+            nonce,
+            req: callbackRequest({ req, signal }),
+          }),
         );
       },
       signal,
