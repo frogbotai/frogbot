@@ -59,7 +59,6 @@ async function run() {
 
   const suites = [
     ...testSuites,
-    path.resolve(repoRoot, 'examples/business-qa'),
     ...fs
       .readdirSync(templatesDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())

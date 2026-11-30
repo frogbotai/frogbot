@@ -169,7 +169,7 @@ fly auth login
 pnpm frogbot deploy fly --region sjc
 ```
 
-- **What it creates:** without a `fly.toml`, it writes one in the shape of the [`fly-sqlite` example](https://github.com/frogbotai/frogbot/tree/main/examples/fly-sqlite) (one machine, stopped when idle, a health check on `/api/health`) and runs `fly apps create`. With a SQLite file database it adds the `frogbot_data` volume at `/data` and sets `DATABASE_URL=file:/data/frogbot.db`; a hosted `DATABASE_URL` gets no volume.
+- **What it creates:** without a `fly.toml`, it writes one for a single machine (1 shared CPU, 1 GB of memory) serving port 3000 over HTTPS, stopped when idle and started on the next request, with a health check on `/api/health`, and runs `fly apps create`. With a SQLite file database it adds the `frogbot_data` volume at `/data` and sets `DATABASE_URL=file:/data/frogbot.db`; a hosted `DATABASE_URL` gets no volume.
 - **Then:** `fly secrets import --stage` with your variables, and `fly deploy --ha=false`, which keeps one machine so SQLite on a volume works. It prints `https://<app>.fly.dev`.
 - **Re-runs:** an existing `fly.toml` names the app and region, and the volume is created only once. `--app` names a new app; `fly.toml` is written only after `fly apps create` succeeds, so a taken name can be retried with another `--app`.
 - **Teardown:** `fly apps destroy <app>`.

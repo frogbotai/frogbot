@@ -1244,10 +1244,10 @@ describe('frogbot sanitize', () => {
       );
     });
 
-    it('leaves an upload config without handlers untouched', async () => {
+    it('gives an upload config without handlers only its default folder', async () => {
       const sanitized = await sanitizeRequestFunctions({ upload: true });
 
-      expect(sanitized.pages.upload).toBe(true);
+      expect(sanitized.pages.upload).toEqual({ staticDir: 'files/pages' });
     });
 
     it('gives verify and forgot-password email templates req.frogbot', async () => {
@@ -2770,6 +2770,7 @@ describe('frogbot sanitize', () => {
     expect(payloadConfig.admin.meta.defaultOGImageType).toBe('static');
     expect(payloadConfig.admin.meta.openGraph.siteName).toBe('FrogBot');
     expect(payloadConfig.i18n.translations.en.general.payloadSettings).toBe('FrogBot Settings');
+    expect(payloadConfig.i18n.translations.en.upload.pasteURL).toBe('Paste link');
   });
 
   it('defaults the cookie prefix to FrogBot', async () => {
@@ -2797,7 +2798,12 @@ describe('frogbot sanitize', () => {
         },
       },
       i18n: {
-        translations: { en: { general: { payloadSettings: 'Acme Settings' } } },
+        translations: {
+          en: {
+            general: { payloadSettings: 'Acme Settings' },
+            upload: { pasteURL: 'Paste a URL' },
+          },
+        },
       },
     } as unknown as Partial<FrogBotConfig>);
 
@@ -2816,6 +2822,7 @@ describe('frogbot sanitize', () => {
       images: [{ url: '/og.png' }],
     });
     expect(payloadConfig.i18n.translations.en.general.payloadSettings).toBe('Acme Settings');
+    expect(payloadConfig.i18n.translations.en.upload.pasteURL).toBe('Paste a URL');
   });
 
   it('preserves unrelated user i18n translations when injecting branding', async () => {

@@ -96,7 +96,7 @@ curl -s http://localhost:3000/api/agents/assistant \
 
 ## Documentation
 
-Full documentation lives at [docs.frogbot.ai](https://docs.frogbot.ai). For a complete working project, see the [simple example](https://github.com/frogbotai/frogbot/tree/main/examples/simple).
+Full documentation lives at [docs.frogbot.ai](https://docs.frogbot.ai). To start a project, run `npx create-frogbot-app@latest my-app`; its templates live in [`templates/`](https://github.com/frogbotai/frogbot/tree/main/templates).
 
 ## License
 

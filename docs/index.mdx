@@ -5,6 +5,7 @@ description: "FrogBot is the open-source lego bricks for AI to vibe code any app
 ---
 
 import StarterPrompt from '/snippets/starter-prompt.mdx';
+import TemplatesTable from '/snippets/templates-table.mdx';
 
 **Define agents, tools, integrations, and your entire data layer in one config — FrogBot turns it into a sleek production UI, database, and backend.**
 
@@ -22,15 +23,17 @@ Paste this prompt into Claude Code, Cursor, Codex, or OpenCode. Your agent asks 
 
 <StarterPrompt />
 
-Prefer the terminal? Scaffold an app directly with the CLI:
+Prefer the terminal? Start from the template closest to your app. `asana` and `crm` come with sample data you load from the dashboard:
+
+<TemplatesTable />
 
 ```bash
-npx create-frogbot-app@latest my-app
+npx create-frogbot-app@latest my-app --template asana
 cd my-app
 npm run dev
 ```
 
-The CLI asks for an AI provider and its key. Leave the key blank to add it to `.env` later. Open [http://localhost:3000](http://localhost:3000) to create your first admin user, explore your collections, and start a chat. See [Installation](/getting-started/installation) for every setup flag.
+The CLI asks for an AI provider and its key. Leave the key blank to add it to `.env` later. Open [http://localhost:3000](http://localhost:3000) to create your first admin user, explore your collections, and start a chat. Leave out `--template` and the CLI asks. See [Templates](/getting-started/templates) for what each template includes, and [Installation](/getting-started/installation) for every setup flag.
 
 ## What's in the box
 

@@ -13,7 +13,7 @@ const volume = 'frogbot_data';
 
 const fileDatabaseUrl = 'file:/data/frogbot.db';
 
-/** The `examples/fly-sqlite/fly.toml` shape: one machine, stopped when idle, with a volume only for SQLite. */
+/** A `fly.toml` for one 1 GB machine on port 3000, stopped when idle, health-checked on `/api/health`, with a volume only for SQLite. */
 export function flyToml({
   app,
   region,

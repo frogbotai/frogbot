@@ -2,6 +2,7 @@ import { inspect, types } from 'node:util';
 
 import { isFrogBotError } from '../errors/FrogBotError.js';
 import { toProblem } from '../errors/toProblem.js';
+import { toFrogBotMessage } from '../errors/upstreamMessages.js';
 
 const prefix = '[frogbot]';
 const maxCauses = 5;
@@ -57,7 +58,7 @@ function formatCause(cause: unknown): string {
     continuation.push(`${indent}(${hidden} internal ${hidden === 1 ? 'frame' : 'frames'} hidden)`);
   }
 
-  return [`  Caused by: ${first}`, ...continuation].join('\n');
+  return [`  Caused by: ${toFrogBotMessage(first)}`, ...continuation].join('\n');
 }
 
 /**
@@ -65,7 +66,7 @@ function formatCause(cause: unknown): string {
  * prints as `[frogbot] <code>: <detail>`, then `  Fix: <hint>` and `  Docs: <link>`.
  */
 export function formatCliError(error: unknown, context?: string): string {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = toFrogBotMessage(error instanceof Error ? error.message : String(error));
   const stripped = message.startsWith(prefix) ? message.slice(prefix.length).trimStart() : message;
   const problem = isFrogBotError(error) ? toProblem(error, { debug: true }) : undefined;
   const detail = problem ? `${problem.code}: ${stripped}` : stripped;
