@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { serve } from '@hono/node-server';
-import { BasePayload, type TypeWithID } from 'payload';
+import { BasePayload, LockedAuth, type TypeWithID } from 'payload';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -211,6 +211,7 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
 
                 hooks.push(`${slug}:before`);
                 if (user.email === 'hook-denied@example.com') throw new Error('private-hook-error');
+                if (user.email === 'hook-locked@example.com') throw new LockedAuth();
               },
             ],
             afterLogin: [
@@ -795,6 +796,28 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
     expect(sessionCookie(response)).toBeUndefined();
     expect(await response.text()).not.toContain('private-hook-error');
     expect((await rawUser('hook-denied@example.com')).sessions).toEqual([]);
+  });
+
+  it('logs a hidden sign-in failure with the request id the caller sees', async () => {
+    const logged = vi.spyOn(frogbot.logger, 'error');
+    onTestFinished(() => logged.mockRestore());
+
+    const response = await callback(await authorize({ code: 'hook-denied@example.com' }));
+    const problem = (await response.json()) as { code: string; requestId: string };
+
+    expect(problem.code).toBe('internal');
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'internal', requestId: problem.requestId }),
+      expect.stringContaining(problem.requestId),
+    );
+  });
+
+  it('answers a locked account with auth.locked, not internal', async () => {
+    const response = await callback(await authorize({ code: 'hook-locked@example.com' }));
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ code: 'auth.locked', status: 401 });
+    expect(sessionCookie(response)).toBeUndefined();
   });
 
   it('keeps concurrent callbacks on one unique identity', async () => {
