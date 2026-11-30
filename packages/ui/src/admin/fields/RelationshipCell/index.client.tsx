@@ -2,14 +2,7 @@
 
 import './index.css';
 
-import {
-  Link,
-  Thumbnail,
-  useConfig,
-  useIntersect,
-  useListRelationships,
-  useTranslation,
-} from '@payloadcms/ui';
+import { Link, Thumbnail, useConfig, useIntersect, useTranslation } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { ClientCollectionConfig, ClientField, DefaultCellComponentProps } from 'payload';
 import { formatAdminURL, getBestFitFromSizes, isImage } from 'payload/shared';
@@ -17,6 +10,7 @@ import { Fragment, type ReactNode, useEffect, useRef } from 'react';
 
 import { ShimmerEffect } from '../../../components/shimmer-effect.js';
 import { toCellData } from '../../views/cells.js';
+import { useRelationshipDocuments } from './provider.client.js';
 
 /** Props for {@link RelationshipCell}. */
 export type RelationshipCellProps = DefaultCellComponentProps & {
@@ -96,8 +90,9 @@ function FilePreview({
 
 /**
  * The cell for relationship, upload and join fields. It loads only visible values, batched through
- * Payload's `RelationshipProvider`, shows a fixed-size shimmer while they load, and never prints
- * Payload's `<No {label}>` text: a real empty is blank, or a dash in a record.
+ * FrogBot's `RelationshipProvider` (or Payload's, in tables Payload renders), shows a fixed-size
+ * shimmer while they load, and never prints Payload's `<No {label}>` text: a real empty is blank,
+ * or a dash in a record.
  */
 export function RelationshipCell(props: RelationshipCellProps) {
   const {
@@ -109,6 +104,7 @@ export function RelationshipCell(props: RelationshipCellProps) {
     linkURL,
     onClick,
     rowData,
+    viewType,
   } = props;
 
   const {
@@ -121,7 +117,7 @@ export function RelationshipCell(props: RelationshipCellProps) {
 
   const { i18n, t } = useTranslation();
   const [intersectionRef, entry] = useIntersect();
-  const { documents, getRelationships } = useListRelationships();
+  const { documents, getRelationships } = useRelationshipDocuments();
   const all = toRelatedValues(field, cellData);
   const values = all.slice(0, TOTAL_TO_SHOW);
   const key = JSON.stringify(values);
@@ -218,7 +214,7 @@ export function RelationshipCell(props: RelationshipCellProps) {
       linkURL ??
       formatAdminURL({
         adminRoute,
-        path: `/collections/${collectionSlug}/${encodeURIComponent(String(rowData.id))}`,
+        path: `/collections/${collectionSlug}${viewType === 'trash' ? '/trash' : ''}/${encodeURIComponent(String(rowData.id))}`,
       });
 
     return (

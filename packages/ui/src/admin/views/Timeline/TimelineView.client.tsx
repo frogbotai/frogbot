@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  RelationshipProvider,
   toast,
   useConfig,
   useListQuery,
@@ -20,6 +19,7 @@ import { OptionPill } from '../../../components/option-pill.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { getTimelineRange, type TimelineDateOnly } from '../../../timeline/core.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
 import { appendQuery, getPath, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
