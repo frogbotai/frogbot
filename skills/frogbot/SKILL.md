@@ -295,7 +295,7 @@ Use `frogbot.config.ts` as the configuration entry, `req.frogbot` in request cal
 ## Working Rules
 
 - Verify imports against installed public exports; do not invent package subpaths.
-- Make the first login with `npx frogbot users create <email>` (add `--set <field>=<value>` for required fields): it prints a random password once. Never write a password into a script, seed, template or config. After making a local login, ask the person before `frogbot deploy --data`, which copies users with their passwords.
+- Make the first login with `npx frogbot users create <email>` (add `--set <field>=<value>` for required fields): it prints a random password once; `npx frogbot users reset-password <email>` prints a new one for an existing user. Never write a password into a script, seed, template or config. After making a local login, ask the person before `frogbot deploy --data`, which copies users with their passwords.
 - Keep server credentials, database adapters, pieces, and gateway construction out of client components.
 - Pass `req` through nested operations and decide explicitly whether access should be overridden.
 - Prefer indexed query constraints over per-record or network checks in access functions.
@@ -310,10 +310,11 @@ Use `frogbot.config.ts` as the configuration entry, `req.frogbot` in request cal
 Run these steps, in order, before you say a task is done:
 
 1. After changing collections, fields, jobs, or other generated schemas, run `frogbot generate:types`.
-2. Run `frogbot check`, and fix what it reports until it passes, including `MISSING_ICON` warnings.
-3. Run the app's `typecheck` script.
-4. Run the app's `test` script, if it has one.
-5. Run each job you added or changed once, with a run-once script like the one in [JOBS.md](reference/JOBS.md#workflow-waits), and say what it did.
+2. Then run `frogbot generate:importmap`: field kinds such as `moneyField`, views and `admin.components` add admin components, and `generate:types` doesn't update the import map. `frogbot check` reports `IMPORT_MAP_STALE` when you skip it.
+3. Run `frogbot check`, and fix what it reports until it passes, including `MISSING_ICON` warnings.
+4. Run the app's `typecheck` script.
+5. Run the app's `test` script, if it has one.
+6. Run each job you added or changed once, with a run-once script like the one in [JOBS.md](reference/JOBS.md#workflow-waits), and say what it did.
 
 Then report one line per step: passed, failed, or not run and why, for example "not run: no test script" or "not run: no AI provider configured".
 

@@ -2,7 +2,7 @@
 
 Use this when the person asks to set up FrogBot or build their first app and the folder has no `frogbot.config.ts`. The goal: one question (plus one optional follow-up), then a running app with their data, a login and sample records, before they open a browser.
 
-Don't run `npx skills add` first: `create-frogbot-app` installs this skill into the new app.
+Don't run `npx skills add` first: `create-frogbot-app` installs this skill into the new app. If it already ran (some prompts start with it), don't run it again or remove that copy: create the app as below, and from step 3 on read the app's copy in `.claude/skills/frogbot/` or `.agents/skills/frogbot/`, which matches the app's FrogBot version.
 
 ## Steps
 
@@ -42,12 +42,12 @@ npx create-frogbot-app@latest <name> --yes --template <template> --ai <ai> --age
 cd <name>
 ```
 
-| Choice       | Pick                                                                                                                                                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `<name>`     | Short and from their answer, such as `lawn-jobs` or `sales`: lowercase letters, numbers and `-`. It's the folder and, later, the `https://<name>.frogbot.app` address.                                                   |
-| `--template` | `crm` for customers, contacts, deals or a sales pipeline; `projects` for projects, tasks or sprints; `blank` for anything else. A close template beats `blank`: rename and trim its collections rather than start empty. |
-| `--ai`       | The provider whose key is already in the environment: `anthropic` (`ANTHROPIC_API_KEY`), `openai` (`OPENAI_API_KEY`), `google` (`GOOGLE_GENERATIVE_AI_API_KEY`). No key: `none`. Never ask for a key to get started.     |
-| `--agents`   | Your own client: `claude`, `codex`, `cursor`, `opencode`, `copilot` or `gemini`.                                                                                                                                         |
+| Choice       | Pick                                                                                                                                                                                                                  |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<name>`     | Short and from their answer, such as `lawn-jobs` or `sales`: lowercase letters, numbers and `-`. It's the folder and, later, the `https://<name>.frogbot.app` address.                                                |
+| `--template` | `crm` for customers, contacts, deals or a sales pipeline; `asana` for projects, tasks or sprints; `blank` for anything else. A close template beats `blank`: rename and trim its collections rather than start empty. |
+| `--ai`       | The provider whose key is already in the environment: `anthropic` (`ANTHROPIC_API_KEY`), `openai` (`OPENAI_API_KEY`), `google` (`GOOGLE_GENERATIVE_AI_API_KEY`). No key: `none`. Never ask for a key to get started.  |
+| `--agents`   | Your own client: `claude`, `codex`, `cursor`, `opencode`, `copilot` or `gemini`.                                                                                                                                      |
 
 The app comes with this skill. Read its `SKILL.md` before you edit, and follow it from here on.
 
@@ -55,7 +55,7 @@ The app comes with this skill. Read its `SKILL.md` before you edit, and follow i
 
 - Collections for the things they named, each with an `admin.icon` and `useAsTitle`. Read [COLLECTIONS.md](COLLECTIONS.md), [FIELDS.md](FIELDS.md) and [ADMIN-DESIGN.md](ADMIN-DESIGN.md).
 - A list view, plus one board or calendar where the data has a status or a date.
-- 5 to 10 sample records that look like their work, from a run-once script that only adds to empty collections. `crm` and `projects` have their own: the dashboard's sample data button, or `POST /api/seed` signed in.
+- 5 to 10 sample records that look like their work, from a run-once script that only adds to empty collections. `crm` and `asana` have their own: the dashboard's sample data button, or `POST /api/seed` signed in.
 - Their CSV files, when they gave any.
 - Then run the steps in "Before You Finish" in `SKILL.md`.
 

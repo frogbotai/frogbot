@@ -5,8 +5,13 @@ description: "Scaffold and run a FrogBot app with a coding agent or create-frogb
 ---
 
 import StarterPrompt from '/snippets/starter-prompt.mdx';
+import TemplatesTable from '/snippets/templates-table.mdx';
 
-You can scaffold a FrogBot app by pasting a prompt into your coding agent or by running `create-frogbot-app` in your terminal.
+You can scaffold a FrogBot app by pasting a prompt into your coding agent or by running `create-frogbot-app` in your terminal. Either way, start from the template closest to your app:
+
+<TemplatesTable />
+
+See [Templates](/getting-started/templates) for what each template includes and how its sample data loads.
 
 ## Start with a coding agent
 
@@ -29,14 +34,14 @@ https://docs.frogbot.ai/llms.txt
     <Tabs>
       <Tab title="Interactive">
         ```bash
-        npx create-frogbot-app@latest my-app
+        npx create-frogbot-app@latest my-app --template asana
         ```
 
-        Prompts you to choose a database (`sqlite`, `postgres`, or `mongodb`), an AI provider, your provider API key, and which coding agents should receive the [FrogBot skill](/skills/coding-agents).
+        Prompts you to choose a template (unless `--template` is passed), a database (`sqlite`, `postgres`, or `mongodb`), an AI provider, your provider API key, and which coding agents should receive the [FrogBot skill](/skills/coding-agents).
       </Tab>
       <Tab title="Non-interactive (--yes)">
         ```bash
-        npx create-frogbot-app@latest my-app --yes --ai openai --agents claude,cursor,codex,opencode
+        npx create-frogbot-app@latest my-app --yes --template crm --ai openai --agents claude,cursor,codex,opencode
         ```
 
         `--yes` accepts defaults for any flag you omit (`sqlite` database, `blank` template, detected package manager, and `--ai none` unless `--ai` is passed).

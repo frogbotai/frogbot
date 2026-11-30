@@ -4,7 +4,7 @@
 
 <h1 align="center">FrogBot</h1>
 
-<p align="center"><strong>The open-source Lego bricks for coding agents.</strong></p>
+<p align="center"><strong>The open-source lego bricks for coding agents.</strong></p>
 
 <p align="center">Turn vibe-coded slop into apps clients pay for.</p>
 
@@ -25,13 +25,13 @@
 <h4 align="center">
   <a href="#start-with-a-coding-agent"><strong>Start with a coding agent</strong></a>
   &nbsp;·&nbsp;
+  <a href="#templates"><strong>Templates</strong></a>
+  &nbsp;·&nbsp;
   <a href="#quickstart"><strong>Quickstart</strong></a>
   &nbsp;·&nbsp;
   <a href="https://docs.frogbot.ai"><strong>Explore the Docs</strong></a>
   &nbsp;·&nbsp;
   <a href="https://discord.com/invite/JBZF7syAnU"><strong>Join the Discord</strong></a>
-  &nbsp;·&nbsp;
-  <a href="./examples"><strong>Examples</strong></a>
 </h4>
 
 <hr/>
@@ -48,12 +48,48 @@ Your agent asks what the app is for, creates it, adds sample records and a login
 
 > **Coding agents:** in an empty folder, follow [skills/frogbot/reference/FIRST-APP.md](./skills/frogbot/reference/FIRST-APP.md). `create-frogbot-app` installs the [FrogBot skill](https://docs.frogbot.ai/skills/coding-agents) into the new app, so don't install it separately first.
 
-## Quickstart
+## Templates
 
-You need Node.js 24.22.3 or newer. An AI provider key is optional: the CLI asks for one, and you can add it to `.env` later. Create and boot a project:
+Start from the app closest to yours. Every template runs on SQLite, Postgres or MongoDB, and `asana` and `crm` come with sample data you load from the dashboard.
+
+### `asana`
+
+A task tracker like Asana: projects, tasks with keys such as `WEB-12` on a list, a board by status and a timeline, and a task panel with subtasks, attachments and comments.
+
+<img src="./docs/images/templates/asana.png" width="640" alt="The asana template's task board, grouped by status" />
 
 ```bash
-npx create-frogbot-app@latest my-app
+npx create-frogbot-app@latest my-app --template asana
+```
+
+### `crm`
+
+A CRM for a small sales team: companies with logos, contacts, a deals board from lead to won or lost, a calendar of calls and meetings, and tasks.
+
+<img src="./docs/images/templates/crm.png" width="640" alt="The crm template's deals board, from lead to won or lost" />
+
+```bash
+npx create-frogbot-app@latest my-app --template crm
+```
+
+### `blank`
+
+Users, file uploads and the admin panel, ready for your own collections.
+
+<img src="./docs/images/templates/blank.png" width="640" alt="The blank template's dashboard" />
+
+```bash
+npx create-frogbot-app@latest my-app --template blank
+```
+
+See [Templates](https://docs.frogbot.ai/getting-started/templates) for what each one includes and how its sample data loads.
+
+## Quickstart
+
+You need Node.js 24.22.3 or newer. An AI provider key is optional: the CLI asks for one, and you can add it to `.env` later. Create and boot a project from a [template](#templates), or leave out `--template` and the CLI asks:
+
+```bash
+npx create-frogbot-app@latest my-app --template asana
 cd my-app
 npm run dev
 ```
@@ -199,14 +235,6 @@ See [`packages/pieces`](./packages/pieces) for all 40+ native integrations, incl
 | [`@frogbotai/transformer-sharp`](./packages/transformer-sharp)     | Image resizing and optimization (Sharp)                                            |
 | [`@frogbotai/live-preview`](./packages/live-preview)               | Live preview core (`@frogbotai/live-preview-react`, `@frogbotai/live-preview-vue`) |
 
-## Examples
-
-The [`examples/`](./examples) directory shows how to set up FrogBot in different ways:
-
-- [**Simple**](./examples/simple) — the smallest possible setup: one config, one agent, one tool, SQLite. No Docker, no external database.
-- [**Tailwind CSS**](./examples/tailwind) — Tailwind CSS 4 in custom admin components without replacing admin base styles.
-- [**Business QA**](./examples/business-qa) — a comprehensive showcase with authenticated agents, curated integration tools, OAuth, API keys, uploads, and connections.
-
 ## Development
 
 ```bash
@@ -223,6 +251,10 @@ pnpm test:int:sqlite   # or test:int:pg / test:int:mongo
 ```
 
 Requires Node ≥ 24.22.3 and [pnpm](https://pnpm.io).
+
+## Examples
+
+[`examples/`](./examples) shows other ways to set up FrogBot, such as the smallest possible config and Tailwind CSS in admin components.
 
 ## Contributing
 

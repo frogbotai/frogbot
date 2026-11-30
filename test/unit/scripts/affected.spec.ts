@@ -127,6 +127,7 @@ describe('affectedSet on past commits', () => {
       'docs-links',
       'docs-references',
       'errors',
+      'messages',
       'option-tables',
       'package-boundaries',
       'test-types',

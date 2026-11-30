@@ -247,7 +247,7 @@ describe('tierOf', () => {
     'packages/frogbot/src/collections/config/types.ts',
     'packages/ui/src/exports/chat.ts',
     'packages/storage-s3/src/index.ts',
-    'examples/fly-sqlite/src/migrations/index.ts',
+    'templates/blank/src/migrations/index.ts',
     'packages/frogbot/src/ai/access.ts',
     'packages/frogbot/src/chat/channelAccess.ts',
     'packages/frogbot/src/uploads/index.ts',
