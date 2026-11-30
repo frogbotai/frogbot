@@ -152,6 +152,21 @@ describe('catalogProblems', () => {
     ).toEqual(['doc.gone has a status the check cannot read; write it as a number.']);
   });
 
+  it('names a catalog entry whose status is a shorthand property', () => {
+    const definitions = catalogDefinitions({
+      file: 'packages/frogbot/src/errors/catalog.ts',
+      source:
+        "const status = 410; const e = { 'doc.gone': { status, title: 'Gone.', hint: 'Stop.', docs: '/plugins/forms' } };",
+      packageName: 'frogbot',
+    });
+
+    expect(
+      catalogProblems({ definitions, sources: ["'doc.gone'"], lookup }).map(
+        ({ message }) => message,
+      ),
+    ).toEqual(['doc.gone has a status the check cannot read; write it as a number.']);
+  });
+
   it('names a code two catalogs define', () => {
     const messages = catalogProblems({
       definitions: [...core, ...core.slice(0, 1)],

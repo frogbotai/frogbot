@@ -78,6 +78,11 @@ function definitionOf(node, strings) {
   const values = {};
 
   for (const property of node.properties) {
+    if (ts.isShorthandPropertyAssignment(property)) {
+      values[property.name.text] = strings.get(property.name.text);
+      continue;
+    }
+
     if (!ts.isPropertyAssignment(property)) continue;
 
     const key = propertyName(property.name);
