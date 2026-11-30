@@ -98,7 +98,10 @@ describe.skipIf(!RUN_E2E)('@frogbotai/sdk packaging', () => {
     expect(install.status, install.output).toBe(0);
     expect(serverPackages.filter((name) => fs.existsSync(path.join(modules, name)))).toEqual([]);
     expect(fs.existsSync(path.join(modules, 'qs-esm'))).toBe(true);
-    expect(installed.dependencies).toEqual({ 'qs-esm': '8.0.1' });
+    expect(installed.dependencies).toEqual({
+      '@frogbotai/protocol': sdk.version,
+      'qs-esm': '8.0.1',
+    });
     expect(installed.peerDependencies).toEqual({ frogbot: sdk.version });
     expect(installed.peerDependenciesMeta).toEqual({ frogbot: { optional: true } });
     expect(fs.existsSync(path.join(modules, '@frogbotai', 'sdk', 'THIRD_PARTY_NOTICES.md'))).toBe(
