@@ -214,6 +214,15 @@ describe('RelationshipCell', () => {
 
     expect(container.querySelector('a')?.getAttribute('href')).toBe('/admin/collections/pins/1');
   });
+
+  it("links into the trash like Payload's DefaultCell in the trash view", () => {
+    mocks.documents = { boards: { 7: { id: 7, name: 'Kitchens' } } };
+    const { container } = cell({ link: true, viewType: 'trash' });
+
+    expect(container.querySelector('a')?.getAttribute('href')).toBe(
+      '/admin/collections/pins/trash/1',
+    );
+  });
 });
 
 describe('FieldCell', () => {
