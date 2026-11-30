@@ -137,6 +137,23 @@ describe('catalogProblems', () => {
     ).toHaveLength(1);
   });
 
+  it('names a catalog entry whose status it cannot read', () => {
+    const definitions = catalogDefinitions({
+      file: 'packages/frogbot/src/errors/catalog.ts',
+      source:
+        "const e = { 'doc.gone': { status: GONE, title: 'Gone.', hint: 'Stop.', docs: '/plugins/forms' } };",
+      packageName: 'frogbot',
+    });
+
+    expect(
+      catalogProblems({ definitions, sources: ["'doc.gone'"], lookup }).map(
+        ({ message }) => message,
+      ),
+    ).toEqual([
+      'doc.gone has a status the check cannot read; use a number or a constant in this file.',
+    ]);
+  });
+
   it('names a code two catalogs define', () => {
     const messages = catalogProblems({
       definitions: [...core, ...core.slice(0, 1)],
@@ -184,6 +201,26 @@ describe('docsPage', () => {
       ['errors', 'Errors'],
       ['throw-frogboterror', 'Throw frogbotError'],
     ]);
+  });
+
+  it('skips headings inside code fences and suffixes repeated ones', () => {
+    const page = docsPage('rest-api/overview', () =>
+      [
+        '---',
+        'title: REST API',
+        '---',
+        '',
+        '## Errors',
+        '',
+        '```md',
+        '## Fenced',
+        '```',
+        '',
+        '## Errors',
+      ].join('\n'),
+    );
+
+    expect([...(page?.headings.keys() ?? [])]).toEqual(['errors', 'errors-1']);
   });
 
   it('is undefined for a page that does not exist', () => {
