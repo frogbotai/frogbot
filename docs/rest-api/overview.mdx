@@ -257,6 +257,7 @@ Every REST failure is a [Problem](https://www.rfc-editor.org/rfc/rfc9457) with `
   "hint": "Fix the fields named in `errors`, then send the request again.",
   "retryable": false,
   "requestId": "req_5f2c9a1e7b3d4c60",
+  "docs": "https://docs.frogbot.ai/rest-api/overview#errors",
   "errors": [
     {
       "message": "The following field is invalid: title",
@@ -273,6 +274,7 @@ Every REST failure is a [Problem](https://www.rfc-editor.org/rfc/rfc9457) with `
 | `hint` | What to do next. |
 | `retryable` | `true` when the same request can succeed if sent again. `retryAfter` gives the seconds to wait when the server knows. |
 | `type` | A link to the code's row in [Errors](/errors). |
+| `docs` | A link to the page that explains the feature behind the code, such as `https://docs.frogbot.ai/authentication/operations#unlock` for `auth.locked`. |
 | `requestId` | The same as the `X-Request-Id` response header. Quote it when asking for help. |
 | `errors[0].data.errors` | The fields at fault, as `{ path, message }`, when the failure names fields. A field may add its own `code`. |
 | `data` | Extra facts some codes add, such as the `limit` a quota hit. |
