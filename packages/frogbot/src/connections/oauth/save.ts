@@ -27,6 +27,7 @@ export async function saveOAuthConnection({
   holder,
   tokens,
   account,
+  nonce,
   reconnect,
 }: {
   req: FrogBotRequest;
@@ -34,6 +35,8 @@ export async function saveOAuthConnection({
   holder: ConnectionHolder;
   tokens: OAuthTokens;
   account?: PieceOAuthAccount;
+  /** The `nonce` the link flow sent, for an OpenID Connect recipe's account lookup. */
+  nonce?: string;
   reconnect?: ConnectionID;
 }): Promise<void> {
   if (holder.app === undefined) {
@@ -70,7 +73,13 @@ export async function saveOAuthConnection({
       });
     }
   } else {
-    linked = await lookupOAuthAccount({ piece, tokens: credential, req, signal: req.signal });
+    linked = await lookupOAuthAccount({
+      piece,
+      tokens: credential,
+      nonce,
+      req,
+      signal: req.signal,
+    });
   }
 
   await (

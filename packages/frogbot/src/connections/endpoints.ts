@@ -307,6 +307,7 @@ export function buildConnectionOAuthEndpoints({
             piece: entry.piece,
             holder: app === undefined ? { owner } : { app },
             tokens,
+            nonce: intent.nonce,
             reconnect: intent.reconnect,
           });
 
