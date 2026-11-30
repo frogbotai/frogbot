@@ -152,8 +152,8 @@ createOidc({
 Both request `openid email profile`, use PKCE, send the client secret with HTTP Basic auth, and read the person from the provider's userinfo endpoint. FrogBot refuses a sign-in when:
 
 - The discovery document names a different issuer, doesn't list `S256` in `code_challenge_methods_supported`, or, for an `https` issuer, has an endpoint that isn't `https`.
-- The token response has no Bearer access token, or no ID token issued by the issuer to your client ID that is unexpired and names the same `sub` as userinfo.
-- Userinfo redirects, or its email isn't a plain ASCII address.
+- The token response has no Bearer access token, or no ID token that the issuer gave to your client ID (`aud`, and `azp` when present), that is unexpired, carries the sign-in's `nonce`, and names the same `sub` as userinfo.
+- Userinfo redirects, or its email isn't a plain ASCII address without surrounding spaces.
 
 The issuer must be `https`, except on `localhost`. FrogBot keeps the discovery document for an hour.
 

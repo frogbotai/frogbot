@@ -30,7 +30,10 @@ const oidcAuth = z.object({ accessToken: z.string().min(1).meta({ secret: true }
 
 const userinfoSchema = z.object({
   sub: z.string().trim().min(1),
-  email: z.string().trim().min(1),
+  email: z
+    .string()
+    .min(1)
+    .refine((email) => email === email.trim()),
   email_verified: z.union([z.boolean(), z.enum(['true', 'false'])]).optional(),
   name: z.string().optional(),
 });
@@ -41,6 +44,7 @@ const idTokenSchema = z.object({
   aud: z.union([z.string(), z.array(z.string())]),
   azp: z.string().optional(),
   exp: z.number(),
+  nonce: z.string().optional(),
 });
 
 function idTokenClaims(idToken: unknown) {
@@ -63,12 +67,15 @@ export async function oidcAccount({
   issuer,
   clientId,
   tokens,
+  nonce,
   trustEmail = false,
   signal,
 }: {
   issuer: string;
   clientId: string;
   tokens: OAuthTokens;
+  /** The `nonce` the sign-in sent; the ID token must carry it. */
+  nonce: string | undefined;
   trustEmail?: boolean;
   signal?: AbortSignal;
 }): Promise<PieceOAuthAccount & { email: string }> {
@@ -84,7 +91,9 @@ export async function oidcAccount({
     !id ||
     id.iss !== issuer ||
     !audience.includes(clientId) ||
-    (audience.length > 1 && id.azp !== clientId) ||
+    ((audience.length > 1 || id.azp !== undefined) && id.azp !== clientId) ||
+    !nonce ||
+    id.nonce !== nonce ||
     id.exp * 1000 <= Date.now()
   ) {
     throw new Error(`${issuer} returned no valid ID token for this app.`);
@@ -124,8 +133,15 @@ export function defineOidc({
     tokenEndpointAuthMethod: 'client_secret_basic',
     pkce: true,
     scopes: { catalog: oidcScopes, defaults: [], required: ['openid', 'email', 'profile'] },
-    account: ({ tokens, req }) =>
-      oidcAccount({ issuer, clientId: oauth.clientId, tokens, trustEmail, signal: req.signal }),
+    account: ({ tokens, nonce, req }) =>
+      oidcAccount({
+        issuer,
+        clientId: oauth.clientId,
+        tokens,
+        nonce,
+        trustEmail,
+        signal: req.signal,
+      }),
   } satisfies PieceOAuthRecipe<unknown, unknown, PieceOAuthAccount, keyof typeof oidcScopes>;
 
   const create = definePiece({

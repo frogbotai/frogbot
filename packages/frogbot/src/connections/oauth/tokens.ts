@@ -248,11 +248,14 @@ export function parseOAuthAccount(account: unknown): PieceOAuthAccount {
 export async function lookupOAuthAccount({
   piece,
   tokens,
+  nonce,
   req,
   signal,
 }: {
   piece: PieceInstance;
   tokens: OAuthTokens;
+  /** The `nonce` an OpenID Connect sign-in sent, for the recipe to match in the ID token. */
+  nonce?: string;
   req: FrogBotRequest;
   signal?: AbortSignal;
 }): Promise<PieceOAuthAccount | undefined> {
@@ -270,7 +273,12 @@ export async function lookupOAuthAccount({
         signal.throwIfAborted();
 
         return parseOAuthAccount(
-          await account({ tokens: validatedTokens, client, req: callbackRequest({ req, signal }) }),
+          await account({
+            tokens: validatedTokens,
+            client,
+            nonce,
+            req: callbackRequest({ req, signal }),
+          }),
         );
       },
       signal,

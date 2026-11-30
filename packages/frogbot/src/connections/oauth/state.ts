@@ -37,6 +37,7 @@ const stateSchema = z.object({
     .optional(),
   browser: z.string().regex(/^[a-f0-9]{64}$/),
   verifier: randomSchema.optional(),
+  nonce: randomSchema.optional(),
   issuedAt: z.number().finite(),
   expiresAt: z.number().finite(),
 });
@@ -127,6 +128,7 @@ export async function createOAuthState({
   const state = randomValue();
   const browser = randomValue();
   const verifier = recipe.pkce ? randomValue() : undefined;
+  const nonce = recipe.issuer === undefined ? undefined : randomValue();
   const issuedAt = Date.now();
   const data = stateSchema.parse({
     state,
@@ -145,6 +147,7 @@ export async function createOAuthState({
     reconnect: flow === 'link' ? reconnect : undefined,
     browser: digest(browser),
     verifier,
+    nonce,
     issuedAt,
     expiresAt: issuedAt + lifetime,
   });
@@ -164,6 +167,7 @@ export async function createOAuthState({
     'code_challenge',
     'code_challenge_method',
     'code_verifier',
+    'nonce',
     'client_id',
     'response_type',
     'scope',
@@ -180,6 +184,7 @@ export async function createOAuthState({
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('state', state);
   url.searchParams.set('scope', oauthScopes(piece).join(recipe.scopeSeparator ?? ' '));
+  if (nonce) url.searchParams.set('nonce', nonce);
   if (verifier) {
     url.searchParams.set(
       'code_challenge',
@@ -240,6 +245,8 @@ export async function consumeOAuthState({
       intent.expiresAt - intent.issuedAt > lifetime ||
       Boolean(intent.verifier) !==
         Boolean(urlRecipe(pieceInstanceRuntime(piece).definition)?.pkce) ||
+      Boolean(intent.nonce) !==
+        (urlRecipe(pieceInstanceRuntime(piece).definition)?.issuer !== undefined) ||
       (flow === 'login' && (intent.owner || intent.reconnect !== undefined)) ||
       (flow === 'link' && (!intent.owner || intent.owner.collection !== collection))
     ) {

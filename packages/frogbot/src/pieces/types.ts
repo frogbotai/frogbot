@@ -283,9 +283,11 @@ export type PieceOAuthRecipe<
     scopeSeparator?: ' ' | ',';
     pkce?: boolean;
     params?: Record<string, string>;
+    /** `nonce` is set for an `issuer` recipe's sign-in: the value sent, to match in the ID token. */
     account?(args: {
       tokens: OAuthTokens;
       client: TClient;
+      nonce?: string;
       req: FrogBotRequest;
     }): Promise<TAccount>;
     refresh?: (args: { tokens: OAuthTokens; req: FrogBotRequest }) => Promise<OAuthTokens>;
