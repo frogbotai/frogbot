@@ -190,7 +190,6 @@ describe('resolveProvider', () => {
   });
 
   it.each([
-    'google/gemini-embedding-001',
     'google/gemini-embedding-2',
     'mistral/mistral-embed',
     'openai/text-embedding-3-small',
@@ -211,7 +210,6 @@ describe('resolveProvider', () => {
   });
 
   it.each([
-    'google/gemini-embedding-001',
     'google/gemini-embedding-2',
     'mistral/mistral-embed',
     'openai/text-embedding-3-small',

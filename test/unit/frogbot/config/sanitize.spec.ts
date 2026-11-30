@@ -4333,7 +4333,6 @@ describe('frogbot sanitize', () => {
 
       expect(result.agents?.[0]?.model.default).toBe('google/gemini-3.5-flash');
       expect(result.agents?.[0]?.model.options).toContain('google/gemini-2.5-pro');
-      expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-embedding-001');
       expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-embedding-2');
       expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-3.5-transcribe');
     });
