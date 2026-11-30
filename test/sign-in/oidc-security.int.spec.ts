@@ -33,8 +33,13 @@ describe('OpenID Connect sign-in attacks', () => {
   let otherURL: string;
   let databaseDir: string;
   let tokenExtras: Record<string, unknown> = {};
+  let idTokenChange: Record<string, unknown> | null = {};
   let userinfoRedirect: string | undefined;
-  const codes = new Map<string, { person: Person; challenge: string; redirectUri: string }>();
+  const codes = new Map<
+    string,
+    { person: Person; challenge: string; redirectUri: string; nonce: string | null }
+  >();
+
   const tokens = new Map<string, Person>();
 
   const request = (path: string | URL, init: RequestInit = {}) =>
@@ -51,6 +56,7 @@ describe('OpenID Connect sign-in attacks', () => {
     codes.set(code, {
       person,
       challenge: authorize.searchParams.get('code_challenge')!,
+      nonce: authorize.searchParams.get('nonce'),
       redirectUri: authorize.searchParams.get('redirect_uri')!,
     });
 
@@ -122,12 +128,16 @@ describe('OpenID Connect sign-in attacks', () => {
         access_token: token,
         token_type: 'Bearer',
         expires_in: 600,
-        id_token: jwt({
-          iss: `${idpURL}${pathname.slice(0, -'/v1/token'.length)}`,
-          aud: CLIENT_ID,
-          sub: entry.person.sub,
-          exp: Math.floor(Date.now() / 1000) + 600,
-        }),
+        id_token:
+          idTokenChange &&
+          jwt({
+            iss: `${idpURL}${pathname.slice(0, -'/v1/token'.length)}`,
+            aud: CLIENT_ID,
+            sub: entry.person.sub,
+            nonce: entry.nonce,
+            exp: Math.floor(Date.now() / 1000) + 600,
+            ...idTokenChange,
+          }),
         ...tokenExtras,
       });
     }
@@ -213,6 +223,7 @@ describe('OpenID Connect sign-in attacks', () => {
 
   beforeEach(() => {
     tokenExtras = {};
+    idTokenChange = {};
     userinfoRedirect = undefined;
   });
 
@@ -235,19 +246,17 @@ describe('OpenID Connect sign-in attacks', () => {
       expect(started.headers.get('location')).toBeNull();
     });
 
-    it.each([
-      ['missing', undefined],
+    it.each<[string, Record<string, unknown> | null]>([
+      ['missing', null],
       ['for another person', { sub: 'mallory' }],
-      ['for another app and expired', { aud: ['another-client', CLIENT_ID], exp: 1 }],
+      ['from another issuer', { iss: 'https://evil.example' }],
+      ['for two apps, authorized for the other', { aud: ['another-client', CLIENT_ID] }],
+      ['authorized for another app', { azp: 'another-client' }],
+      ['that has expired', { exp: 1 }],
+      ["with another sign-in's nonce", { nonce: 'another-sign-in-nonce' }],
+      ['without a nonce', { nonce: undefined }],
     ])('refuses an ID token %s', async (_name, change) => {
-      const valid = {
-        iss: `${idpURL}/sso`,
-        aud: CLIENT_ID,
-        sub: 'kate',
-        exp: Math.floor(Date.now() / 1000) + 600,
-      };
-
-      tokenExtras = { id_token: change && jwt({ ...valid, ...change }) };
+      idTokenChange = change;
 
       const response = await signIn('oidc', {
         sub: 'kate',

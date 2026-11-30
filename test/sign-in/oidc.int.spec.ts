@@ -31,7 +31,11 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
   let idpURL: string;
   let databaseDir: string;
   let openSignUps = false;
-  const codes = new Map<string, { person: Person; challenge: string; redirectUri: string }>();
+  const codes = new Map<
+    string,
+    { person: Person; challenge: string; redirectUri: string; nonce: string | null }
+  >();
+
   const tokens = new Map<string, Person>();
   const refusals: string[] = [];
   const discoveries: string[] = [];
@@ -62,6 +66,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
     codes.set(code, {
       person,
       challenge: authorize.searchParams.get('code_challenge')!,
+      nonce: authorize.searchParams.get('nonce'),
       redirectUri: authorize.searchParams.get('redirect_uri')!,
     });
 
@@ -140,6 +145,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
           iss: `${idpURL}${pathname.slice(0, -'/v1/token'.length)}`,
           aud: CLIENT_ID,
           sub: entry.person.sub,
+          nonce: entry.nonce,
           exp: Math.floor(Date.now() / 1000) + 600,
         }),
       });
