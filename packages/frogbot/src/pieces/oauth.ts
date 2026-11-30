@@ -45,6 +45,15 @@ function validateURLs(slug: string, recipe: PieceOAuthRecipe<unknown, unknown>):
     }
   }
 
+  if (discovered) {
+    const { protocol, hostname } = new URL(recipe.issuer ?? '');
+    if (protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+      throw new Error(
+        `[frogbot] Piece '${slug}' OAuth issuer must use https; http is only for localhost.`,
+      );
+    }
+  }
+
   if (recipe.params && Object.values(recipe.params).some((value) => typeof value !== 'string')) {
     throw new Error(`[frogbot] Piece '${slug}' OAuth params must contain strings.`);
   }

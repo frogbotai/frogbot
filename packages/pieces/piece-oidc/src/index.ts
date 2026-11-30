@@ -1,6 +1,7 @@
 import {
   definePiece,
   discoverOidc,
+  type OAuthTokens,
   type PieceOAuthAccount,
   type PieceOAuthRecipe,
 } from 'frogbot/pieces';
@@ -34,24 +35,64 @@ const userinfoSchema = z.object({
   name: z.string().optional(),
 });
 
-/** Reads the signed-in person from the issuer's userinfo endpoint. */
+const idTokenSchema = z.object({
+  iss: z.string(),
+  sub: z.string(),
+  aud: z.union([z.string(), z.array(z.string())]),
+  azp: z.string().optional(),
+  exp: z.number(),
+});
+
+function idTokenClaims(idToken: unknown) {
+  if (typeof idToken !== 'string') return undefined;
+  const [, payload] = idToken.split('.');
+  try {
+    return idTokenSchema.parse(JSON.parse(Buffer.from(payload ?? '', 'base64url').toString()));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads the signed-in person from the issuer's userinfo endpoint, after checking the token
+ * response's ID token was issued by `issuer` to `clientId`, is unexpired, and names the same
+ * person. The ID token came straight from the token endpoint over TLS, so its signature isn't
+ * checked (OpenID Connect Core 3.1.3.7).
+ */
 export async function oidcAccount({
   issuer,
-  accessToken,
+  clientId,
+  tokens,
   trustEmail = false,
   signal,
 }: {
   issuer: string;
-  accessToken: string | undefined;
+  clientId: string;
+  tokens: OAuthTokens;
   trustEmail?: boolean;
   signal?: AbortSignal;
 }): Promise<PieceOAuthAccount & { email: string }> {
   const { userinfo_endpoint: userinfo } = await discoverOidc(issuer);
   if (!userinfo) throw new Error(`${issuer} has no userinfo endpoint.`);
-  if (!accessToken) throw new Error(`${issuer} returned no access token.`);
+  if (!tokens.access_token || tokens.token_type?.toLowerCase() !== 'bearer') {
+    throw new Error(`${issuer} returned no Bearer access token.`);
+  }
+
+  const id = idTokenClaims(tokens.id_token);
+  const audience = typeof id?.aud === 'string' ? [id.aud] : (id?.aud ?? []);
+  if (
+    !id ||
+    id.iss !== issuer ||
+    !audience.includes(clientId) ||
+    (audience.length > 1 && id.azp !== clientId) ||
+    id.exp * 1000 <= Date.now()
+  ) {
+    throw new Error(`${issuer} returned no valid ID token for this app.`);
+  }
 
   const response = await fetch(userinfo, {
-    headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
+    headers: { authorization: `Bearer ${tokens.access_token}`, accept: 'application/json' },
+    redirect: 'error',
     signal,
   });
 
@@ -64,6 +105,7 @@ export async function oidcAccount({
   }
 
   const { sub, email, name } = account.data;
+  if (sub !== id.sub) throw new Error(`${issuer} userinfo names another person than its ID token.`);
 
   return { id: sub, label: name?.trim() || email, email };
 }
@@ -83,7 +125,7 @@ export function defineOidc({
     pkce: true,
     scopes: { catalog: oidcScopes, defaults: [], required: ['openid', 'email', 'profile'] },
     account: ({ tokens, req }) =>
-      oidcAccount({ issuer, accessToken: tokens.access_token, trustEmail, signal: req.signal }),
+      oidcAccount({ issuer, clientId: oauth.clientId, tokens, trustEmail, signal: req.signal }),
   } satisfies PieceOAuthRecipe<unknown, unknown, PieceOAuthAccount, keyof typeof oidcScopes>;
 
   const create = definePiece({

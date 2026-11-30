@@ -11,6 +11,7 @@ const metadataSchema = z.object({
   token_endpoint: httpURL,
   userinfo_endpoint: httpURL.optional(),
   end_session_endpoint: httpURL.optional(),
+  code_challenge_methods_supported: z.array(z.string()).optional(),
 });
 
 /** The parts of an OpenID Connect discovery document FrogBot reads. */
@@ -84,6 +85,11 @@ export async function oauthEndpoints(
   }
 
   const metadata = await discoverOidc(recipe.issuer);
+  if (recipe.pkce && !metadata.code_challenge_methods_supported?.includes('S256')) {
+    throw frogbotError('oauth.configuration', {
+      detail: `${recipe.issuer} doesn't list S256 in code_challenge_methods_supported, so FrogBot can't rely on PKCE.`,
+    });
+  }
 
   return { authorizationUrl: metadata.authorization_endpoint, tokenUrl: metadata.token_endpoint };
 }

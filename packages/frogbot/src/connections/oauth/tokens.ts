@@ -232,7 +232,12 @@ export function oauthAuth({
 const accountSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
-  email: z.string().trim().toLowerCase().pipe(z.email()).optional(),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.email())
+    .transform((value) => value.toLowerCase())
+    .optional(),
 });
 
 /** Checks an account a recipe returned: a non-empty `id` and `label`, and a valid `email`. */
