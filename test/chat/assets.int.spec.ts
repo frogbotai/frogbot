@@ -234,7 +234,7 @@ describe('chat assets', () => {
 
   afterAll(async () => {
     await booted.shutdown();
-    await fs.rm(path.resolve(CHAT_ASSETS_SLUG), { recursive: true, force: true });
+    await fs.rm(path.resolve('files', CHAT_ASSETS_SLUG), { recursive: true, force: true });
   });
 
   beforeEach(async () => {
@@ -499,7 +499,7 @@ describe('chat assets', () => {
     const response = await uploadOffice({ bytes, filename: 'report.docx' });
     const { doc } = (await response.json()) as { doc: Asset };
 
-    const stored = await fs.readFile(path.resolve(CHAT_ASSETS_SLUG, doc.filename));
+    const stored = await fs.readFile(path.resolve('files', CHAT_ASSETS_SLUG, doc.filename));
 
     expect(response.status).toBe(201);
     expect(doc).toMatchObject({
@@ -517,7 +517,7 @@ describe('chat assets', () => {
     const response = await uploadOffice({ bytes, filename: 'budget.xlsx' });
     const { doc } = (await response.json()) as { doc: Asset };
 
-    const stored = await fs.readFile(path.resolve(CHAT_ASSETS_SLUG, doc.filename));
+    const stored = await fs.readFile(path.resolve('files', CHAT_ASSETS_SLUG, doc.filename));
 
     expect(response.status).toBe(201);
     expect(doc).toMatchObject({
@@ -706,7 +706,7 @@ describe('chat assets', () => {
         ],
       });
       expect(await countAssets()).toBe(before);
-      await expect(fs.access(path.resolve(CHAT_ASSETS_SLUG, filename))).rejects.toThrow();
+      await expect(fs.access(path.resolve('files', CHAT_ASSETS_SLUG, filename))).rejects.toThrow();
     },
   );
 
