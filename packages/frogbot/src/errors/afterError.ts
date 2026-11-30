@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { Problem } from '@frogbotai/protocol';
 import type { Config as PayloadConfig } from 'payload';
 
+import type { Logger } from '../frogbot.js';
 import { frogbotError } from './catalog.js';
 import { isFrogBotError } from './FrogBotError.js';
 import { toProblem } from './toProblem.js';
@@ -47,16 +48,38 @@ export function problemHeaders(problem: Problem, error: unknown): Headers {
   return headers;
 }
 
-/** A `Response` for any thrown value, for code that answers outside Payload's error route. */
+type ProblemLogger = Pick<Logger, 'error' | 'info'>;
+
+/** Logs a `FrogBotError` (error level at 500 or above) or a hidden error, with the request ID the caller sees. */
+export function logProblem(logger: ProblemLogger, error: unknown, problem: Problem): void {
+  const fields = { err: error, code: problem.code, requestId: problem.requestId };
+
+  if (isFrogBotError(error)) {
+    logger[problem.status >= 500 ? 'error' : 'info'](
+      fields,
+      `[frogbot] ${problem.code}: ${problem.detail}`,
+    );
+  } else if (problem.code === 'internal') {
+    logger.error(fields, `[frogbot] internal error in request ${problem.requestId}`);
+  }
+}
+
+/** A `Response` for any thrown value, for code that answers outside Payload's error route. Pass `logger` to log it as the root `afterError` hook does. */
 export function problemResponse(
   error: unknown,
-  { req, debug }: { req?: { headers?: Headers; user?: unknown }; debug?: boolean } = {},
+  {
+    req,
+    debug,
+    logger,
+  }: { req?: { headers?: Headers; user?: unknown }; debug?: boolean; logger?: ProblemLogger } = {},
 ): Response {
   const problem = toProblem(error, {
     requestId: requestIdFor(req),
     signedIn: Boolean(req?.user),
     debug,
   });
+
+  if (logger) logProblem(logger, error, problem);
 
   return Response.json(problem, {
     status: problem.status,
@@ -129,19 +152,7 @@ export const problemAfterError: PayloadAfterErrorHook = ({ error, graphqlResult,
 
   problemHeaders(problem, error).forEach((value, key) => req.responseHeaders!.set(key, value));
 
-  if (isFrogBotError(error)) {
-    const level = problem.status >= 500 ? 'error' : 'info';
-
-    req.payload?.logger[level](
-      { err: error, code: problem.code, requestId: problem.requestId },
-      `[frogbot] ${problem.code}: ${problem.detail}`,
-    );
-  } else if (problem.code === 'internal') {
-    req.payload?.logger.error(
-      { err: error, code: problem.code, requestId: problem.requestId },
-      `[frogbot] internal error in request ${problem.requestId}`,
-    );
-  }
+  if (req.payload) logProblem(req.payload.logger, error, problem);
 
   return { response: problem, status: problem.status };
 };

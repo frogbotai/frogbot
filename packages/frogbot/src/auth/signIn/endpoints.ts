@@ -3,7 +3,6 @@ import {
   consumeOAuthState,
   createOAuthState,
   exchangeOAuthCode,
-  isOAuthError,
   lookupOAuthAccount,
 } from '../../connections/oauth/index.js';
 import type { Endpoint } from '../../endpoints/types.js';
@@ -56,9 +55,6 @@ async function routeURLs({
 
 const unknownMethod = () => frogbotError('route.not-found', 'No sign-in method at this path.');
 
-const signInFailure = (error: unknown) =>
-  isOAuthError(error) ? error : frogbotError('internal', { cause: error });
-
 export function buildSignInEndpoints({
   collectionSlug,
   methods,
@@ -73,7 +69,7 @@ export function buildSignInEndpoints({
     methods.find(({ slug }) => slug === req.routeParams?.piece);
 
   const failure = (req: FrogBotRequest, error: unknown, headers: Headers) => {
-    const problem = problemResponse(error, { req });
+    const problem = problemResponse(error, { req, logger: req.frogbot.logger });
 
     problem.headers.forEach((value, key) => headers.set(key, value));
 
@@ -109,7 +105,7 @@ export function buildSignInEndpoints({
 
           return new Response(null, { status: 302, headers });
         } catch (error) {
-          return failure(req, signInFailure(error), headers);
+          return failure(req, error, headers);
         }
       },
     },
@@ -210,7 +206,7 @@ export function buildSignInEndpoints({
             headers,
           });
         } catch (error) {
-          return failure(req, signInFailure(error), headers);
+          return failure(req, error, headers);
         }
       },
     },
