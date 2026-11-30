@@ -16,6 +16,11 @@ import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAd
 const CLIENT_ID = 'frogbot-app';
 const CLIENT_SECRET = 'oidc-secret';
 
+const idToken = (claims: Record<string, unknown>) =>
+  [{ alg: 'none' }, claims, 'sig']
+    .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
+    .join('.');
+
 type Person = { sub: string; email: string; name?: string; email_verified?: boolean | string };
 
 describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
@@ -97,6 +102,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
         authorization_endpoint: `${issuer}/v1/authorize`,
         token_endpoint: `${issuer}/v1/token`,
         userinfo_endpoint: `${issuer}/v1/userinfo`,
+        code_challenge_methods_supported: ['S256'],
       });
     }
 
@@ -126,7 +132,17 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
       const token = `token-${tokens.size}`;
       tokens.set(token, entry.person);
 
-      return Response.json({ access_token: token, token_type: 'Bearer', expires_in: 600 });
+      return Response.json({
+        access_token: token,
+        token_type: 'Bearer',
+        expires_in: 600,
+        id_token: idToken({
+          iss: `${idpURL}${pathname.slice(0, -'/v1/token'.length)}`,
+          aud: CLIENT_ID,
+          sub: entry.person.sub,
+          exp: Math.floor(Date.now() / 1000) + 600,
+        }),
+      });
     }
 
     if (req.method === 'GET' && pathname.endsWith('/v1/userinfo')) {
