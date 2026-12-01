@@ -266,4 +266,5 @@ Check local source, types and tests instead of memory or web copies. These are l
 | `~/code/opencode`                  | `opencode` 1.x (`dev` branch).                                                                                                                                  |
 | `~/code/opencode-v2`               | `opencode` 2.x (`v2` worktree; Effect-based `core`, `protocol`, `server`, `ai`, `sdk`, `cli`). Use the line that matches the version in question and say which. |
 | `~/code/firmware`                  | FrogBot's previous iteration: the UI spec.                                                                                                                      |
+| `~/code/orca`                      | Orca (`stablyai/orca`, MIT): agent coordinator and sub-agent UI in a desktop app. Code may be copied; keep its MIT notice with the copied code.                 |
 | `~/code/strapi`, `~/code/directus` | Ideas for CMS and data-platform design; never the truth for FrogBot behavior.                                                                                   |
