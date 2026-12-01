@@ -80,7 +80,7 @@ describe('gateway integration — /v1/responses wire fidelity (mock tier)', () =
     );
 
     const { status } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-5',
+      model: 'openai/gpt-5.5',
       input: 'hi',
       reasoning: { effort: 'high', summary: 'auto' },
       text: {
@@ -103,7 +103,7 @@ describe('gateway integration — /v1/responses wire fidelity (mock tier)', () =
     const app = makeApp('openai', createErrorFinishModel());
 
     const { status, body } = await postJson<ResponsesBody>(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'hi',
     });
 

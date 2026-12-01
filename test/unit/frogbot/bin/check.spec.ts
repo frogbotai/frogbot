@@ -184,7 +184,7 @@ describe('frogbot check', () => {
 
   it('reports an unconfigured model ID as CONFIG_INVALID', async () => {
     await makeFixture(
-      `${USERS}\n  ai: { providers: { anthropic: { apiKey: 'sk-test' } } },\n  agents: [{ slug: 'assistant', model: 'openai/gpt-4o-mini', instructions: 'Assist.' }],`,
+      `${USERS}\n  ai: { providers: { anthropic: { apiKey: 'sk-test' } } },\n  agents: [{ slug: 'assistant', model: 'openai/gpt-6-luna', instructions: 'Assist.' }],`,
     );
 
     const result = await runCheck();
@@ -193,7 +193,7 @@ describe('frogbot check', () => {
     expect(result.stdout).toEqual([]);
     expect(result.writes).toBe(0);
     expect(result.stderr).toEqual([
-      expect.stringMatching(/^\[frogbot\] CONFIG_INVALID .*openai\/gpt-4o-mini/s),
+      expect.stringMatching(/^\[frogbot\] CONFIG_INVALID .*openai\/gpt-6-luna/s),
       '[frogbot] 1 issue found',
     ]);
   });

@@ -11,7 +11,7 @@ const triage = Output.object({
 type Triage = { priority: 'low' | 'high'; team: string };
 
 const generated = await frogbot.generateText({
-  model: 'openai/gpt-4o',
+  model: 'openai/gpt-6-sol',
   prompt: 'Classify',
   output: triage,
 });
@@ -19,7 +19,7 @@ const generated = await frogbot.generateText({
 expectTypeOf(generated.output).toEqualTypeOf<Triage>();
 
 const streamed = await frogbot.streamText({
-  model: 'openai/gpt-4o',
+  model: 'openai/gpt-6-sol',
   prompt: 'Classify',
   output: triage,
 });
@@ -27,24 +27,24 @@ const streamed = await frogbot.streamText({
 expectTypeOf(await streamed.output).toEqualTypeOf<Triage>();
 
 const tags = await frogbot.generateText({
-  model: 'openai/gpt-4o',
+  model: 'openai/gpt-6-sol',
   prompt: 'Tag it',
   output: Output.array({ element: z.string() }),
 });
 
 expectTypeOf(tags.output).toEqualTypeOf<string[]>();
 
-const plain = await frogbot.generateText({ model: 'openai/gpt-4o', prompt: 'Hello' });
+const plain = await frogbot.generateText({ model: 'openai/gpt-6-sol', prompt: 'Hello' });
 
 expectTypeOf(plain.output).toEqualTypeOf<string>();
 expectTypeOf(plain.text).toEqualTypeOf<string>();
 
-const plainStream = await frogbot.streamText({ model: 'openai/gpt-4o', prompt: 'Hello' });
+const plainStream = await frogbot.streamText({ model: 'openai/gpt-6-sol', prompt: 'Hello' });
 
 expectTypeOf(await plainStream.output).toEqualTypeOf<string>();
 
 const annotated: GenerateTextOpts = {
-  model: 'openai/gpt-4o',
+  model: 'openai/gpt-6-sol',
   prompt: 'Tag it',
   output: Output.json(),
 };
@@ -52,7 +52,7 @@ const annotated: GenerateTextOpts = {
 expectTypeOf((await frogbot.generateText(annotated)).output).toBeAny();
 
 const annotatedStream: StreamTextOpts = {
-  model: 'openai/gpt-4o',
+  model: 'openai/gpt-6-sol',
   prompt: 'Tag it',
   output: Output.object({ schema: z.object({ tag: z.string() }) }),
 };

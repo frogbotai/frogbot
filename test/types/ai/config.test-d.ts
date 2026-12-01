@@ -2,7 +2,7 @@ import type { AIConfig } from 'frogbot';
 
 const config = {
   providers: { openai: true },
-  routers: { judge: { model: 'openai/gpt-4o-mini' } },
+  routers: { judge: { model: 'openai/gpt-6-luna' } },
   defaultModel: 'judge',
 } satisfies AIConfig;
 
@@ -25,7 +25,7 @@ void withUnknownTranscriptionModel;
 
 const withSpeechModel = {
   providers: { mistral: true },
-  speechModel: 'mistral/voxtral-mini-tts-latest',
+  speechModel: 'groq/canopylabs/orpheus-v1-english',
   speechVoice: 'nova',
 } satisfies AIConfig;
 
@@ -41,7 +41,7 @@ void withUnknownSpeechModel;
 
 const withDefaultRouter: AIConfig = {
   providers: { openai: true },
-  routers: { judge: { model: 'openai/gpt-4o-mini' } },
+  routers: { judge: { model: 'openai/gpt-6-luna' } },
   // @ts-expect-error `defaultRouter` was removed; use `defaultModel`.
   defaultRouter: 'judge',
 };

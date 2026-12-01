@@ -39,14 +39,14 @@ describe('chat-completions route — top-level validation', () => {
   });
 
   it('rejects missing messages with 400 and param=messages', async () => {
-    const { status, body } = await post({ model: 'openai/gpt-4o-mini' });
+    const { status, body } = await post({ model: 'openai/gpt-6-luna' });
 
     expect(status).toBe(400);
     expect(body.error.param).toBe('messages');
   });
 
   it('rejects empty messages array with 400 and param=messages', async () => {
-    const { status, body } = await post({ model: 'openai/gpt-4o-mini', messages: [] });
+    const { status, body } = await post({ model: 'openai/gpt-6-luna', messages: [] });
 
     expect(status).toBe(400);
     expect(body.error.param).toBe('messages');
@@ -101,7 +101,7 @@ describe('chat-completions route — top-level validation', () => {
 describe('chat-completions route — per-message validation', () => {
   it('passes unknown role through schema (no invalid_request_body) — translator forwards it', async () => {
     const { body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'wizard', content: 'hi' }],
     });
 
@@ -110,7 +110,7 @@ describe('chat-completions route — per-message validation', () => {
 
   it('passes extra fields on known messages through schema without error', async () => {
     const { body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi', thinking: 'blah', vendor_field: 123 }],
     });
 
@@ -119,7 +119,7 @@ describe('chat-completions route — per-message validation', () => {
 
   it('passes extended response_format shapes through without error', async () => {
     const { body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
       response_format: { type: 'json_schema', json_schema: { name: 'Foo', schema: {} } },
     });
@@ -129,7 +129,7 @@ describe('chat-completions route — per-message validation', () => {
 
   it('passes unknown audio format through schema — translator rejects with unsupported_modality', async () => {
     const { status, body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         {
           role: 'user',
@@ -145,7 +145,7 @@ describe('chat-completions route — per-message validation', () => {
 
   it('rejects user message without content with param=messages[0].content', async () => {
     const { status, body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user' }],
     });
 
@@ -155,7 +155,7 @@ describe('chat-completions route — per-message validation', () => {
 
   it('rejects tool message without tool_call_id with precise param', async () => {
     const { status, body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'tool', content: 'result' }],
     });
 
@@ -165,7 +165,7 @@ describe('chat-completions route — per-message validation', () => {
 
   it('rejects assistant tool_call without function.name with precise param', async () => {
     const { status, body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         {
           role: 'assistant',
@@ -181,7 +181,7 @@ describe('chat-completions route — per-message validation', () => {
 
   it('rejects user content part with unknown type with unsupported_modality from translator', async () => {
     const { status, body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         {
           role: 'user',
@@ -199,7 +199,7 @@ describe('chat-completions route — per-message validation', () => {
 describe('chat-completions route — translator semantic rejections', () => {
   it('rejects remote image URL with 400 unsupported_modality and image_url.url param', async () => {
     const { status, body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         {
           role: 'user',
@@ -215,7 +215,7 @@ describe('chat-completions route — translator semantic rejections', () => {
 
   it('rejects malformed tool-call JSON with 400 invalid_tool_arguments and precise param', async () => {
     const { status, body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         {
           role: 'assistant',
@@ -238,7 +238,7 @@ describe('chat-completions route — translator semantic rejections', () => {
 
   it('rejects file_id references with 400 unsupported_modality and file_id param', async () => {
     const { status, body } = await post({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         {
           role: 'user',
@@ -256,16 +256,16 @@ describe('chat-completions route — translator semantic rejections', () => {
 describe('chat-completions route — regression: 500→400 conversion', () => {
   it.each([
     ['empty body', {}],
-    ['null messages', { model: 'openai/gpt-4o-mini', messages: null }],
-    ['messages as string', { model: 'openai/gpt-4o-mini', messages: 'oops' }],
+    ['null messages', { model: 'openai/gpt-6-luna', messages: null }],
+    ['messages as string', { model: 'openai/gpt-6-luna', messages: 'oops' }],
     [
       'user message with null content',
-      { model: 'openai/gpt-4o-mini', messages: [{ role: 'user', content: null }] },
+      { model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: null }] },
     ],
     [
       'tool_calls without id',
       {
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         messages: [
           {
             role: 'assistant',

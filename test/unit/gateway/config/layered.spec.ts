@@ -79,7 +79,7 @@ describe('loadLayeredConfig', () => {
       explicit,
       `export default {
         providers: {},
-        catalog: new Map([['openai/gpt-4o', { id: 'openai/gpt-4o' }]]),
+        catalog: new Map([['openai/gpt-6-sol', { id: 'openai/gpt-6-sol' }]]),
         tracer: { name: 'file-tracer' },
       };\n`,
     );
@@ -87,7 +87,7 @@ describe('loadLayeredConfig', () => {
     const result = await loadLayeredConfig({ cwd: project, configPath: explicit, env: testEnv() });
 
     expect(result.config.basePath).toBe('/api');
-    expect([...(result.config.catalog?.keys() ?? [])]).toEqual(['openai/gpt-4o']);
+    expect([...(result.config.catalog?.keys() ?? [])]).toEqual(['openai/gpt-6-sol']);
     expect(result.config.tracer).toEqual({ name: 'file-tracer' });
   });
 

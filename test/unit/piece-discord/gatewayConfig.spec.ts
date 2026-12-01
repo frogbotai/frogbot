@@ -33,7 +33,7 @@ describe('Discord Gateway deployment configuration', () => {
           {
             slug: 'ops',
             instructions: 'Handle incoming Discord events.',
-            model: 'openai/gpt-4o',
+            model: 'openai/gpt-6-sol',
             channels: conversational ? [discord] : [],
             triggers: triggers
               ? [{ trigger: discord.triggers.messageCreated, handler: async () => {} }]
@@ -73,7 +73,7 @@ describe('Discord Gateway deployment configuration', () => {
           {
             slug: 'ops',
             instructions: 'Handle incoming events.',
-            model: 'openai/gpt-4o',
+            model: 'openai/gpt-6-sol',
             tools: [discord],
             triggers: httpTrigger
               ? [{ trigger: telegram.triggers.newUpdate, handler: async () => {} }]

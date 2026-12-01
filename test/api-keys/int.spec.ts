@@ -752,27 +752,27 @@ describe('API keys plugin integration', () => {
     };
 
     it('lists only the models a user may use', async () => {
-      await setOwnerModels(['openai/gpt-4.1', 'openai/gpt-4.1-mini']);
+      await setOwnerModels(['openai/gpt-6.1-sol', 'openai/gpt-5.6-terra']);
 
-      expect(await listModels(session)).toEqual(['openai/gpt-4.1', 'openai/gpt-4.1-mini']);
+      expect(await listModels(session)).toEqual(['openai/gpt-5.6-terra', 'openai/gpt-6.1-sol']);
     });
 
     it("lists only an API key's models", async () => {
-      await setOwnerModels(['openai/gpt-4.1', 'openai/gpt-4.1-mini']);
+      await setOwnerModels(['openai/gpt-6.1-sol', 'openai/gpt-5.6-terra']);
 
-      const key = await mintKey({ models: ['openai/gpt-4.1'] });
+      const key = await mintKey({ models: ['openai/gpt-6.1-sol'] });
 
       expect(key.status, JSON.stringify(key.body)).toBe(201);
-      expect(await listModels({ 'x-service-key': key.body.token })).toEqual(['openai/gpt-4.1']);
+      expect(await listModels({ 'x-service-key': key.body.token })).toEqual(['openai/gpt-6.1-sol']);
     });
 
     it('lists every configured model for a user with no models list', async () => {
       await setOwnerModels([]);
 
       expect(await listModels(session)).toEqual([
-        'openai/gpt-4.1',
-        'openai/gpt-4.1-mini',
-        'openai/gpt-4o',
+        'openai/gpt-5.6-terra',
+        'openai/gpt-6-sol',
+        'openai/gpt-6.1-sol',
       ]);
     });
 

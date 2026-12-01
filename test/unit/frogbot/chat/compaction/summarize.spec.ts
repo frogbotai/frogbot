@@ -29,7 +29,7 @@ describe('summarize', () => {
     const text = Array.from({ length: 16 }, (_, index) => section(index, 9_970)).join('\n\n');
     const { req } = fakeRequest({ text, usage: { inputTokens: 900, outputTokens: 40_000 } });
 
-    const summary = await summarize({ req, model: 'openai/gpt-5', messages, update: false });
+    const summary = await summarize({ req, model: 'openai/gpt-5.5', messages, update: false });
 
     expect(text.length).toBeGreaterThan(128_000);
     expect(summary.text.length).toBeLessThanOrEqual(128_000);
@@ -46,7 +46,7 @@ describe('summarize', () => {
     const text = `${section(1, 200_000)}`;
     const { req } = fakeRequest({ text, usage: {} });
 
-    const summary = await summarize({ req, model: 'openai/gpt-5', messages, update: false });
+    const summary = await summarize({ req, model: 'openai/gpt-5.5', messages, update: false });
 
     expect(summary.text.length).toBeLessThanOrEqual(128_000);
     expect(summary.text.endsWith(SUMMARY_SHORTENED)).toBe(true);
@@ -60,7 +60,7 @@ describe('summarize', () => {
     });
 
     await expect(
-      summarize({ req, model: 'openai/gpt-5', messages, update: false }),
+      summarize({ req, model: 'openai/gpt-5.5', messages, update: false }),
     ).resolves.toEqual({ text, tokens: { input: 20, output: 6 } });
 
     const sent = generateText.mock.calls[0][0];
@@ -79,7 +79,7 @@ describe('summarize', () => {
       { text: '## Objective\n- Frogs.', usage: { inputTokens: 12, outputTokens: 5 } },
     );
 
-    const summary = await summarize({ req, model: 'openai/gpt-5', messages, update: true });
+    const summary = await summarize({ req, model: 'openai/gpt-5.5', messages, update: true });
 
     expect(summary).toEqual({ text: '## Objective\n- Frogs.', tokens: { input: 22, output: 5 } });
     expect(generateText).toHaveBeenCalledTimes(2);
@@ -95,7 +95,7 @@ describe('summarize', () => {
     const { req } = fakeRequest({ text: 'Frogs.', usage: {} }, { text: 'Still frogs.', usage: {} });
 
     await expect(
-      summarize({ req, model: 'openai/gpt-5', messages, update: false }),
+      summarize({ req, model: 'openai/gpt-5.5', messages, update: false }),
     ).rejects.toMatchObject({ code: 'turn.compaction-failed' });
   });
 
@@ -103,7 +103,7 @@ describe('summarize', () => {
     const { req } = fakeRequest({ text: '  ', usage: {} }, { text: '', usage: {} });
 
     await expect(
-      summarize({ req, model: 'openai/gpt-5', messages, update: false }),
+      summarize({ req, model: 'openai/gpt-5.5', messages, update: false }),
     ).rejects.toThrow('The model returned an empty summary.');
   });
 });

@@ -57,7 +57,7 @@ describe('AI config types', () => {
       location: 'global',
       googleAuthOptions: { keyFilename: '/secrets/sa.json' },
       anthropic: { location: 'us-east5' },
-      models: ['gemini-3.5-flash', 'claude-sonnet-4-6'],
+      models: ['gemini-3.8-flash', 'claude-sonnet-4-6'],
     };
 
     expectTypeOf(reproduction.providers.vertex).toMatchTypeOf<ProviderConfig['vertex']>();
@@ -74,7 +74,7 @@ describe('AI config types', () => {
       // @ts-expect-error Vertex uses Google credentials, not an API key
       { project: 'example-project', location: 'global', apiKey: 'key' },
       // @ts-expect-error a Vertex model must be in the vertex catalog
-      { project: 'example-project', location: 'global', models: ['gpt-4o'] },
+      { project: 'example-project', location: 'global', models: ['gpt-6-sol'] },
       // @ts-expect-error Vertex Claude models have no @default suffix
       { project: 'example-project', location: 'global', models: ['claude-sonnet-4-6@default'] },
       // @ts-expect-error googleAuthOptions are google-auth-library options
@@ -88,7 +88,7 @@ describe('AI config types', () => {
     expectTypeOf<FrogBotTypes['models']>().toEqualTypeOf<CatalogModelId>();
     expectTypeOf<ModelId>().toEqualTypeOf<CatalogModelId>();
     expectTypeOf<NonNullable<AIConfig['defaultModel']>>().toEqualTypeOf<ModelId>();
-    expectTypeOf<'openai/gpt-4o'>().toMatchTypeOf<AgentModelId>();
+    expectTypeOf<'openai/gpt-6-sol'>().toMatchTypeOf<AgentModelId>();
     expectTypeOf<'bedrock/us.anthropic.claude-sonnet-4-6'>().toMatchTypeOf<ModelId>();
     expectTypeOf<'anthropic/claude-haiku-4-5'>().toMatchTypeOf<AgentConfig['model']>();
   });

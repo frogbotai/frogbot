@@ -62,7 +62,7 @@ describe('system prompts must reach upstream on all text routes', () => {
     );
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         { role: 'system', content: 'Be brief.' },
         { role: 'user', content: 'Say hi' },

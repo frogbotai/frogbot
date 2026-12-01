@@ -21,7 +21,7 @@ function base(plugins: Plugin[]): FrogBotConfig {
     ],
     ai: {
       providers: { openai: { apiKey: 'test' } },
-      routers: { smart: { model: 'openai/gpt-4o' } },
+      routers: { smart: { model: 'openai/gpt-6-sol' } },
     },
     plugins,
   };
@@ -45,7 +45,7 @@ function field(config: FrogBotConfig, slug: string, name: string): AnyField {
 }
 
 const owners: Record<string, Record<string, unknown>> = {
-  1: { id: 1, name: 'Ada', models: ['openai/gpt-4o'], monthlyBudget: 50 },
+  1: { id: 1, name: 'Ada', models: ['openai/gpt-6-sol'], monthlyBudget: 50 },
   2: { id: 2, name: 'Bo', models: [] },
 };
 
@@ -159,10 +159,10 @@ describe('aiPolicyPlugin key limits', () => {
   it('offers only the owner models in filterOptions', async () => {
     const result = await apply();
     const { filterOptions } = field(result, 'api-keys', 'models');
-    const options = ['smart', 'openai/gpt-4o'];
+    const options = ['smart', 'openai/gpt-6-sol'];
 
     await expect(filterOptions({ data: { owner: 1 }, options, req: request() })).resolves.toEqual([
-      'openai/gpt-4o',
+      'openai/gpt-6-sol',
     ]);
     await expect(filterOptions({ data: { owner: 2 }, options, req: request() })).resolves.toEqual(
       options,
@@ -173,7 +173,7 @@ describe('aiPolicyPlugin key limits', () => {
     const check = validate(await apply(), 'models');
 
     await expect(check(['smart'], [])).resolves.toBe(`"smart" isn't allowed for Ada.`);
-    await expect(check(['openai/gpt-4o'], [])).resolves.toBe(true);
+    await expect(check(['openai/gpt-6-sol'], [])).resolves.toBe(true);
     await expect(check(['smart'], ['smart'])).resolves.toBe(true);
     await expect(check(['smart'], [], request(null, { apiKeyRotatedFrom: 9 }))).resolves.toBe(true);
     await expect(check(['nope'], [])).resolves.toBe('validation:invalidSelection');
@@ -183,8 +183,8 @@ describe('aiPolicyPlugin key limits', () => {
   it('refuses a models value that is not a list', async () => {
     const check = validate(await apply(), 'models');
 
-    await expect(check('openai/gpt-4o', [])).resolves.toBe('validation:invalidSelection');
-    await expect(check({ 0: 'openai/gpt-4o' }, [])).resolves.toBe('validation:invalidSelection');
+    await expect(check('openai/gpt-6-sol', [])).resolves.toBe('validation:invalidSelection');
+    await expect(check({ 0: 'openai/gpt-6-sol' }, [])).resolves.toBe('validation:invalidSelection');
     await expect(check('smart', ['smart'], request(null, { apiKeyRotatedFrom: 9 }))).resolves.toBe(
       'validation:invalidSelection',
     );
@@ -222,7 +222,7 @@ describe('aiPolicyPlugin key limits', () => {
     ) => unknown;
 
     const keyUser = { id: 1, collection: 'users', apiKey: { id: 7, name: 'CI' } };
-    const originalDoc = { models: ['openai/gpt-4o'], monthlyBudget: 25 };
+    const originalDoc = { models: ['openai/gpt-6-sol'], monthlyBudget: 25 };
 
     expect(() => hook({ data: { monthlyBudget: 40 }, originalDoc, req: request(keyUser) })).toThrow(
       "API keys can't change their own limits. Sign in to change them.",
@@ -248,23 +248,23 @@ describe('aiPolicyPlugin key limits', () => {
       args: Record<string, unknown>,
     ) => unknown;
 
-    const parent = { id: 7, name: 'CI', models: ['openai/gpt-4o'], monthlyBudget: 20 };
+    const parent = { id: 7, name: 'CI', models: ['openai/gpt-6-sol'], monthlyBudget: 20 };
     const keyUser = { id: 1, collection: 'users', apiKey: parent };
     const models = validate(result, 'models');
     const budget = validate(result, 'monthlyBudget');
 
     expect(hook({ data: { name: 'child' }, operation: 'create', req: request(keyUser) })).toEqual({
       name: 'child',
-      models: ['openai/gpt-4o'],
+      models: ['openai/gpt-6-sol'],
       monthlyBudget: 20,
     });
     expect(
       hook({
-        data: { name: 'child', models: ['openai/gpt-4o'], monthlyBudget: 5 },
+        data: { name: 'child', models: ['openai/gpt-6-sol'], monthlyBudget: 5 },
         operation: 'create',
         req: request(keyUser),
       }),
-    ).toEqual({ name: 'child', models: ['openai/gpt-4o'], monthlyBudget: 5 });
+    ).toEqual({ name: 'child', models: ['openai/gpt-6-sol'], monthlyBudget: 5 });
     await expect(models(['smart'], undefined, request(keyUser), 2)).resolves.toBe(
       '"smart" isn\'t allowed for API key "CI".',
     );
@@ -288,18 +288,18 @@ describe('aiPolicyPlugin key limits', () => {
       request({ id: 1, collection: 'users', ...own, apiKey: { id: 7, name: 'CI', ...apiKey } });
 
     await expect(
-      generate?.({ req: user({ models: ['openai/gpt-4o'] }), model: 'smart' }),
+      generate?.({ req: user({ models: ['openai/gpt-6-sol'] }), model: 'smart' }),
     ).rejects.toMatchObject({
       message: 'Model "smart" is not allowed for API key "CI".',
       status: 403,
       code: 'model_not_allowed',
     });
     await expect(
-      generate?.({ req: user({ models: ['openai/gpt-4o'] }), model: 'openai/gpt-4o' }),
+      generate?.({ req: user({ models: ['openai/gpt-6-sol'] }), model: 'openai/gpt-6-sol' }),
     ).resolves.toBe(true);
     await expect(
       generate?.({
-        req: user({ models: ['smart'] }, { models: ['openai/gpt-4o'] }),
+        req: user({ models: ['smart'] }, { models: ['openai/gpt-6-sol'] }),
         model: 'smart',
       }),
     ).rejects.toMatchObject({

@@ -24,7 +24,7 @@ const ai: AIConfig = {
   providers: { openai: true },
   routers: {
     search: { model: EMBEDDING },
-    writer: { model: 'openai/gpt-5-nano' },
+    writer: { model: 'openai/gpt-5.6-luna' },
   },
 };
 
@@ -69,7 +69,7 @@ describe('getConfiguredEmbeddingModelIds', () => {
     expect(ids).toContain(EMBEDDING);
     expect(ids).toContain('search');
     expect(ids).not.toContain('writer');
-    expect(ids).not.toContain('openai/gpt-5-nano');
+    expect(ids).not.toContain('openai/gpt-5.6-luna');
   });
 });
 
@@ -211,8 +211,8 @@ describe('sanitizeEmbedFrom', () => {
     ['not configured', 'anthropic/voyage-3', "model 'anthropic/voyage-3' is not configured"],
     [
       'not an embedding model',
-      'openai/gpt-5-nano',
-      "model 'openai/gpt-5-nano' is not an embedding model",
+      'openai/gpt-5.6-luna',
+      "model 'openai/gpt-5.6-luna' is not an embedding model",
     ],
     ['a router to a chat model', 'writer', "model 'writer' is not an embedding model"],
   ])('rejects a model that is %s at runtime', (_label, model, problem) => {
@@ -223,11 +223,11 @@ describe('sanitizeEmbedFrom', () => {
 
   it('warns about a bad model at build time', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const model = 'openai/gpt-5-nano' as ModelId;
+    const model = 'openai/gpt-5.6-luna' as ModelId;
 
     expect(check([posts([title, vector({ model })])], { mode: 'codegen' })).not.toThrow();
     expect(warn).toHaveBeenCalledWith(
-      failure('embedding', "model 'openai/gpt-5-nano' is not an embedding model"),
+      failure('embedding', "model 'openai/gpt-5.6-luna' is not an embedding model"),
     );
   });
 

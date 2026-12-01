@@ -147,15 +147,15 @@ describe('aiField value field', () => {
   });
 
   it('records the model in the marker when one is given', () => {
-    const { value } = make({ model: 'openai/gpt-5-nano' });
+    const { value } = make({ model: 'openai/gpt-5.6-luna' });
 
     expect(value.admin?.custom).toEqual({
-      frogbot: { kind: { ...kind, model: 'openai/gpt-5-nano' } },
+      frogbot: { kind: { ...kind, model: 'openai/gpt-5.6-luna' } },
     });
   });
 
   it('does not keep inputs, prompt or model on the field', () => {
-    const { value } = make({ model: 'openai/gpt-5-nano' });
+    const { value } = make({ model: 'openai/gpt-5.6-luna' });
 
     expect(value).not.toHaveProperty('inputs');
     expect(value).not.toHaveProperty('prompt');

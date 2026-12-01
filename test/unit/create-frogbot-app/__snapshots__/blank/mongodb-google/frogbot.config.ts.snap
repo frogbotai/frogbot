@@ -21,7 +21,7 @@ const config: FrogBotConfig = {
   collections: [Users, Files],
   tools: [...todoTools],
   ai: {
-    defaultModel: 'google/gemini-3.5-flash',
+    defaultModel: 'google/gemini-3.8-flash',
     providers: { google: true },
   },
   admin: { meta: { applicationName: 'my-app' } },

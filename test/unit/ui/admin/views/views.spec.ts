@@ -593,7 +593,7 @@ describe('FrogBot admin views', () => {
 
   it('ChatView starts an existing chat at its latest active user message selection', async () => {
     const user = { id: 'user-1' };
-    const latest = { id: 14, role: 'user', parts: [], model: 'openai/gpt-5', reasoning: 'high' };
+    const latest = { id: 14, role: 'user', parts: [], model: 'openai/gpt-5.5', reasoning: 'high' };
     const find = vi.fn(({ limit }: { limit: number }) =>
       Promise.resolve({ docs: limit === 1 ? [latest] : [] }),
     );
@@ -620,7 +620,7 @@ describe('FrogBot admin views', () => {
         ],
       },
     });
-    expect(element?.props.initialSelection).toEqual({ model: 'openai/gpt-5', reasoning: 'high' });
+    expect(element?.props.initialSelection).toEqual({ model: 'openai/gpt-5.5', reasoning: 'high' });
   });
 
   it('ChatView leaves the selection to preferences when the latest message has no model', async () => {

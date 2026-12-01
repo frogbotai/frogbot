@@ -428,7 +428,7 @@ describe('Raw provider clients', () => {
   it('uses a raw createOpenRouter() client and ignores models narrowing on it', async () => {
     const { createOpenRouter } = await import('@openrouter/ai-sdk-provider');
     const client = Object.assign(createOpenRouter({ apiKey: 'sk-or-v1-raw' }), {
-      models: ['openai/gpt-5'],
+      models: ['openai/gpt-5.5'],
     });
 
     const gateway = createGateway({ providers: { openrouter: client } as never });
@@ -443,7 +443,7 @@ describe('Raw provider clients', () => {
 
   it('enforces models narrowing on an OpenRouter config object', async () => {
     const gateway = createGateway({
-      providers: { openrouter: { apiKey: 'sk-or-v1-x', models: ['openai/gpt-5'] } },
+      providers: { openrouter: { apiKey: 'sk-or-v1-x', models: ['openai/gpt-5.5'] } },
     });
 
     const { status } = await chat(gateway, MODEL);
@@ -478,7 +478,7 @@ describe('Raw provider clients', () => {
       providers: { openai: createOpenAI({ apiKey: 'sk-raw-openai-instance' }) },
     });
 
-    const { status, text } = await chat(gateway, 'openai/gpt-4o');
+    const { status, text } = await chat(gateway, 'openai/gpt-6-sol');
 
     expect(status, text).toBe(200);
     expect(JSON.parse(text).choices[0].message.content).toBe('ok');

@@ -92,6 +92,11 @@ function makeReq({
                   reasoningOptions: [{ type: 'effort', values: ['minimal', 'low'] }],
                 },
                 { id: 'thinker', mode: 'chat', reasoning: true },
+                {
+                  id: 'budget',
+                  mode: 'chat',
+                  reasoningOptions: [{ type: 'budget_tokens', min: 1024 }],
+                },
               ],
             },
           },
@@ -523,7 +528,7 @@ describe('chat title requests', () => {
 
   it('sends no reasoning options to a budget-only model', async () => {
     const request = await sendTitleRequest([userMessage], {
-      smallModel: 'anthropic/claude-haiku-4-5',
+      smallModel: 'internal/budget',
     });
 
     expect(request).not.toHaveProperty('providerOptions');

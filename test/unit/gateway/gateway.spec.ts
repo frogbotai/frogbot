@@ -52,13 +52,11 @@ describe('createGateway', () => {
 
   it('enforces model allowlists for in-process resolvers', () => {
     const gw = createGateway({
-      providers: { openai: { apiKey: 'test-key', models: ['gpt-4o'] } },
+      providers: { openai: { apiKey: 'test-key', models: ['gpt-6-sol'] } },
     });
 
-    expect(() => gw.chatModel('openai/gpt-4o')).not.toThrow();
-    expect(() => gw.chatModel('openai/gpt-4o-mini')).toThrow(
-      'Model "openai/gpt-4o-mini" not found',
-    );
+    expect(() => gw.chatModel('openai/gpt-6-sol')).not.toThrow();
+    expect(() => gw.chatModel('openai/gpt-6-luna')).toThrow('Model "openai/gpt-6-luna" not found');
   });
 
   it.each(['openai/whisper-1', 'openai/gpt-4o-transcribe', 'openai/gpt-4o-mini-transcribe'])(
@@ -72,7 +70,7 @@ describe('createGateway', () => {
 
   it('enforces model allowlists for HTTP routes', async () => {
     const gw = createGateway({
-      providers: { openai: { apiKey: 'test-key', models: ['gpt-4o'] } },
+      providers: { openai: { apiKey: 'test-key', models: ['gpt-6-sol'] } },
     });
 
     const response = await gw.handler(
@@ -80,7 +78,7 @@ describe('createGateway', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: 'openai/gpt-4o-mini',
+          model: 'openai/gpt-6-luna',
           messages: [{ role: 'user', content: 'hi' }],
         }),
       }),
@@ -115,7 +113,7 @@ describe('createGateway', () => {
 
     gw.registry.openai = { languageModel: () => model } as unknown as typeof gw.registry.openai;
 
-    await generateText({ model: gw.chatModel('openai/gpt-4o-mini'), prompt: 'hi' });
+    await generateText({ model: gw.chatModel('openai/gpt-6-luna'), prompt: 'hi' });
 
     expect(beforeUpstream).toHaveBeenCalledOnce();
     expect(afterUpstream).toHaveBeenCalledOnce();

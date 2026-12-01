@@ -125,7 +125,7 @@ A provider's `models` list decides what the app can use, while an [agent's `mode
 | `smallModel` | `ModelId` | A recent low-cost model from the active model's provider | Model or router slug for internal utility calls such as naming chats. Must be a configured chat model. See [Choose a utility model](#choose-a-utility-model). |
 | `compaction` | `AICompactionConfig` | `{ auto: true, keep: 15_000 }` | How long chats are summarized to fit the model's context window. See [Compaction options](#compaction-options) and [Compaction](/chat/turns#compaction). |
 | `transcriptionModel` | `ModelId` | — | Model or router slug the chat composer's microphone uses for speech-to-text. Must be a configured transcription model. Unset: no microphone. See [Voice input](/chat/ui-chat#voice-input). |
-| `speechModel` | `ModelId` | — | Model or router slug that reads AI replies aloud in chat, for example `mistral/voxtral-mini-tts-latest`. Must be a configured speech model. Unset: no read aloud button. See [Read aloud](/chat/ui-chat#read-aloud). |
+| `speechModel` | `ModelId` | — | Model or router slug that reads AI replies aloud in chat, for example `groq/canopylabs/orpheus-v1-english`. Must be a configured speech model. Unset: no read aloud button. See [Read aloud](/chat/ui-chat#read-aloud). |
 | `speechVoice` | `string` | The provider's default voice | Voice name passed to `speechModel`, such as `nova` for OpenAI. |
 | `hooks` | `AIHooks` | No hooks | Lifecycle hooks for every operation. See [Observe calls](#observe-calls). |
 | `access` | `AIAccessConfig` | Every category allows signed-in users | Access rules per operation category. See [Control access](#control-access). |
@@ -215,8 +215,8 @@ ai: {
     openai: true
   },
   routers: {
-    fast: { model: 'openai/gpt-4o-mini' },
-    careful: { model: 'openai/o3' }
+    fast: { model: 'openai/gpt-6-luna' },
+    careful: { model: 'openai/gpt-6.2-sol' }
   },
   defaultModel: 'fast'
 }
@@ -247,9 +247,9 @@ ai: {
     openai: true
   },
   routers: {
-    utility: { model: 'openai/gpt-5-nano' }
+    utility: { model: 'openai/gpt-5.6-luna' }
   },
-  smallModel: 'utility' // or 'openai/gpt-5-nano'
+  smallModel: 'utility' // or 'openai/gpt-5.6-luna'
 }
 ```
 
@@ -644,12 +644,12 @@ const result = await sdk.ai.transcribe({
 })
 
 const response = await sdk.ai.chat({
-  model: 'openai/gpt-4o-mini',
+  model: 'openai/gpt-6-luna',
   messages: [{ role: 'user', content: 'Hello' }]
 })
 
 const audio = await sdk.ai.speech({
-  model: 'mistral/voxtral-mini-tts-latest',
+  model: 'groq/canopylabs/orpheus-v1-english',
   input: 'Hello'
 })
 ```
@@ -693,7 +693,7 @@ curl http://localhost:3000/api/v1/chat/completions \
   --header "Authorization: Bearer $FROGBOT_TOKEN" \
   --header "Content-Type: application/json" \
   --data '{
-    "model": "openai/gpt-4o-mini",
+    "model": "openai/gpt-6-luna",
     "messages": [{ "role": "user", "content": "Hello" }]
   }'
 ```

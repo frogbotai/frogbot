@@ -11,9 +11,9 @@ import {
 
 describe('presetFor', () => {
   it('creates a ModelCatalogEntry with the given id and base', () => {
-    type TestIds = 'openai/gpt-4o' | 'openai/gpt-4o-mini';
+    type TestIds = 'openai/gpt-6-sol' | 'openai/gpt-6-luna';
     const preset = presetFor<TestIds>();
-    const entry = preset('openai/gpt-4o', {
+    const entry = preset('openai/gpt-6-sol', {
       name: 'GPT-4o',
       modalities: { input: ['text', 'image'], output: ['text'] },
       operations: ['chat.completions'],
@@ -22,7 +22,7 @@ describe('presetFor', () => {
       providers: ['openai'],
     });
 
-    expect(entry.id).toBe('openai/gpt-4o');
+    expect(entry.id).toBe('openai/gpt-6-sol');
     expect(entry.name).toBe('GPT-4o');
     expect(entry.modalities.input).toContain('image');
     expect(entry.capabilities.vision).toBe(true);
@@ -71,7 +71,7 @@ describe('calculateCostUSD', () => {
 
 describe('defineModelCatalog', () => {
   const entry1: ModelCatalogEntry = {
-    id: 'openai/gpt-4o',
+    id: 'openai/gpt-6-sol',
     name: 'GPT-4o',
     modalities: { input: ['text'], output: ['text'] },
     operations: ['chat.completions'],
@@ -94,7 +94,7 @@ describe('defineModelCatalog', () => {
     const catalog = defineModelCatalog(entry1, entry2);
 
     expect(catalog.size).toBe(2);
-    expect(catalog.get('openai/gpt-4o')).toBe(entry1);
+    expect(catalog.get('openai/gpt-6-sol')).toBe(entry1);
     expect(catalog.get('anthropic/claude-4-sonnet')).toBe(entry2);
   });
 
@@ -131,7 +131,7 @@ describe('default catalog Bedrock inference profiles', () => {
 
 describe('supportsOperation', () => {
   const entry: ModelCatalogEntry = {
-    id: 'openai/gpt-4o',
+    id: 'openai/gpt-6-sol',
     name: 'GPT-4o',
     modalities: { input: ['text'], output: ['text'] },
     operations: ['chat.completions', 'embeddings'],

@@ -316,7 +316,7 @@ describe('gateway integration — /v1/chat/completions', () => {
   it('returns OpenAI-shaped error envelope for missing messages', async () => {
     const app = makeApp();
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
     });
 
     expect(status).toBe(400);
@@ -422,7 +422,7 @@ describe('gateway integration — error headers', () => {
   it('returns x-should-retry header on retryable errors', async () => {
     const app = makeAppRejectingKey('openai');
     const { status, headers } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
     });
 
@@ -917,7 +917,7 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         stream: true,
       }),
@@ -1034,7 +1034,7 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
       app,
       '/v1/chat/completions',
       {
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         messages: [{ role: 'user', content: 'hi' }],
       },
       { 'x-request-id': 'req-stage-7' },
@@ -1089,7 +1089,7 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
     );
 
     const { status, body } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'hi',
     });
 
@@ -1111,7 +1111,7 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
     });
 
     const { status, body } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'hi',
     });
 
@@ -1140,7 +1140,7 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
     );
 
     const { status, body } = await postJson<{ output: unknown }>(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'what is the weather',
       instructions: 'You are a weather bot',
       tools: [
@@ -1178,7 +1178,7 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
     );
 
     const { status } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: [
         { role: 'user', content: [{ type: 'input_text', text: 'hi' }] },
         { role: 'assistant', content: [{ type: 'output_text', text: 'hello' }] },
@@ -1453,7 +1453,7 @@ describe('gateway integration — streaming lifecycle (afterOperation timing)', 
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         stream: true,
       }),
@@ -1487,7 +1487,7 @@ describe('gateway integration — streaming lifecycle (afterOperation timing)', 
     const res = await app.request('http://localhost/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o-mini', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-luna', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -1526,7 +1526,7 @@ describe('gateway integration — streaming lifecycle (afterOperation timing)', 
     const res = await app.request('http://localhost/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o-mini', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-luna', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -1561,7 +1561,7 @@ describe('gateway integration — streaming lifecycle (afterOperation timing)', 
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         stream: true,
       }),
@@ -1582,7 +1582,7 @@ describe('gateway integration — P1-C7 warnings parity', () => {
     const app = makeAppWithMockProvider('openai', model, { afterUpstream: [afterUpstream] });
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
     });
 
@@ -1625,7 +1625,7 @@ describe('gateway integration — P1-C7 warnings parity', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         messages: [{ role: 'user', content: 'hi' }],
         stream: true,
       }),
@@ -2003,7 +2003,7 @@ describe('gateway integration — credential validation', () => {
     expect(groqBody).toHaveProperty('choices[0].message.content', 'from groq');
 
     const { status: openaiStatus, body: openaiBody } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
     });
 

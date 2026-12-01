@@ -344,7 +344,7 @@ describe('static connection endpoint: provider key check', () => {
 
   it('checks the key with one models call, then saves it and seeds the model list', async () => {
     const { piece, link, req, upsert, listModels } = setupProvider(() =>
-      Promise.resolve(['gpt-4o', 'whisper-1']),
+      Promise.resolve(['gpt-6-sol', 'whisper-1']),
     );
 
     const response = await routed(() => link.handler(req as never));
@@ -359,7 +359,7 @@ describe('static connection endpoint: provider key check', () => {
     });
 
     expect(await linkedModels({ req: req as never, piece })).toEqual(
-      new Set(['openai/gpt-4o', 'openai/whisper-1']),
+      new Set(['openai/gpt-6-sol', 'openai/whisper-1']),
     );
     expect(listModels).toHaveBeenCalledOnce();
   });

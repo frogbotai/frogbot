@@ -209,9 +209,9 @@ describe('parseGatewayConfig — model allowlists', () => {
   it('accepts catalogued built-in models', () => {
     expect(
       parseGatewayConfig({
-        providers: providerMap({ openai: { apiKey: 'sk-test', models: ['gpt-4o'] } }),
+        providers: providerMap({ openai: { apiKey: 'sk-test', models: ['gpt-6-sol'] } }),
       }).providers.openai,
-    ).toEqual({ apiKey: 'sk-test', models: ['gpt-4o'] });
+    ).toEqual({ apiKey: 'sk-test', models: ['gpt-6-sol'] });
   });
 
   it('rejects unknown built-in models', () => {
@@ -235,7 +235,9 @@ describe('parseGatewayConfig — catalog', () => {
   it('rejects a catalog that is not a Map', () => {
     expect(() =>
       parseGatewayConfig(
-        JSON.parse('{"providers":{"openai":{"apiKey":"sk-test"}},"catalog":{"openai/gpt-4o":{}}}'),
+        JSON.parse(
+          '{"providers":{"openai":{"apiKey":"sk-test"}},"catalog":{"openai/gpt-6-sol":{}}}',
+        ),
       ),
     ).toThrow('catalog must be a Map of model IDs to catalog entries');
   });
