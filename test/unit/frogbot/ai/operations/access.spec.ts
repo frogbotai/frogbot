@@ -40,7 +40,7 @@ describe('AI operation access', () => {
       });
 
       const config = {
-        routers: { smart: { model: 'openai/gpt-4o' } },
+        routers: { smart: { model: 'openai/gpt-6-sol' } },
         access: { generate: deny, embed: deny, transcribe: deny, rerank: deny, evaluate: deny },
       };
 
@@ -115,7 +115,7 @@ describe('direct tool context', () => {
     await generateTextOperation(
       deps as never,
       {
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         prompt: 'Hello',
         req,
         tools,

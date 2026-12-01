@@ -55,7 +55,7 @@ describe('chat reasoning_effort reaches the model — G39/PR3', () => {
     });
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/o3',
+      model: 'openai/gpt-5.2',
       messages: [{ role: 'user', content: 'think hard' }],
       reasoning_effort: 'high',
     });

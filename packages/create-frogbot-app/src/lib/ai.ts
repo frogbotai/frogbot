@@ -45,7 +45,7 @@ export const AI_PROVIDERS: Record<
     label: 'Google Gemini',
     keyEnv: 'GOOGLE_GENERATIVE_AI_API_KEY',
     env: [],
-    config: "{\n  defaultModel: 'google/gemini-3.5-flash',\n  providers: { google: true },\n}",
+    config: "{\n  defaultModel: 'google/gemini-3.8-flash',\n  providers: { google: true },\n}",
   },
   bedrock: {
     label: 'AWS Bedrock',

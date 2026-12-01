@@ -63,7 +63,7 @@ export const LIVE_MATRIX: LiveProviderEntry[] = [
     provider: 'google',
     keys: ['GOOGLE_GENERATIVE_AI_API_KEY'],
     text: text('google', 'gemini-3.8-flash', [...USER_FEATURES, 'audio', 'reasoning']),
-    embeddings: models('google', 'embeddings', ['gemini-embedding-001']),
+    embeddings: models('google', 'embeddings', ['gemini-embedding-2']),
   },
   {
     label: 'fireworks',

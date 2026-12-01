@@ -78,7 +78,10 @@ describe('G107 — credential header injection via allowlist', () => {
         'content-type': 'application/json',
         'api-key': 'sk-attacker-override',
       },
-      body: JSON.stringify({ model: 'openai/gpt-4o', messages: [{ role: 'user', content: 'hi' }] }),
+      body: JSON.stringify({
+        model: 'openai/gpt-6-sol',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
     });
 
     expect(capturer.calls).toHaveLength(1);
@@ -98,7 +101,10 @@ describe('G107 — credential header injection via allowlist', () => {
         'content-type': 'application/json',
         'openai-organization': 'org-attacker-billing',
       },
-      body: JSON.stringify({ model: 'openai/gpt-4o', messages: [{ role: 'user', content: 'hi' }] }),
+      body: JSON.stringify({
+        model: 'openai/gpt-6-sol',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
     });
 
     expect(capturer.calls).toHaveLength(1);
@@ -118,7 +124,10 @@ describe('G107 — credential header injection via allowlist', () => {
         'content-type': 'application/json',
         'openai-project': 'proj-attacker-project',
       },
-      body: JSON.stringify({ model: 'openai/gpt-4o', messages: [{ role: 'user', content: 'hi' }] }),
+      body: JSON.stringify({
+        model: 'openai/gpt-6-sol',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
     });
 
     expect(capturer.calls).toHaveLength(1);
@@ -138,7 +147,7 @@ describe('G33 — SSRF via remote URL fetch', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         max_tokens: 16,
         messages: [
           {
@@ -166,7 +175,7 @@ describe('G33 — SSRF via remote URL fetch', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         max_tokens: 16,
         messages: [
           {
@@ -199,7 +208,7 @@ describe('G33 — SSRF via remote URL fetch', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         input: [
           {
             role: 'user',
@@ -227,7 +236,7 @@ describe('G33 — SSRF via remote URL fetch', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         input: [
           {
             role: 'user',
@@ -253,7 +262,7 @@ describe('G33 — SSRF via remote URL fetch', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         messages: [
           {
             role: 'user',

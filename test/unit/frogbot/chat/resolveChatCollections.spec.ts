@@ -7,7 +7,7 @@ import type { CollectionConfig } from '../../../../packages/frogbot/src/collecti
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
 
 const agents: FrogBotConfig['agents'] = [
-  { slug: 'assistant', model: 'openai/gpt-5-nano', instructions: 'Assist.' },
+  { slug: 'assistant', model: 'openai/gpt-5.6-luna', instructions: 'Assist.' },
 ];
 
 function make(collections: CollectionConfig[], overrides?: Partial<FrogBotConfig>): FrogBotConfig {

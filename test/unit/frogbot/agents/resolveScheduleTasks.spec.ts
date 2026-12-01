@@ -11,7 +11,7 @@ import { registerFrogBotInstance } from '../../../../packages/frogbot/src/instan
 
 const baseAgent: AgentConfig = {
   slug: 'reporter',
-  model: 'openai/gpt-4o',
+  model: 'openai/gpt-6-sol',
   instructions: 'Report',
 };
 
@@ -117,7 +117,7 @@ describe('agent schedule tasks', () => {
       slug: 'reporter',
       config: {
         ...baseAgent,
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         triggers: [
           { type: 'schedule', slug: 'prompt', schedule: { every: '1h' }, prompt: 'Run report' },
           { type: 'schedule', slug: 'handler', schedule: { every: '1h' }, handler },
@@ -172,7 +172,7 @@ describe('agent schedule tasks', () => {
     const generate = vi.fn();
     const staleAgent = {
       ...baseAgent,
-      model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+      model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
       triggers: [],
     };
 

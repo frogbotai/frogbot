@@ -12,7 +12,7 @@ import { firstCallOptions, generateResult, mockDoGenerate } from '../mockModels.
 
 function baseRequest(overrides: Partial<ChatCompletionRequest> = {}): ChatCompletionRequest {
   return {
-    model: 'openai/gpt-4o-mini',
+    model: 'openai/gpt-6-luna',
     messages: [],
     ...overrides,
   };

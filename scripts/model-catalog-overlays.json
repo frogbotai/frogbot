@@ -54,11 +54,6 @@
   "google": {
     "correct": [
       {
-        "id": "google/gemini-embedding-001",
-        "modalities": { "input": ["text"], "output": ["embedding"] },
-        "operations": ["embeddings"]
-      },
-      {
         "id": "google/gemini-embedding-2",
         "modalities": { "input": ["text", "image", "audio", "video"], "output": ["embedding"] },
         "operations": ["embeddings"]

@@ -51,7 +51,7 @@ describe('gateway integration — 4xx credential-fragment redaction (G34)', () =
 
     const app = makeAppWithMockProvider('openai');
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
     });
 

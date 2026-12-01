@@ -298,7 +298,7 @@ describe('FrogBot class', () => {
       firstConfig.agents = [
         {
           slug: 'assistant',
-          model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+          model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
           instructions: 'first',
           access: firstAccess,
         },
@@ -323,7 +323,7 @@ describe('FrogBot class', () => {
       secondConfig.agents = [
         {
           slug: 'assistant',
-          model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+          model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
           instructions: 'second',
           access: secondAccess,
         },
@@ -850,11 +850,11 @@ describe('FrogBot class', () => {
     });
 
     it('accepts the speech model the manifest advertises, with no voice', async () => {
-      const generate = vi.fn(allowOnly(['mistral/voxtral-mini-tts-latest']));
+      const generate = vi.fn(allowOnly(['groq/canopylabs/orpheus-v1-english']));
       const { frogbot, handler } = await setupGateway({ generate });
 
       Object.assign(frogbot.config.ai!, {
-        routers: { tts: { model: 'mistral/voxtral-mini-tts-latest' } },
+        routers: { tts: { model: 'groq/canopylabs/orpheus-v1-english' } },
         speechModel: 'tts',
       });
 
@@ -873,7 +873,7 @@ describe('FrogBot class', () => {
         }),
       );
 
-      expect(ai.speak).toEqual({ model: 'mistral/voxtral-mini-tts-latest' });
+      expect(ai.speak).toEqual({ model: 'groq/canopylabs/orpheus-v1-english' });
       expect(response.status).toBe(200);
       expect(handler).toHaveBeenCalledOnce();
       expect(new URL(handler.mock.calls[0][0].url).pathname).toBe('/v1/audio/speech');
@@ -935,13 +935,13 @@ describe('FrogBot class', () => {
     });
 
     it('filters model discovery by access', async () => {
-      const generate = vi.fn(({ model }: { model: string }) => model === 'openai/gpt-4.1');
+      const generate = vi.fn(({ model }: { model: string }) => model === 'openai/gpt-6.1-sol');
       const { frogbot, handler } = await setupGateway({ generate });
 
       handler.mockImplementation(() =>
         Response.json({
           object: 'list',
-          data: [{ id: 'openai/gpt-4.1' }, { id: 'openai/gpt-4o' }],
+          data: [{ id: 'openai/gpt-6.1-sol' }, { id: 'openai/gpt-6-sol' }],
         }),
       );
 
@@ -950,7 +950,10 @@ describe('FrogBot class', () => {
       );
 
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ object: 'list', data: [{ id: 'openai/gpt-4.1' }] });
+      expect(await response.json()).toEqual({
+        object: 'list',
+        data: [{ id: 'openai/gpt-6.1-sol' }],
+      });
       expect(generate).toHaveBeenCalledTimes(2);
       expect(new URL(handler.mock.calls[0][0].url).pathname).toBe('/v1/models');
     });

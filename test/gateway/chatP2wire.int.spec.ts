@@ -113,7 +113,7 @@ describe('G47 — tool-input-delta id fallback corrupts wrong tool-call index', 
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: 'openai/gpt-4o',
+          model: 'openai/gpt-6-sol',
           messages: [{ role: 'user', content: 'search and calc' }],
           stream: true,
         }),
@@ -173,7 +173,7 @@ describe('G48 — service_tier missing from streaming SSE output', () => {
 
     const app = makeAppWithModel('openai', createRecordingModel({ streamParts }));
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
       stream: true,
     });
@@ -198,7 +198,7 @@ describe('G48 — service_tier on non-streaming chat response', () => {
 
     const app = makeAppWithModel('openai', model);
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
     });
 
@@ -217,7 +217,7 @@ describe('G49 — x-request-id absent on streaming SSE response', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         messages: [{ role: 'user', content: 'hi' }],
         stream: true,
       }),
@@ -246,7 +246,7 @@ describe('G52 — max_tokens/max_completion_tokens precedence', () => {
     );
 
     await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       max_tokens: 100,
       max_completion_tokens: 200,
@@ -262,7 +262,7 @@ describe('G53 — stream_options.include_usage wire semantics', () => {
   it('stream_options.include_usage produces a usage-only chunk before [DONE]', async () => {
     const app = makeAppWithModel('openai', createRecordingModel());
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       stream: true,
       stream_options: { include_usage: true },
@@ -288,7 +288,7 @@ describe('G53 — stream_options.include_usage wire semantics', () => {
   it('include_usage: true → usage:null on non-final chunks, one dedicated usage chunk last, sharing id/model', async () => {
     const app = makeAppWithModel('openai', createRecordingModel());
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       stream: true,
       stream_options: { include_usage: true },
@@ -328,7 +328,7 @@ describe('G53 — stream_options.include_usage wire semantics', () => {
   it('include_usage absent → legacy wire shape (usage on finish chunk, no null stubs, no dedicated chunk)', async () => {
     const app = makeAppWithModel('openai', createRecordingModel());
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       stream: true,
     });
@@ -375,7 +375,7 @@ describe('G54 — refusal finish_reason: content_filter instead of stop', () => 
 
     const app = makeAppWithModel('openai', createRecordingModel({ streamParts }));
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'do something bad' }],
       stream: true,
     });
@@ -413,7 +413,7 @@ describe('G55 — assistant refusal preserved on re-ingestion', () => {
     );
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [
         { role: 'user', content: 'do something bad' },
         { role: 'assistant', content: null, refusal: 'I cannot do that.' },
@@ -437,7 +437,7 @@ describe('G56 — over-broad 400s on benign values', () => {
   it('parallel_tool_calls: true is accepted (not a 400)', async () => {
     const app = makeAppWithModel('openai', createRecordingModel());
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       parallel_tool_calls: true,
     });
@@ -448,7 +448,7 @@ describe('G56 — over-broad 400s on benign values', () => {
   it('user field is accepted (not a 400)', async () => {
     const app = makeAppWithModel('openai', createRecordingModel());
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       user: 'user-alice',
     });
@@ -459,7 +459,7 @@ describe('G56 — over-broad 400s on benign values', () => {
   it('logprobs: false is accepted (not a 400)', async () => {
     const app = makeAppWithModel('openai', createRecordingModel());
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       logprobs: false,
     });
@@ -481,7 +481,7 @@ describe('G57 — mapFinishReason masks error/unknown as stop', () => {
 
     const app = makeAppWithModel('openai', createRecordingModel({ streamParts }));
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       stream: true,
     });
@@ -520,7 +520,7 @@ describe('G58 — tools strict field forwarded', () => {
     );
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       tools: [
         {
@@ -544,7 +544,7 @@ describe('G58 — tools strict field forwarded', () => {
   it('non-function tool type 400s with param tools[N].type', async () => {
     const app = makeAppWithModel('openai', createRecordingModel());
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
       tools: [{ type: 'custom', custom: { name: 'thing' } }],
     });
@@ -579,7 +579,7 @@ describe('G59 — non-streaming refusal surfaced', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'do something bad' }],
     });
 
@@ -616,7 +616,7 @@ describe('G59 — non-streaming refusal surfaced', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'hi' }],
     });
 

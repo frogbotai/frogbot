@@ -11,7 +11,7 @@ import {
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { PieceInstance } from '../../../../packages/frogbot/src/pieces/types.js';
 
-const MODEL = 'openai/gpt-4o-mini';
+const MODEL = 'openai/gpt-6-luna';
 
 const keyAuth = z.object({ apiKey: z.string() });
 

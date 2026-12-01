@@ -319,7 +319,7 @@ export function buildProviderModelAllowlists(config: ProviderConfigMap): Provide
 }
 
 export type ResolveProviderArgs = {
-  /** The full canonical model ID (e.g. `openai/gpt-4o`). */
+  /** The full canonical model ID (e.g. `openai/gpt-6-sol`). */
   modelId: string;
   /** The operation being requested. */
   operation: Operation;

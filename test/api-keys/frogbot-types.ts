@@ -224,9 +224,9 @@ export interface Account {
    */
   models?:
     | (
-        | 'openai/gpt-4.1'
-        | 'openai/gpt-4.1-mini'
-        | 'openai/gpt-4o'
+        | 'openai/gpt-5.6-terra'
+        | 'openai/gpt-6-sol'
+        | 'openai/gpt-6.1-sol'
         | 'spend/other'
         | 'spend/priced'
         | 'test/allowed'
@@ -329,9 +329,9 @@ export interface Credential {
   tenant?: string | null;
   models?:
     | (
-        | 'openai/gpt-4.1'
-        | 'openai/gpt-4.1-mini'
-        | 'openai/gpt-4o'
+        | 'openai/gpt-5.6-terra'
+        | 'openai/gpt-6-sol'
+        | 'openai/gpt-6.1-sol'
         | 'spend/other'
         | 'spend/priced'
         | 'test/allowed'
@@ -835,9 +835,9 @@ declare module 'frogbot' {
       'api-key-policy': unknown;
     };
     models:
-      | 'openai/gpt-4.1'
-      | 'openai/gpt-4.1-mini'
-      | 'openai/gpt-4o'
+      | 'openai/gpt-5.6-terra'
+      | 'openai/gpt-6-sol'
+      | 'openai/gpt-6.1-sol'
       | 'spend/other'
       | 'spend/priced'
       | 'test/allowed'

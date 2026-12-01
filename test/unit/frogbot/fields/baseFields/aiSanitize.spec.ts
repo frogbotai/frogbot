@@ -22,7 +22,7 @@ const { sanitize } = await import('../../../../../packages/frogbot/src/config/sa
 
 const FAST = 'fast' as ModelId;
 
-const ai: AIConfig = { providers: { openai: true }, defaultModel: 'openai/gpt-5-nano' };
+const ai: AIConfig = { providers: { openai: true }, defaultModel: 'openai/gpt-5.6-luna' };
 
 const summary = aiField({ name: 'summary', inputs: ['title'], prompt: 'Summarize.' });
 
@@ -125,7 +125,7 @@ describe('sanitizeAIFields models', () => {
     const field = aiField({ name: 'summary', inputs: ['title'], prompt: 'S', model: FAST });
 
     const config = makeConfig({
-      ai: { providers: { openai: true }, routers: { fast: { model: 'openai/gpt-5-nano' } } },
+      ai: { providers: { openai: true }, routers: { fast: { model: 'openai/gpt-5.6-luna' } } },
       collections: [tasks([field])],
     });
 
@@ -134,7 +134,7 @@ describe('sanitizeAIFields models', () => {
 
   it('accepts only ai.smallModel', () => {
     const config = makeConfig({
-      ai: { providers: { openai: true }, smallModel: 'openai/gpt-5-nano' },
+      ai: { providers: { openai: true }, smallModel: 'openai/gpt-5.6-luna' },
     });
 
     expect(() => sanitize(config)).not.toThrow();
@@ -269,22 +269,22 @@ describe('sanitizeAIFields placement', () => {
 describe('resolveAIFieldModel', () => {
   const both: AIConfig = {
     providers: { openai: true },
-    defaultModel: 'openai/gpt-5',
-    smallModel: 'openai/gpt-5-mini',
+    defaultModel: 'openai/gpt-5.5',
+    smallModel: 'openai/gpt-5.4-mini',
   };
 
   it('returns the field model first', () => {
-    expect(resolveAIFieldModel(both, { model: 'openai/gpt-5-nano' })).toBe('openai/gpt-5-nano');
+    expect(resolveAIFieldModel(both, { model: 'openai/gpt-5.6-luna' })).toBe('openai/gpt-5.6-luna');
   });
 
   it('returns ai.smallModel when the field has no model', () => {
-    expect(resolveAIFieldModel(both, {})).toBe('openai/gpt-5-mini');
+    expect(resolveAIFieldModel(both, {})).toBe('openai/gpt-5.4-mini');
   });
 
   it('returns the small model picked from ai.defaultModel', () => {
-    const only: AIConfig = { providers: { openai: true }, defaultModel: 'openai/gpt-5' };
+    const only: AIConfig = { providers: { openai: true }, defaultModel: 'openai/gpt-5.5' };
 
-    expect(resolveAIFieldModel(only, {})).toBe(resolveSmallModel(only, 'openai/gpt-5'));
+    expect(resolveAIFieldModel(only, {})).toBe(resolveSmallModel(only, 'openai/gpt-5.5'));
   });
 
   it('returns undefined with no model anywhere', () => {
@@ -323,7 +323,7 @@ describe('AI field task', () => {
   it('adds the frogbot queue runner once beside a schedule queue', async () => {
     const scheduled: AgentConfig = {
       slug: 'support',
-      model: 'openai/gpt-5-nano',
+      model: 'openai/gpt-5.6-luna',
       instructions: 'Help the user',
       triggers: [
         {

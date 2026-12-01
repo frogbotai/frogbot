@@ -114,7 +114,7 @@ function makeConfig(mcp: MCPServer[], slugs = ['researcher', 'support']): FrogBo
     agents: slugs.map((slug) => ({
       slug,
       instructions: 'Help',
-      model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+      model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
       mcp,
     })),
     _internal: {

@@ -84,7 +84,7 @@ describe('gateway billing usage — cache-write token attribution (G96)', () => 
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         messages: [{ role: 'user', content: 'hi' }],
       }),
     });
@@ -109,7 +109,7 @@ describe('gateway billing usage — cache-write token attribution (G96)', () => 
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         messages: [{ role: 'user', content: 'hi' }],
         stream: true,
       }),

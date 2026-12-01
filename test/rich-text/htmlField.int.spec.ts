@@ -140,10 +140,10 @@ describe('lexicalHTMLField integration [sqlite]', () => {
     });
 
     expect(created.contentHTML).toBe(
-      '<div class="frogbot-richtext"><p><strong>Top level</strong></p></div>',
+      '<div class="frogbot-richtext"><p dir="ltr"><strong>Top level</strong></p></div>',
     );
     expect(created.details?.contentHTML).toBe(
-      '<div class="frogbot-richtext"><p><strong>Grouped</strong></p></div>',
+      '<div class="frogbot-richtext"><p dir="ltr"><strong>Grouped</strong></p></div>',
     );
   });
 
@@ -190,7 +190,7 @@ describe('lexicalHTMLField integration [sqlite]', () => {
     });
 
     expect(found.contentHTML).toBe(
-      '<div class="frogbot-richtext"><p><strong>After</strong></p></div>',
+      '<div class="frogbot-richtext"><p dir="ltr"><strong>After</strong></p></div>',
     );
     expect(found.contentHTML).not.toContain('Before');
   });

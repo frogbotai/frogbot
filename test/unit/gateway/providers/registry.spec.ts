@@ -32,13 +32,13 @@ describe('resolveProvider', () => {
 
   it('resolves a valid provider/model ID', () => {
     const result = resolveProvider({
-      modelId: 'openai/gpt-4o',
+      modelId: 'openai/gpt-6-sol',
       operation: 'chat.completions',
       providers: registry,
     });
 
     expect(result.providerName).toBe('openai');
-    expect(result.modelName).toBe('gpt-4o');
+    expect(result.modelName).toBe('gpt-6-sol');
     expect(result.instance).toBe(mockProvider);
   });
 
@@ -56,7 +56,7 @@ describe('resolveProvider', () => {
   it('throws NoProvidersError when registry is empty', () => {
     expect(() =>
       resolveProvider({
-        modelId: 'openai/gpt-4o',
+        modelId: 'openai/gpt-6-sol',
         operation: 'chat.completions',
         providers: {},
       }),
@@ -190,7 +190,6 @@ describe('resolveProvider', () => {
   });
 
   it.each([
-    'google/gemini-embedding-001',
     'google/gemini-embedding-2',
     'mistral/mistral-embed',
     'openai/text-embedding-3-small',
@@ -211,7 +210,6 @@ describe('resolveProvider', () => {
   });
 
   it.each([
-    'google/gemini-embedding-001',
     'google/gemini-embedding-2',
     'mistral/mistral-embed',
     'openai/text-embedding-3-small',
@@ -235,7 +233,7 @@ describe('resolveProvider', () => {
 
     expect(() =>
       resolveProvider({
-        modelId: 'openai/gpt-4o',
+        modelId: 'openai/gpt-6-sol',
         operation: 'chat.completions',
         providers: registry,
         models: catalog,

@@ -36,7 +36,7 @@ const apiCallError = (overrides: Partial<ConstructorParameters<typeof APICallErr
 describe('policy errors', () => {
   it.each([
     [new BudgetExceededError(), 403, 'budget_exceeded'],
-    [new ModelNotAllowedError('openai/gpt-4o'), 403, 'model_not_allowed'],
+    [new ModelNotAllowedError('openai/gpt-6-sol'), 403, 'model_not_allowed'],
     [
       new RateLimitExceededError({ kind: 'rpm', retryAfterSeconds: 10 }),
       429,

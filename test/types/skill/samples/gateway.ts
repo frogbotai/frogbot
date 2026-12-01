@@ -28,7 +28,7 @@ export async function summarize() {
   });
 
   const result = await generateText({
-    model: gateway.chatModel('openai/gpt-5'),
+    model: gateway.chatModel('openai/gpt-5.5'),
     prompt: 'Summarize the release notes.',
   });
 

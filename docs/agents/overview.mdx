@@ -143,7 +143,7 @@ import { general } from 'frogbot/agents'
 export default buildConfig({
   // required options omitted
   ai: {
-    defaultModel: 'openai/gpt-4o-mini',
+    defaultModel: 'openai/gpt-6-luna',
     providers: {
       openai: true
     }
@@ -158,7 +158,7 @@ Pass agent fields to override the preset. The `general` slug is fixed, but optio
 agents: [general({ tools: [lookupTicket] })]
 ```
 
-Override `model` to narrow the choices. `general({ model: 'openai/gpt-4o-mini' })` offers only that model; an object form can provide a curated `options` array instead.
+Override `model` to narrow the choices. `general({ model: 'openai/gpt-6-luna' })` offers only that model; an object form can provide a curated `options` array instead.
 
 ---
 

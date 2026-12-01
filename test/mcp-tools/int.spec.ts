@@ -66,7 +66,7 @@ describe('MCP agent tool recipe', () => {
         agents: [
           {
             slug: 'support',
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             instructions: 'Help',
             // @ts-expect-error raw MCP tools without a slug must be rejected at runtime
             tools: Object.values(mcpTools),
@@ -82,7 +82,7 @@ describe('MCP agent tool recipe', () => {
     const config = await buildTestConfig({
       collections: [],
       ai: { providers: { openai: { apiKey: 'test' } } },
-      agents: [{ slug: 'support', model: 'openai/gpt-4o-mini', instructions: 'Help', tools }],
+      agents: [{ slug: 'support', model: 'openai/gpt-6-luna', instructions: 'Help', tools }],
     });
 
     expect(config.agents?.[0].tools).toEqual(tools);
@@ -99,7 +99,7 @@ describe('MCP agent tool recipe', () => {
         collections: [],
         ai: { providers: { openai: { apiKey: 'test' } } },
         // @ts-expect-error a tool without a description must be rejected at runtime
-        agents: [{ slug: 'support', model: 'openai/gpt-4o-mini', instructions: 'Help', tools }],
+        agents: [{ slug: 'support', model: 'openai/gpt-6-luna', instructions: 'Help', tools }],
       }),
     ).rejects.toThrow(/requires a description/);
   });
@@ -127,7 +127,7 @@ describe('MCP agent tool recipe', () => {
         agents: [
           {
             slug: 'support',
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             instructions: 'Help',
             tools: [tool, tool],
           },

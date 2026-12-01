@@ -100,7 +100,7 @@ describe('chat response_format forwarded upstream', () => {
     );
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'return JSON' }],
       response_format: { type: 'json_object' },
     });
@@ -129,7 +129,7 @@ describe('chat response_format forwarded upstream', () => {
     };
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'return JSON' }],
       response_format: {
         type: 'json_schema',
@@ -212,7 +212,7 @@ describe('responses tool-call round trip', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: [
         { role: 'user', content: 'what is the weather in Paris?' },
         {
@@ -259,7 +259,7 @@ describe('RetryError unwraps to upstream 429 envelope', () => {
     const app = makeAppWithModel('openai', createRecordingModel({ error: upstreamError }));
 
     const { status, headers, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
     });
 

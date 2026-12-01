@@ -227,7 +227,7 @@ describe('FrogBotSDK', () => {
     const sdk = createFrogBotSDK({ baseURL: 'https://frogbot.example/api', fetch });
 
     const response = await sdk.ai.chat({
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       messages: [{ role: 'user', content: 'Hello' }],
     });
 
@@ -235,7 +235,7 @@ describe('FrogBotSDK', () => {
     expect(fetch.mock.calls[0]?.[0]).toBe('https://frogbot.example/api/v1/chat/completions');
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         messages: [{ role: 'user', content: 'Hello' }],
       }),
       method: 'POST',

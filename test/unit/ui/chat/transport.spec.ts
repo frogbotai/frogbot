@@ -60,15 +60,15 @@ describe('FrogBotChatTransport', () => {
   });
 
   it('sends the selected reasoning level beside the model', async () => {
-    const body = await captureBody({ model: 'openai/gpt-5', reasoning: () => 'high' });
+    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: () => 'high' });
 
-    expect(body).toEqual({ messages: [message], model: 'openai/gpt-5', reasoning: 'high' });
+    expect(body).toEqual({ messages: [message], model: 'openai/gpt-5.5', reasoning: 'high' });
   });
 
   it('omits reasoning when the Default level is selected', async () => {
-    const body = await captureBody({ model: 'openai/gpt-5', reasoning: () => undefined });
+    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: () => undefined });
 
-    expect(body).toEqual({ messages: [message], model: 'openai/gpt-5' });
+    expect(body).toEqual({ messages: [message], model: 'openai/gpt-5.5' });
   });
 
   it('resolves a lazy chat id at send time', async () => {
