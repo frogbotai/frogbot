@@ -227,7 +227,12 @@ function workspaceProjects() {
 }
 
 function ensureDatabaseAdapter() {
-  if (existsSync(DATABASE_ADAPTER)) return;
+  if (
+    existsSync(DATABASE_ADAPTER) &&
+    readFileSync(DATABASE_ADAPTER, 'utf8').includes('sqliteAdapter')
+  ) {
+    return;
+  }
 
   const source = `import('../../test/__helpers/shared/db/dbAdapters.ts').then(({ generateDatabaseAdapter }) => generateDatabaseAdapter('sqlite'))`;
 
