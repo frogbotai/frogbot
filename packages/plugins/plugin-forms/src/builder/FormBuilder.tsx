@@ -398,7 +398,7 @@ export function FormBuilder({
       path: `${path}.${stepIndex}.questions`,
       rowIndex: steps[stepIndex]?.questions.length ?? 0,
       schemaPath: questionsSchemaPath,
-      subFieldState: { field: { initialValue: name, isModified: true, valid: true, value: name } },
+      subFieldState: { field: { initialValue: name, valid: true, value: name } },
     });
   };
 

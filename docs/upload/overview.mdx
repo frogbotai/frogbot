@@ -80,6 +80,7 @@ Set `upload: true` for the defaults, or pass an object with these options. Image
 | `allowRestrictedFileTypes` | `boolean` | `false` | Allows [restricted file types](#restricted-file-types). Has no effect when `mimeTypes` is set, because that already skips the check. |
 | `admin` | `{ components?: { controls?: FrogBotComponent[] } }` | None | `controls` adds components beside the Select file and Paste URL buttons in the upload area. |
 | `adapter` | `string` | None | Name of the storage adapter handling this collection. Storage adapters set it; you don't need to. |
+| `transfer` | `{ concurrency?, multipartThreshold?, preferredSegmentSize?, retries? }` | The root `upload.transfer` | Experimental. Tunes segmented browser uploads for this collection when its storage adapter supports them. Storage provider limits always win. |
 
 ### FrogBot-wide Upload Options
 
@@ -89,6 +90,8 @@ The root `upload` option configures how multipart requests are parsed for every 
 | --- | --- | --- | --- |
 | `transformers` | `UploadTransformer[]` | `[]` | File transformers that process uploads and serve transformed files, in order, such as `sharpTransformer()`. See [Image Sizes](#image-sizes). |
 | `limits` | `Limits` | See [Upload limits](#upload-limits) | Size and count limits for each request. |
+| `sessions` | `{ expiresIn?, maxActive? }` | 7 days, 10 per user | Experimental. Lifetime in milliseconds and per-user count of resumable browser upload sessions, used by storage adapters that support segmented uploads. |
+| `transfer` | `{ concurrency?, multipartThreshold?, preferredSegmentSize?, retries? }` | 4 parallel parts, multipart from 64 MiB, 16 MiB parts, 5 retries | Experimental. Tunes segmented browser uploads. A collection's own `upload.transfer` overrides it, and storage provider limits always win. |
 | `requestSizeLimit` | `number` | `52428800` (50 MB) | Maximum size in bytes of the whole multipart request, including files, fields, and boundaries. Larger requests fail with HTTP 413. Must be a non-negative safe integer, or `Infinity` to disable the check. |
 | `abortOnLimit` | `boolean` | `true` | When a file exceeds `limits.fileSize`, fail the request with HTTP 413 and `responseOnLimit`. When `false`, the file is truncated and marked `truncated: true`. |
 | `responseOnLimit` | `string` | `'File size limit has been reached'` | Error message returned when `abortOnLimit` rejects a file. |
