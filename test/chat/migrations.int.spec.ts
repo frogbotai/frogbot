@@ -247,7 +247,7 @@ describe.skipIf(!['sqlite', 'postgres'].includes(adapterName))(
 
       await rm(directory, { recursive: true, force: true });
       await rm(migrationDir, { recursive: true, force: true });
-      await rm(path.resolve(CHAT_ASSETS_SLUG), { recursive: true, force: true });
+      await rm(path.resolve('files', CHAT_ASSETS_SLUG), { recursive: true, force: true });
     });
 
     it('the generated initial migration creates the hash and text columns on chat assets', () => {
