@@ -55,7 +55,7 @@ describe('logUsage', () => {
         agent: { slug: 'support', runId: 'run-1', chatId: 'chat-1' },
       },
       otel: {},
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       provider: 'openai',
       durationMs: 5,
       finishReason: 'stop',
@@ -98,7 +98,7 @@ describe('logUsage', () => {
       operation: 'chat.completions',
       startedAt: 1,
       context: { req },
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
     } as never);
 
     await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
@@ -114,7 +114,7 @@ describe('logUsage', () => {
       operation: 'chat.completions',
       startedAt: 1,
       context: { req, usageFields: { apiKey: 'key-9', requestId: 'wrong' } },
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
     } as never);
 
     await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
@@ -133,7 +133,7 @@ describe('logUsage', () => {
       operation: 'chat.completions',
       startedAt: 1,
       context: { req },
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
     } as never);
 
     await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
@@ -166,7 +166,7 @@ describe('logUsage', () => {
       operation: 'chat.completions',
       startedAt: 1,
       context: { req },
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
     } as never);
 
@@ -208,7 +208,7 @@ describe('logUsage', () => {
       operation: 'chat.completions',
       startedAt: 1,
       context: { req },
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
     } as never);
 
     await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
@@ -224,7 +224,7 @@ describe('logUsage', () => {
       operation: 'chat.completions',
       startedAt: 1,
       context: { req, trackUsage: false },
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
     } as never);
 
     expect(createRequest).not.toHaveBeenCalled();

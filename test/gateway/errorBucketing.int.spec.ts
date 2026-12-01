@@ -75,7 +75,7 @@ describe('gateway integration — AI SDK error bucketing (G25)', () => {
     const app = makeChatApp(error);
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
     });
 

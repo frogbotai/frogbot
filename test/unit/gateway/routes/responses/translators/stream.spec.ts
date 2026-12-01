@@ -15,7 +15,7 @@ async function collectEvents(parts: TextStreamPart<ToolSet>[]) {
   })
     .pipeThrough(
       createResponsesStreamTransform({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         previousResponseId: 'resp_prev',
       }),
     )

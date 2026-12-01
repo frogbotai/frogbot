@@ -190,65 +190,6 @@ function mapModel({ id, model, provider, npm }) {
   });
 }
 
-const providerOf = (id) => id.slice(0, id.indexOf('/'));
-
-const modeOf = (entry) => modeFor(entry.operations, entry.modalities);
-
-function isStableId(id) {
-  return !/(preview|latest|exp)/i.test(id);
-}
-
-function replacementsFor({ entries, families, overlays }) {
-  const replacements = new Map();
-  const active = [...entries.values()].filter((entry) => entry.status !== 'deprecated');
-
-  for (const [provider, { replace = {} }] of Object.entries(overlays)) {
-    for (const [modelId, target] of Object.entries(replace)) {
-      const id = `${provider}/${modelId}`;
-      const label = `Model catalog replacement for '${id}'`;
-
-      if (entries.get(id)?.status !== 'deprecated') {
-        throw new Error(`${label} names a model that isn't deprecated in the synced output`);
-      }
-
-      const replacement = entries.get(target);
-
-      if (!replacement || replacement.status === 'deprecated') {
-        throw new Error(`${label} points at '${target}', which isn't an active catalog model`);
-      }
-
-      replacements.set(id, target);
-    }
-  }
-
-  for (const entry of entries.values()) {
-    if (entry.status !== 'deprecated' || replacements.has(entry.id)) continue;
-
-    const family = families.get(entry.id);
-
-    if (!family) continue;
-
-    const [best] = active
-      .filter(
-        (candidate) =>
-          providerOf(candidate.id) === providerOf(entry.id) &&
-          families.get(candidate.id) === family &&
-          modeOf(candidate) === modeOf(entry),
-      )
-      .sort(
-        (a, b) =>
-          Number(isStableId(b.id)) - Number(isStableId(a.id)) ||
-          (b.created ?? '').localeCompare(a.created ?? '') ||
-          a.id.length - b.id.length ||
-          a.id.localeCompare(b.id),
-      );
-
-    if (best) replacements.set(entry.id, best.id);
-  }
-
-  return replacements;
-}
-
 export function buildCatalogs({ overlays, source }) {
   const entries = new Map();
   const sourceIds = new Map();
@@ -270,7 +211,7 @@ export function buildCatalogs({ overlays, source }) {
 
       sourceIds.set(id, sourceId);
 
-      if (model.status === 'deprecated' && AGGREGATOR_PROVIDERS.has(provider)) continue;
+      if (model.status === 'deprecated') continue;
 
       if (AGGREGATOR_PROVIDERS.has(provider) && !isPricedLanguageModel(model)) continue;
 
@@ -343,19 +284,11 @@ export function buildCatalogs({ overlays, source }) {
 
   gateway.sort((a, b) => a.id.localeCompare(b.id));
 
-  const replacements = replacementsFor({ entries, families, overlays });
-
   const catalog = gateway
     .map((entry) => ({
       id: entry.id,
       provider: entry.id.slice(0, entry.id.indexOf('/')),
       mode: modeFor(entry.operations, entry.modalities),
-      ...(entry.status === 'deprecated'
-        ? {
-            deprecated: true,
-            ...(replacements.has(entry.id) ? { replacement: replacements.get(entry.id) } : {}),
-          }
-        : {}),
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
 

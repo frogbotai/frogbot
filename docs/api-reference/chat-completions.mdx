@@ -203,7 +203,7 @@ curl https://app.frogbot.ai/api/v1/chat/completions \
   -H "Authorization: Bearer $FROGBOT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-4o",
+    "model": "gpt-6-sol",
     "messages": [
       {"role": "user", "content": "What is the capital of France?"}
     ]
@@ -228,7 +228,7 @@ curl https://app.frogbot.ai/api/v1/chat/completions \
   -H "Authorization: Bearer $FROGBOT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-4o",
+    "model": "gpt-6-sol",
     "messages": [
       {"role": "user", "content": "What is the weather in Tokyo?"}
     ],
@@ -260,7 +260,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="gpt-4o",
+    model="gpt-6-sol",
     messages=[
         {"role": "user", "content": "Hello!"}
     ]
@@ -278,7 +278,7 @@ const client = new OpenAI({
 });
 
 const response = await client.chat.completions.create({
-  model: "gpt-4o",
+  model: "gpt-6-sol",
   messages: [{ role: "user", content: "Hello!" }],
 });
 
@@ -293,7 +293,7 @@ console.log(response.choices[0].message.content);
   "id": "chatcmpl-123",
   "object": "chat.completion",
   "created": 1677652288,
-  "model": "gpt-4o",
+  "model": "gpt-6-sol",
   "choices": [
     {
       "index": 0,

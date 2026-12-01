@@ -86,7 +86,7 @@ async function postChat(app: ReturnType<typeof createApp>) {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
     }),
   });

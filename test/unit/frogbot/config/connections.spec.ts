@@ -176,7 +176,7 @@ describe('connection config boot', () => {
     const mounted = createPiece({ auth, slug: 'mounted' });
     const result = sanitize(
       config({
-        ai: { providers: { openai: true }, defaultModel: 'openai/gpt-4o' },
+        ai: { providers: { openai: true }, defaultModel: 'openai/gpt-6-sol' },
         connections: [{ piece: linked, oauth: true }],
         agents: [
           {

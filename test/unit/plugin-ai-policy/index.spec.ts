@@ -12,7 +12,7 @@ function config(overrides: Partial<FrogBotConfig> = {}): FrogBotConfig {
     collections: [{ slug: 'users', auth: true, fields: [{ name: 'title', type: 'text' }] }],
     ai: {
       providers: { openai: true },
-      routers: { smart: { model: 'openai/gpt-4o' } },
+      routers: { smart: { model: 'openai/gpt-6-sol' } },
     },
     ...overrides,
   };
@@ -97,7 +97,7 @@ describe('aiPolicyPlugin', () => {
       },
     });
     expect(field(result, 'users', 'models')?.options).toEqual(
-      expect.arrayContaining(['smart', 'openai/gpt-4o']),
+      expect.arrayContaining(['smart', 'openai/gpt-6-sol']),
     );
     expect(field(result, 'users', 'monthlyBudget')).toMatchObject({
       label: 'Monthly Budget (USD)',
@@ -241,7 +241,7 @@ describe('aiPolicyPlugin', () => {
 
     expect(field(result, 'users', 'models')).toMatchObject({ hasMany: true, access: { update } });
     expect(field(result, 'users', 'models')?.options).toEqual(
-      expect.arrayContaining(['openai/gpt-4o']),
+      expect.arrayContaining(['openai/gpt-6-sol']),
     );
   });
 
@@ -254,9 +254,9 @@ describe('aiPolicyPlugin', () => {
     const access = result.ai!.access!;
     const user = request({ id: 'user-1' });
 
-    await expect(access.generate!({ req: user, model: 'openai/gpt-4o' })).resolves.toBe(true);
+    await expect(access.generate!({ req: user, model: 'openai/gpt-6-sol' })).resolves.toBe(true);
     await expect(access.generate!({ req: user, model: 'openai/blocked' })).resolves.toBe(false);
-    expect(generate).toHaveBeenCalledWith({ req: user, model: 'openai/gpt-4o' });
+    expect(generate).toHaveBeenCalledWith({ req: user, model: 'openai/gpt-6-sol' });
 
     for (const category of ['embed', 'transcribe', 'rerank', 'evaluate'] as const) {
       await expect(access[category]!({ req: user, model: 'm' })).resolves.toBe(true);
@@ -268,17 +268,17 @@ describe('aiPolicyPlugin', () => {
     const { generate } = (await apply(config())).ai!.access!;
 
     await expect(
-      generate!({ req: request({ id: 'u', models: [] }), model: 'openai/gpt-4o' }),
+      generate!({ req: request({ id: 'u', models: [] }), model: 'openai/gpt-6-sol' }),
     ).resolves.toBe(true);
     await expect(
       generate!({ req: request({ id: 'u', models: ['smart'] }), model: 'smart' }),
     ).resolves.toBe(true);
     await expect(
-      generate!({ req: request({ id: 'u', models: ['smart'] }), model: 'openai/gpt-4o' }),
+      generate!({ req: request({ id: 'u', models: ['smart'] }), model: 'openai/gpt-6-sol' }),
     ).rejects.toMatchObject({
       status: 403,
       code: 'model_not_allowed',
-      message: 'Model "openai/gpt-4o" is not allowed by this policy.',
+      message: 'Model "openai/gpt-6-sol" is not allowed by this policy.',
     });
   });
 
@@ -304,7 +304,7 @@ describe('aiPolicyPlugin', () => {
     const [policyHook] = result.ai!.hooks!.beforeOperation!;
 
     await expect(
-      result.ai!.access!.generate!({ req: customer, model: 'openai/gpt-4o' }),
+      result.ai!.access!.generate!({ req: customer, model: 'openai/gpt-6-sol' }),
     ).resolves.toBe(true);
     await expect(policyHook({ req: customer } as never)).resolves.toBeUndefined();
   });

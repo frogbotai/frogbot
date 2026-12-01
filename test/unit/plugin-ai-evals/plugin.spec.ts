@@ -60,11 +60,11 @@ describe('aiEvalsPlugin options', () => {
     await expect(
       apply(
         { scorers: { grounded: judge({ rubric: 'Grounded' }) } },
-        baseConfig({ ai: { providers: {}, smallModel: 'openai/gpt-4o-mini' } }),
+        baseConfig({ ai: { providers: {}, smallModel: 'openai/gpt-6-luna' } }),
       ),
     ).resolves.toBeDefined();
     await expect(
-      apply({ scorers: { grounded: judge({ rubric: 'Grounded', model: 'openai/gpt-4o' }) } }),
+      apply({ scorers: { grounded: judge({ rubric: 'Grounded', model: 'openai/gpt-6-sol' }) } }),
     ).resolves.toBeDefined();
   });
 });

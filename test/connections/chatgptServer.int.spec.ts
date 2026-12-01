@@ -205,7 +205,7 @@ describe(`ChatGPT sign-in and plan calls against a fake OpenAI server [${process
           instructions: 'Help.',
           model: {
             default: 'openai/gpt-5.5',
-            options: ['openai/gpt-5.5', 'openai/gpt-6-sol', 'openai/gpt-4o-mini'],
+            options: ['openai/gpt-5.5', 'openai/gpt-6-sol', 'openai/gpt-6-luna'],
           },
           tools: [lookup],
         },
@@ -931,7 +931,7 @@ describe(`ChatGPT sign-in and plan calls against a fake OpenAI server [${process
         expect((await booted.picker(bob))?.models).toEqual([
           'openai/gpt-5.5',
           'openai/gpt-6-sol',
-          'openai/gpt-4o-mini',
+          'openai/gpt-6-luna',
         ]);
 
         await booted.turn(bob, 'restricted-turn');

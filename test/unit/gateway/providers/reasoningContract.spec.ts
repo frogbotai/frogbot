@@ -195,7 +195,7 @@ describe('reasoning variant wire contract', () => {
 
   it('Google sends thinkingConfig.thinkingBudget for Gemini 2.5', async () => {
     const body = await sendVariant({
-      modelId: 'google/gemini-2.5-pro',
+      modelId: 'google/gemini-pro-latest',
       options: [{ type: 'budget_tokens', min: 128, max: 32_768 }],
       outputLimit: 65_536,
       key: 'max',

@@ -60,9 +60,11 @@ describe('toToolCalls', () => {
 
 describe('parseEvalsRunArgs', () => {
   it('reads the dataset and both flag forms', () => {
-    expect(parseEvalsRunArgs(['billing', '--model', 'openai/gpt-4o', '--min-score=0.8'])).toEqual({
+    expect(
+      parseEvalsRunArgs(['billing', '--model', 'openai/gpt-6-sol', '--min-score=0.8']),
+    ).toEqual({
       dataset: 'billing',
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
       minScore: 0.8,
     });
   });

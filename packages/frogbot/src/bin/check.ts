@@ -2,7 +2,6 @@ import { relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { collectionsWithoutIcon } from '../admin/icons.js';
-import { describeDeprecatedModel, findDeprecatedModels } from '../ai/deprecations.js';
 import { ConfigIssueError } from '../config/issue.js';
 import { loadConfig, resolveConfigDir } from '../config/load.js';
 import { writeGeneratedTypes } from '../typegen/index.js';
@@ -87,18 +86,11 @@ async function findIssues(cwd: string): Promise<CheckResult> {
     }
   }
 
-  const warnings = [
-    ...collectionsWithoutIcon(payloadConfig.collections).map((slug) => ({
-      code: 'MISSING_ICON',
-      path: `collections.${slug}`,
-      message: `no admin.icon, so the sidebar shows a folder; pick one: ${iconDocs}`,
-    })),
-    ...findDeprecatedModels(config).map((use) => ({
-      code: 'MODEL_DEPRECATED',
-      path: use.path,
-      message: describeDeprecatedModel(use),
-    })),
-  ];
+  const warnings = collectionsWithoutIcon(payloadConfig.collections).map((slug) => ({
+    code: 'MISSING_ICON',
+    path: `collections.${slug}`,
+    message: `no admin.icon, so the sidebar shows a folder; pick one: ${iconDocs}`,
+  }));
 
   return { issues, warnings };
 }

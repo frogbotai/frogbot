@@ -23,7 +23,7 @@ const Members: CollectionConfig = {
 export default await buildTestConfig({
   collections: [Members],
   ai: {
-    providers: { openai: { apiKey: 'test-key', models: ['gpt-4.1-mini'] } },
+    providers: { openai: { apiKey: 'test-key', models: ['gpt-5.6-terra'] } },
   },
   plugins: [
     aiPolicyPlugin({ authCollection: 'members' }),

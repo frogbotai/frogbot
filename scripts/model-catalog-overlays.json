@@ -54,11 +54,6 @@
   "google": {
     "correct": [
       {
-        "id": "google/gemini-embedding-001",
-        "modalities": { "input": ["text"], "output": ["embedding"] },
-        "operations": ["embeddings"]
-      },
-      {
         "id": "google/gemini-embedding-2",
         "modalities": { "input": ["text", "image", "audio", "video"], "output": ["embedding"] },
         "operations": ["embeddings"]
@@ -88,13 +83,6 @@
     ]
   },
   "openai": {
-    "replace": {
-      "gpt-5-nano": "openai/gpt-5.6-luna",
-      "gpt-5.4-nano": "openai/gpt-5.6-luna",
-      "gpt-5.3-codex": "openai/gpt-5.5",
-      "o3": "openai/gpt-5.5",
-      "o3-pro": "openai/gpt-5.5-pro"
-    },
     "correct": [
       {
         "id": "openai/text-embedding-3-small",

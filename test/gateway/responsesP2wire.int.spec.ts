@@ -103,7 +103,7 @@ describe('G71 — responses streaming error event has correct nested shape (REJE
     const res = await app.request('http://localhost/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-sol', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -161,7 +161,7 @@ describe('G72 — post-peek catastrophic stream errors emit bare data: frame (no
     const res = await app.request('http://localhost/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-sol', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -232,7 +232,7 @@ describe('G73 — response.completed usage includes token details', () => {
     const res = await app.request('http://localhost/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-sol', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -298,7 +298,7 @@ describe('G74 — reasoning delta duplication', () => {
     const res = await app.request('http://localhost/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o', input: 'think', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-sol', input: 'think', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -341,7 +341,7 @@ describe('G49 — x-request-id present on streaming responses SSE response', () 
     const res = await app.request('http://localhost/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-sol', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -391,7 +391,7 @@ describe('G51 — responses stream terminal-frame count', () => {
     const res = await app.request('http://localhost/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-sol', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -447,7 +447,7 @@ describe('G75 — reasoning items surface encrypted_content', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-5',
+        model: 'openai/gpt-5.5',
         input: 'think',
         include: ['reasoning.encrypted_content'],
       }),
@@ -514,7 +514,7 @@ describe('G75 — reasoning items surface encrypted_content', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-5',
+        model: 'openai/gpt-5.5',
         input: 'think',
         stream: true,
         include: ['reasoning.encrypted_content'],

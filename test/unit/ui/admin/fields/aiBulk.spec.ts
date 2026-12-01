@@ -35,7 +35,7 @@ const taskFields = [
     name: 'category',
     inputs: ['summary'],
     prompt: 'Categorize.',
-    model: 'openai/gpt-5-mini',
+    model: 'openai/gpt-5.4-mini',
   }),
 ] as never;
 
@@ -87,7 +87,7 @@ describe('aiBulkMenuFields', () => {
     const withModel = aiBulkMenuFields({
       ...menuArgs,
       fields: [
-        aiField({ name: 'gist', inputs: ['body'], prompt: 'Sum up.', model: 'openai/gpt-5' }),
+        aiField({ name: 'gist', inputs: ['body'], prompt: 'Sum up.', model: 'openai/gpt-5.5' }),
       ] as never,
     });
 

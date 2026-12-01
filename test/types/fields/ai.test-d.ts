@@ -27,7 +27,7 @@ aiField({
   name: 'summary',
   inputs: ['title', 'notes'],
   prompt: 'Summarize this record in one sentence.',
-  model: 'openai/gpt-5-nano',
+  model: 'openai/gpt-5.6-luna',
   label: 'Summary',
   localized: true,
   maxLength: 200,

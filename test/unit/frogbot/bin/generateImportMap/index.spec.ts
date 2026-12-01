@@ -567,7 +567,7 @@ describe('frogbot importMap generator', () => {
       agents: [
         {
           slug: 'assistant',
-          model: 'openai/gpt-4o-mini',
+          model: 'openai/gpt-6-luna',
           instructions: 'Assist.',
           tools: [
             {
@@ -604,7 +604,7 @@ describe('frogbot importMap generator', () => {
         agents: [
           {
             slug: 'assistant',
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             instructions: 'Assist.',
           },
         ],
@@ -635,7 +635,7 @@ describe('frogbot importMap generator', () => {
         agents: [
           {
             slug: 'assistant',
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             instructions: 'Assist.',
             profile: { avatar: '/agents/ada.png' },
           },

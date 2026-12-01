@@ -123,7 +123,7 @@ describe('G101 — pre-resolution failures produce zero log lines', () => {
     const res = await app.request('http://localhost/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o' }),
+      body: JSON.stringify({ model: 'openai/gpt-6-sol' }),
     });
 
     expect(res.status).toBe(400);
@@ -181,7 +181,7 @@ describe('gateway errors with a real pino instance', () => {
     const res = await app.request('http://localhost/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o' }),
+      body: JSON.stringify({ model: 'openai/gpt-6-sol' }),
     });
 
     expect(res.status).toBe(400);
@@ -240,7 +240,10 @@ describe('G103 — x-request-id injection: no sanitisation or prefix', () => {
         'content-type': 'application/json',
         'x-request-id': '../../evil',
       },
-      body: JSON.stringify({ model: 'openai/gpt-4o', messages: [{ role: 'user', content: 'hi' }] }),
+      body: JSON.stringify({
+        model: 'openai/gpt-6-sol',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
     });
 
     const echoed = res.headers.get('x-request-id') ?? '';
@@ -261,7 +264,7 @@ describe('G103 — x-request-id injection: no sanitisation or prefix', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-request-id': id },
         body: JSON.stringify({
-          model: 'openai/gpt-4o',
+          model: 'openai/gpt-6-sol',
           messages: [{ role: 'user', content: 'req1' }],
         }),
       }),
@@ -269,7 +272,7 @@ describe('G103 — x-request-id injection: no sanitisation or prefix', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-request-id': id },
         body: JSON.stringify({
-          model: 'openai/gpt-4o',
+          model: 'openai/gpt-6-sol',
           messages: [{ role: 'user', content: 'req2' }],
         }),
       }),

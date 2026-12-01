@@ -7,7 +7,6 @@ import { createAgentInstance } from './agents/instance.js';
 import type { AgentRegistry } from './agents/types.js';
 import { aggregateOperation } from './aggregate/operation.js';
 import type { AggregateOptions, AggregateResult, AggregateValues } from './aggregate/types.js';
-import { describeDeprecatedModel, findDeprecatedModels } from './ai/deprecations.js';
 import { createAIGateway } from './ai/index.js';
 import { embedOperation } from './ai/operations/embed.js';
 import { embedManyOperation } from './ai/operations/embedMany.js';
@@ -473,17 +472,6 @@ async function initialize(
       '[frogbot] No email adapter provided. Emails will be logged but not sent. ' +
         'Pass an `email` adapter to enable delivery.',
     );
-  }
-
-  if (process.env.NEXT_PHASE !== 'phase-production-build') {
-    const seen = new Set<string>();
-
-    for (const use of findDeprecatedModels(config)) {
-      if (seen.has(use.model)) continue;
-
-      seen.add(use.model);
-      frogbot.logger.warn(`[frogbot] ${use.path}: ${describeDeprecatedModel(use)}`);
-    }
   }
 
   refresh(frogbot, config);

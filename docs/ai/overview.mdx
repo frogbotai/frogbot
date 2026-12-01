@@ -257,26 +257,6 @@ The model, or the model behind the alias, must be a configured chat model. Utili
 
 ---
 
-## Deprecated models
-
-Providers deprecate older models, then retire them. FrogBot's model catalog follows [models.dev](https://models.dev), so a deprecated model moves through three stages:
-
-| Stage | In FrogBot |
-| --- | --- |
-| Active | Valid in config, offered in model pickers. |
-| Deprecated | Still valid and still served. Left out of `options: '*'` pickers. `frogbot check` and app start warn with the model to switch to. |
-| Retired | Once the provider shuts the model off, models.dev drops it, and the next FrogBot release removes it. A config that still names it then fails type checking and `frogbot check`. |
-
-A deprecated model in your config prints a warning like this:
-
-```txt
-[frogbot] warning MODEL_DEPRECATED ai.defaultModel: openai/gpt-4o is deprecated by its provider and stops working when they retire it; switch to openai/gpt-5.5.
-```
-
-To migrate, replace the model ID with the suggested one, wherever the warning's path points: `ai.defaultModel`, `ai.smallModel`, an alias under `ai.routers`, or an agent's `model`. Then run `frogbot check` again. The suggestion is the newest active model of the same family from the same provider. Check its price and limits before you switch.
-
----
-
 ## Call operations
 
 Call methods on a `FrogBot` instance or `req.frogbot`. Text generation accepts either `prompt` or `messages`, never both. Messages are sent to the model as given; only agent turns [prepare attachments](/chat/overview#how-attachments-reach-the-agent) for the model.

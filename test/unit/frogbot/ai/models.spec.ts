@@ -13,8 +13,8 @@ function ai(overrides: Partial<AIConfig> = {}): AIConfig {
 describe('resolveSmallModel', () => {
   it('honors the configured utility model', () => {
     expect(
-      resolveSmallModel(ai({ smallModel: 'openai/gpt-5-mini' as never }), 'openai/gpt-5.4'),
-    ).toBe('openai/gpt-5-mini');
+      resolveSmallModel(ai({ smallModel: 'openai/gpt-5.4-mini' as never }), 'openai/gpt-5.4'),
+    ).toBe('openai/gpt-5.4-mini');
   });
 
   it('prefers a small model from the main provider', () => {
@@ -65,7 +65,7 @@ describe('getConfiguredTranscriptionModelIds', () => {
         'openai/whisper-1',
       ]),
     );
-    expect(ids).not.toContain('openai/gpt-4o-mini');
+    expect(ids).not.toContain('openai/gpt-6-luna');
   });
 
   it('honors provider model allowlists', () => {
@@ -86,7 +86,7 @@ describe('getConfiguredTranscriptionModelIds', () => {
 
   it('omits a router to a chat model', () => {
     const ids = getConfiguredTranscriptionModelIds(
-      ai({ routers: { fast: { model: 'openai/gpt-4o-mini' } } }),
+      ai({ routers: { fast: { model: 'openai/gpt-6-luna' } } }),
     );
 
     expect(ids).not.toContain('fast');

@@ -13,7 +13,7 @@ function makeAgent(
     slug,
     config: {
       slug,
-      model: { default: 'openai/gpt-5-nano', options: ['openai/gpt-5-nano'] },
+      model: { default: 'openai/gpt-5.6-luna', options: ['openai/gpt-5.6-luna'] },
       instructions: 'Help',
       access,
       profile,
@@ -362,7 +362,7 @@ describe('manifest endpoint', () => {
       ai: {
         providers: { openai: true },
         transcriptionModel: 'openai/gpt-4o-mini-transcribe',
-        access: allowTranscribe(['openai/gpt-4o-mini', 'openai/gpt-4o-mini-transcribe']),
+        access: allowTranscribe(['openai/gpt-6-luna', 'openai/gpt-4o-mini-transcribe']),
       },
     });
 
@@ -415,7 +415,7 @@ describe('manifest endpoint', () => {
   });
 
   describe('read aloud', () => {
-    const speechModel = 'mistral/voxtral-mini-tts-latest';
+    const speechModel = 'groq/canopylabs/orpheus-v1-english';
 
     it('reports unavailable speech when the setting is unset', async () => {
       const response = await buildManifestEndpoint().handler(

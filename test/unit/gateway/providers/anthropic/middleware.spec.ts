@@ -78,7 +78,7 @@ describe('claudeThinkingEffort', () => {
   });
 
   it('skips non-Claude models', async () => {
-    const args = makeArgs('openai/gpt-4o', {
+    const args = makeArgs('openai/gpt-6-sol', {
       providerOptions: { unknown: { reasoning_effort: 'high' } },
     });
 

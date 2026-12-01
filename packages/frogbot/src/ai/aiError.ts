@@ -6,7 +6,6 @@ import { frogbotError, type FrogBotErrorCode } from '../errors/catalog.js';
 import type { FrogBotError } from '../errors/FrogBotError.js';
 import { gatewayFrogBotError, isGatewayError } from '../errors/gateway.js';
 import { pieceInstanceDefinition } from '../pieces/definePiece.js';
-import { isDeprecatedModel, replacementForModel } from './catalog.js';
 import { resolveModel } from './resolve.js';
 import type { SanitizedAIConfig } from './types.js';
 
@@ -92,18 +91,6 @@ function providerError({ error: cause, model, config }: AIErrorProps): ProviderE
   }
 
   if (statusCode === 404) {
-    const resolved = model && config ? resolveModel(model, config) : model;
-
-    if (resolved && isDeprecatedModel(resolved)) {
-      const replacement = replacementForModel(resolved);
-
-      return {
-        code: 'ai.model-unavailable',
-        detail: `The model ${resolved} was deprecated, and the AI provider no longer serves it.`,
-        hint: replacement ? `Switch to ${replacement}.` : 'Switch to a current model.',
-      };
-    }
-
     return {
       code: 'ai.model-unavailable',
       detail: `${model ? `The model ${model}` : 'The selected model'} isn't available from the AI provider.`,

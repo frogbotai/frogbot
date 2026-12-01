@@ -348,7 +348,7 @@ describe('agent hook lifecycle', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools: [tool],
       },
@@ -394,7 +394,7 @@ describe('agent hook lifecycle', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(config, req),
@@ -431,7 +431,7 @@ describe('agent hook lifecycle', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(config, req),
@@ -469,7 +469,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o', 'openai/gpt-4.1'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol', 'openai/gpt-6.1-sol'] },
         instructions: 'Help',
       },
       deps as never,
@@ -478,14 +478,14 @@ describe('agent generate turns', () => {
     const result = await agent.generate({ prompt: 'Run report', req, overrideAccess: true });
 
     expect(result.text).toBe('ok');
-    expect(deps.gateway.operationModel).toHaveBeenLastCalledWith('openai/gpt-4o');
+    expect(deps.gateway.operationModel).toHaveBeenLastCalledWith('openai/gpt-6-sol');
     expect(turn.persistAssistantMessage).toHaveBeenCalledWith(
       expect.objectContaining({
         req,
-        mainModel: 'openai/gpt-4o',
+        mainModel: 'openai/gpt-6-sol',
         message: expect.objectContaining({
           metadata: expect.objectContaining({
-            usage: expect.objectContaining({ model: 'openai/gpt-4o' }),
+            usage: expect.objectContaining({ model: 'openai/gpt-6-sol' }),
           }),
         }),
       }),
@@ -497,10 +497,10 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o', 'openai/gpt-4.1'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol', 'openai/gpt-6.1-sol'] },
         instructions: 'Help',
       },
-      makeDeps(allowOnly(['openai/gpt-4.1']), req),
+      makeDeps(allowOnly(['openai/gpt-6.1-sol']), req),
     );
 
     turn.resolveChatContext.mockResolvedValue({
@@ -508,13 +508,14 @@ describe('agent generate turns', () => {
       chatId: 'chat-1',
       uiMessages: history,
       claim,
-      selection: { model: 'openai/gpt-4o' },
+      selection: { model: 'openai/gpt-6-sol' },
     });
 
     await expect(agent.generate({ prompt: 'Hello', req })).rejects.toMatchObject({
       code: 'turn.selection-unavailable',
       status: 409,
-      message: "Model 'openai/gpt-4o' is not allowed for this user. Allowed: 'openai/gpt-4.1'",
+      message:
+        "Model 'openai/gpt-6-sol' is not allowed for this user. Allowed: 'openai/gpt-6.1-sol'",
     });
 
     expect(agentState.generateCall).toBeUndefined();
@@ -528,7 +529,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -539,14 +540,14 @@ describe('agent generate turns', () => {
       chatId: 'chat-1',
       uiMessages: history,
       claim,
-      selection: { model: 'openai/gpt-4.1' },
+      selection: { model: 'openai/gpt-6.1-sol' },
     });
 
     await expect(agent.generate({ prompt: 'Hello', req })).rejects.toMatchObject({
       code: 'turn.selection-unavailable',
       status: 409,
       message:
-        "Model 'openai/gpt-4.1' is not allowed for agent 'support'. Allowed: 'openai/gpt-4o'",
+        "Model 'openai/gpt-6.1-sol' is not allowed for agent 'support'. Allowed: 'openai/gpt-6-sol'",
     });
 
     expect(agentState.generateCall).toBeUndefined();
@@ -565,37 +566,38 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o', 'openai/gpt-4.1'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol', 'openai/gpt-6.1-sol'] },
         instructions: 'Help',
       },
       deps as never,
     );
 
-    await agent.stream({ prompt: 'Hello', req, model: 'openai/gpt-4.1' as AgentModelId });
+    await agent.stream({ prompt: 'Hello', req, model: 'openai/gpt-6.1-sol' as AgentModelId });
 
-    expect(deps.gateway.operationModel).toHaveBeenLastCalledWith('openai/gpt-4.1');
+    expect(deps.gateway.operationModel).toHaveBeenLastCalledWith('openai/gpt-6.1-sol');
     expect(turn.resolveChatContext).not.toHaveBeenCalled();
   });
 
   it.each([
     {
       name: 'a model not on the agent list',
-      opts: { model: 'openai/gpt-4.1' as AgentModelId },
+      opts: { model: 'openai/gpt-6.1-sol' as AgentModelId },
       message:
-        "Model 'openai/gpt-4.1' is not allowed for agent 'support'. Allowed: 'openai/gpt-4o'",
+        "Model 'openai/gpt-6.1-sol' is not allowed for agent 'support'. Allowed: 'openai/gpt-6-sol'",
     },
     {
       name: 'an unknown reasoning option',
-      opts: { reasoning: 'max' },
-      message:
-        "Reasoning option 'max' is not available for model 'openai/gpt-4o'. It has no reasoning options",
+      opts: { reasoning: 'turbo' },
+      message: expect.stringMatching(
+        /^Reasoning option 'turbo' is not available for model 'openai\/gpt-6-sol'\. Allowed: /,
+      ),
     },
   ])('refuses $name before any model call', async ({ opts, message }) => {
     const req = makeReq();
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -624,7 +626,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o', 'openai/gpt-4.1'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol', 'openai/gpt-6.1-sol'] },
         instructions: 'Help',
       },
       deps as never,
@@ -635,35 +637,35 @@ describe('agent generate turns', () => {
       chatId: 'chat-1',
       uiMessages: history,
       claim,
-      selection: { model: 'openai/gpt-4o' },
+      selection: { model: 'openai/gpt-6-sol' },
     });
 
     await agent.generate({
       prompt: 'Hello',
       chatId: 'chat-1',
       req,
-      model: 'openai/gpt-4.1' as AgentModelId,
+      model: 'openai/gpt-6.1-sol' as AgentModelId,
     });
 
-    expect(deps.gateway.operationModel).toHaveBeenLastCalledWith('openai/gpt-4.1');
+    expect(deps.gateway.operationModel).toHaveBeenLastCalledWith('openai/gpt-6.1-sol');
     expect(turn.resolveChatContext).toHaveBeenCalledWith(
       expect.not.objectContaining({ selection: expect.anything() }),
     );
     expect(turn.persistAssistantMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ mainModel: 'openai/gpt-4.1' }),
+      expect.objectContaining({ mainModel: 'openai/gpt-6.1-sol' }),
     );
   });
 
   it('runs on the user fallback and records it as the main model', async () => {
     const req = makeReq();
-    const deps = makeDeps(allowOnly(['openai/gpt-4.1']), req) as unknown as {
+    const deps = makeDeps(allowOnly(['openai/gpt-6.1-sol']), req) as unknown as {
       gateway: { operationModel: ReturnType<typeof vi.fn> };
     };
 
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o', 'openai/gpt-4.1'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol', 'openai/gpt-6.1-sol'] },
         instructions: 'Help',
       },
       deps as never,
@@ -671,14 +673,14 @@ describe('agent generate turns', () => {
 
     await agent.generate({ prompt: 'Hello', req });
 
-    expect(deps.gateway.operationModel).toHaveBeenLastCalledWith('openai/gpt-4.1');
+    expect(deps.gateway.operationModel).toHaveBeenLastCalledWith('openai/gpt-6.1-sol');
     expect(turn.persistAssistantMessage).toHaveBeenCalledWith(
       expect.objectContaining({
         req,
-        mainModel: 'openai/gpt-4.1',
+        mainModel: 'openai/gpt-6.1-sol',
         message: expect.objectContaining({
           metadata: expect.objectContaining({
-            usage: expect.objectContaining({ model: 'openai/gpt-4.1' }),
+            usage: expect.objectContaining({ model: 'openai/gpt-6.1-sol' }),
           }),
         }),
       }),
@@ -695,7 +697,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       deps as never,
@@ -721,7 +723,7 @@ describe('agent generate turns', () => {
         parts: expect.arrayContaining([expect.objectContaining({ type: 'text', text: 'ok' })]),
       }),
       history,
-      mainModel: 'openai/gpt-4o',
+      mainModel: 'openai/gpt-6-sol',
     });
     expect(deps.frogbot.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -736,7 +738,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -760,7 +762,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -778,7 +780,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -799,7 +801,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -817,7 +819,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -833,7 +835,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         access,
       },
@@ -851,7 +853,7 @@ describe('agent generate turns', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         access: () => false,
       },
@@ -871,7 +873,7 @@ describe('agent client tool gate', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools: [lookup, question],
       },
@@ -888,7 +890,7 @@ describe('agent client tool gate', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools: [lookup, question],
       },
@@ -908,7 +910,7 @@ describe('agent client tool gate', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools: [lookup],
       },
@@ -926,7 +928,7 @@ describe('agent client tool gate', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools: [lookup, question],
       },
@@ -977,7 +979,7 @@ describe('agent client tool gate', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools,
         mcp: [docs],
@@ -1032,7 +1034,7 @@ describe('agent tool access', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools,
       },
@@ -1184,7 +1186,7 @@ describe('agent run access', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools: [lookup],
         access,
@@ -1249,7 +1251,7 @@ describe('agent run access', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         access,
       },
@@ -1316,7 +1318,7 @@ describe('agent tool approval', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
         tools: [lookup, ...tools],
       },
@@ -1393,7 +1395,7 @@ describe('agent steer messages', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -1423,7 +1425,7 @@ describe('agent steer messages', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -1448,7 +1450,7 @@ describe('agent steer messages', () => {
     const agent = createAgentInstance(
       {
         slug: 'support',
-        model: { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] },
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
         instructions: 'Help',
       },
       makeDeps(makeConfig(emptyHooks()), req),
@@ -2084,7 +2086,7 @@ describe('agent setup', () => {
 });
 
 describe('agent instructions', () => {
-  const model = { default: 'openai/gpt-4o', options: ['openai/gpt-4o'] } as const;
+  const model = { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] } as const;
 
   const skillLines = ['- **docs**: Product documentation', '- **support**'];
 

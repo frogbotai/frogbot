@@ -150,18 +150,18 @@ describe(`AI calls on linked OpenAI accounts, with an app key [${process.env.FRO
 
     expect((await booted.link(frank, { apiKey: 'sk-frank' })).status).toBe(200);
 
-    const listed = { models: [MODEL, 'openai/gpt-4o'], defaultModel: MODEL };
+    const listed = { models: [MODEL, 'openai/gpt-6-sol'], defaultModel: MODEL };
 
     await expect(booted.picker(frank)).resolves.toMatchObject(listed);
     await expect(booted.picker(frank)).resolves.toMatchObject(listed);
     expect(modelListings()).toHaveLength(1);
 
-    openai.models = ['gpt-4.1'];
+    openai.models = ['gpt-6.1-sol'];
 
     expect((await booted.link(frank, { apiKey: 'sk-frank-2' })).status).toBe(200);
     await expect(booted.picker(frank)).resolves.toMatchObject({
-      models: ['openai/gpt-4.1'],
-      defaultModel: 'openai/gpt-4.1',
+      models: ['openai/gpt-6.1-sol'],
+      defaultModel: 'openai/gpt-6.1-sol',
     });
     expect(modelListings().map(({ authorization }) => authorization)).toEqual([
       'Bearer sk-frank',

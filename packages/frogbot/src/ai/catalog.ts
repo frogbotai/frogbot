@@ -5,10 +5,6 @@ export type CatalogEntry = {
   id: string;
   provider: string;
   mode: ModelMode;
-  /** The provider deprecated this model; it still works until models.dev drops it. */
-  deprecated?: true;
-  /** The active model to switch to. */
-  replacement?: string;
 };
 
 const catalog: CatalogEntry[] = catalogData as CatalogEntry[];
@@ -36,19 +32,7 @@ const modeMethods: Record<ModelMode, AIMethod> = {
   evaluate: 'evaluate',
 };
 
-const entryById = new Map(catalog.map((entry) => [entry.id, entry]));
-
 const modeById = new Map(catalog.map((entry) => [entry.id, entry.mode]));
-
-/** Whether the provider deprecated a catalog model. */
-export function isDeprecatedModel(id: string): boolean {
-  return entryById.get(id)?.deprecated === true;
-}
-
-/** The active model to use instead of a deprecated one, if the catalog names one. */
-export function replacementForModel(id: string): string | undefined {
-  return entryById.get(id)?.replacement;
-}
 
 export function methodForModel(id: string): AIMethod {
   const mode = modeById.get(id);

@@ -14,14 +14,14 @@ import type { Tool, ToolCtx } from '../../../../packages/frogbot/src/tools/types
 
 describe('agent types', () => {
   it('accepts a model ID as agent input', () => {
-    const model = 'openai/gpt-4o-mini' as const;
+    const model = 'openai/gpt-6-luna' as const;
 
     expectTypeOf(model).toMatchTypeOf<AgentConfig['model']>();
   });
 
   it('accepts readonly explicit model options with an optional default', () => {
-    const options = ['openai/gpt-4o-mini', 'openai/gpt-4o'] as const;
-    const model = { default: 'openai/gpt-4o-mini', options } as const;
+    const options = ['openai/gpt-6-luna', 'openai/gpt-6-sol'] as const;
+    const model = { default: 'openai/gpt-6-luna', options } as const;
 
     expectTypeOf(model).toMatchTypeOf<AgentModelOptions>();
     expectTypeOf(model).toMatchTypeOf<AgentConfig['model']>();
@@ -30,7 +30,7 @@ describe('agent types', () => {
 
   it('accepts wildcard model options with and without a default', () => {
     const inherited = { options: '*' } as const;
-    const explicit = { default: 'openai/gpt-4o-mini', options: '*' } as const;
+    const explicit = { default: 'openai/gpt-6-luna', options: '*' } as const;
 
     expectTypeOf(inherited).toMatchTypeOf<AgentConfig['model']>();
     expectTypeOf(explicit).toMatchTypeOf<AgentConfig['model']>();
