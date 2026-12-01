@@ -1,9 +1,11 @@
 import { CliError } from './lib/errors.js';
-import type { Database } from './types.js';
+import type { AIProvider, Database } from './types.js';
 
 export interface TemplateRegistryEntry {
   /** Files and folders only used with an AI provider, relative to the app root; `--ai none` deletes them. */
   aiPaths: string[];
+  /** Set when the template can't run without AI: the provider `--yes` picks. `--ai none` is refused. */
+  defaultAI?: Exclude<AIProvider, 'none'>;
   defaultDatabase: Database;
   description: string;
   dir: string;
@@ -36,6 +38,16 @@ export const TEMPLATES: TemplateRegistryEntry[] = [
       'A CRM: companies, contacts, a deals pipeline, a calendar of activities and tasks, with sample data.',
     dir: 'crm',
     name: 'crm',
+    supportedDatabases: ['sqlite', 'postgres', 'mongodb'],
+  },
+  {
+    aiPaths: [],
+    defaultAI: 'bedrock',
+    defaultDatabase: 'sqlite',
+    description:
+      'An AI gateway for your team: one OpenAI- and Anthropic-compatible API, per-person API keys, budgets and usage. Admins add people.',
+    dir: 'gateway',
+    name: 'gateway',
     supportedDatabases: ['sqlite', 'postgres', 'mongodb'],
   },
 ];

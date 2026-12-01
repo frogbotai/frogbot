@@ -2,7 +2,7 @@
 title: "Templates and sample data"
 sidebarTitle: "Templates"
 description: "Choose a create-frogbot-app template, load its sample data from the dashboard, and add a seed to your own app."
-keywords: ["templates", "create-frogbot-app", "seed", "sample data", "asana", "crm"]
+keywords: ["templates", "create-frogbot-app", "seed", "sample data", "asana", "crm", "gateway", "API keys"]
 ---
 
 `create-frogbot-app` asks which template to start from, or takes it from `--template`:
@@ -16,8 +16,20 @@ npx create-frogbot-app@latest my-app --template asana
 | `blank`    | Users, file uploads, and the `general` and `assistant` agents. The default.                                                                                                                                           |
 | `asana`    | The Asana template: projects, tasks numbered per project with keys such as `WEB-12` ([autonumber](/fields/autonumber#numbering-per-project)) on a list, a board grouped by status and a timeline, and a task panel like Asana's with Mark complete, subtasks, attachments, comments and activity. With sample data. |
 | `crm`      | A CRM: companies with logos on a board by lifecycle, contacts, a deals board from lead to won or lost, a calendar of calls and meetings, tasks as a list, board and calendar, and sample data that only adds. |
+| `gateway`  | An AI gateway for your team: the [`/api/v1` routes](/ai/overview#call-over-http) on your provider keys, [API keys](/plugins/api-keys) per person, each person's models and monthly budget ([AI policy](/plugins/ai-policy)), a usage page, and `admin` and `user` roles where only admins add people. |
 
-Every template works with SQLite, PostgreSQL and MongoDB, and with every AI provider. With `--ai none`, the template's agents, AI config and AI-only plugins are left out; its collections and sample data stay.
+Every template works with SQLite, PostgreSQL and MongoDB, and with every AI provider. With `--ai none`, the template's agents, AI config and AI-only plugins are left out; its collections and sample data stay. `gateway` is the exception: it needs a provider, starts on Bedrock with `--yes`, and refuses `--ai none`.
+
+## The gateway template
+
+The dashboard opens on **Connect a client**: the base URL, the default model, a `curl` example, and links to create an API key, add a person and see usage. Clients sign in with a key, as `Authorization: Bearer <key>` or `x-api-key: <key>`, so the OpenAI and Anthropic SDKs and opencode work unchanged.
+
+| Role    | Can |
+| ------- | --- |
+| `admin` | Add and remove people, make someone an admin, set each person's models and monthly budget, see and revoke every key, see all usage. |
+| `user`  | Create and revoke their own keys, chat, and see their own usage. Can't add people or raise their own limits. |
+
+The first person to sign up is an admin, and everyone an admin adds is a user. The rules live in `src/roles.ts`.
 
 ## Loading the sample data
 

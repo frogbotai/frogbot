@@ -95,7 +95,11 @@ export function applyTemplate(dest: string, options: TemplateOptions): void {
 export function scaffold(options: ScaffoldOptions): void {
   const packageManager = options.packageManager ?? detectPackageManager();
   const database = options.database ?? 'sqlite';
-  const ai = options.ai ?? 'none';
+  const ai = options.ai ?? options.template.defaultAI ?? 'none';
+
+  if (ai === 'none' && options.template.defaultAI) {
+    throw new CliError(`The ${options.template.name} template needs an AI provider.`);
+  }
 
   if (fs.existsSync(options.dest)) {
     throw new CliError(`Directory "${options.projectName}" already exists.`);
