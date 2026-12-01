@@ -25,10 +25,11 @@ import { FrogBotNav as FrogBotNav_a9b31afd548db1251f21130da6e46588 } from '@frog
 import { FrogBotIcon as FrogBotIcon_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { FrogBotLogo as FrogBotLogo_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionsSection as CollectionsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { RecentsSection as RecentsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { UsageReports as UsageReports_f37791a07c3ec6f1f65eaed97ba94876 } from '@frogbotai/plugin-ai-usage/client';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
+import { ConnectView as ConnectView_3177f74d72fb4836e25ecdc384acf8c7 } from '../../components/ConnectView';
 import { SettingsView as SettingsView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
-import { ConnectWidget as ConnectWidget_58de9f0492d453d37317917e0c0f50e2 } from '../../components/ConnectWidget';
 import { WelcomeWidget as WelcomeWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionCards as CollectionCards_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionQueryWidget as CollectionQueryWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -92,14 +93,16 @@ export const importMap = {
     FrogBotLogo_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#CollectionsSection':
     CollectionsSection_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin/rsc#RecentsSection':
+    RecentsSection_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-ai-usage/client#UsageReports':
     UsageReports_f37791a07c3ec6f1f65eaed97ba94876,
   '@frogbotai/ui/admin#StepNavReset':
     StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4,
+  '/components/ConnectView#ConnectView':
+    ConnectView_3177f74d72fb4836e25ecdc384acf8c7,
   '@frogbotai/ui/admin/rsc#SettingsView':
     SettingsView_a9b31afd548db1251f21130da6e46588,
-  '/components/ConnectWidget#ConnectWidget':
-    ConnectWidget_58de9f0492d453d37317917e0c0f50e2,
   '@frogbotai/ui/admin/rsc#WelcomeWidget':
     WelcomeWidget_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#CollectionCards':

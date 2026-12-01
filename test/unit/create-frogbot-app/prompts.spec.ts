@@ -146,7 +146,7 @@ describe('a template that needs AI', () => {
         '--template',
         'gateway',
         '--db',
-        'sqlite',
+        'postgres',
         '--no-agents',
         ...argv,
       ]),
@@ -181,7 +181,7 @@ describe('a template that needs AI', () => {
 
   it('refuses --ai none, naming the providers it takes', async () => {
     await expect(resolveGatewayPlan(['--ai', 'none'])).rejects.toThrow(
-      'The gateway template needs an AI provider. Valid values: zen, openai, anthropic, google, bedrock.',
+      'The gateway template needs an AI provider. Valid values: openai, anthropic, bedrock.',
     );
   });
 });

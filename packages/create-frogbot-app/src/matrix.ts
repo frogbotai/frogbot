@@ -18,7 +18,9 @@ export function scaffoldMatrix(templates: TemplateRegistryEntry[], templatesDir:
   try {
     for (const template of templates) {
       for (const database of template.supportedDatabases) {
-        for (const ai of PROVIDERS.filter((ai) => ai !== 'none' || !template.defaultAI)) {
+        for (const ai of PROVIDERS.filter(
+          (ai) => !template.ai || (ai !== 'none' && ai in template.ai.defaultModels),
+        )) {
           const name = `${template.dir}-${database}-${ai}`;
 
           try {

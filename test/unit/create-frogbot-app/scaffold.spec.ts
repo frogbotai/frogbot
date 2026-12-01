@@ -638,15 +638,17 @@ describe('crm scaffold output', () => {
 describe('gateway scaffold output', () => {
   const gateway = { ...templateOptions, template: getTemplate('gateway') };
 
-  it('swaps in the chosen provider and keeps keys, roles, usage and the AI policy', () => {
+  it('keeps its providers and model lists, and starts on the chosen provider', () => {
     const dest = copyTemplate(templatePath('gateway'));
 
-    applyTemplate(dest, { ...gateway, ai: 'anthropic' });
+    applyTemplate(dest, { ...gateway, ai: 'anthropic', database: 'postgres' });
 
     const config = readConfig(dest);
 
-    expect(config).toContain("defaultModel: 'anthropic/claude-haiku-4-5'");
-    expect(config).not.toContain('bedrock');
+    expect(config).toContain("defaultModel: 'anthropic/claude-haiku-5-5'");
+    expect(config).toContain("'us.anthropic.claude-sonnet-5-5'");
+    expect(config).toContain('apiKey: appEnv.openaiApiKey');
+    expect(config).toContain('connectionString: appEnv.databaseUrl');
     expect(config).toMatch(
       /plugins: \[\s*aiPolicyPlugin\(\),\s*aiUsagePlugin\(\{ access: usageAccess \}\),\s*apiKeysPlugin\(/,
     );

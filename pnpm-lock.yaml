@@ -2636,12 +2636,15 @@ importers:
 
   templates/gateway:
     dependencies:
-      '@frogbotai/db-sqlite':
+      '@frogbotai/db-postgres':
         specifier: workspace:*
-        version: link:../../packages/db-sqlite
+        version: link:../../packages/db-postgres
       '@frogbotai/next':
         specifier: workspace:*
         version: link:../../packages/next
+      '@frogbotai/piece-resend':
+        specifier: workspace:*
+        version: link:../../packages/pieces/piece-resend
       '@frogbotai/plugin-ai-policy':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-ai-policy
@@ -2660,6 +2663,9 @@ importers:
       '@frogbotai/richtext-lexical':
         specifier: workspace:*
         version: link:../../packages/richtext-lexical
+      '@frogbotai/storage-s3':
+        specifier: workspace:*
+        version: link:../../packages/storage-s3
       '@frogbotai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -2678,9 +2684,6 @@ importers:
       json-schema-to-typescript:
         specifier: ^15.0.3
         version: 15.0.4
-      libsql:
-        specifier: ^0.4.7
-        version: 0.4.7
       next:
         specifier: ~16.4.6
         version: 16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)

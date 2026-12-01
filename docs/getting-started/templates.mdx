@@ -16,20 +16,22 @@ npx create-frogbot-app@latest my-app --template asana
 | `blank`    | Users, file uploads, and the `general` and `assistant` agents. The default.                                                                                                                                           |
 | `asana`    | The Asana template: projects, tasks numbered per project with keys such as `WEB-12` ([autonumber](/fields/autonumber#numbering-per-project)) on a list, a board grouped by status and a timeline, and a task panel like Asana's with Mark complete, subtasks, attachments, comments and activity. With sample data. |
 | `crm`      | A CRM: companies with logos on a board by lifecycle, contacts, a deals board from lead to won or lost, a calendar of calls and meetings, tasks as a list, board and calendar, and sample data that only adds. |
-| `gateway`  | An AI gateway for your team: the [`/api/v1` routes](/ai/overview#call-over-http) on your provider keys, [API keys](/plugins/api-keys) per person, each person's models and monthly budget ([AI policy](/plugins/ai-policy)), a usage page, and `admin` and `user` roles where only admins add people. |
+| `gateway`  | An AI gateway for your team: the [`/api/v1` routes](/ai/overview#call-over-http) on your provider keys, [API keys](/plugins/api-keys) per person, each person's models and monthly budget ([AI policy](/plugins/ai-policy)), a usage page, a chat home screen, and `admin` and `user` roles where only admins add people. Ready for production on PostgreSQL with migrations, S3 and email. |
 
-Every template works with SQLite, PostgreSQL and MongoDB, and with every AI provider. With `--ai none`, the template's agents, AI config and AI-only plugins are left out; its collections and sample data stay. `gateway` is the exception: it needs a provider, starts on Bedrock with `--yes`, and refuses `--ai none`.
+Every template works with SQLite, PostgreSQL and MongoDB, and with every AI provider. With `--ai none`, the template's agents, AI config and AI-only plugins are left out; its collections and sample data stay. `gateway` is the exception: it runs on PostgreSQL only, needs a provider (Bedrock, OpenAI or Anthropic; Bedrock with `--yes`), and refuses `--ai none`.
 
 ## The gateway template
 
-The dashboard opens on **Connect a client**: the base URL, the default model, a `curl` example, and links to create an API key, add a person and see usage. Clients sign in with a key, as `Authorization: Bearer <key>` or `x-api-key: <key>`, so the OpenAI and Anthropic SDKs and opencode work unchanged.
+The home screen is a chat with an assistant on a cheap default model; people can pick any model the app allows them. **Connect a client** in the sidebar shows the base URL, the default model, a `curl` example, and links to create an API key, add a person and see usage. Clients sign in with a key (`gate_…`), as `Authorization: Bearer <key>` or `x-api-key: <key>`, so the OpenAI and Anthropic SDKs and opencode work unchanged.
+
+It is built for production: PostgreSQL with checked-in migrations and a one-off migrate step, chat attachments in a private S3 bucket, invite and password-reset emails, explicit model lists for Bedrock, OpenAI and Anthropic, and settings checked at startup. Its README covers deploying several replicas.
 
 | Role    | Can |
 | ------- | --- |
 | `admin` | Add and remove people, make someone an admin, set each person's models and monthly budget, see and revoke every key, see all usage. |
 | `user`  | Create and revoke their own keys, chat, and see their own usage. Can't add people or raise their own limits. |
 
-The first person to sign up is an admin, and everyone an admin adds is a user. The rules live in `src/roles.ts`.
+The first person to sign up is an admin, and everyone an admin adds is a user. An API key acts as its owner, except that it can't change a password or email. The rules live in `src/roles.ts`.
 
 ## Loading the sample data
 

@@ -75,7 +75,7 @@ export function applyTemplate(dest: string, options: TemplateOptions): void {
   const config = openConfig(dest);
 
   applyDatabase(config, options.database);
-  applyAI(config, options.ai, options.template.aiPaths);
+  applyAI(config, options.ai, options.template);
   applyMeta(config, options.projectName);
   saveConfig(config);
 
@@ -94,10 +94,10 @@ export function applyTemplate(dest: string, options: TemplateOptions): void {
 
 export function scaffold(options: ScaffoldOptions): void {
   const packageManager = options.packageManager ?? detectPackageManager();
-  const database = options.database ?? 'sqlite';
-  const ai = options.ai ?? options.template.defaultAI ?? 'none';
+  const database = options.database ?? options.template.defaultDatabase;
+  const ai = options.ai ?? options.template.ai?.default ?? 'none';
 
-  if (ai === 'none' && options.template.defaultAI) {
+  if (ai === 'none' && options.template.ai) {
     throw new CliError(`The ${options.template.name} template needs an AI provider.`);
   }
 

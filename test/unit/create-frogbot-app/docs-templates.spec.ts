@@ -85,7 +85,7 @@ describe('docs name only real templates', () => {
 });
 
 describe('template READMEs with --ai none', () => {
-  const optionalAI = TEMPLATES.filter(({ defaultAI }) => !defaultAI).map(({ name }) => name);
+  const optionalAI = TEMPLATES.filter(({ ai }) => !ai).map(({ name }) => name);
 
   it.each(optionalAI)('%s describes no agent', (name) => {
     const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'frogbot-readme-'));

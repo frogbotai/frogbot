@@ -24,36 +24,56 @@ import { APIError } from 'frogbot';
  * New people are users. The first person, who signs up on an empty app, is an admin, and the app
  * always keeps at least one admin.
  *
- * Accounts change only from a signed-in session, never with an API key, admins' keys included.
- * A key signs in as its owner, so otherwise a capped or leaked key could reset its owner's password
- * and mint a key without limits.
+ * An API key acts as its owner, so a script or MCP client can do whatever that person can. The one
+ * exception is sign-in details: a key can't change a password or email, so a leaked key can't lock
+ * its owner out and take over the account.
  */
 export const roles = rolesPlugin({
   roles: ['admin', 'user'],
   defaultRole: 'user',
-  rolesFieldAccess: { create: adminSession, update: adminSession },
+  rolesFieldAccess: { create: isAdmin, update: isAdmin },
 });
 
-/** An admin signed in with a session, not an API key. */
-function adminSession({ req }: { req: FrogBotRequest }): boolean {
-  return hasRole(req, 'admin') && !viaApiKey(req);
+function isAdmin({ req }: { req: FrogBotRequest }): boolean {
+  return hasRole(req, 'admin');
 }
 
 /** People: admins manage everyone; a user reads and edits only their own account. */
 export const userAccess: CollectionConfig['access'] = {
   read: allow('admin', { role: 'user', own: 'id' }),
-  create: adminSession,
-  update: ({ req }) => {
-    if (viaApiKey(req) || !req.user) return false;
-    if (hasRole(req, 'admin')) return true;
-
-    return hasRole(req, 'user') ? { id: { equals: req.user.id } } : false;
-  },
-  delete: adminSession,
+  create: isAdmin,
+  update: allow('admin', { role: 'user', own: 'id' }),
+  delete: isAdmin,
 };
 
 /** Models and monthly budget on a person: only admins set them, so nobody lifts their own. */
-export const aiLimitAccess = { create: adminSession, update: adminSession };
+export const aiLimitAccess = { create: isAdmin, update: isAdmin };
+
+/** Refuses a password or email change made with an API key. Sign in to change them. */
+export const keepSignInWithSession: CollectionBeforeChangeHook = ({
+  data,
+  operation,
+  originalDoc,
+  req,
+}) => {
+  const changesEmail =
+    data.email !== undefined && data.email !== originalDoc?.email;
+
+  if (
+    operation === 'update' &&
+    viaApiKey(req) &&
+    (data.password || changesEmail)
+  ) {
+    throw new APIError(
+      'Sign in to change a password or email. API keys cannot.',
+      403,
+      undefined,
+      true,
+    );
+  }
+
+  return data;
+};
 
 /** API keys: admins see every key; a user sees only their own. Edits stay with each key's owner. */
 export const apiKeyAccess: CollectionConfig['access'] = {

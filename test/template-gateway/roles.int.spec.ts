@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { CollectionSlug, FrogBotInstance } from 'frogbot';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -229,13 +229,13 @@ describe('gateway template roles and keys', () => {
     expect(all.body.rows).toHaveLength(2);
   });
 
-  it('changes no account with an API key, an admin’s included', async () => {
+  it('lets a key do what its owner can, except change a password or email', async () => {
     const { admin, ana } = await team();
     const anaKey = await mint(ana, 'capped');
     const adminKey = await mint(admin, 'ops');
     const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } });
 
-    const takeover = await booted.restClient.patch(
+    const newPassword = await booted.restClient.patch(
       `/api/users/${ana.id}`,
       { password: 'stolen-password' },
       bearer(anaKey.token),
@@ -246,24 +246,47 @@ describe('gateway template roles and keys', () => {
       password: 'stolen-password',
     });
 
+    const email = await booted.restClient.patch(
+      `/api/users/${ana.id}`,
+      { email: 'thief@example.com' },
+      bearer(anaKey.token),
+    );
+
+    const renamed = await booted.restClient.patch(
+      `/api/users/${ana.id}`,
+      { name: 'Ana' },
+      bearer(anaKey.token),
+    );
+
     const added = await booted.restClient.post(
       '/api/users',
       { email: 'cleo@example.com', password },
       bearer(adminKey.token),
     );
 
-    const promoted = await booted.restClient.patch(
+    const promoted = await booted.restClient.patch<{ doc: User }>(
       `/api/users/${ana.id}`,
       { roles: ['admin'] },
       bearer(adminKey.token),
     );
 
     expect({
-      takeover: takeover.status,
+      password: newPassword.status,
       login: login.status,
+      email: email.status,
+      renamed: renamed.status,
       added: added.status,
       promoted: promoted.status,
-    }).toEqual({ takeover: 403, login: 401, added: 403, promoted: 403 });
+      roles: promoted.body.doc?.roles,
+    }).toEqual({
+      password: 403,
+      login: 401,
+      email: 403,
+      renamed: 200,
+      added: 201,
+      promoted: 200,
+      roles: ['admin'],
+    });
   });
 
   it('refuses a model the admin did not allow on a percent-encoded route too', async () => {
@@ -282,6 +305,24 @@ describe('gateway template roles and keys', () => {
     expect((await send('/api/v1/chat/completions')).status).toBe(403);
     expect((await send('/api/v1/chat/completion%73')).status).toBe(403);
     expect((await send('/api/v1/chat/completion%zz')).status).toBe(404);
+  });
+
+  it('emails each person an admin adds a link that sets their password', async () => {
+    const send = vi.spyOn(frogbot.email, 'sendEmail');
+    const { ana } = await team();
+    const invite = send.mock.calls.find(([message]) => message?.to === ana.email)?.[0];
+    const token = String(invite?.text).match(/\/reset\/(\w+)/)?.[1];
+
+    send.mockRestore();
+
+    expect(invite?.subject).toBe('admin@example.com added you to the AI gateway');
+
+    const reset = await booted.restClient.post('/api/users/reset-password', {
+      token,
+      password: 'chosen-by-ana',
+    });
+
+    expect(reset.status).toBe(200);
   });
 
   it('keeps at least one admin', async () => {

@@ -18,7 +18,7 @@ export default await buildTestConfig({
   plugins: [
     aiPolicyPlugin(),
     aiUsagePlugin({ access: usageAccess }),
-    apiKeysPlugin({ canRevokeAnyKey, collection: { access: apiKeyAccess } }),
+    apiKeysPlugin({ tokenPrefix: 'gate', canRevokeAnyKey, collection: { access: apiKeyAccess } }),
     roles,
   ],
 });

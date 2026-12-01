@@ -110,8 +110,8 @@ Any choice passed as a flag skips its interactive prompt. Passing `--yes` (or ru
 | --- | --- | --- | --- |
 | `[project-name]`, `-n`, `--name` | name | Prompted | Project and folder name (required with `--yes`). Lowercase letters, numbers, `.`, `-`, or `_`. |
 | `-t`, `--template` | `blank` \| `asana` \| `crm` \| `gateway` | `blank` | Starter template. `asana` adds the Asana template, a task tracker with sample data, `crm` a CRM with companies, deals, activities and tasks and sample data that only loads in development, and `gateway` an AI gateway with API keys, budgets and admin and user roles; see [Templates and sample data](/getting-started/templates). |
-| `-d`, `--db` | `sqlite` \| `postgres` \| `mongodb` | `sqlite` | Database adapter and connection string. See [Database](/database/overview). |
-| `--ai` | `zen` \| `openai` \| `anthropic` \| `google` \| `bedrock` \| `none` | `none`; `bedrock` for `gateway` | AI provider configured in `src/frogbot.config.ts`. The `gateway` template needs one and refuses `none`. |
+| `-d`, `--db` | `sqlite` \| `postgres` \| `mongodb` | `sqlite`; `postgres` for `gateway` | Database adapter and connection string. The `gateway` template runs on PostgreSQL only. See [Database](/database/overview). |
+| `--ai` | `zen` \| `openai` \| `anthropic` \| `google` \| `bedrock` \| `none` | `none`; `bedrock` for `gateway` | AI provider configured in `src/frogbot.config.ts`. The `gateway` template lists Bedrock, OpenAI and Anthropic itself: it takes one of those as its default model and refuses `none`. |
 | `--api-key` | string | Prompted | Provider API key written to `.env` (ignored with `--ai none`). |
 | `--agents` | `claude`, `codex`, `cursor`, `opencode`, `copilot`, `gemini` | Prompted | Coding agents that receive the [FrogBot skill](/skills/coding-agents). |
 | `--no-agents` | flag | off | Skips installing coding-agent skills and overrides `--agents`. |
