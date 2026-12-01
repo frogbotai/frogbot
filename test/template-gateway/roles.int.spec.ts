@@ -228,4 +228,73 @@ describe('gateway template roles and keys', () => {
     expect(own.body.rows).toHaveLength(1);
     expect(all.body.rows).toHaveLength(2);
   });
+
+  it('changes no account with an API key, an admin’s included', async () => {
+    const { admin, ana } = await team();
+    const anaKey = await mint(ana, 'capped');
+    const adminKey = await mint(admin, 'ops');
+    const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } });
+
+    const takeover = await booted.restClient.patch(
+      `/api/users/${ana.id}`,
+      { password: 'stolen-password' },
+      bearer(anaKey.token),
+    );
+
+    const login = await booted.restClient.post('/api/users/login', {
+      email: ana.email,
+      password: 'stolen-password',
+    });
+
+    const added = await booted.restClient.post(
+      '/api/users',
+      { email: 'cleo@example.com', password },
+      bearer(adminKey.token),
+    );
+
+    const promoted = await booted.restClient.patch(
+      `/api/users/${ana.id}`,
+      { roles: ['admin'] },
+      bearer(adminKey.token),
+    );
+
+    expect({
+      takeover: takeover.status,
+      login: login.status,
+      added: added.status,
+      promoted: promoted.status,
+    }).toEqual({ takeover: 403, login: 401, added: 403, promoted: 403 });
+  });
+
+  it('refuses a model the admin did not allow on a percent-encoded route too', async () => {
+    const { admin, ana } = await team();
+
+    await as(admin).update('users', ana.id, { models: ['openai/gpt-5.4-mini'] });
+
+    const { token } = await mint(ana, 'laptop');
+    const send = (route: string) =>
+      booted.restClient.post(
+        route,
+        { model: 'openai/gpt-4o', messages: [{ role: 'user', content: 'Hi' }] },
+        { headers: { authorization: `Bearer ${token}` } },
+      );
+
+    expect((await send('/api/v1/chat/completions')).status).toBe(403);
+    expect((await send('/api/v1/chat/completion%73')).status).toBe(403);
+    expect((await send('/api/v1/chat/completion%zz')).status).toBe(404);
+  });
+
+  it('keeps at least one admin', async () => {
+    const { admin, ana } = await team();
+    const only = "This is the app's only admin. Make someone else an admin first.";
+
+    await expect(as(admin).update('users', admin.id, { roles: ['user'] })).rejects.toThrow(only);
+    await expect(as(admin).delete('users', admin.id)).rejects.toThrow(only);
+
+    await as(admin).update('users', ana.id, { roles: ['admin'] });
+
+    await expect(as(admin).update('users', admin.id, { roles: ['user'] })).resolves.toMatchObject({
+      roles: ['user'],
+    });
+  });
 });

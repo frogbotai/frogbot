@@ -27,7 +27,6 @@
     "@frogbotai/plugin-dojo": "workspace:*",
     "@frogbotai/plugin-roles": "workspace:*",
     "@frogbotai/richtext-lexical": "workspace:*",
-    "@frogbotai/transformer-sharp": "workspace:*",
     "@frogbotai/ui": "workspace:*",
     "cross-env": "^7.0.3",
     "drizzle-kit": "^0.31.7",

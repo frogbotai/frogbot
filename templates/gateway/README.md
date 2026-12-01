@@ -34,8 +34,8 @@ curl http://localhost:3000/api/v1/chat/completions \
   -d '{"model": "<default model>", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
-`GET /api/v1/models` lists the models your key may use. Model IDs are `<provider>/<model>`, such as
-`bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0`.
+`GET /api/v1/models` lists the models your key may use. Model IDs are `<provider>/<model>`; the
+dashboard card shows the default one.
 
 To keep the app running in the background while you or a coding agent edit it, run
 `npx frogbot up` instead. It serves a production build that rebuilds on every save and prints its
@@ -73,9 +73,7 @@ For opencode, add the gateway as a provider in `opencode.json`:
         "apiKey": "{env:FROGBOT_API_KEY}"
       },
       "models": {
-        "bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0": {
-          "name": "Claude Haiku 4.5 (Bedrock)"
-        }
+        "<default model>": { "name": "Default model" }
       }
     }
   }

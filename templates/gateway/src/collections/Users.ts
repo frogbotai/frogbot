@@ -1,13 +1,22 @@
 import type { CollectionConfig } from 'frogbot';
 
-import { aiLimitAccess, firstUserIsAdmin, userAccess } from '../roles';
+import {
+  aiLimitAccess,
+  firstUserIsAdmin,
+  keepAnAdmin,
+  keepAnAdminOnDelete,
+  userAccess,
+} from '../roles';
 
 export const Users: CollectionConfig = {
   slug: 'users',
   access: userAccess,
   admin: { icon: 'people', settings: true, useAsTitle: 'name' },
   auth: true,
-  hooks: { beforeChange: [firstUserIsAdmin] },
+  hooks: {
+    beforeChange: [firstUserIsAdmin, keepAnAdmin],
+    beforeDelete: [keepAnAdminOnDelete],
+  },
   fields: [
     { name: 'name', type: 'text' },
     { name: 'monthlyBudget', type: 'number', access: aiLimitAccess },

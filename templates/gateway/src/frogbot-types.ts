@@ -157,7 +157,6 @@ export interface Config {
   blocks: {};
   collections: {
     users: User;
-    files: File;
     'usage-logs': UsageLog;
     'api-keys': ApiKey;
     'plugin-ai-policy-spend': PluginAiPolicySpend;
@@ -166,12 +165,10 @@ export interface Config {
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
     'frogbot-waitpoints': FrogBotWaitpoint;
-    folders: Folder;
   };
   collectionsJoins: {};
   collectionsSelect: {
     users: UsersSelect;
-    files: FilesSelect;
     'usage-logs': UsageLogsSelect;
     'api-keys': ApiKeysSelect;
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
@@ -180,7 +177,6 @@ export interface Config {
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
-    folders: FoldersSelect;
   };
   db: {
     defaultIDType: number;
@@ -195,7 +191,6 @@ export interface Config {
     collections: CollectionsWidget;
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
-    'upload-dropzone': UploadDropzoneWidget;
   };
   user: User;
   jobs: {
@@ -683,68 +678,6 @@ export interface ApiKey {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "files".
- */
-export interface File {
-  id: number;
-  _h_folders?: (number | null) | Folder;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  _stored?: boolean | null;
-  _transforms?: UploadTransforms;
-  original?: {
-    filename?: string | null;
-    url?: string | null;
-    mimeType?: string | null;
-    filesize?: number | null;
-    width?: number | null;
-    height?: number | null;
-    prefix?: string | null;
-    _objectKey?: string | null;
-    _stored?: boolean | null;
-  };
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folders".
- */
-export interface Folder {
-  id: number;
-  _h_folders?: (number | null) | Folder;
-  name: string;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  _h_slugPath?: string | null;
-  _h_titlePath?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs".
  */
 export interface UsageLog {
@@ -956,42 +889,6 @@ export interface UsersSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "files_select".
- */
-export interface FilesSelect {
-  _h_folders?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
-  deletedAt?: boolean;
-  url?: boolean;
-  thumbnailURL?: boolean;
-  filename?: boolean;
-  mimeType?: boolean;
-  filesize?: boolean;
-  width?: boolean;
-  height?: boolean;
-  _stored?: boolean;
-  _transforms?: boolean;
-  original?:
-    | boolean
-    | {
-        filename?: boolean;
-        url?: boolean;
-        mimeType?: boolean;
-        filesize?: boolean;
-        width?: boolean;
-        height?: boolean;
-        prefix?: boolean;
-        _objectKey?: boolean;
-        _stored?: boolean;
-      };
-  focalX?: boolean;
-  focalY?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs_select".
  */
 export interface UsageLogsSelect {
@@ -1173,20 +1070,6 @@ export interface FrogBotWaitpointsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folders_select".
- */
-export interface FoldersSelect {
-  _h_folders?: boolean;
-  name?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
-  _h_slugPath?: boolean;
-  _h_titlePath?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "connect_widget".
  */
 export interface ConnectWidget {
@@ -1222,8 +1105,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection:
-      'users' | 'files' | 'usage-logs' | 'api-keys' | 'chats' | 'folders';
+    relatedCollection: 'users' | 'usage-logs' | 'api-keys' | 'chats';
     where?:
       | {
           [k: string]: unknown;
@@ -1246,20 +1128,9 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      | ('users' | 'files' | 'usage-logs' | 'api-keys' | 'chats' | 'folders')[]
-      | null;
+      ('users' | 'usage-logs' | 'api-keys' | 'chats')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "upload-dropzone_widget".
- */
-export interface UploadDropzoneWidget {
-  data?: {
-    excludedCollections?: 'files'[] | null;
-  };
-  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

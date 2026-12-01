@@ -2660,9 +2660,6 @@ importers:
       '@frogbotai/richtext-lexical':
         specifier: workspace:*
         version: link:../../packages/richtext-lexical
-      '@frogbotai/transformer-sharp':
-        specifier: workspace:*
-        version: link:../../packages/transformer-sharp
       '@frogbotai/ui':
         specifier: workspace:*
         version: link:../../packages/ui
