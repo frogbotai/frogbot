@@ -254,7 +254,7 @@ describe('gateway template roles and keys', () => {
 
     const renamed = await booted.restClient.patch(
       `/api/users/${ana.id}`,
-      { name: 'Ana' },
+      { name: 'Ana', email: ' ANA@example.com ' },
       bearer(anaKey.token),
     );
 
@@ -323,6 +323,38 @@ describe('gateway template roles and keys', () => {
     });
 
     expect(reset.status).toBe(200);
+  });
+
+  it('keeps an admin when a bulk edit or delete targets every admin', async () => {
+    const { admin, ana } = await team();
+    const headers = { headers: await signIn(admin) };
+    const admins = async () =>
+      (
+        await frogbot.count({
+          collection: 'users',
+          overrideAccess: true,
+          where: { roles: { equals: 'admin' } },
+        })
+      ).totalDocs;
+
+    await as(admin).update('users', ana.id, { roles: ['admin'] });
+
+    const demoted = await booted.restClient.patch(
+      '/api/users?where[roles][equals]=admin',
+      { roles: ['user'] },
+      headers,
+    );
+
+    expect(demoted.status).toBe(400);
+    expect(await admins()).toBe(2);
+
+    const deleted = await booted.restClient.delete(
+      '/api/users?where[roles][equals]=admin',
+      headers,
+    );
+
+    expect(deleted.status).toBe(400);
+    expect(await admins()).toBe(2);
   });
 
   it('keeps at least one admin', async () => {

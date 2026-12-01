@@ -62,6 +62,7 @@ const config: FrogBotConfig = {
       config: {
         region: appEnv.s3Region,
         endpoint: appEnv.s3Endpoint,
+        forcePathStyle: appEnv.s3ForcePathStyle,
         credentials:
           appEnv.s3AccessKeyId && appEnv.s3SecretAccessKey
             ? {

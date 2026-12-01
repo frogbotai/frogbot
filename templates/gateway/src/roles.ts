@@ -7,9 +7,10 @@ import {
 import type {
   Access,
   CollectionBeforeChangeHook,
-  CollectionBeforeDeleteHook,
+  CollectionBeforeOperationHook,
   CollectionConfig,
   FrogBotRequest,
+  Where,
 } from 'frogbot';
 import { APIError } from 'frogbot';
 
@@ -25,8 +26,9 @@ import { APIError } from 'frogbot';
  * always keeps at least one admin.
  *
  * An API key acts as its owner, so a script or MCP client can do whatever that person can. The one
- * exception is sign-in details: a key can't change a password or email, so a leaked key can't lock
- * its owner out and take over the account.
+ * exception is sign-in details: a key can't change a password or email, so a leaked key can't take
+ * over its owner's sign-in. An admin's key can still do anything an admin can, including adding
+ * admins, so give admins' keys an expiry.
  */
 export const roles = rolesPlugin({
   roles: ['admin', 'user'],
@@ -57,7 +59,8 @@ export const keepSignInWithSession: CollectionBeforeChangeHook = ({
   req,
 }) => {
   const changesEmail =
-    data.email !== undefined && data.email !== originalDoc?.email;
+    typeof data.email === 'string' &&
+    data.email.trim().toLowerCase() !== originalDoc?.email;
 
   if (
     operation === 'update' &&
@@ -80,7 +83,7 @@ export const apiKeyAccess: CollectionConfig['access'] = {
   read: allow('admin', { role: 'user', own: 'owner' }),
 };
 
-/** Lets admins revoke or rotate anyone's key, for example when someone leaves. */
+/** Lets admins revoke anyone's key, for example when someone leaves. Rotating stays with the owner. */
 export const canRevokeAnyKey = (req: FrogBotRequest) => hasRole(req, 'admin');
 
 /**
@@ -120,65 +123,60 @@ const lastAdmin = new APIError(
   true,
 );
 
-async function isLastAdmin(req: FrogBotRequest, id: number | string) {
+/**
+ * Refuses a change that would leave the app without an admin: taking the admin role from, or
+ * deleting, every remaining admin, one at a time or in a bulk edit. Scripts that run without a
+ * signed-in person, such as a reset, can still do it.
+ */
+export const keepAnAdmin: CollectionBeforeOperationHook = async ({
+  args,
+  operation,
+  req,
+}) => {
+  if (!req.user || (operation !== 'update' && operation !== 'delete')) {
+    return args;
+  }
+
+  const roles =
+    'data' in args ? (args.data as { roles?: string[] }).roles : undefined;
+
+  if (
+    operation === 'update' &&
+    (roles === undefined || roles.includes('admin'))
+  ) {
+    return args;
+  }
+
+  const target: Where =
+    'id' in args && args.id !== undefined
+      ? { id: { equals: args.id } }
+      : (args.where ?? {});
+
+  const { docs } = await req.frogbot.find({
+    collection: 'users',
+    depth: 0,
+    overrideAccess: true,
+    pagination: false,
+    req,
+    select: {},
+    where: { and: [target, { roles: { equals: 'admin' } }] },
+  });
+
+  if (!docs.length) return args;
+
   const { totalDocs } = await req.frogbot.count({
     collection: 'users',
     overrideAccess: true,
     req,
     where: {
-      and: [{ roles: { equals: 'admin' } }, { id: { not_equals: id } }],
+      and: [
+        { roles: { equals: 'admin' } },
+        { id: { not_in: docs.map(({ id }) => id) } },
+      ],
     },
   });
 
-  return totalDocs === 0;
-}
+  if (totalDocs === 0) throw lastAdmin;
 
-/**
- * Refuses to take the admin role from the only admin, so nobody locks the app out of its last one.
- * Scripts that run without a signed-in person, such as a reset, can still do it.
- */
-export const keepAnAdmin: CollectionBeforeChangeHook = async ({
-  data,
-  operation,
-  originalDoc,
-  req,
-}) => {
-  const wasAdmin = (originalDoc?.roles as string[] | undefined)?.includes(
-    'admin',
-  );
-
-  const staysAdmin = (data.roles as string[] | undefined)?.includes('admin');
-
-  if (
-    req.user &&
-    operation === 'update' &&
-    wasAdmin &&
-    data.roles !== undefined &&
-    !staysAdmin &&
-    (await isLastAdmin(req, originalDoc.id))
-  ) {
-    throw lastAdmin;
-  }
-
-  return data;
-};
-
-/** Refuses to let a person delete the only admin. */
-export const keepAnAdminOnDelete: CollectionBeforeDeleteHook = async ({
-  id,
-  req,
-}) => {
-  if (!req.user) return;
-
-  const user = await req.frogbot.findByID({
-    collection: 'users',
-    depth: 0,
-    id,
-    overrideAccess: true,
-    req,
-  });
-
-  if (user.roles?.includes('admin') && (await isLastAdmin(req, id))) {
-    throw lastAdmin;
-  }
+  return args;
 };

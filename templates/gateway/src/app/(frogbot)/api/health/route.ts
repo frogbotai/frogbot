@@ -7,7 +7,9 @@ const headers = { 'cache-control': 'no-store' };
 
 export const GET = async (): Promise<Response> => {
   try {
-    await getFrogBot({ config });
+    const frogbot = await getFrogBot({ config });
+
+    await frogbot.count({ collection: 'users', overrideAccess: true });
   } catch (error) {
     console.error('[frogbot] Health check failed:', error);
 

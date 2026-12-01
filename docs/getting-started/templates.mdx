@@ -31,7 +31,7 @@ It is built for production: PostgreSQL with checked-in migrations and a one-off 
 | `admin` | Add and remove people, make someone an admin, set each person's models and monthly budget, see and revoke every key, see all usage. |
 | `user`  | Create and revoke their own keys, chat, and see their own usage. Can't add people or raise their own limits. |
 
-The first person to sign up is an admin, and everyone an admin adds is a user. An API key acts as its owner, except that it can't change a password or email. The rules live in `src/roles.ts`.
+The first person to sign up is an admin, and everyone an admin adds is a user. An API key acts as its owner, except that it can't change a password or email, so give admins' keys an expiry. The rules live in `src/roles.ts`.
 
 ## Loading the sample data
 

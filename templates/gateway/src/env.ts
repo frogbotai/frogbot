@@ -24,6 +24,8 @@ export const appEnv = defineEnv({
   s3Region: env.string().requiredWhen((values) => Boolean(values.s3Bucket)),
   /** For S3-compatible storage such as Cloudflare R2 or MinIO. */
   s3Endpoint: env.string(),
+  /** Address the bucket as `endpoint/bucket` instead of `bucket.endpoint`, as MinIO usually needs. */
+  s3ForcePathStyle: env.boolean().default(false),
   /** Set both keys, or neither to use the AWS default credential chain. */
   s3AccessKeyId: env
     .string()

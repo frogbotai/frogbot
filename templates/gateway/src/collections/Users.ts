@@ -5,7 +5,6 @@ import {
   aiLimitAccess,
   firstUserIsAdmin,
   keepAnAdmin,
-  keepAnAdminOnDelete,
   keepSignInWithSession,
   userAccess,
 } from '../roles';
@@ -16,9 +15,9 @@ export const Users: CollectionConfig = {
   admin: { icon: 'people', settings: true, useAsTitle: 'name' },
   auth: { forgotPassword: { expiration: resetLinkExpiration } },
   hooks: {
-    beforeChange: [firstUserIsAdmin, keepAnAdmin, keepSignInWithSession],
+    beforeChange: [firstUserIsAdmin, keepSignInWithSession],
+    beforeOperation: [keepAnAdmin],
     afterChange: [sendInvite],
-    beforeDelete: [keepAnAdminOnDelete],
   },
   fields: [
     { name: 'name', type: 'text' },

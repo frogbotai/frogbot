@@ -97,8 +97,12 @@ export function scaffold(options: ScaffoldOptions): void {
   const database = options.database ?? options.template.defaultDatabase;
   const ai = options.ai ?? options.template.ai?.default ?? 'none';
 
-  if (ai === 'none' && options.template.ai) {
-    throw new CliError(`The ${options.template.name} template needs an AI provider.`);
+  if (options.template.ai && !(ai !== 'none' && ai in options.template.ai.defaultModels)) {
+    throw new CliError(
+      ai === 'none'
+        ? `The ${options.template.name} template needs an AI provider.`
+        : `The ${options.template.name} template doesn't support the ${ai} provider.`,
+    );
   }
 
   if (fs.existsSync(options.dest)) {

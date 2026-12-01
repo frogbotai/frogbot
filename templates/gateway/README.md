@@ -11,7 +11,8 @@ Anthropic, and the provider keys never leave the server.
 
 The first person to sign up is an admin. Everyone an admin adds is a user. An API key can do
 whatever its owner can, so scripts and MCP clients stay useful, but it can't change a password or
-email: a leaked key can't lock its owner out.
+email, so a leaked key can't take over its owner's sign-in. An admin's key can still add admins:
+give admins' keys an expiry.
 
 ## Quick Start
 
@@ -119,7 +120,8 @@ keys: only keys with the current prefix sign in.
 
 Files people attach in chat are saved on the server's disk until you set `S3_BUCKET`. Then they go
 to that bucket, which should stay private: the app serves each file itself after checking who may
-see it. Set `S3_REGION`, and `S3_ENDPOINT` for S3-compatible storage such as Cloudflare R2 or MinIO.
+see it. Set `S3_REGION`, and `S3_ENDPOINT` for S3-compatible storage such as Cloudflare R2 or MinIO
+(MinIO usually also needs `S3_FORCE_PATH_STYLE=true`).
 Set `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` together, or neither to use the AWS default
 credential chain (an IAM role, for example). The credentials need `s3:GetObject`, `s3:PutObject` and
 `s3:DeleteObject` on the bucket.
@@ -142,12 +144,17 @@ changes only through the migrations in `src/migrations/`, which you commit:
    `0`, or `1` if one fails, instead of serving. Run it as a one-off job (a Kubernetes `Job`, an ECS
    task, a Fly release command) and start the new version only after it succeeds.
 
-The app never migrates on boot, so replicas starting together never race to change the schema.
+The app never migrates on boot, so replicas starting together never race to change the schema. Keep
+`npm run dev` off the production database: its schema changes make `MIGRATE_ONLY` stop with exit
+code `1` until you run `npm run migrate -- --yes` once.
+
+On Dojo (`npx frogbot deploy`), Dojo updates the schema itself on every deploy, so skip these steps
+there, and don't point a self-hosted copy at a Dojo database.
 
 ## Deploy
 
-Put it online with `npx frogbot deploy`, or build the included `Dockerfile` and run it anywhere;
-see [Deployment](https://docs.frogbot.ai/deployment/overview). Sign up yourself before you share the
+Put it online on Dojo with `npx frogbot deploy`, or build the included `Dockerfile` and run it
+anywhere with the migration job above; see [Deployment](https://docs.frogbot.ai/deployment/overview). Sign up yourself before you share the
 URL: on an empty app, the first person to sign up becomes the admin.
 
 To run two or more replicas behind a load balancer:
