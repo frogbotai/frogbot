@@ -298,7 +298,7 @@ describe('gateway template roles and keys', () => {
     const send = (route: string) =>
       booted.restClient.post(
         route,
-        { model: 'openai/gpt-4o', messages: [{ role: 'user', content: 'Hi' }] },
+        { model: 'openai/gpt-5.5', messages: [{ role: 'user', content: 'Hi' }] },
         { headers: { authorization: `Bearer ${token}` } },
       );
 
