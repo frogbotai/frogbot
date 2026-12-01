@@ -33,10 +33,10 @@ describe('resolveSmallModel', () => {
   it('honors provider model allowlists', () => {
     expect(
       resolveSmallModel(
-        ai({ providers: { openai: { apiKey: 'test', models: ['gpt-5-mini'] } } }),
+        ai({ providers: { openai: { apiKey: 'test', models: ['gpt-5.4-mini'] } } }),
         'openai/gpt-5.4',
       ),
-    ).toBe('openai/gpt-5-mini');
+    ).toBe('openai/gpt-5.4-mini');
   });
 
   it('falls back to the main model for custom providers', () => {
