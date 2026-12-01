@@ -83,8 +83,33 @@ export const apiKeyAccess: CollectionConfig['access'] = {
   read: allow('admin', { role: 'user', own: 'owner' }),
 };
 
-/** Lets admins revoke anyone's key, for example when someone leaves. Rotating stays with the owner. */
+/** Lets admins revoke anyone's key, for example when someone leaves. */
 export const canRevokeAnyKey = (req: FrogBotRequest) => hasRole(req, 'admin');
+
+/**
+ * Keeps rotating with each key's owner. A rotate hands back a working key, so an admin who rotated
+ * someone else's key could act and spend as them. Admins revoke instead.
+ */
+export const ownerRotatesOwnKeys: CollectionBeforeChangeHook = ({
+  data,
+  operation,
+  req,
+}) => {
+  if (
+    operation === 'create' &&
+    req.context?.apiKeyRotatedFrom !== undefined &&
+    data.owner !== req.user?.id
+  ) {
+    throw new APIError(
+      "Only a key's owner can rotate it. Revoke it instead.",
+      403,
+      undefined,
+      true,
+    );
+  }
+
+  return data;
+};
 
 /**
  * Usage logs and reports: admins see every call; a user sees only their own. A plain function, not

@@ -13,7 +13,13 @@ import { assistant } from './agents/assistant';
 import { UsageLogs } from './collections/UsageLogs';
 import { Users } from './collections/Users';
 import { appEnv } from './env';
-import { apiKeyAccess, canRevokeAnyKey, roles, usageAccess } from './roles';
+import {
+  apiKeyAccess,
+  canRevokeAnyKey,
+  ownerRotatesOwnKeys,
+  roles,
+  usageAccess,
+} from './roles';
 
 const config: FrogBotConfig = {
   secret: appEnv.frogbotSecret,
@@ -111,7 +117,10 @@ const config: FrogBotConfig = {
       // keys. Only keys with this prefix sign in: changing it locks out every key already made.
       tokenPrefix: 'gate',
       canRevokeAnyKey,
-      collection: { access: apiKeyAccess },
+      collection: {
+        access: apiKeyAccess,
+        hooks: { beforeChange: [ownerRotatesOwnKeys] },
+      },
     }),
     dojo(),
     roles,

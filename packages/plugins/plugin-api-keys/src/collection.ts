@@ -210,8 +210,12 @@ function createEndpoints({
           throw frogbotError('request.invalid', 'The key id is missing.');
         }
 
+        const anyOwner = (await canRevokeAnyKey?.(req)) === true;
+
         return Response.json(
-          await rotateApiKey({ req, collectionSlug, id, tokenPrefix }).catch(withFieldDetail),
+          await rotateApiKey({ req, collectionSlug, id, tokenPrefix, anyOwner }).catch(
+            withFieldDetail,
+          ),
           { status: 201 },
         );
       },

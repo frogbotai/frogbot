@@ -168,6 +168,26 @@ describe('gateway template roles and keys', () => {
     expect(models.status).toBe(401);
   });
 
+  it('lets only a key’s owner rotate it, so an admin revokes instead', async () => {
+    const { admin, ana } = await team();
+    const anaKey = await mint(ana, 'laptop');
+    const rotate = async (user: User) =>
+      (
+        await booted.restClient.post(`/api/api-keys/${anaKey.id}/rotate`, undefined, {
+          headers: await signIn(user),
+        })
+      ).status;
+
+    expect(await rotate(admin)).toBe(403);
+
+    const stillWorks = await booted.restClient.get('/api/v1/models', {
+      headers: { authorization: `Bearer ${anaKey.token}` },
+    });
+
+    expect(stillWorks.status).toBe(200);
+    expect(await rotate(ana)).toBe(201);
+  });
+
   it('signs a key in to the gateway as its owner, inside the models an admin allows', async () => {
     const { admin, ana } = await team();
     const { token } = await mint(ana, 'laptop');

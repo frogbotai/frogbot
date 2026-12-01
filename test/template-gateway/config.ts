@@ -7,6 +7,7 @@ import { Users } from '../../templates/gateway/src/collections/Users.js';
 import {
   apiKeyAccess,
   canRevokeAnyKey,
+  ownerRotatesOwnKeys,
   roles,
   usageAccess,
 } from '../../templates/gateway/src/roles.js';
@@ -18,7 +19,11 @@ export default await buildTestConfig({
   plugins: [
     aiPolicyPlugin(),
     aiUsagePlugin({ access: usageAccess }),
-    apiKeysPlugin({ tokenPrefix: 'gate', canRevokeAnyKey, collection: { access: apiKeyAccess } }),
+    apiKeysPlugin({
+      tokenPrefix: 'gate',
+      canRevokeAnyKey,
+      collection: { access: apiKeyAccess, hooks: { beforeChange: [ownerRotatesOwnKeys] } },
+    }),
     roles,
   ],
 });
