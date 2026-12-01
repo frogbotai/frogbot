@@ -107,7 +107,7 @@ describe('single [DONE] sentinel on chat streams', () => {
     const app = makeAppWithModel('openai', createRecordingModel());
 
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
       stream: true,
     });
@@ -147,7 +147,7 @@ describe('stream id/model stability', () => {
     const app = makeAppWithModel('openai', createRecordingModel());
 
     const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
       stream: true,
     });
@@ -169,7 +169,7 @@ describe('stream id/model stability', () => {
     const app = makeAppWithModel('openai', createRecordingModel());
 
     const { status, text } = await postRaw(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'hi',
       stream: true,
     });
@@ -204,7 +204,7 @@ describe('chat schema accepts spec-valid message shapes', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         { role: 'system', content: [{ type: 'text', text: 'g8-system-instruction' }] },
         { role: 'user', content: 'hi' },
@@ -227,7 +227,7 @@ describe('chat schema accepts spec-valid message shapes', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         { role: 'user', content: 'weather in Paris?' },
         {
@@ -274,7 +274,7 @@ describe('chat schema accepts spec-valid message shapes', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [
         { role: 'user', content: 'hi' },
         { role: 'assistant', content: [{ type: 'text', text: 'g8-assistant-prior-turn' }] },
@@ -330,7 +330,7 @@ describe('documented chat fields: forward or 400, never drop', () => {
     );
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
       ...body,
     });
@@ -482,7 +482,7 @@ describe('tool_choice allowed_tools / unknown shapes', () => {
     );
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
       tools: TOOLS,
       tool_choice: {
@@ -506,7 +506,7 @@ describe('tool_choice allowed_tools / unknown shapes', () => {
     const app = makeAppWithModel('openai', createRecordingModel());
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       messages: [{ role: 'user', content: 'hi' }],
       tools: TOOLS,
       tool_choice: { type: 'g10-bogus-shape' },

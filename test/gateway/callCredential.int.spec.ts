@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CallCredentialError } from '../../packages/gateway/src/errors/gatewayError.js';
 import { createGateway } from '../../packages/gateway/src/gateway.js';
 
-const MODEL = 'openai/gpt-4o-mini';
+const MODEL = 'openai/gpt-6-luna';
 
 let authorizations: (string | null)[];
 

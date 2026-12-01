@@ -71,7 +71,7 @@ Bedrock route:
 curl http://localhost:3939/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{
-    "model": "bedrock/us.anthropic.claude-sonnet-4-20250514-v1:0",
+    "model": "bedrock/us.anthropic.claude-sonnet-5-5",
     "messages": [{ "role": "user", "content": "Hello from Bedrock" }]
   }'
 ```
@@ -88,7 +88,7 @@ opencode
 
 Models available under the `frogbot-gateway` provider:
 
-- `bedrock/us.anthropic.claude-sonnet-4-20250514-v1:0` — Claude Sonnet 4 via Bedrock
+- `bedrock/us.anthropic.claude-sonnet-5-5` — Claude Sonnet 5.5 via Bedrock
 - `bedrock/us.amazon.nova-pro-v1:0` — Nova Pro via Bedrock
 - `ollama/llama3.2` — local inference via Ollama
 

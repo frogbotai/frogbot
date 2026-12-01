@@ -193,7 +193,7 @@ void [artifacts, iconNames, tools]
 const adapter: chat.ChatPlatformAdapter = {
   loadManifest: async () => ({
     defaultAgent: 'local',
-    agents: [{ slug: 'local', label: 'Local', source: 'config', defaultModel: 'openai/gpt-4o', models: ['openai/gpt-4o'] }],
+    agents: [{ slug: 'local', label: 'Local', source: 'config', defaultModel: 'openai/gpt-6-sol', models: ['openai/gpt-6-sol'] }],
     transcribe: false,
   }),
   createTransport: () => ({ sendMessages: async () => new ReadableStream(), reconnectToStream: async () => null }),

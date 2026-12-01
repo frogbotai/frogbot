@@ -89,10 +89,10 @@ describe('buildGatewayConfig', () => {
 
   it('preserves built-in model allowlists', () => {
     const config = buildGatewayConfig(
-      makeAIConfig({ openai: { apiKey: 'sk-1', models: ['gpt-4o'] } }),
+      makeAIConfig({ openai: { apiKey: 'sk-1', models: ['gpt-6-sol'] } }),
     );
 
-    expect(config.providers.openai).toEqual({ apiKey: 'sk-1', models: ['gpt-4o'] });
+    expect(config.providers.openai).toEqual({ apiKey: 'sk-1', models: ['gpt-6-sol'] });
   });
 
   it('configures TypeSafe AI with explicit credentials and an evaluation-model allowlist', () => {
@@ -162,7 +162,7 @@ describe('buildGatewayConfig', () => {
       location: 'global',
       googleAuthOptions: { keyFilename: '/secrets/sa.json' },
       anthropic: { location: 'us-east5' },
-      models: ['gemini-3.5-flash' as const],
+      models: ['gemini-3.8-flash' as const],
     };
 
     const config = buildGatewayConfig(makeAIConfig({ vertex: entry }));
@@ -322,13 +322,13 @@ describe('buildGatewayConfig with a linked provider', () => {
 
   it('keeps an explicit app key and models alongside the credential', () => {
     const ai = {
-      ...makeAIConfig({ openai: { apiKey: 'sk-app', models: ['gpt-4o'] } }),
+      ...makeAIConfig({ openai: { apiKey: 'sk-app', models: ['gpt-6-sol'] } }),
       linkedProviders: { openai: piece },
     };
 
     expect(buildGatewayConfig(ai).providers.openai).toEqual({
       apiKey: 'sk-app',
-      models: ['gpt-4o'],
+      models: ['gpt-6-sol'],
       credential: expect.any(Function),
     });
   });
@@ -367,7 +367,7 @@ describe('createAIGateway', () => {
     ];
 
     const gw = createAIGateway(config, logger);
-    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-4o' });
+    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-6-sol' });
 
     await op.finish();
 
@@ -388,7 +388,7 @@ describe('createAIGateway', () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-env');
     const gw = createAIGateway(makeAIConfig({ openai: true }));
 
-    expect(gw.chatModel('openai/gpt-4o').modelId).toBe('gpt-4o');
+    expect(gw.chatModel('openai/gpt-6-sol').modelId).toBe('gpt-6-sol');
   });
 
   it('boots a gateway exposing per-modality resolvers and a handler', () => {
@@ -406,9 +406,9 @@ describe('createAIGateway', () => {
 
   it('resolves an in-process chat model for a configured provider', () => {
     const gw = createAIGateway(makeAIConfig({ openai: { apiKey: 'sk-test' } }));
-    const model = gw.chatModel('openai/gpt-4o');
+    const model = gw.chatModel('openai/gpt-6-sol');
 
-    expect(model.modelId).toBe('gpt-4o');
+    expect(model.modelId).toBe('gpt-6-sol');
   });
 
   it('resolves an in-process chat model for a custom provider', () => {

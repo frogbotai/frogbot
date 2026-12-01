@@ -313,8 +313,8 @@ describe('dojo() AI', () => {
       template({
         ai: {
           defaultModel: 'fast' as ModelId,
-          smallModel: 'openai/gpt-5.4-nano',
-          providers: { openai: { apiKey: undefined, models: ['gpt-5.4-mini', 'gpt-5.4-nano'] } },
+          smallModel: 'openai/gpt-5.6',
+          providers: { openai: { apiKey: undefined, models: ['gpt-5.4-mini', 'gpt-5.6'] } },
           routers: { fast: { model: 'openai/gpt-5.4-mini' } },
         },
       }),
@@ -322,13 +322,10 @@ describe('dojo() AI', () => {
 
     const models = (ai?.providers.dojo as { models: { id: string }[] }).models;
 
-    expect(models.map(({ id }) => id).sort()).toEqual([
-      'openai/gpt-5.4-mini',
-      'openai/gpt-5.4-nano',
-    ]);
+    expect(models.map(({ id }) => id).sort()).toEqual(['openai/gpt-5.4-mini', 'openai/gpt-5.6']);
     expect(ai?.routers?.fast).toEqual({ model: 'dojo/openai/gpt-5.4-mini' });
     expect(ai?.defaultModel).toBe('fast');
-    expect(ai?.smallModel).toBe('dojo/openai/gpt-5.4-nano');
+    expect(ai?.smallModel).toBe('dojo/openai/gpt-5.6');
   });
 
   it('drops a transcription model on a routed provider and warns once at start', async () => {
@@ -365,10 +362,10 @@ describe('dojo() AI', () => {
     const sanitized = await buildConfig(
       template({
         ai: {
-          defaultModel: 'mistral/mistral-small-latest',
-          speechModel: 'mistral/voxtral-mini-tts-latest',
+          defaultModel: 'groq/openai/gpt-oss-120b',
+          speechModel: 'groq/canopylabs/orpheus-v1-english',
           speechVoice: 'nova',
-          providers: { mistral: true },
+          providers: { groq: true },
         },
         plugins: [unsignedDojo()],
       }),

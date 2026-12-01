@@ -49,7 +49,10 @@ beforeAll(async () => {
   fixture = await bootJobsFixture({
     config: {
       routes: { api: '/custom-api' },
-      ai: { providers: { openai: { apiKey: 'local-test-unused' } }, defaultModel: 'openai/gpt-4o' },
+      ai: {
+        providers: { openai: { apiKey: 'local-test-unused' } },
+        defaultModel: 'openai/gpt-6-sol',
+      },
       agents: [
         {
           slug: 'reply-resumer',

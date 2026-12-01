@@ -4,9 +4,7 @@ import { methodForModel } from '../../../../packages/frogbot/src/ai/catalog.js';
 
 describe('methodForModel', () => {
   it.each([
-    ['openai/gpt-4.1', 'generateText'],
-    ['openai/gpt-image-2', 'generateText'],
-    ['openai/gpt-realtime-2.1', 'generateText'],
+    ['openai/gpt-6.1-sol', 'generateText'],
     ['xai/grok-imagine-video', 'generateText'],
     ['openai/text-embedding-3-small', 'embed'],
     ['openai/whisper-1', 'transcribe'],

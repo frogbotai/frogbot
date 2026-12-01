@@ -155,8 +155,8 @@ describe('importExportPlugin', () => {
 
   it.each([
     { ai: undefined, expected: false },
-    { ai: { defaultModel: 'openai/gpt-5' }, expected: true },
-    { ai: { smallModel: 'openai/gpt-5-mini' }, expected: true },
+    { ai: { defaultModel: 'openai/gpt-5.5' }, expected: true },
+    { ai: { smallModel: 'openai/gpt-5.4-mini' }, expected: true },
   ])('the Columns field gets the client component with ai $expected', async ({ ai, expected }) => {
     const config = await importExportPlugin({ collections: [] })({
       secret: 'test',

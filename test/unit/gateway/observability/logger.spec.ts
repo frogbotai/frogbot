@@ -25,7 +25,7 @@ const base = {
   startedAt: 10,
   context: {},
   otel: {},
-  model: 'openai/gpt-4o',
+  model: 'openai/gpt-6-sol',
   provider: 'openai',
 };
 
@@ -166,7 +166,7 @@ describe('createLoggingHooks', () => {
           operation: 'responses',
           modality: 'chat',
           provider: 'openai',
-          model: 'openai/gpt-4o',
+          model: 'openai/gpt-6-sol',
         },
       },
       {
@@ -408,7 +408,7 @@ describe('createLoggingHooks with a real pino instance', () => {
       operation: 'responses',
       modality: 'chat',
       provider: 'openai',
-      model: 'openai/gpt-4o',
+      model: 'openai/gpt-6-sol',
     });
     expect(end).toMatchObject({
       level: 30,

@@ -18,7 +18,7 @@ import { describeLive } from './live.js';
 
 const DIMENSIONS = 768;
 const EMBED_MODEL = 'google/gemini-embedding-2';
-const ANSWER_MODEL = 'google/gemini-3.5-flash';
+const ANSWER_MODEL = 'google/gemini-3.8-flash';
 const KEYS = ['GOOGLE_GENERATIVE_AI_API_KEY'] as const;
 
 const slug = 'live-rag-docs';

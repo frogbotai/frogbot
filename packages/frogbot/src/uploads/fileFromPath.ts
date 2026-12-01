@@ -24,7 +24,7 @@ type UploadOptions = { file?: unknown; filePath?: string };
 
 /**
  * Reads a local API `filePath` into the `file` Payload takes, with a MIME type from the extension
- * when Payload cannot detect one from the content, as with plain text. Payload 4.0.0-beta.9's
+ * when Payload cannot detect one from the content, as with plain text. Payload 4.0.0-beta.12's
  * upload planner (`planUploadStages`) throws on an undefined MIME type; drop this once it does not.
  */
 export async function withFileFromPath<T extends UploadOptions>(options: T): Promise<T> {

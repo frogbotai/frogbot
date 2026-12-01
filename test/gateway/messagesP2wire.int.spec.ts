@@ -501,7 +501,7 @@ describe('G68 — empty upstream stream produces invalid messages wire', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'openai/gpt-6-sol',
         messages: [{ role: 'user', content: 'hi' }],
         stream: true,
       }),

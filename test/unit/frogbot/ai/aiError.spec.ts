@@ -42,7 +42,7 @@ describe('aiError', () => {
   ])('gives provider status %s the code %s', (statusCode, code, retryable) => {
     const error = aiError({
       error: providerError(statusCode),
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       config,
     });
 
@@ -86,7 +86,7 @@ describe('aiErrorText', () => {
     ],
     [
       404,
-      "The model openai/gpt-4o-mini isn't available from the AI provider. Check the model ID and your provider account.",
+      "The model openai/gpt-6-luna isn't available from the AI provider. Check the model ID and your provider account.",
     ],
     [500, 'The AI provider is unavailable right now. Try again in a moment.'],
     [503, 'The AI provider is unavailable right now. Try again in a moment.'],
@@ -98,7 +98,7 @@ describe('aiErrorText', () => {
   ])('maps provider status %s to a safe message', (statusCode, message) => {
     const text = aiErrorMessage({
       error: providerError(statusCode),
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       config,
     });
 
@@ -159,14 +159,14 @@ describe('aiErrorText', () => {
       isRetryable: false,
     });
 
-    expect(aiErrorMessage({ error, model: 'openai/gpt-4o-mini', config })).toBe(
-      'This chat is too long for openai/gpt-4o-mini. Compact the chat, start a new one, or pick a model with a larger context window.',
+    expect(aiErrorMessage({ error, model: 'openai/gpt-6-luna', config })).toBe(
+      'This chat is too long for openai/gpt-6-luna. Compact the chat, start a new one, or pick a model with a larger context window.',
     );
   });
 });
 
 describe('aiErrorText on a linked account', () => {
-  const MODEL = 'openai/gpt-4o-mini';
+  const MODEL = 'openai/gpt-6-luna';
   const linkedConfig = {
     ...config,
     linkedProviders: {

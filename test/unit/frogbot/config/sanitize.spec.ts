@@ -7,7 +7,6 @@ import { z } from 'zod';
 import { general } from '../../../../packages/frogbot/src/agents/presets/general.js';
 import type { AgentConfig, AgentModelId } from '../../../../packages/frogbot/src/agents/types.js';
 import { catalog } from '../../../../packages/frogbot/src/ai/catalog.js';
-import type { BuiltInProviderEntry } from '../../../../packages/frogbot/src/ai/types.js';
 import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
 import { buildConfig } from '../../../../packages/frogbot/src/config/build.js';
 import { compileCollectionViews } from '../../../../packages/frogbot/src/config/collectionViews.js';
@@ -38,8 +37,6 @@ vi.mock('payload', async (importOriginal) => ({
 }));
 
 const { sanitize } = await import('../../../../packages/frogbot/src/config/sanitize.js');
-
-type OpenAIModel = NonNullable<BuiltInProviderEntry<'openai'>['models']>[number];
 
 const FAST = 'fast' as AgentModelId;
 const STT = 'stt' as AgentModelId;
@@ -116,12 +113,14 @@ describe('frogbot sanitize: AI providers linked by connections', () => {
     const config = sanitize(
       makeConfig({
         connections: [{ piece, secret: true }],
-        ai: { providers: { openai: { apiKey: undefined, models: ['gpt-4o'] }, anthropic: true } },
+        ai: {
+          providers: { openai: { apiKey: undefined, models: ['gpt-6-sol'] }, anthropic: true },
+        },
       }),
     );
 
     expect(config.ai?.providers).toEqual({
-      openai: { apiKey: undefined, models: ['gpt-4o'] },
+      openai: { apiKey: undefined, models: ['gpt-6-sol'] },
       anthropic: true,
     });
   });
@@ -3160,7 +3159,7 @@ describe('frogbot sanitize', () => {
               location: 'global',
               googleAuthOptions: { keyFilename: '/secrets/sa.json' },
               anthropic: { location: 'us-east5' },
-              models: ['gemini-3.5-flash', 'claude-sonnet-4-6'],
+              models: ['gemini-3.8-flash', 'claude-sonnet-4-6'],
             },
           },
         },
@@ -3187,8 +3186,8 @@ describe('frogbot sanitize', () => {
         "Provider 'vertex' requires a non-empty anthropic.location",
       ],
       [
-        { project: 'p', location: 'global', models: ['gpt-4o'] },
-        "Provider 'vertex' models contains unknown model: gpt-4o",
+        { project: 'p', location: 'global', models: ['gpt-6-sol'] },
+        "Provider 'vertex' models contains unknown model: gpt-6-sol",
       ],
       [
         { project: 'p', location: 'global', models: ['claude-sonnet-4-6@default'] },
@@ -3269,7 +3268,7 @@ describe('frogbot sanitize', () => {
         makeConfig({
           ai: {
             providers: { openai: true },
-            routers: { fast: { model: 'openai/gpt-4o-mini' } },
+            routers: { fast: { model: 'openai/gpt-6-luna' } },
             defaultModel: FAST,
           },
         }),
@@ -3282,11 +3281,11 @@ describe('frogbot sanitize', () => {
       expect(() =>
         sanitize(
           makeConfig({
-            ai: { providers: { anthropic: true }, defaultModel: 'openai/gpt-4o-mini' },
+            ai: { providers: { anthropic: true }, defaultModel: 'openai/gpt-6-luna' },
           }),
         ),
       ).toThrow(
-        "[frogbot] defaultModel 'openai/gpt-4o-mini' does not resolve to a configured provider or router.",
+        "[frogbot] defaultModel 'openai/gpt-6-luna' does not resolve to a configured provider or router.",
       );
     });
 
@@ -3301,19 +3300,19 @@ describe('frogbot sanitize', () => {
     const rejections = [
       {
         name: 'a model outside the provider models list',
-        ai: { providers: { openai: { apiKey: 'k', models: ['gpt-5-mini'] } } },
-        smallModel: 'openai/gpt-5-nano',
-        message: "[frogbot] ai.smallModel 'openai/gpt-5-nano' is not configured.",
+        ai: { providers: { openai: { apiKey: 'k', models: ['gpt-5.4-mini'] } } },
+        smallModel: 'openai/gpt-5.6-luna',
+        message: "[frogbot] ai.smallModel 'openai/gpt-5.6-luna' is not configured.",
       },
       {
         name: 'a model of an unconfigured provider',
         ai: { providers: { anthropic: true } },
-        smallModel: 'openai/gpt-5-nano',
-        message: "[frogbot] ai.smallModel 'openai/gpt-5-nano' is not configured.",
+        smallModel: 'openai/gpt-5.6-luna',
+        message: "[frogbot] ai.smallModel 'openai/gpt-5.6-luna' is not configured.",
       },
       {
         name: 'a router to an unconfigured provider',
-        ai: { providers: { anthropic: true }, routers: { fast: { model: 'openai/gpt-5-nano' } } },
+        ai: { providers: { anthropic: true }, routers: { fast: { model: 'openai/gpt-5.6-luna' } } },
         smallModel: 'fast',
         message: "[frogbot] ai.smallModel 'fast' is not configured.",
       },
@@ -3340,7 +3339,7 @@ describe('frogbot sanitize', () => {
         makeConfig({
           ai: {
             providers: { openai: true },
-            routers: { fast: { model: 'openai/gpt-5-nano' } },
+            routers: { fast: { model: 'openai/gpt-5.6-luna' } },
             smallModel: FAST,
           },
         }),
@@ -3353,13 +3352,13 @@ describe('frogbot sanitize', () => {
       const result = sanitize(
         makeConfig({
           ai: {
-            providers: { openai: { apiKey: 'k', models: ['gpt-5-nano'] } },
-            smallModel: 'openai/gpt-5-nano',
+            providers: { openai: { apiKey: 'k', models: ['gpt-5.6-luna'] } },
+            smallModel: 'openai/gpt-5.6-luna',
           },
         }),
       );
 
-      expect(result.ai?.smallModel).toBe('openai/gpt-5-nano');
+      expect(result.ai?.smallModel).toBe('openai/gpt-5.6-luna');
     });
 
     it.each(rejections)('rejects $name', ({ ai, smallModel, message }) => {
@@ -3443,13 +3442,13 @@ describe('frogbot sanitize', () => {
       {
         name: 'a chat model',
         ai: { providers: { openai: true } },
-        transcriptionModel: 'openai/gpt-4o-mini',
+        transcriptionModel: 'openai/gpt-6-luna',
         message:
-          "[frogbot] ai.transcriptionModel 'openai/gpt-4o-mini' is not a transcription model.",
+          "[frogbot] ai.transcriptionModel 'openai/gpt-6-luna' is not a transcription model.",
       },
       {
         name: 'a router to a chat model',
-        ai: { providers: { openai: true }, routers: { fast: { model: 'openai/gpt-4o-mini' } } },
+        ai: { providers: { openai: true }, routers: { fast: { model: 'openai/gpt-6-luna' } } },
         transcriptionModel: 'fast',
         message: "[frogbot] ai.transcriptionModel 'fast' is not a transcription model.",
       },
@@ -3566,7 +3565,7 @@ describe('frogbot sanitize', () => {
     it('rejects a model left out of the provider models list', () => {
       const config = makeConfig({
         ai: {
-          providers: { openai: { apiKey: 'k', models: ['gpt-4o-mini'] } },
+          providers: { openai: { apiKey: 'k', models: ['gpt-6-luna'] } },
           transcriptionModel: 'openai/whisper-1',
         },
       });
@@ -3591,7 +3590,7 @@ describe('frogbot sanitize', () => {
       const config = makeConfig({
         ai: {
           providers: { openai: true },
-          smallModel: 'openai/gpt-5-nano',
+          smallModel: 'openai/gpt-5.6-luna',
           transcriptionModel: 'openai/whisper-1',
         },
       });
@@ -3607,7 +3606,7 @@ describe('frogbot sanitize', () => {
         ai: {
           providers: { openai: true },
           smallModel: 'openai/whisper-1',
-          transcriptionModel: 'openai/gpt-4o-mini',
+          transcriptionModel: 'openai/gpt-6-luna',
         },
       });
 
@@ -3615,14 +3614,14 @@ describe('frogbot sanitize', () => {
 
       expect(warn.mock.calls).toEqual([
         ["[frogbot] ai.smallModel 'openai/whisper-1' is not a chat model."],
-        ["[frogbot] ai.transcriptionModel 'openai/gpt-4o-mini' is not a transcription model."],
+        ["[frogbot] ai.transcriptionModel 'openai/gpt-6-luna' is not a transcription model."],
       ]);
     });
 
     it('throws without warning in a running app', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const config = makeConfig({
-        ai: { providers: { openai: true }, transcriptionModel: 'openai/gpt-4o-mini' },
+        ai: { providers: { openai: true }, transcriptionModel: 'openai/gpt-6-luna' },
       });
 
       expect(() => sanitize(config)).toThrow();
@@ -3631,7 +3630,7 @@ describe('frogbot sanitize', () => {
   });
 
   describe('ai.speechModel', () => {
-    const speechModel = 'mistral/voxtral-mini-tts-latest';
+    const speechModel = 'groq/canopylabs/orpheus-v1-english';
     const rejections = [
       {
         name: 'a model outside the provider models list',
@@ -3669,7 +3668,7 @@ describe('frogbot sanitize', () => {
 
     it('preserves a catalog speech model and its voice', () => {
       const result = sanitize(
-        makeConfig({ ai: { providers: { mistral: true }, speechModel, speechVoice: 'nova' } }),
+        makeConfig({ ai: { providers: { groq: true }, speechModel, speechVoice: 'nova' } }),
       );
 
       expect(result.ai?.speechModel).toBe(speechModel);
@@ -3680,7 +3679,7 @@ describe('frogbot sanitize', () => {
       const result = sanitize(
         makeConfig({
           ai: {
-            providers: { mistral: true },
+            providers: { groq: true },
             routers: { tts: { model: speechModel } },
             speechModel: 'tts',
           },
@@ -3746,12 +3745,12 @@ describe('frogbot sanitize', () => {
         makeConfig({
           ai: {
             providers: { vercel: true },
-            transcriptionModel: 'vercel/openai/gpt-4o-mini-transcribe',
+            transcriptionModel: 'vercel/google/gemini-3.5-transcribe',
           },
         } as never),
       );
 
-      expect(result.ai?.transcriptionModel).toBe('vercel/openai/gpt-4o-mini-transcribe');
+      expect(result.ai?.transcriptionModel).toBe('vercel/google/gemini-3.5-transcribe');
     });
   });
 
@@ -3850,7 +3849,7 @@ describe('frogbot sanitize', () => {
     });
 
     it.each([
-      { model: agent.model, allowModels: ['openai/gpt-4o'], options: "['openai/gpt-4o']" },
+      { model: agent.model, allowModels: ['openai/gpt-6-sol'], options: "['openai/gpt-6-sol']" },
       { model: agent.model, allowModels: [], options: '[]' },
       { model: { default: agent.model, options: '*' }, allowModels: [], options: '[]' },
     ])(
@@ -3867,14 +3866,14 @@ describe('frogbot sanitize', () => {
     it('uses ai.defaultModel when the agent model is omitted', () => {
       const result = sanitize(
         makeConfig({
-          ai: { ...ai, defaultModel: 'openai/gpt-4o' },
+          ai: { ...ai, defaultModel: 'openai/gpt-6-sol' },
           agents: [{ slug: 'support', instructions: 'Help the user' }],
         } as never),
       );
 
       expect(result.agents?.[0]?.model).toEqual({
-        default: 'openai/gpt-4o',
-        options: ['openai/gpt-4o'],
+        default: 'openai/gpt-6-sol',
+        options: ['openai/gpt-6-sol'],
       });
     });
 
@@ -3900,7 +3899,7 @@ describe('frogbot sanitize', () => {
             ...agent,
             model: {
               default: agent.model,
-              options: ['openai/gpt-4o', 'openai/gpt-4o-mini', agent.model, 'openai/gpt-4o'],
+              options: ['openai/gpt-6-sol', 'openai/gpt-6-luna', agent.model, 'openai/gpt-6-sol'],
             },
           },
         ],
@@ -3910,28 +3909,28 @@ describe('frogbot sanitize', () => {
 
       expect(result.agents?.[0]?.model).toEqual({
         default: agent.model,
-        options: [agent.model, 'openai/gpt-4o', 'openai/gpt-4o-mini'],
+        options: [agent.model, 'openai/gpt-6-sol', 'openai/gpt-6-luna'],
       });
     });
 
     it('uses ai.defaultModel for an object without a default', () => {
       const config = makeConfig({
         ai: { ...ai, defaultModel: agent.model },
-        agents: [{ ...agent, model: { options: ['openai/gpt-4o'] } }],
+        agents: [{ ...agent, model: { options: ['openai/gpt-6-sol'] } }],
       } as never);
 
       const result = sanitize(config);
 
       expect(result.agents?.[0]?.model).toEqual({
         default: agent.model,
-        options: [agent.model, 'openai/gpt-4o'],
+        options: [agent.model, 'openai/gpt-6-sol'],
       });
     });
 
     it('does not choose the first option when no default is configured', () => {
       const config = makeConfig({
         ai,
-        agents: [{ ...agent, model: { options: ['openai/gpt-4o'] } }],
+        agents: [{ ...agent, model: { options: ['openai/gpt-6-sol'] } }],
       } as never);
 
       expect(() => sanitize(config)).toThrow(
@@ -4055,7 +4054,7 @@ describe('frogbot sanitize', () => {
             ...agent,
             model: {
               default: agent.model,
-              options: [FAST, agent.model, FAST, 'openai/gpt-4o'],
+              options: [FAST, agent.model, FAST, 'openai/gpt-6-sol'],
             },
           },
         ],
@@ -4063,7 +4062,7 @@ describe('frogbot sanitize', () => {
 
       const result = sanitize(config);
 
-      expect(result.agents?.[0]?.model.options).toEqual([agent.model, 'fast', 'openai/gpt-4o']);
+      expect(result.agents?.[0]?.model.options).toEqual([agent.model, 'fast', 'openai/gpt-6-sol']);
     });
 
     it('expands wildcard options to the exact union of configured provider chat catalogs', () => {
@@ -4080,7 +4079,7 @@ describe('frogbot sanitize', () => {
             openai: { apiKey: 'test', models: [] },
             anthropic: undefined,
           },
-          defaultModel: 'google/gemini-3.5-flash',
+          defaultModel: 'google/gemini-3.8-flash',
         },
         agents: [general()],
       });
@@ -4088,28 +4087,18 @@ describe('frogbot sanitize', () => {
       const result = sanitize(config);
 
       expect(result.agents?.[0]?.model.options).toEqual([
-        'google/gemini-3.5-flash',
-        ...chatIds.filter((id) => id !== 'google/gemini-3.5-flash'),
+        'google/gemini-3.8-flash',
+        ...chatIds.filter((id) => id !== 'google/gemini-3.8-flash'),
       ]);
     });
 
     it('filters non-chat entries from a built-in provider model list', () => {
-      const imageModel = catalog.find(
-        ({ provider, mode }) => provider === 'openai' && mode === 'image_generation',
-      );
-
-      assert(imageModel, 'the catalog lists no OpenAI image model');
-
       const config = makeConfig({
         ai: {
           providers: {
             openai: {
               apiKey: 'test',
-              models: [
-                'gpt-5.4-mini',
-                'text-embedding-3-small',
-                imageModel.id.slice('openai/'.length) as OpenAIModel,
-              ],
+              models: ['gpt-5.4-mini', 'text-embedding-3-small', 'gpt-4o-mini-transcribe'],
             },
           },
         },
@@ -4165,7 +4154,7 @@ describe('frogbot sanitize', () => {
 
     it('prefers the explicit agent default over the AI default', () => {
       const config = makeConfig({
-        ai: { ...ai, defaultModel: 'openai/gpt-4o' },
+        ai: { ...ai, defaultModel: 'openai/gpt-6-sol' },
         agents: [{ ...agent, model: { default: agent.model, options: [] } }],
       });
 
@@ -4280,9 +4269,9 @@ describe('frogbot sanitize', () => {
     });
 
     it.each([
-      { model: 'openai/gpt-4o', field: 'model' },
-      { model: { default: 'openai/gpt-4o', options: '*' }, field: 'model.default' },
-      { model: { default: agent.model, options: ['openai/gpt-4o'] }, field: 'model.options' },
+      { model: 'openai/gpt-6-sol', field: 'model' },
+      { model: { default: 'openai/gpt-6-sol', options: '*' }, field: 'model.default' },
+      { model: { default: agent.model, options: ['openai/gpt-6-sol'] }, field: 'model.options' },
     ])('rejects a catalog model outside the provider list in $field', ({ model, field }) => {
       const config = makeConfig({
         ai: { providers: { openai: { apiKey: 'test', models: ['gpt-5.4-mini'] } } },
@@ -4290,7 +4279,7 @@ describe('frogbot sanitize', () => {
       } as never);
 
       expect(() => sanitize(config)).toThrow(
-        `[frogbot] Agent 'support' ${field} 'openai/gpt-4o' is not configured.`,
+        `[frogbot] Agent 'support' ${field} 'openai/gpt-6-sol' is not configured.`,
       );
     });
 
@@ -4325,14 +4314,14 @@ describe('frogbot sanitize', () => {
 
     it('starts the Google general preset with Gemini chat models and no embeddings', () => {
       const config = makeConfig({
-        ai: { providers: { google: true }, defaultModel: 'google/gemini-3.5-flash' },
+        ai: { providers: { google: true }, defaultModel: 'google/gemini-3.8-flash' },
         agents: [general()],
       });
 
       const result = sanitize(config);
 
-      expect(result.agents?.[0]?.model.default).toBe('google/gemini-3.5-flash');
-      expect(result.agents?.[0]?.model.options).toContain('google/gemini-2.5-pro');
+      expect(result.agents?.[0]?.model.default).toBe('google/gemini-3.8-flash');
+      expect(result.agents?.[0]?.model.options).toContain('google/gemini-pro-latest');
       expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-embedding-2');
       expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-3.5-transcribe');
     });
@@ -4348,7 +4337,7 @@ describe('frogbot sanitize', () => {
     it('sanitizes and registers the general preset using ai.defaultModel', async () => {
       const result = sanitize(
         makeConfig({
-          ai: { ...ai, defaultModel: 'openai/gpt-4o' },
+          ai: { ...ai, defaultModel: 'openai/gpt-6-sol' },
           agents: [general()],
         } as never),
       );
@@ -4357,14 +4346,14 @@ describe('frogbot sanitize', () => {
 
       expect(result.agents?.[0]).toMatchObject({
         slug: 'general',
-        model: { default: 'openai/gpt-4o' },
+        model: { default: 'openai/gpt-6-sol' },
       });
       expect(result.agents?.[0]?.model.options).toEqual([
-        'openai/gpt-4o',
+        'openai/gpt-6-sol',
         ...catalog
           .filter(
             ({ provider, mode, id }) =>
-              provider === 'openai' && mode === 'chat' && id !== 'openai/gpt-4o',
+              provider === 'openai' && mode === 'chat' && id !== 'openai/gpt-6-sol',
           )
           .map(({ id }) => id)
           .sort(),
@@ -4572,7 +4561,7 @@ describe('frogbot sanitize', () => {
                   name: 'summary',
                   inputs: ['title'],
                   prompt: 'Summarize.',
-                  model: 'openai/gpt-5-nano',
+                  model: 'openai/gpt-5.6-luna',
                 }),
               ],
             },

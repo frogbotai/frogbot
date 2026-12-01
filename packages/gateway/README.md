@@ -77,7 +77,7 @@ const res = await client.chat.completions.create({
 curl http://localhost:3939/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{
-    "model": "openai/gpt-4o-mini",
+    "model": "openai/gpt-6-luna",
     "messages": [{ "role": "user", "content": "Hello" }]
   }'
 ```

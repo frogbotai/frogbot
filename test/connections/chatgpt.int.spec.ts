@@ -8,7 +8,7 @@ import { AGENT_SLUG, bootLinked, lookup } from './aiCredentials.js';
 import { challenge, idToken, signingKey } from './chatgpt.js';
 
 const ORIGIN = 'http://localhost:3000';
-const AGENT_MODELS = ['openai/gpt-5.5', 'openai/gpt-6-sol', 'openai/gpt-4o-mini'] as const;
+const AGENT_MODELS = ['openai/gpt-5.5', 'openai/gpt-6-sol', 'openai/gpt-5.4-mini'] as const;
 const NO_API_ACCESS =
   "A ChatGPT plan can't be used through this app's API. Paste an OpenAI API key in Settings → Linked accounts to use the API.";
 
@@ -56,13 +56,13 @@ const api = {
 
 const PLAN_MODELS = [
   { slug: 'gpt-6-sol', display_name: 'Sol', visibility: 'list', supported_in_api: true },
-  { slug: 'gpt-4o-mini', display_name: 'Mini', visibility: 'hide', supported_in_api: true },
+  { slug: 'gpt-5.4-mini', display_name: 'Mini', visibility: 'hide', supported_in_api: true },
 ];
 
 function openaiReply(url: string, authorization: string | null, body: string): Response {
   if (url.endsWith('/v1/models')) {
     if (authorization?.startsWith('Bearer sk-')) {
-      return Response.json({ object: 'list', data: [{ id: 'gpt-4o-mini' }, { id: 'gpt-6-sol' }] });
+      return Response.json({ object: 'list', data: [{ id: 'gpt-5.4-mini' }, { id: 'gpt-6-sol' }] });
     }
 
     if (api.planModels === 'error') return new Response('unavailable', { status: 503 });
@@ -76,7 +76,7 @@ function openaiReply(url: string, authorization: string | null, body: string): R
     id: 'response-1',
     object: 'response',
     created_at: 1,
-    model: 'gpt-4o-mini',
+    model: 'gpt-5.4-mini',
     output: [
       {
         id: 'message-1',
@@ -381,7 +381,7 @@ describe(`Continue with ChatGPT [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, 
         method: 'POST',
         headers: { authorization: `JWT ${token}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: 'openai/gpt-4o-mini',
+          model: 'openai/gpt-5.4-mini',
           messages: [{ role: 'user', content: `api-${email}` }],
         }),
       }),
@@ -450,7 +450,7 @@ describe(`Continue with ChatGPT [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, 
 
     const entry = (await booted.picker(bob)) as { models: string[]; notices?: unknown };
 
-    expect(entry.models).toEqual(['openai/gpt-6-sol', 'openai/gpt-4o-mini']);
+    expect(entry.models).toEqual(['openai/gpt-6-sol', 'openai/gpt-5.4-mini']);
     expect(entry.notices).toBeUndefined();
   });
 });

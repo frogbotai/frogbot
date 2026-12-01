@@ -105,7 +105,7 @@ function makeApp(model: LanguageModelV4) {
 }
 
 const chatBody = (strict: boolean, extra: Record<string, unknown> = {}) => ({
-  model: 'openai/gpt-4o-mini',
+  model: 'openai/gpt-6-luna',
   messages: [{ role: 'user', content: 'Extract the receipt.' }],
   response_format: {
     type: 'json_schema',
@@ -233,7 +233,7 @@ describe('gateway strict structured output', () => {
       makeApp(model),
       '/v1/responses',
       {
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'Extract the receipt.',
         text: { format: { type: 'json_schema', name: 'expense', strict: true, schema: SCHEMA } },
       },
@@ -251,7 +251,7 @@ describe('gateway strict structured output', () => {
       makeApp(model),
       '/v1/messages',
       {
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         max_tokens: 100,
         messages: [{ role: 'user', content: 'Extract the receipt.' }],
         output_config: { format: { type: 'json_schema', schema: SCHEMA } },

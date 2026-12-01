@@ -82,7 +82,7 @@ describe('responses hosted tools forwarded upstream (openai)', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'what happened in the news today?',
       tools: [{ type: 'web_search' }],
     });
@@ -107,7 +107,7 @@ describe('responses hosted tools forwarded upstream (openai)', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'use the deepwiki server',
       tools: [
         {
@@ -142,7 +142,7 @@ describe('responses hosted tools forwarded upstream (openai)', () => {
     );
 
     const { status } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'search then compute',
       tools: [
         { type: 'web_search' },
@@ -177,7 +177,7 @@ describe('responses hosted tool_choice forwarded upstream', () => {
     );
 
     const { status, body } = await postJson(app, '/v1/responses', {
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       input: 'search the web for this',
       tools: [{ type: 'web_search' }],
       tool_choice: { type: 'web_search' },

@@ -441,7 +441,7 @@ describe('frogbot generate:types', () => {
       const config = await buildConfig({
         secret: 'test-secret',
         db: { defaultIDType: 'number' } as never,
-        ai: { providers: { openai: true }, defaultModel: 'openai/gpt-5-nano' },
+        ai: { providers: { openai: true }, defaultModel: 'openai/gpt-5.6-luna' },
         collections: [
           {
             slug: 'tasks',
@@ -573,7 +573,7 @@ describe('frogbot generate:types', () => {
         agents: [
           {
             slug: 'assistant',
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             instructions: 'Assist.',
           },
         ],
@@ -603,7 +603,7 @@ describe('frogbot generate:types', () => {
           { slug: 'chats', chat: true, fields: [] },
         ],
         ai: { providers: { openai: { apiKey: 'sk-test' } } },
-        agents: [{ slug: 'assistant', model: 'openai/gpt-4o-mini', instructions: 'Assist.' }],
+        agents: [{ slug: 'assistant', model: 'openai/gpt-6-luna', instructions: 'Assist.' }],
       });
 
       const { outputPath } = await writeGeneratedTypes(config, dir);
@@ -679,7 +679,7 @@ describe('frogbot generate:types', () => {
           agents: [
             {
               slug: 'assistant',
-              model: 'openai/gpt-4o-mini',
+              model: 'openai/gpt-6-luna',
               instructions: 'Assist.',
             },
           ],
@@ -692,7 +692,7 @@ describe('frogbot generate:types', () => {
 
       expect(output).toContain('assistant: unknown;');
       expect(output).toContain("'anthropic/claude-haiku-4-5'");
-      expect(output).not.toContain("'openai/gpt-4o'");
+      expect(output).not.toContain("'openai/gpt-6-sol'");
     });
 
     it('generates an empty agent map from an explicit empty agents array without AI', async () => {
@@ -763,7 +763,7 @@ describe('frogbot generate:types', () => {
     it('emits only models from configured built-in providers', async () => {
       const output = await generateModelTypes({ providers: { openai: true } });
 
-      expect(output).toContain("'openai/gpt-4o'");
+      expect(output).toContain("'openai/gpt-6-sol'");
       expect(output).not.toContain('anthropic/claude-haiku-4-5');
     });
 
@@ -791,7 +791,7 @@ describe('frogbot generate:types', () => {
     it('keeps short model unions inline', async () => {
       const output = await generateModelTypes({
         providers: {
-          openai: { apiKey: 'sk-test', models: ['gpt-4o-mini'] },
+          openai: { apiKey: 'sk-test', models: ['gpt-6-luna'] },
         },
       });
 
@@ -895,13 +895,13 @@ describe('frogbot generate:types', () => {
       });
 
       expect(output).toContain("'anthropic/claude-haiku-4-5'");
-      expect(output).toContain("'openai/gpt-4o'");
+      expect(output).toContain("'openai/gpt-6-sol'");
     });
 
     it('narrows built-in models to allowlists while retaining custom models and router slugs', async () => {
       const output = await generateModelTypes({
         providers: {
-          openai: { apiKey: 'sk-test', models: ['gpt-4o-mini'] },
+          openai: { apiKey: 'sk-test', models: ['gpt-6-luna'] },
           internal: {
             type: 'openai-compatible',
             baseUrl: 'https://models.test/v1',
@@ -911,8 +911,8 @@ describe('frogbot generate:types', () => {
         routers: { fast: { model: 'internal/chat-v1' } },
       });
 
-      expect(output).toContain("'openai/gpt-4o-mini'");
-      expect(output).not.toContain("'openai/gpt-4o'");
+      expect(output).toContain("'openai/gpt-6-luna'");
+      expect(output).not.toContain("'openai/gpt-6-sol'");
       expect(output).toContain("'internal/chat-v1'");
       expect(output).toContain("'fast'");
     });
@@ -946,8 +946,8 @@ describe('frogbot generate:types', () => {
       const openai = await generateModelTypes({ providers: { openai: true } });
       const anthropic = await generateModelTypes({ providers: { anthropic: true } });
 
-      expect(openai).toContain("'openai/gpt-4o'");
-      expect(anthropic).not.toContain("'openai/gpt-4o'");
+      expect(openai).toContain("'openai/gpt-6-sol'");
+      expect(anthropic).not.toContain("'openai/gpt-6-sol'");
       expect(anthropic).toContain("'anthropic/claude-haiku-4-5'");
     });
   });

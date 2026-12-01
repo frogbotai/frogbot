@@ -316,7 +316,7 @@ describe('resolveChatContext', () => {
 
     it('stores the selection on new messages and returns it as the turn selection', async () => {
       const { req, create } = makeReq();
-      const selection = { model: 'openai/gpt-5-mini', reasoning: 'high' } as const;
+      const selection = { model: 'openai/gpt-5.4-mini', reasoning: 'high' } as const;
 
       const result = await resolveChatContext({
         req,
@@ -331,7 +331,7 @@ describe('resolveChatContext', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             id: 'u2',
-            model: 'openai/gpt-5-mini',
+            model: 'openai/gpt-5.4-mini',
             reasoning: 'high',
           }),
         }),
@@ -688,7 +688,7 @@ describe('resolveChatContext', () => {
           agentSlug: 'support',
           chatId: 'chat-1',
           incoming,
-          selection: { model: 'openai/gpt-5-mini', reasoning: 'high' },
+          selection: { model: 'openai/gpt-5.4-mini', reasoning: 'high' },
           tools: {},
           delivery,
         });
@@ -703,7 +703,7 @@ describe('resolveChatContext', () => {
               id: 'u2',
               status: 'queued',
               delivery,
-              model: 'openai/gpt-5-mini',
+              model: 'openai/gpt-5.4-mini',
               reasoning: 'high',
             }),
           }),
@@ -836,7 +836,7 @@ describe('resolveChatContext', () => {
         return Promise.resolve({
           docs: [
             governing
-              ? { ...historyDoc, model: 'openai/gpt-5-mini', reasoning: 'high' }
+              ? { ...historyDoc, model: 'openai/gpt-5.4-mini', reasoning: 'high' }
               : turnMessage,
           ],
         });
@@ -849,13 +849,13 @@ describe('resolveChatContext', () => {
         agentSlug: 'support',
         chatId: 'chat-1',
         incoming: [answered],
-        selection: { model: 'openai/gpt-5-nano' },
+        selection: { model: 'openai/gpt-5.6-luna' },
         tools: {},
       });
 
       expect(result).toMatchObject({
         status: 'ready',
-        selection: { model: 'openai/gpt-5-mini', reasoning: 'high' },
+        selection: { model: 'openai/gpt-5.4-mini', reasoning: 'high' },
       });
       expect(find).toHaveBeenCalledWith(
         expect.objectContaining({

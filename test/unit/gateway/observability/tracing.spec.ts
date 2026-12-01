@@ -12,7 +12,7 @@ function makeArgs(): BeforeUpstreamHookArgs {
     phase: 'beforeUpstream',
     operation: 'responses',
     requestId: 'req_123',
-    model: 'openai/gpt-4o',
+    model: 'openai/gpt-6-sol',
     provider: 'openai',
     startedAt: 1,
     context: { tenantId: 'tenant_1', apiKey: { id: 'key_1' } },

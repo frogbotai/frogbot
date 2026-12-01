@@ -9,7 +9,7 @@ vi.mock('@frogbotai/gateway', async (importOriginal) => {
   return {
     ...original,
     canonicalizeModelId: (id: string) =>
-      id === 'openai/gpt-5-alias' ? 'openai/gpt-5' : original.canonicalizeModelId(id),
+      id === 'openai/gpt-5-alias' ? 'openai/gpt-5.5' : original.canonicalizeModelId(id),
   };
 });
 
@@ -49,7 +49,7 @@ const config = {
 
 describe('resolveModelReasoning', () => {
   it('resolves routers and aliases to the canonical catalog model variants', () => {
-    const canonical = resolveModelReasoning({ config, model: 'openai/gpt-5' });
+    const canonical = resolveModelReasoning({ config, model: 'openai/gpt-5.5' });
 
     expect(canonical.length).toBeGreaterThan(0);
     expect(resolveModelReasoning({ config, model: 'openai/gpt-5-alias' })).toEqual(canonical);

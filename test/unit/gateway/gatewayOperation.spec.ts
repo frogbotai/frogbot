@@ -35,7 +35,7 @@ describe('gateway.operation', () => {
     const gw = makeGateway({ beforeOperation: [beforeOperation] });
     const op = gw.operation({
       operation: 'chat.completions',
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       context: { tenant: 'a' },
     });
 
@@ -64,7 +64,7 @@ describe('gateway.operation', () => {
       ],
     });
 
-    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-4o-mini' });
+    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-6-luna' });
 
     await expect(op.start()).rejects.toThrow('denied');
   });
@@ -87,7 +87,7 @@ describe('gateway.operation', () => {
 
     const op = gw.operation({
       operation: 'chat.completions',
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       context: { seed: 1 },
     });
 
@@ -108,7 +108,7 @@ describe('gateway.operation', () => {
   it('accumulates usage across upstream rounds and passes the sum to afterOperation', async () => {
     const afterOperation = vi.fn();
     const gw = makeGateway({ afterOperation: [afterOperation] });
-    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-4o-mini' });
+    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-6-luna' });
 
     await op.start();
     const model = op.chatModel();
@@ -124,7 +124,7 @@ describe('gateway.operation', () => {
       phase: 'afterOperation',
       operation: 'chat.completions',
       requestId: op.requestId,
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       provider: 'openai',
       finishReason: 'stop',
       usage: { inputTokens: 20, outputTokens: 10, totalTokens: 30 },
@@ -148,7 +148,7 @@ describe('gateway.operation', () => {
     });
 
     const gw = makeGateway({ afterOperation: [afterOperation] }, okGenerate(), logger);
-    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-4o-mini' });
+    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-6-luna' });
     const explicitError = new Error('explicit failure');
 
     await op.start();
@@ -192,7 +192,7 @@ describe('gateway.operation', () => {
       }),
     );
 
-    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-4o-mini' });
+    const op = gw.operation({ operation: 'chat.completions', model: 'openai/gpt-6-luna' });
 
     await op.start();
 
@@ -211,7 +211,7 @@ describe('gateway.operation', () => {
 
 describe('gateway.handler context seed', () => {
   const chatBody = () =>
-    JSON.stringify({ model: 'openai/gpt-4o-mini', messages: [{ role: 'user', content: 'hi' }] });
+    JSON.stringify({ model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: 'hi' }] });
 
   it('seeds hook context from the handler context option', async () => {
     const beforeOperation = vi.fn();
@@ -276,7 +276,7 @@ describe('gateway.chatModel default path', () => {
       ],
     });
 
-    const model = gw.chatModel('openai/gpt-4o-mini');
+    const model = gw.chatModel('openai/gpt-6-luna');
 
     await generateText({ model, prompt: 'one' });
     await generateText({ model, prompt: 'two' });

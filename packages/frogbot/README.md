@@ -52,7 +52,7 @@ export default buildConfig({
   agents: [
     {
       slug: 'assistant',
-      model: 'openai/gpt-4.1-mini',
+      model: 'openai/gpt-6.1-terra',
       instructions: 'You are FrogBot, a concise and friendly assistant.',
       access: ({ req }) => !!req.user,
     },
