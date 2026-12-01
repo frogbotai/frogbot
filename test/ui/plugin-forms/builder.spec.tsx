@@ -187,7 +187,7 @@ describe('FormBuilder', () => {
       rowIndex: 1,
       schemaPath: 'steps.questions',
       subFieldState: {
-        field: { initialValue: 'interest', isModified: true, valid: true, value: 'interest' },
+        field: { initialValue: 'interest', valid: true, value: 'interest' },
       },
     });
   });

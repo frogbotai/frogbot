@@ -146,6 +146,8 @@ pnpm add @frogbotai/storage-s3
 - The `config` object can be any [`S3ClientConfig`](https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/s3) object (from [`@aws-sdk/client-s3`](https://github.com/aws/aws-sdk-js-v3)). _This is highly dependent on your AWS setup_. Check the AWS documentation for more information.
 - When enabled, this package will automatically set `disableLocalStorage` to `true` for each collection.
 - When deploying to Vercel, server uploads are limited with 4.5MB. Set `clientUploads` to `true` to do uploads directly on the client. You must allow CORS PUT method for the bucket to your website.
+- With `clientUploads`, files of 64 MiB or more (set by [`upload.transfer.multipartThreshold`](/upload/overview#frogbot-wide-upload-options)) use resumable multipart upload sessions. Grant `s3:AbortMultipartUpload` and `s3:ListMultipartUploadParts` besides `s3:PutObject`, and add a bucket lifecycle rule that aborts incomplete multipart uploads, for example after 7 days.
+- Upload sessions are stored in a hidden `payload-upload-sessions` collection. Schema sync creates its table in development; an app that deploys with migrations needs `frogbot migrate:create` after enabling `clientUploads`.
 - Configure `signedDownloads` (either globally or per-collection in `collections`) to use [presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) for files downloading. This can improve performance for large files (like videos) while still respecting your access control. Additionally, with `signedDownloads.shouldUseSignedURL` you can specify a condition whether FrogBot should use a presigned URL, if you want to use this feature only for specific files.
 - You can conditionally enable the adapter using the `enabled` option. For example, `enabled: Boolean(process.env.S3_BUCKET)` skips the adapter in local development when credentials are not set.
 
@@ -285,6 +287,8 @@ pnpm add @frogbotai/storage-azure
 - FrogBot's upload collections use the adapter [automatically](#configuration). Add your own upload collections to `collections`; each slug _must_ match an existing upload collection.
 - When enabled, this package will automatically set `disableLocalStorage` to `true` for each collection.
 - When deploying to Vercel, server uploads are limited with 4.5MB. Set `clientUploads` to `true` to do uploads directly on the client. You must allow CORS PUT method to your website.
+- With `clientUploads`, files of 64 MiB or more use resumable upload sessions. Blocks go to a temporary blob under `payload-upload-sessions/` and are copied to the final path when the upload completes. Add a lifecycle management rule that deletes blobs under that prefix after 8 days.
+- Upload sessions are stored in a hidden `payload-upload-sessions` collection. Schema sync creates its table in development; an app that deploys with migrations needs `frogbot migrate:create` after enabling `clientUploads`.
 
 ```ts
 import { azureStorage } from '@frogbotai/storage-azure'
