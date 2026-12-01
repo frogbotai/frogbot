@@ -134,7 +134,7 @@ export class ModelIdError extends GatewayError {
 
   constructor(modelId: string) {
     super({
-      message: `Invalid model id "${modelId}": expected "<provider>/<model>" (e.g. "openai/gpt-4o-mini"). Bare model names are not accepted.`,
+      message: `Invalid model id "${modelId}": expected "<provider>/<model>" (e.g. "openai/gpt-6-luna"). Bare model names are not accepted.`,
       status: 400,
       code: 'invalid_model_id',
       param: 'model',

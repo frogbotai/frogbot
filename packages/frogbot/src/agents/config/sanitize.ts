@@ -1,3 +1,4 @@
+import { isDeprecatedModel } from '../../ai/catalog.js';
 import { defaultAccessFn, type SanitizedAIBase } from '../../ai/config/sanitize.js';
 import { getConfiguredChatModelIds, getConfiguredModelIds } from '../../ai/models.js';
 import type { ValidationMode } from '../../config/validationContext.js';
@@ -94,7 +95,8 @@ export function sanitizeAgents({
       throw new Error(`[frogbot] Agent '${agent.slug}' model.options must be \`'*'\` or an array.`);
     }
 
-    const modelOptions = options === '*' ? [...chatModels] : (options ?? []);
+    const modelOptions =
+      options === '*' ? [...chatModels].filter((id) => !isDeprecatedModel(id)) : (options ?? []);
 
     if (
       typeof agent.instructions !== 'function' &&

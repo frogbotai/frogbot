@@ -413,4 +413,44 @@ describe('frogbot check', () => {
       });
     });
   });
+
+  describe('MODEL_DEPRECATED', () => {
+    const DOCS = 'https://docs.frogbot.ai/ai/overview#deprecated-models';
+
+    it('warns about a deprecated agent model with its replacement and still passes', async () => {
+      const fixture = await makeFixture(
+        `${USERS}\n  ai: { providers: { openai: { apiKey: 'sk-test' } } },\n  agents: [{ slug: 'assistant', model: 'openai/gpt-4o-mini', instructions: 'Assist.' }],`,
+      );
+
+      await writeTypes(fixture);
+
+      const result = await runCheck(['--json']);
+
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout[0])).toEqual({
+        command: 'check',
+        success: true,
+        warnings: [
+          {
+            code: 'MODEL_DEPRECATED',
+            path: 'agents.assistant.model.default',
+            message: `openai/gpt-4o-mini is deprecated by its provider and stops working when they retire it; switch to openai/gpt-5.4-mini. ${DOCS}`,
+          },
+        ],
+      });
+    });
+
+    it('stays quiet for an active model', async () => {
+      const fixture = await makeFixture(
+        `${USERS}\n  ai: { providers: { openai: { apiKey: 'sk-test' } } },\n  agents: [{ slug: 'assistant', model: 'openai/gpt-5.4-mini', instructions: 'Assist.' }],`,
+      );
+
+      await writeTypes(fixture);
+
+      expect(await runCheck(['--json'])).toMatchObject({
+        exitCode: 0,
+        stdout: ['{"command":"check","success":true}'],
+      });
+    });
+  });
 });

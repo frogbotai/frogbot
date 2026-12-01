@@ -33,7 +33,7 @@ The value is a [Text field](/fields/text), or a [Select field](/fields/select) w
 | --- | --- | --- | --- |
 | `inputs` | `string[]` | Required | Names of the fields the model reads. Each must be a top-level field of the same collection. A change to any of them regenerates the value. See [Placement and inputs](#placement-and-inputs). |
 | `prompt` | `string` | Required | Instructions for the model, such as `'Summarize this task in one sentence.'`. See [What the model sees](#what-the-model-sees). |
-| `model` | `ModelId` | The [utility model](/ai/overview#choose-a-utility-model) | Model that generates the value: a configured chat model ID, such as `'openai/gpt-5-nano'`, or a [router](/ai/overview#add-aliases) name. Without it, FrogBot uses `ai.smallModel`, or picks a low-cost model from `ai.defaultModel`'s provider. |
+| `model` | `ModelId` | The [utility model](/ai/overview#choose-a-utility-model) | Model that generates the value: a configured chat model ID, such as `'openai/gpt-5.6-luna'`, or a [router](/ai/overview#add-aliases) name. Without it, FrogBot uses `ai.smallModel`, or picks a low-cost model from `ai.defaultModel`'s provider. |
 | `name` | `string` | Required | Property name used in stored records and APIs. Also names the state fields. See [field names](/fields/overview#field-names). |
 | `minLength` | `number` | — | Text output only. Minimum length, checked by the built-in validator on every save, including a run's. |
 | `maxLength` | `number` | Root `defaultMaxTextLength` (`40000`) | Text output only. Maximum length, checked by the built-in validator on every save. A longer answer fails the run. |
@@ -326,7 +326,7 @@ FrogBot checks AI fields at startup and refuses to start with an error such as:
 [frogbot] aiField "summary" in collection "tasks": it lists itself as an input
 [frogbot] aiField "summary" in collection "tasks": AI fields form a cycle: summary → category → summary
 [frogbot] aiField "summary" in collection "tasks": "_summary_status" is already used by another field
-[frogbot] aiField "summary" in collection "tasks": model 'openai/gpt-5-nano' is not configured
+[frogbot] aiField "summary" in collection "tasks": model 'openai/gpt-5.6-luna' is not configured
 [frogbot] aiField "summary" in collection "tasks": model 'openai/text-embedding-3-small' is not a chat model
 [frogbot] aiField "summary" in collection "tasks": no model. Set `model` on the field, or `ai.smallModel` or `ai.defaultModel`
 [frogbot] aiField "summary" must be a top-level field of a collection; found in an array, blocks, group or named tab in collection "tasks"

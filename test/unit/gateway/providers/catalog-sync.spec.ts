@@ -58,7 +58,6 @@ describe('catalog sync corrections and modes', () => {
   it.each([
     ['removed', {}],
     ['renamed', { renamed: { ...model, id: 'renamed' } }],
-    ['deprecated', { [model.id]: { ...model, status: 'deprecated' } }],
   ])('rejects a correction for a %s model', (_reason, models) => {
     const sync = () =>
       buildCatalogs({
@@ -329,7 +328,7 @@ describe('catalog sync corrections and modes', () => {
     const transcribe = DEFAULT_MODEL_CATALOG.get('google/gemini-3.5-transcribe');
 
     expect(catalog).toContainEqual({
-      id: 'google/gemini-3.5-flash',
+      id: 'google/gemini-3.8-flash',
       provider: 'google',
       mode: 'chat',
     });
@@ -371,12 +370,131 @@ describe('catalog sync corrections and modes', () => {
     expect(entries.length).toBeGreaterThan(1);
 
     for (const entry of entries) {
-      expect(catalog.find(({ id: catalogId }) => catalogId === entry.id)).toEqual({
+      expect(catalog.find(({ id: catalogId }) => catalogId === entry.id)).toMatchObject({
         id: entry.id,
         provider: entry.id.slice(0, entry.id.indexOf('/')),
         mode: 'chat',
       });
     }
+  });
+});
+
+describe('catalog sync deprecated models', () => {
+  const active = (id: string, family: string, created: string) => ({
+    ...model,
+    id,
+    family,
+    release_date: created,
+  });
+
+  const deprecated = (id: string, family: string) => ({
+    ...active(id, family, '2024-01-01'),
+    status: 'deprecated',
+  });
+
+  it('keeps a deprecated direct-provider model and suggests the newest stable one in its family', () => {
+    const { catalog, gateway } = buildCatalogs({
+      overlays: {},
+      source: {
+        openai: {
+          models: {
+            'gpt-old': deprecated('gpt-old', 'gpt'),
+            'gpt-new': active('gpt-new', 'gpt', '2026-07-01'),
+            'gpt-mid': active('gpt-mid', 'gpt', '2026-03-01'),
+            'gpt-latest': active('gpt-latest', 'gpt', '2026-09-01'),
+            'other-new': active('other-new', 'other', '2026-10-01'),
+          },
+        },
+      },
+    });
+
+    expect(catalog.find(({ id }) => id === 'openai/gpt-old')).toEqual({
+      id: 'openai/gpt-old',
+      provider: 'openai',
+      mode: 'chat',
+      deprecated: true,
+      replacement: 'openai/gpt-new',
+    });
+    expect(gateway.find(({ id }) => id === 'openai/gpt-old')?.status).toBe('deprecated');
+    expect(catalog.find(({ id }) => id === 'openai/gpt-new')).toEqual({
+      id: 'openai/gpt-new',
+      provider: 'openai',
+      mode: 'chat',
+    });
+  });
+
+  it('leaves the replacement out when no active model shares the family', () => {
+    const { catalog } = buildCatalogs({
+      overlays: {},
+      source: { openai: { models: { 'o-old': deprecated('o-old', 'o') } } },
+    });
+
+    expect(catalog).toEqual([
+      { id: 'openai/o-old', provider: 'openai', mode: 'chat', deprecated: true },
+    ]);
+  });
+
+  it('uses an overlay replacement over the family guess', () => {
+    const { catalog } = buildCatalogs({
+      overlays: { openai: { replace: { 'o-old': 'openai/gpt-new' } } },
+      source: {
+        openai: {
+          models: {
+            'o-old': deprecated('o-old', 'o'),
+            'gpt-new': active('gpt-new', 'gpt', '2026-07-01'),
+          },
+        },
+      },
+    });
+
+    expect(catalog.find(({ id }) => id === 'openai/o-old')?.replacement).toBe('openai/gpt-new');
+  });
+
+  it.each([
+    [
+      'an active model',
+      { 'gpt-new': active('gpt-new', 'gpt', '2026-07-01') },
+      { 'gpt-new': 'openai/gpt-new' },
+      "Model catalog replacement for 'openai/gpt-new' names a model that isn't deprecated in the synced output",
+    ],
+    [
+      'a missing target',
+      { 'o-old': deprecated('o-old', 'o') },
+      { 'o-old': 'openai/missing' },
+      "Model catalog replacement for 'openai/o-old' points at 'openai/missing', which isn't an active catalog model",
+    ],
+  ])('rejects an overlay replacement for %s', (_reason, models, replace, message) => {
+    expect(() =>
+      buildCatalogs({ overlays: { openai: { replace } }, source: { openai: { models } } }),
+    ).toThrow(message);
+  });
+
+  it('still drops deprecated models from aggregators', () => {
+    const { catalog } = buildCatalogs({
+      overlays: {},
+      source: {
+        vercel: {
+          models: { 'gpt-old': { ...deprecated('gpt-old', 'gpt'), cost: { input: 1, output: 1 } } },
+        },
+      },
+    });
+
+    expect(catalog).toEqual([]);
+  });
+
+  it('names an active replacement for every deprecated model in the committed catalog', () => {
+    const ids = new Map(catalog.map((entry) => [entry.id, entry]));
+
+    for (const entry of catalog.filter((each) => 'deprecated' in each)) {
+      const replacement = 'replacement' in entry ? ids.get(entry.replacement as string) : undefined;
+
+      if (replacement) expect(replacement, entry.id).not.toHaveProperty('deprecated');
+    }
+
+    expect(ids.get('openai/gpt-4o-mini')).toMatchObject({
+      deprecated: true,
+      replacement: 'openai/gpt-5.4-mini',
+    });
   });
 });
 
@@ -453,6 +571,7 @@ describe('catalog sync reasoning options', () => {
     expect(DEFAULT_MODEL_CATALOG.get('anthropic/claude-sonnet-4-6')?.capabilities).toHaveProperty(
       'reasoningOptions',
       [
+        { type: 'toggle' },
         { type: 'effort', values: ['low', 'medium', 'high', 'max'] },
         { type: 'budget_tokens', min: 1024 },
       ],

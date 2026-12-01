@@ -3746,12 +3746,12 @@ describe('frogbot sanitize', () => {
         makeConfig({
           ai: {
             providers: { vercel: true },
-            transcriptionModel: 'vercel/openai/gpt-4o-mini-transcribe',
+            transcriptionModel: 'vercel/google/gemini-3.5-transcribe',
           },
         } as never),
       );
 
-      expect(result.ai?.transcriptionModel).toBe('vercel/openai/gpt-4o-mini-transcribe');
+      expect(result.ai?.transcriptionModel).toBe('vercel/google/gemini-3.5-transcribe');
     });
   });
 
@@ -4066,9 +4066,14 @@ describe('frogbot sanitize', () => {
       expect(result.agents?.[0]?.model.options).toEqual([agent.model, 'fast', 'openai/gpt-4o']);
     });
 
-    it('expands wildcard options to the exact union of configured provider chat catalogs', () => {
+    it('expands wildcard options to the active chat models of configured providers', () => {
       const chatIds = catalog
-        .filter(({ provider, mode }) => ['google', 'vercel'].includes(provider) && mode === 'chat')
+        .filter(
+          (entry) =>
+            ['google', 'vercel'].includes(entry.provider) &&
+            entry.mode === 'chat' &&
+            !('deprecated' in entry),
+        )
         .map(({ id }) => id)
         .sort();
 
@@ -4185,7 +4190,10 @@ describe('frogbot sanitize', () => {
       ] as const)('warns and preserves the inherited %s default', (defaultModel, reason) => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const chatIds = catalog
-          .filter(({ provider, mode }) => provider === 'openai' && mode === 'chat')
+          .filter(
+            (entry) =>
+              entry.provider === 'openai' && entry.mode === 'chat' && !('deprecated' in entry),
+          )
           .map(({ id }) => id)
           .sort();
 
@@ -4332,7 +4340,8 @@ describe('frogbot sanitize', () => {
       const result = sanitize(config);
 
       expect(result.agents?.[0]?.model.default).toBe('google/gemini-3.5-flash');
-      expect(result.agents?.[0]?.model.options).toContain('google/gemini-2.5-pro');
+      expect(result.agents?.[0]?.model.options).toContain('google/gemini-3.8-flash');
+      expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-2.5-pro');
       expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-embedding-001');
       expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-embedding-2');
       expect(result.agents?.[0]?.model.options).not.toContain('google/gemini-3.5-transcribe');
@@ -4364,8 +4373,11 @@ describe('frogbot sanitize', () => {
         'openai/gpt-4o',
         ...catalog
           .filter(
-            ({ provider, mode, id }) =>
-              provider === 'openai' && mode === 'chat' && id !== 'openai/gpt-4o',
+            (entry) =>
+              entry.provider === 'openai' &&
+              entry.mode === 'chat' &&
+              entry.id !== 'openai/gpt-4o' &&
+              !('deprecated' in entry),
           )
           .map(({ id }) => id)
           .sort(),

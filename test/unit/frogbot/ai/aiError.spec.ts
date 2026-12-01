@@ -86,7 +86,7 @@ describe('aiErrorText', () => {
     ],
     [
       404,
-      "The model openai/gpt-4o-mini isn't available from the AI provider. Check the model ID and your provider account.",
+      "The model openai/gpt-5.4-mini isn't available from the AI provider. Check the model ID and your provider account.",
     ],
     [500, 'The AI provider is unavailable right now. Try again in a moment.'],
     [503, 'The AI provider is unavailable right now. Try again in a moment.'],
@@ -98,12 +98,30 @@ describe('aiErrorText', () => {
   ])('maps provider status %s to a safe message', (statusCode, message) => {
     const text = aiErrorMessage({
       error: providerError(statusCode),
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-5.4-mini',
       config,
     });
 
     expect(text).toBe(message);
     expect(text).not.toContain(keyFragment);
+  });
+
+  it('names the replacement when the provider stopped serving a deprecated model', () => {
+    expect(aiErrorMessage({ error: providerError(404), model: 'openai/gpt-4o-mini', config })).toBe(
+      'The model openai/gpt-4o-mini was deprecated, and the AI provider no longer serves it. Switch to openai/gpt-5.4-mini.',
+    );
+  });
+
+  it('resolves an alias before naming the replacement', () => {
+    expect(
+      aiErrorMessage({
+        error: providerError(404),
+        model: 'fast',
+        config: { ...config, routers: { fast: { model: 'openai/o3' } } },
+      }),
+    ).toBe(
+      'The model openai/o3 was deprecated, and the AI provider no longer serves it. Switch to openai/gpt-5.5.',
+    );
   });
 
   it('names the provider instead of an env var when the key is configured explicitly', () => {

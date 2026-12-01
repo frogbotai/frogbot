@@ -64,7 +64,7 @@ export default buildConfig({
   agents: [
     {
       slug: 'assistant',
-      model: 'openai/gpt-4.1-mini',
+      model: 'openai/gpt-6.1-terra',
       instructions: 'Help the team manage deals and answer pipeline questions.',
     },
   ],
@@ -108,7 +108,7 @@ const findDeal: Tool = {
 
 export const dealDesk: AgentConfig = {
   slug: 'deal-desk',
-  model: 'openai/gpt-4.1',
+  model: 'openai/gpt-6.1-sol',
   instructions: 'Check deal stage and value before drafting a quote.',
   tools: [findDeal],
   access: ({ req }) => Boolean(req.user),
