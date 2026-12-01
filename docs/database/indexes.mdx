@@ -68,7 +68,7 @@ Each entry in `indexes` accepts:
 | --- | --- | --- | --- |
 | `fields` | `string[]` | Required | Field paths to index together, in order. Dot notation reaches nested fields, such as `group.title`. |
 | `unique` | `boolean` | `false` | Rejects two documents with the same combination of values. |
-| `requireExists` | `string[]` | None | MongoDB only. Indexes only documents where every listed field path is present, so documents missing a field skip the index (an explicit `null` counts as present). SQL adapters ignore it. |
+| `requireExists` | `string[]` | None | MongoDB only. Indexes only documents where every listed field path is present, so documents missing a field skip the index (an explicit `null` counts as present). A unique index using it can't include paths inside arrays or blocks. SQL adapters ignore it. |
 
 ## Unique Fields
 
