@@ -62,9 +62,12 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'mongodb')('MongoDB search setu
   ])('fails setup without search infrastructure for a $mode index', async ({ mode, search }) => {
     const config = await buildSetupConfig(search);
 
-    await expect(new FrogBot().init({ config })).rejects.toThrow(
-      new RegExp(`titles.*${collection}.*${mode}.*missing-prerequisite: search-infrastructure`),
-    );
+    await expect(new FrogBot().init({ config })).rejects.toMatchObject({
+      code: 'search.missing-prerequisite',
+      message: expect.stringMatching(
+        new RegExp(`titles.*${collection}.*${mode}.*: search-infrastructure: `),
+      ),
+    });
   });
 
   it('stores vectors without search infrastructure', async () => {
