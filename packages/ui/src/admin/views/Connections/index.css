@@ -216,7 +216,9 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background 150ms;
+    transition:
+      background 150ms,
+      transform 200ms ease-out;
   }
 
   .frogbot-connections__piece:hover {

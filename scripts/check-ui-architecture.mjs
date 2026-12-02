@@ -16,7 +16,9 @@ const forbidden = [
 ];
 
 const stateAttribute =
-  /\brole=["'{](?:tab|switch|checkbox|radio)\b|\baria-(?:pressed|checked|selected)=/;
+  /\brole=\{?["'`]?(?:tab|switch|checkbox|radio)\b|\baria-(?:pressed|checked|selected)=/;
+
+const slideClass = /\bfb-slide-(?:(?:up|right|left|down)-[123]|none)(?![\w-])/;
 
 const files = fs
   .readdirSync(root, { recursive: true })
@@ -54,7 +56,7 @@ function findUnslidButtons(file, source) {
   for (const match of source.matchAll(/<button\b/g)) {
     const tag = openingTag(source, match.index);
 
-    if (tag.includes('fb-slide-') || stateAttribute.test(tag)) continue;
+    if (slideClass.test(tag) || stateAttribute.test(tag)) continue;
     found.push(`${file}:${source.slice(0, match.index).split('\n').length}`);
   }
 

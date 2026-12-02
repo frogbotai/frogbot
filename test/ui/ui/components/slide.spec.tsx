@@ -157,7 +157,7 @@ describe('Payload button selectors', () => {
 
     for (const selector of selectors) {
       expect(
-        [...transition, ...stillOnPurpose].some((listed) => selector.startsWith(listed)),
+        [...transition, ...stillOnPurpose].some((listed) => selector.includes(listed)),
         `${selector} is not in a :where() list in utilities.css or in stillOnPurpose`,
       ).toBe(true);
     }

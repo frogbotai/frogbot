@@ -200,7 +200,7 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
             ? [createButton('create')]
             : hasCreatePermission
               ? [
-                  <Button el="link" key="create" to={newDocumentURL}>
+                  <Button className="fb-slide-up-1" el="link" key="create" to={newDocumentURL}>
                     {i18n.t('general:createNewLabel', { label })}
                   </Button>,
                 ]
