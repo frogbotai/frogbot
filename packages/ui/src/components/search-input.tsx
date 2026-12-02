@@ -20,7 +20,7 @@ export function SearchInput({ className, onChange, value, ...props }: SearchInpu
       {value !== '' && value !== undefined && (
         <button
           type="button"
-          className="fb-search-input__clear"
+          className="fb-search-input__clear fb-slide-up-1"
           aria-label="Clear"
           onClick={() => onChange('')}
         >

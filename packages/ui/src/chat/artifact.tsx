@@ -153,7 +153,7 @@ export function ArtifactViewer({
         onExpand={() => setExpanded((current) => !current)}
         status={
           <button
-            className="fb-artifact__save"
+            className="fb-artifact__save fb-slide-up-1"
             onClick={() => void context.saveArtifact()}
             type="button"
           >

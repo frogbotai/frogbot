@@ -14,7 +14,7 @@ export function MobileNavToggle({ navState, onOpen }: MobileNavToggleProps) {
   return (
     <button
       aria-label="Open navigation"
-      className="fb-mobile-nav-toggle"
+      className="fb-mobile-nav-toggle fb-slide-right-1"
       onClick={onOpen}
       type="button"
     >

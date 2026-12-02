@@ -1,0 +1,165 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import {
+  Button,
+  buttonVariants,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../../../packages/ui/src/index';
+
+const slideClasses = (element: Element) =>
+  [...element.classList].filter((name) => name.startsWith('fb-slide-'));
+
+describe('slide defaults', () => {
+  it('slides a Button up unless it is a link or names another direction', () => {
+    render(
+      <>
+        <Button>Save</Button>
+        <Button variant="link">Docs</Button>
+        <Button slide="left" variant="ghost">
+          Back
+        </Button>
+        <Button size="icon" slide="none">
+          Still
+        </Button>
+        <Button slide="up" variant="link">
+          Lifted link
+        </Button>
+      </>,
+    );
+
+    expect(slideClasses(screen.getByRole('button', { name: 'Save' }))).toEqual(['fb-slide-up-1']);
+    expect(slideClasses(screen.getByRole('button', { name: 'Docs' }))).toEqual([]);
+    expect(slideClasses(screen.getByRole('button', { name: 'Back' }))).toEqual(['fb-slide-left-1']);
+    expect(slideClasses(screen.getByRole('button', { name: 'Still' }))).toEqual([]);
+    expect(slideClasses(screen.getByRole('button', { name: 'Lifted link' }))).toEqual([
+      'fb-slide-up-1',
+    ]);
+  });
+
+  it('gives asChild links the same class through buttonVariants', () => {
+    expect(buttonVariants({ variant: 'outline' })).toContain(' fb-slide-up-1');
+    expect(buttonVariants({ slide: 'right' })).toContain(' fb-slide-right-1');
+    expect(buttonVariants({ variant: 'link' })).not.toContain('fb-slide-');
+  });
+
+  it('slides dropdown menu items right, and not with slide="none"', () => {
+    render(
+      <DropdownMenu open>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Rename</DropdownMenuItem>
+          <DropdownMenuItem slide="none">Pinned</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+
+    expect(slideClasses(screen.getByRole('menuitem', { name: 'Rename' }))).toEqual([
+      'fb-slide-right-1',
+    ]);
+    expect(slideClasses(screen.getByRole('menuitem', { name: 'Pinned' }))).toEqual([]);
+  });
+
+  it('slides context menu items right', async () => {
+    render(
+      <ContextMenu>
+        <ContextMenuTrigger>Target</ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem>Open</ContextMenuItem>
+          <ContextMenuItem slide="left">Back</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>,
+    );
+
+    fireEvent.contextMenu(screen.getByText('Target'));
+
+    expect(slideClasses(await screen.findByRole('menuitem', { name: 'Open' }))).toEqual([
+      'fb-slide-right-1',
+    ]);
+    expect(slideClasses(screen.getByRole('menuitem', { name: 'Back' }))).toEqual([
+      'fb-slide-left-1',
+    ]);
+  });
+
+  it('slides select items right', () => {
+    render(
+      <Select defaultOpen>
+        <SelectTrigger>
+          <SelectValue placeholder="Pick" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="one">One</SelectItem>
+          <SelectItem slide="none" value="two">
+            Two
+          </SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+
+    expect(slideClasses(screen.getByRole('option', { name: 'One' }))).toEqual(['fb-slide-right-1']);
+    expect(slideClasses(screen.getByRole('option', { name: 'Two' }))).toEqual([]);
+  });
+});
+
+describe('Payload button selectors', () => {
+  const root = resolve('packages/ui/src');
+  const utilities = readFileSync(join(root, 'utilities.css'), 'utf8');
+  const lists = [...utilities.matchAll(/:where\(([^()]*)\)/g)].map(([, list]) =>
+    list
+      .split(',')
+      .map((selector) => selector.trim())
+      .filter((selector) => selector.startsWith('.')),
+  );
+
+  const [transition, ...rest] = lists.filter((list) => list.length > 0);
+  const reducedMotion = rest.pop() ?? [];
+  const hover = rest.flat();
+
+  const stillOnPurpose: string[] = [];
+
+  it('gives every listed control a transition, one direction and a reduced-motion reset', () => {
+    expect(transition.length).toBeGreaterThan(0);
+    expect([...hover].sort()).toEqual([...transition].sort());
+    expect(new Set(hover).size).toBe(hover.length);
+    expect([...reducedMotion].sort()).toEqual([...transition].sort());
+  });
+
+  it('lists every .btn that FrogBot styles, or marks it as staying still', () => {
+    const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(
+      (file) => file.endsWith('.css') && file !== 'utilities.css',
+    );
+
+    const selectors = files.flatMap((file) =>
+      [
+        ...readFileSync(join(root, file), 'utf8')
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .matchAll(/([^{};]+)\{/g),
+      ]
+        .flatMap(([, prelude]) => prelude.split(','))
+        .map((selector) => selector.trim())
+        .filter((selector) => /\.btn(?![\w-])/.test(selector) && !selector.startsWith('@')),
+    );
+
+    expect(selectors.length).toBeGreaterThan(0);
+
+    for (const selector of selectors) {
+      expect(
+        [...transition, ...stillOnPurpose].some((listed) => selector.startsWith(listed)),
+        `${selector} is not in a :where() list in utilities.css or in stillOnPurpose`,
+      ).toBe(true);
+    }
+  });
+});

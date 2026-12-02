@@ -253,7 +253,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
                   />
                 ) : null}
                 <button
-                  className="fb-panel-join__title"
+                  className="fb-panel-join__title fb-slide-right-1"
                   onClick={({ ctrlKey, metaKey, shiftKey }) =>
                     open(row.id, { ctrlKey, from: 'panel', metaKey, shiftKey })
                   }
@@ -287,7 +287,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
           {hasMore ? (
             <li className="fb-panel-join__row">
               <button
-                className="fb-panel-join__more"
+                className="fb-panel-join__more fb-slide-right-1"
                 onClick={() => void load(page + 1)}
                 type="button"
               >

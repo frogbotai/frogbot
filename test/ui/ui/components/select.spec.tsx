@@ -40,7 +40,7 @@ it('preserves Select classes and keyboard behavior', async () => {
 
   expect(content.className).toContain('fb-select__content custom-content');
   expect(screen.getByRole('option', { name: 'One' }).className).toContain(
-    'fb-select__item custom-item',
+    'fb-select__item fb-slide-right-1 custom-item',
   );
 
   await user.keyboard('{ArrowDown}{Enter}');

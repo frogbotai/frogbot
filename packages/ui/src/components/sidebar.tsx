@@ -99,7 +99,7 @@ export function SidebarTrigger({ className, ...props }: ComponentProps<'button'>
     <button
       {...props}
       aria-label="Toggle sidebar"
-      className={className}
+      className={`fb-slide-up-1${className ? ` ${className}` : ''}`}
       onClick={toggleSidebar}
       type="button"
     />

@@ -195,6 +195,7 @@ export {
   useSidebar,
 } from './components/sidebar.js';
 export { Skeleton } from './components/skeleton.js';
+export type { Slide } from './components/slide.js';
 export { Slider, type SliderProps } from './components/slider.js';
 export { Stat, StatGrid, type StatGridProps, type StatProps } from './components/stat.js';
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from './components/status-badge.js';

@@ -146,7 +146,7 @@ export function CommandMenu({
                   // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the combobox input handles the keyboard; focus stays there
                   <div
                     aria-selected={isActive}
-                    className={`fb-command-menu__item${isActive ? ' fb-command-menu__item--active' : ''}`}
+                    className={`fb-command-menu__item fb-slide-right-1${isActive ? ' fb-command-menu__item--active' : ''}`}
                     id={optionId(flatIndex)}
                     key={item.id}
                     role="option"

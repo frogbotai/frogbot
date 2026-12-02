@@ -10,6 +10,12 @@
     outline: none;
   }
 
+  /*
+   * Hover motion. Raw controls name a direction class, or fb-slide-none to stay still. Payload
+   * renders its own buttons, so the lists below give them a direction by selector; :where() keeps
+   * them at zero specificity so app CSS and fb-slide-none win. A Payload control not listed stays
+   * still.
+   */
   .fb-slide-right-1,
   .fb-slide-right-2,
   .fb-slide-right-3,
@@ -22,12 +28,24 @@
   .fb-slide-up-1,
   .fb-slide-up-2,
   .fb-slide-up-3,
-  .dialog__footer .btn {
+  :where(
+    .dialog__footer .btn,
+    .oauth-login-buttons .btn,
+    .create-first-user__form__actions .form-submit .btn,
+    .create-first-user__form__two-factor .btn,
+    .fb-panel-icon-button.btn,
+    .fb-record-panel-header .btn,
+    .sort-builder .btn,
+    .file-field__pasteFromClipboard.btn,
+    .upload-dropzone-content__pasteFromClipboard.btn,
+    .popup-button-list__button
+  ) {
     transition: transform 200ms ease-out;
   }
 
   .fb-slide-right-1:hover,
-  .fb-slide-right-1.fb-slide-active {
+  .fb-slide-right-1.fb-slide-active,
+  :where(.popup-button-list__button):where(:not(.fb-slide-none, :disabled)):hover {
     transform: translateX(4px);
   }
 
@@ -64,7 +82,17 @@
   }
 
   .fb-slide-up-1:hover,
-  .dialog__footer .btn:hover {
+  :where(
+      .dialog__footer .btn,
+      .oauth-login-buttons .btn,
+      .create-first-user__form__actions .form-submit .btn,
+      .create-first-user__form__two-factor .btn,
+      .fb-panel-icon-button.btn,
+      .fb-record-panel-header .btn,
+      .sort-builder .btn,
+      .file-field__pasteFromClipboard.btn,
+      .upload-dropzone-content__pasteFromClipboard.btn
+    ):where(:not(.fb-slide-none, :disabled, .btn--disabled)):hover {
     transform: translateY(-4px);
   }
 
@@ -74,6 +102,23 @@
 
   .fb-slide-up-3:hover {
     transform: translateY(-12px);
+  }
+
+  :is(
+      .fb-slide-right-1,
+      .fb-slide-right-2,
+      .fb-slide-right-3,
+      .fb-slide-left-1,
+      .fb-slide-left-2,
+      .fb-slide-left-3,
+      .fb-slide-down-1,
+      .fb-slide-down-2,
+      .fb-slide-down-3,
+      .fb-slide-up-1,
+      .fb-slide-up-2,
+      .fb-slide-up-3
+    ):is(.fb-slide-none, :disabled, [aria-disabled="true"]):is(:hover, .fb-slide-active) {
+    transform: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -89,8 +134,22 @@
     .fb-slide-down-3:hover,
     .fb-slide-up-1:hover,
     .fb-slide-up-2:hover,
-    .fb-slide-up-3:hover,
-    .dialog__footer .btn:hover {
+    .fb-slide-up-3:hover {
+      transform: none;
+    }
+
+    :where(
+      .dialog__footer .btn,
+      .oauth-login-buttons .btn,
+      .create-first-user__form__actions .form-submit .btn,
+      .create-first-user__form__two-factor .btn,
+      .fb-panel-icon-button.btn,
+      .fb-record-panel-header .btn,
+      .sort-builder .btn,
+      .file-field__pasteFromClipboard.btn,
+      .upload-dropzone-content__pasteFromClipboard.btn,
+      .popup-button-list__button
+    ):hover {
       transform: none;
     }
   }
