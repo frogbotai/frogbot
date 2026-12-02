@@ -51,7 +51,7 @@ async function postMessages(provider: string, body: Record<string, unknown>) {
 
   const app = createApp({ registry: { [provider]: fakeProvider } as ProviderRegistry });
 
-  const { status, json } = await postJson(app, '/v1/messages', {
+  const { status } = await postJson(app, '/v1/messages', {
     max_tokens: 1024,
     messages: [{ role: 'user', content: 'think hard' }],
     ...body,
@@ -60,7 +60,7 @@ async function postMessages(provider: string, body: Record<string, unknown>) {
   const providerOptions = callOptions?.providerOptions as
     Record<string, Record<string, unknown>> | undefined;
 
-  return { status, json, options: providerOptions?.[provider] };
+  return { status, options: providerOptions?.[provider] };
 }
 
 describe('/v1/messages output_config.effort reaches the model', () => {
