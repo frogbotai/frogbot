@@ -1,3 +1,5 @@
+import type { VoyageEmbeddingModelOptions } from '@ai-sdk/voyage';
+
 import type { BeforeUpstreamHook } from '../../hooks.js';
 
 export const voyageEmbedDimensions: BeforeUpstreamHook = (args) => {
@@ -9,7 +11,7 @@ export const voyageEmbedDimensions: BeforeUpstreamHook = (args) => {
 
   args.providerOptions.voyage = {
     ...(args.providerOptions.voyage ?? {}),
-    outputDimension: dimensions,
+    ...({ outputDimension: dimensions } satisfies VoyageEmbeddingModelOptions),
   };
 
   delete unknown.dimensions;

@@ -1,3 +1,8 @@
+import type {
+  OpenAIEmbeddingModelOptions,
+  OpenAILanguageModelResponsesOptions,
+} from '@ai-sdk/openai';
+
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { effortFromBudget } from '../../utils/params.js';
 
@@ -30,7 +35,7 @@ export const openaiReasoningEffort: BeforeUpstreamHook = (args) => {
 
   args.providerOptions['openai'] = {
     ...(args.providerOptions['openai'] ?? {}),
-    reasoningEffort: effort,
+    ...({ reasoningEffort: effort } satisfies OpenAILanguageModelResponsesOptions),
   };
 };
 
@@ -40,19 +45,19 @@ export const openaiEmbedDimensions: BeforeUpstreamHook = (args) => {
   const unknown = args.providerOptions.unknown;
   if (!unknown) return;
 
-  const dimensions = unknown.dimensions;
-  const user = unknown.user;
-  const openai = { ...(args.providerOptions.openai ?? {}) };
+  const { dimensions, user } = unknown;
 
-  if (typeof dimensions === 'number') {
-    openai.dimensions = dimensions;
-    delete unknown.dimensions;
-  }
+  const options = {
+    ...(typeof dimensions === 'number'
+      ? ({ dimensions } satisfies OpenAIEmbeddingModelOptions)
+      : {}),
+    ...(typeof user === 'string' ? ({ user } satisfies OpenAIEmbeddingModelOptions) : {}),
+  };
 
-  if (typeof user === 'string') {
-    openai.user = user;
-    delete unknown.user;
-  }
+  if (typeof dimensions === 'number') delete unknown.dimensions;
+  if (typeof user === 'string') delete unknown.user;
+
+  const openai = { ...(args.providerOptions.openai ?? {}), ...options };
 
   if (Object.keys(openai).length > 0) {
     args.providerOptions.openai = openai;

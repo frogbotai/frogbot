@@ -1,6 +1,15 @@
+import type {
+  AmazonBedrockEmbeddingModelOptions,
+  BedrockProviderOptions,
+} from '@ai-sdk/amazon-bedrock';
+
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
+import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import { claudeAdaptiveEffort, claudeInfo } from '../reasoning.js';
+import type { OptionKeys } from '../types.js';
+
+type BedrockReasoningConfig = NonNullable<BedrockProviderOptions['reasoningConfig']>;
 
 /**
  * Injects Bedrock cache point markers into providerOptions when the model
@@ -90,12 +99,14 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
   const modelId = args.model.split('/').pop() ?? '';
   const isNova = modelId.startsWith('amazon.nova-') && modelId.includes('embed');
   const isCohere = modelId.includes('cohere.embed-');
-  const key = isNova ? 'embeddingDimension' : isCohere ? 'outputDimension' : 'dimensions';
 
-  args.providerOptions.bedrock = {
-    ...(args.providerOptions.bedrock ?? {}),
-    [key]: dimensions,
-  };
+  const options = isNova
+    ? ({ embeddingDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>)
+    : isCohere
+      ? ({ outputDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>)
+      : ({ dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>);
+
+  args.providerOptions.bedrock = { ...(args.providerOptions.bedrock ?? {}), ...options };
 
   delete unknown.dimensions;
 };
@@ -108,14 +119,9 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
  * Manual-thinking models (Claude 3.7, 4.0–4.5) get a token budget, and ignore the
  * effort when `thinking` is explicit. Every later Claude model gets
  * `maxReasoningEffort`, beside the caller's `thinking` or with adaptive thinking.
- * The effort is removed from `unknown` so the SDK doesn't send it as a stray field.
  */
 export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   if (!args.model.includes('claude') && !args.model.includes('anthropic.')) return;
-
-  const unknown = args.providerOptions['unknown'];
-  const effort = unknown?.['reasoning_effort'];
-  if (unknown) delete unknown['reasoning_effort'];
 
   const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
   const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
@@ -128,6 +134,7 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
       { thinking?: { type?: unknown; budgetTokens?: unknown; display?: unknown } } | undefined
   )?.thinking;
 
+  const effort = args.providerOptions['unknown']?.['reasoning_effort'];
   const { manual } = claudeInfo(args.model);
   const maxReasoningEffort =
     !manual && typeof effort === 'string' ? claudeAdaptiveEffort(effort) : undefined;
@@ -137,18 +144,22 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
     anthropicThinking?.type === 'disabled' ||
     anthropicThinking?.type === 'adaptive'
   ) {
+    const { budgetTokens, display } = anthropicThinking;
+
     args.providerOptions['bedrock'] = {
       ...(args.providerOptions['bedrock'] ?? {}),
-      reasoningConfig: {
-        type: anthropicThinking.type,
-        ...(typeof anthropicThinking.budgetTokens === 'number'
-          ? { budgetTokens: anthropicThinking.budgetTokens }
-          : {}),
-        ...(typeof anthropicThinking.display === 'string'
-          ? { display: anthropicThinking.display }
-          : {}),
-        ...(maxReasoningEffort ? { maxReasoningEffort } : {}),
-      },
+      ...({
+        reasoningConfig: {
+          type: anthropicThinking.type,
+          ...(typeof budgetTokens === 'number'
+            ? ({ budgetTokens } satisfies BedrockReasoningConfig)
+            : {}),
+          ...(display === 'summarized' || display === 'omitted'
+            ? ({ display } satisfies BedrockReasoningConfig)
+            : {}),
+          ...(maxReasoningEffort ? ({ maxReasoningEffort } satisfies BedrockReasoningConfig) : {}),
+        },
+      } satisfies BedrockProviderOptions),
     };
 
     return;
@@ -161,7 +172,9 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
 
     args.providerOptions['bedrock'] = {
       ...(args.providerOptions['bedrock'] ?? {}),
-      reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort },
+      ...({
+        reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort },
+      } satisfies BedrockProviderOptions),
     };
 
     return;
@@ -172,12 +185,55 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
 
   args.providerOptions['bedrock'] = {
     ...(args.providerOptions['bedrock'] ?? {}),
-    reasoningConfig: { type: 'enabled', budgetTokens },
+    ...({ reasoningConfig: { type: 'enabled', budgetTokens } } satisfies BedrockProviderOptions),
+  };
+};
+
+function takesConverseEffort(model: string): boolean {
+  const entry = DEFAULT_MODEL_CATALOG.get(model) ?? DEFAULT_MODEL_CATALOG.get(`bedrock/${model}`);
+
+  return (
+    entry?.sdk?.npm !== '@ai-sdk/amazon-bedrock/mantle' &&
+    (entry?.capabilities.reasoningOptions?.some((option) => option.type === 'effort') ?? false)
+  );
+}
+
+/**
+ * Translates `reasoning_effort` into Converse's `reasoningConfig.maxReasoningEffort` for the
+ * non-Claude models the catalog lists with an effort option (GPT on Bedrock, for example), as
+ * their reasoning variants do. Explicit `reasoningConfig` wins. Runs after `bedrockThinkingEffort`
+ * and consumes the effort on every model, because Converse has no top-level `reasoningEffort`.
+ */
+export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
+  const unknown = args.providerOptions['unknown'];
+  const effort = unknown?.['reasoning_effort'];
+  if (typeof effort !== 'string') return;
+
+  delete unknown['reasoning_effort'];
+
+  if (args.model.includes('claude') || args.model.includes('anthropic.')) return;
+  if (!takesConverseEffort(args.model)) return;
+
+  const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
+  const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
+    { reasoningConfig?: unknown } | undefined;
+
+  if (bedrockOpts?.reasoningConfig || amazonBedrockOpts?.reasoningConfig) return;
+
+  const maxReasoningEffort = claudeAdaptiveEffort(effort);
+  if (!maxReasoningEffort) return;
+
+  args.providerOptions['bedrock'] = {
+    ...(args.providerOptions['bedrock'] ?? {}),
+    ...({
+      reasoningConfig: { type: 'enabled', maxReasoningEffort },
+    } satisfies BedrockProviderOptions),
   };
 };
 
 export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [
   bedrockThinkingEffort,
+  bedrockReasoningEffort,
   bedrockCachePoint,
   bedrockEmbedDimensions,
 ];

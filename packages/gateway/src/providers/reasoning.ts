@@ -1,4 +1,15 @@
+import type { BedrockProviderOptions } from '@ai-sdk/amazon-bedrock';
+import type { AnthropicProviderOptions } from '@ai-sdk/anthropic';
+import type { CerebrasLanguageModelChatOptions } from '@ai-sdk/cerebras';
+import type { CohereLanguageModelChatOptions } from '@ai-sdk/cohere';
+import type { GoogleLanguageModelOptions } from '@ai-sdk/google';
+import type { GroqLanguageModelChatOptions } from '@ai-sdk/groq';
+import type { MistralLanguageModelChatOptions } from '@ai-sdk/mistral';
+import type { OpenAILanguageModelResponsesOptions } from '@ai-sdk/openai';
+import type { OpenAICompatibleLanguageModelChatOptions } from '@ai-sdk/openai-compatible';
+import type { PerplexityLanguageModelOptions } from '@ai-sdk/perplexity';
 import type { JSONObject, SharedV4ProviderOptions } from '@ai-sdk/provider';
+import type { XaiLanguageModelResponsesOptions } from '@ai-sdk/xai';
 
 import { DEFAULT_MODEL_CATALOG } from './catalog.data.js';
 import type { ModelReasoningOption } from './catalog.js';
@@ -27,19 +38,23 @@ type ReasoningProtocol = (model: ReasoningModel, option: ModelReasoningOption) =
 
 type BudgetOption = Extract<ModelReasoningOption, { type: 'budget_tokens' }>;
 
-const EFFORTS = ['low', 'medium', 'high'];
-const MAX_EFFORTS = [...EFFORTS, 'xhigh', 'max'];
-const ADAPTIVE_THINKING = { type: 'adaptive', display: 'summarized' };
+const EFFORTS = ['low', 'medium', 'high'] as const;
+const MAX_EFFORTS = [...EFFORTS, 'xhigh', 'max'] as const;
+const ADAPTIVE_THINKING = { type: 'adaptive', display: 'summarized' } as const;
 const ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'thinking'];
 const LABELS: Record<string, string> = { none: 'Off', xhigh: 'Extra High', thinking: 'On' };
 
-function effortPresets(args: {
+function effortPresets<Effort extends string>(args: {
   values: readonly string[];
-  accepted?: readonly string[];
-  settings: (effort: string) => JSONObject;
+  accepted?: readonly Effort[];
+  settings: (effort: Effort) => JSONObject;
 }): ReasoningPreset[] {
+  const accepted: readonly string[] | undefined = args.accepted;
+
   return args.values
-    .filter((effort) => effort !== 'default' && (args.accepted?.includes(effort) ?? true))
+    .filter(
+      (effort): effort is Effort => effort !== 'default' && (accepted?.includes(effort) ?? true),
+    )
     .map((effort) => ({ key: effort, settings: args.settings(effort) }));
 }
 
@@ -105,43 +120,54 @@ export function claudeInfo(id: string) {
  * Maps a cross-provider `reasoning_effort` to the effort an adaptive Claude model accepts:
  * `minimal` becomes `low`, and `none` or an unknown value gives `undefined`.
  */
-export function claudeAdaptiveEffort(effort: string): string | undefined {
+export function claudeAdaptiveEffort(effort: string): ClaudeEffort | undefined {
   if (effort === 'minimal') return 'low';
 
-  return MAX_EFFORTS.includes(effort) ? effort : undefined;
+  return MAX_EFFORTS.find((value) => value === effort);
 }
 
-function manualThinking(model: ReasoningModel): JSONObject | undefined {
+type ClaudeEffort = (typeof MAX_EFFORTS)[number];
+
+function manualThinking(model: ReasoningModel) {
   const tokens = Math.min(16_000, budgetCeiling(model));
 
   if (tokens < 1024) return undefined;
 
-  return { type: 'enabled', budgetTokens: tokens };
+  return { type: 'enabled', budgetTokens: tokens } as const;
 }
 
-function openaiChat(args: { key?: string; accepted?: readonly string[] } = {}): ReasoningProtocol {
+function openaiChat<Effort extends string>(args: {
+  accepted?: readonly Effort[];
+  settings: (effort: Effort) => JSONObject;
+}): ReasoningProtocol {
   return (_, option) => {
     if (option.type !== 'effort') return [];
 
     return effortPresets({
       values: option.values ?? EFFORTS,
       accepted: args.accepted,
-      settings: (effort) => ({ [args.key ?? 'reasoningEffort']: effort }),
+      settings: args.settings,
     });
   };
 }
+
+const compatibleChat = openaiChat({
+  settings: (effort) =>
+    ({ reasoningEffort: effort }) satisfies OpenAICompatibleLanguageModelChatOptions,
+});
 
 const openaiResponses: ReasoningProtocol = (_, option) => {
   if (option.type !== 'effort') return [];
 
   return effortPresets({
     values: option.values ?? ['none', 'minimal', ...EFFORTS, 'xhigh'],
-    settings: (effort) => ({
-      reasoningEffort: effort,
-      reasoningSummary: 'auto',
-      include: ['reasoning.encrypted_content'],
-      forceReasoning: true,
-    }),
+    settings: (effort) =>
+      ({
+        reasoningEffort: effort,
+        reasoningSummary: 'auto',
+        include: ['reasoning.encrypted_content'],
+        forceReasoning: true,
+      }) satisfies OpenAILanguageModelResponsesOptions,
   });
 };
 
@@ -149,9 +175,14 @@ const anthropicMessages: ReasoningProtocol = (model, option) => {
   const claude = claudeInfo(model.id);
 
   if (option.type === 'budget_tokens') {
-    return budgetPresets(model, option, (tokens) => ({
-      thinking: { type: 'enabled', budgetTokens: tokens },
-    }));
+    return budgetPresets(
+      model,
+      option,
+      (tokens) =>
+        ({
+          thinking: { type: 'enabled', budgetTokens: tokens },
+        }) satisfies AnthropicProviderOptions,
+    );
   }
 
   if (option.type === 'toggle') {
@@ -159,7 +190,10 @@ const anthropicMessages: ReasoningProtocol = (model, option) => {
 
     if (claude.always || !thinking) return [];
 
-    return togglePresets({ thinking: { type: 'disabled' } }, { thinking });
+    return togglePresets(
+      { thinking: { type: 'disabled' } } satisfies AnthropicProviderOptions,
+      { thinking } satisfies AnthropicProviderOptions,
+    );
   }
 
   const opus45 = claude.family === 'opus' && claude.major === 4 && claude.minor === 5;
@@ -177,28 +211,40 @@ const anthropicMessages: ReasoningProtocol = (model, option) => {
   return effortPresets({
     values: option.values ?? defaults,
     accepted: MAX_EFFORTS,
-    settings: (effort) => ({ thinking, effort }),
+    settings: (effort) => ({ thinking, effort }) satisfies AnthropicProviderOptions,
   });
 };
 
 const gemini: ReasoningProtocol = (model, option) => {
   if (option.type === 'toggle') {
     return togglePresets(
-      { thinkingConfig: { includeThoughts: false, thinkingBudget: 0 } },
-      { thinkingConfig: { includeThoughts: true, thinkingBudget: -1 } },
+      {
+        thinkingConfig: { includeThoughts: false, thinkingBudget: 0 },
+      } satisfies GoogleLanguageModelOptions,
+      {
+        thinkingConfig: { includeThoughts: true, thinkingBudget: -1 },
+      } satisfies GoogleLanguageModelOptions,
     );
   }
 
   if (option.type === 'budget_tokens') {
-    return budgetPresets(model, option, (tokens) => ({
-      thinkingConfig: { includeThoughts: true, thinkingBudget: tokens },
-    }));
+    return budgetPresets(
+      model,
+      option,
+      (tokens) =>
+        ({
+          thinkingConfig: { includeThoughts: true, thinkingBudget: tokens },
+        }) satisfies GoogleLanguageModelOptions,
+    );
   }
 
   return effortPresets({
     values: option.values ?? EFFORTS,
     accepted: ['minimal', ...EFFORTS],
-    settings: (level) => ({ thinkingConfig: { includeThoughts: true, thinkingLevel: level } }),
+    settings: (level) =>
+      ({
+        thinkingConfig: { includeThoughts: true, thinkingLevel: level },
+      }) satisfies GoogleLanguageModelOptions,
   });
 };
 
@@ -220,9 +266,11 @@ const bedrockConverse: ReasoningProtocol = (model, option) => {
 
   if (option.type === 'budget_tokens') {
     return budgetPresets(model, option, (tokens) => {
-      const reasoningConfig = { type: 'enabled', budgetTokens: tokens };
+      const reasoningConfig = { type: 'enabled', budgetTokens: tokens } as const;
 
-      return claude ? { reasoningConfig } : fields({ reasoningConfig });
+      return claude
+        ? ({ reasoningConfig } satisfies BedrockProviderOptions)
+        : fields({ reasoningConfig });
     });
   }
 
@@ -239,20 +287,28 @@ const bedrockConverse: ReasoningProtocol = (model, option) => {
         reasoningConfig: claude
           ? { ...thinking, maxReasoningEffort: effort }
           : { type: 'enabled', maxReasoningEffort: effort },
-      };
+      } satisfies BedrockProviderOptions;
     },
   });
 };
 
 const cohere: ReasoningProtocol = (model, option) => {
   if (option.type === 'toggle') {
-    return togglePresets({ thinking: { type: 'disabled' } }, { thinking: { type: 'enabled' } });
+    return togglePresets(
+      { thinking: { type: 'disabled' } } satisfies CohereLanguageModelChatOptions,
+      { thinking: { type: 'enabled' } } satisfies CohereLanguageModelChatOptions,
+    );
   }
 
   if (option.type === 'budget_tokens') {
-    return budgetPresets(model, option, (tokens) => ({
-      thinking: { type: 'enabled', tokenBudget: tokens },
-    }));
+    return budgetPresets(
+      model,
+      option,
+      (tokens) =>
+        ({
+          thinking: { type: 'enabled', tokenBudget: tokens },
+        }) satisfies CohereLanguageModelChatOptions,
+    );
   }
 
   return [];
@@ -265,31 +321,69 @@ const deepinfraChat: ReasoningProtocol = (model, option) => {
     return togglePresets({ reasoning: { enabled: false } }, { reasoning: { enabled: true } });
   }
 
-  return openaiChat()(model, option);
+  return compatibleChat(model, option);
 };
 
 const MISTRAL_NO_EFFORT = new Set(['mistral-large-latest', 'zai-glm-5-3', 'zai-glm-5-3-flash']);
 
+const mistralEffort = openaiChat({
+  accepted: ['none', 'high'],
+  settings: (effort) => ({ reasoningEffort: effort }) satisfies MistralLanguageModelChatOptions,
+});
+
 const mistralChat: ReasoningProtocol = (model, option) => {
   if (MISTRAL_NO_EFFORT.has(model.id)) return [];
 
-  return openaiChat({ accepted: ['none', 'high'] })(model, option);
+  return mistralEffort(model, option);
 };
 
 const PROTOCOLS = new Map<string, ReasoningProtocol>([
   ['anthropic', anthropicMessages],
   ['bedrock', bedrockConverse],
-  ['cerebras', openaiChat()],
+  [
+    'cerebras',
+    openaiChat({
+      accepted: ['none', ...EFFORTS],
+      settings: (effort) =>
+        ({ reasoningEffort: effort }) satisfies CerebrasLanguageModelChatOptions,
+    }),
+  ],
   ['cohere', cohere],
   ['deepinfra', deepinfraChat],
-  ['fireworks', openaiChat({ accepted: ['none', ...EFFORTS, 'max'] })],
+  [
+    'fireworks',
+    openaiChat({
+      accepted: ['none', ...EFFORTS, 'max'],
+      settings: (effort) =>
+        ({ reasoningEffort: effort }) satisfies OpenAICompatibleLanguageModelChatOptions,
+    }),
+  ],
   ['google', gemini],
-  ['groq', openaiChat({ accepted: ['none', ...EFFORTS] })],
+  [
+    'groq',
+    openaiChat({
+      accepted: ['none', ...EFFORTS],
+      settings: (effort) => ({ reasoningEffort: effort }) satisfies GroqLanguageModelChatOptions,
+    }),
+  ],
   ['mistral', mistralChat],
   ['openai', openaiResponses],
-  ['perplexity', openaiChat({ key: 'reasoning_effort', accepted: ['minimal', ...EFFORTS] })],
-  ['togetherai', openaiChat()],
-  ['xai', openaiChat({ accepted: ['none', ...EFFORTS, 'xhigh'] })],
+  [
+    'perplexity',
+    openaiChat({
+      accepted: ['minimal', ...EFFORTS],
+      settings: (effort) => ({ reasoning_effort: effort }) satisfies PerplexityLanguageModelOptions,
+    }),
+  ],
+  ['togetherai', compatibleChat],
+  [
+    'xai',
+    openaiChat({
+      accepted: ['none', ...EFFORTS, 'xhigh'],
+      settings: (effort) =>
+        ({ reasoningEffort: effort }) satisfies XaiLanguageModelResponsesOptions,
+    }),
+  ],
 ]);
 
 function reasoningTarget(args: ResolveReasoningVariantsArgs) {
@@ -301,7 +395,7 @@ function reasoningTarget(args: ResolveReasoningVariantsArgs) {
   const id = args.modelId.slice(slash + 1);
 
   if (args.providerOptionsName) {
-    return { id, namespace: args.providerOptionsName, protocol: openaiChat() };
+    return { id, namespace: args.providerOptionsName, protocol: compatibleChat };
   }
 
   const sdk = DEFAULT_MODEL_CATALOG.get(args.modelId)?.sdk;

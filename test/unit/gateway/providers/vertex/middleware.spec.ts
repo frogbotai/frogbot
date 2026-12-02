@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BeforeUpstreamHookArgs } from '../../../../../packages/gateway/src/hooks.js';
-import {
-  vertexBeforeUpstream,
-  vertexThinkingBudget,
-} from '../../../../../packages/gateway/src/providers/vertex/middleware.js';
+import { geminiThinkingBudget } from '../../../../../packages/gateway/src/providers/google/middleware.js';
+import { vertexBeforeUpstream } from '../../../../../packages/gateway/src/providers/vertex/middleware.js';
 
 function makeArgs(
   model: string,
@@ -33,8 +31,8 @@ async function runVertexHooks(args: BeforeUpstreamHookArgs) {
   }
 }
 
-describe('vertexThinkingBudget', () => {
-  const vertexBudget = vertexThinkingBudget('vertex');
+describe('geminiThinkingBudget', () => {
+  const vertexBudget = geminiThinkingBudget('vertex');
 
   it('maps reasoning_effort to thinkingConfig.thinkingBudget in the given namespace', async () => {
     const args = makeArgs('vertex/gemini-2.0-flash', {
@@ -56,7 +54,7 @@ describe('vertexThinkingBudget', () => {
       params: { maxOutputTokens: 8192 },
     });
 
-    await vertexThinkingBudget('google')(args);
+    await geminiThinkingBudget('google')(args);
 
     expect(args.providerOptions['google']).toEqual({
       thinkingConfig: { thinkingBudget: 4096 },

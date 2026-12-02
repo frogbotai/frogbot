@@ -147,7 +147,6 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         resolvedModel: model,
       });
 
-      delete providerOptions.unknown?.reasoning_effort;
       forwardLanguageParams(providerOptions, resolved.providerName);
 
       const upstream = createUpstreamSignal(c.req.raw.signal, ctx.upstreamTimeoutMs);

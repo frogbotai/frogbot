@@ -375,13 +375,16 @@ describe('responsesRoute passthrough', () => {
     });
   });
 
-  it('keeps reasoning effort out of the passthrough for other providers', async () => {
+  it('forwards reasoning effort to other providers through their middleware', async () => {
     const providerOptions = await callResponses('google/gemini', 'gemini', {
       reasoning: { effort: 'high' },
       some_other_field: 'preserved',
     });
 
-    expect(providerOptions?.google).toEqual({ someOtherField: 'preserved' });
+    expect(providerOptions?.google).toMatchObject({
+      someOtherField: 'preserved',
+      thinkingConfig: { thinkingBudget: expect.any(Number) },
+    });
   });
 });
 
