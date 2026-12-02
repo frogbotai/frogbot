@@ -83,7 +83,7 @@ apiKeysPlugin({
 | `tokenPrefix` | `string` | `'fb'` | Prefix placed before generated key values, joined with `_`. Only tokens with this prefix authenticate. |
 | `headerNames` | `string[]` | `['x-api-key']` | Request headers checked for a key when `Authorization` doesn't carry one. Replaces the default list. |
 | `collection` | `Partial<CollectionConfig>` | — | Collection overrides, including fields, access, hooks, endpoints, and admin configuration. |
-| `canRevokeAnyKey` | `(req: FrogBotRequest) => boolean \| Promise<boolean>` | — | Predicate allowing a request to revoke or rotate a key it does not own. Without it, callers revoke and rotate only their own keys. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted. |
+| `canRevokeAnyKey` | `(req: FrogBotRequest) => boolean \| Promise<boolean>` | — | Predicate allowing a request to revoke a key it does not own. Without it, callers revoke only their own keys. Rotating always stays with the key's owner, because a rotate hands back a working key. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted. |
 
 Collection overrides merge with the generated configuration and changes made by other plugins. The collection uses the `key-round` icon in the admin sidebar; set `collection.admin.icon` to use a different one. The admin controls use the default admin components, and the token dialog ships a small stylesheet built on the admin theme variables.
 
@@ -174,7 +174,7 @@ plugins: [
 ]
 ```
 
-`canRevokeAnyKey` here lets an admin or support user revoke and rotate other users' keys. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted.
+`canRevokeAnyKey` here lets an admin or support user revoke other users' keys, for example when someone leaves. They can't rotate them: a rotate returns the new key to whoever asked, so only the owner rotates. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted.
 
 `rolesPlugin()` with no roles listed is inert and binds nothing, so `allow()` clauses passed to any plugin deny every request until you list the roles.
 

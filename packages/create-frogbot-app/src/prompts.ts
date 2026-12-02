@@ -115,13 +115,24 @@ export async function resolvePlan({
     'database',
   );
 
+  const aiValues = template.ai
+    ? AI_VALUES.filter((value) => value !== 'none' && value in template.ai!.defaultModels)
+    : AI_VALUES;
+
   let ai = args.ai;
+
+  if (ai === 'none' && template.ai) {
+    throw new CliError(
+      `The ${template.name} template needs an AI provider. Valid values: ${aiValues.join(', ')}.`,
+    );
+  }
 
   if (!ai && interactive) {
     ai = resolvePromptValue<AIProvider>(
       await p.select({
         message: 'AI provider',
-        options: AI_VALUES.map((value) => ({
+        ...(template.ai && { initialValue: template.ai.default }),
+        options: aiValues.map((value) => ({
           label: value === 'none' ? 'None / add later' : AI_PROVIDERS[value].label,
           hint: value === 'none' ? undefined : AI_PROVIDERS[value].hint,
           value,
@@ -130,7 +141,7 @@ export async function resolvePlan({
     );
   }
 
-  const resolvedAI = validateValue(ai ?? 'none', AI_VALUES, 'AI provider');
+  const resolvedAI = validateValue(ai ?? template.ai?.default ?? 'none', aiValues, 'AI provider');
   const keyEnv = resolvedAI === 'none' ? undefined : AI_PROVIDERS[resolvedAI].keyEnv;
   const environmentKey = keyEnv ? env[keyEnv]?.trim() || undefined : undefined;
   let apiKey = args.apiKey?.trim() || undefined;

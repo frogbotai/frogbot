@@ -9,8 +9,8 @@ import type { AIProvider } from './types.js';
 const PROVIDERS: AIProvider[] = ['openai', 'none'];
 
 /**
- * Scaffolds every template with each supported database, with and without AI, into a temp
- * folder. Throws on the first failure, naming the template, database and provider.
+ * Scaffolds every template with each supported database, with and without AI (only with AI
+ * when the template needs it), into a temp folder. Throws on the first failure, naming the template, database and provider.
  */
 export function scaffoldMatrix(templates: TemplateRegistryEntry[], templatesDir: string): void {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'create-frogbot-app-matrix-'));
@@ -18,7 +18,9 @@ export function scaffoldMatrix(templates: TemplateRegistryEntry[], templatesDir:
   try {
     for (const template of templates) {
       for (const database of template.supportedDatabases) {
-        for (const ai of PROVIDERS) {
+        for (const ai of PROVIDERS.filter(
+          (ai) => !template.ai || (ai !== 'none' && ai in template.ai.defaultModels),
+        )) {
           const name = `${template.dir}-${database}-${ai}`;
 
           try {

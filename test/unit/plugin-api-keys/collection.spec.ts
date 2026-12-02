@@ -476,6 +476,23 @@ describe('API keys collection', () => {
     });
   });
 
+  it("never rotates another user's key, even when canRevokeAnyKey allows revoking it", async () => {
+    const collection = await getCollection({ canRevokeAnyKey: () => true });
+    const find = vi.fn().mockResolvedValue({ docs: [] });
+    const req = {
+      user: { id: 'support-1' },
+      routeParams: { id: 'key-1' },
+      frogbot: { find, create: vi.fn(), update: vi.fn() },
+    } as unknown as FrogBotRequest;
+
+    const endpoint = collection.endpoints!.find((item) => item.path === '/:id/rotate')!;
+
+    expect((await routed(() => endpoint.handler(req))).status).toBe(404);
+    expect(find.mock.calls[0][0].where).toMatchObject({
+      and: expect.arrayContaining([{ owner: { equals: 'support-1' } }]),
+    });
+  });
+
   it('rotates by minting before revoking and preserves key ownership', async () => {
     const collection = await getCollection();
     const operations: string[] = [];
