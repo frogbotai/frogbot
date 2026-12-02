@@ -204,8 +204,26 @@ describe('claudeThinkingEffort', () => {
     }
   });
 
-  it('keeps explicit thinking on adaptive models', async () => {
+  it('adds the effort to explicit adaptive thinking on adaptive models', async () => {
     const args = makeArgs('anthropic/claude-sonnet-5-5', {
+      operation: 'messages',
+      providerOptions: {
+        unknown: { reasoning_effort: 'xhigh' },
+        anthropic: { thinking: { type: 'adaptive', display: 'omitted' } },
+      },
+    });
+
+    await claudeThinkingEffort(args);
+
+    expect(args.providerOptions['anthropic']).toEqual({
+      thinking: { type: 'adaptive', display: 'omitted' },
+      effort: 'xhigh',
+    });
+  });
+
+  it('adds the effort to explicitly disabled thinking on adaptive models', async () => {
+    const args = makeArgs('anthropic/claude-sonnet-5-5', {
+      operation: 'messages',
       providerOptions: {
         unknown: { reasoning_effort: 'high' },
         anthropic: { thinking: { type: 'disabled' } },
@@ -214,6 +232,48 @@ describe('claudeThinkingEffort', () => {
 
     await claudeThinkingEffort(args);
 
-    expect(args.providerOptions['anthropic']).toEqual({ thinking: { type: 'disabled' } });
+    expect(args.providerOptions['anthropic']).toEqual({
+      thinking: { type: 'disabled' },
+      effort: 'high',
+    });
+  });
+
+  it('keeps an explicit anthropic effort over reasoning_effort', async () => {
+    const args = makeArgs('anthropic/claude-sonnet-5-5', {
+      providerOptions: {
+        unknown: { reasoning_effort: 'high' },
+        anthropic: { thinking: { type: 'adaptive' }, effort: 'low' },
+      },
+    });
+
+    await claudeThinkingEffort(args);
+
+    expect(args.providerOptions['anthropic']).toEqual({
+      thinking: { type: 'adaptive' },
+      effort: 'low',
+    });
+  });
+
+  it('keeps explicit thinking without an effort on adaptive models', async () => {
+    const args = makeArgs('anthropic/claude-sonnet-5-5', {
+      providerOptions: { anthropic: { thinking: { type: 'adaptive' } } },
+    });
+
+    await claudeThinkingEffort(args);
+
+    expect(args.providerOptions['anthropic']).toEqual({ thinking: { type: 'adaptive' } });
+  });
+
+  it('ignores the effort with explicit thinking on manual models', async () => {
+    for (const thinking of [{ type: 'enabled', budgetTokens: 2048 }, { type: 'disabled' }]) {
+      const args = makeArgs('anthropic/claude-sonnet-4-5', {
+        operation: 'messages',
+        providerOptions: { unknown: { reasoning_effort: 'high' }, anthropic: { thinking } },
+      });
+
+      await claudeThinkingEffort(args);
+
+      expect(args.providerOptions['anthropic']).toEqual({ thinking });
+    }
   });
 });
