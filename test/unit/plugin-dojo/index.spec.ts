@@ -97,6 +97,7 @@ beforeEach(() => {
   s3Options.length = 0;
   vi.stubEnv('OPENAI_API_KEY', undefined);
   vi.stubEnv('ANTHROPIC_API_KEY', undefined);
+  vi.stubEnv('GROQ_API_KEY', undefined);
   vi.stubEnv('DOJO', '1');
 
   for (const [name, value] of Object.entries(ENV)) vi.stubEnv(name, value);
