@@ -56,7 +56,7 @@ describe('resolveModelInputs', () => {
   });
 
   it('uses the catalog entry of the aggregator route', () => {
-    expect(resolveModelInputs({ config, model: 'openrouter/openai/gpt-5' })).toEqual({
+    expect(resolveModelInputs({ config, model: 'openrouter/openai/gpt-5.5' })).toEqual({
       inputs: ['text', 'image', 'pdf'],
       provider: 'openrouter',
     });
