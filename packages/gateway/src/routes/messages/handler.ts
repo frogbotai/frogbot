@@ -148,6 +148,13 @@ export function messagesRoute(ctx: MessagesRouteContext) {
       }
 
       applyThinking(providerOptions, body.thinking);
+      if (body.output_config?.effort) {
+        providerOptions.unknown = {
+          ...providerOptions.unknown,
+          reasoning_effort: body.output_config.effort,
+        };
+      }
+
       applyToolChoiceOptions(providerOptions, body.tool_choice);
       applyMcpServers(providerOptions, body.mcp_servers);
       applyContainer(providerOptions, body.container);

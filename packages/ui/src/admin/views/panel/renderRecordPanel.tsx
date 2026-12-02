@@ -15,7 +15,7 @@ import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 
 
 import { getPanelComponents } from './config.js';
 import { PanelJoinField } from './PanelJoinField.client.js';
-import { PanelBridge, PanelClientSlot, PanelFooter } from './PanelSlots.client.js';
+import { PanelBridge, PanelClientSlot, PanelFooter, PanelHeader } from './PanelSlots.client.js';
 import { PanelUploadField } from './PanelUploadField.client.js';
 import { RecordPanelHeader } from './RecordPanelHeader.client.js';
 import { RecordPanelProperties } from './RecordPanelProperties.client.js';
@@ -233,11 +233,13 @@ export const renderRecordPanelHandler: ServerFunction<
   const BeforeFields = (
     <>
       <PanelBridge />
-      {components.Header ? (
-        render(components.Header, 'header')
-      ) : (
-        <RecordPanelHeader actions={render(components.actions, 'action')} />
-      )}
+      <PanelHeader>
+        {components.Header ? (
+          render(components.Header, 'header')
+        ) : (
+          <RecordPanelHeader actions={render(components.actions, 'action')} />
+        )}
+      </PanelHeader>
       <RecordPanelTitle />
       {render(components.beforeFields, 'before')}
       <RecordPanelProperties />

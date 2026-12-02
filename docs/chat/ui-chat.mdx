@@ -74,7 +74,7 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `abortedContent` | `ReactNode` | Nothing | Shown above the composer after the user stops a reply. |
 | `warningContent` | `ReactNode` | — | Shown above the composer whenever it is set. |
 | `renderSidebar` | `(context: ChatSidebarContext) => ReactNode` | No sidebar | Renders a history surface. It receives `chats`, `activeChatId`, `selectChat`, and `actions(chat)`, which returns `rename(title)` and `delete()`, each `undefined` when the adapter lacks `renameChat` or `deleteChat`. |
-| `renderMessage` | `(message: UIMessage) => ReactNode` | FrogBot's message rendering | Replaces how each message renders, including its actions, avatar, and editor. |
+| `renderMessage` | `(message: UIMessage) => ReactNode` | FrogBot's message rendering | Replaces how each message renders, including its actions and editor. |
 | `userMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Edit | Actions for user messages. See [Message actions](#message-actions). |
 | `assistantMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Branch | Actions for assistant messages. |
 | `panel` | `ReactNode` | — | A side panel rendered next to the conversation. |

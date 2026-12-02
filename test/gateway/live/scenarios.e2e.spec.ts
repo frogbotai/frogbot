@@ -1,7 +1,14 @@
 import { describe, it } from 'vitest';
 
 import { describeLive } from '../../live/live.js';
-import { type LiveFeature, selectedEntries } from './matrix.js';
+import {
+  catalogFeatures,
+  catalogId,
+  type LiveFeature,
+  liveFeatures,
+  selectedEntries,
+} from './matrix.js';
+import { describeReasoning, describeThinking } from './reasoning.js';
 import { type LiveApp, makeLiveApp } from './routes.js';
 import {
   expectChatContextOverflow,
@@ -26,30 +33,32 @@ import {
   expectChatImageFollowUp,
   expectChatMultiImage,
   expectChatPdf,
-  expectChatReasoning,
   expectChatStructuredOutput,
   expectChatVision,
   expectChatVisionStream,
   expectChatVisionToolCall,
   expectMessagesPdf,
-  expectMessagesThinking,
-  expectMessagesThinkingToolLoop,
   expectMessagesVision,
   expectResponsesPdf,
-  expectResponsesReasoning,
   expectResponsesStructuredOutput,
   expectResponsesVision,
 } from './userScenarios.js';
 
 const TEST_TIMEOUT = 180_000;
 
-describe.concurrent('live scenarios', () => {
-  for (const entry of selectedEntries()) {
+describe.skipIf(process.env.E2E_SWEEP === '1').concurrent('live scenarios', () => {
+  const entries = selectedEntries().filter((entry) => entry.text);
+
+  if (entries.length === 0) it.todo('no selected provider has a text model');
+
+  for (const entry of entries) {
     if (!entry.text) continue;
 
+    const { skip, model: textModel } = entry.text;
     const model = `${entry.label}/${entry.text.model}`;
-    const features = new Set<LiveFeature>(entry.text.features);
+    const features = liveFeatures(entry);
     const lacks = (feature: LiveFeature) => !features.has(feature);
+    const note = (feature: LiveFeature) => (skip?.[feature] ? ` (skipped: ${skip[feature]})` : '');
 
     describeLive(`live scenarios: ${model}`, entry, () => {
       let app: LiveApp | undefined;
@@ -59,7 +68,7 @@ describe.concurrent('live scenarios', () => {
       const expectScenario = (scenario: (app: LiveApp, model: string) => Promise<void>) => () =>
         scenario(getApp(), model);
 
-      describe.skipIf(lacks('tools'))('tool calls', () => {
+      describe.skipIf(lacks('tools'))(`tool calls${note('tools')}`, () => {
         it(
           'chat: tool call, result, final answer',
           expectScenario(expectChatToolRoundTrip),
@@ -91,7 +100,7 @@ describe.concurrent('live scenarios', () => {
         );
       });
 
-      describe.skipIf(lacks('vision'))('images', () => {
+      describe.skipIf(lacks('vision'))(`images${note('vision')}`, () => {
         it(
           'chat: reads the total from a receipt photo',
           expectScenario(expectChatVision),
@@ -137,17 +146,17 @@ describe.concurrent('live scenarios', () => {
         );
       });
 
-      describe.skipIf(lacks('pdf'))('PDFs', () => {
+      describe.skipIf(lacks('pdf'))(`PDFs${note('pdf')}`, () => {
         it('chat: finds a fact on page 2', expectScenario(expectChatPdf), TEST_TIMEOUT);
         it('messages: finds a fact on page 2', expectScenario(expectMessagesPdf), TEST_TIMEOUT);
         it('responses: finds a fact on page 2', expectScenario(expectResponsesPdf), TEST_TIMEOUT);
       });
 
-      describe.skipIf(lacks('audio'))('audio input', () => {
+      describe.skipIf(lacks('audio'))(`audio input${note('audio')}`, () => {
         it('chat: transcribes a spoken recording', expectScenario(expectChatAudio), TEST_TIMEOUT);
       });
 
-      describe.skipIf(lacks('json'))('structured output', () => {
+      describe.skipIf(lacks('json'))(`structured output${note('json')}`, () => {
         it(
           'chat: extracts a receipt into a strict schema',
           expectScenario(expectChatStructuredOutput),
@@ -161,33 +170,30 @@ describe.concurrent('live scenarios', () => {
         );
       });
 
-      describe.skipIf(lacks('reasoning'))('reasoning effort', () => {
-        it(
-          'chat: solves a puzzle with low effort',
-          expectScenario(expectChatReasoning),
-          TEST_TIMEOUT,
-        );
+      const suiteArgs = {
+        getApp,
+        model,
+        catalogModel: catalogId(entry, textModel),
+        features,
+        skip,
+      };
 
-        it(
-          'responses: solves a puzzle with low effort',
-          expectScenario(expectResponsesReasoning),
-          TEST_TIMEOUT,
-        );
-      });
+      describeReasoning(suiteArgs);
+      describeThinking(suiteArgs);
 
-      describe.skipIf(lacks('thinking'))('extended thinking', () => {
-        it(
-          'messages: returns signed thinking and a correct answer',
-          expectScenario(expectMessagesThinking),
-          TEST_TIMEOUT,
-        );
+      for (const extra of entry.reasoningModels ?? []) {
+        const extraArgs = {
+          getApp,
+          model: `${entry.label}/${extra}`,
+          catalogModel: catalogId(entry, extra),
+          features: new Set(catalogFeatures(catalogId(entry, extra))),
+        };
 
-        it(
-          'messages: keeps thinking through a tool loop',
-          expectScenario(expectMessagesThinkingToolLoop),
-          TEST_TIMEOUT,
-        );
-      });
+        describe(`${extra}`, () => {
+          describeReasoning(extraArgs);
+          describeThinking(extraArgs);
+        });
+      }
 
       describe('multi-turn recall', () => {
         it('chat', expectScenario(expectChatMultiTurn), TEST_TIMEOUT);

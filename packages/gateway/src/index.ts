@@ -37,8 +37,12 @@ export type {
 } from './providers/catalog.js';
 export { calculateCostUSD } from './providers/catalog.js';
 export { calculateModelCostUSD } from './providers/cost.js';
-export type { ReasoningVariant, ResolveReasoningVariantsArgs } from './providers/reasoning.js';
-export { resolveReasoningVariants } from './providers/reasoning.js';
+export type {
+  ReasoningVariant,
+  ResolveDefaultReasoningArgs,
+  ResolveReasoningVariantsArgs,
+} from './providers/reasoning.js';
+export { resolveDefaultReasoning, resolveReasoningVariants } from './providers/reasoning.js';
 export {
   canonicalizeModelId,
   providerCredentialEnvVars,

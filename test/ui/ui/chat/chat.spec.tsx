@@ -221,40 +221,24 @@ describe('Chat', () => {
     expect(header.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('renders a configured assistant profile avatar', () => {
-    state.agents = [{ ...supportAgent, profile: { name: 'Ada', avatar: '/ada.png' } }];
+  it.each([
+    ['an avatar', { name: 'Ada', avatar: '/ada.png', description: 'Answers billing questions' }],
+    ['initials only', { name: 'Ada Lovelace' }],
+    ['no profile', undefined],
+  ])('renders assistant messages without an agent avatar for %s', (_, profile) => {
+    state.agents = [{ ...supportAgent, profile }];
 
     state.messages = [
       { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
     ];
 
     render(<Chat agent="support" />);
+    const message = screen.getByText('Hello').closest<HTMLElement>('[data-message]')!;
 
-    expect(screen.getByRole('img', { name: 'Ada' }).getAttribute('src')).toBe('/ada.png');
-  });
-
-  it('renders profile initials when the avatar is omitted', () => {
-    state.agents = [{ ...supportAgent, profile: { name: 'Ada Lovelace' } }];
-
-    state.messages = [
-      { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
-    ];
-
-    render(<Chat agent="support" />);
-
-    expect(screen.getByText('AL')).toBeTruthy();
-  });
-
-  it('keeps messages unchanged without a profile', () => {
-    state.messages = [
-      { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
-    ];
-
-    render(<Chat agent="support" />);
-    const message = screen.getByText('Hello').closest('[data-message]');
-
-    expect(message?.querySelector('.fb-chat__assistant-avatar')).toBeNull();
-    expect(message?.querySelector('.fb-message__content')?.textContent).toBe('Hello');
+    expect(message.children).toHaveLength(1);
+    expect(message.querySelector('img')).toBeNull();
+    expect(screen.queryByText('AL')).toBeNull();
+    expect(message.querySelector('.fb-message__content')?.textContent).toBe('Hello');
   });
 
   it('submits metadata and updates uncontrolled history', async () => {

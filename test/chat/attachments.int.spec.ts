@@ -42,6 +42,8 @@ const password = 'frogbot-int-password';
 
 const MiB = 1024 * 1024;
 
+const ASSETS_DIR = path.join('files', CHAT_ASSETS_SLUG);
+
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -201,7 +203,7 @@ describe('chat attachments reach the agent model', () => {
   afterAll(async () => {
     await booted.shutdown();
     await model.close();
-    await fs.rm(path.resolve('files', CHAT_ASSETS_SLUG), { recursive: true, force: true });
+    await fs.rm(path.resolve(ASSETS_DIR), { recursive: true, force: true });
   });
 
   async function upload({
@@ -811,7 +813,7 @@ describe('chat attachments reach the agent model', () => {
 
     const stored = await storedAsset(report);
 
-    await fs.rm(path.resolve('files', CHAT_ASSETS_SLUG, report.filename));
+    await fs.rm(path.resolve(ASSETS_DIR, report.filename));
 
     const followUp = await post({ chatId: opened.body.chatId, prompt: 'And now?' });
 
@@ -999,7 +1001,7 @@ describe('chat attachments reach the agent model', () => {
   it('sends a Word document’s stored text on three turns without reading the file', async () => {
     const report = await reportUpload();
 
-    await fs.rm(path.resolve('files', CHAT_ASSETS_SLUG, report.filename));
+    await fs.rm(path.resolve(ASSETS_DIR, report.filename));
 
     const opened = await post({
       messages: [userMessage({ type: 'text', text: 'One.' }, reference(report))],

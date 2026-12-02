@@ -198,7 +198,7 @@ const outputFormatSchema = z
 const outputConfigSchema = z
   .object({
     format: outputFormatSchema.nullish(),
-    effort: z.enum(['low', 'medium', 'high', 'max']).nullish(),
+    effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).nullish(),
   })
   .loose();
 
