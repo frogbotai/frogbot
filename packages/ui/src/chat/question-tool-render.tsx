@@ -408,11 +408,7 @@ function QuestionFields({
               role={role}
               aria-checked={role && selected}
               disabled={disabled}
-              className={
-                selected
-                  ? 'fb-question-tool__option fb-question-tool__option--selected'
-                  : 'fb-question-tool__option'
-              }
+              className={`fb-question-tool__option${selected ? ' fb-question-tool__option--selected' : ''}${role ? '' : ' fb-slide-right-1'}`}
               onClick={() => onSelect(option.label)}
             >
               {role && (

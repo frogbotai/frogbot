@@ -142,32 +142,36 @@ describe('slide defaults', () => {
   });
 
   it('slides single-choice question options right, and keeps radio options still', () => {
-    const part = (instant: boolean) =>
+    const question = (header: string, labels: string[]) => ({
+      header,
+      question: `${header}?`,
+      options: labels.map((label) => ({ label })),
+      custom: false,
+    });
+
+    const part = (id: string, questions: ReturnType<typeof question>[]) =>
       ({
         type: 'dynamic-tool',
         toolName: 'question',
-        toolCallId: instant ? 'instant' : 'radio',
+        toolCallId: id,
         state: 'input-available',
-        input: {
-          questions: [
-            {
-              header: instant ? 'Target' : 'Region',
-              question: instant ? 'Where should this deploy?' : 'Which region?',
-              options: instant
-                ? [{ label: 'Staging' }, { label: 'Production' }]
-                : [{ label: 'East' }, { label: 'West' }],
-              custom: !instant,
-            },
-          ],
-        },
+        input: { questions },
       }) as Extract<ToolPartValue, { type: 'dynamic-tool' }>;
 
     const pending = () => new Promise<void>(() => undefined);
 
     render(
       <>
-        <QuestionToolRender part={part(true)} addToolOutput={vi.fn(pending)} dismiss={vi.fn()} />
-        <QuestionToolRender part={part(false)} addToolOutput={vi.fn(pending)} dismiss={vi.fn()} />
+        <QuestionToolRender
+          part={part('instant', [question('Target', ['Staging', 'Production'])])}
+          addToolOutput={vi.fn(pending)}
+          dismiss={vi.fn()}
+        />
+        <QuestionToolRender
+          part={part('steps', [question('Region', ['East', 'West']), question('Size', ['S', 'L'])])}
+          addToolOutput={vi.fn(pending)}
+          dismiss={vi.fn()}
+        />
       </>,
     );
 

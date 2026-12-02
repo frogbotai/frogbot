@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { unslidButtons } from './lib/unslidButtons.mjs';
+
 const root = path.resolve('packages/ui/src');
 const forbidden = [
   'process.env',
@@ -14,11 +16,6 @@ const forbidden = [
   'firmware.ai',
   'frogbot.ai/assets',
 ];
-
-const stateAttribute =
-  /\brole=\{?["'`]?(?:tab|switch|checkbox|radio)\b|\baria-(?:pressed|checked|selected)=/;
-
-const slideClass = /\bfb-slide-(?:(?:up|right|left|down)-[123]|none)(?![\w-])/;
 
 const files = fs
   .readdirSync(root, { recursive: true })
@@ -35,7 +32,9 @@ for (const file of files) {
     assert.ok(!source.includes('@payloadcms/'), `${file} contains @payloadcms/`);
   }
 
-  if (file.endsWith('.tsx')) unslid.push(...findUnslidButtons(file, source));
+  if (file.endsWith('.tsx')) {
+    unslid.push(...unslidButtons(file, source).map((line) => `${file}:${line}`));
+  }
 }
 
 if (unslid.length > 0) {
@@ -49,39 +48,3 @@ if (unslid.length > 0) {
 }
 
 console.log(`[check-ui-architecture] ${files.length} source files passed.`);
-
-function findUnslidButtons(file, source) {
-  const found = [];
-
-  for (const match of source.matchAll(/<button\b/g)) {
-    const tag = openingTag(source, match.index);
-
-    if (slideClass.test(tag) || stateAttribute.test(tag)) continue;
-    found.push(`${file}:${source.slice(0, match.index).split('\n').length}`);
-  }
-
-  return found;
-}
-
-function openingTag(source, start) {
-  let depth = 0;
-  let quote = '';
-
-  for (let index = start; index < source.length; index++) {
-    const char = source[index];
-
-    if (quote) {
-      if (char === quote) quote = '';
-    } else if (char === '"' || char === "'" || char === '`') {
-      quote = char;
-    } else if (char === '{') {
-      depth++;
-    } else if (char === '}') {
-      depth--;
-    } else if (char === '>' && depth === 0) {
-      return source.slice(start, index + 1);
-    }
-  }
-
-  return source.slice(start);
-}

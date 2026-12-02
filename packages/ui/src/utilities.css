@@ -45,7 +45,9 @@
 
   .fb-slide-right-1:hover,
   .fb-slide-right-1.fb-slide-active,
-  :where(.popup-button-list__button):where(:not(.fb-slide-none, :disabled)):hover {
+  :where(.popup-button-list__button):where(
+      :not(.fb-slide-none, :disabled, [aria-disabled="true"], .popup-button-list__disabled)
+    ):hover {
     transform: translateX(4px);
   }
 
@@ -92,7 +94,7 @@
       .sort-builder .btn,
       .file-field__pasteFromClipboard.btn,
       .upload-dropzone-content__pasteFromClipboard.btn
-    ):where(:not(.fb-slide-none, :disabled, .btn--disabled)):hover {
+    ):where(:not(.fb-slide-none, :disabled, [aria-disabled="true"], .btn--disabled)):hover {
     transform: translateY(-4px);
   }
 
