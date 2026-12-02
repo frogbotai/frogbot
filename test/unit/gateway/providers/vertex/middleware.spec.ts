@@ -43,7 +43,7 @@ describe('geminiThinkingBudget', () => {
     await vertexBudget(args);
 
     expect(args.providerOptions['vertex']).toEqual({
-      thinkingConfig: { thinkingBudget: 13107 },
+      thinkingConfig: { thinkingBudget: 13107, includeThoughts: true },
     });
     expect(args.providerOptions['google']).toBeUndefined();
   });
@@ -57,8 +57,24 @@ describe('geminiThinkingBudget', () => {
     await geminiThinkingBudget('google')(args);
 
     expect(args.providerOptions['google']).toEqual({
-      thinkingConfig: { thinkingBudget: 4096 },
+      thinkingConfig: { thinkingBudget: 4096, includeThoughts: true },
     });
+  });
+
+  it('turns thinking on or off for a Gemma model with only a switch, as the picker does', async () => {
+    for (const [effort, thinkingConfig] of [
+      ['high', { includeThoughts: true, thinkingBudget: -1 }],
+      ['none', { includeThoughts: false, thinkingBudget: 0 }],
+    ] as const) {
+      const args = makeArgs('google/gemma-4-26b-a4b-it', {
+        provider: 'google',
+        providerOptions: { unknown: { reasoning_effort: effort } },
+      });
+
+      await geminiThinkingBudget('google')(args);
+
+      expect(args.providerOptions['google'], effort).toEqual({ thinkingConfig });
+    }
   });
 
   it('skips non-Gemini models', async () => {
@@ -103,7 +119,7 @@ describe('geminiThinkingBudget', () => {
     await vertexBudget(args);
 
     expect(args.providerOptions['vertex']).toEqual({
-      thinkingConfig: { thinkingBudget: 1024 },
+      thinkingConfig: { thinkingBudget: 1024, includeThoughts: true },
     });
   });
 });
@@ -118,7 +134,7 @@ describe('vertexBeforeUpstream', () => {
     await runVertexHooks(args);
 
     expect(args.providerOptions['vertex']).toEqual({
-      thinkingConfig: { thinkingBudget: 8000 },
+      thinkingConfig: { thinkingBudget: 8000, includeThoughts: true },
     });
     expect(args.providerOptions['unknown']).toEqual({
       reasoning_effort: 'high',

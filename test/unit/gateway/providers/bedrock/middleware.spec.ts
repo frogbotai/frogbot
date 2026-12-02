@@ -420,6 +420,54 @@ describe('bedrockReasoningEffort', () => {
     expect(args.providerOptions).toEqual({ unknown: {}, bedrock: { reasoningConfig } });
   });
 
+  it('turns thinking on for a catalog toggle model, and off for none', async () => {
+    for (const model of [
+      'bedrock/deepseek.v3.2',
+      'bedrock/moonshotai.kimi-k2.5',
+      'qwen.qwen3-32b-v1:0',
+      'bedrock/zai.glm-5',
+    ]) {
+      for (const [effort, type] of [
+        ['high', 'enabled'],
+        ['minimal', 'enabled'],
+        ['none', 'disabled'],
+      ] as const) {
+        const args = makeArgs(model, {
+          providerOptions: { unknown: { reasoning_effort: effort } },
+        });
+
+        await bedrockReasoningEffort(args);
+
+        expect(args.providerOptions, `${model} ${effort}`).toEqual({
+          unknown: {},
+          bedrock: { additionalModelRequestFields: { reasoningConfig: { type } } },
+        });
+      }
+    }
+  });
+
+  it('keeps the caller’s other request fields and an explicit toggle', async () => {
+    const kept = effortArgs('bedrock/deepseek.v3.2', {
+      additionalModelRequestFields: { top_k: 5 },
+    });
+
+    await bedrockReasoningEffort(kept);
+
+    expect(kept.providerOptions['bedrock']).toEqual({
+      additionalModelRequestFields: { top_k: 5, reasoningConfig: { type: 'enabled' } },
+    });
+
+    const explicit = effortArgs('bedrock/deepseek.v3.2', {
+      additionalModelRequestFields: { reasoningConfig: { type: 'disabled' } },
+    });
+
+    await bedrockReasoningEffort(explicit);
+
+    expect(explicit.providerOptions['bedrock']).toEqual({
+      additionalModelRequestFields: { reasoningConfig: { type: 'disabled' } },
+    });
+  });
+
   it('only consumes the effort on Claude and on models the catalog lists without one', async () => {
     for (const model of ['meta.llama3-70b-instruct-v1:0', 'anthropic.claude-opus-4-7']) {
       const args = effortArgs(model);

@@ -553,10 +553,16 @@ describe('resolveReasoningVariants — OpenAI-compatible families', () => {
 });
 
 describe('resolveReasoningVariants — Cohere', () => {
-  it('offers nothing for effort claims', () => {
-    expect(
-      keys({ modelId: 'cohere/north-mini-code-1-0', options: [effort('none', 'high')] }),
-    ).toEqual([]);
+  it('offers Off and High for effort claims, as thinking off and on', () => {
+    const args = { modelId: 'cohere/north-mini-code-1-0', options: [effort('none', 'high')] };
+
+    expect(keys(args)).toEqual(['none', 'high']);
+    expect(variant(args, 'none')?.providerOptions).toEqual({
+      cohere: { thinking: { type: 'disabled' } },
+    });
+    expect(variant(args, 'high')?.providerOptions).toEqual({
+      cohere: { thinking: { type: 'enabled' } },
+    });
   });
 
   it('offers Off and budget presets', () => {

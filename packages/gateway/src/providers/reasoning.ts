@@ -311,7 +311,14 @@ const cohere: ReasoningProtocol = (model, option) => {
     );
   }
 
-  return [];
+  return effortPresets({
+    values: option.values ?? ['none', 'high'],
+    accepted: ['none', ...MAX_EFFORTS],
+    settings: (effort) =>
+      ({
+        thinking: { type: effort === 'none' ? 'disabled' : 'enabled' },
+      }) satisfies CohereLanguageModelChatOptions,
+  });
 };
 
 const deepinfraChat: ReasoningProtocol = (model, option) => {
@@ -487,4 +494,29 @@ export function resolveDefaultReasoning(
   }
 
   return undefined;
+}
+
+/**
+ * Provider options that apply a cross-provider `reasoning_effort` through the model picker's own
+ * presets, so chat requests and the picker send the same shape: the preset named after the effort,
+ * or, on a model with only an on/off switch, thinking off for `none` and on for any other effort.
+ */
+export function reasoningForEffort(
+  modelId: string,
+  effort: string,
+): SharedV4ProviderOptions | undefined {
+  const entry = DEFAULT_MODEL_CATALOG.get(modelId);
+  const variants = resolveReasoningVariants({
+    modelId,
+    options: entry?.capabilities.reasoningOptions,
+    outputLimit: entry?.context.output,
+  });
+
+  const toggleOnly = variants.every(
+    (variant) => variant.key === 'none' || variant.key === 'thinking',
+  );
+
+  const key = toggleOnly && effort !== 'none' ? 'thinking' : effort;
+
+  return variants.find((variant) => variant.key === key)?.providerOptions;
 }

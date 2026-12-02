@@ -6,7 +6,7 @@ import type {
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
-import { claudeAdaptiveEffort, claudeInfo } from '../reasoning.js';
+import { claudeAdaptiveEffort, claudeInfo, reasoningForEffort } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
 
 type BedrockReasoningConfig = NonNullable<BedrockProviderOptions['reasoningConfig']>;
@@ -189,8 +189,12 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   };
 };
 
+function catalogId(model: string): string {
+  return model.startsWith('bedrock/') ? model : `bedrock/${model}`;
+}
+
 function takesConverseEffort(model: string): boolean {
-  const entry = DEFAULT_MODEL_CATALOG.get(model) ?? DEFAULT_MODEL_CATALOG.get(`bedrock/${model}`);
+  const entry = DEFAULT_MODEL_CATALOG.get(catalogId(model));
 
   return (
     entry?.sdk?.npm !== '@ai-sdk/amazon-bedrock/mantle' &&
@@ -198,11 +202,57 @@ function takesConverseEffort(model: string): boolean {
   );
 }
 
+type ConverseOptions = {
+  reasoningConfig?: unknown;
+  additionalModelRequestFields?: { reasoningConfig?: unknown };
+};
+
+function hasExplicitReasoning(providerOptions: Record<string, unknown>): boolean {
+  const converse = [providerOptions['bedrock'], providerOptions['amazonBedrock']] as (
+    ConverseOptions | undefined
+  )[];
+
+  const openai = providerOptions['openai'] as { reasoningEffort?: unknown } | undefined;
+
+  return (
+    converse.some(
+      (options) =>
+        options?.reasoningConfig || options?.additionalModelRequestFields?.reasoningConfig,
+    ) || Boolean(openai?.reasoningEffort)
+  );
+}
+
+function mergeOptions(
+  target: Record<string, Record<string, unknown>>,
+  source: Record<string, Record<string, unknown>>,
+): void {
+  for (const [namespace, options] of Object.entries(source)) {
+    const current = target[namespace] ?? {};
+    const fields = options['additionalModelRequestFields'];
+
+    target[namespace] = {
+      ...current,
+      ...options,
+      ...(fields && typeof fields === 'object'
+        ? {
+            additionalModelRequestFields: {
+              ...(current['additionalModelRequestFields'] as Record<string, unknown> | undefined),
+              ...fields,
+            },
+          }
+        : {}),
+    };
+  }
+}
+
 /**
- * Translates `reasoning_effort` into Converse's `reasoningConfig.maxReasoningEffort` for the
- * non-Claude models the catalog lists with an effort option (GPT on Bedrock, for example), as
- * their reasoning variants do. Explicit `reasoningConfig` wins. Runs after `bedrockThinkingEffort`
- * and consumes the effort on every model, because Converse has no top-level `reasoningEffort`.
+ * Translates `reasoning_effort` for non-Claude Bedrock models. Converse models the catalog lists
+ * with an effort option get `reasoningConfig.maxReasoningEffort`. Every other catalog reasoning
+ * model gets the model picker's preset for the effort: on Converse models with only an on/off
+ * switch (DeepSeek, Kimi, Qwen, GLM), `none` turns thinking off and any other effort turns it on;
+ * Mantle models get OpenAI's `reasoningEffort`, which their SDK reads under `openai`. Explicit
+ * reasoning options win. Runs after `bedrockThinkingEffort` and consumes the effort on every model,
+ * because Converse has no top-level `reasoningEffort`.
  */
 export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   const unknown = args.providerOptions['unknown'];
@@ -212,16 +262,19 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   delete unknown['reasoning_effort'];
 
   if (args.model.includes('claude') || args.model.includes('anthropic.')) return;
-  if (!takesConverseEffort(args.model)) return;
+  if (hasExplicitReasoning(args.providerOptions)) return;
 
-  const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
-  const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
-    { reasoningConfig?: unknown } | undefined;
+  const maxReasoningEffort = takesConverseEffort(args.model)
+    ? claudeAdaptiveEffort(effort)
+    : undefined;
 
-  if (bedrockOpts?.reasoningConfig || amazonBedrockOpts?.reasoningConfig) return;
+  if (!maxReasoningEffort) {
+    const preset = reasoningForEffort(catalogId(args.model), effort);
 
-  const maxReasoningEffort = claudeAdaptiveEffort(effort);
-  if (!maxReasoningEffort) return;
+    if (preset) mergeOptions(args.providerOptions, preset);
+
+    return;
+  }
 
   args.providerOptions['bedrock'] = {
     ...(args.providerOptions['bedrock'] ?? {}),

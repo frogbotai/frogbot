@@ -35,6 +35,13 @@ type Case = { provider: Provider; model: string; route: Route };
 
 const isClaude = (id: string) => id.includes('claude') || id.includes('anthropic.');
 
+const isMantle = (id: string) =>
+  DEFAULT_MODEL_CATALOG.get(id)?.sdk?.npm === '@ai-sdk/amazon-bedrock/mantle';
+
+const NOVA_HIGH_REASONING_DROPS_MAX_TOKENS = (warning: unknown, model: string) =>
+  model.includes('amazon.nova-') &&
+  (warning as { feature?: unknown }).feature === 'maxOutputTokens';
+
 function newest(entries: ModelCatalogEntry[]): ModelCatalogEntry | undefined {
   return [...entries].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''))[0];
 }
@@ -51,8 +58,18 @@ function modelsFor(provider: Provider): string[] {
     ? entries.filter((entry) => isClaude(entry.id))
     : [];
 
+  const shapes = Map.groupBy(
+    entries.filter((entry) => !isClaude(entry.id)),
+    (entry) =>
+      [
+        entry.sdk?.npm ?? '',
+        ...(entry.capabilities.reasoningOptions ?? []).map((option) => option.type).sort(),
+      ].join(' '),
+  );
+
   const models = [
     newest(entries),
+    ...[...shapes.values()].map(newest),
     newest(claude.filter((entry) => !claudeInfo(entry.id).manual)),
     newest(claude.filter((entry) => claudeInfo(entry.id).manual)),
   ].flatMap((entry) => (entry ? [entry.id] : []));
@@ -129,6 +146,8 @@ function reasoningField(testCase: Case): string[] {
     return ['generationConfig', 'thinkingConfig'];
   }
 
+  if (provider === 'bedrock' && isMantle(model)) return ['reasoning', 'effort'];
+
   if (provider === 'bedrock') {
     return model.includes('.openai.')
       ? ['additionalModelRequestFields', 'reasoning', 'effort']
@@ -197,7 +216,11 @@ describe('reasoning effort wire contract', () => {
         at(upstream, field),
         `${field.join('.')} in ${JSON.stringify(upstream)}`,
       ).toBeDefined();
-      expect(unsupportedWarnings(wire.warnings[0])).toEqual([]);
+      expect(
+        unsupportedWarnings(wire.warnings[0]).filter(
+          (warning) => !NOVA_HIGH_REASONING_DROPS_MAX_TOKENS(warning, testCase.model),
+        ),
+      ).toEqual([]);
       expect(upstream).toMatchSnapshot();
     },
   );
