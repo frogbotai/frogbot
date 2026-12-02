@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 
 import { parseSse } from '../../__helpers/gateway/parse-sse.js';
 import { type LiveApp, postRaw } from './routes.js';
-import { chat } from './userScenarios.js';
+import { chat, type ChatBody, type ResponsesBody } from './userScenarios.js';
 
 const HANDBOOK = Array.from(
   { length: 320 },

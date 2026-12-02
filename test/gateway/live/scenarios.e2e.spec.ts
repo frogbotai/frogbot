@@ -54,7 +54,7 @@ describe.skipIf(process.env.E2E_SWEEP === '1').concurrent('live scenarios', () =
   for (const entry of entries) {
     if (!entry.text) continue;
 
-    const { skip } = entry.text;
+    const { skip, model: textModel } = entry.text;
     const model = `${entry.label}/${entry.text.model}`;
     const features = liveFeatures(entry);
     const lacks = (feature: LiveFeature) => !features.has(feature);
@@ -173,7 +173,7 @@ describe.skipIf(process.env.E2E_SWEEP === '1').concurrent('live scenarios', () =
       const suiteArgs = {
         getApp,
         model,
-        catalogModel: catalogId(entry, entry.text.model),
+        catalogModel: catalogId(entry, textModel),
         features,
         skip,
       };
