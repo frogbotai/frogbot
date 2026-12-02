@@ -180,6 +180,8 @@ It returns `{ url, status, contentType, content }`, where `url` is the address a
 
 <Warning>
 `fetchPage` and `sendRequest` refuse private addresses: `localhost`, private networks such as `10.0.0.0/8` and `192.168.0.0/16`, link-local addresses including the cloud metadata address `169.254.169.254`, and their IPv6 equivalents. They check every address a host name resolves to and connect only to a checked address, on every redirect. An agent runs on your server, so without this check anyone who can prompt it could read your internal network. To call your own internal services, create the piece with `createHttp({ allowPrivateNetwork: true })` and give it only to agents and automations you trust.
+
+The check makes its own connections, so while it is on, these requests skip your app's global dispatcher (`setGlobalDispatcher`) and any HTTP proxy, including one set with `NODE_USE_ENV_PROXY`. With `allowPrivateNetwork: true`, they go through them as plain `fetch` does.
 </Warning>
 
 See [Pieces](/pieces/overview) for selecting agent tools and [Connections](/connections/overview) for credential resolution, replacement, and refresh behavior.

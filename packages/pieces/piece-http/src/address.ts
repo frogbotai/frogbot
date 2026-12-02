@@ -3,25 +3,27 @@ import { isIP } from 'node:net';
 
 /** The error for a URL whose host is, or resolves to, a private address. */
 export class RefusedAddressError extends Error {
-  constructor(url: URL | string, reason: string) {
+  constructor(url: URL | string) {
     super(
-      `Refused to fetch ${String(url)}: ${reason}. Pass allowPrivateNetwork: true to createHttp() to reach internal services.`,
+      `Refused to fetch ${String(url)}: it resolves to a private, loopback or link-local address. Pass allowPrivateNetwork: true to createHttp() to reach internal services.`,
     );
 
     this.name = 'RefusedAddressError';
   }
 }
 
-function refused(url: URL | string, reason: string): RefusedAddressError {
-  return new RefusedAddressError(url, reason);
+/** The error for a host name that doesn't resolve to any address. */
+export class UnresolvedHostError extends Error {
+  constructor(url: URL | string) {
+    super(`Could not fetch ${String(url)}: its host name could not be resolved.`);
+    this.name = 'UnresolvedHostError';
+  }
 }
-
-const PRIVATE = 'it resolves to a private, loopback or link-local address';
 
 /** Throws when the URL's host is a private IP address. Host names are checked as they connect. */
 export function assertPublicLiteral(url: URL): void {
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
-  if (isIP(hostname) && isPrivateAddress(hostname)) throw refused(url, PRIVATE);
+  if (isIP(hostname) && isPrivateAddress(hostname)) throw new RefusedAddressError(url);
 }
 
 /** Resolves a host name to its addresses, refusing the lot when any is private. */
@@ -29,8 +31,10 @@ export async function publicAddresses(
   hostname: string,
 ): Promise<Array<{ address: string; family: number }>> {
   const addresses = await lookup(hostname, { all: true, verbatim: true }).catch(() => []);
-  if (addresses.length === 0) throw refused(hostname, 'its host name could not be resolved');
-  if (addresses.some(({ address }) => isPrivateAddress(address))) throw refused(hostname, PRIVATE);
+  if (addresses.length === 0) throw new UnresolvedHostError(hostname);
+  if (addresses.some(({ address }) => isPrivateAddress(address))) {
+    throw new RefusedAddressError(hostname);
+  }
 
   return addresses;
 }

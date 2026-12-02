@@ -1,8 +1,14 @@
 import { Agent } from 'undici';
 
-import { assertPublicLiteral, publicAddresses, RefusedAddressError } from './address.js';
+import {
+  assertPublicLiteral,
+  publicAddresses,
+  RefusedAddressError,
+  UnresolvedHostError,
+} from './address.js';
 
 const MAX_REDIRECTS = 10;
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 type HttpRequest = {
   url: URL;
@@ -34,8 +40,9 @@ const publicOnly = new Agent({
 function redirected(init: RequestInit, status: number, crossOrigin: boolean): RequestInit {
   const headers = new Headers(init.headers);
   if (crossOrigin) {
-    headers.delete('authorization');
-    headers.delete('cookie');
+    for (const name of ['authorization', 'proxy-authorization', 'cookie', 'host']) {
+      headers.delete(name);
+    }
   }
 
   const toGet =
@@ -84,11 +91,13 @@ export async function sendHttpRequest({
 
     const response = await fetch(current, request).catch((error: unknown) => {
       const cause = error instanceof Error ? error.cause : undefined;
-      throw cause instanceof RefusedAddressError ? cause : error;
+      if (cause instanceof RefusedAddressError) throw new RefusedAddressError(current);
+      if (cause instanceof UnresolvedHostError) throw new UnresolvedHostError(current);
+      throw error;
     });
 
     const location = response.headers.get('location');
-    if (!followRedirects || !location || response.status < 300 || response.status >= 400) {
+    if (!followRedirects || !location || !REDIRECTS.has(response.status)) {
       return response;
     }
 

@@ -289,26 +289,23 @@ describe('review fixes', () => {
     expect(String(error)).not.toContain('allowPrivateNetwork');
   });
 
-  it.each([300, 304])(
-    'returns a %i response with a location instead of following it',
-    async (status) => {
-      const target = createServer((_req, res) => res.end('followed'));
-      const targetPort = await listen(target);
-      const redirector = createServer((_req, res) => {
-        res.writeHead(status, { location: `http://127.0.0.1:${targetPort}/` });
-        res.end();
-      });
+  it.each([300, 304])('does not follow a %i response with a location', async (status) => {
+    const target = createServer((_req, res) => res.end('followed'));
+    const targetPort = await listen(target);
+    const redirector = createServer((_req, res) => {
+      res.writeHead(status, { location: `http://127.0.0.1:${targetPort}/` });
+      res.end();
+    });
 
-      const port = await listen(redirector);
+    const port = await listen(redirector);
 
-      const result = await http.sendRequest({
+    await expect(
+      http.sendRequest({
         input: { method: 'GET', url: `http://127.0.0.1:${port}/` },
         req: {} as never,
-      });
-
-      expect(result.status).toBe(status);
-    },
-  );
+      }),
+    ).rejects.toThrow(`HTTP request failed with ${status}`);
+  });
 });
 
 describe('fetchPage', () => {
