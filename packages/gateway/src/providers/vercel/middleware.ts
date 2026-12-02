@@ -1,14 +1,14 @@
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { forwardLanguageParams, forwardMessageProviderOptions } from '../../utils/params.js';
 import { claudeThinkingEffort } from '../anthropic/middleware.js';
+import { geminiThinkingBudget } from '../google/middleware.js';
 import { openaiPromptCacheBreakpoint, openaiReasoningEffort } from '../openai/middleware.js';
-import { vertexThinkingBudget } from '../vertex/middleware.js';
 
 type CreatorTranslation = { namespace: string; hooks: BeforeUpstreamHook[] };
 
 const CREATORS: Record<string, CreatorTranslation> = {
   anthropic: { namespace: 'anthropic', hooks: [claudeThinkingEffort] },
-  google: { namespace: 'google', hooks: [vertexThinkingBudget('google')] },
+  google: { namespace: 'google', hooks: [geminiThinkingBudget('google')] },
   openai: { namespace: 'openai', hooks: [openaiReasoningEffort, openaiPromptCacheBreakpoint] },
 };
 

@@ -7,10 +7,10 @@ import { assert, describe, expect, it } from 'vitest';
 import type { BeforeUpstreamHook } from '../../../../packages/gateway/src/hooks.js';
 import { claudeThinkingEffort } from '../../../../packages/gateway/src/providers/anthropic/middleware.js';
 import { bedrockCachePoint } from '../../../../packages/gateway/src/providers/bedrock/middleware.js';
+import { geminiThinkingBudget } from '../../../../packages/gateway/src/providers/google/middleware.js';
 import { openaiReasoningEffort } from '../../../../packages/gateway/src/providers/openai/middleware.js';
 import { openrouterReasoning } from '../../../../packages/gateway/src/providers/openrouter/middleware.js';
 import { vercelBeforeUpstream } from '../../../../packages/gateway/src/providers/vercel/middleware.js';
-import { vertexThinkingBudget } from '../../../../packages/gateway/src/providers/vertex/middleware.js';
 import { effortFromBudget } from '../../../../packages/gateway/src/utils/params.js';
 
 function makeArgs(overrides: {
@@ -103,12 +103,12 @@ describe('provider middleware providerOptions key contract — G39/PR4', () => {
     expect(validEfforts).toContain(effort as (typeof validEfforts)[number]);
   });
 
-  it('vertexThinkingBudget emits the SDK-read vertex.thinkingConfig.thinkingBudget key', () => {
+  it('geminiThinkingBudget emits the SDK-read vertex.thinkingConfig.thinkingBudget key', () => {
     const providerOptions: Record<string, Record<string, unknown>> = {
       unknown: { reasoning_effort: 'high' },
     };
 
-    void vertexThinkingBudget('vertex')(
+    void geminiThinkingBudget('vertex')(
       makeArgs({ model: 'vertex/gemini-2.5-pro', providerOptions, maxOutputTokens: 4096 }),
     );
 
