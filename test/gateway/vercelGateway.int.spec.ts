@@ -139,8 +139,8 @@ describe('Vercel AI Gateway provider — wire integration', () => {
 
     expect(call?.body.providerOptions?.gateway).toEqual(routing);
     expect(call?.body.providerOptions?.anthropic?.thinking).toEqual({
-      type: 'enabled',
-      budgetTokens: 8000,
+      type: 'adaptive',
+      display: 'summarized',
     });
     expect(call?.body.providerOptions).not.toHaveProperty('vercel');
     expect(JSON.stringify(call?.body.prompt)).toContain('"anthropic":{"cacheControl"');
@@ -230,8 +230,8 @@ describe('Vercel AI Gateway provider — wire integration', () => {
     expect(claude.status).toBe(200);
     expect(gpt.status).toBe(200);
     expect(calls[0]?.body.providerOptions?.anthropic?.thinking).toEqual({
-      type: 'enabled',
-      budgetTokens: 8000,
+      type: 'adaptive',
+      display: 'summarized',
     });
     expect(calls[1]?.body.providerOptions?.openai?.reasoningEffort).toBe('low');
     expect(calls[1]?.body.providerOptions).not.toHaveProperty('unknown');

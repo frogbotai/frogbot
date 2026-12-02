@@ -135,10 +135,9 @@ describe('provider middleware providerOptions key contract — G39/PR4', () => {
     }
 
     const anthropic = claude['anthropic'] ?? {};
-    const thinking = anthropic['thinking'] as { budgetTokens: number };
-
     const anthropicOptions = {
-      thinking: { type: 'enabled' as const, budgetTokens: thinking.budgetTokens },
+      thinking: anthropic['thinking'] as AnthropicProviderOptions['thinking'],
+      effort: anthropic['effort'] as AnthropicProviderOptions['effort'],
       cacheControl: anthropic['cacheControl'] as AnthropicProviderOptions['cacheControl'],
     } satisfies AnthropicProviderOptions;
 
@@ -148,7 +147,8 @@ describe('provider middleware providerOptions key contract — G39/PR4', () => {
       ] as OpenAIChatLanguageModelOptions['reasoningEffort'],
     } satisfies OpenAIChatLanguageModelOptions;
 
-    expect(anthropicOptions.thinking.budgetTokens).toBeTypeOf('number');
+    expect(anthropicOptions.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
+    expect(anthropicOptions.effort).toBe('high');
     expect(anthropicOptions.cacheControl).toEqual({ type: 'ephemeral' });
     expect(openaiOptions.reasoningEffort).toBe('low');
   });

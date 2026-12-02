@@ -1,5 +1,6 @@
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
+import { claudeAdaptiveEffort, claudeInfo } from '../reasoning.js';
 
 /**
  * Injects Bedrock cache point markers into providerOptions when the model
@@ -103,6 +104,8 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
  * Translates the cross-provider `reasoning_effort` param into Bedrock's native
  * `reasoningConfig`. Runs before `forwardLanguageParams` drains the `unknown`
  * namespace for Bedrock. Only fires for Claude; explicit `reasoningConfig` wins.
+ * Manual-thinking models (Claude 3.7, 4.0–4.5) get a token budget; every later
+ * Claude model gets adaptive thinking with `maxReasoningEffort`.
  */
 export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   if (!args.model.includes('claude') && !args.model.includes('anthropic.')) return;
@@ -142,6 +145,18 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   const unknown = args.providerOptions['unknown'];
   const effort = unknown?.['reasoning_effort'];
   if (typeof effort !== 'string') return;
+
+  if (!claudeInfo(args.model).manual) {
+    const maxReasoningEffort = claudeAdaptiveEffort(effort);
+    if (!maxReasoningEffort) return;
+
+    args.providerOptions['bedrock'] = {
+      ...(args.providerOptions['bedrock'] ?? {}),
+      reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort },
+    };
+
+    return;
+  }
 
   const budgetTokens = calculateReasoningBudgetFromEffort(effort, args.params?.maxOutputTokens);
   if (budgetTokens <= 0) return;

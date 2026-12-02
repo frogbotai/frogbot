@@ -70,9 +70,21 @@ function budgetPresets(
   return [...presets, { key: 'max', settings: settings(maximum), tokens: maximum }];
 }
 
-function claudeInfo(id: string) {
-  const familyFirst = /(?:claude-)?(opus|sonnet|haiku|fable|mythos)-(\d+)(?:[.-](\d+))?/i.exec(id);
-  const versionFirst = /claude-(\d+)(?:[.-](\d+))?-(opus|sonnet|haiku|fable|mythos)/i.exec(id);
+/**
+ * Reads a Claude model ID's family and version. `manual` marks the models that take only
+ * `thinking: { type: 'enabled', budgetTokens }` (3.7 and 4.0–4.5); every later model takes
+ * adaptive thinking with an effort.
+ */
+export function claudeInfo(id: string) {
+  const familyFirst =
+    /(?:claude-)?(opus|sonnet|haiku|fable|mythos)-(\d{1,2})(?!\d)(?:[.-](\d{1,2})(?!\d))?/i.exec(
+      id,
+    );
+
+  const versionFirst = /claude-(\d{1,2})(?:[.-](\d{1,2}))?-(opus|sonnet|haiku|fable|mythos)/i.exec(
+    id,
+  );
+
   const family = (familyFirst?.[1] ?? versionFirst?.[3])?.toLowerCase();
   const major = Number(familyFirst?.[2] ?? versionFirst?.[1]);
   const minor = Number(familyFirst?.[3] ?? versionFirst?.[2] ?? 0);
@@ -85,6 +97,16 @@ function claudeInfo(id: string) {
     always:
       family === 'fable' || family === 'mythos' || id.toLowerCase().includes('mythos-preview'),
   };
+}
+
+/**
+ * Maps a cross-provider `reasoning_effort` to the effort an adaptive Claude model accepts:
+ * `minimal` becomes `low`, and `none` or an unknown value gives `undefined`.
+ */
+export function claudeAdaptiveEffort(effort: string): string | undefined {
+  if (effort === 'minimal') return 'low';
+
+  return MAX_EFFORTS.includes(effort) ? effort : undefined;
 }
 
 function manualThinking(model: ReasoningModel): JSONObject | undefined {
