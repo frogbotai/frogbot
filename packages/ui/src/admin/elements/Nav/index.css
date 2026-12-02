@@ -3,10 +3,6 @@
     display: none;
   }
 
-  .fb-app-sidebar--collapsed .frogbot-collections-section__items {
-    padding-inline-start: 0;
-  }
-
   .fb-app-sidebar__bottom .nav__log-out {
     align-items: center;
     background: transparent;
@@ -97,6 +93,5 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding-inline-start: 8px;
   }
 }
