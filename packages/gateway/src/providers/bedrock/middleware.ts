@@ -5,7 +5,6 @@ import type {
 
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
-import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import { claudeAdaptiveEffort, claudeInfo, reasoningForEffort } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
 
@@ -193,15 +192,6 @@ function catalogId(model: string): string {
   return model.startsWith('bedrock/') ? model : `bedrock/${model}`;
 }
 
-function takesConverseEffort(model: string): boolean {
-  const entry = DEFAULT_MODEL_CATALOG.get(catalogId(model));
-
-  return (
-    entry?.sdk?.npm !== '@ai-sdk/amazon-bedrock/mantle' &&
-    (entry?.capabilities.reasoningOptions?.some((option) => option.type === 'effort') ?? false)
-  );
-}
-
 type Options = Record<string, unknown>;
 
 function record(value: unknown): Options | undefined {
@@ -214,48 +204,78 @@ function converseNamespace(providerOptions: Record<string, Options>): 'amazonBed
   return providerOptions['amazonBedrock'] ? 'amazonBedrock' : 'bedrock';
 }
 
+const PASSTHROUGH_FIELDS = ['additional_model_request_fields', 'additionalModelRequestFields'];
+
+function callerFields(providerOptions: Record<string, Options>, namespace: string): Options {
+  const unknown = providerOptions['unknown'];
+
+  return Object.assign(
+    {},
+    ...PASSTHROUGH_FIELDS.map((key) => record(unknown?.[key])),
+    record(providerOptions[namespace]?.['additionalModelRequestFields']),
+  ) as Options;
+}
+
+function hasExplicitReasoning(providerOptions: Record<string, Options>, fields: Options): boolean {
+  return Boolean(
+    record(providerOptions['bedrock'])?.['reasoningConfig'] ??
+    record(providerOptions['amazonBedrock'])?.['reasoningConfig'] ??
+    fields['reasoningConfig'] ??
+    record(fields['reasoning'])?.['effort'],
+  );
+}
+
+function mergeFields(preset: Options, caller: Options): Options {
+  const merged: Options = { ...preset, ...caller };
+
+  for (const [key, value] of Object.entries(preset)) {
+    const callerValue = record(caller[key]);
+
+    if (record(value) && callerValue) merged[key] = { ...record(value), ...callerValue };
+  }
+
+  return merged;
+}
+
 function applyPreset(providerOptions: Record<string, Options>, preset: Record<string, Options>) {
   const unknown = providerOptions['unknown'];
-  const passthrough = record(unknown?.['additional_model_request_fields']);
 
   for (const [name, options] of Object.entries(preset)) {
     const namespace = name === 'bedrock' ? converseNamespace(providerOptions) : name;
     const caller = providerOptions[namespace] ?? {};
     const presetFields = record(options['additionalModelRequestFields']);
 
-    const fields = presetFields && {
-      ...presetFields,
-      ...passthrough,
-      ...record(caller['additionalModelRequestFields']),
-    };
-
     providerOptions[namespace] = {
       ...options,
       ...caller,
-      ...(fields ? { additionalModelRequestFields: fields } : {}),
+      ...(presetFields
+        ? {
+            additionalModelRequestFields: mergeFields(
+              presetFields,
+              callerFields(providerOptions, namespace),
+            ),
+          }
+        : {}),
     };
 
-    if (fields && passthrough && unknown) delete unknown['additional_model_request_fields'];
+    if (presetFields && unknown) for (const key of PASSTHROUGH_FIELDS) delete unknown[key];
   }
 }
 
-function hasExplicitReasoningConfig(providerOptions: Record<string, Options>): boolean {
-  return Boolean(
-    record(providerOptions['bedrock'])?.['reasoningConfig'] ??
-    record(providerOptions['amazonBedrock'])?.['reasoningConfig'],
-  );
-}
-
 /**
- * Translates `reasoning_effort` for non-Claude Bedrock models. Converse models the catalog lists
- * with an effort option get `reasoningConfig.maxReasoningEffort`. Every other catalog reasoning
- * model gets the model picker's preset for the effort: on Converse models with only an on/off
- * switch (DeepSeek, Kimi, Qwen, GLM), `none` turns thinking off and any other effort turns it on;
- * Mantle models get OpenAI's `reasoningEffort`, which their SDK reads under `openai`. Every key
- * the caller set wins, inside `additionalModelRequestFields` too (a passthrough
- * `additional_model_request_fields` included), and Converse settings go to `amazonBedrock` when
- * the caller used it, because the SDK reads only the first of `amazonBedrock` and `bedrock`. Runs after `bedrockThinkingEffort` and consumes the effort on every model,
- * because Converse has no top-level `reasoningEffort`.
+ * Translates `reasoning_effort` for non-Claude Bedrock models into the model picker's preset for
+ * that effort, so chat requests and the picker send the same shape. Converse effort models (GPT,
+ * Nova) get `reasoningConfig.maxReasoningEffort`; Converse models with only an on/off switch
+ * (DeepSeek, Kimi, Qwen, GLM) get thinking off for `none` and on for any other effort; Mantle
+ * models get OpenAI's `reasoningEffort` under `openai`, which their SDK reads. An effort the
+ * model doesn't list maps to its nearest level above.
+ *
+ * The caller's own reasoning settings win: a `reasoningConfig`, or a `reasoningConfig` or
+ * `reasoning.effort` in `additionalModelRequestFields` (passthrough included) leaves the request
+ * alone. Other caller keys win key by key. Converse settings go to `amazonBedrock` when the caller
+ * used it, because the SDK reads only the first of `amazonBedrock` and `bedrock`. Runs after
+ * `bedrockThinkingEffort` and consumes the effort on every model, because Converse has no
+ * top-level `reasoningEffort`.
  */
 export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   const unknown = args.providerOptions['unknown'];
@@ -265,28 +285,12 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   delete unknown['reasoning_effort'];
 
   if (args.model.includes('claude') || args.model.includes('anthropic.')) return;
-  if (hasExplicitReasoningConfig(args.providerOptions)) return;
 
-  const maxReasoningEffort = takesConverseEffort(args.model)
-    ? claudeAdaptiveEffort(effort)
-    : undefined;
+  const fields = callerFields(args.providerOptions, converseNamespace(args.providerOptions));
+  if (hasExplicitReasoning(args.providerOptions, fields)) return;
 
-  if (!maxReasoningEffort) {
-    const preset = reasoningForEffort(catalogId(args.model), effort);
-
-    if (preset) applyPreset(args.providerOptions, preset);
-
-    return;
-  }
-
-  const namespace = converseNamespace(args.providerOptions);
-
-  args.providerOptions[namespace] = {
-    ...(args.providerOptions[namespace] ?? {}),
-    ...({
-      reasoningConfig: { type: 'enabled', maxReasoningEffort },
-    } satisfies BedrockProviderOptions),
-  };
+  const preset = reasoningForEffort(catalogId(args.model), effort);
+  if (preset) applyPreset(args.providerOptions, preset);
 };
 
 export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [

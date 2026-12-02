@@ -146,4 +146,93 @@ describe('bedrockReasoningEffort: caller options win', () => {
 
     expect(a.providerOptions['bedrock']).toBeUndefined();
   });
+
+  it('chat: a camelCase passthrough additionalModelRequestFields survives on a toggle model', async () => {
+    const upstream = await chat({
+      model: 'bedrock/deepseek.v3.2',
+      reasoning_effort: 'high',
+      additionalModelRequestFields: { top_k: 5 },
+    });
+
+    expect(upstream['additionalModelRequestFields']).toEqual({
+      top_k: 5,
+      reasoningConfig: { type: 'enabled' },
+    });
+  });
+
+  it('chat: an explicit passthrough reasoningConfig wins on a Converse effort model (Nova)', async () => {
+    const upstream = await chat({
+      model: 'bedrock/us.amazon.nova-2-lite-v1:0',
+      reasoning_effort: 'high',
+      additional_model_request_fields: { reasoningConfig: { type: 'disabled' } },
+    });
+
+    expect(upstream['additionalModelRequestFields']).toEqual({
+      reasoningConfig: { type: 'disabled' },
+    });
+  });
+
+  it('chat: an explicit passthrough reasoning.effort wins on Converse GPT', async () => {
+    const upstream = await chat({
+      model: 'bedrock/global.openai.gpt-5.6-luna',
+      reasoning_effort: 'high',
+      additional_model_request_fields: { reasoning: { effort: 'low' } },
+    });
+
+    expect(upstream['additionalModelRequestFields']).toEqual({ reasoning: { effort: 'low' } });
+  });
+
+  it('Converse GPT none: a caller reasoning field without effort keeps effort none', async () => {
+    const a = args('bedrock/global.openai.gpt-5.6-luna', {
+      unknown: { reasoning_effort: 'none' },
+      bedrock: { additionalModelRequestFields: { reasoning: { summary: 'detailed' } } },
+    });
+
+    await bedrockReasoningEffort(a);
+
+    expect(a.providerOptions['bedrock']).toEqual({
+      additionalModelRequestFields: { reasoning: { summary: 'detailed', effort: 'none' } },
+    });
+  });
+
+  it('amazonBedrock caller: Converse effort path writes there too (Nova)', async () => {
+    const a = args('bedrock/us.amazon.nova-2-lite-v1:0', {
+      unknown: { reasoning_effort: 'high' },
+      amazonBedrock: { additionalModelRequestFields: { top_k: 5 } },
+    });
+
+    await bedrockReasoningEffort(a);
+
+    expect(a.providerOptions['amazonBedrock']?.['reasoningConfig']).toEqual({
+      type: 'enabled',
+      maxReasoningEffort: 'high',
+    });
+    expect(a.providerOptions['bedrock']).toBeUndefined();
+  });
+
+  it('Mantle: max maps to the highest level, minimal to low, medium on Gemma to high', async () => {
+    const pick = async (model: string, effort: string) => {
+      const a = args(model, { unknown: { reasoning_effort: effort } });
+      await bedrockReasoningEffort(a);
+
+      return (a.providerOptions['openai'] as { reasoningEffort?: string } | undefined)
+        ?.reasoningEffort;
+    };
+
+    expect(await pick('bedrock/openai.gpt-5.5', 'max')).toBe('xhigh');
+    expect(await pick('bedrock/openai.gpt-5.5', 'minimal')).toBe('low');
+    expect(await pick('bedrock/google.gemma-4-26b-a4b', 'medium')).toBe('high');
+    expect(await pick('bedrock/openai.gpt-5.5', 'banana')).toBeUndefined();
+  });
+
+  it('Converse effort model: an effort the catalog lacks is clamped like Mantle (Nova max)', async () => {
+    const a = args('bedrock/us.amazon.nova-2-lite-v1:0', { unknown: { reasoning_effort: 'max' } });
+
+    await bedrockReasoningEffort(a);
+
+    expect(a.providerOptions['bedrock']?.['reasoningConfig']).toEqual({
+      type: 'enabled',
+      maxReasoningEffort: 'high',
+    });
+  });
 });
