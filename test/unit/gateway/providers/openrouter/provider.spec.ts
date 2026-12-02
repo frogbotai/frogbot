@@ -34,6 +34,7 @@ async function captureHeaders(config: Parameters<typeof openrouterProvider.build
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('OpenRouter provider', () => {
@@ -57,6 +58,8 @@ describe('OpenRouter provider', () => {
   });
 
   it('rejects missing shorthand credentials at gateway construction', () => {
+    vi.stubEnv('OPENROUTER_API_KEY', '');
+
     expect(() => createGateway({ providers: { openrouter: {} } })).toThrow(ConfigError);
   });
 

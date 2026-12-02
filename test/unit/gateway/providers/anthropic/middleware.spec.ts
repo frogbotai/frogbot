@@ -119,4 +119,101 @@ describe('claudeThinkingEffort', () => {
 
     expect(args.providerOptions['anthropic']).toBeUndefined();
   });
+
+  it('keeps manual thinking for Claude 4.5', async () => {
+    const args = makeArgs('anthropic/claude-haiku-4-5-20251001', {
+      providerOptions: { unknown: { reasoning_effort: 'high' } },
+      params: { maxOutputTokens: 10000 },
+    });
+
+    await claudeThinkingEffort(args);
+
+    expect(args.providerOptions['anthropic']).toEqual({
+      thinking: { type: 'enabled', budgetTokens: 8000 },
+    });
+  });
+
+  it('keeps manual thinking for date-suffixed Claude 3.7 and 4 IDs', async () => {
+    for (const model of [
+      'anthropic/claude-3-7-sonnet-20250219',
+      'anthropic/claude-sonnet-4-20250514',
+    ]) {
+      const args = makeArgs(model, {
+        providerOptions: { unknown: { reasoning_effort: 'high' } },
+        params: { maxOutputTokens: 10000 },
+      });
+
+      await claudeThinkingEffort(args);
+
+      expect(args.providerOptions['anthropic']).toEqual({
+        thinking: { type: 'enabled', budgetTokens: 8000 },
+      });
+    }
+  });
+
+  it('sends adaptive thinking with effort for Claude 5.5', async () => {
+    const args = makeArgs('anthropic/claude-haiku-5-5', {
+      providerOptions: { unknown: { reasoning_effort: 'high' } },
+    });
+
+    await claudeThinkingEffort(args);
+
+    expect(args.providerOptions['anthropic']).toEqual({
+      thinking: { type: 'adaptive', display: 'summarized' },
+      effort: 'high',
+    });
+  });
+
+  it('passes xhigh and max through on adaptive models', async () => {
+    for (const effort of ['xhigh', 'max']) {
+      const args = makeArgs('anthropic/claude-opus-5-5', {
+        providerOptions: { unknown: { reasoning_effort: effort } },
+      });
+
+      await claudeThinkingEffort(args);
+
+      expect(args.providerOptions['anthropic']).toEqual({
+        thinking: { type: 'adaptive', display: 'summarized' },
+        effort,
+      });
+    }
+  });
+
+  it('maps minimal to low on adaptive models', async () => {
+    const args = makeArgs('anthropic/claude-sonnet-5-5', {
+      providerOptions: { unknown: { reasoning_effort: 'minimal' } },
+    });
+
+    await claudeThinkingEffort(args);
+
+    expect(args.providerOptions['anthropic']).toEqual({
+      thinking: { type: 'adaptive', display: 'summarized' },
+      effort: 'low',
+    });
+  });
+
+  it('sets nothing for none or an unknown effort on adaptive models', async () => {
+    for (const effort of ['none', 'turbo']) {
+      const args = makeArgs('anthropic/claude-sonnet-5-5', {
+        providerOptions: { unknown: { reasoning_effort: effort } },
+      });
+
+      await claudeThinkingEffort(args);
+
+      expect(args.providerOptions['anthropic']).toBeUndefined();
+    }
+  });
+
+  it('keeps explicit thinking on adaptive models', async () => {
+    const args = makeArgs('anthropic/claude-sonnet-5-5', {
+      providerOptions: {
+        unknown: { reasoning_effort: 'high' },
+        anthropic: { thinking: { type: 'disabled' } },
+      },
+    });
+
+    await claudeThinkingEffort(args);
+
+    expect(args.providerOptions['anthropic']).toEqual({ thinking: { type: 'disabled' } });
+  });
 });

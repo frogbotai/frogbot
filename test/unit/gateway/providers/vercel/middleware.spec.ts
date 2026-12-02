@@ -59,7 +59,8 @@ describe('vercelBeforeUpstream', () => {
 
     const anthropic = providerOptions.anthropic as AnthropicProviderOptions;
 
-    expect(anthropic.thinking).toEqual({ type: 'enabled', budgetTokens: 8000 });
+    expect(anthropic.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
+    expect(anthropic.effort).toBe('high');
     expect(anthropic.cacheControl).toEqual({ type: 'ephemeral' });
     expect(message.providerOptions).toEqual({ anthropic: { cacheControl: { type: 'ephemeral' } } });
     expect(providerOptions).not.toHaveProperty('unknown');

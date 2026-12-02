@@ -150,7 +150,8 @@ describe('vertexBeforeUpstream', () => {
 
     expect(args.providerOptions).toEqual({
       anthropic: {
-        thinking: { type: 'enabled', budgetTokens: 8000 },
+        thinking: { type: 'adaptive', display: 'summarized' },
+        effort: 'high',
         reasoningEffort: 'high',
         promptCacheKey: 'k',
       },
