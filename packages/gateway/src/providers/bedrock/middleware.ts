@@ -108,9 +108,14 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
  * Manual-thinking models (Claude 3.7, 4.0–4.5) get a token budget, and ignore the
  * effort when `thinking` is explicit. Every later Claude model gets
  * `maxReasoningEffort`, beside the caller's `thinking` or with adaptive thinking.
+ * The effort is removed from `unknown` so the SDK doesn't send it as a stray field.
  */
 export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   if (!args.model.includes('claude') && !args.model.includes('anthropic.')) return;
+
+  const unknown = args.providerOptions['unknown'];
+  const effort = unknown?.['reasoning_effort'];
+  if (unknown) delete unknown['reasoning_effort'];
 
   const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
   const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
@@ -123,7 +128,6 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
       { thinking?: { type?: unknown; budgetTokens?: unknown; display?: unknown } } | undefined
   )?.thinking;
 
-  const effort = args.providerOptions['unknown']?.['reasoning_effort'];
   const { manual } = claudeInfo(args.model);
   const maxReasoningEffort =
     !manual && typeof effort === 'string' ? claudeAdaptiveEffort(effort) : undefined;
