@@ -297,7 +297,7 @@ providers: {
 }
 ```
 
-Reasoning requests from every route become OpenRouter's `reasoning` option: `reasoning_effort` on `/v1/chat/completions`, `thinking` on `/v1/messages`, and `reasoning.effort` on `/v1/responses`. Disabled thinking is sent as effort `none`. Anthropic-style `cache_control` markers on messages and content parts reach OpenRouter unchanged.
+Reasoning requests from every route become OpenRouter's `reasoning` option: `reasoning_effort` on `/v1/chat/completions`, `thinking` on `/v1/messages`, or `output_config.effort` when `thinking` is absent, and `reasoning.effort` on `/v1/responses`. Disabled thinking is sent as effort `none`. Anthropic-style `cache_control` markers on messages and content parts reach OpenRouter unchanged.
 
 On every route, OpenRouter's own request fields pass through unchanged, for example `provider: { order: ['anthropic'], allow_fallbacks: false }`, `models` fallbacks, `plugins`, or, on `/v1/chat/completions`, a native `reasoning` object, which takes priority over `reasoning_effort`.
 
