@@ -39,6 +39,14 @@ function measure(dialog: Locator) {
       width: box.width,
       leftGap: rect(buttons[0] ?? null).left - box.left,
       rightGap: box.right - rect(buttons.at(-1) ?? null).right,
+      labelOffset: Math.max(
+        ...buttons.map((button) => {
+          const outer = button.getBoundingClientRect();
+          const inner = (button.querySelector('.btn__content') ?? button).getBoundingClientRect();
+
+          return Math.abs(inner.left + inner.width / 2 - (outer.left + outer.width / 2));
+        }),
+      ),
       textTop: textBox.top - header.bottom,
       textBottom: footer.top - textBox.bottom,
       textLeft: textBox.left - box.left,
@@ -52,9 +60,9 @@ async function expectRoomy(dialog: Locator) {
   await expect(dialog).toBeVisible();
   const spacing = await measure(dialog);
 
-  expect(spacing.leftGap).toBeCloseTo(spacing.rightGap, 0);
-  expect(spacing.leftGap).toBeCloseTo(edge, 0);
+  expect(spacing.leftGap).toBeGreaterThanOrEqual(edge - 1);
   expect(spacing.rightGap).toBeCloseTo(edge, 0);
+  expect(spacing.labelOffset).toBeLessThanOrEqual(1);
   expect(spacing.textTop).toBeGreaterThanOrEqual(divider);
   expect(spacing.textBottom).toBeGreaterThanOrEqual(divider);
   expect(spacing.textLeft).toBeCloseTo(edge, 0);
@@ -69,7 +77,7 @@ test.describe('Payload dialogs', () => {
     await editPost(page);
   });
 
-  test('leave without saving has even footer gaps and fits its message on two lines', async ({
+  test('leave without saving keeps buttons at their own width on the right and fits its message on two lines', async ({
     page,
   }) => {
     await page.locator('a[href="/collections/posts"]').first().click();
