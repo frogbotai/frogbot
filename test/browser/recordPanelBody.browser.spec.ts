@@ -171,3 +171,41 @@ test('the edit page keeps Payload’s join table', async ({ page }) => {
   await expect(page.locator('.relationship-table')).toBeVisible();
   await expect(page.locator('.fb-panel-join')).toHaveCount(0);
 });
+
+test('an auth record opens with the header first, then the Account card, then the fields', async ({
+  page,
+}) => {
+  const { user } = (await (await page.request.get('/api/users/me')).json()) as {
+    user: { id: number };
+  };
+
+  await page.goto(`/collections/users?record=${user.id}`);
+
+  const card = panel(page).locator('.collection-edit__auth');
+  const fields = panel(page).locator('.document-fields__fields');
+  await expect(card).toBeVisible();
+
+  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+  const body = (await panel(page).locator('.fb-record-panel__body').boundingBox())!;
+  expect(await top(bar(page))).toBeLessThanOrEqual(body.y + 1);
+  expect(await top(bar(page))).toBeLessThan(await top(card));
+  expect(await top(card)).toBeLessThan(await top(fields));
+  await shoot(page, 'auth-order');
+
+  await expect(card.locator('#field-email')).toBeEditable();
+  await expect(card.getByRole('button', { name: 'Force unlock' })).toBeEnabled();
+  await card.getByRole('button', { name: 'Change password' }).click();
+  await expect(card.locator('#field-password')).toBeVisible();
+  expect(await top(card.locator('#field-password'))).toBeLessThan(await top(fields));
+});
+
+test('a record without auth keeps the panel blocks in DOM order', async ({ page }) => {
+  const id = await todo(page, { title: 'No auth' });
+  await openTodo(page, id, 'No auth');
+
+  const display = await panel(page)
+    .locator('.document-fields__edit')
+    .evaluate((node) => getComputedStyle(node).display);
+
+  expect(display).toBe('block');
+});

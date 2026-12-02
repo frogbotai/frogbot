@@ -14,7 +14,7 @@ describe('Message', () => {
 
   it('renders its BEM inventory and passes through className', () => {
     const { container } = render(
-      <Message role="user" avatar="You" actions={<button>Copy</button>} className="external-class">
+      <Message role="user" actions={<button>Copy</button>} className="external-class">
         Hello
       </Message>,
     );
@@ -23,7 +23,6 @@ describe('Message', () => {
 
     expect(message?.dataset.role).toBe('user');
     expect(message?.className).toBe('fb-message fb-message--user external-class');
-    expect(screen.getByText('You').className).toBe('fb-message__avatar');
     expect(screen.getByText('Hello').parentElement?.className).toBe(
       'fb-message__body fb-message__body--user',
     );

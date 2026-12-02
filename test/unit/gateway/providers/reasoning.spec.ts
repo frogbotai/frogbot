@@ -6,6 +6,7 @@ import {
 } from '../../../../packages/gateway/src/index.js';
 import type { ModelReasoningOption } from '../../../../packages/gateway/src/providers/catalog.js';
 import {
+  resolveDefaultReasoning,
   resolveReasoningVariants,
   type ResolveReasoningVariantsArgs,
 } from '../../../../packages/gateway/src/providers/reasoning.js';
@@ -629,5 +630,49 @@ describe('resolveReasoningVariants — catalog', () => {
 
     expect(id).toBe('bedrock/amazon.nova-lite-v1:0');
     expect(DEFAULT_MODEL_CATALOG.get(id)?.id).toBe(id);
+  });
+});
+
+describe('resolveDefaultReasoning', () => {
+  const fromCatalog = (modelId: string) =>
+    resolveDefaultReasoning({
+      modelId,
+      options: DEFAULT_MODEL_CATALOG.get(modelId)?.capabilities.reasoningOptions,
+    });
+
+  it.each([
+    ['bedrock/us.anthropic.claude-sonnet-5-5', { bedrock: { reasoningConfig: adaptive } }],
+    ['bedrock/us.anthropic.claude-opus-5-5', { bedrock: { reasoningConfig: adaptive } }],
+    ['bedrock/us.anthropic.claude-haiku-5-5', { bedrock: { reasoningConfig: adaptive } }],
+    ['anthropic/claude-sonnet-5-5', { anthropic: { thinking: adaptive } }],
+    ['anthropic/claude-fable-5-2', { anthropic: { thinking: adaptive } }],
+    ['vertex/claude-sonnet-5-5', { anthropic: { thinking: adaptive } }],
+  ])('asks %s for the thinking summary', (modelId, expected) => {
+    expect(fromCatalog(modelId)).toEqual(expected);
+  });
+
+  it.each([
+    'anthropic/claude-haiku-4-5',
+    'anthropic/claude-sonnet-4-6',
+    'vertex/claude-opus-4-8',
+    'bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    'bedrock/us.openai.gpt-6.1-sol',
+    'openai/gpt-5.5',
+    'vertex/gemini-3.5-flash',
+  ])('sends nothing extra for %s', (modelId) => {
+    expect(fromCatalog(modelId)).toBeUndefined();
+  });
+
+  it('sends nothing for a Claude model without reasoning options', () => {
+    expect(
+      resolveDefaultReasoning({ modelId: 'anthropic/claude-sonnet-5-5', options: undefined }),
+    ).toBeUndefined();
+  });
+
+  it('returns a fresh object each call', () => {
+    const first = fromCatalog('anthropic/claude-sonnet-5-5');
+
+    expect(first).not.toBe(fromCatalog('anthropic/claude-sonnet-5-5'));
+    expect(first?.anthropic?.thinking).not.toBe(adaptive);
   });
 });

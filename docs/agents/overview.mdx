@@ -179,14 +179,14 @@ export const supportAgent: AgentConfig = {
 }
 ```
 
-`avatar` accepts a URL or app-relative path. It is a plain string rather than an admin component or media-document reference. The chat UI uses `name` for avatar alt text and renders initials when `avatar` is omitted. Without a profile, chat messages render as before.
+`avatar` accepts a URL or app-relative path. It is a plain string rather than an admin component or media-document reference. The chat UI shows it in the empty-chat greeting, the agent selector, and the pulsing logo while the agent works. Chat messages never show an agent avatar or name.
 
 ### Profile options
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `name` | `string` | The agent slug | Display name in the chat UI, the agent selector, and the manifest `label`. |
-| `avatar` | `string` | Initials of `name` | Image URL or app-relative path for the agent's avatar. |
+| `avatar` | `string` | — | Image URL or app-relative path for the agent's avatar. Without one, the chat shows the app's logo and the selector shows the FrogBot face. |
 | `description` | `string` | — | Short description returned in the [chat manifest](/chat/manifest). |
 
 Accessible profiles appear in both `GET /api/agents` and the [chat manifest](/chat/manifest). An agent rejected by its access rule exposes neither its slug nor its profile.

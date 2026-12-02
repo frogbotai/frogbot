@@ -1,3 +1,5 @@
 import { createPieceHelpers } from 'frogbot/pieces';
 
-export const { defineAction } = createPieceHelpers();
+import type { HttpOptions } from './config.js';
+
+export const { defineAction } = createPieceHelpers<undefined, HttpOptions>();

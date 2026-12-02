@@ -1,0 +1,42 @@
+@layer frogbot {
+  .dialog--small {
+    --dialog-width: 22.5rem;
+  }
+
+  .dialog__header {
+    padding: var(--spacer-3) var(--spacer-4);
+  }
+
+  .dialog__header--has-close {
+    padding-inline-end: var(--spacer-3);
+  }
+
+  .dialog__body {
+    padding: var(--spacer-3) var(--spacer-4);
+  }
+
+  .dialog:has(.dialog__header) .dialog__body {
+    padding-top: var(--spacer-3);
+  }
+
+  .dialog:has(.dialog__footer) .dialog__body {
+    padding-bottom: var(--spacer-3);
+  }
+
+  .dialog__footer {
+    padding-block: var(--spacer-3);
+    padding-inline: var(--spacer-4);
+  }
+
+  .dialog--small .dialog__footer {
+    flex-wrap: wrap-reverse;
+  }
+
+  .dialog--small .dialog__footer > * {
+    flex: 1 0 auto;
+  }
+
+  .dialog__footer .btn--size-medium:not(.btn--icon-only) {
+    padding-inline: var(--spacer-2-5);
+  }
+}
