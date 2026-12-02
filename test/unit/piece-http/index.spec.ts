@@ -86,3 +86,17 @@ describe('http execution', () => {
     });
   });
 });
+
+describe('private addresses', () => {
+  it.each([
+    'http://127.0.0.1:1/',
+    'http://localhost:1/',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://10.0.0.1/',
+    'http://[::1]:1/',
+  ])('sendRequest refuses %s by default', async (url) => {
+    await expect(
+      createHttp().sendRequest({ input: { method: 'GET', url }, req: {} as never }),
+    ).rejects.toThrow(/private, loopback or link-local address.*allowPrivateNetwork/s);
+  });
+});
