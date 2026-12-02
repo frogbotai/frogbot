@@ -1,0 +1,81 @@
+name: live
+
+# Runs the gateway's live provider matrix against real APIs. Off until the repository
+# variable LIVE_PROVIDERS is set (comma-separated matrix labels, for example
+# `openai,anthropic,bedrock`); each label's keys come from secrets of the same name.
+# Not a required check. See test/README.md "Live tests".
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      sweep:
+        description: Run only the reasoning scenarios, on every catalog model with reasoning options
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - packages/gateway/package.json
+      - packages/gateway/src/providers/catalog.data.ts
+      - packages/gateway/src/providers/**/middleware.ts
+      - packages/gateway/src/providers/reasoning.ts
+      - test/gateway/live/**
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    if: >-
+      vars.LIVE_PROVIDERS != '' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RUN_E2E: '1'
+      E2E_REQUIRE_KEYS: '1'
+      E2E_PROVIDERS: ${{ vars.LIVE_PROVIDERS }}
+      E2E_SWEEP: ${{ inputs.sweep && '1' || '' }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+      FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+      AWS_BEARER_TOKEN_BEDROCK: ${{ secrets.AWS_BEARER_TOKEN_BEDROCK }}
+      VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+      GOOGLE_VERTEX_PROJECT: ${{ secrets.GOOGLE_VERTEX_PROJECT }}
+      AZURE_API_KEY: ${{ secrets.AZURE_API_KEY }}
+      AZURE_RESOURCE_NAME: ${{ secrets.AZURE_RESOURCE_NAME }}
+      REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
+      FAL_API_KEY: ${{ secrets.FAL_API_KEY }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      DEEPGRAM_API_KEY: ${{ secrets.DEEPGRAM_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --filter './packages/**' build
+      # The GOOGLE_APPLICATION_CREDENTIALS secret holds the service account JSON; Vertex wants a path.
+      - name: Write Vertex credentials
+        env:
+          VERTEX_CREDENTIALS: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+        run: |
+          if [ -n "$VERTEX_CREDENTIALS" ]; then
+            printf '%s' "$VERTEX_CREDENTIALS" > "$RUNNER_TEMP/vertex.json"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/vertex.json" >> "$GITHUB_ENV"
+          fi
+      - run: pnpm vitest run --project gateway-e2e
