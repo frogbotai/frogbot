@@ -163,3 +163,49 @@ describe('Payload button selectors', () => {
     }
   });
 });
+
+describe('slide transitions', () => {
+  const root = resolve('packages/ui/src');
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' });
+  const read = (file: string) => readFileSync(join(root, file), 'utf8');
+
+  it('keeps transform in the transition of every class that slides', () => {
+    const slid = new Set(
+      files
+        .filter((file) => file.endsWith('.tsx'))
+        .flatMap((file) => [
+          ...read(file).matchAll(/["'`]([^"'`]*fb-slide-(?:up|right|left|down)-\d[^"'`]*)["'`]/g),
+        ])
+        .flatMap(([, value]) => value.replace(/\$\{[^}]*\}/g, ' ').split(/\s+/))
+        .filter(
+          (name) => /^(?:fb|frog|frogbot)-[\w-]+$/.test(name) && !name.startsWith('fb-slide-'),
+        ),
+    );
+
+    const rules = files
+      .filter((file) => file.endsWith('.css') && file !== 'utilities.css')
+      .flatMap((file) => [
+        ...read(file)
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .matchAll(/([^{};]+)\{([^{}]*)\}/g),
+      ])
+      .filter(
+        ([, , body]) =>
+          /\btransition(?:-property)?\s*:/.test(body) &&
+          !/\btransition(?:-property)?\s*:[^;]*\b(?:transform|all|none)\b/.test(body),
+      );
+
+    const dropped = rules.flatMap(([, prelude]) =>
+      prelude
+        .split(',')
+        .map((selector) => selector.trim())
+        .filter((selector) => slid.has(selector.replace(/^\./, ''))),
+    );
+
+    expect(slid.size).toBeGreaterThan(10);
+    expect(
+      dropped,
+      'these rules replace the slide transition; add transform 200ms ease-out',
+    ).toEqual([]);
+  });
+});
