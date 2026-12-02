@@ -9,6 +9,8 @@ import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import { claudeAdaptiveEffort, claudeInfo } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
 
+type BedrockReasoningConfig = NonNullable<BedrockProviderOptions['reasoningConfig']>;
+
 /**
  * Injects Bedrock cache point markers into providerOptions when the model
  * supports prompt caching. Bedrock uses explicit `cachePoint` objects rather
@@ -149,9 +151,13 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
       ...({
         reasoningConfig: {
           type: anthropicThinking.type,
-          ...(typeof budgetTokens === 'number' ? { budgetTokens } : {}),
-          ...(display === 'summarized' || display === 'omitted' ? { display } : {}),
-          ...(maxReasoningEffort ? { maxReasoningEffort } : {}),
+          ...(typeof budgetTokens === 'number'
+            ? ({ budgetTokens } satisfies BedrockReasoningConfig)
+            : {}),
+          ...(display === 'summarized' || display === 'omitted'
+            ? ({ display } satisfies BedrockReasoningConfig)
+            : {}),
+          ...(maxReasoningEffort ? ({ maxReasoningEffort } satisfies BedrockReasoningConfig) : {}),
         },
       } satisfies BedrockProviderOptions),
     };

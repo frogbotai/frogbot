@@ -48,9 +48,11 @@ export const openaiEmbedDimensions: BeforeUpstreamHook = (args) => {
   const { dimensions, user } = unknown;
 
   const options = {
-    ...(typeof dimensions === 'number' ? { dimensions } : {}),
-    ...(typeof user === 'string' ? { user } : {}),
-  } satisfies OpenAIEmbeddingModelOptions;
+    ...(typeof dimensions === 'number'
+      ? ({ dimensions } satisfies OpenAIEmbeddingModelOptions)
+      : {}),
+    ...(typeof user === 'string' ? ({ user } satisfies OpenAIEmbeddingModelOptions) : {}),
+  };
 
   if (typeof dimensions === 'number') delete unknown.dimensions;
   if (typeof user === 'string') delete unknown.user;
