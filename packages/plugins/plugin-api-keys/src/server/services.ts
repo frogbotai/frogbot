@@ -415,24 +415,19 @@ export async function revokeApiKey(options: RevokeApiKeyOptions) {
   return { id: key.id, name: key.name, owner: key.owner, revokedAt };
 }
 
-export type RotateApiKeyOptions = RevokeApiKeyOptions & { tokenPrefix: string };
+export type RotateApiKeyOptions = Omit<RevokeApiKeyOptions, 'anyOwner'> & { tokenPrefix: string };
 
 /**
  * Mints a key with the old key's name, owner, `canMint`, `mintedBy`, `expiresAt` and every field
  * another plugin added, with `req.context.apiKeyRotatedFrom` set to the old key's ID, then moves the keys the old
  * one minted to the new one and revokes the old one. A refused mint leaves the old key working. A
- * key rotates only itself and the keys it minted; any other key is not found. An expired key is
+ * key rotates only itself and the keys it minted, and a session only its owner's keys, so nobody
+ * receives a working key in someone else's name; any other key is not found. An expired key is
  * refused with a 400.
  */
-export async function rotateApiKey({
-  req,
-  collectionSlug,
-  id,
-  tokenPrefix,
-  anyOwner,
-}: RotateApiKeyOptions) {
+export async function rotateApiKey({ req, collectionSlug, id, tokenPrefix }: RotateApiKeyOptions) {
   const { mintedBy: rotator } = requireMinter(req);
-  const key = await findKey({ req, collectionSlug, id, anyOwner, rotator });
+  const key = await findKey({ req, collectionSlug, id, rotator });
   if (isExpiredKey(key)) throw apiKeyError('api-keys.expired');
 
   const expiresAt = expiryTime(key.expiresAt);

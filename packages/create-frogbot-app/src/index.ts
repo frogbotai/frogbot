@@ -75,7 +75,7 @@ export function applyTemplate(dest: string, options: TemplateOptions): void {
   const config = openConfig(dest);
 
   applyDatabase(config, options.database);
-  applyAI(config, options.ai, options.template.aiPaths);
+  applyAI(config, options.ai, options.template);
   applyMeta(config, options.projectName);
   saveConfig(config);
 
@@ -94,8 +94,16 @@ export function applyTemplate(dest: string, options: TemplateOptions): void {
 
 export function scaffold(options: ScaffoldOptions): void {
   const packageManager = options.packageManager ?? detectPackageManager();
-  const database = options.database ?? 'sqlite';
-  const ai = options.ai ?? 'none';
+  const database = options.database ?? options.template.defaultDatabase;
+  const ai = options.ai ?? options.template.ai?.default ?? 'none';
+
+  if (options.template.ai && !(ai !== 'none' && ai in options.template.ai.defaultModels)) {
+    throw new CliError(
+      ai === 'none'
+        ? `The ${options.template.name} template needs an AI provider.`
+        : `The ${options.template.name} template doesn't support the ${ai} provider.`,
+    );
+  }
 
   if (fs.existsSync(options.dest)) {
     throw new CliError(`Directory "${options.projectName}" already exists.`);

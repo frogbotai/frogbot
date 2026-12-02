@@ -72,6 +72,16 @@ A CRM for a small sales team: companies with logos, contacts, a deals board from
 npx create-frogbot-app@latest my-app --template crm
 ```
 
+### `gateway`
+
+An AI gateway for your team: one OpenAI- and Anthropic-compatible API on your own provider keys, an API key per person, budgets and usage. Admins add people; users can't.
+
+<img src="./docs/images/templates/gateway.png" width="640" alt="The gateway template's dashboard, with the base URL, default model and a curl example" />
+
+```bash
+npx create-frogbot-app@latest my-app --template gateway
+```
+
 ### `blank`
 
 Users, file uploads and the admin panel, ready for your own collections.

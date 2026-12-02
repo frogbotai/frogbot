@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import type { Database } from '../types.js';
-import { type ConfigFile, setImport, setProperty } from './config.js';
+import { type ConfigFile, importSource, setImport, setProperty } from './config.js';
 
 function mongoDatabaseName(name: string): string {
   if (/^[a-z0-9_-]{1,63}$/.test(name)) return name;
@@ -38,8 +38,11 @@ const DATABASES: Record<
 
 export const DATABASE_CHOICES = Object.keys(DATABASES) as Database[];
 
+/** Sets the chosen adapter, unless the config already imports it and so wires its own `db`. */
 export function applyDatabase(config: ConfigFile, database: Database): void {
   const chosen = DATABASES[database];
+
+  if (importSource(config.file, chosen.adapter) === chosen.package) return;
 
   setProperty(config.object, 'db', chosen.db);
 

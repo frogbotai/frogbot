@@ -41,7 +41,7 @@ describe('template prompt', () => {
     });
   }
 
-  it('offers blank first, then asana and crm, and asks nothing else', async () => {
+  it('offers blank first, then asana, crm and gateway, and asks nothing else', async () => {
     vi.mocked(p.select).mockResolvedValue('asana');
 
     const plan = await resolveTemplatePlan([]);
@@ -53,6 +53,7 @@ describe('template prompt', () => {
         { label: 'blank', value: 'blank' },
         { label: 'asana', value: 'asana' },
         { label: 'crm', value: 'crm' },
+        { label: 'gateway', value: 'gateway' },
       ],
     });
     expect(p.confirm).not.toHaveBeenCalled();
@@ -134,6 +135,54 @@ describe('AI provider prompt', () => {
     expect(p.password).toHaveBeenCalledExactlyOnceWith({
       message: 'OPENCODE_API_KEY (leave blank to add it to .env later)',
     });
+  });
+});
+
+describe('a template that needs AI', () => {
+  function resolveGatewayPlan(argv: string[], tty = true) {
+    return resolvePlan({
+      args: parseArgs([
+        'my-app',
+        '--template',
+        'gateway',
+        '--db',
+        'postgres',
+        '--no-agents',
+        ...argv,
+      ]),
+      cwd: '/tmp',
+      detectedPackageManager: 'npm',
+      env: {},
+      tty,
+    });
+  }
+
+  it('starts the provider prompt on Bedrock and offers no "None"', async () => {
+    vi.mocked(p.select).mockImplementation(({ initialValue }: { initialValue?: unknown }) =>
+      Promise.resolve(initialValue),
+    );
+
+    vi.mocked(p.password).mockResolvedValue('');
+
+    const plan = await resolveGatewayPlan([]);
+    const arg = vi.mocked(p.select).mock.calls[0][0];
+
+    expect(arg.initialValue).toBe('bedrock');
+    expect(arg.options.map(({ value }: { value: unknown }) => value)).not.toContain('none');
+    expect(plan.ai).toBe('bedrock');
+  });
+
+  it('picks Bedrock with --yes', async () => {
+    const plan = await resolveGatewayPlan(['--yes'], false);
+
+    expect(p.select).not.toHaveBeenCalled();
+    expect(plan.ai).toBe('bedrock');
+  });
+
+  it('refuses --ai none, naming the providers it takes', async () => {
+    await expect(resolveGatewayPlan(['--ai', 'none'])).rejects.toThrow(
+      'The gateway template needs an AI provider. Valid values: openai, anthropic, bedrock.',
+    );
   });
 });
 

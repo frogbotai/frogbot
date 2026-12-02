@@ -1,9 +1,18 @@
 import { CliError } from './lib/errors.js';
-import type { Database } from './types.js';
+import type { AIProvider, Database } from './types.js';
 
 export interface TemplateRegistryEntry {
   /** Files and folders only used with an AI provider, relative to the app root; `--ai none` deletes them. */
   aiPaths: string[];
+  /**
+   * Set when the template can't run without AI and lists its own providers in its `ai` block. The CLI
+   * offers only the providers in `defaultModels`, `--yes` picks `default`, and `--ai none` is refused.
+   * The chosen provider only sets `ai.defaultModel`, so the providers and model lists stay as written.
+   */
+  ai?: {
+    default: Exclude<AIProvider, 'none'>;
+    defaultModels: Partial<Record<Exclude<AIProvider, 'none'>, string>>;
+  };
   defaultDatabase: Database;
   description: string;
   dir: string;
@@ -37,6 +46,23 @@ export const TEMPLATES: TemplateRegistryEntry[] = [
     dir: 'crm',
     name: 'crm',
     supportedDatabases: ['sqlite', 'postgres', 'mongodb'],
+  },
+  {
+    ai: {
+      default: 'bedrock',
+      defaultModels: {
+        bedrock: 'bedrock/zai.glm-5',
+        openai: 'openai/gpt-5.4-mini',
+        anthropic: 'anthropic/claude-haiku-5-5',
+      },
+    },
+    aiPaths: [],
+    defaultDatabase: 'postgres',
+    description:
+      'An AI gateway for your team: one OpenAI- and Anthropic-compatible API, per-person API keys, budgets and usage. Admins add people.',
+    dir: 'gateway',
+    name: 'gateway',
+    supportedDatabases: ['postgres'],
   },
 ];
 
