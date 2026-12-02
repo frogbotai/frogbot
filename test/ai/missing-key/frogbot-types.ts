@@ -740,8 +740,6 @@ declare module 'frogbot' {
       | 'openai/gpt-6.2-astra-healthcare'
       | 'openai/gpt-6.2-sol'
       | 'openai/gpt-6.2-sol-healthcare'
-      | 'openai/gpt-daybreak-blue-latest'
-      | 'openai/gpt-daybreak-red-latest'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'
