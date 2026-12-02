@@ -468,7 +468,7 @@ Pass `--project` to narrow a run: a spec path alone still builds and starts ever
 
 ## Live tests (real credentials)
 
-Live tests call real providers and services with your own keys. They run locally and in the nightly `live` workflow (below). `pnpm bump` starts Docker Desktop if needed, starts the Docker services (`pnpm docker:start`) and runs every project except unit and UI, which CI runs on every PR, with live suites on and at most 4 workers (`RUN_E2E=1 pnpm vitest run --project int --project e2e ... --maxWorkers=4`), then the Postgres and MongoDB adapter suites (`pnpm test:int:pg` and `pnpm test:int:mongo` with `test/database`, `test/search/*` and `test/kv/mongo-native.int.spec.ts`). Before the services it runs the UI packaging checks (`scripts/test-ui-package.mjs`, `scripts/test-ui-next.mjs`). `pnpm release` only builds and publishes.
+Live tests call real providers and services with your own keys. They run locally, and in the `live` workflow when you start it (below). `pnpm bump` starts Docker Desktop if needed, starts the Docker services (`pnpm docker:start`) and runs every project except unit and UI, which CI runs on every PR, with live suites on and at most 4 workers (`RUN_E2E=1 pnpm vitest run --project int --project e2e ... --maxWorkers=4`), then the Postgres and MongoDB adapter suites (`pnpm test:int:pg` and `pnpm test:int:mongo` with `test/database`, `test/search/*` and `test/kv/mongo-native.int.spec.ts`). Before the services it runs the UI packaging checks (`scripts/test-ui-package.mjs`, `scripts/test-ui-next.mjs`). `pnpm release` only builds and publishes.
 
 1. Copy `.env.live.example` to `.env.live.local` and fill in keys. Put credential files (GitHub app key, Vertex service account) in `.live-credentials/`. Both locations are gitignored.
 2. Run `node test/live/doctor.ts` to check every key with one cheap read-only call.
@@ -506,9 +506,9 @@ An entry's `text` names only the model. The scenarios it runs come from that mod
 
 `E2E_SWEEP=1` runs only these scenarios, for every catalog model with reasoning options on the selected providers (openrouter and vercel left out; on Bedrock only `us.` and unprefixed ids). Run it after `pnpm sync:catalog`, for example `RUN_E2E=1 E2E_SWEEP=1 E2E_PROVIDERS=bedrock pnpm vitest run --project gateway-e2e`.
 
-### Nightly workflow
+### Live workflow
 
-`.github/workflows/live.yml` runs `RUN_E2E=1 E2E_REQUIRE_KEYS=1 pnpm vitest run --project gateway-e2e` daily, on demand, and on same-repo PRs that touch the catalog, provider middleware, `reasoning.ts`, the gateway's `package.json` or `test/gateway/live/`. Its `workflow_dispatch` has a `sweep` input; the sweep never runs on a schedule or a PR. It is not a required check.
+`.github/workflows/live.yml` runs `RUN_E2E=1 E2E_REQUIRE_KEYS=1 pnpm vitest run --project gateway-e2e` only when you start it from the Actions tab (`workflow_dispatch`). It never runs on a schedule or a PR, because live calls cost money. Its `sweep` input runs only the reasoning scenarios. It is not a required check.
 
 To turn it on, add in the repository's Actions settings:
 

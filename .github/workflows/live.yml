@@ -1,26 +1,17 @@
 name: live
 
-# Runs the gateway's live provider matrix against real APIs. Off until the repository
-# variable LIVE_PROVIDERS is set (comma-separated matrix labels, for example
-# `openai,anthropic,bedrock`); each label's keys come from secrets of the same name.
-# Not a required check. See test/README.md "Live tests".
+# Runs the gateway's live provider matrix against real APIs, only when started by hand
+# (Actions > live > Run workflow). Needs the repository variable LIVE_PROVIDERS
+# (comma-separated matrix labels, for example `openai,anthropic,bedrock`); each label's
+# keys come from secrets of the same name. See test/README.md "Live tests".
 
 on:
-  schedule:
-    - cron: '17 6 * * *'
   workflow_dispatch:
     inputs:
       sweep:
         description: Run only the reasoning scenarios, on every catalog model with reasoning options
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - packages/gateway/package.json
-      - packages/gateway/src/providers/catalog.data.ts
-      - packages/gateway/src/providers/**/middleware.ts
-      - packages/gateway/src/providers/reasoning.ts
-      - test/gateway/live/**
 
 concurrency:
   group: live-${{ github.ref }}
@@ -31,10 +22,7 @@ permissions:
 
 jobs:
   live:
-    if: >-
-      vars.LIVE_PROVIDERS != '' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+    if: vars.LIVE_PROVIDERS != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
