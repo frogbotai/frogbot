@@ -24,8 +24,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "zod": "^4.3.6",
-    "turndown": "7.2.0"
+    "turndown": "7.2.0",
+    "undici": "^7.30.1",
+    "zod": "^4.3.6"
   },
   "peerDependencies": {
     "frogbot": "workspace:*"

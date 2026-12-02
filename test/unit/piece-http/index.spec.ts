@@ -1,15 +1,39 @@
+import type * as Dns from 'node:dns/promises';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { isPrivateAddress } from '../../../packages/pieces/piece-http/src/address.js';
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
+
+const lookups = vi.hoisted(() => ({ rebind: false, calls: 0 }));
+
+vi.mock('node:dns/promises', async (original) => {
+  const real = await original<typeof Dns>();
+
+  return {
+    ...real,
+    lookup: (host: string, options: never) => {
+      if (!lookups.rebind || host !== 'rebind.test') return real.lookup(host, options);
+      lookups.calls += 1;
+
+      return Promise.resolve(
+        lookups.calls === 1
+          ? [{ address: '192.0.2.10', family: 4 }]
+          : [{ address: '127.0.0.1', family: 4 }],
+      );
+    },
+  };
+});
 
 const http = createHttp({ allowPrivateNetwork: true });
 const servers: ReturnType<typeof createServer>[] = [];
 
 afterEach(() => {
   vi.restoreAllMocks();
+  lookups.rebind = false;
+  lookups.calls = 0;
 
   return Promise.all(
     servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
@@ -92,7 +116,7 @@ describe('http execution', () => {
 describe('private addresses', () => {
   it.each([
     'http://127.0.0.1:1/',
-    'http://localhost:1/',
+    'http://localhost:65000/',
     'http://169.254.169.254/latest/meta-data/',
     'http://10.0.0.1/',
     'http://[::1]:1/',
@@ -102,6 +126,38 @@ describe('private addresses', () => {
     await expect(
       createHttp().sendRequest({ input: { method: 'GET', url }, req: {} as never }),
     ).rejects.toThrow(/private, loopback or link-local address.*allowPrivateNetwork/s);
+  });
+
+  it.each([
+    '::7f00:1',
+    '64:ff9b::7f00:1',
+    '::ffff:0:7f00:1',
+    '2002:7f00:1::',
+    '::ffff:a9fe:a9fe',
+    'fd00::1',
+    'fe80::1',
+  ])('treats %s as private', (address) => {
+    expect(isPrivateAddress(address)).toBe(true);
+  });
+
+  it.each(['8.8.8.8', '2606:4700:4700::1111', '64:ff9b::808:808', '2002:808:808::'])(
+    'treats %s as public',
+    (address) => {
+      expect(isPrivateAddress(address)).toBe(false);
+    },
+  );
+
+  it('connects only to the address it checked, so a host that rebinds to a private address is never reached', async () => {
+    const port = await listen(createServer((_req, res) => res.end('internal secret')));
+    lookups.rebind = true;
+
+    await expect(
+      createHttp().sendRequest({
+        input: { method: 'GET', url: `http://rebind.test:${port}/`, timeout: 1 },
+        req: {} as never,
+      }),
+    ).rejects.toThrow();
+    expect(lookups.calls).toBe(1);
   });
 
   it('fetchPage refuses a private address by default', async () => {
@@ -132,6 +188,30 @@ describe('private addresses', () => {
     ).rejects.toThrow(/169\.254\.169\.254.*private/s);
 
     expect(fetched).toEqual([publicUrl]);
+  });
+
+  it.each([
+    [302, 'DELETE', 'DELETE'],
+    [302, 'PUT', 'PUT'],
+    [302, 'POST', 'GET'],
+    [303, 'PUT', 'GET'],
+    [307, 'POST', 'POST'],
+  ] as const)('a %i redirect turns %s into %s, as fetch does', async (status, method, expected) => {
+    const target = createServer((req, res) => res.end(req.method));
+    const targetPort = await listen(target);
+    const redirector = createServer((_req, res) => {
+      res.writeHead(status, { location: `http://127.0.0.1:${targetPort}/` });
+      res.end();
+    });
+
+    const port = await listen(redirector);
+
+    const result = await http.sendRequest({
+      input: { method, url: `http://127.0.0.1:${port}/` },
+      req: {} as never,
+    });
+
+    expect(result.body).toBe(expected);
   });
 
   it('drops the authorization header on a redirect to another origin', async () => {

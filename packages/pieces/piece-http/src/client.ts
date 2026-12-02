@@ -1,4 +1,6 @@
-import { assertPublicAddress } from './address.js';
+import { Agent } from 'undici';
+
+import { assertPublicLiteral, publicAddresses, RefusedAddressError } from './address.js';
 
 const MAX_REDIRECTS = 10;
 
@@ -9,9 +11,55 @@ type HttpRequest = {
   allowPrivateNetwork: boolean;
 };
 
+type LookupCallback = (
+  error: Error | null,
+  addresses: Array<{ address: string; family: number }> | string,
+  family?: number,
+) => void;
+
+const publicOnly = new Agent({
+  connect: {
+    lookup: (hostname: string, options: { all?: boolean }, callback: LookupCallback) => {
+      publicAddresses(hostname).then(
+        (addresses) =>
+          options.all
+            ? callback(null, addresses)
+            : callback(null, addresses[0]?.address ?? '', addresses[0]?.family),
+        (error: Error) => callback(error, []),
+      );
+    },
+  },
+});
+
+function redirected(init: RequestInit, status: number, crossOrigin: boolean): RequestInit {
+  const headers = new Headers(init.headers);
+  if (crossOrigin) {
+    headers.delete('authorization');
+    headers.delete('cookie');
+  }
+
+  const toGet =
+    (status === 303 && init.method !== 'HEAD') ||
+    ((status === 301 || status === 302) && init.method === 'POST');
+
+  if (!toGet) return { ...init, headers };
+
+  for (const name of [
+    'content-type',
+    'content-length',
+    'content-encoding',
+    'content-language',
+    'content-location',
+  ]) {
+    headers.delete(name);
+  }
+
+  return { ...init, method: 'GET', body: undefined, headers };
+}
+
 /**
- * Sends a request and follows redirects one hop at a time, so that with `allowPrivateNetwork` off every hop's
- * address is checked before it is fetched.
+ * Sends a request and follows redirects one hop at a time, so that with `allowPrivateNetwork` off every hop is
+ * refused before it connects to a private address.
  */
 export async function sendHttpRequest({
   url,
@@ -27,8 +75,18 @@ export async function sendHttpRequest({
       throw new Error(`Refused to fetch ${current.href}: only http and https URLs are allowed.`);
     }
 
-    if (!allowPrivateNetwork) await assertPublicAddress(current);
-    const response = await fetch(current, { ...currentInit, redirect: 'manual' });
+    if (!allowPrivateNetwork) assertPublicLiteral(current);
+    const request: RequestInit & { dispatcher?: Agent } = {
+      ...currentInit,
+      redirect: 'manual',
+      ...(allowPrivateNetwork ? {} : { dispatcher: publicOnly }),
+    };
+
+    const response = await fetch(current, request).catch((error: unknown) => {
+      const cause = error instanceof Error ? error.cause : undefined;
+      throw cause instanceof RefusedAddressError ? cause : error;
+    });
+
     const location = response.headers.get('location');
     if (!followRedirects || !location || response.status < 300 || response.status >= 400) {
       return response;
@@ -36,21 +94,8 @@ export async function sendHttpRequest({
 
     await response.body?.cancel().catch(() => undefined);
     const next = new URL(location, current);
-    if (next.origin !== current.origin) {
-      const headers = new Headers(currentInit.headers);
-      headers.delete('authorization');
-      headers.delete('cookie');
-      currentInit = { ...currentInit, headers };
-    }
-
+    currentInit = redirected(currentInit, response.status, next.origin !== current.origin);
     current = next;
-    if (response.status === 303 || (response.status !== 307 && response.status !== 308)) {
-      if (currentInit.method !== 'GET' && currentInit.method !== 'HEAD') {
-        const headers = new Headers(currentInit.headers);
-        headers.delete('content-type');
-        currentInit = { ...currentInit, method: 'GET', body: undefined, headers };
-      }
-    }
   }
 
   throw new Error(`Refused to fetch ${url.href}: more than ${MAX_REDIRECTS} redirects.`);
