@@ -2,11 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import type { ToolPartValue } from '../../../../packages/ui/src/exports/chat-tools';
+import { QuestionToolRender } from '../../../../packages/ui/src/exports/chat-tools';
 import {
   Button,
   buttonVariants,
+  CommandMenu,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
@@ -111,6 +114,68 @@ describe('slide defaults', () => {
 
     expect(slideClasses(screen.getByRole('option', { name: 'One' }))).toEqual(['fb-slide-right-1']);
     expect(slideClasses(screen.getByRole('option', { name: 'Two' }))).toEqual([]);
+  });
+
+  it('slides command rows right, and not with slide="none"', () => {
+    render(
+      <CommandMenu
+        groups={[
+          {
+            id: 'g',
+            items: [
+              { id: 'open', label: 'Open' },
+              { id: 'still', label: 'Still', slide: 'none' },
+            ],
+          },
+        ]}
+        label="Commands"
+        value=""
+        onSelect={vi.fn()}
+        onValueChange={vi.fn()}
+      />,
+    );
+
+    expect(slideClasses(screen.getByRole('option', { name: 'Open' }))).toEqual([
+      'fb-slide-right-1',
+    ]);
+    expect(slideClasses(screen.getByRole('option', { name: 'Still' }))).toEqual([]);
+  });
+
+  it('slides single-choice question options right, and keeps radio options still', () => {
+    const part = (instant: boolean) =>
+      ({
+        type: 'dynamic-tool',
+        toolName: 'question',
+        toolCallId: instant ? 'instant' : 'radio',
+        state: 'input-available',
+        input: {
+          questions: [
+            {
+              header: instant ? 'Target' : 'Region',
+              question: instant ? 'Where should this deploy?' : 'Which region?',
+              options: instant
+                ? [{ label: 'Staging' }, { label: 'Production' }]
+                : [{ label: 'East' }, { label: 'West' }],
+              custom: !instant,
+            },
+          ],
+        },
+      }) as Extract<ToolPartValue, { type: 'dynamic-tool' }>;
+
+    const pending = () => new Promise<void>(() => undefined);
+
+    render(
+      <>
+        <QuestionToolRender part={part(true)} addToolOutput={vi.fn(pending)} dismiss={vi.fn()} />
+        <QuestionToolRender part={part(false)} addToolOutput={vi.fn(pending)} dismiss={vi.fn()} />
+      </>,
+    );
+
+    const staging = screen.getByRole('button', { name: /Staging/ });
+
+    expect(staging.hasAttribute('role')).toBe(false);
+    expect(slideClasses(staging)).toEqual(['fb-slide-right-1']);
+    expect(slideClasses(screen.getByRole('radio', { name: /East/ }))).toEqual([]);
   });
 });
 

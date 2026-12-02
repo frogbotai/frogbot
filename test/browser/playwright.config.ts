@@ -405,6 +405,7 @@ const testProjects = [
       'navStandalone.browser.spec.ts',
       'chatRowHover.browser.spec.ts',
       'settingsShell.browser.spec.ts',
+      'slideMotion.browser.spec.ts',
       'uiParity.browser.spec.ts',
       'uploadDropzone.browser.spec.ts',
     ],
