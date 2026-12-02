@@ -101,14 +101,21 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
 };
 
 /**
- * Translates the cross-provider `reasoning_effort` param into Bedrock's native
+ * Translates the cross-provider `reasoning_effort` param, and the `/v1/messages`
+ * `thinking` param re-homed under `anthropic`, into Bedrock's native
  * `reasoningConfig`. Runs before `forwardLanguageParams` drains the `unknown`
  * namespace for Bedrock. Only fires for Claude; explicit `reasoningConfig` wins.
- * Manual-thinking models (Claude 3.7, 4.0–4.5) get a token budget; every later
- * Claude model gets adaptive thinking with `maxReasoningEffort`.
+ * Manual-thinking models (Claude 3.7, 4.0–4.5) get a token budget, and ignore the
+ * effort when `thinking` is explicit. Every later Claude model gets
+ * `maxReasoningEffort`, beside the caller's `thinking` or with adaptive thinking.
+ * The effort is removed from `unknown` so the SDK doesn't send it as a stray field.
  */
 export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   if (!args.model.includes('claude') && !args.model.includes('anthropic.')) return;
+
+  const unknown = args.providerOptions['unknown'];
+  const effort = unknown?.['reasoning_effort'];
+  if (unknown) delete unknown['reasoning_effort'];
 
   const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
   const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
@@ -120,6 +127,10 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
     args.providerOptions['anthropic'] as
       { thinking?: { type?: unknown; budgetTokens?: unknown; display?: unknown } } | undefined
   )?.thinking;
+
+  const { manual } = claudeInfo(args.model);
+  const maxReasoningEffort =
+    !manual && typeof effort === 'string' ? claudeAdaptiveEffort(effort) : undefined;
 
   if (
     anthropicThinking?.type === 'enabled' ||
@@ -136,18 +147,16 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
         ...(typeof anthropicThinking.display === 'string'
           ? { display: anthropicThinking.display }
           : {}),
+        ...(maxReasoningEffort ? { maxReasoningEffort } : {}),
       },
     };
 
     return;
   }
 
-  const unknown = args.providerOptions['unknown'];
-  const effort = unknown?.['reasoning_effort'];
   if (typeof effort !== 'string') return;
 
-  if (!claudeInfo(args.model).manual) {
-    const maxReasoningEffort = claudeAdaptiveEffort(effort);
+  if (!manual) {
     if (!maxReasoningEffort) return;
 
     args.providerOptions['bedrock'] = {

@@ -332,4 +332,60 @@ describe('bedrockThinkingEffort', () => {
 
     expect(args.providerOptions['bedrock']).toEqual({ reasoningConfig: { type: 'disabled' } });
   });
+
+  it('adds maxReasoningEffort to explicit adaptive thinking on adaptive models', () => {
+    const args = makeArgs('us.anthropic.claude-haiku-5-5', {
+      operation: 'messages',
+      providerOptions: {
+        unknown: { reasoning_effort: 'xhigh' },
+        anthropic: { thinking: { type: 'adaptive', display: 'omitted' } },
+      },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({
+      reasoningConfig: { type: 'adaptive', display: 'omitted', maxReasoningEffort: 'xhigh' },
+    });
+  });
+
+  it('adds maxReasoningEffort to explicitly disabled thinking on adaptive models', () => {
+    const args = makeArgs('us.anthropic.claude-haiku-5-5', {
+      operation: 'messages',
+      providerOptions: {
+        unknown: { reasoning_effort: 'low' },
+        anthropic: { thinking: { type: 'disabled' } },
+      },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({
+      reasoningConfig: { type: 'disabled', maxReasoningEffort: 'low' },
+    });
+  });
+
+  it('re-homes explicit thinking without an effort unchanged on adaptive models', () => {
+    const args = makeArgs('us.anthropic.claude-haiku-5-5', {
+      operation: 'messages',
+      providerOptions: { anthropic: { thinking: { type: 'adaptive' } } },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({ reasoningConfig: { type: 'adaptive' } });
+  });
+
+  it('ignores the effort with explicit thinking on manual models', () => {
+    for (const thinking of [{ type: 'enabled', budgetTokens: 2048 }, { type: 'disabled' }]) {
+      const args = makeArgs('global.anthropic.claude-haiku-4-5-20251001-v1:0', {
+        operation: 'messages',
+        providerOptions: { unknown: { reasoning_effort: 'high' }, anthropic: { thinking } },
+      });
+
+      void bedrockThinkingEffort(args);
+
+      expect(args.providerOptions['bedrock']).toEqual({ reasoningConfig: thinking });
+    }
+  });
 });
