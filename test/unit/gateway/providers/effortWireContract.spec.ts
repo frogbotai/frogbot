@@ -123,7 +123,12 @@ function reasoningField(testCase: Case): string[] {
     return ['generationConfig', 'thinkingConfig'];
   }
 
-  if (provider === 'bedrock') return ['additionalModelRequestFields', 'reasoning_config'];
+  if (provider === 'bedrock') {
+    return model.includes('.openai.')
+      ? ['additionalModelRequestFields', 'reasoning', 'effort']
+      : ['additionalModelRequestFields', 'reasoning_config'];
+  }
+
   if (provider === 'cohere') return ['thinking'];
   if (provider === 'openai' || provider === 'xai') return ['reasoning', 'effort'];
 

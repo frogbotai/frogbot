@@ -5,6 +5,7 @@ import type {
 
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
+import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import { claudeAdaptiveEffort, claudeInfo } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
 
@@ -182,8 +183,50 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   };
 };
 
+function takesConverseEffort(model: string): boolean {
+  const entry = DEFAULT_MODEL_CATALOG.get(model) ?? DEFAULT_MODEL_CATALOG.get(`bedrock/${model}`);
+
+  return (
+    entry?.sdk?.npm !== '@ai-sdk/amazon-bedrock/mantle' &&
+    (entry?.capabilities.reasoningOptions?.some((option) => option.type === 'effort') ?? false)
+  );
+}
+
+/**
+ * Translates `reasoning_effort` into Converse's `reasoningConfig.maxReasoningEffort` for the
+ * non-Claude models the catalog lists with an effort option (GPT on Bedrock, for example), as
+ * their reasoning variants do. The effort is consumed, so it doesn't also reach Converse as an
+ * unknown top-level `reasoningEffort`. Explicit `reasoningConfig` wins.
+ */
+export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
+  if (args.model.includes('claude') || args.model.includes('anthropic.')) return;
+
+  const unknown = args.providerOptions['unknown'];
+  const effort = unknown?.['reasoning_effort'];
+  if (typeof effort !== 'string' || !takesConverseEffort(args.model)) return;
+
+  const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
+  const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
+    { reasoningConfig?: unknown } | undefined;
+
+  if (bedrockOpts?.reasoningConfig || amazonBedrockOpts?.reasoningConfig) return;
+
+  const maxReasoningEffort = claudeAdaptiveEffort(effort);
+  if (!maxReasoningEffort) return;
+
+  args.providerOptions['bedrock'] = {
+    ...(args.providerOptions['bedrock'] ?? {}),
+    ...({
+      reasoningConfig: { type: 'enabled', maxReasoningEffort },
+    } satisfies BedrockProviderOptions),
+  };
+
+  delete unknown['reasoning_effort'];
+};
+
 export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [
   bedrockThinkingEffort,
+  bedrockReasoningEffort,
   bedrockCachePoint,
   bedrockEmbedDimensions,
 ];

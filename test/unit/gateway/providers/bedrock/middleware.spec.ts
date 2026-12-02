@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BeforeUpstreamHookArgs } from '../../../../../packages/gateway/src/hooks.js';
 import {
   bedrockCachePoint,
+  bedrockReasoningEffort,
   bedrockThinkingEffort,
 } from '../../../../../packages/gateway/src/providers/bedrock/middleware.js';
 
@@ -386,6 +387,47 @@ describe('bedrockThinkingEffort', () => {
       void bedrockThinkingEffort(args);
 
       expect(args.providerOptions['bedrock']).toEqual({ reasoningConfig: thinking });
+    }
+  });
+});
+
+describe('bedrockReasoningEffort', () => {
+  const effortArgs = (model: string, bedrock?: Record<string, unknown>) =>
+    makeArgs(model, {
+      providerOptions: {
+        unknown: { reasoning_effort: 'minimal' },
+        ...(bedrock ? { bedrock } : {}),
+      },
+    });
+
+  it('sends a catalog effort model maxReasoningEffort and consumes reasoning_effort', async () => {
+    const args = effortArgs('bedrock/global.openai.gpt-6.2-astra');
+
+    await bedrockReasoningEffort(args);
+
+    expect(args.providerOptions).toEqual({
+      unknown: {},
+      bedrock: { reasoningConfig: { type: 'enabled', maxReasoningEffort: 'low' } },
+    });
+  });
+
+  it('keeps an explicit reasoningConfig', async () => {
+    const reasoningConfig = { type: 'disabled' };
+    const args = effortArgs('global.openai.gpt-6.2-astra', { reasoningConfig });
+
+    await bedrockReasoningEffort(args);
+
+    expect(args.providerOptions.bedrock).toEqual({ reasoningConfig });
+    expect(args.providerOptions.unknown).toEqual({ reasoning_effort: 'minimal' });
+  });
+
+  it('leaves models the catalog lists without an effort option, and Claude, alone', async () => {
+    for (const model of ['meta.llama3-70b-instruct-v1:0', 'anthropic.claude-opus-4-7']) {
+      const args = effortArgs(model);
+
+      await bedrockReasoningEffort(args);
+
+      expect(args.providerOptions).toEqual({ unknown: { reasoning_effort: 'minimal' } });
     }
   });
 });
