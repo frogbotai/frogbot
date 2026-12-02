@@ -47,11 +47,17 @@ function modelsFor(provider: Provider): string[] {
       (entry.capabilities.reasoningOptions?.length ?? 0) > 0,
   );
 
-  const manualClaude = CLAUDE_PROVIDERS.has(provider)
-    ? newest(entries.filter((entry) => isClaude(entry.id) && claudeInfo(entry.id).manual))
-    : undefined;
+  const claude = CLAUDE_PROVIDERS.has(provider)
+    ? entries.filter((entry) => isClaude(entry.id))
+    : [];
 
-  return [newest(entries), manualClaude].flatMap((entry) => (entry ? [entry.id] : []));
+  const models = [
+    newest(entries),
+    newest(claude.filter((entry) => !claudeInfo(entry.id).manual)),
+    newest(claude.filter((entry) => claudeInfo(entry.id).manual)),
+  ].flatMap((entry) => (entry ? [entry.id] : []));
+
+  return [...new Set(models)];
 }
 
 const CASES: Case[] = PROVIDERS.flatMap((provider) =>
@@ -148,34 +154,51 @@ afterEach(() => {
 });
 
 describe('reasoning effort wire contract', () => {
-  it('covers every provider that has a reasoning model in the catalog', () => {
+  it('covers every provider with a reasoning model, and both Claude kinds on Claude hosts', () => {
     const covered = new Set(CASES.map((testCase) => testCase.provider));
+    const claudeModels = (provider: string) =>
+      CASES.filter((testCase) => testCase.provider === provider && isClaude(testCase.model));
 
-    expect(PROVIDERS.filter((provider) => !covered.has(provider))).toEqual(['perplexity']);
+    expect(
+      PROVIDERS.filter((provider) => provider !== 'perplexity' && !covered.has(provider)),
+    ).toEqual([]);
+
+    for (const provider of CLAUDE_PROVIDERS) {
+      const manual = claudeModels(provider).map((testCase) => claudeInfo(testCase.model).manual);
+
+      expect(new Set(manual), provider).toEqual(new Set([true, false]));
+    }
+
     expect(CASES.some((testCase) => isVertexAnthropicModel(testCase.model))).toBe(true);
   });
 
-  it.each(CASES)('$provider $model $route', async (testCase) => {
-    const wire = createWireApp([testCase.provider]);
-    const { path, body } = request(testCase);
+  it.each(CASES.map((testCase) => [`${testCase.model} ${testCase.route}`, testCase] as const))(
+    '%s',
+    async (_, testCase) => {
+      const wire = createWireApp([testCase.provider]);
+      const { path, body } = request(testCase);
 
-    const response = await wire.app.request(`http://localhost${path}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...body, stream: true }),
-    });
+      const response = await wire.app.request(`http://localhost${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...body, stream: true }),
+      });
 
-    const text = await response.text();
+      const text = await response.text();
 
-    expect(response.status, text).toBe(200);
-    expect(wire.requests).toHaveLength(1);
-    expect(wire.warnings, 'afterUpstream ran once').toHaveLength(1);
+      expect(response.status, text).toBe(200);
+      expect(wire.requests).toHaveLength(1);
+      expect(wire.warnings, 'afterUpstream ran once').toHaveLength(1);
 
-    const upstream = wire.requests[0]?.body;
-    const field = reasoningField(testCase);
+      const upstream = wire.requests[0]?.body;
+      const field = reasoningField(testCase);
 
-    expect(at(upstream, field), `${field.join('.')} in ${JSON.stringify(upstream)}`).toBeDefined();
-    expect(unsupportedWarnings(wire.warnings[0])).toEqual([]);
-    expect(upstream).toMatchSnapshot();
-  });
+      expect(
+        at(upstream, field),
+        `${field.join('.')} in ${JSON.stringify(upstream)}`,
+      ).toBeDefined();
+      expect(unsupportedWarnings(wire.warnings[0])).toEqual([]);
+      expect(upstream).toMatchSnapshot();
+    },
+  );
 });
