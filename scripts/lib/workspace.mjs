@@ -4,7 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const PINNED_ENV = { FROGBOT_DATABASE: 'sqlite', FROGBOT_SECRET: 'frogbot-generate-types' };
+const PINNED_ENV = {
+  DATABASE_URL: 'file::memory:',
+  FROGBOT_DATABASE: 'sqlite',
+  FROGBOT_SECRET: 'frogbot-generate-types',
+};
 
 const PASSED_ENV = ['PATH', 'HOME', 'TMPDIR', 'SystemRoot'];
 
