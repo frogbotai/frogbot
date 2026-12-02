@@ -130,6 +130,21 @@
     order: 1;
   }
 
+  .fb-record-panel__body .document-fields__edit:has(> .collection-edit__auth) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fb-record-panel__body .document-fields__edit > .collection-edit__auth,
+  .fb-record-panel__body .document-fields__edit > .collection-edit__auth ~ .document-fields__fields,
+  .fb-record-panel__body
+    .document-fields__edit
+    > .collection-edit__auth
+    ~ .document-fields__fields
+    ~ * {
+    order: 1;
+  }
+
   .fb-record-panel__body .document-fields__sidebar-wrap {
     border: 0;
     padding: 0 var(--spacer-5) var(--spacer-6);

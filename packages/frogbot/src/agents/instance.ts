@@ -13,6 +13,7 @@ import { generateId, ToolLoopAgent, wrapLanguageModel } from 'ai';
 import { toHookUsage } from '../ai/hooks.js';
 import { logUsage } from '../ai/logUsage.js';
 import { resolveModelInputs } from '../ai/modelInputs.js';
+import { resolveModelDefaultReasoning } from '../ai/reasoning.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { AIOutput, SanitizedAIConfig } from '../ai/types.js';
 import { resolveChatContext } from '../chat/chatContext.js';
@@ -223,6 +224,8 @@ export function createAgentInstance(
           run.models[stepNumber] = run.selection.model;
 
           const { model, variant } = run.selection;
+          const providerOptions =
+            variant?.providerOptions ?? resolveModelDefaultReasoning({ config, model });
 
           const steeredMessages =
             steered.length === 0
@@ -266,7 +269,7 @@ export function createAgentInstance(
               run.compaction && config.compaction.auto
                 ? wrapLanguageModel({ model: stepModel, middleware: overflowRetry(run.compaction) })
                 : stepModel,
-            ...(variant ? { providerOptions: variant.providerOptions } : {}),
+            ...(providerOptions ? { providerOptions } : {}),
             messages: shape(stepMessages),
           };
         },
