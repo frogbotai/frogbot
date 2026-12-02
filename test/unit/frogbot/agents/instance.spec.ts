@@ -1381,6 +1381,54 @@ describe('agent tool approval', () => {
   });
 });
 
+describe('agent default reasoning', () => {
+  const BEDROCK_SONNET = 'bedrock/us.anthropic.claude-sonnet-5-5' as AgentModelId;
+  const ANTHROPIC_SONNET = 'anthropic/claude-sonnet-5-5' as AgentModelId;
+  const adaptive = { type: 'adaptive', display: 'summarized' };
+
+  async function firstStep(model: AgentModelId, reasoning?: string) {
+    const req = makeReq();
+    const config = makeConfig(emptyHooks());
+    const agent = createAgentInstance(
+      { slug: 'support', model: { default: model, options: [model] }, instructions: 'Help' },
+      makeDeps(
+        { ...config, providers: { ...config.providers, bedrock: true, anthropic: true } },
+        req,
+      ),
+    );
+
+    await agent.generate({ prompt: 'Hello', req, ...(reasoning && { reasoning }) });
+
+    const prepareStep = agentState.prepared?.prepareStep as (args: {
+      messages: ModelMessage[];
+      stepNumber: number;
+    }) => Promise<Record<string, unknown>>;
+
+    return prepareStep({ messages: [{ role: 'user', content: 'Hello' }], stepNumber: 0 });
+  }
+
+  it.each([
+    [BEDROCK_SONNET, { bedrock: { reasoningConfig: adaptive } }],
+    [ANTHROPIC_SONNET, { anthropic: { thinking: adaptive } }],
+  ])('asks %s for the thinking summary when no level is picked', async (model, expected) => {
+    expect((await firstStep(model)).providerOptions).toEqual(expected);
+  });
+
+  it.each([
+    [BEDROCK_SONNET, { bedrock: { reasoningConfig: { ...adaptive, maxReasoningEffort: 'low' } } }],
+    [ANTHROPIC_SONNET, { anthropic: { thinking: adaptive, effort: 'low' } }],
+  ])('sends the picked preset unchanged on %s', async (model, expected) => {
+    expect((await firstStep(model, 'low')).providerOptions).toEqual(expected);
+  });
+
+  it.each(['anthropic/claude-haiku-4-5', 'openai/gpt-6-sol'] as AgentModelId[])(
+    'sends no reasoning options for %s when no level is picked',
+    async (model) => {
+      expect(await firstStep(model)).not.toHaveProperty('providerOptions');
+    },
+  );
+});
+
 describe('agent steer messages', () => {
   it('promotes steer messages from the same author at each step boundary', async () => {
     const steer: UIMessage = {
