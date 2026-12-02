@@ -238,6 +238,79 @@ describe('private addresses', () => {
   });
 });
 
+describe('review fixes', () => {
+  it('drops proxy-authorization and host on a redirect to another origin', async () => {
+    const target = createServer((req, res) =>
+      res.end(
+        JSON.stringify({ proxy: req.headers['proxy-authorization'], host: req.headers.host }),
+      ),
+    );
+
+    const targetPort = await listen(target);
+    const redirector = createServer((_req, res) => {
+      res.writeHead(307, { location: `http://localhost:${targetPort}/` });
+      res.end();
+    });
+
+    const port = await listen(redirector);
+
+    const result = await http.sendRequest({
+      input: {
+        method: 'GET',
+        url: `http://127.0.0.1:${port}/`,
+        headers: { 'proxy-authorization': 'Basic secret', host: `127.0.0.1:${port}` },
+      },
+      req: {} as never,
+    });
+
+    expect(result.body).toEqual({ host: `localhost:${targetPort}` });
+  });
+
+  it('names the full URL when a host name resolves to a private address', async () => {
+    await expect(
+      createHttp().sendRequest({
+        input: { method: 'GET', url: 'http://localhost:65000/admin' },
+        req: {} as never,
+      }),
+    ).rejects.toThrow('Refused to fetch http://localhost:65000/admin: it resolves to a private');
+  });
+
+  it('reports a host that does not resolve without the allowPrivateNetwork hint', async () => {
+    const error = await createHttp()
+      .sendRequest({
+        input: { method: 'GET', url: 'http://missing.invalid/page' },
+        req: {} as never,
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).toContain('http://missing.invalid/page');
+    expect(String(error)).toContain('could not be resolved');
+    expect(String(error)).not.toContain('allowPrivateNetwork');
+  });
+
+  it.each([300, 304])(
+    'returns a %i response with a location instead of following it',
+    async (status) => {
+      const target = createServer((_req, res) => res.end('followed'));
+      const targetPort = await listen(target);
+      const redirector = createServer((_req, res) => {
+        res.writeHead(status, { location: `http://127.0.0.1:${targetPort}/` });
+        res.end();
+      });
+
+      const port = await listen(redirector);
+
+      const result = await http.sendRequest({
+        input: { method: 'GET', url: `http://127.0.0.1:${port}/` },
+        req: {} as never,
+      });
+
+      expect(result.status).toBe(status);
+    },
+  );
+});
+
 describe('fetchPage', () => {
   const page = `<html><head><title>T</title><style>.x{}</style><script>alert(1)</script></head>
 <body><h1>Frogs</h1><p>Frogs are <a href="/amphibians">amphibians</a> &amp; jump.</p></body></html>`;
