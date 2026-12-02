@@ -36,7 +36,7 @@ type Case = { provider: Provider; model: string; route: Route };
 const isClaude = (id: string) => id.includes('claude') || id.includes('anthropic.');
 
 function newest(entries: ModelCatalogEntry[]): ModelCatalogEntry | undefined {
-  return entries.toSorted((a, b) => (b.created ?? '').localeCompare(a.created ?? ''))[0];
+  return [...entries].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''))[0];
 }
 
 function modelsFor(provider: Provider): string[] {
