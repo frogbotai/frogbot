@@ -856,7 +856,10 @@ async function composerLayout(page: Page) {
       return [left, top, width, height].map(round);
     };
 
-    const selector = composer.querySelector('.fb-model-selector__trigger')!.getBoundingClientRect();
+    const triggerElement = composer.querySelector('.fb-model-selector__trigger')!;
+    const slide = new DOMMatrix(getComputedStyle(triggerElement).transform);
+    const rect = triggerElement.getBoundingClientRect();
+    const selector = { left: rect.left - slide.e, top: rect.top - slide.f };
     const start = composer.querySelectorAll(
       '.fb-composer__start > :not(.fb-model-selector__trigger)',
     );
