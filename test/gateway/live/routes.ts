@@ -5,10 +5,12 @@ import { createApp } from '../../../packages/gateway/src/app.js';
 import {
   buildProviderRegistry,
   type ProviderConfigMap,
+  type ProviderRegistry,
   providers,
 } from '../../../packages/gateway/src/providers/registry.js';
 import { parseSse } from '../../__helpers/gateway/parse-sse.js';
 import { type JsonResponse, postJson } from '../../__helpers/gateway/post-json.js';
+import { unsupportedWarnings } from '../../__helpers/gateway/warnings.js';
 import { FIXTURE_FACTS, fixtureFile } from '../../live/live.js';
 import type { LiveProviderEntry } from './matrix.js';
 
@@ -19,6 +21,33 @@ export type LiveAppOptions = {
   upstreamTimeoutMs?: number;
 };
 
+const warningsByApp = new WeakMap<LiveApp, unknown[]>();
+
+function createLiveApp(registry: ProviderRegistry, options: LiveAppOptions): LiveApp {
+  const warnings: unknown[] = [];
+  const app = createApp({
+    registry,
+    ...options,
+    hooks: { afterUpstream: [(args) => void warnings.push(...(args.warnings ?? []))] },
+  });
+
+  warningsByApp.set(app, warnings);
+
+  return app;
+}
+
+/**
+ * Fails on any `unsupported` warning the SDK returned since the last check, because each one is an
+ * option the gateway sent and the SDK dropped.
+ */
+export function expectNoUnsupportedWarnings(app: LiveApp): void {
+  const warnings = warningsByApp.get(app) ?? [];
+  const unsupported = unsupportedWarnings(warnings);
+
+  warnings.length = 0;
+  expect(unsupported, 'SDK unsupported warnings').toEqual([]);
+}
+
 export function makeLiveApp(entry: LiveProviderEntry, options: LiveAppOptions = {}): LiveApp {
   if (entry.compat) {
     const apiKey = process.env[entry.compat.apiKeyEnv];
@@ -26,7 +55,7 @@ export function makeLiveApp(entry: LiveProviderEntry, options: LiveAppOptions = 
       [entry.label]: { baseURL: entry.compat.baseURL, apiKey },
     });
 
-    return createApp({ registry, ...options });
+    return createLiveApp(registry, options);
   }
 
   const name = entry.provider;
@@ -45,7 +74,7 @@ export function makeLiveApp(entry: LiveProviderEntry, options: LiveAppOptions = 
   (cfgMap as Record<string, unknown>)[name] = cfg;
   const registry = buildProviderRegistry(cfgMap);
 
-  return createApp({ registry, ...options });
+  return createLiveApp(registry, options);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -73,11 +102,26 @@ async function withRetry<T extends { status: number; headers: Headers }>(
   return last!;
 }
 
-export async function post<T>(app: LiveApp, path: string, body: unknown): Promise<JsonResponse<T>> {
-  return withRetry(() => postJson<T>(app, path, body));
+function clearWarnings(app: LiveApp): void {
+  const warnings = warningsByApp.get(app);
+
+  if (warnings) warnings.length = 0;
 }
 
+export async function post<T>(app: LiveApp, path: string, body: unknown): Promise<JsonResponse<T>> {
+  clearWarnings(app);
+
+  const response = await withRetry(() => postJson<T>(app, path, body));
+
+  expectNoUnsupportedWarnings(app);
+
+  return response;
+}
+
+/** Posts without checking warnings: a streamed body's warnings arrive once it is read. */
 export async function postRaw(app: LiveApp, path: string, body: unknown): Promise<Response> {
+  clearWarnings(app);
+
   return withRetry(async () =>
     app.request(`http://localhost${path}`, {
       method: 'POST',
@@ -144,6 +188,7 @@ export async function expectChatStream(app: LiveApp, model: string): Promise<voi
   const text = chunks.map((c) => c.choices?.[0]?.delta?.content ?? '').join('');
   expect(text.length).toBeGreaterThan(0);
   expect(chunks.some((c) => c.choices?.[0]?.finish_reason)).toBe(true);
+  expectNoUnsupportedWarnings(app);
 }
 
 type MessagesBody = {
@@ -201,6 +246,7 @@ export async function expectMessagesStream(app: LiveApp, model: string): Promise
     .join('');
 
   expect(text.length).toBeGreaterThan(0);
+  expectNoUnsupportedWarnings(app);
 }
 
 type ResponsesBody = {
@@ -247,6 +293,7 @@ export async function expectResponsesStream(app: LiveApp, model: string): Promis
     .join('');
 
   expect(text.length).toBeGreaterThan(0);
+  expectNoUnsupportedWarnings(app);
 }
 
 type EmbeddingsBody = {
@@ -349,6 +396,7 @@ export async function expectSpeech(app: LiveApp, model: string, voice: string): 
   expect(res.headers.get('content-type')).toContain('audio');
   const bytes = new Uint8Array(await res.arrayBuffer());
   expect(bytes.length).toBeGreaterThan(500);
+  expectNoUnsupportedWarnings(app);
 }
 
 type ImagesBody = { data?: Array<{ b64_json?: string }> };
