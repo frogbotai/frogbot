@@ -72,3 +72,15 @@ tools: [exa.search, exa.getContents, exa.findSimilarPages]
 ```
 
 Pass the whole piece, such as `tools: [exa]`, only when the agent should receive all four actions.
+
+## Read the pages a search finds
+
+Search returns titles, links and snippets. To let the agent read a result in full, add `fetchPage` from the [HTTP piece](/pieces/index#read-web-pages-with-the-http-piece), which needs no key:
+
+```ts
+import { createHttp } from '@frogbotai/piece-http'
+
+const http = createHttp()
+
+tools: [braveSearch.searchWeb, http.fetchPage]
+```

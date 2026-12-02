@@ -1,7 +1,7 @@
 {
   "name": "@frogbotai/piece-http",
   "version": "0.43.0",
-  "description": "HTTP tools for FrogBot.",
+  "description": "HTTP tools for FrogBot: requests, web page reads and URL parsing.",
   "license": "MIT",
   "author": "Colby Gilbert",
   "type": "module",
@@ -24,14 +24,16 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "turndown": "7.2.0"
   },
   "peerDependencies": {
     "frogbot": "workspace:*"
   },
   "devDependencies": {
     "frogbot": "workspace:*",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "@types/turndown": "^5.0.6"
   },
   "publishConfig": {
     "access": "public",
