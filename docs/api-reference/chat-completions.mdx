@@ -99,7 +99,15 @@ curl https://app.frogbot.ai/api/v1/chat/completions \
 <ParamField body="reasoning_effort" type="string">
   Constrains effort on reasoning for supported reasoning models. Higher values use more compute, improving quality at the cost of latency and tokens.
 
-Options: `low`, `medium`, `high`
+Options: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`
+
+| Model                                                        | What the effort does                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------- |
+| Has effort levels                                            | Sends the level, or the nearest level above it the model has |
+| Has only an on/off switch (for example DeepSeek, Kimi, Qwen and GLM on Bedrock, Gemma) | `none` turns thinking off; any other effort turns it on    |
+| No reasoning                                                 | Ignored                                                    |
+
+A reasoning setting you pass yourself, such as `reasoning_config`, wins over `reasoning_effort`.
 
 ```json
 "medium"
