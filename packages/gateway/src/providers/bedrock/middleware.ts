@@ -218,6 +218,8 @@ function callerFields(providerOptions: Record<string, Options>, namespace: strin
 
 function hasExplicitReasoning(providerOptions: Record<string, Options>, fields: Options): boolean {
   return Boolean(
+    providerOptions['unknown']?.['reasoning_config'] ??
+    providerOptions['unknown']?.['reasoningConfig'] ??
     record(providerOptions['bedrock'])?.['reasoningConfig'] ??
     record(providerOptions['amazonBedrock'])?.['reasoningConfig'] ??
     fields['reasoningConfig'] ??
@@ -243,22 +245,19 @@ function applyPreset(providerOptions: Record<string, Options>, preset: Record<st
   for (const [name, options] of Object.entries(preset)) {
     const namespace = name === 'bedrock' ? converseNamespace(providerOptions) : name;
     const caller = providerOptions[namespace] ?? {};
-    const presetFields = record(options['additionalModelRequestFields']);
+    const fields = callerFields(providerOptions, namespace);
+    const presetFields =
+      record(options['additionalModelRequestFields']) ?? (name === 'bedrock' ? {} : undefined);
+
+    const merged = presetFields && mergeFields(presetFields, fields);
 
     providerOptions[namespace] = {
       ...options,
       ...caller,
-      ...(presetFields
-        ? {
-            additionalModelRequestFields: mergeFields(
-              presetFields,
-              callerFields(providerOptions, namespace),
-            ),
-          }
-        : {}),
+      ...(merged && Object.keys(merged).length > 0 ? { additionalModelRequestFields: merged } : {}),
     };
 
-    if (presetFields && unknown) for (const key of PASSTHROUGH_FIELDS) delete unknown[key];
+    if (merged && unknown) for (const key of PASSTHROUGH_FIELDS) delete unknown[key];
   }
 }
 

@@ -235,4 +235,32 @@ describe('bedrockReasoningEffort: caller options win', () => {
       maxReasoningEffort: 'high',
     });
   });
+
+  it('chat: a top-level passthrough reasoning_config keeps thinking off', async () => {
+    for (const model of ['bedrock/deepseek.v3.2', 'bedrock/us.amazon.nova-2-lite-v1:0']) {
+      const upstream = await chat({
+        model,
+        reasoning_effort: 'high',
+        reasoning_config: { type: 'disabled' },
+      });
+
+      expect(JSON.stringify(upstream), model).not.toContain('"enabled"');
+    }
+  });
+
+  it('amazonBedrock caller: a passthrough moves into amazonBedrock on Nova', async () => {
+    const a = args('bedrock/us.amazon.nova-2-lite-v1:0', {
+      unknown: { reasoning_effort: 'high', additional_model_request_fields: { top_k: 5 } },
+      amazonBedrock: { serviceTier: 'priority' },
+    });
+
+    await bedrockReasoningEffort(a);
+
+    expect(a.providerOptions['unknown']).toEqual({});
+    expect(a.providerOptions['amazonBedrock']).toEqual({
+      serviceTier: 'priority',
+      reasoningConfig: { type: 'enabled', maxReasoningEffort: 'high' },
+      additionalModelRequestFields: { top_k: 5 },
+    });
+  });
 });
