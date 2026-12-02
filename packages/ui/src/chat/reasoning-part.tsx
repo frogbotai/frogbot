@@ -9,6 +9,8 @@ export function ReasoningPart({ part }: { part: ReasoningUIPart }) {
   const live = useLive(part.state);
   const text = usePacedText(part.text, live);
 
+  if (part.state !== 'streaming' && !part.text.trim()) return null;
+
   return (
     <details className="fb-reasoning-part" data-part="reasoning" data-state={part.state}>
       <summary className="fb-reasoning-part__summary">

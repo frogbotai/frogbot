@@ -10,6 +10,8 @@ export type ReasoningVariant = {
   providerOptions: SharedV4ProviderOptions;
 };
 
+export type ResolveDefaultReasoningArgs = Pick<ResolveReasoningVariantsArgs, 'modelId' | 'options'>;
+
 export type ResolveReasoningVariantsArgs = {
   modelId: string;
   options: readonly ModelReasoningOption[] | undefined;
@@ -342,4 +344,31 @@ export function resolveReasoningVariants(args: ResolveReasoningVariantsArgs): Re
     label: reasoningLabel(preset),
     providerOptions: { [target.namespace]: structuredClone(preset.settings) },
   }));
+}
+
+/**
+ * Provider options for a run with no reasoning level picked. Claude 5 and later think adaptively by
+ * default but omit the thinking text unless asked, so they get the summary requested. Earlier
+ * models don't think by default, and asking for the summary would turn thinking on.
+ */
+export function resolveDefaultReasoning(
+  args: ResolveDefaultReasoningArgs,
+): SharedV4ProviderOptions | undefined {
+  const target = reasoningTarget(args);
+
+  if (!target || !args.options?.length) return undefined;
+
+  const claude = claudeInfo(target.id);
+
+  if (!claude.family || claude.major < 5) return undefined;
+
+  if (target.protocol === anthropicMessages) {
+    return { [target.namespace]: { thinking: { ...ADAPTIVE_THINKING } } };
+  }
+
+  if (target.protocol === bedrockConverse && target.id.includes('anthropic')) {
+    return { [target.namespace]: { reasoningConfig: { ...ADAPTIVE_THINKING } } };
+  }
+
+  return undefined;
 }
