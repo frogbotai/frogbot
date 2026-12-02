@@ -54,6 +54,7 @@ function languageModel(modelId: string): GatewayLanguageModel {
     .build({
       apiKey: 'test',
       region: 'us-east-1',
+      workspaceId: 'test-workspace',
       project: 'test-project',
       location: 'global',
       googleAuthOptions: {
@@ -230,6 +231,26 @@ describe('reasoning variant wire contract', () => {
     });
 
     expect(body.additionalModelRequestFields).toEqual({ thinking: { type: 'disabled' } });
+  });
+
+  it('anthropic-aws sends reasoning_effort as adaptive thinking and effort', async () => {
+    const body = await send({
+      modelId: 'anthropic-aws/claude-haiku-5-5',
+      providerOptions: { unknown: { reasoning_effort: 'xhigh' } },
+    });
+
+    expect(body.output_config).toEqual({ effort: 'xhigh' });
+    expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
+  });
+
+  it('Bedrock does not send reasoning_effort as a top-level Converse field', async () => {
+    const body = await send({
+      modelId: 'bedrock/us.anthropic.claude-sonnet-4-5-20250929-v1:0',
+      providerOptions: { unknown: { reasoning_effort: 'high' } },
+    });
+
+    expect(body.additionalModelRequestFields).toMatchObject({ thinking: { type: 'enabled' } });
+    expect(body).not.toHaveProperty('reasoningEffort');
   });
 
   it('Bedrock sends Nova effort as reasoningConfig', async () => {
