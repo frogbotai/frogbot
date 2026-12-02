@@ -1,3 +1,5 @@
+import type { GoogleLanguageModelOptions } from '@ai-sdk/google';
+
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import {
   calculateReasoningBudgetFromEffort,
@@ -37,7 +39,9 @@ export function vertexThinkingBudget(namespace: string): BeforeUpstreamHook {
 
     args.providerOptions[namespace] = {
       ...(args.providerOptions[namespace] ?? {}),
-      thinkingConfig: { thinkingBudget: budgetTokens },
+      ...({
+        thinkingConfig: { thinkingBudget: budgetTokens },
+      } satisfies GoogleLanguageModelOptions),
     };
   };
 }

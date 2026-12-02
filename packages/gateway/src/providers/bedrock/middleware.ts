@@ -1,6 +1,12 @@
+import type {
+  AmazonBedrockEmbeddingModelOptions,
+  BedrockProviderOptions,
+} from '@ai-sdk/amazon-bedrock';
+
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { claudeAdaptiveEffort, claudeInfo } from '../reasoning.js';
+import type { OptionKeys } from '../types.js';
 
 /**
  * Injects Bedrock cache point markers into providerOptions when the model
@@ -90,12 +96,14 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
   const modelId = args.model.split('/').pop() ?? '';
   const isNova = modelId.startsWith('amazon.nova-') && modelId.includes('embed');
   const isCohere = modelId.includes('cohere.embed-');
-  const key = isNova ? 'embeddingDimension' : isCohere ? 'outputDimension' : 'dimensions';
 
-  args.providerOptions.bedrock = {
-    ...(args.providerOptions.bedrock ?? {}),
-    [key]: dimensions,
-  };
+  const options = isNova
+    ? ({ embeddingDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>)
+    : isCohere
+      ? ({ outputDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>)
+      : ({ dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>);
+
+  args.providerOptions.bedrock = { ...(args.providerOptions.bedrock ?? {}), ...options };
 
   delete unknown.dimensions;
 };
@@ -133,18 +141,18 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
     anthropicThinking?.type === 'disabled' ||
     anthropicThinking?.type === 'adaptive'
   ) {
+    const { budgetTokens, display } = anthropicThinking;
+
     args.providerOptions['bedrock'] = {
       ...(args.providerOptions['bedrock'] ?? {}),
-      reasoningConfig: {
-        type: anthropicThinking.type,
-        ...(typeof anthropicThinking.budgetTokens === 'number'
-          ? { budgetTokens: anthropicThinking.budgetTokens }
-          : {}),
-        ...(typeof anthropicThinking.display === 'string'
-          ? { display: anthropicThinking.display }
-          : {}),
-        ...(maxReasoningEffort ? { maxReasoningEffort } : {}),
-      },
+      ...({
+        reasoningConfig: {
+          type: anthropicThinking.type,
+          ...(typeof budgetTokens === 'number' ? { budgetTokens } : {}),
+          ...(display === 'summarized' || display === 'omitted' ? { display } : {}),
+          ...(maxReasoningEffort ? { maxReasoningEffort } : {}),
+        },
+      } satisfies BedrockProviderOptions),
     };
 
     return;
@@ -157,7 +165,9 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
 
     args.providerOptions['bedrock'] = {
       ...(args.providerOptions['bedrock'] ?? {}),
-      reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort },
+      ...({
+        reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort },
+      } satisfies BedrockProviderOptions),
     };
 
     return;
@@ -168,7 +178,7 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
 
   args.providerOptions['bedrock'] = {
     ...(args.providerOptions['bedrock'] ?? {}),
-    reasoningConfig: { type: 'enabled', budgetTokens },
+    ...({ reasoningConfig: { type: 'enabled', budgetTokens } } satisfies BedrockProviderOptions),
   };
 };
 

@@ -1,3 +1,5 @@
+import type { AnthropicProviderOptions } from '@ai-sdk/anthropic';
+
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { claudeAdaptiveEffort, claudeInfo } from '../reasoning.js';
@@ -28,9 +30,11 @@ export const claudeThinkingEffort: BeforeUpstreamHook = (args) => {
     if (!adaptiveEffort || anthropicOpts?.effort !== undefined) return;
 
     args.providerOptions['anthropic'] = {
-      thinking: { type: 'adaptive', display: 'summarized' },
+      ...({
+        thinking: { type: 'adaptive', display: 'summarized' },
+      } satisfies AnthropicProviderOptions),
       ...(args.providerOptions['anthropic'] ?? {}),
-      effort: adaptiveEffort,
+      ...({ effort: adaptiveEffort } satisfies AnthropicProviderOptions),
     };
 
     return;
@@ -44,7 +48,7 @@ export const claudeThinkingEffort: BeforeUpstreamHook = (args) => {
 
   args.providerOptions['anthropic'] = {
     ...(args.providerOptions['anthropic'] ?? {}),
-    thinking: { type: 'enabled', budgetTokens },
+    ...({ thinking: { type: 'enabled', budgetTokens } } satisfies AnthropicProviderOptions),
   };
 };
 

@@ -1,3 +1,5 @@
+import type { GoogleEmbeddingModelOptions } from '@ai-sdk/google';
+
 import type { BeforeUpstreamHook } from '../../hooks.js';
 
 export const googleEmbedDimensions: BeforeUpstreamHook = (args) => {
@@ -9,7 +11,7 @@ export const googleEmbedDimensions: BeforeUpstreamHook = (args) => {
 
   args.providerOptions.google = {
     ...(args.providerOptions.google ?? {}),
-    outputDimensionality: dimensions,
+    ...({ outputDimensionality: dimensions } satisfies GoogleEmbeddingModelOptions),
   };
 
   delete unknown.dimensions;
