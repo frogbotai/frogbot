@@ -48,7 +48,7 @@ export const sendRequest = defineAction({
   description: 'Send an HTTP request and return its status, headers, and body.',
   input: inputSchema,
   output,
-  async run({ input }) {
+  async run({ input, options }) {
     const url = new URL(input.url);
 
     for (const [key, value] of Object.entries(input.queryParams)) {
@@ -73,11 +73,12 @@ export const sendRequest = defineAction({
 
     const response = await sendHttpRequest({
       url,
+      followRedirects: input.followRedirects,
+      allowPrivateNetwork: options.allowPrivateNetwork,
       init: {
         method: input.method,
         headers: requestHeaders,
         body,
-        redirect: input.followRedirects ? 'follow' : 'manual',
         signal: input.timeout ? AbortSignal.timeout(input.timeout * 1000) : undefined,
       },
     });

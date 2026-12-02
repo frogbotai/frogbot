@@ -1139,10 +1139,19 @@ importers:
 
   packages/pieces/piece-http:
     dependencies:
+      turndown:
+        specifier: 7.2.0
+        version: 7.2.0
+      undici:
+        specifier: ^7.30.1
+        version: 7.30.1
       zod:
         specifier: ^4.3.6
         version: 4.4.3
     devDependencies:
+      '@types/turndown':
+        specifier: ^5.0.6
+        version: 5.0.6
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
@@ -11806,10 +11815,6 @@ packages:
     resolution: {integrity: sha512-cRZYrTDwWznlnRiPjggAGxZXanty6M8RV1ff8Wm4LWXBp7/IG8v5DnOm74DtUBp9OONpK75YlPnIjQqX0dBDtA==}
     engines: {node: '>=20.18.1'}
 
-  undici@7.29.0:
-    resolution: {integrity: sha512-IDxfleLmmbSskfWSUATiN1nfn2rDuvnMOqb5CWR92iIfojA0Ud+ulOAAEQ57LPr9rWmsreUyf5lwyao+7GNNVw==}
-    engines: {node: '>=20.18.1'}
-
   undici@7.30.1:
     resolution: {integrity: sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==}
     engines: {node: '>=20.18.1'}
@@ -12531,7 +12536,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.0
-      undici: 7.29.0
+      undici: 7.30.1
       zod: 4.4.3
 
   '@ai-sdk/provider-utils@5.0.49(zod@4.4.3)':
@@ -12540,7 +12545,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.0
-      undici: 7.29.0
+      undici: 7.30.1
       zod: 4.4.3
 
   '@ai-sdk/provider-utils@5.0.83(zod@4.4.3)':
@@ -21999,8 +22004,6 @@ snapshots:
   undici@6.27.0: {}
 
   undici@7.28.0: {}
-
-  undici@7.29.0: {}
 
   undici@7.30.1: {}
 
