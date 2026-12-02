@@ -44,4 +44,22 @@ describe('ReasoningPart', () => {
 
     expect(details.open).toBe(false);
   });
+
+  it.each([
+    ['empty', ''],
+    ['whitespace-only', ' \n\t'],
+  ])('renders nothing for a finished %s part', (_, text) => {
+    const done = render(<ReasoningPart part={{ ...part('done'), text }} />);
+    const stored = render(<ReasoningPart part={{ type: 'reasoning', text }} />);
+
+    expect(done.container.querySelector('[data-part="reasoning"]')).toBeNull();
+    expect(stored.container.querySelector('[data-part="reasoning"]')).toBeNull();
+  });
+
+  it('keeps the Thinking shimmer while an empty part streams', () => {
+    const { container } = render(<ReasoningPart part={{ ...part('streaming'), text: '' }} />);
+
+    expect(container.querySelector('[data-part="reasoning"]')).not.toBeNull();
+    expect(screen.getByText('Thinking').className).toBe('fb-thinking');
+  });
 });

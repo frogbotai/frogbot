@@ -267,11 +267,6 @@
                   "api-reference/models",
                   "api-reference/quota"
                 ]
-              },
-              {
-                "group": "Deep Research API",
-                "expanded": false,
-                "pages": ["api-reference/research-create", "api-reference/research-get", "api-reference/research-list"]
               }
             ]
           }
@@ -280,6 +275,9 @@
     ]
   },
   "redirects": [
+    { "source": "/api-reference/research-create", "destination": "/api-reference/index" },
+    { "source": "/api-reference/research-get", "destination": "/api-reference/index" },
+    { "source": "/api-reference/research-list", "destination": "/api-reference/index" },
     { "source": "/getting-started/setup", "destination": "/getting-started/installation" },
     { "source": "/getting-started/coding-agent", "destination": "/getting-started/installation" },
     { "source": "/configuration/admin-navigation", "destination": "/admin/admin-navigation" },

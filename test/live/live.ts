@@ -1,11 +1,22 @@
 import { readFileSync } from 'node:fs';
 
-import { describe } from 'vitest';
-
-export const LIVE = process.env.RUN_E2E === '1';
+import { describe, it } from 'vitest';
 
 export function missingKeys(keys: readonly string[]): string[] {
   return keys.filter((key) => !process.env[key]);
+}
+
+export type LiveMode = 'run' | 'skip' | 'fail';
+
+/** How a live suite with `keys` registers: run it, skip it, or, under `E2E_REQUIRE_KEYS=1`, fail it. */
+export function liveMode(keys: readonly string[]): { mode: LiveMode; missing: string[] } {
+  const missing = missingKeys(keys);
+
+  if (process.env.RUN_E2E !== '1') return { mode: 'skip', missing };
+
+  if (missing.length === 0) return { mode: 'run', missing };
+
+  return { mode: process.env.E2E_REQUIRE_KEYS === '1' ? 'fail' : 'skip', missing };
 }
 
 export function describeLive(
@@ -13,21 +24,29 @@ export function describeLive(
   { keys }: { keys: readonly string[] },
   fn: () => void,
 ): void {
-  const missing = missingKeys(keys);
+  const { mode, missing } = liveMode(keys);
+  const list = missing.join(', ');
 
-  if (!LIVE) {
-    describe.skip(name, fn);
-
-    return;
-  }
-
-  if (missing.length === 0) {
+  if (mode === 'run') {
     describe(name, fn);
 
     return;
   }
 
-  describe.skip(`${name} (missing ${missing.join(', ')})`, fn);
+  if (mode === 'fail') {
+    describe(name, () => {
+      it(`missing ${list}`, () => {
+        throw new Error(`E2E_REQUIRE_KEYS=1 and ${list} not set`);
+      });
+    });
+
+    return;
+  }
+
+  describe.skip(
+    missing.length > 0 && process.env.RUN_E2E === '1' ? `${name} (missing ${list})` : name,
+    fn,
+  );
 }
 
 export type LiveFixture = 'agreement.pdf' | 'receipt.png' | 'shapes.png' | 'speech.wav';

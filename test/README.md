@@ -468,21 +468,59 @@ Pass `--project` to narrow a run: a spec path alone still builds and starts ever
 
 ## Live tests (real credentials)
 
-Live tests call real providers and services with your own keys. They run locally only. `pnpm bump` starts Docker Desktop if needed, starts the Docker services (`pnpm docker:start`) and runs every project except unit and UI, which CI runs on every PR, with live suites on and at most 4 workers (`RUN_E2E=1 pnpm vitest run --project int --project e2e ... --maxWorkers=4`), then the Postgres and MongoDB adapter suites (`pnpm test:int:pg` and `pnpm test:int:mongo` with `test/database`, `test/search/*` and `test/kv/mongo-native.int.spec.ts`). Before the services it runs the UI packaging checks (`scripts/test-ui-package.mjs`, `scripts/test-ui-next.mjs`). `pnpm release` only builds and publishes.
+Live tests call real providers and services with your own keys. They run locally, and in the `live` workflow when you start it (below). `pnpm bump` starts Docker Desktop if needed, starts the Docker services (`pnpm docker:start`) and runs every project except unit and UI, which CI runs on every PR, with live suites on and at most 4 workers (`RUN_E2E=1 pnpm vitest run --project int --project e2e ... --maxWorkers=4`), then the Postgres and MongoDB adapter suites (`pnpm test:int:pg` and `pnpm test:int:mongo` with `test/database`, `test/search/*` and `test/kv/mongo-native.int.spec.ts`). Before the services it runs the UI packaging checks (`scripts/test-ui-package.mjs`, `scripts/test-ui-next.mjs`). `pnpm release` only builds and publishes.
 
 1. Copy `.env.live.example` to `.env.live.local` and fill in keys. Put credential files (GitHub app key, Vertex service account) in `.live-credentials/`. Both locations are gitignored.
 2. Run `node test/live/doctor.ts` to check every key with one cheap read-only call.
 3. Run `pnpm test:live`. Narrow a run with `E2E_PROVIDERS=openai,anthropic` or `E2E_ROUTES=cache,chat`, and override models with `E2E_MODEL_<LABEL>_<ROUTE>` (for example `E2E_MODEL_OPENAI_TEXT=gpt-5.5`).
 
-A suite whose keys are missing is skipped with the missing names in its title.
+A suite whose keys are missing is skipped with the missing names in its title. With `E2E_REQUIRE_KEYS=1` it registers one failing test named `missing <keys>` instead, so a missing key can't pass for a green run; `pnpm bump` and the workflow set it. `E2E_PROVIDERS` still decides which entries are selected.
 
 Each provider runs one text model: its newest fast-tier model. When a provider ships a new generation, update that one entry in `test/gateway/live/matrix.ts`. Provider suites run concurrently, so a full gateway pass takes about a minute.
 
+### Features come from the catalog
+
+An entry's `text` names only the model. The scenarios it runs come from that model's `DEFAULT_MODEL_CATALOG` entry (`<provider>/<model>`):
+
+| Feature                  | Catalog source                                  |
+| ------------------------ | ----------------------------------------------- |
+| `tools`                  | `capabilities.toolCalling`                      |
+| `json`                   | `capabilities.structuredOutput`                 |
+| `reasoning`              | `capabilities.reasoning`                        |
+| `thinking`               | `capabilities.reasoning`, and a Claude model id |
+| `cache`                  | `capabilities.promptCaching`                    |
+| `vision`, `pdf`, `audio` | `modalities.input` has `image`, `pdf`, `audio`  |
+
+- `skip: { <feature>: '<reason>' }` turns a feature off; the reason shows in the skipped suite's title (`PDFs (skipped: <reason>)`). Use it for a provider bug with an issue link, never to hide a gateway bug.
+- A model missing from the catalog fails the run. A provider with no catalog models at all (deepseek, azure) sets `uncataloged: '<reason>'` and hand-lists `features`; `test/unit/gateway/liveCoverage.spec.ts` refuses a hand list for a provider the catalog has.
+- `LIVE_EXCLUDED` in `matrix.ts` names each chat provider with catalog models but no entry, and why. The coverage spec runs in CI with no keys and fails when a provider is neither in `LIVE_MATRIX` nor in `LIVE_EXCLUDED`, or when a matrix key isn't passed to `.github/workflows/live.yml`.
+- `reasoningModels: ['<model>']` adds models that run only the reasoning and thinking scenarios, for a provider whose generations take different reasoning formats (Claude's adaptive effort versus a manual budget).
+
+### Reasoning scenarios
+
+`test/gateway/live/reasoning.ts` checks that reasoning happened, not just the answer:
+
+- Every value of the model's catalog `effort` option (or the gateway's `low, medium, high` for a budget-only model) on chat (`reasoning_effort`) and responses (`reasoning.effort`): 200 and the right answer.
+- At the highest effort, a multi-step question must come back with reasoning: chat `reasoning_content`, `reasoning_details` or `completion_tokens_details.reasoning_tokens`; responses a `reasoning` item or `output_tokens_details.reasoning_tokens`.
+- Claude models with an `effort` option, on `/v1/messages`: adaptive thinking with `output_config.effort` at the highest value returns a `thinking` block.
+
+`E2E_SWEEP=1` runs only these scenarios, for every catalog model with reasoning options on the selected providers (openrouter and vercel left out; on Bedrock only `us.` and unprefixed ids). Run it after `pnpm sync:catalog`, for example `RUN_E2E=1 E2E_SWEEP=1 E2E_PROVIDERS=bedrock pnpm vitest run --project gateway-e2e`.
+
+### Live workflow
+
+`.github/workflows/live.yml` runs `RUN_E2E=1 E2E_REQUIRE_KEYS=1 pnpm vitest run --project gateway-e2e` only when you start it from the Actions tab (`workflow_dispatch`). It never runs on a schedule or a PR, because live calls cost money. Its `sweep` input runs only the reasoning scenarios. It is not a required check.
+
+To turn it on, add in the repository's Actions settings:
+
+- The variable `LIVE_PROVIDERS`: the matrix labels to run, comma-separated (for example `openai,anthropic,bedrock,google`). The job doesn't run while it is unset.
+- A secret for each key those entries list in `matrix.ts`, named the same (`OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`, ...). `GOOGLE_APPLICATION_CREDENTIALS` holds the Vertex service account JSON itself; the workflow writes it to a file.
+
 | File                                      | Covers                                                                                                                  |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `test/gateway/live/matrix.ts`             | Which providers and models run, and which user features each scenario model supports                                    |
+| `test/gateway/live/matrix.ts`             | Which providers and models run, their catalog-derived features, `LIVE_EXCLUDED`, and the sweep set                      |
 | `test/gateway/live/matrix.e2e.spec.ts`    | Each provider's text model on all three wires, streamed and not, plus prompt caching; embeddings, rerank, audio, images |
 | `test/gateway/live/scenarios.e2e.spec.ts` | Tools, images, PDFs, audio input, structured output, reasoning, thinking, multi-turn, errors, overflow                  |
+| `test/gateway/live/sweep.e2e.spec.ts`     | `E2E_SWEEP=1`: the reasoning scenarios on every catalog reasoning model                                                 |
 | `test/live/rag.live.spec.ts`              | RAG: real embeddings, tenant-filtered hybrid search, model answers from the hit; local and hosted databases             |
 | `test/live/fixtures/`                     | Receipt photo, shapes image, two-page PDF, spoken WAV; facts they contain live in `FIXTURE_FACTS`                       |
 

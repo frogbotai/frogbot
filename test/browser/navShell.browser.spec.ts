@@ -219,6 +219,39 @@ test.describe('nav shell on desktop', () => {
     await expect(composerInput(page)).toBeVisible();
   });
 
+  test('grouped and ungrouped collections share one left edge, lined up with the group label', async ({
+    page,
+  }) => {
+    await loadWithSidebarOpen(page);
+
+    const section = page.locator('#frogbot-nav-section-collections');
+    const edges = (name: string) =>
+      section.getByRole('link', { name }).evaluate((link) => ({
+        link: Math.round(link.getBoundingClientRect().left),
+        icon: Math.round(link.querySelector('svg')!.getBoundingClientRect().left),
+      }));
+
+    const labelText = section
+      .locator('.frogbot-collections-section__group-label')
+      .evaluate((label) =>
+        Math.round(
+          label.getBoundingClientRect().left + parseFloat(getComputedStyle(label).paddingLeft),
+        ),
+      );
+
+    await expect(
+      section.locator('.frogbot-collections-section__group').getByRole('link', { name: 'Files' }),
+    ).toHaveCount(0);
+    await expect(
+      section.locator('.frogbot-collections-section__group').getByRole('link', { name: 'Chats' }),
+    ).toHaveCount(1);
+
+    const ungrouped = await edges('Files');
+
+    expect(await edges('Chats')).toEqual(ungrouped);
+    expect(await labelText).toBe(ungrouped.icon);
+  });
+
   test('collapsed sidebar stays visible as an icon rail', async ({ page }) => {
     await loadWithSidebarOpen(page);
 
