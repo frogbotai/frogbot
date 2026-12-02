@@ -9,6 +9,7 @@ import type { OpenAILanguageModelResponsesOptions } from '@ai-sdk/openai';
 import type { OpenAICompatibleLanguageModelChatOptions } from '@ai-sdk/openai-compatible';
 import type { PerplexityLanguageModelOptions } from '@ai-sdk/perplexity';
 import type { JSONObject, SharedV4ProviderOptions } from '@ai-sdk/provider';
+import type { XaiLanguageModelResponsesOptions } from '@ai-sdk/xai';
 
 import { DEFAULT_MODEL_CATALOG } from './catalog.data.js';
 import type { ModelReasoningOption } from './catalog.js';
@@ -377,7 +378,8 @@ const PROTOCOLS = new Map<string, ReasoningProtocol>([
     'xai',
     openaiChat({
       accepted: ['none', ...EFFORTS, 'xhigh'],
-      settings: (effort) => ({ reasoningEffort: effort }),
+      settings: (effort) =>
+        ({ reasoningEffort: effort }) satisfies XaiLanguageModelResponsesOptions,
     }),
   ],
 ]);
