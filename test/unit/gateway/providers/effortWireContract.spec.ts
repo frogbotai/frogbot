@@ -132,7 +132,7 @@ function reasoningField(testCase: Case): string[] {
   if (provider === 'bedrock') {
     return model.includes('.openai.')
       ? ['additionalModelRequestFields', 'reasoning', 'effort']
-      : ['additionalModelRequestFields', 'reasoning_config'];
+      : ['additionalModelRequestFields', 'reasoningConfig'];
   }
 
   if (provider === 'cohere') return ['thinking'];

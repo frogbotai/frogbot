@@ -422,11 +422,12 @@ exports[`reasoning effort wire contract > bedrock/anthropic.claude-haiku-4-5-202
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.2-astra chat 1`] = `
+exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 chat 1`] = `
 {
   "additionalModelRequestFields": {
-    "reasoning": {
-      "effort": "high",
+    "reasoningConfig": {
+      "maxReasoningEffort": "high",
+      "type": "enabled",
     },
   },
   "inferenceConfig": {
@@ -446,11 +447,12 @@ exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.2-astra ch
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.2-astra responses 1`] = `
+exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 responses 1`] = `
 {
   "additionalModelRequestFields": {
-    "reasoning": {
-      "effort": "high",
+    "reasoningConfig": {
+      "maxReasoningEffort": "high",
+      "type": "enabled",
     },
   },
   "inferenceConfig": {
