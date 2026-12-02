@@ -195,15 +195,18 @@ function takesConverseEffort(model: string): boolean {
 /**
  * Translates `reasoning_effort` into Converse's `reasoningConfig.maxReasoningEffort` for the
  * non-Claude models the catalog lists with an effort option (GPT on Bedrock, for example), as
- * their reasoning variants do. The effort is consumed, so it doesn't also reach Converse as an
- * unknown top-level `reasoningEffort`. Explicit `reasoningConfig` wins.
+ * their reasoning variants do. Explicit `reasoningConfig` wins. Runs after `bedrockThinkingEffort`
+ * and consumes the effort on every model, because Converse has no top-level `reasoningEffort`.
  */
 export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
-  if (args.model.includes('claude') || args.model.includes('anthropic.')) return;
-
   const unknown = args.providerOptions['unknown'];
   const effort = unknown?.['reasoning_effort'];
-  if (typeof effort !== 'string' || !takesConverseEffort(args.model)) return;
+  if (typeof effort !== 'string') return;
+
+  delete unknown['reasoning_effort'];
+
+  if (args.model.includes('claude') || args.model.includes('anthropic.')) return;
+  if (!takesConverseEffort(args.model)) return;
 
   const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
   const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
@@ -220,8 +223,6 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
       reasoningConfig: { type: 'enabled', maxReasoningEffort },
     } satisfies BedrockProviderOptions),
   };
-
-  delete unknown['reasoning_effort'];
 };
 
 export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [

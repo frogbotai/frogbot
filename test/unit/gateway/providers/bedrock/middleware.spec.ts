@@ -417,17 +417,16 @@ describe('bedrockReasoningEffort', () => {
 
     await bedrockReasoningEffort(args);
 
-    expect(args.providerOptions.bedrock).toEqual({ reasoningConfig });
-    expect(args.providerOptions.unknown).toEqual({ reasoning_effort: 'minimal' });
+    expect(args.providerOptions).toEqual({ unknown: {}, bedrock: { reasoningConfig } });
   });
 
-  it('leaves models the catalog lists without an effort option, and Claude, alone', async () => {
+  it('only consumes the effort on Claude and on models the catalog lists without one', async () => {
     for (const model of ['meta.llama3-70b-instruct-v1:0', 'anthropic.claude-opus-4-7']) {
       const args = effortArgs(model);
 
       await bedrockReasoningEffort(args);
 
-      expect(args.providerOptions).toEqual({ unknown: { reasoning_effort: 'minimal' } });
+      expect(args.providerOptions).toEqual({ unknown: {} });
     }
   });
 });
