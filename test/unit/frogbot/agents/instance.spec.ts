@@ -1391,10 +1391,7 @@ describe('agent default reasoning', () => {
     const config = makeConfig(emptyHooks());
     const agent = createAgentInstance(
       { slug: 'support', model: { default: model, options: [model] }, instructions: 'Help' },
-      makeDeps(
-        { ...config, providers: { ...config.providers, bedrock: true, anthropic: true } },
-        req,
-      ),
+      makeDeps({ ...config, providers: { openai: true, bedrock: true, anthropic: true } }, req),
     );
 
     await agent.generate({ prompt: 'Hello', req, ...(reasoning && { reasoning }) });
