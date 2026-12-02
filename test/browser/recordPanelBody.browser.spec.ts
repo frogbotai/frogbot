@@ -192,8 +192,11 @@ test('an auth record opens with the header first, then the Account card, then th
   expect(await top(card)).toBeLessThan(await top(fields));
   await shoot(page, 'auth-order');
 
-  await expect(card.getByRole('button', { name: 'Change password' })).toBeVisible();
-  await expect(card.getByRole('button', { name: 'Force unlock' })).toBeVisible();
+  await expect(card.locator('#field-email')).toBeEditable();
+  await expect(card.getByRole('button', { name: 'Force unlock' })).toBeEnabled();
+  await card.getByRole('button', { name: 'Change password' }).click();
+  await expect(card.locator('#field-password')).toBeVisible();
+  expect(await top(card.locator('#field-password'))).toBeLessThan(await top(fields));
 });
 
 test('a record without auth keeps the panel blocks in DOM order', async ({ page }) => {
