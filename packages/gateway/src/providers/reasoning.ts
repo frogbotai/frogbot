@@ -498,13 +498,17 @@ export function resolveDefaultReasoning(
 
 /**
  * Provider options that apply a cross-provider `reasoning_effort` through the model picker's own
- * presets, so chat requests and the picker send the same shape: the preset named after the effort,
- * or, on a model with only an on/off switch, thinking off for `none` and on for any other effort.
+ * presets, so chat requests and the picker send the same shape. A model with only an on/off switch
+ * gets thinking off for `none` and on for any other known effort. Any other model gets the preset
+ * named after the effort, or else the nearest level above it the model offers, or its highest.
+ * Unknown efforts get nothing.
  */
 export function reasoningForEffort(
   modelId: string,
   effort: string,
 ): SharedV4ProviderOptions | undefined {
+  if (effort === 'thinking' || !ORDER.includes(effort)) return undefined;
+
   const entry = DEFAULT_MODEL_CATALOG.get(modelId);
   const variants = resolveReasoningVariants({
     modelId,
@@ -512,11 +516,12 @@ export function reasoningForEffort(
     outputLimit: entry?.context.output,
   });
 
-  const toggleOnly = variants.every(
-    (variant) => variant.key === 'none' || variant.key === 'thinking',
-  );
+  const exact = variants.find((variant) => variant.key === (effort === 'none' ? 'none' : effort));
+  if (exact || effort === 'none') return exact?.providerOptions;
 
-  const key = toggleOnly && effort !== 'none' ? 'thinking' : effort;
+  const levels = variants.filter((variant) => variant.key !== 'none');
+  const nearest =
+    levels.find((variant) => rank(variant.key) >= rank(effort)) ?? levels[levels.length - 1];
 
-  return variants.find((variant) => variant.key === key)?.providerOptions;
+  return nearest?.providerOptions;
 }

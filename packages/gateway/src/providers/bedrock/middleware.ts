@@ -202,47 +202,48 @@ function takesConverseEffort(model: string): boolean {
   );
 }
 
-type ConverseOptions = {
-  reasoningConfig?: unknown;
-  additionalModelRequestFields?: { reasoningConfig?: unknown };
-};
+type Options = Record<string, unknown>;
 
-function hasExplicitReasoning(providerOptions: Record<string, unknown>): boolean {
-  const converse = [providerOptions['bedrock'], providerOptions['amazonBedrock']] as (
-    ConverseOptions | undefined
-  )[];
-
-  const openai = providerOptions['openai'] as { reasoningEffort?: unknown } | undefined;
-
-  return (
-    converse.some(
-      (options) =>
-        options?.reasoningConfig || options?.additionalModelRequestFields?.reasoningConfig,
-    ) || Boolean(openai?.reasoningEffort)
-  );
+function record(value: unknown): Options | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Options)
+    : undefined;
 }
 
-function mergeOptions(
-  target: Record<string, Record<string, unknown>>,
-  source: Record<string, Record<string, unknown>>,
-): void {
-  for (const [namespace, options] of Object.entries(source)) {
-    const current = target[namespace] ?? {};
-    const fields = options['additionalModelRequestFields'];
+function converseNamespace(providerOptions: Record<string, Options>): 'amazonBedrock' | 'bedrock' {
+  return providerOptions['amazonBedrock'] ? 'amazonBedrock' : 'bedrock';
+}
 
-    target[namespace] = {
-      ...current,
-      ...options,
-      ...(fields && typeof fields === 'object'
-        ? {
-            additionalModelRequestFields: {
-              ...(current['additionalModelRequestFields'] as Record<string, unknown> | undefined),
-              ...fields,
-            },
-          }
-        : {}),
+function applyPreset(providerOptions: Record<string, Options>, preset: Record<string, Options>) {
+  const unknown = providerOptions['unknown'];
+  const passthrough = record(unknown?.['additional_model_request_fields']);
+
+  for (const [name, options] of Object.entries(preset)) {
+    const namespace = name === 'bedrock' ? converseNamespace(providerOptions) : name;
+    const caller = providerOptions[namespace] ?? {};
+    const presetFields = record(options['additionalModelRequestFields']);
+
+    const fields = presetFields && {
+      ...presetFields,
+      ...passthrough,
+      ...record(caller['additionalModelRequestFields']),
     };
+
+    providerOptions[namespace] = {
+      ...options,
+      ...caller,
+      ...(fields ? { additionalModelRequestFields: fields } : {}),
+    };
+
+    if (fields && passthrough && unknown) delete unknown['additional_model_request_fields'];
   }
+}
+
+function hasExplicitReasoningConfig(providerOptions: Record<string, Options>): boolean {
+  return Boolean(
+    record(providerOptions['bedrock'])?.['reasoningConfig'] ??
+    record(providerOptions['amazonBedrock'])?.['reasoningConfig'],
+  );
 }
 
 /**
@@ -250,8 +251,10 @@ function mergeOptions(
  * with an effort option get `reasoningConfig.maxReasoningEffort`. Every other catalog reasoning
  * model gets the model picker's preset for the effort: on Converse models with only an on/off
  * switch (DeepSeek, Kimi, Qwen, GLM), `none` turns thinking off and any other effort turns it on;
- * Mantle models get OpenAI's `reasoningEffort`, which their SDK reads under `openai`. Explicit
- * reasoning options win. Runs after `bedrockThinkingEffort` and consumes the effort on every model,
+ * Mantle models get OpenAI's `reasoningEffort`, which their SDK reads under `openai`. Every key
+ * the caller set wins, inside `additionalModelRequestFields` too (a passthrough
+ * `additional_model_request_fields` included), and Converse settings go to `amazonBedrock` when
+ * the caller used it, because the SDK reads only the first of `amazonBedrock` and `bedrock`. Runs after `bedrockThinkingEffort` and consumes the effort on every model,
  * because Converse has no top-level `reasoningEffort`.
  */
 export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
@@ -262,7 +265,7 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   delete unknown['reasoning_effort'];
 
   if (args.model.includes('claude') || args.model.includes('anthropic.')) return;
-  if (hasExplicitReasoning(args.providerOptions)) return;
+  if (hasExplicitReasoningConfig(args.providerOptions)) return;
 
   const maxReasoningEffort = takesConverseEffort(args.model)
     ? claudeAdaptiveEffort(effort)
@@ -271,13 +274,15 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   if (!maxReasoningEffort) {
     const preset = reasoningForEffort(catalogId(args.model), effort);
 
-    if (preset) mergeOptions(args.providerOptions, preset);
+    if (preset) applyPreset(args.providerOptions, preset);
 
     return;
   }
 
-  args.providerOptions['bedrock'] = {
-    ...(args.providerOptions['bedrock'] ?? {}),
+  const namespace = converseNamespace(args.providerOptions);
+
+  args.providerOptions[namespace] = {
+    ...(args.providerOptions[namespace] ?? {}),
     ...({
       reasoningConfig: { type: 'enabled', maxReasoningEffort },
     } satisfies BedrockProviderOptions),
