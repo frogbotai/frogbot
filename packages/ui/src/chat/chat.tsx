@@ -1052,12 +1052,6 @@ function ChatInner({
 
   const profile = agents.find(({ slug }) => slug === agent)?.profile;
   const displayName = profile?.name ?? agent;
-  const initials = displayName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
   const timestampFor = (message: UIMessage) => {
     const createdAt = (message.metadata as { createdAt?: unknown } | undefined)?.createdAt;
@@ -1128,21 +1122,6 @@ function ChatInner({
         role={message.role}
         actions={actions}
         className={editingMessageId === message.id ? 'fb-message--editing' : undefined}
-        avatar={
-          profile && message.role === 'assistant' ? (
-            <div className="fb-chat__assistant-avatar">
-              {profile.avatar ? (
-                <img
-                  src={profile.avatar}
-                  alt={displayName}
-                  className="fb-chat__assistant-avatar-image"
-                />
-              ) : (
-                initials
-              )}
-            </div>
-          ) : undefined
-        }
       >
         {editingMessageId === message.id ? (
           <MessageEditor
