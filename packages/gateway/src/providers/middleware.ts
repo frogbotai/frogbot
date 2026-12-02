@@ -11,6 +11,7 @@ import { voyageBeforeUpstream } from './voyage/middleware.js';
 
 export function getProviderHooks(providerName: string): Hooks {
   if (providerName === 'anthropic') return { beforeUpstream: anthropicBeforeUpstream };
+  if (providerName === 'anthropic-aws') return { beforeUpstream: anthropicBeforeUpstream };
   if (providerName === 'bedrock') return { beforeUpstream: bedrockBeforeUpstream };
   if (providerName === 'cohere') return { beforeUpstream: cohereBeforeUpstream };
   if (providerName === 'google') return { beforeUpstream: googleBeforeUpstream };

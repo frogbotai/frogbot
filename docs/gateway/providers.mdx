@@ -239,7 +239,7 @@ createGateway({
 })
 ```
 
-For Anthropic, OpenAI, and Google models, reasoning and cache options are translated as they are for the direct provider. For example, chat `reasoning_effort` on a Claude model becomes a thinking budget, and `cache_control` markers become Anthropic cache control.
+For Anthropic, OpenAI, and Google models, reasoning and cache options are translated as they are for the direct provider. For example, `cache_control` markers become Anthropic cache control, and chat `reasoning_effort` becomes a thinking budget on Claude 3.7 and 4.0 to 4.5, and adaptive thinking with that effort on later Claude models.
 
 Pass [AI Gateway routing options](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options) such as `order`, `only`, and `models` in a `gateway` field on `/v1/chat/completions`, `/v1/messages` or `/v1/responses`, or set `providerOptions.gateway` in a [`beforeUpstream` hook](/gateway/hooks). `/v1/messages` also accepts them as `providerOptions.gateway` in the body, as AI Gateway's Anthropic API does. They reach AI Gateway unchanged:
 
