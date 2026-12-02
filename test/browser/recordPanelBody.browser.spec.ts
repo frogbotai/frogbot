@@ -187,7 +187,7 @@ test('an auth record opens with the header first, then the Account card, then th
 
   const top = async (locator: Locator) => (await locator.boundingBox())!.y;
   const body = (await panel(page).locator('.fb-record-panel__body').boundingBox())!;
-  expect(await top(bar(page))).toBeLessThanOrEqual(body.y + 1);
+  expect(await top(bar(page))).toBeLessThan(body.y);
   expect(await top(bar(page))).toBeLessThan(await top(card));
   expect(await top(card)).toBeLessThan(await top(fields));
   await shoot(page, 'auth-order');
@@ -208,4 +208,29 @@ test('a record without auth keeps the panel blocks in DOM order', async ({ page 
     .evaluate((node) => getComputedStyle(node).display);
 
   expect(display).toBe('block');
+});
+
+test('the header sits above the scrolling body, outside what Payload renders', async ({ page }) => {
+  const id = await todo(page, { title: 'Pinned header' });
+  await openTodo(page, id, 'Pinned header');
+
+  await expect(panel(page).locator('.fb-record-panel__header .fb-record-panel-header')).toHaveCount(
+    1,
+  );
+  await expect(panel(page).locator('.fb-record-panel__body .fb-record-panel-header')).toHaveCount(
+    0,
+  );
+
+  const before = (await bar(page).boundingBox())!.y;
+
+  await panel(page)
+    .locator('.fb-record-panel__body')
+    .evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
+
+  expect((await bar(page).boundingBox())!.y).toBe(before);
+  await shoot(page, 'scrolled');
+
+  await title(page).fill('Pinned header saved');
+  await bar(page).locator('.fb-record-panel-header__save').click();
+  await expect.poll(async () => (await readTodo(page, id)).title).toBe('Pinned header saved');
 });

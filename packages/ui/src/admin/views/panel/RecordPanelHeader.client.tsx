@@ -40,7 +40,7 @@ function useTitleScrolledOut(ref: React.RefObject<HTMLElement | null>): boolean 
 
   useEffect(() => {
     const header = ref.current;
-    const body = header?.closest('.fb-record-panel__body');
+    const body = header?.closest('.fb-record-panel')?.querySelector('.fb-record-panel__body');
     if (!header || !body) return;
 
     const update = () => {
@@ -247,8 +247,10 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
 
   const save = () => {
     ref.current
-      ?.closest('form')
-      ?.querySelector<HTMLButtonElement>('#action-save, #action-save-draft')
+      ?.closest('.fb-record-panel')
+      ?.querySelector<HTMLButtonElement>(
+        '.fb-record-panel__body form :is(#action-save, #action-save-draft)',
+      )
       ?.click();
   };
 

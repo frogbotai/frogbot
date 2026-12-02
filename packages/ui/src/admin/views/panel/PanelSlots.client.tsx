@@ -34,8 +34,26 @@ export function PanelBridge() {
   return null;
 }
 
-/** The element under the panel's scrolling body that the `footer` slot renders into. */
-export const PanelFooterTarget = createContext<HTMLElement | null>(null);
+/** The elements above and under the panel's scrolling body that the header and `footer` render into. */
+export const PanelTargets = createContext<{
+  footer: HTMLElement | null;
+  header: HTMLElement | null;
+}>({
+  footer: null,
+  header: null,
+});
+
+/**
+ * Renders the panel header pinned above the scrolling body, outside Payload's fields, so nothing
+ * Payload shows before its `BeforeFields` slot (the Account card, the trash banner) can sit above
+ * it. It stays inside the form's React tree, so it reads the form and document state.
+ */
+export function PanelHeader({ children }: { children: ReactNode }) {
+  const { header } = use(PanelTargets);
+  if (!header) return null;
+
+  return createPortal(children, header);
+}
 
 /**
  * Renders the `footer` slot pinned under the panel's scrolling body. It stays inside the form's
@@ -43,7 +61,7 @@ export const PanelFooterTarget = createContext<HTMLElement | null>(null);
  * footer submits only itself: React would otherwise carry its submit up to the record's form.
  */
 export function PanelFooter({ children }: { children: ReactNode }) {
-  const target = use(PanelFooterTarget);
+  const { footer: target } = use(PanelTargets);
   if (!target) return null;
 
   return createPortal(
