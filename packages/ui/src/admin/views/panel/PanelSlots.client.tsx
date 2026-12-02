@@ -46,13 +46,19 @@ export const PanelTargets = createContext<{
 /**
  * Renders the panel header pinned above the scrolling body, outside Payload's fields, so nothing
  * Payload shows before its `BeforeFields` slot (the Account card, the trash banner) can sit above
- * it. It stays inside the form's React tree, so it reads the form and document state.
+ * it. It stays inside the form's React tree, so it reads the form and document state. A form in
+ * the header submits only itself, as in the footer.
  */
 export function PanelHeader({ children }: { children: ReactNode }) {
   const { header } = use(PanelTargets);
   if (!header) return null;
 
-  return createPortal(children, header);
+  return createPortal(
+    <div className="fb-record-panel__header-content" onSubmit={(event) => event.stopPropagation()}>
+      {children}
+    </div>,
+    header,
+  );
 }
 
 /**

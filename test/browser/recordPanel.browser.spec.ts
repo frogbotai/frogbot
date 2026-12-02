@@ -283,7 +283,7 @@ test('marks a record complete, and the header pins and shows the title after scr
   await expect(header.locator('.fb-side-panel-bar__title')).toHaveText(a.title);
   const box = await header.boundingBox();
   const body = await page.locator('.fb-record-panel__body').boundingBox();
-  expect(Math.round(box!.y)).toBe(Math.round(body!.y));
+  expect(Math.round(box!.y + box!.height)).toBeLessThanOrEqual(Math.round(body!.y));
 });
 
 test('copies a link, opens the full page, duplicates and deletes', async ({ page, context }) => {
