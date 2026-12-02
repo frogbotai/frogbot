@@ -4,13 +4,13 @@
  * job before any replica starts. See "Deploy" in the README.
  */
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { appEnv } = await import('./env');
 
-  const { appEnv } = await import('./env');
+    if (!appEnv.migrateOnly) return;
 
-  if (!appEnv.migrateOnly) return;
+    const { runMigrations } = await import('./migrate');
 
-  const { runMigrations } = await import('./migrate');
-
-  process.exit((await runMigrations()) ? 0 : 1);
+    process.exit((await runMigrations()) ? 0 : 1);
+  }
 }
