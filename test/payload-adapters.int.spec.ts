@@ -123,7 +123,8 @@ describe('Payload plugin adapters', () => {
     expect(config.admin?.components?.providers).toEqual(
       expect.arrayContaining([appProvider, '@payloadcms/plugin-sentry/client#AdminErrorBoundary']),
     );
-    expect(config.hooks?.afterError).toHaveLength(2);
+    expect(config.hooks?.afterError?.map(({ name }) => name)[0]).toBe('problemAfterError');
+    expect(config.hooks?.afterError).toHaveLength(3);
   });
 
   it('boots stripe and preserves app endpoints, fields, and hooks', async () => {

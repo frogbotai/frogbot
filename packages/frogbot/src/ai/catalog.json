@@ -310,6 +310,11 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/global.amazon.ergo-1.0",
+    "provider": "bedrock",
+    "mode": "chat"
+  },
+  {
     "id": "bedrock/global.amazon.nova-2-lite-v1:0",
     "provider": "bedrock",
     "mode": "chat"
@@ -711,6 +716,11 @@
   },
   {
     "id": "bedrock/us-gov.openai.gpt-oss-20b-1:0",
+    "provider": "bedrock",
+    "mode": "chat"
+  },
+  {
+    "id": "bedrock/us.amazon.ergo-1.0",
     "provider": "bedrock",
     "mode": "chat"
   },
@@ -1156,11 +1166,6 @@
   },
   {
     "id": "deepinfra/meta-models/Muse-Glimmer-30B",
-    "provider": "deepinfra",
-    "mode": "chat"
-  },
-  {
-    "id": "deepinfra/microsoft/phi-4",
     "provider": "deepinfra",
     "mode": "chat"
   },
@@ -1985,16 +1990,6 @@
     "mode": "chat"
   },
   {
-    "id": "openai/gpt-daybreak-blue-latest",
-    "provider": "openai",
-    "mode": "chat"
-  },
-  {
-    "id": "openai/gpt-daybreak-red-latest",
-    "provider": "openai",
-    "mode": "chat"
-  },
-  {
     "id": "openai/text-embedding-3-large",
     "provider": "openai",
     "mode": "embedding"
@@ -2050,7 +2045,22 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/~google/gemini-carbon-latest",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
     "id": "openrouter/~google/gemini-flash-latest",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
+    "id": "openrouter/~google/gemini-hydrogen-latest",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
+    "id": "openrouter/~google/gemini-neon-latest",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -2061,6 +2071,11 @@
   },
   {
     "id": "openrouter/~moonshotai/kimi-latest",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
+    "id": "openrouter/~moonshotai/kimi-pro-latest",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -2131,6 +2146,11 @@
   },
   {
     "id": "openrouter/aion-labs/aion-rp-llama-3.1-8b",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
+    "id": "openrouter/amazon/ergo-1.0",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -2520,6 +2540,11 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/inclusionai/ling-3.2-air",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
     "id": "openrouter/inclusionai/ling-3.2-flash",
     "provider": "openrouter",
     "mode": "chat"
@@ -2645,11 +2670,6 @@
     "mode": "chat"
   },
   {
-    "id": "openrouter/microsoft/phi-4",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
     "id": "openrouter/minimax/minimax-m2.5",
     "provider": "openrouter",
     "mode": "chat"
@@ -2715,11 +2735,6 @@
     "mode": "chat"
   },
   {
-    "id": "openrouter/mistralai/mistral-medium-3-5",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
     "id": "openrouter/mistralai/mistral-nemo",
     "provider": "openrouter",
     "mode": "chat"
@@ -2765,21 +2780,6 @@
     "mode": "chat"
   },
   {
-    "id": "openrouter/moondream/moondream3-preview",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/moondream/moondream3.1-9b-a2b",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/moonshotai/kimi-k2-0905",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
     "id": "openrouter/moonshotai/kimi-k2.5",
     "provider": "openrouter",
     "mode": "chat"
@@ -2816,21 +2816,6 @@
   },
   {
     "id": "openrouter/motif-technologies/motif-3",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/nex-agi/nex-n2.5-mini",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/nex-agi/nex-n2.5-pro",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/nex-agi/nex-n2.6",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -2941,26 +2926,6 @@
   },
   {
     "id": "openrouter/openai/gpt-4o-mini-2024-07-18",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/openai/gpt-5",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/openai/gpt-5-mini",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/openai/gpt-5-nano",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/openai/gpt-5-pro",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -3155,27 +3120,12 @@
     "mode": "chat"
   },
   {
-    "id": "openrouter/openai/o3",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/openai/o3-pro",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
     "id": "openrouter/openrouter/free",
     "provider": "openrouter",
     "mode": "chat"
   },
   {
     "id": "openrouter/particle-ai/particle-1",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/particle-ai/particle-1:free",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -3475,16 +3425,6 @@
     "mode": "chat"
   },
   {
-    "id": "openrouter/sao10k/l3-lunaris-8b",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/sao10k/l3.1-euryale-70b",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
     "id": "openrouter/scaledown/extract",
     "provider": "openrouter",
     "mode": "chat"
@@ -3495,7 +3435,17 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/scaledown/toolcall:free",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
     "id": "openrouter/stepfun/step-3.7-flash",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
+    "id": "openrouter/stepfun/step-5",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -3590,11 +3540,6 @@
     "mode": "chat"
   },
   {
-    "id": "openrouter/upstage/solar-mini4",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
     "id": "openrouter/upstage/solar-pro-4-contributor",
     "provider": "openrouter",
     "mode": "chat"
@@ -3661,11 +3606,6 @@
   },
   {
     "id": "openrouter/z-ai/glm-4.5-air",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/z-ai/glm-4.5v",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -3976,6 +3916,11 @@
   },
   {
     "id": "vercel/alibaba/qwen4-max",
+    "provider": "vercel",
+    "mode": "chat"
+  },
+  {
+    "id": "vercel/amazon/ergo-1.0",
     "provider": "vercel",
     "mode": "chat"
   },
@@ -4910,7 +4855,7 @@
     "mode": "chat"
   },
   {
-    "id": "vercel/reflection/beam-free",
+    "id": "vercel/reflection/beam-contributor",
     "provider": "vercel",
     "mode": "chat"
   },
@@ -4946,6 +4891,11 @@
   },
   {
     "id": "vercel/scaledown/scaledown-summarize-1",
+    "provider": "vercel",
+    "mode": "chat"
+  },
+  {
+    "id": "vercel/scaledown/toolcall",
     "provider": "vercel",
     "mode": "chat"
   },

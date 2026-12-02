@@ -96,7 +96,7 @@ describe('chat compaction', () => {
   afterAll(async () => {
     await booted.shutdown();
     await model.close();
-    await fs.rm(path.resolve(CHAT_ASSETS_SLUG), { recursive: true, force: true });
+    await fs.rm(path.resolve('files', CHAT_ASSETS_SLUG), { recursive: true, force: true });
   });
 
   async function login(email: string) {

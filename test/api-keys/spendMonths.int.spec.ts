@@ -40,6 +40,18 @@ describe('spend months in a configured time zone', () => {
     }) as Promise<{ id: number | string }>;
   };
 
+  const bare = async () => {
+    const created = await account();
+
+    await booted.frogbot.delete({
+      collection: SPEND_COUNTERS_SLUG,
+      where: { key: { equals: `accounts:${String(created.id)}` } },
+      overrideAccess: true,
+    });
+
+    return created;
+  };
+
   const counter = async (id: number | string) => {
     const { docs } = await booted.frogbot.find({
       collection: SPEND_COUNTERS_SLUG,
@@ -55,7 +67,7 @@ describe('spend months in a configured time zone', () => {
   const options = (period: () => string) => ({ authCollection: 'accounts', period });
 
   it('rolls over at local midnight on the 1st in America/New_York', async () => {
-    const { id } = await account();
+    const { id } = await bare();
     const ny = periodIn('America/New_York');
 
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -74,7 +86,7 @@ describe('spend months in a configured time zone', () => {
   });
 
   it('records a cost when the counter is already in a later month', async () => {
-    const { id } = await account();
+    const { id } = await bare();
 
     await addSpend(
       req(),
@@ -97,7 +109,7 @@ describe('spend months in a configured time zone', () => {
   });
 
   it('switching timeZone from Asia/Tokyo to UTC just after Tokyo midnight keeps the budget', async () => {
-    const { id } = await account();
+    const { id } = await bare();
     const subject = { collection: 'accounts', id };
 
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -112,8 +124,8 @@ describe('spend months in a configured time zone', () => {
   });
 
   it('reset with a non-UTC calendar zeros only earlier months', async () => {
-    const a = await account();
-    const b = await account();
+    const a = await bare();
+    const b = await bare();
 
     await addSpend(
       req(),

@@ -394,7 +394,7 @@ describe.skipIf(!RUN_E2E)(
       expect(refused.status).toBe(409);
       expect(await refused.json()).toMatchObject({
         code: 'turn.channel-chat',
-        error:
+        detail:
           'This conversation happens in Telegram. Continue it there, or branch it into a new chat.',
       });
       expect(await settlements()).not.toContainEqual(['call-web', expect.anything()]);

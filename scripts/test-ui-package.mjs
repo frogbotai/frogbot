@@ -11,11 +11,13 @@ import { declarationProblems, storeProblems, uiManifestProblems } from './lib/ui
 const repoRoot = process.cwd();
 const packageRoot = path.join(repoRoot, 'packages/ui');
 const protocolRoot = path.join(repoRoot, 'packages/protocol');
+const sdkRoot = path.join(repoRoot, 'packages/sdk');
 const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'frogbot-ui-'));
 const appRoot = path.join(temporaryRoot, 'app');
 const extractedRoot = path.join(temporaryRoot, 'package');
 const protocolPackRoot = path.join(temporaryRoot, 'protocol');
 const protocolExtractedRoot = path.join(protocolPackRoot, 'package');
+const sdkPackRoot = path.join(temporaryRoot, 'sdk');
 const installedFields = ['dependencies', 'peerDependencies', 'optionalDependencies'];
 
 const subpaths = [
@@ -53,15 +55,28 @@ const run = (command, args, cwd = repoRoot) => {
 };
 
 try {
-  run('pnpm', ['--filter', '@frogbotai/protocol', '--filter', '@frogbotai/ui', 'build']);
+  run('pnpm', [
+    '--filter',
+    '@frogbotai/protocol',
+    '--filter',
+    '@frogbotai/sdk',
+    '--filter',
+    '@frogbotai/ui',
+    'build',
+  ]);
+
   run('pnpm', ['pack', '--pack-destination', temporaryRoot], packageRoot);
   fs.mkdirSync(protocolPackRoot);
   run('pnpm', ['pack', '--pack-destination', protocolPackRoot], protocolRoot);
+  fs.mkdirSync(sdkPackRoot);
+  run('pnpm', ['pack', '--pack-destination', sdkPackRoot], sdkRoot);
 
   const tarball = fs.readdirSync(temporaryRoot).find((file) => file.endsWith('.tgz'));
   const protocolTarball = fs.readdirSync(protocolPackRoot).find((file) => file.endsWith('.tgz'));
   assert.ok(tarball);
+  const sdkTarball = fs.readdirSync(sdkPackRoot).find((file) => file.endsWith('.tgz'));
   assert.ok(protocolTarball);
+  assert.ok(sdkTarball);
   run('tar', ['-xzf', path.join(temporaryRoot, tarball), '-C', temporaryRoot]);
   run('tar', ['-xzf', path.join(protocolPackRoot, protocolTarball), '-C', protocolPackRoot]);
 
@@ -124,6 +139,8 @@ try {
     path.join(appRoot, protocolTarball),
   );
 
+  fs.copyFileSync(path.join(sdkPackRoot, sdkTarball), path.join(appRoot, sdkTarball));
+
   fs.writeFileSync(
     path.join(appRoot, 'package.json'),
     `${JSON.stringify(
@@ -134,6 +151,7 @@ try {
         scripts: { build: 'tsc --noEmit && vite build' },
         dependencies: {
           '@frogbotai/protocol': `./${protocolTarball}`,
+          '@frogbotai/sdk': `./${sdkTarball}`,
           '@frogbotai/ui': `./${tarball}`,
           '@types/json-schema': '^7.0.15',
           '@types/node': '24.12.3',
@@ -268,7 +286,11 @@ export const picker = (
 `,
   );
 
-  writeOverrides(appRoot, { '@frogbotai/protocol': `file:./${protocolTarball}` });
+  writeOverrides(appRoot, {
+    '@frogbotai/protocol': `file:./${protocolTarball}`,
+    '@frogbotai/sdk': `file:./${sdkTarball}`,
+  });
+
   run('pnpm', ['install', '--ignore-scripts'], appRoot);
 
   const store = fs.readdirSync(path.join(appRoot, 'node_modules/.pnpm'));

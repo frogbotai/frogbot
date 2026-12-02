@@ -125,7 +125,7 @@ describe('first spend races across months', () => {
   });
 
   it('parallel calls from processes on different months on an existing counter', async () => {
-    const { id } = await account();
+    const { id } = await bare();
     const subject = { collection: 'accounts', id };
     await addSpend(req(), subject, 1, options('2026-11'));
     const results = await Promise.allSettled(
@@ -165,8 +165,8 @@ describe('first spend races across months', () => {
   });
 
   it('readSpend with mixed months', async () => {
-    const a = await account();
-    const b = await account();
+    const a = await bare();
+    const b = await bare();
     const A = { collection: 'accounts', id: a.id };
     const B = { collection: 'accounts', id: b.id };
     await addSpend(req(), A, 2, options('2026-11'));
@@ -179,7 +179,7 @@ describe('first spend races across months', () => {
   });
 
   it('reset from a process behind leaves a later-month counter alone', async () => {
-    const { id } = await account();
+    const { id } = await bare();
     const subject = { collection: 'accounts', id };
     await addSpend(req(), subject, 7, options('2027-01'));
     const task = createResetTask(() => '2026-12');

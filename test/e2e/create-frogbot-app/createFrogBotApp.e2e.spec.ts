@@ -294,11 +294,13 @@ describe.skipIf(!RUN_E2E)('create-frogbot-app generated applications', () => {
       ),
     ) as { dependencies: Record<string, string> };
 
+    const isPayload = (name: string) => name === 'payload' || name.startsWith('@payloadcms/');
     const runtime = Object.entries(adapter.dependencies)
-      .filter(([, version]) => !version.startsWith('workspace:'))
+      .filter(([name, version]) => !version.startsWith('workspace:') && !isPayload(name))
       .map(([name, version]) => [name, version === 'catalog:' ? catalogVersion(name) : version]);
 
     expect(runtime.map(([name]) => [name, pkg.dependencies[name]])).toEqual(runtime);
+    expect(Object.keys(pkg.dependencies).filter(isPayload)).toEqual([]);
   });
 
   it.each(cases)(
