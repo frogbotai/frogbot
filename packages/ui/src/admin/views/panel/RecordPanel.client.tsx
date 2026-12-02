@@ -18,6 +18,7 @@ import {
   type ReactNode,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -25,7 +26,7 @@ import {
 import { isInOpenMenu, useSidePanelEscape } from '../../../components/side-panel-bar.js';
 import { clampPanelWidth, getPanelPreferenceKey, PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
-import { PanelFooterTarget } from './PanelSlots.client.js';
+import { PanelTargets } from './PanelSlots.client.js';
 import { useRecordPanel } from './RecordPanelProvider.client.js';
 import { adjacentRecord, viewRecordIds } from './recordSteps.js';
 import type { RenderRecordPanelArgs, RenderRecordPanelResult } from './renderRecordPanel.js';
@@ -91,6 +92,8 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const bodyRef = useRef<HTMLDivElement>(null);
   const savedRecord = useRef<string>(undefined);
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
+  const [header, setHeader] = useState<HTMLDivElement | null>(null);
+  const targets = useMemo(() => ({ footer, header }), [footer, header]);
   const panelRef = useRef(panel);
   const { save, setWidth, width } = usePanelWidth(
     collectionSlug,
@@ -325,13 +328,14 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
         onPointerDown={startResize}
         type="button"
       />
+      <div className={`${baseClass}__header`} ref={setHeader} />
       <div className={`${baseClass}__body`} ref={bodyRef}>
         {content ? (
-          <PanelFooterTarget value={footer}>
+          <PanelTargets value={targets}>
             <PanelConfig collectionSlug={collectionSlug} key={content.key}>
               {content.Panel}
             </PanelConfig>
-          </PanelFooterTarget>
+          </PanelTargets>
         ) : null}
         {loading ? <LoadingOverlay /> : null}
       </div>
