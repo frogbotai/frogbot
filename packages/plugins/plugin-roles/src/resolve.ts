@@ -51,15 +51,19 @@ function run(req: FrogBotRequest, resolver: RoleResolver): Entry {
     return { promise, failed: { error } };
   }
 
-  if (Array.isArray(result)) return { promise: Promise.resolve(result), settled: result };
+  if (typeof (result as { then?: unknown } | undefined)?.then !== 'function') {
+    const settled = Array.isArray(result) ? result : [];
+
+    return { promise: Promise.resolve(settled), settled };
+  }
 
   const entry: Entry = { promise: Promise.resolve(result) };
 
   entry.promise = entry.promise.then(
     (roles) => {
-      entry.settled = roles;
+      entry.settled = Array.isArray(roles) ? roles : [];
 
-      return roles;
+      return entry.settled;
     },
     (error: unknown) => {
       entry.failed = { error };

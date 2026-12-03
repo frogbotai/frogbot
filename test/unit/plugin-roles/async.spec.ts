@@ -136,6 +136,18 @@ describe('async resolver', () => {
   });
 });
 
+describe('resolver results', () => {
+  it('treats a non-array result as no roles, sync and async', async () => {
+    for (const resolveRoles of [() => undefined, () => Promise.resolve(undefined)]) {
+      const { request } = await requestFactory(resolveRoles as never);
+      const req = request({ id: 'u1' });
+
+      await expect(getRoles(req)).resolves.toEqual([]);
+      expect(hasRole(req, 'finance')).toBe(false);
+    }
+  });
+});
+
 describe('allow() on agents and tools', () => {
   const refundOrder = {
     slug: 'refundOrder',
