@@ -20,7 +20,8 @@ const brave = {
       {
         title: 'Tree frog',
         url: 'https://en.wikipedia.org/wiki/Tree_frog',
-        description: 'A <strong>tree frog</strong> spends most of its life in trees.',
+        description:
+          'A <strong>tree frog</strong> spends most of its life in trees &amp; it&#x27;s green.',
         meta_url: { favicon: 'https://imgs.search.brave.com/wiki.png' },
       },
       { title: 'Frogs', url: 'https://www.frogs.example/a' },
@@ -83,7 +84,7 @@ describe('WebSearchToolRender', () => {
       {
         title: 'Tree frog',
         host: 'en.wikipedia.org',
-        snippet: 'A tree frog spends most of its life in trees.',
+        snippet: "A tree frog spends most of its life in trees & it's green.",
         favicon: 'https://imgs.search.brave.com/wiki.png',
       },
       { title: 'Frogs', host: 'frogs.example', snippet: undefined, favicon: undefined },
@@ -217,7 +218,7 @@ describe('FetchPageToolRender', () => {
     const [row] = rows(container);
 
     expect(row).toMatchObject({
-      title: undefined,
+      title: 'All about frogs',
       host: 'example.com',
       favicon: 'https://www.example.com/icon.svg',
     });

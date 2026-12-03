@@ -14,6 +14,27 @@ const isRecord = (value: unknown): value is Fields =>
 const text = (value: unknown) =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 
+const NAMED: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
+
+function plain(html: string | undefined) {
+  return html
+    ?.replace(/<[^>]*>/g, '')
+    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
+      if (code[0] !== '#') return NAMED[code.toLowerCase()] ?? entity;
+      const point =
+        code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+
+      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+    });
+}
+
 function hostOf(url: string | undefined) {
   if (!url) return undefined;
   try {
@@ -43,8 +64,8 @@ function braveRow(result: Fields): LinkListItem | undefined {
 
   return {
     url,
-    title: text(result.title),
-    snippet: text(result.description)?.replace(/<\/?strong>/g, ''),
+    title: plain(text(result.title)),
+    snippet: plain(text(result.description)),
     favicon: text(meta.favicon),
   };
 }
@@ -116,7 +137,7 @@ function describeFetch(part: ToolPartValue) {
     icon: 'web' as const,
     title: title ?? `${running(part) ? 'Reading' : 'Read'} ${host}`,
     subtitle: title ? host : undefined,
-    links: done && url ? [{ url, snippet: snippet(text(output.content)), favicon }] : [],
+    links: done && url ? [{ url, title, snippet: snippet(text(output.content)), favicon }] : [],
     body: note(part, false),
   };
 }

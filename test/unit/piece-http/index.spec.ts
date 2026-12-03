@@ -342,14 +342,18 @@ describe('fetchPage', () => {
     const page = await http.fetchPage({
       input: {
         url: await serve(
-          '<html><head><title> Frogs &amp; toads </title></head><body><title>Late</title></body></html>',
+          '<html><head><title> Frogs &amp; toads &#8211; &#x27;n&#39; more </title></head><body><title>Late</title></body></html>',
         ),
       },
       req: {} as never,
     });
 
     const bare = await http.fetchPage({
-      input: { url: await serve('<html><body><p>Hi</p></body></html>') },
+      input: {
+        url: await serve(
+          '<!doctype html><body><svg><title>Menu icon</title></svg><p>Hi</p></body>',
+        ),
+      },
       req: {} as never,
     });
 
@@ -358,7 +362,7 @@ describe('fetchPage', () => {
       req: {} as never,
     });
 
-    expect(page.title).toBe('Frogs & toads');
+    expect(page.title).toBe("Frogs & toads – 'n' more");
     expect(bare).not.toHaveProperty('title');
     expect(markdown).not.toHaveProperty('title');
   });

@@ -373,6 +373,7 @@ const testProjects = [
       'cellEditKinds.browser.spec.ts',
       'colorField.browser.spec.ts',
       'galleryCard.browser.spec.ts',
+      'webSearchCard.browser.spec.ts',
     ],
   }),
   project({ name: 'question-firefox', browser: 'firefox', testMatch: crossBrowserQuestionSpecs }),

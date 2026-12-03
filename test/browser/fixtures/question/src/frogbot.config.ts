@@ -1,4 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
+import { createBraveSearch } from '@frogbotai/piece-brave-search';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { apiKeysPlugin, mintApiKey } from '@frogbotai/plugin-api-keys';
 import {
@@ -44,12 +45,16 @@ import {
   messagesSlug,
   modelPort,
   monthlySpendUSD,
+  ownSearchAgentSlug,
   photosSlug,
   pickerAgentSlug,
   projectsSlug,
   reasoningModels,
   reportsPath,
   robotSettings,
+  searchAgentSlug,
+  searchChatPath,
+  searchResults,
   secretsSlug,
   storiesSlug,
   storyStatusOptions,
@@ -71,6 +76,8 @@ const projectStatusOptions = [
 const slack = definePiece({ slug: 'slack', label: 'Slack', actions: [] })({
   slug: channelChat.channelThread.account,
 });
+
+const braveSearch = createBraveSearch({ auth: { apiKey: 'browser-placeholder' } });
 
 export default buildConfig({
   secret: process.env.FROGBOT_SECRET || 'browser-question-secret',
@@ -431,6 +438,20 @@ export default buildConfig({
       instructions: 'Choose a model before acting.',
       access: ({ req }) => Boolean(req.user),
     },
+    {
+      slug: searchAgentSlug,
+      model: 'browser/questioner',
+      instructions: 'Search the web.',
+      access: ({ req }) => Boolean(req.user),
+      tools: [braveSearch.searchWeb],
+    },
+    {
+      slug: ownSearchAgentSlug,
+      model: 'browser/questioner',
+      instructions: 'Search the web.',
+      access: ({ req }) => Boolean(req.user),
+      tools: [{ ...braveSearch.searchWeb, component: undefined }],
+    },
   ],
   endpoints: [
     {
@@ -493,6 +514,55 @@ export default buildConfig({
         });
 
         return Response.json({ doc });
+      },
+    },
+    {
+      path: searchChatPath,
+      method: 'post',
+      handler: async (req) => {
+        if (!req.user) return new Response(null, { status: 401 });
+
+        const { agent } = (await req.json?.()) as { agent: string };
+        const chat = await req.frogbot.create({
+          collection: chatsSlug,
+          data: { title: 'Frog search', user: req.user.id, agent },
+          overrideAccess: true,
+          req,
+        });
+
+        const messages: Array<Pick<UIMessage, 'id' | 'role' | 'parts'>> = [
+          { id: 'search-user-1', role: 'user', parts: [{ type: 'text', text: 'Find tree frogs' }] },
+          {
+            id: 'search-assistant-1',
+            role: 'assistant',
+            parts: [
+              { type: 'step-start' },
+              {
+                type: 'tool-brave-search_searchWeb',
+                toolCallId: 'search-call-1',
+                state: 'output-available',
+                input: { query: 'tree frogs', count: 2 },
+                output: {
+                  type: 'search',
+                  query: { original: 'tree frogs', show_strict_warning: false },
+                  web: { type: 'search', results: searchResults },
+                },
+              },
+              { type: 'text', text: 'Here is what I found.' },
+            ],
+          },
+        ];
+
+        for (const message of messages) {
+          await req.frogbot.create({
+            collection: messagesSlug,
+            data: { ...message, chat: chat.id },
+            overrideAccess: true,
+            req,
+          });
+        }
+
+        return Response.json({ chatId: chat.id });
       },
     },
     {
