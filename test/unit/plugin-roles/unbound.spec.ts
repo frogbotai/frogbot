@@ -1,4 +1,10 @@
-import { buildConfig, type FrogBotConfig, type FrogBotRequest, type Plugin } from 'frogbot';
+import {
+  type AgentConfig,
+  buildConfig,
+  type FrogBotConfig,
+  type FrogBotRequest,
+  type Plugin,
+} from 'frogbot';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -49,6 +55,20 @@ function requestFor(config: unknown, roles: string[]): FrogBotRequest {
   } as unknown as FrogBotRequest;
 }
 
+function agentNamed(agents: readonly AgentConfig[] | undefined, slug: string): AgentConfig {
+  const agent = agents?.find((entry) => entry.slug === slug);
+  if (!agent) throw new Error(`no agent '${slug}'`);
+
+  return agent;
+}
+
+function toolNamed(agent: AgentConfig, slug: string) {
+  const tool = agent.tools?.find((entry) => 'slug' in entry && entry.slug === slug);
+  if (!tool) throw new Error(`no tool '${slug}'`);
+
+  return tool as never;
+}
+
 function late(access: unknown): Plugin {
   return Object.assign(
     (config: FrogBotConfig) => ({
@@ -74,7 +94,7 @@ describe('allow() that plugin-roles never bound', () => {
       }),
     );
 
-    const inherited = config.agents[0].tools.find(({ slug }) => slug === 'refundOrder')!;
+    const inherited = toolNamed(agentNamed(config.agents, 'helper'), 'refundOrder');
 
     expect(
       await canUseTool({
@@ -97,17 +117,27 @@ describe('allow() that plugin-roles never bound', () => {
       base({ plugins: [rolesPlugin({ roles: ['finance'] }), late(allow('finance'))] }),
     );
 
-    const agent = config.agents!.find(({ slug }) => slug === 'late')!;
+    const agent = agentNamed(config.agents, 'late');
     const finance = requestFor(config, ['finance']);
     const member = requestFor(config, ['member']);
 
     expect(await agent.access!({ req: finance, agent: {} } as never)).toBe(true);
     expect(await agent.access!({ req: member, agent: {} } as never)).toBe(false);
     expect(
-      await canUseTool({ tool: agent.tools[0] as never, req: finance, agent: runAgent, logger }),
+      await canUseTool({
+        tool: toolNamed(agent, 'refundOrder'),
+        req: finance,
+        agent: runAgent,
+        logger,
+      }),
     ).toBe(true);
     expect(
-      await canUseTool({ tool: agent.tools[0] as never, req: member, agent: runAgent, logger }),
+      await canUseTool({
+        tool: toolNamed(agent, 'refundOrder'),
+        req: member,
+        agent: runAgent,
+        logger,
+      }),
     ).toBe(false);
   });
 
@@ -116,7 +146,7 @@ describe('allow() that plugin-roles never bound', () => {
       base({ plugins: [rolesPlugin({ roles: ['finance'] }), late(allow('financ'))] }),
     );
 
-    const agent = config.agents!.find(({ slug }) => slug === 'late')!;
+    const agent = agentNamed(config.agents, 'late');
 
     await expect(
       agent.access!({ req: requestFor(config, ['finance']), agent: {} } as never),
@@ -133,7 +163,7 @@ describe('allow() that plugin-roles never bound', () => {
       }),
     );
 
-    const agent = config.agents!.find(({ slug }) => slug === 'late')!;
+    const agent = agentNamed(config.agents, 'late');
 
     expect(await agent.access!({ req: requestFor(config, []), agent: {} } as never)).toBe(false);
   });
@@ -149,7 +179,7 @@ describe('allow() bound on agents', () => {
       }),
     );
 
-    const agent = config.agents!.find(({ slug }) => slug === 'ops')!;
+    const agent = agentNamed(config.agents, 'ops');
 
     expect(await agent.access!({ req: requestFor(config, []), agent: {} } as never)).toBe(false);
     expect(await agent.access!({ req: requestFor(config, ['admin']), agent: {} } as never)).toBe(
