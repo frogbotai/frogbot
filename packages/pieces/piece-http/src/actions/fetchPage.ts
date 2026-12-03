@@ -90,7 +90,7 @@ function iconRank(rel: string | undefined): number {
 }
 
 function pageFavicon(html: string, baseUrl: string): string | undefined {
-  const icons = (html.match(/<link\b[^>]*>/gi) ?? [])
+  const icons = (html.replace(/<!--[\s\S]*?(?:-->|$)/g, '').match(/<link\b[^<>]*>/gi) ?? [])
     .map((tag) => ({ href: attribute(tag, 'href')?.trim(), rank: iconRank(attribute(tag, 'rel')) }))
     .filter(
       (icon): icon is { href: string; rank: number } => Boolean(icon.href) && icon.rank !== -1,

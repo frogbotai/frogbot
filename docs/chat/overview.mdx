@@ -364,7 +364,7 @@ Each entry can also use a component definition with `clientProps`. Use the role 
 
 Link rows in tool cards, such as search results, show each site's icon. A row tries the icon its tool result carries, then an icon from `admin.chat.faviconUrl`, then the host's first letter. Icons show as they are in both themes.
 
-By default the admin chat loads icons from Google's favicon service, so the admin's browser sends each shown host to Google. Point it at another service with a URL template, where `{host}` becomes the link's host without `www.`, or turn it off with `false` to show letters and send no request:
+By default the admin chat loads icons from Google's favicon service, so the admin's browser sends each shown host to Google. Point it at another service with a URL template, where `{host}` becomes the link's host without `www.`, or turn the service off with `false`. Rows still show an icon their tool result carries, and show the letter otherwise:
 
 ```ts
 export default buildConfig({

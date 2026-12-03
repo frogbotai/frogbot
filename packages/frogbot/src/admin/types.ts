@@ -134,8 +134,8 @@ export interface RootAdminConfig {
   chat?: {
     /**
      * Where link rows in the admin chat load a site's icon when the tool result carries none: an
-     * `https` URL with `{host}`, which becomes the link's host without `www.`. `false` shows the
-     * host's first letter instead, so no request leaves the browser.
+     * `https` URL with `{host}`, which becomes the link's host without `www.`. `false` turns off the
+     * icon service; rows still show an icon their tool result carries.
      *
      * @default 'https://www.google.com/s2/favicons?domain={host}&sz=32'
      */
