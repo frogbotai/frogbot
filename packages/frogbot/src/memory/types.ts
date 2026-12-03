@@ -53,7 +53,10 @@ export type MemoryOptions = {
   access?: MemoryAccess;
   /** Changes whether a memory tool asks first, for every agent. Defaults: `memory_forget` asks, the others run. */
   tools?: Partial<
-    Record<'memory_forget' | 'memory_save' | 'memory_search', { approval?: ToolApprovalOption }>
+    Record<
+      'memory_forget' | 'memory_save' | 'memory_search' | 'memory_update',
+      { approval?: ToolApprovalOption }
+    >
   >;
 };
 

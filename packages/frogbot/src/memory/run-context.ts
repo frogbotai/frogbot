@@ -2,7 +2,7 @@ import { Forbidden } from 'payload';
 
 import { isFrogBotError } from '../errors/FrogBotError.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { checkMemoryAccess } from './access.js';
+import { checkMemoryAccess, type MemoryOperationKind } from './access.js';
 import { memoryScopeWords, resolveMemoryScope } from './scopes.js';
 import type { MemoryCallArgs } from './types.js';
 
@@ -18,7 +18,7 @@ export type MemoryResolvedScope = { scope: string; scopeId: string };
 
 /** Memory calls for one agent run. Scope words resolve from the host, never from the model. */
 export type MemoryRun = {
-  /** Spread into `frogbot.memory.*`. Runs of a `memory: true` agent skip `memory.access`; other callers keep theirs. */
+  /** Spread into `frogbot.memory.*`. Runs of a `memory: true` agent check `memory.access` through `available`, `mayRead` and `mayWrite`; other callers keep theirs. */
   callArgs: Omit<MemoryCallArgs, 'scope'>;
   /** The scope words this run can read, built-in words first, then custom words in declaration order. */
   available: () => Promise<string[]>;
@@ -26,6 +26,8 @@ export type MemoryRun = {
   resolved: () => Promise<MemoryResolvedScope[]>;
   /** `me` for a signed-in person, otherwise `agent`. */
   defaultScope: () => string;
+  /** In a `memory: true` agent's run, whether `memory.access.read` lets the chat's person read a shared scope. Always `true` elsewhere. */
+  mayRead: (scope: string) => Promise<boolean>;
   /** In a `memory: true` agent's run, whether `memory.access.write` lets the chat's person change a shared scope. Always `true` elsewhere. */
   mayWrite: (scope: string) => Promise<boolean>;
 };
@@ -33,7 +35,7 @@ export type MemoryRun = {
 const runs = new WeakMap<FrogBotRequest, Map<string, Promise<MemoryRun>>>();
 const agentRuns = new WeakSet<MemoryRunSource['agent']>();
 
-/** Marks `agent` as a `memory: true` agent's own run, so its memory calls skip `memory.access`. */
+/** Marks `agent` as a `memory: true` agent's own run: its memory calls check only the `memory.access` rules the app defined. */
 export function markMemoryAgentRun<T extends MemoryRunSource['agent']>(agent: T): T {
   agentRuns.add(agent);
 
@@ -74,6 +76,7 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
   const chat = await loadChat(source);
   const agent = own ? { slug: source.agent.slug } : undefined;
   const overrideAccess = own || source.overrideAccess !== false;
+  const checkRead = own ? memory.access?.read !== undefined : !overrideAccess;
 
   let resolved: Promise<MemoryResolvedScope[]> | undefined;
 
@@ -83,7 +86,7 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
         try {
           const scopeId = await resolveMemoryScope({ options: memory, scope, req, agent, chat });
 
-          if (!overrideAccess && scope !== 'me') {
+          if (checkRead && scope !== 'me') {
             await checkMemoryAccess({
               adapter: memory,
               kind: 'read',
@@ -103,6 +106,16 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
     return results.filter((entry) => entry !== undefined);
   };
 
+  const allows = async (kind: MemoryOperationKind, scope: string): Promise<boolean> => {
+    const rule = memory.access?.[kind];
+
+    if (!own || scope === 'me' || !rule) return true;
+
+    const scopeId = await resolveMemoryScope({ options: memory, scope, req, agent, chat });
+
+    return (await rule({ req, scope, scopeId })) === true;
+  };
+
   return {
     callArgs: {
       req,
@@ -113,13 +126,8 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
     resolved: () => (resolved ??= resolveAll()),
     available: async () => (await (resolved ??= resolveAll())).map(({ scope }) => scope),
     defaultScope: () => (req.user ? 'me' : 'agent'),
-    mayWrite: async (scope) => {
-      if (!own || scope === 'me' || !memory.access?.write) return true;
-
-      const scopeId = await resolveMemoryScope({ options: memory, scope, req, agent, chat });
-
-      return (await memory.access.write({ req, scope, scopeId })) === true;
-    },
+    mayRead: (scope) => allows('read', scope),
+    mayWrite: (scope) => allows('write', scope),
   };
 }
 
