@@ -380,6 +380,15 @@ describe('fetchPage', () => {
     expect(result.title).toBe('Frogs\u2019 guide \u2014 &lt;b&gt; &#39;');
   });
 
+  it('keeps the title intact when lowercasing would change its length', async () => {
+    const result = await http.fetchPage({
+      input: { url: await serve('<title>İstanbul İİ guide</title>') },
+      req: {} as never,
+    });
+
+    expect(result.title).toBe('İstanbul İİ guide');
+  });
+
   it('reads the title of a large page with an unclosed <title> in linear time, capped in length', async () => {
     for (const body of [
       `<title>${'a '.repeat(300_000)}`,
