@@ -204,6 +204,31 @@ export function textAttachment({
   return `${textLabel({ filename, origin })}\n${text}`;
 }
 
+const MAX_LINE_NAME = 200;
+
+function isLineBreaking(char: string): boolean {
+  const code = char.codePointAt(0)!;
+
+  return code < 0x20 || code === 0x7f || code === 0x2028 || code === 0x2029;
+}
+
+/** The line after each attachment that names its pointer, since a file part carries no ID. */
+export function attachmentLine({
+  filename,
+  pointer,
+}: {
+  filename: string;
+  pointer: string;
+}): string {
+  const name = Array.from(filename, (char) => (isLineBreaking(char) ? ' ' : char))
+    .join('')
+    .trim();
+
+  const capped = name.length > MAX_LINE_NAME ? `${name.slice(0, MAX_LINE_NAME)}…` : name;
+
+  return `Attached file: ${capped || 'file'} (${pointer})`;
+}
+
 function markerName({ kind, filename }: { kind?: AttachmentKind; filename?: string }): string {
   return filename?.trim() || KIND_WORDS[kind ?? 'binary'];
 }
