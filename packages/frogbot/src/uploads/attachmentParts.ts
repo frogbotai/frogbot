@@ -209,7 +209,7 @@ const MAX_LINE_NAME = 200;
 function isLineBreaking(char: string): boolean {
   const code = char.codePointAt(0)!;
 
-  return code < 0x20 || code === 0x7f || code === 0x2028 || code === 0x2029;
+  return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
 }
 
 /** The line after each attachment that names its pointer, since a file part carries no ID. The name is quoted, so it can't add a pointer of its own. */
