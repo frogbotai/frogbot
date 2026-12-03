@@ -10,6 +10,7 @@ import { dimensions, embeddingModel, modelPort } from './shared.js';
 const email = 'The client prefers email';
 const billing = 'Invoices go out on Fridays';
 const paraphrase = 'How should I contact them?';
+const unrelated = 'Write a haiku about autumn leaves';
 
 describe(`memory search without AI (${database})`, () => {
   const harness = createMemoryHarness({
@@ -86,7 +87,12 @@ describe.skipIf(database === 'mongodb')('memory search by meaning', () => {
     model = await startStubEmbeddingModel({
       dimensions,
       port: modelPort,
-      vectors: { [email]: [1, 0, 0], [billing]: [0, 1, 0], [paraphrase]: [0.9, 0.1, 0] },
+      vectors: {
+        [email]: [1, 0, 0],
+        [billing]: [0, 1, 0],
+        [paraphrase]: [0.9, 0.1, 0],
+        [unrelated]: [0, 0, 1],
+      },
     });
 
     frogbot = await harness.boot();
@@ -105,5 +111,20 @@ describe.skipIf(database === 'mongodb')('memory search by meaning', () => {
 
     expect(hits[0]?.memory.text).toBe(email);
     expect(model.requests.at(-1)?.input).toEqual([paraphrase]);
+  });
+
+  it('embeds a query once when it is searched in several scopes', async () => {
+    const user = await harness.createUser('embed-once@frogbot.test');
+    const query = 'Who sends the invoices?';
+    const before = model.requests.length;
+
+    await frogbot.memory.search({ scope: 'team', query });
+    await frogbot.memory.search({ scope: 'me', user, query });
+
+    expect(model.requests.slice(before).map(({ input }) => input)).toEqual([[query]]);
+  });
+
+  it('drops a meaning-only match below the similarity floor', async () => {
+    expect(await frogbot.memory.search({ scope: 'team', query: unrelated })).toEqual([]);
   });
 });
