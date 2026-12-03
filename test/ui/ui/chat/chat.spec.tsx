@@ -822,6 +822,55 @@ describe('Chat', () => {
     expect(container.querySelector('.fb-working')?.textContent).toBe('');
   });
 
+  it.each([
+    ['stop', 'ready', () => fireEvent.click(screen.getByText('Stop'))],
+    ['error', 'error', () => undefined],
+  ] as const)(
+    'ends the turn on %s with a tool still running, so a retry counts from 0s',
+    (_, status, end) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+
+      const time = () => container.querySelector('.fb-working__time')?.textContent;
+      const running: UIMessage = {
+        id: 'a1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'dynamic-tool',
+            toolName: 'search',
+            toolCallId: 't1',
+            state: 'input-available',
+            input: {},
+          },
+        ],
+      };
+
+      state.status = 'streaming';
+      state.messages = [message, running];
+
+      const { container, rerender } = render(<Chat {...props} />);
+
+      act(() => {
+        vi.advanceTimersByTime(7000);
+      });
+
+      end();
+      state.status = status;
+      rerender(<Chat {...props} />);
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      state.status = 'submitted';
+      state.messages = [message, running];
+      rerender(<Chat {...props} />);
+
+      expect(time()).toBe('0s');
+    },
+  );
+
   it('uses the agent avatar, then the icon prop, then the FrogBot favicon as the working logo', () => {
     state.messages = [message];
 

@@ -136,4 +136,6 @@ export {
 export type { TranscriptionStatus } from '../chat/use-transcription.js';
 export { useTranscription } from '../chat/use-transcription.js';
 export { FetchPageToolRender, WebSearchToolRender } from '../chat/web-tool-cards.js';
+export type { TurnClock } from '../chat/use-turn-clock.js';
+export { useTurnClock } from '../chat/use-turn-clock.js';
 export type { ChatManifest } from '@frogbotai/protocol';

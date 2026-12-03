@@ -877,7 +877,11 @@ function ChatInner({
   );
 
   const waitingCount = pendingToolCallIds.size + approvalToolCallIds.size;
-  const clock = useTurnClock({ messages: chat.messages, pending, waiting: waitingCount > 0 });
+  const clock = useTurnClock({
+    messages: chat.messages,
+    pending,
+    waiting: waitingCount > 0 && !aborted && chat.status !== 'error',
+  });
 
   const dockedParts = useMemo(
     () =>

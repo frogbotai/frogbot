@@ -22,6 +22,7 @@ export interface TurnClockState {
   startedAt: number;
   pausedMs: number;
   pausedAt?: number;
+  reply?: string;
   turn?: string;
 }
 
@@ -34,28 +35,45 @@ export interface TurnClockInput {
   resuming: boolean;
   /** The id of the latest user message; a new one starts a new turn. */
   turn: string | undefined;
+  /** The id of the last message when it is the reply; only that reply can resume a paused turn. */
+  reply: string | undefined;
 }
 
 /**
  * The clock after a change: it starts when a turn starts, pauses while the turn waits on the
- * user, continues from where it stopped when the turn resumes, and ends when the turn does.
+ * user, continues from where it stopped when the same reply resumes, and ends when the turn does.
+ * A request that drops the paused reply, such as an edit or a retry, starts a new turn.
  */
 export function nextTurnClock(
   state: TurnClockState | undefined,
-  { pending, waiting, resuming, turn }: TurnClockInput,
+  { pending, waiting, resuming, turn, reply }: TurnClockInput,
   now: number,
 ): TurnClockState | undefined {
   if (pending) {
-    if (!state || state.turn !== turn) return { startedAt: now, pausedMs: 0, turn };
+    const resumed = state?.reply !== undefined;
+
+    if (
+      !state ||
+      state.turn !== turn ||
+      (state.pausedAt !== undefined && reply !== state.reply) ||
+      (resumed && reply === undefined)
+    ) {
+      return { startedAt: now, pausedMs: 0, turn };
+    }
 
     if (state.pausedAt === undefined) return state;
 
-    return { startedAt: state.startedAt, pausedMs: state.pausedMs + now - state.pausedAt, turn };
+    return {
+      startedAt: state.startedAt,
+      pausedMs: state.pausedMs + now - state.pausedAt,
+      reply: state.reply,
+      turn,
+    };
   }
 
   if (!state || !(waiting || (resuming && state.pausedAt !== undefined))) return undefined;
 
-  return state.pausedAt === undefined ? { ...state, pausedAt: now } : state;
+  return state.pausedAt === undefined ? { ...state, pausedAt: now, reply } : state;
 }
 
 /**
@@ -95,11 +113,14 @@ export function useTurnClock({
     (lastAssistantMessageIsCompleteWithApprovalResponses({ messages }) ||
       lastAssistantMessageIsCompleteWithToolCalls({ messages }));
 
+  const reply = last?.role === 'assistant' ? last.id : undefined;
   const hidden = turnClockHidden(last);
 
   useLayoutEffect(() => {
-    setState((current) => nextTurnClock(current, { pending, waiting, resuming, turn }, Date.now()));
-  }, [pending, resuming, turn, waiting]);
+    setState((current) =>
+      nextTurnClock(current, { pending, waiting, resuming, turn, reply }, Date.now()),
+    );
+  }, [pending, reply, resuming, turn, waiting]);
 
   return useMemo(
     () =>

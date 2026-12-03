@@ -58,10 +58,11 @@ describe('formatElapsed', () => {
 });
 
 describe('nextTurnClock', () => {
-  const run = { pending: true, waiting: false, resuming: false, turn: 'u1' };
-  const wait = { pending: false, waiting: true, resuming: false, turn: 'u1' };
-  const answered = { pending: false, waiting: false, resuming: true, turn: 'u1' };
-  const idle = { pending: false, waiting: false, resuming: false, turn: 'u1' };
+  const run = { pending: true, waiting: false, resuming: false, turn: 'u1', reply: undefined };
+  const wait = { pending: false, waiting: true, resuming: false, turn: 'u1', reply: 'a1' };
+  const answered = { pending: false, waiting: false, resuming: true, turn: 'u1', reply: 'a1' };
+  const idle = { pending: false, waiting: false, resuming: false, turn: 'u1', reply: 'a1' };
+  const resume = { ...run, reply: 'a1' };
 
   it('starts when the turn starts and keeps its start while it runs', () => {
     const started = nextTurnClock(undefined, run, 1000);
@@ -75,7 +76,26 @@ describe('nextTurnClock', () => {
 
     expect(paused?.pausedAt).toBe(5000);
     expect(nextTurnClock(paused, answered, 8000)).toBe(paused);
-    expect(nextTurnClock(paused, run, 9000)).toEqual({ startedAt: 0, pausedMs: 4000, turn: 'u1' });
+    expect(nextTurnClock(paused, resume, 9000)).toEqual({
+      startedAt: 0,
+      pausedMs: 4000,
+      reply: 'a1',
+      turn: 'u1',
+    });
+  });
+
+  it('starts over when a request drops the paused reply, as an edit or a retry does', () => {
+    const paused = nextTurnClock(nextTurnClock(undefined, run, 0), wait, 5000);
+
+    expect(nextTurnClock(paused, run, 9000)).toEqual({ startedAt: 9000, pausedMs: 0, turn: 'u1' });
+    expect(nextTurnClock(paused, { ...run, reply: 'a2' }, 9000)).toMatchObject({
+      startedAt: 9000,
+      pausedMs: 0,
+    });
+
+    const resumed = nextTurnClock(paused, resume, 9000);
+
+    expect(nextTurnClock(resumed, run, 9500)).toEqual({ startedAt: 9500, pausedMs: 0, turn: 'u1' });
   });
 
   it('ends when nothing runs or waits, and the next turn starts from 0', () => {
@@ -191,6 +211,25 @@ describe('useTurnClock', () => {
     rerender(props([user(), reply(approval('approval-responded'))], true));
 
     expect(result.current).toEqual({ startedAt: 0, pausedMs: 11_000, hidden: false });
+  });
+
+  it('starts from 0 when the user edits their message while an approval waits', () => {
+    const { result, rerender } = renderHook(useTurnClock, { initialProps: props([user()], true) });
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    rerender(props([user(), reply(approval('approval-requested'))], false, true));
+
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+
+    rerender(props([user(), reply(approval('approval-requested'))], true));
+    rerender(props([user()], true));
+
+    expect(result.current).toEqual({ startedAt: 3500, pausedMs: 0, hidden: false });
   });
 
   it('starts the next turn from 0 after the last one ends', () => {
