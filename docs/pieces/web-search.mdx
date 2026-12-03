@@ -73,6 +73,34 @@ tools: [exa.search, exa.getContents, exa.findSimilarPages]
 
 Pass the whole piece, such as `tools: [exa]`, only when the agent should receive all four actions.
 
+## Show site icons in tool cards
+
+Results carry the site's icon, so a [tool card](/chat/ui-registries#link-lists) can show it before falling back to the [default icon service](/chat/overview#site-icons-in-link-rows). Set `favicon` on each row:
+
+```tsx
+import { toolCard } from '@frogbotai/ui/chat/tools'
+
+type BraveResults = {
+  web?: { results: { url: string; title: string; description?: string; meta_url?: { favicon?: string | null } }[] }
+}
+
+const search = toolCard('brave-search_searchWeb', (part) => ({
+  icon: 'web',
+  title: 'Searched the web',
+  links:
+    part.state === 'output-available'
+      ? (part.output as BraveResults).web?.results.map((result) => ({
+          url: result.url,
+          title: result.title,
+          snippet: result.description,
+          favicon: result.meta_url?.favicon ?? undefined,
+        }))
+      : undefined,
+}))
+```
+
+The other results map the same way: an Exa result's icon is `result.favicon ?? undefined`, and `fetchPage` gives one row, `{ url: output.url, favicon: output.favicon }`. Brave also returns `profile.img`, the site's own icon at a larger size. The fields are optional: a result without one falls back to the next icon.
+
 ## Read the pages a search finds
 
 Search returns titles, links and snippets. To let the agent read a result in full, add `fetchPage` from the [HTTP piece](/pieces/index#read-web-pages-with-the-http-piece), which needs no key:

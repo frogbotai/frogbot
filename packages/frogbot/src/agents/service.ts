@@ -162,6 +162,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     const reasoning = agentReasoning({ config: req.frogbot.config.ai!, models });
     const inputs = agentInputs({ config: req.frogbot.config.ai!, models });
     const shown = agentNotices({ notices, models });
+    const toolLabels = agentToolLabels(agent);
 
     agents.push({
       slug: agent.slug,
@@ -174,10 +175,19 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       ...(inputs ? { inputs } : {}),
       ...(shown ? { notices: shown } : {}),
       ...(asksApproval(agent) ? { approval: true as const } : {}),
+      ...(toolLabels ? { toolLabels } : {}),
     });
   }
 
   return { defaultAgent: agents[0]?.slug ?? '', agents };
+}
+
+function agentToolLabels(agent: AgentInstance): AgentManifestEntry['toolLabels'] {
+  const labels = (agent.config.tools ?? []).flatMap(({ slug, label }) =>
+    label ? [[slug, label] as const] : [],
+  );
+
+  return labels.length > 0 ? Object.fromEntries(labels) : undefined;
 }
 
 function asksApproval(agent: AgentInstance): boolean {

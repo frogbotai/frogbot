@@ -3,6 +3,7 @@ import type { SanitizedAgentConfig } from '../agents/types.js';
 import type { SanitizedAIConfig } from '../ai/types.js';
 import type { DeployTarget } from '../bin/deploy/types.js';
 import type { SanitizedChatConfig } from '../chat/types.js';
+import type { CollectionBeforeSignInHook } from '../collections/config/types.js';
 import type { SanitizedConnectionsConfig } from '../connections/types.js';
 import type { FrogBot } from '../frogbot.js';
 import type { MemoryAdapter } from '../memory/types.js';
@@ -15,6 +16,8 @@ import type { CLICommand } from './types.js';
 export type SanitizedCollectionMeta = {
   slug: string;
   auth: boolean;
+  /** The collection's `beforeSignIn` hooks, after plugins, read when a sign-in completes. */
+  beforeSignIn?: CollectionBeforeSignInHook[];
   search?: SearchIndexDescriptors;
 };
 

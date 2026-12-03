@@ -4,6 +4,67 @@ import type { CollectionConfig } from '../../collections/config/types.js';
 import { isPieceInstance, pieceInstanceDefinition } from '../../pieces/definePiece.js';
 import type { SignInMethod } from '../../pieces/types.js';
 
+export function assertSignInCollection(collection: CollectionConfig): void {
+  const auth = collection.auth;
+  const fail = (message: string): never => {
+    throw new Error(`[frogbot] Collection '${collection.slug}' signIn ${message}`);
+  };
+
+  if (!auth) fail('requires an auth collection.');
+  if (
+    typeof auth === 'object' &&
+    auth.disableLocalStrategy &&
+    (typeof auth.disableLocalStrategy !== 'object' || !auth.disableLocalStrategy.enableFields)
+  ) {
+    fail('requires disableLocalStrategy.enableFields to retain identity and session fields.');
+  }
+
+  if (
+    typeof auth === 'object' &&
+    typeof auth.loginWithUsername === 'object' &&
+    auth.loginWithUsername.allowEmailLogin === false
+  ) {
+    fail('requires unique email identity; allowEmailLogin cannot be false.');
+  }
+
+  const email = collection.fields.find((field) => 'name' in field && field.name === 'email');
+  if (
+    email &&
+    (email.type !== 'email' || email.unique === false || email.localized || email.virtual)
+  ) {
+    fail('requires a unique, stored, non-localized email field.');
+  }
+}
+
+function frogbotCustom(collection: CollectionConfig): Record<string, unknown> {
+  const frogbot: unknown = collection.custom?.frogbot;
+
+  return frogbot && typeof frogbot === 'object' ? (frogbot as Record<string, unknown>) : {};
+}
+
+/** Whether a plugin marked the collection with `enableSignIn`. */
+export const enablesSignIn = (collection: CollectionConfig): boolean =>
+  frogbotCustom(collection).signInCollection === true;
+
+/**
+ * Marks an auth collection as taking sign-in from a plugin's own method, such as SAML, which then
+ * ends with `completeSignIn`. Core treats it as it treats a collection with `auth.signIn`: sessions
+ * are coordinated, SQLite runs in transactions, and with `disableLocalStrategy` the sign-in session
+ * strategy is added. Throws what `auth.signIn` would on a collection that can't hold a sign-in
+ * identity.
+ */
+export function enableSignIn<T extends CollectionConfig>(collection: T): T {
+  assertSignInCollection(collection);
+
+  return {
+    ...collection,
+    custom: {
+      ...collection.custom,
+      frogbot: { ...frogbotCustom(collection), signInCollection: true },
+    },
+  };
+}
+
 export function validateSignIn(collection: CollectionConfig): SignInMethod[] {
   const auth = collection.auth;
   if (!auth || typeof auth !== 'object' || auth.signIn === undefined) return [];
@@ -24,27 +85,7 @@ export function validateSignIn(collection: CollectionConfig): SignInMethod[] {
   }
 
   if (!auth.signIn.length) return [];
-  if (
-    auth.disableLocalStrategy &&
-    (typeof auth.disableLocalStrategy !== 'object' || !auth.disableLocalStrategy.enableFields)
-  ) {
-    fail('requires disableLocalStrategy.enableFields to retain identity and session fields.');
-  }
-
-  if (
-    typeof auth.loginWithUsername === 'object' &&
-    auth.loginWithUsername.allowEmailLogin === false
-  ) {
-    fail('requires unique email identity; allowEmailLogin cannot be false.');
-  }
-
-  const email = collection.fields.find((field) => 'name' in field && field.name === 'email');
-  if (
-    email &&
-    (email.type !== 'email' || email.unique === false || email.localized || email.virtual)
-  ) {
-    fail('requires a unique, stored, non-localized email field.');
-  }
+  assertSignInCollection(collection);
 
   const slugs = new Set<string>();
 
