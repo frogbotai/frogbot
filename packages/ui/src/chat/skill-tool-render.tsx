@@ -34,14 +34,22 @@ function title(part: ToolPartValue, status: ToolCardStatus, ran: boolean) {
   if (name === 'load_skill_resource') {
     const path = text(((part.input ?? {}) as SkillInput).path) ?? 'resource';
 
-    return status === 'running' ? `Reading ${path}` : `Read ${path}`;
+    return status === 'running'
+      ? `Reading ${path}`
+      : status === 'done' && ran
+        ? `Read ${path}`
+        : `Load ${path}`;
   }
 
   return name;
 }
 
 function errorMessage(errorText: string) {
-  return (errorText.split('\n', 1)[0] ?? '').replace(/^[a-z][\w.-]*: /, '');
+  if (errorText.startsWith('internal: ')) return errorText.slice('internal: '.length);
+
+  const coded = /^[a-z][\w.-]*: (.*)/.exec(errorText);
+
+  return coded?.[1] ?? errorText;
 }
 
 function Preview({ children }: { children: string }) {

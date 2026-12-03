@@ -56,5 +56,6 @@
     font-size: var(--fb-text-sm);
     line-height: var(--fb-text-sm--line-height);
     overflow-wrap: anywhere;
+    white-space: pre-line;
   }
 }
