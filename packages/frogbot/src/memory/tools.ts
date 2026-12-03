@@ -148,6 +148,8 @@ export const memoryTools: readonly AnyTool[] = [
       call(ctx, async ({ memory, base }) => {
         const target = scope ?? memory.defaultScope();
 
+        if (!(await memory.mayRead(target))) return READ_FORBIDDEN;
+
         if (!(await memory.mayWrite(target))) return FORBIDDEN;
 
         const updated = await ctx.req.frogbot.memory.update({
