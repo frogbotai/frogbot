@@ -82,13 +82,13 @@ The HTTP and GraphQL pieces can request arbitrary URLs without an allowlist. Onl
 
 ## File output
 
-Pieces that create files buffer the complete result in memory and write it to the collection marked [`file: true`](/upload/files). Set upload size limits appropriate for your deployment. Without a marked collection, those actions fail when they run:
+Pieces that create files buffer the complete result in memory and write it to the collection marked [`file: true`](/upload/files). Set upload size limits appropriate for your deployment. In a chat with no marked collection, the file becomes a [chat asset](/chat/overview#chat-assets) of that chat, and the action's result gives its pointer, such as `asset:12`, as the file's ID. Anywhere else without a marked collection, those actions fail when they run:
 
 ```text
 [frogbot] QR Code requires a files collection. Add an upload collection with `file: true`.
 ```
 
-A custom piece gets the same check from `filesCollectionSlug`, which returns the marked collection's slug or throws that error:
+A custom piece gets the same check from `filesCollectionSlug`, which returns the slug the file will be saved to, the chat assets collection in that chat case, or throws that error:
 
 ```ts
 import { filesCollectionSlug } from 'frogbot/pieces'
@@ -100,6 +100,17 @@ const collection = filesCollectionSlug(req, 'QR Code')
 | --- | --- | --- | --- |
 | `req` | `FrogBotRequest` | Required | The request passed to the action. |
 | `piece` | `string` | Required | The piece label shown in the error, such as `'QR Code'`. |
+
+## File input
+
+A piece action that takes a file accepts a bare ID of a document in the `file: true` collection, or a pointer:
+
+| Pointer | Names |
+| --- | --- |
+| `file:7` | Document `7` in the collection marked `file: true` |
+| `asset:12` | [Chat asset](/chat/overview#chat-assets) `12`, such as a file the user attached; the model sees each attachment's pointer |
+
+A custom piece reads either with `findPieceFile(req, piece, { id, req, overrideAccess })`, which applies the action's `overrideAccess` as the access check. Anything starting with `asset:` or `file:` that isn't a well-formed pointer is refused. Outside pieces, `readPointer({ req, pointer })` from `frogbot` loads a pointer's document and bytes, always with the request user's access.
 
 Pass `collection` to `req.frogbot.create` with the file to store it, with `req` and the `overrideAccess` your action's `run` received.
 

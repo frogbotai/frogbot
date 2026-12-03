@@ -562,6 +562,10 @@ export type {
   UntypedFrogBotTypes,
 } from './types/generated.js';
 export type { FrogBotRequest, MigrationArgs, MigrationRequest } from './types/request.js';
+export type { FilePointer, FilePointerRole } from './uploads/pointer.js';
+export { formatPointer, looksLikePointer, parsePointer } from './uploads/pointer.js';
+export type { PointerFile, ReadPointerProps } from './uploads/readPointer.js';
+export { readPointer } from './uploads/readPointer.js';
 export type {
   StorageAdapter,
   StorageAdapterCollections,

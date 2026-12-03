@@ -1,19 +1,15 @@
-import path from 'node:path';
-
 import type { ModelMessage, TextPart, ToolSet, UIMessage } from 'ai';
 import { convertToModelMessages } from 'ai';
-import type { UploadConfig } from 'payload';
-import { getFileByPath } from 'payload';
 
 import { resolveModelInputs } from '../ai/modelInputs.js';
 import { resolveModel } from '../ai/resolve.js';
 import { frogbotError } from '../errors/catalog.js';
 import { mcpReplayTools } from '../mcp/tools.js';
-import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { AttachmentKind } from './attachmentParts.js';
 import {
   attachmentKind,
+  attachmentLine,
   decodeText,
   kindIsCertain,
   sentMediaType,
@@ -24,6 +20,13 @@ import {
 import { dropForeignReasoning } from './foreignReasoning.js';
 import { type OfficeKind, officeKind, officeText } from './office/officeText.js';
 import { OfficeFileError } from './office/zipGuard.js';
+import { formatPointer } from './pointer.js';
+import {
+  type StoredCollection,
+  storedCollection,
+  type StoredFileReader,
+  storedFileReader,
+} from './storedFile.js';
 import type { AttachmentSlot } from './toModelInput.js';
 import { boundMedia, markRepeated } from './toModelInput.js';
 
@@ -65,13 +68,6 @@ type Reference =
   | { part: FileReferencePart; error: Error }
   | { part: FileReferencePart; doc: LoadedAsset; name: string; slot: AttachmentSlot };
 
-type AssetsCollection = {
-  slug: string;
-  upload: UploadConfig;
-};
-
-type FileReader = (doc: LoadedAsset) => Promise<Uint8Array>;
-
 type ResolvedPart = {
   part: UIPart;
   writeBack?: { id: string | number; text: string };
@@ -91,14 +87,14 @@ export async function toAgentModelMessages({
 
   const resolved =
     parts.length === 0
-      ? new Map<object, UIPart>()
+      ? new Map<object, UIPart[]>()
       : await resolveReferences({ req, parts, chatId, model, onUnavailable });
 
   const ai = req.frogbot.config.ai;
   const uiMessages = dropForeignReasoning({
     messages: messages.map((message) => ({
       ...message,
-      parts: message.parts.map((part) => resolved.get(part) ?? part),
+      parts: message.parts.flatMap((part) => resolved.get(part) ?? [part]),
     })),
     model,
     resolve: (name) => (ai ? resolveModel(name, ai) : name),
@@ -132,7 +128,7 @@ async function resolveReferences({
   chatId?: string | number;
   model: string;
   onUnavailable: 'throw' | 'marker';
-}): Promise<Map<object, UIPart>> {
+}): Promise<Map<object, UIPart[]>> {
   const collection = await assetsCollection(req);
   const lookups = new Map<string | number, Lookup>();
   const references: Reference[] = [];
@@ -171,7 +167,7 @@ async function resolveReferences({
   markRepeated(slots);
   boundMedia({ slots, ...resolveModelInputs({ config: req.frogbot.config.ai!, model }) });
 
-  const read = fileReader({ req, collection });
+  const read = storedFileReader({ req, collection });
 
   const resolved = await Promise.all(
     references.map((reference) => resolvePart({ reference, read, onUnavailable })),
@@ -201,23 +197,33 @@ async function resolveReferences({
     }
   }
 
-  return new Map(references.map((reference, index) => [reference.part, resolved[index].part]));
+  return new Map(
+    references.map((reference, index) => [
+      reference.part,
+      'doc' in reference
+        ? [
+            resolved[index].part,
+            {
+              type: 'text',
+              text: attachmentLine({
+                filename: reference.name,
+                pointer: formatPointer({ role: 'asset', id: reference.doc.id }),
+              }),
+            },
+          ]
+        : [resolved[index].part],
+    ]),
+  );
 }
 
-async function assetsCollection(req: FrogBotRequest): Promise<AssetsCollection> {
+async function assetsCollection(req: FrogBotRequest): Promise<StoredCollection> {
   const chat = req.frogbot.config.chat;
 
   if (!chat.enabled) {
     throw frogbotError('chat.attachments-off');
   }
 
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const collection = config.collections.find((entry) => entry.slug === chat.assetsSlug);
-
-  return {
-    slug: chat.assetsSlug,
-    upload: collection && typeof collection.upload === 'object' ? collection.upload : {},
-  };
+  return storedCollection({ req, slug: chat.assetsSlug });
 }
 
 async function findAsset({
@@ -228,7 +234,7 @@ async function findAsset({
 }: {
   req: FrogBotRequest;
   part: FileReferencePart;
-  collection: AssetsCollection;
+  collection: StoredCollection;
   chatId?: string | number;
 }): Promise<Lookup> {
   let doc: AssetDocument;
@@ -270,7 +276,7 @@ async function linkAsset({
   chatId,
 }: {
   req: FrogBotRequest;
-  collection: AssetsCollection;
+  collection: StoredCollection;
   id: string | number;
   chatId: string | number;
 }) {
@@ -352,7 +358,7 @@ async function resolvePart({
   onUnavailable,
 }: {
   reference: Reference;
-  read: FileReader;
+  read: StoredFileReader;
   onUnavailable: 'throw' | 'marker';
 }): Promise<ResolvedPart> {
   if ('error' in reference) {
@@ -401,102 +407,6 @@ async function resolvePart({
       url: `data:${mediaType};base64,${Buffer.from(bytes).toString('base64')}`,
     },
   };
-}
-
-function fileReader({
-  req,
-  collection,
-}: {
-  req: FrogBotRequest;
-  collection: AssetsCollection;
-}): FileReader {
-  const reads = new Map<string | number, Promise<Uint8Array>>();
-  let handlerReq: Promise<FrogBotRequest> | undefined;
-
-  const readFile: FileReader = async (doc) => {
-    const handlers = collection.upload.handlers ?? [];
-
-    if (handlers.length > 0) {
-      handlerReq ??= req.frogbot.createRequest({ user: req.user, context: req.context });
-
-      const response = await handlerResponse({ handlers, req: await handlerReq, doc, collection });
-
-      if (response) return responseBytes({ response, filename: doc.filename });
-    }
-
-    return localFile({ upload: collection.upload, slug: collection.slug, filename: doc.filename });
-  };
-
-  return (doc) => {
-    if (!reads.has(doc.id)) reads.set(doc.id, readFile(doc));
-
-    return reads.get(doc.id)!;
-  };
-}
-
-async function handlerResponse({
-  handlers,
-  req,
-  doc,
-  collection,
-}: {
-  handlers: NonNullable<UploadConfig['handlers']>;
-  req: FrogBotRequest;
-  doc: LoadedAsset;
-  collection: AssetsCollection;
-}): Promise<Response | undefined> {
-  const headers = new Headers();
-
-  const params = {
-    collection: collection.slug,
-    filename: doc.filename,
-    ...(typeof doc.prefix === 'string' ? { prefix: doc.prefix } : {}),
-  };
-
-  for (const handler of handlers) {
-    const response = await handler(toPayloadRequest(req), { doc, headers, params });
-
-    if (response instanceof Response) return response;
-  }
-
-  return undefined;
-}
-
-async function responseBytes({
-  response,
-  filename,
-}: {
-  response: Response;
-  filename: string;
-}): Promise<Uint8Array> {
-  const location = response.headers.get('location');
-  const redirected = response.status >= 300 && response.status < 400 && location;
-  const file = redirected ? await fetch(location) : response;
-
-  if (!file.ok) throw frogbotError('chat.file-unavailable', `File '${filename}' is unavailable.`);
-
-  return new Uint8Array(await file.arrayBuffer());
-}
-
-async function localFile({
-  upload,
-  slug,
-  filename,
-}: {
-  upload: UploadConfig;
-  slug: string;
-  filename: string;
-}): Promise<Uint8Array> {
-  const staticDir = path.resolve(upload.staticDir || slug);
-  const filePath = path.resolve(staticDir, filename);
-
-  if (filePath.startsWith(`${staticDir}${path.sep}`)) {
-    const file = await getFileByPath(filePath).catch(() => undefined);
-
-    if (file?.data) return file.data;
-  }
-
-  throw frogbotError('chat.file-unavailable', `File '${filename}' is unavailable.`);
 }
 
 function isFileReference(part: unknown): part is FileReferencePart {
