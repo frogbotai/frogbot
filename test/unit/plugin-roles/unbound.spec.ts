@@ -157,3 +157,34 @@ describe('allow() bound on agents', () => {
     );
   });
 });
+
+describe('allow() on a collection that plugin-roles never bound', () => {
+  it('denies create on an ownership clause it cannot stamp', async () => {
+    const create = allow({ role: 'finance', own: 'owner' });
+    const notes: Plugin = Object.assign(
+      (config: FrogBotConfig) => ({
+        ...config,
+        collections: [
+          ...config.collections,
+          {
+            slug: 'notes',
+            fields: [{ name: 'owner', type: 'relationship' as const, relationTo: 'users' }],
+            access: { create },
+          },
+        ],
+      }),
+      { order: 200 },
+    );
+
+    const config = await buildConfig(
+      base({ plugins: [rolesPlugin({ roles: ['finance'] }), notes] }),
+    );
+
+    expect(
+      await create({
+        req: requestFor(config, ['finance']),
+        data: { owner: 'someone-else' },
+      } as never),
+    ).toBe(false);
+  });
+});
