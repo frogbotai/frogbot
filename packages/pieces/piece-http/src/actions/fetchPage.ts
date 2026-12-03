@@ -126,9 +126,11 @@ function pageTitle(html: string): string | undefined {
 
   if (!open) return undefined;
   const start = open.index + open[0].length;
-  const end = scope.toLowerCase().indexOf('</title', start);
+  const close = /<\/title/gi;
+  close.lastIndex = start;
+  const end = close.exec(scope)?.index;
 
-  if (end === -1) return undefined;
+  if (end === undefined) return undefined;
   const title = decodeHTML(scope.slice(start, end).replace(/<[^<>]*>/g, ''))
     .replace(/\s+/g, ' ')
     .trim();
