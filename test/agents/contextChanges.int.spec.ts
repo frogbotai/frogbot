@@ -2,6 +2,7 @@ import type { FrogBotInstance } from 'frogbot';
 import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { createChannelChatAccess } from '../../packages/frogbot/dist/chat/channelAccess.js';
 import { createMemoryHarness } from '../memory/runtime.js';
 
 type Body = Record<string, unknown>;
@@ -12,7 +13,7 @@ const summary = ['## Objective', '- Keep helping.', '', '## Important Context', 
   '\n',
 );
 
-type Scripted = { content: unknown[]; stop: string; input: number };
+type Scripted = { content: unknown[]; stop: string; input: number } | { overflow: true };
 
 const text = (value = 'Done.', input = 10): Scripted => ({
   content: [{ type: 'text', text: value }],
@@ -20,7 +21,22 @@ const text = (value = 'Done.', input = 10): Scripted => ({
   input,
 });
 
-function respond({ content, stop, input }: Scripted) {
+function respond(scripted: Scripted) {
+  if ('overflow' in scripted) {
+    return Response.json(
+      {
+        type: 'error',
+        error: {
+          type: 'invalid_request_error',
+          message: 'prompt is too long: 210000 tokens > 200000 maximum',
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  const { content, stop, input } = scripted;
+
   return Response.json({
     id: 'msg_1',
     type: 'message',
@@ -31,6 +47,38 @@ function respond({ content, stop, input }: Scripted) {
     stop_sequence: null,
     usage: { input_tokens: input, output_tokens: 5 },
   });
+}
+
+function stream(text: string) {
+  const events = [
+    {
+      type: 'message_start',
+      message: {
+        id: 'msg_1',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-haiku-4-5',
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 0 },
+      },
+    },
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+    { type: 'content_block_stop', index: 0 },
+    {
+      type: 'message_delta',
+      delta: { stop_reason: 'end_turn', stop_sequence: null },
+      usage: { output_tokens: 5 },
+    },
+    { type: 'message_stop' },
+  ];
+
+  return new Response(
+    events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''),
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
 }
 
 function systemText(request: Body): string {
@@ -110,6 +158,8 @@ describe('context pipeline changes mid-chat', () => {
       if (JSON.stringify(body.messages).includes('<template>')) return respond(text(summary));
 
       if (JSON.stringify(body.system).includes('Help the user.')) requests.push(body);
+
+      if (body.stream) return stream('Done.');
 
       return respond(script.shift() ?? text());
     };
@@ -202,5 +252,103 @@ describe('context pipeline changes mid-chat', () => {
     expect(count(third.sent[0].messages, '<instructions-updated>')).toBe(1);
 
     expectSamePrefix(second.sent[0], third.sent[0]);
+  });
+
+  it('folds a pending notice into the new baseline on the overflow retry', async () => {
+    const first = await turn('helper', 'Tell me about frogs.');
+
+    await frogbot.memory.save({ scope: 'me', user, text: 'Allergic to newts.', pinned: true });
+
+    const second = await turn('helper', 'And toads, please?', first.chatId);
+
+    expect(count(second.sent[0].messages, 'Allergic to newts.')).toBe(1);
+
+    script.push({ overflow: true }, text('Retried.'));
+
+    const third = await turn('helper', 'And newts, please?', first.chatId);
+    const retried = third.sent.at(-1)!;
+    const fourth = await turn('helper', 'And salamanders?', first.chatId);
+
+    expect(third.sent.length).toBe(2);
+    expect(systemText(retried)).toContain('Allergic to newts.');
+    expect(count(retried.messages, '<instructions-updated>')).toBe(0);
+    expect(strip(fourth.sent[0].system)).toEqual(strip(retried.system));
+    expect(count(fourth.sent[0].messages, '<instructions-updated>')).toBe(0);
+  });
+
+  it("never sends one author's memories or notices in another author's turn of a channel thread", async () => {
+    const alice = await harness.createUser(`alice-${seq}@frogbot.local`);
+    const bob = await harness.createUser(`bob-${seq}@frogbot.local`);
+    const channelKey = `thread-${seq}-${Date.now()}`;
+
+    await frogbot.memory.save({
+      scope: 'me',
+      user: alice,
+      text: 'Alice salary is 91k.',
+      pinned: true,
+    });
+
+    await frogbot.memory.save({ scope: 'me', user: alice, text: 'Alice heron diagnosis: gout.' });
+
+    const chat = await frogbot.create({
+      collection: 'chats',
+      data: {
+        agent: 'helper',
+        user: alice.id,
+        channel: 'slack',
+        channelKey,
+        channelThread: { thread: { id: channelKey } },
+      },
+      overrideAccess: true,
+    });
+
+    async function post(as: typeof alice, prompt: string) {
+      const req = await frogbot.createRequest({
+        user: as,
+        context: {
+          channel: { piece: 'slack', threadId: channelKey, author: { id: String(as.id) } },
+        },
+      });
+
+      const result = (await frogbot.agents.helper.streamMessage({
+        req,
+        chatId: chat.id,
+        channelAccess: createChannelChatAccess({
+          req,
+          agentSlug: 'helper',
+          chatId: chat.id,
+          channelKey,
+        }),
+        prompt,
+        clientTools: { kinds: [], approval: true },
+      })) as { persistence: Promise<void> };
+
+      await result.persistence;
+
+      return requests.at(-1)!;
+    }
+
+    const first = await post(alice, 'What is the heron diagnosis?');
+
+    await frogbot.memory.save({
+      scope: 'me',
+      user: alice,
+      text: 'Alice prefers email.',
+      pinned: true,
+    });
+
+    const second = await post(alice, 'Any news on the heron?');
+    const third = await post(bob, 'Any news on the pond today?');
+    const fourth = await post(alice, 'And the heron diagnosis again?');
+    const sentToBob = `${systemText(third)}\n${JSON.stringify(third.messages)}`;
+
+    expect(systemText(first)).toContain('Alice salary is 91k.');
+    expect(JSON.stringify(first.messages)).toContain('gout');
+    expect(count(second.messages, 'Alice prefers email.')).toBe(1);
+    expect(sentToBob).not.toContain('Alice salary is 91k.');
+    expect(sentToBob).not.toContain('Alice prefers email.');
+    expect(sentToBob).not.toContain('gout');
+    expect(`${systemText(fourth)}\n${JSON.stringify(fourth.messages)}`).toContain('gout');
+    expect(systemText(fourth)).toContain('Alice prefers email.');
   });
 });

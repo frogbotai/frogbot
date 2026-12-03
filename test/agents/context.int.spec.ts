@@ -307,3 +307,54 @@ describe('memory adapter context hooks', () => {
     expect(calls.context).toBe(2);
   });
 });
+
+describe('a memory adapter whose context() returns nothing', () => {
+  const harness = createMemoryHarness({
+    agents: [{ slug: 'helper', model, instructions: 'Help the user.', memory: true }] as never,
+    memory: (): MemoryAdapter => ({ ...databaseMemory(), context: () => undefined }),
+    providers: { anthropic: { apiKey: 'test-anthropic-key' } },
+  });
+
+  let frogbot: FrogBotInstance;
+  let anthropic: ReturnType<typeof useAnthropic>;
+
+  beforeAll(async () => {
+    anthropic = useAnthropic();
+    frogbot = await harness.boot();
+  });
+
+  afterAll(async () => {
+    anthropic.restore();
+    await harness.close();
+  });
+
+  it('sends a pinned memory saved mid-chat as a notice', async () => {
+    const user = await harness.createUser('undefined-context@frogbot.local');
+
+    await frogbot.agents.helper.generate({
+      req: await frogbot.createRequest({ user }),
+      prompt: 'Hello, frog.',
+    });
+
+    const { docs } = await frogbot.find({
+      collection: 'chats',
+      sort: '-createdAt',
+      limit: 1,
+      overrideAccess: true,
+    });
+
+    await frogbot.memory.save({ scope: 'me', user, text: 'Prefers phone calls.', pinned: true });
+
+    await frogbot.agents.helper.generate({
+      req: await frogbot.createRequest({ user }),
+      prompt: 'Please call me about the pond.',
+      chatId: docs[0].id,
+    });
+
+    const second = anthropic.requests.at(-1)!;
+
+    expect(systemText(second)).not.toContain('Prefers phone calls.');
+    expect(occurrences(second.messages, '<instructions-updated>')).toBe(1);
+    expect(occurrences(second.messages, 'Prefers phone calls.')).toBe(1);
+  });
+});
