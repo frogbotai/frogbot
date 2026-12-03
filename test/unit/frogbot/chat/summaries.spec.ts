@@ -1,4 +1,3 @@
-import type { I18nClient } from '@payloadcms/translations';
 import type { UIMessageChunk } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -12,6 +11,8 @@ import {
 } from '../../../../packages/frogbot/src/chat/turn/summaries.js';
 import type { AnyTool, Tool } from '../../../../packages/frogbot/src/tools/types.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
+
+type I18nClient = Parameters<typeof summarizeRuns>[0]['i18n'];
 
 function i18n(language: string): I18nClient {
   return { language, fallbackLanguage: 'en', t: (key: string) => key } as I18nClient;
