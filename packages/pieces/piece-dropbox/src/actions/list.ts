@@ -23,6 +23,13 @@ const listOutput = z.object({
 
 export const listFolder = defineAction({
   slug: 'listFolder',
+  label: { en: 'List folder' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.path
+        ? `listed Dropbox folder '${calls[0].input.path}'`
+        : 'listed the root Dropbox folder'
+      : `listed ${calls.length} Dropbox folders`,
   description: 'List all contents of a Dropbox folder, following pagination.',
   input: listInput,
   output: listOutput,
@@ -87,6 +94,11 @@ const searchOutput = z
 
 export const searchFiles = defineAction({
   slug: 'searchFiles',
+  label: { en: 'Search files' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched Dropbox for '${calls[0].input.query}'`
+      : `searched Dropbox ${calls.length} times`,
   description: 'Search Dropbox files and folders.',
   input: searchInput,
   output: searchOutput,
