@@ -2,7 +2,7 @@ import type { Memory } from './types.js';
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 
-const LINE_BREAKS = /[\r\n\u{2028}\u{2029}]+/gu;
+const LINE_BREAKS = /[\n\v\f\r\u{85}\u{2028}\u{2029}]+/gu;
 
 function flatten(text: string): string {
   return text.replace(LINE_BREAKS, ' ').replace(/[&<>]/g, (char) => ESCAPES[char] ?? char);
