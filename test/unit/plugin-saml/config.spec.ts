@@ -196,6 +196,40 @@ describe('saml() config validation', () => {
     ).rejects.toThrow(/samlSubjects/);
   });
 
+  it.each<[string, CollectionConfig['fields'][number]]>([
+    ['a row', { type: 'row', fields: [{ name: 'samlSubjects', type: 'json' }] }],
+    [
+      'a collapsible',
+      { type: 'collapsible', label: 'SSO', fields: [{ name: 'samlSubjects', type: 'json' }] },
+    ],
+    [
+      'an unnamed tab',
+      { type: 'tabs', tabs: [{ label: 'SSO', fields: [{ name: 'samlSubjects', type: 'json' }] }] },
+    ],
+  ])('throws when the collection nests its own samlSubjects field in %s', async (_, field) => {
+    await expect(
+      run(options(), configWith({ collections: [{ slug: 'users', auth: true, fields: [field] }] })),
+    ).rejects.toThrow(/samlSubjects/);
+  });
+
+  it('keeps its own samlSubjects field when another plugin copies the fields', async () => {
+    const first = await run(options({ subject: { from: 'nameID' } }));
+    const copied = {
+      ...first,
+      collections: first.collections.map((collection) => ({
+        ...collection,
+        fields: collection.fields.map((field) => ({ ...field })),
+      })),
+    };
+
+    const config = await run(
+      options({ slug: 'entra', label: 'Entra', subject: { attribute: 'uid' } }),
+      copied,
+    );
+
+    expect(config.collections[0].fields).toHaveLength(1);
+  });
+
   it('keeps one samlSubjects field across two instances that pin', async () => {
     const first = await run(options({ subject: { from: 'nameID' } }));
     const config = await run(
