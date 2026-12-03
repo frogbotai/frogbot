@@ -35,7 +35,10 @@ export type ActionSummaryRow = {
   one: string | undefined;
   three: string | undefined;
   required: string | undefined;
+  blank: string | undefined;
 };
+
+type SampleMode = { full: boolean; blank?: boolean };
 
 const pieceModules = import.meta.glob<Record<string, unknown>>(
   '../../../../packages/pieces/*/src/index.ts',
@@ -49,14 +52,14 @@ export function pieceDirs(): string[] {
   return readdirSync(piecesDir).filter((dir) => dir.startsWith('piece-'));
 }
 
-function sample(schema: JsonSchema, key: string, full: boolean): unknown {
+function sample(schema: JsonSchema, key: string, mode: SampleMode): unknown {
   const choice = schema.anyOf ?? schema.oneOf;
 
   if (choice) {
-    return sample(choice.find(({ type }) => type !== 'null') ?? choice[0], key, full);
+    return sample(choice.find(({ type }) => type !== 'null') ?? choice[0], key, mode);
   }
 
-  if (schema.allOf?.length) return sample(schema.allOf[0], key, full);
+  if (schema.allOf?.length) return sample(schema.allOf[0], key, mode);
   if (schema.const !== undefined) return schema.const;
   if (schema.enum) return schema.enum[0];
 
@@ -71,33 +74,33 @@ function sample(schema: JsonSchema, key: string, full: boolean): unknown {
       if (schema.format === 'date-time') return '2026-01-02T03:04:05Z';
       if (schema.format === 'date') return '2026-01-02';
 
-      return key;
+      return mode.blank ? '   ' : key;
     case 'number':
     case 'integer':
       return 2;
     case 'boolean':
       return true;
     case 'array':
-      return schema.items ? [sample(schema.items, key, full)] : [];
+      return schema.items ? [sample(schema.items, key, mode)] : [];
     case 'object':
     case undefined:
       if (!schema.properties) return type === 'object' ? {} : key;
 
       return Object.fromEntries(
         Object.entries(schema.properties)
-          .filter(([name]) => full || schema.required?.includes(name))
-          .map(([name, child]) => [name, sample(child, name, full)]),
+          .filter(([name]) => mode.full || schema.required?.includes(name))
+          .map(([name, child]) => [name, sample(child, name, mode)]),
       );
     default:
       return key;
   }
 }
 
-/** A sample call for an action: every field (`full`) or only the required ones. */
-export function sampleInput(input: z.ZodType, full: boolean): unknown {
+/** A sample call for an action: every field (`full`) or only the required ones, with plain text fields left blank when `blank`. */
+export function sampleInput(input: z.ZodType, full: boolean, blank = false): unknown {
   const schema = z.toJSONSchema(input, { io: 'input', unrepresentable: 'any' }) as JsonSchema;
 
-  return sample(schema, 'value', full);
+  return sample(schema, 'value', { full, blank });
 }
 
 function translate(label: ToolLabel): string {
@@ -114,7 +117,7 @@ function words(action: PieceActionDefinition, calls: ToolSummaryCall[]): string 
   return typeof summary === 'function' ? summary({ calls, i18n, t: i18n.t }) : translate(summary);
 }
 
-/** Each action of every piece factory in `dir`, with its summary of one, three and a minimal call. */
+/** Each action of every piece factory in `dir`, with its summary of one, three, a minimal and a blank-text call. */
 export async function pieceSummaryRows(dir: string): Promise<ActionSummaryRow[]> {
   const load = pieceModules[`../../../../${piecesDir}/${dir}/src/index.ts`];
   const pieceModule = load ? await load() : {};
@@ -143,6 +146,7 @@ export async function pieceSummaryRows(dir: string): Promise<ActionSummaryRow[]>
         one: words(action, [full]),
         three: words(action, [full, full, full]),
         required: words(action, [{ input: sampleInput(action.input, false) }]),
+        blank: words(action, [{ input: sampleInput(action.input, true, true) }]),
       });
     }
   }

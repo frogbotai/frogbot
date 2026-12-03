@@ -21,6 +21,9 @@ describe('piece action summaries', () => {
         expect(text, name).toMatch(/^[a-z]/);
         expect(text, name).not.toMatch(broken);
       }
+
+      expect(row.blank, name).not.toMatch(broken);
+      expect(row.blank, name).not.toMatch(/'\s*'/);
     }
   });
 });
