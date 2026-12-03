@@ -1067,6 +1067,136 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
     });
   });
 
+  describe('failures in a browser', () => {
+    const navigate = { 'sec-fetch-mode': 'navigate' };
+    const visit = (path: string | URL, headers: Record<string, string> = navigate) =>
+      frogbot.handleRequest(new Request(new URL(path, baseURL), { headers }));
+
+    const browse = (
+      flow: { callback: URL; cookie: string },
+      headers: Record<string, string> = navigate,
+    ) => visit(flow.callback, { cookie: flow.cookie, ...headers });
+
+    const expectLogin = (response: Response, code: string) => {
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(`/control/login?error=${code}`);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.get('content-type')).toBeNull();
+      expect(sessionCookie(response)).toBeUndefined();
+    };
+
+    it.each([
+      ['Sec-Fetch-Mode: navigate', navigate],
+      ['Accept: text/html', { accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' }],
+    ])('sends %s back to the admin login page with a fixed code', async (_, headers) => {
+      const flow = await authorize();
+      flow.callback.searchParams.set('state', 'invalid');
+
+      expectLogin(await browse(flow, headers), 'expired');
+    });
+
+    it('keeps the Problem for an API caller', async () => {
+      const flow = await authorize();
+      flow.callback.searchParams.set('state', 'invalid');
+      const response = await browse(flow, { accept: 'application/json, */*' });
+
+      expect(response.status).toBe(400);
+      expect(response.headers.get('content-type')).toContain('application/problem+json');
+      expect(await response.json()).toMatchObject({ code: 'oauth.state', status: 400 });
+    });
+
+    it('names a provider refusal access_denied, clears the state cookie, and keeps provider text out of the URL', async () => {
+      const flow = await authorize();
+      flow.callback.searchParams.set('error', 'access_denied');
+
+      flow.callback.searchParams.set(
+        'error_description',
+        'User is not assigned to the client application.',
+      );
+
+      const response = await browse(flow);
+
+      expectLogin(response, 'access_denied');
+
+      expect(response.headers.getSetCookie().join()).toContain('Max-Age=0');
+      expect(exchanges).toHaveLength(0);
+    });
+
+    it('names any other provider error failed', async () => {
+      const flow = await authorize();
+      flow.callback.searchParams.set('error', 'server_error');
+
+      expectLogin(await browse(flow), 'failed');
+    });
+
+    it('logs the detail with the request id it answers with', async () => {
+      const logged = vi.spyOn(frogbot.logger, 'error');
+      onTestFinished(() => logged.mockRestore());
+
+      const response = await browse(await authorize({ code: 'hook-denied@example.com' }));
+      const requestId = response.headers.get('x-request-id')!;
+
+      expectLogin(response, 'failed');
+
+      expect(requestId).toMatch(/^req_/);
+      expect(logged).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'internal', requestId }),
+        expect.stringContaining(requestId),
+      );
+    });
+
+    it.each([
+      [
+        'an unknown method on the callback',
+        '/rest/v1/users/sign-in/nope/callback?state=x',
+        'failed',
+      ],
+      ['an unknown method on the start', '/rest/v1/users/sign-in/nope', 'failed'],
+      ['a repeated state', '/rest/v1/users/sign-in/work/callback?state=a&state=b', 'expired'],
+      ['a missing state', '/rest/v1/users/sign-in/work/callback', 'expired'],
+      [
+        'a repeated returnTo on the start',
+        '/rest/v1/users/sign-in/work?returnTo=/a&returnTo=/b',
+        'expired',
+      ],
+      [
+        'an external returnTo on the start',
+        '/rest/v1/users/sign-in/work?returnTo=https://evil.example',
+        'expired',
+      ],
+    ])('redirects %s before any state is known', async (_, path, code) => {
+      expectLogin(await visit(path), code);
+    });
+
+    it('answers a collection with no login page with a page holding the fixed message, at the failure status', async () => {
+      await frogbot.db.deleteMany({ collection: 'members', where: {} });
+
+      await frogbot.create({
+        collection: 'members',
+        data: { email: 'first@example.com', password: 'local-test-password' },
+        overrideAccess: true,
+      });
+
+      const response = await browse(
+        await authorize({ collection: 'members', code: 'stranger@example.com' }),
+      );
+
+      const html = await response.text();
+
+      expect(response.status).toBe(403);
+      expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.get('content-security-policy')).toContain("default-src 'none'");
+      expect(response.headers.get('location')).toBeNull();
+      expect(html).toContain(
+        '<p>This app doesn&#39;t let new people sign up. Ask an admin to add you.</p>',
+      );
+      expect(html).toContain('<a href="/">Back</a>');
+      expect(html).not.toContain('<script');
+      expect(html).not.toContain('oauth.sign-up');
+    });
+  });
+
   it('rejects external redirects and leaves connection authorization session-protected', async () => {
     expect(
       (await request('/rest/v1/users/sign-in/work?returnTo=https://evil.example')).status,
