@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { zendeskBody } from '../body.js';
@@ -40,7 +41,11 @@ export const createUser = defineAction({
   label: { en: 'Create user' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Zendesk user '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Zendesk user ${name}`,
+          'created a Zendesk user',
+        )
       : `created ${calls.length} Zendesk users`,
   description: 'Create an end user, agent or admin.',
   input: z.object({
@@ -76,9 +81,11 @@ export const updateUser = defineAction({
   label: { en: 'Update user' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.name
-        ? `updated Zendesk user '${calls[0].input.name}'`
-        : 'updated a Zendesk user'
+      ? quoted(
+          calls[0].input.name,
+          (name) => `updated Zendesk user ${name}`,
+          'updated a Zendesk user',
+        )
       : `updated ${calls.length} Zendesk users`,
   description: 'Update a user. Only the fields given change.',
   input: z.object({ userId, name: z.string().min(1).optional(), ...userFields }),

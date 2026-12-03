@@ -1,4 +1,4 @@
-import { findPieceFile } from 'frogbot/pieces';
+import { findPieceFile, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { XeroClient, XeroJSON } from './client.js';
@@ -60,7 +60,7 @@ const createOrUpdateContact = defineAction({
   slug: 'createOrUpdateContact',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `saved Xero contact '${calls[0].input.name}'`
+      ? quoted(calls[0].input.name, (name) => `saved Xero contact ${name}`, 'saved a Xero contact')
       : `saved ${calls.length} Xero contacts`,
   label: 'Create or update contact',
   description: 'Create a Xero contact or update one by ID.',
@@ -95,7 +95,11 @@ const createOrUpdateInvoice = defineAction({
   slug: 'createOrUpdateInvoice',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `saved a Xero invoice for '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `saved a Xero invoice for ${name}`,
+          'saved a Xero invoice',
+        )
       : `saved ${calls.length} Xero invoices`,
   label: 'Create or update invoice',
   description: 'Create or update an accounts-receivable invoice.',
@@ -223,9 +227,11 @@ const createQuote = defineAction({
   slug: 'createQuote',
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.title
-        ? `created Xero quote '${calls[0].input.title}'`
-        : 'created a Xero quote'
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created Xero quote ${title}`,
+          'created a Xero quote',
+        )
       : `created ${calls.length} Xero quotes`,
   label: 'Create quote',
   description: 'Create a draft quote.',
@@ -502,7 +508,11 @@ const uploadAttachment = defineAction({
   slug: 'uploadAttachment',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `uploaded '${calls[0].input.fileName}' to Xero`
+      ? quoted(
+          calls[0].input.fileName,
+          (fileName) => `uploaded ${fileName} to Xero`,
+          'uploaded an attachment to Xero',
+        )
       : `uploaded ${calls.length} attachments to Xero`,
   label: 'Upload attachment',
   description: 'Upload an attachment to a Xero resource.',
@@ -685,7 +695,11 @@ const createItem = defineAction({
   slug: 'createItem',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Xero item '${calls[0].input.name ?? calls[0].input.code}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Xero item ${name}`,
+          quoted(calls[0].input.code, (code) => `created Xero item ${code}`, 'created a Xero item'),
+        )
       : `created ${calls.length} Xero items`,
   label: 'Create inventory item',
   description: 'Create an inventory item.',
@@ -735,7 +749,11 @@ const createProject = defineAction({
   slug: 'createProject',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Xero project '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Xero project ${name}`,
+          'created a Xero project',
+        )
       : `created ${calls.length} Xero projects`,
   label: 'Create project',
   description: 'Create a Xero project.',
@@ -949,7 +967,11 @@ function lookupAction<const TSlug extends string>(
     label,
     summary: ({ calls }) =>
       calls.length === 1
-        ? `searched Xero ${noun} for '${calls[0].input.value}'`
+        ? quoted(
+            calls[0].input.value,
+            (value) => `searched Xero ${noun} for ${value}`,
+            `searched Xero ${noun}`,
+          )
         : `searched Xero ${noun} ${calls.length} times`,
     description: label,
     input: lookupInput,
@@ -1079,7 +1101,11 @@ const findOrCreateContact = defineAction({
   slug: 'findOrCreateContact',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `found or created Xero contact '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `found or created Xero contact ${name}`,
+          'found or created a Xero contact',
+        )
       : `found or created ${calls.length} Xero contacts`,
   label: 'Find or create contact',
   description: 'Find a contact by name or create it.',

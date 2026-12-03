@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal, type ZendeskClient } from '../client.js';
@@ -54,9 +55,11 @@ export const findTickets = defineAction({
   label: { en: 'Find tickets' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.text
-        ? `searched Zendesk tickets for '${calls[0].input.text}'`
-        : 'searched Zendesk tickets'
+      ? quoted(
+          calls[0].input.text,
+          (text) => `searched Zendesk tickets for ${text}`,
+          'searched Zendesk tickets',
+        )
       : `searched Zendesk tickets ${calls.length} times`,
   description:
     'Search tickets with Zendesk search; every input given must match. Returns up to limit tickets and the total count.',
@@ -103,9 +106,15 @@ export const findUser = defineAction({
   label: { en: 'Find user' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.email || calls[0].input.name
-        ? `searched Zendesk users for '${calls[0].input.email ?? calls[0].input.name}'`
-        : 'searched Zendesk users'
+      ? quoted(
+          calls[0].input.email,
+          (email) => `searched Zendesk users for ${email}`,
+          quoted(
+            calls[0].input.name,
+            (name) => `searched Zendesk users for ${name}`,
+            'searched Zendesk users',
+          ),
+        )
       : `searched Zendesk users ${calls.length} times`,
   description:
     'Search users with Zendesk search; every input given must match. No match returns an empty list.',
@@ -145,9 +154,15 @@ export const findOrganization = defineAction({
   label: { en: 'Find organization' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.name || calls[0].input.domain
-        ? `searched Zendesk organizations for '${calls[0].input.name ?? calls[0].input.domain}'`
-        : 'searched Zendesk organizations'
+      ? quoted(
+          calls[0].input.name,
+          (name) => `searched Zendesk organizations for ${name}`,
+          quoted(
+            calls[0].input.domain,
+            (domain) => `searched Zendesk organizations for ${domain}`,
+            'searched Zendesk organizations',
+          ),
+        )
       : `searched Zendesk organizations ${calls.length} times`,
   description:
     'Search organizations with Zendesk search; every input given must match. No match returns an empty list.',
@@ -185,9 +200,15 @@ export const findAgent = defineAction({
   label: { en: 'Find agent' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.email || calls[0].input.name
-        ? `looked up Zendesk agent '${calls[0].input.email ?? calls[0].input.name}'`
-        : 'looked up a Zendesk agent'
+      ? quoted(
+          calls[0].input.email,
+          (email) => `looked up Zendesk agent ${email}`,
+          quoted(
+            calls[0].input.name,
+            (name) => `looked up Zendesk agent ${name}`,
+            'looked up a Zendesk agent',
+          ),
+        )
       : `looked up ${calls.length} Zendesk agents`,
   description:
     'Find the agent or admin with this exact email, or the first whose name matches. null when none does.',
@@ -221,7 +242,11 @@ export const findGroup = defineAction({
   label: { en: 'Find group' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `looked up Zendesk group '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `looked up Zendesk group ${name}`,
+          'looked up a Zendesk group',
+        )
       : `looked up ${calls.length} Zendesk groups`,
   description: 'Find the group with this name, ignoring case. null when none has it.',
   input: z.object({ name: z.string().min(1) }),

@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { zendeskBody } from '../body.js';
@@ -39,7 +40,11 @@ export const createOrganization = defineAction({
   label: { en: 'Create organization' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Zendesk organization '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Zendesk organization ${name}`,
+          'created a Zendesk organization',
+        )
       : `created ${calls.length} Zendesk organizations`,
   description: 'Create an organization. Its name must be unique.',
   input: z.object({ name: z.string().min(1), ...organizationFields }),
@@ -59,9 +64,11 @@ export const updateOrganization = defineAction({
   label: { en: 'Update organization' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.name
-        ? `updated Zendesk organization '${calls[0].input.name}'`
-        : 'updated a Zendesk organization'
+      ? quoted(
+          calls[0].input.name,
+          (name) => `updated Zendesk organization ${name}`,
+          'updated a Zendesk organization',
+        )
       : `updated ${calls.length} Zendesk organizations`,
   description:
     'Update an organization. Only the fields given change; tags and domains replace the existing ones.',

@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from '../define.js';
@@ -96,9 +97,11 @@ export const sendAudio = defineAction({
   label: { en: 'Send audio' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.title
-        ? `sent Telegram audio '${calls[0].input.title}'`
-        : 'sent a Telegram audio file'
+      ? quoted(
+          calls[0].input.title,
+          (title) => `sent Telegram audio ${title}`,
+          'sent a Telegram audio file',
+        )
       : `sent ${calls.length} Telegram audio files`,
   description: 'Send an audio file to a Telegram chat.',
   input: z.object({
@@ -162,7 +165,11 @@ export const sendPoll = telegramAction({
   label: { en: 'Send poll' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `sent Telegram poll '${calls[0].input.question}'`
+      ? quoted(
+          calls[0].input.question,
+          (question) => `sent Telegram poll ${question}`,
+          'sent a Telegram poll',
+        )
       : `sent ${calls.length} Telegram polls`,
   description: 'Send a native Telegram poll.',
   method: 'sendPoll',
@@ -340,9 +347,11 @@ export const createInviteLink = telegramAction({
   label: { en: 'Create invite link' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.name
-        ? `created Telegram invite link '${calls[0].input.name}'`
-        : 'created a Telegram invite link'
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Telegram invite link ${name}`,
+          'created a Telegram invite link',
+        )
       : `created ${calls.length} Telegram invite links`,
   description: 'Create an additional invite link for a chat.',
   method: 'createChatInviteLink',

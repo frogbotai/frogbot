@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -62,7 +63,11 @@ export const createMeeting = defineAction({
   slug: 'createMeeting',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Zoom meeting '${calls[0].input.topic}'`
+      ? quoted(
+          calls[0].input.topic,
+          (topic) => `created Zoom meeting ${topic}`,
+          'created a Zoom meeting',
+        )
       : `created ${calls.length} Zoom meetings`,
   label: 'Create meeting',
   description: 'Create a new Zoom meeting.',
@@ -203,9 +208,11 @@ export const updateMeeting = defineAction({
   slug: 'updateMeeting',
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.topic
-        ? `updated Zoom meeting '${calls[0].input.topic}'`
-        : 'updated a Zoom meeting'
+      ? quoted(
+          calls[0].input.topic,
+          (topic) => `updated Zoom meeting ${topic}`,
+          'updated a Zoom meeting',
+        )
       : `updated ${calls.length} Zoom meetings`,
   label: 'Update meeting',
   description: 'Update an existing Zoom meeting.',

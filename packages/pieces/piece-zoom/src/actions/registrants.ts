@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -59,7 +60,11 @@ export const createMeetingRegistrant = defineAction({
   slug: 'createMeetingRegistrant',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `registered '${calls[0].input.email}' for a Zoom meeting`
+      ? quoted(
+          calls[0].input.email,
+          (email) => `registered ${email} for a Zoom meeting`,
+          'registered someone for a Zoom meeting',
+        )
       : `registered ${calls.length} people for Zoom meetings`,
   label: 'Create meeting registrant',
   description: 'Register an attendee for a Zoom meeting.',

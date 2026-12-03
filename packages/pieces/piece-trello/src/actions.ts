@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
@@ -15,7 +16,11 @@ export const createCard = defineAction({
   label: { en: 'Create card' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Trello card '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Trello card ${name}`,
+          'created a Trello card',
+        )
       : `created ${calls.length} Trello cards`,
   description: 'Create a Trello card.',
   input: z.object({
@@ -63,9 +68,11 @@ export const updateCard = defineAction({
   label: { en: 'Update card' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.name
-        ? `updated Trello card '${calls[0].input.name}'`
-        : 'updated a Trello card'
+      ? quoted(
+          calls[0].input.name,
+          (name) => `updated Trello card ${name}`,
+          'updated a Trello card',
+        )
       : `updated ${calls.length} Trello cards`,
   description: 'Update a Trello card.',
   input: z.object({

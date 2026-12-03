@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { zendeskBody } from '../body.js';
@@ -102,9 +103,11 @@ export const createTicket = defineAction({
   label: { en: 'Create ticket' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.subject
-        ? `created Zendesk ticket '${calls[0].input.subject}'`
-        : 'created a Zendesk ticket'
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `created Zendesk ticket ${subject}`,
+          'created a Zendesk ticket',
+        )
       : `created ${calls.length} Zendesk tickets`,
   description:
     'Create a ticket with its first comment. A requester email Zendesk doesn’t know becomes a new end user.',

@@ -1,4 +1,4 @@
-import { definePiece } from 'frogbot/pieces';
+import { definePiece, quoted } from 'frogbot/pieces';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import Showdown from 'showdown';
 import slugify from 'slugify';
@@ -50,7 +50,11 @@ const replaceText = defineAction({
   label: { en: 'Replace text' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `replaced '${calls[0].input.searchValue}' in text`
+      ? quoted(
+          calls[0].input.searchValue,
+          (searchValue) => `replaced ${searchValue} in text`,
+          'replaced text',
+        )
       : `replaced text ${calls.length} times`,
   description: 'Replace matches of a word, character, phrase, or regular expression.',
   input: replaceTextInput,
@@ -89,7 +93,11 @@ const findText = defineAction({
   label: { en: 'Find text' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched text for '${calls[0].input.expression}'`
+      ? quoted(
+          calls[0].input.expression,
+          (expression) => `searched text for ${expression}`,
+          'searched text',
+        )
       : `searched text ${calls.length} times`,
   description: 'Find a substring using text or a regular expression.',
   input: findTextInput,

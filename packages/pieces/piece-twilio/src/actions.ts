@@ -1,4 +1,4 @@
-import { createPieceFile, filesCollectionSlug } from 'frogbot/pieces';
+import { createPieceFile, filesCollectionSlug, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { TwilioClient } from './client.js';
@@ -49,7 +49,7 @@ export const sendSms = defineAction({
   label: { en: 'Send SMS' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `sent a Twilio SMS to '${calls[0].input.to}'`
+      ? quoted(calls[0].input.to, (to) => `sent a Twilio SMS to ${to}`, 'sent a Twilio SMS')
       : `sent ${calls.length} Twilio SMS messages`,
   description: 'Send an SMS message',
   idempotent: false,
@@ -70,7 +70,11 @@ export const lookupPhoneNumber = defineAction({
   label: { en: 'Look up phone number' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `looked up '${calls[0].input.phoneNumber}' in Twilio`
+      ? quoted(
+          calls[0].input.phoneNumber,
+          (phoneNumber) => `looked up ${phoneNumber} in Twilio`,
+          'looked up a phone number in Twilio',
+        )
       : `looked up ${calls.length} phone numbers in Twilio`,
   description: 'Look up carrier and line-type information for a phone number',
   idempotent: true,
@@ -90,7 +94,7 @@ export const makeCall = defineAction({
   label: { en: 'Make call' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `called '${calls[0].input.to}' with Twilio`
+      ? quoted(calls[0].input.to, (to) => `called ${to} with Twilio`, 'made a Twilio call')
       : `made ${calls.length} Twilio calls`,
   description: 'Call a number and speak a message',
   idempotent: false,
