@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { UIMessage } from 'ai';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import type { ToolCtx } from 'frogbot';
-import { resolveChatContext } from 'frogbot/test';
+import { branchChat, resolveChatContext } from 'frogbot/test';
 import { saveChatAsset } from 'frogbot/tools';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -555,6 +555,128 @@ describe('chat assets', () => {
     expect(kept.chat).toBe(branch);
     expect(await exists(await storedPath(used.filename))).toBe(true);
     expect(await exists(await storedPath(unused.filename))).toBe(false);
+  });
+
+  async function sendIn({
+    chat,
+    id,
+    parts,
+  }: {
+    chat: Chat['id'];
+    id: string;
+    parts: Record<string, unknown>[];
+  }) {
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: { id, chat, role: 'user', parts: parts as never },
+      overrideAccess: true,
+    });
+  }
+
+  it('moves a branch-used asset to the branch when the chat is deleted for good from the trash', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const used = await savedAsset(chatId);
+
+    await sendIn({
+      chat: branch,
+      id: `branch-${++sequence}-0`,
+      parts: [{ type: 'file-reference', id: used.id, filename: used.filename }],
+    });
+
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: chatId,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+      trash: true,
+    });
+
+    await booted.frogbot.delete({
+      collection: chatsSlug,
+      id: chatId,
+      overrideAccess: true,
+      trash: true,
+    });
+
+    expect((await readAsset(used.id)).chat).toBe(branch);
+    expect(await exists(await storedPath(used.filename))).toBe(true);
+  });
+
+  it('keeps an asset that another chat re-sent in a message of its own', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const used = await savedAsset(chatId);
+
+    await sendIn({
+      chat: branch,
+      id: `branch-${++sequence}-0`,
+      parts: [{ type: 'text', text: 'Hi' }],
+    });
+
+    await sendIn({
+      chat: branch,
+      id: `later-${++sequence}`,
+      parts: [{ type: 'file-reference', id: used.id, filename: used.filename }],
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect((await readAsset(used.id)).chat).toBe(branch);
+    expect(await exists(await storedPath(used.filename))).toBe(true);
+  });
+
+  it('keeps a piece output that a branch uses through a copied tool result', async () => {
+    const chatId = await createChat(owner);
+    const made = await savedAsset(chatId);
+    const replyId = `reply-${++sequence}`;
+
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: replyId,
+        chat: chatId,
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-pdf_createPdfFromText',
+            toolCallId: 'call-1',
+            state: 'output-available',
+            input: {},
+            output: { id: `asset:${made.id}` },
+          },
+          { type: 'text', text: 'Made it' },
+        ] as never,
+      },
+      overrideAccess: true,
+    });
+
+    const { chatId: branch } = await branchChat({
+      req: await requestFor(owner),
+      chatId,
+      messageId: replyId,
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect((await readAsset(made.id)).chat).toBe(branch);
+    expect(await exists(await storedPath(made.filename))).toBe(true);
+  });
+
+  it('deletes an asset that only another person’s chat names', async () => {
+    const chatId = await createChat(owner);
+    const strangers = await createChat(stranger);
+    const asset = await savedAsset(chatId);
+
+    await sendIn({
+      chat: strangers,
+      id: `stranger-${++sequence}`,
+      parts: [{ type: 'file-reference', id: asset.id, filename: asset.filename }],
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect(await exists(await storedPath(asset.filename))).toBe(false);
   });
 
   it('keeps assets when a chat is only moved to the trash', async () => {
