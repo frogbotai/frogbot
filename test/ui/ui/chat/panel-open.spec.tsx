@@ -229,6 +229,43 @@ describe('opening things in the chat panel', () => {
     expect(await within(region).findByText('Frog board board.frog')).toBeTruthy();
   });
 
+  it('names a file reopened from the URL by its stored name', async () => {
+    window.history.replaceState(null, '', '/admin/chats/1?panel=file%3Anotes');
+
+    renderChat(null);
+
+    await waitFor(() => expect(panel.entry?.label).toBe('notes.md'));
+  });
+
+  it('opens a record link in an answer in the panel', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ChatProvider
+        adapter={adapter}
+        recordFromHref={(href) => {
+          const match = /^\/admin\/collections\/([^/]+)\/([^/]+)$/.exec(href);
+
+          return match ? { collection: match[1], id: match[2] } : undefined;
+        }}
+        recordPanel={RecordView}
+      >
+        <ChatShell panel={<ChatPanel />}>
+          <Capture />
+          <MessagePart
+            part={{ type: 'text', text: 'See [the plan](/admin/collections/posts/3).' }}
+            role="assistant"
+          />
+        </ChatShell>
+      </ChatProvider>,
+    );
+
+    await user.click(await screen.findByRole('link', { name: 'the plan' }));
+
+    expect(panel.entry).toMatchObject({ id: 'posts/3', kind: 'record', label: 'the plan' });
+    expect(within(chatPanel()).getByText('Record posts 3')).toBeTruthy();
+  });
+
   it('lists what this chat opened in the ••• menu', async () => {
     const user = userEvent.setup();
 

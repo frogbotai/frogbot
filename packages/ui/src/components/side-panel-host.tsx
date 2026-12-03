@@ -57,6 +57,12 @@ export type SidePanelContextValue = {
    * edits: `guard` gets the change and runs it, or doesn't. Pass `undefined` to stop guarding.
    */
   setGuard: (guard: SidePanelGuard | undefined) => void;
+  /**
+   * Tells the panel a layer inside it, such as a drawer, has Esc, until just after the returned
+   * release runs, so the Esc that closed the layer doesn't close the panel too. Use
+   * `useSidePanelLayer` instead of calling it directly.
+   */
+  holdEscape: () => () => void;
 };
 
 /** Runs or holds off a change to what the panel shows. */
@@ -71,6 +77,8 @@ export const SIDE_PANEL_SHEET_QUERY = '(max-width: 63.99rem)';
 const baseClass = 'fb-side-panel-host';
 
 const SidePanelContext = createContext<SidePanelContextValue | undefined>(undefined);
+
+const EscapeContext = createContext<() => boolean>(() => false);
 
 function sameEntry(a: SidePanelEntry | undefined, b: SidePanelEntry | undefined) {
   return Boolean(a && b && a.kind === b.kind && a.id === b.id);
@@ -118,6 +126,7 @@ export function SidePanelProvider({
   const [expanded, setExpanded] = useState(false);
   const entryRef = useRef(entry);
   const guardRef = useRef<SidePanelGuard | undefined>(undefined);
+  const layersRef = useRef(0);
 
   useEffect(() => {
     entryRef.current = entry;
@@ -185,27 +194,60 @@ export function SidePanelProvider({
     guardRef.current = guard;
   }, []);
 
+  const holdEscape = useCallback(() => {
+    let held = true;
+
+    layersRef.current += 1;
+
+    return () => {
+      if (!held) return;
+
+      held = false;
+
+      window.setTimeout(() => {
+        layersRef.current -= 1;
+      }, 0);
+    };
+  }, []);
+
+  const escapeHeld = useCallback(() => layersRef.current > 0, []);
+
   const value = useMemo<SidePanelContextValue>(
     () => ({
       back,
       close,
       entry,
       expanded,
+      holdEscape,
       open,
       opened,
       parent: parents.at(-1),
       setExpanded,
       setGuard,
     }),
-    [back, close, entry, expanded, open, opened, parents, setGuard],
+    [back, close, entry, expanded, holdEscape, open, opened, parents, setGuard],
   );
 
-  return <SidePanelContext value={value}>{children}</SidePanelContext>;
+  return (
+    <SidePanelContext value={value}>
+      <EscapeContext value={escapeHeld}>{children}</EscapeContext>
+    </SidePanelContext>
+  );
 }
 
 /** The side panel around the caller, or `undefined` outside a `SidePanelProvider`. */
 export function useSidePanel(): SidePanelContextValue | undefined {
   return use(SidePanelContext);
+}
+
+/**
+ * Keeps Esc from closing the side panel while `open` is true, for a layer inside it that closes
+ * on Esc itself without marking the key handled, such as a drawer.
+ */
+export function useSidePanelLayer(open: boolean): void {
+  const holdEscape = useSidePanel()?.holdEscape;
+
+  useEffect(() => (open && holdEscape ? holdEscape() : undefined), [holdEscape, open]);
 }
 
 /** Wraps `children` in a `SidePanelProvider` unless one is already above them. */
@@ -355,7 +397,9 @@ function SidePanelHostInner({
 
   useEffect(() => setWidth(readWidth(storageKey)), [storageKey]);
 
-  useSidePanelEscape(panel.close);
+  const escapeHeld = use(EscapeContext);
+
+  useSidePanelEscape(panel.close, escapeHeld);
 
   const resize = useResizeHandle({
     clamp: clampSidePanelWidth,

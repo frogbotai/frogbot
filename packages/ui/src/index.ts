@@ -200,6 +200,7 @@ export {
   SidePanelProvider,
   useResizeHandle,
   useSidePanel,
+  useSidePanelLayer,
   useSidePanelSheet,
 } from './components/side-panel-host.js';
 export {

@@ -20,8 +20,9 @@ The chat has one panel beside the conversation. Click an attachment, a pasted te
 | A chat attachment | The file, in the first [file viewer](#file-viewers) that takes it | Its card in a message or in the composer |
 | A pasted text | The text | Its `PASTED` card |
 | A record a tool cited | The record's form, the same one the [record panel](/admin/record-panel) shows, for any collection | The sources under an answer |
+| A record link in an answer | The same record form | A link to a record's admin edit page |
 
-A Cmd, Ctrl, Shift or middle click on a record source keeps the link's own behaviour and opens the edit page in a new tab.
+A Cmd, Ctrl, Shift or middle click on a record source or link keeps the link's own behaviour and opens the edit page in a new tab.
 
 ## File viewers
 
@@ -81,13 +82,13 @@ In your own shell, pass viewers to `ChatProvider` as `fileViewers`. Load heavy o
 
 ## Context the agent gets
 
-What the panel shows goes with your next message as a chip in the composer, named after the item. Remove the chip to send without it; it comes back when you open something else. The message carries a `data-panel-context` part, `{ kind, id, label, selection? }`, and the model reads it as a pointer:
+What the panel shows goes with your next message as a chip in the composer, named after the item. Remove the chip to send without it. The message carries a `data-panel-context` part, `{ kind, id, label, selection? }`, and the model reads it as a pointer:
 
 ```text
 Open in the side panel: {"kind":"record","id":"posts/3","label":"Launch plan"}
 ```
 
-`@` mentions reach the model the same way, as `Mentioned: {"source":"pages","id":"docs","label":"Docs"}` beside the `@Docs` in your text. Either way the model gets the pointer, never the content, and reads the item through its own tools, under your access. FrogBot drops a pointer whose `kind`, `source` or `id` is missing or longer than 256 characters, caps labels at 200 characters, and drops anything else the client put in the part.
+`@` mentions reach the model the same way, as `Mentioned: {"source":"pages","id":"docs","label":"Docs"}` beside the `@Docs` in your text. Either way the model gets the pointer, never the content, and reads the item through its own tools, under your access. FrogBot drops a pointer whose `kind` or `source` is missing or longer than 64 characters, or whose `id` is missing or longer than 256, caps labels at 200 characters, and drops anything else the client put in the part.
 
 A `data-page-context` part, which a browser extension sends with the page you're on, reaches the model as the page's title and URL, then its text, capped at 60,000 characters and marked as untrusted content from the web.
 
@@ -110,4 +111,4 @@ panel?.open(fileEntry({ id: asset.id, name: asset.filename }))
 panel?.open(recordEntry({ collection: 'posts', id: 3, label: 'Launch plan' }), { from: 'panel' })
 ```
 
-`open` returns `false` when you pass `{ agent: true }` and the panel already shows something. Records need `ChatProvider`'s `recordPanel`, a component that gets `{ collection, id }`; the admin chat passes the record panel. Pass the open item to `Chat` as `contextParts` to send it with each message.
+`open` returns `false` when you pass `{ agent: true }` and the panel already shows something. Records need `ChatProvider`'s `recordPanel`, a component that gets `{ collection, id }`; the admin chat passes the record panel. Give `recordFromHref` too, and links to records in answers open in the panel. Pass the open item to `Chat` as `contextParts` to send it with each message.

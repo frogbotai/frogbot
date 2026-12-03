@@ -1,6 +1,6 @@
 'use client';
 
-import { type ComponentType, useEffect, useState } from 'react';
+import { type ComponentType, useEffect, useRef, useState } from 'react';
 
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
@@ -37,16 +37,28 @@ async function loadFile(
   return { blob: stored.blob, mediaType: stored.mediaType, name };
 }
 
-function usePanelFile(entry: SidePanelEntry | undefined, adapter: ChatPlatformAdapter | undefined) {
-  const [state, setState] = useState<{ entry: SidePanelEntry; file?: PanelFile; failed?: true }>();
+function usePanelFile(
+  entry: SidePanelEntry | undefined,
+  adapter: ChatPlatformAdapter | undefined,
+  rename: (entry: SidePanelEntry, name: string) => void,
+) {
+  const latest = useRef({ entry, rename });
+  const key = entry?.kind === 'file' ? `${entry.id}` : undefined;
+  const [state, setState] = useState<{ key: string; file?: PanelFile; failed?: true }>();
 
   useEffect(() => {
-    if (entry?.kind !== 'file' || !adapter) return;
+    latest.current = { entry, rename };
+  });
+
+  useEffect(() => {
+    const current = latest.current.entry;
+
+    if (key === undefined || !current || !adapter) return;
 
     const controller = new AbortController();
     let url: string | undefined;
 
-    void loadFile(entry, adapter, controller.signal)
+    void loadFile(current, adapter, controller.signal)
       .then(async ({ blob, mediaType, name }) => {
         const head = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
 
@@ -55,21 +67,23 @@ function usePanelFile(entry: SidePanelEntry | undefined, adapter: ChatPlatformAd
         url = URL.createObjectURL(blob);
 
         setState({
-          entry,
+          key,
           file: { blob, mediaType: fileMediaType({ head, mediaType, name }), name, url },
         });
+
+        if (name !== current.label) latest.current.rename(current, name);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setState({ entry, failed: true });
+        if (!controller.signal.aborted) setState({ key, failed: true });
       });
 
     return () => {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [adapter, entry]);
+  }, [adapter, key]);
 
-  return state && state.entry === entry ? state : undefined;
+  return state && state.key === key ? state : undefined;
 }
 
 function download(file: PanelFile) {
@@ -89,7 +103,9 @@ export function ChatPanel() {
   const panel = useSidePanel();
   const provider = useChatProvider();
   const entry = panel?.entry;
-  const loaded = usePanelFile(entry, provider?.adapter);
+  const loaded = usePanelFile(entry, provider?.adapter, (named, label) =>
+    panel?.open({ ...named, label }),
+  );
 
   if (!panel || !entry) return null;
 

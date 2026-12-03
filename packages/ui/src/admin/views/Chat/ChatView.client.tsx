@@ -20,7 +20,6 @@ import { AgentSelector } from '../../../chat/agent-selector.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import { Chat } from '../../../chat/chat.js';
 import { CompactionPart } from '../../../chat/compaction-part.js';
-import type { ChatContextPart } from '../../../chat/context-chips.js';
 import type { DataRenderer } from '../../../chat/data-part.js';
 import type { GreetingProps } from '../../../chat/greeting.js';
 import { ModelSelector } from '../../../chat/model-selector.js';
@@ -30,9 +29,10 @@ import { createRestChatAdapter } from '../../../chat/rest/adapter.js';
 import { cookieFetch } from '../../../chat/rest/auth.js';
 import type { ToolRenderer } from '../../../chat/tool-registry.js';
 import { emitChatMutation, useChatDocument } from '../../../chat/use-chats.js';
-import { SidePanelProvider, useSidePanel } from '../../../components/side-panel-host.js';
+import { SidePanelProvider } from '../../../components/side-panel-host.js';
 import { shallowRouteState } from '../../utilities/shallowRoute.js';
 import { ChatRecordPanel } from './ChatRecordPanel.client.js';
+import { ChatWithPanelContext, recordFromAdminHref } from './panelContext.client.js';
 
 const adapter = createRestChatAdapter({ fetch: cookieFetch() });
 const chatPicksPreference = 'frogbot-chat-picks';
@@ -114,7 +114,7 @@ export function ChatViewClient({
 }: ChatViewClientProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { config } = useConfig();
+  const { config, getEntityConfig } = useConfig();
   const { startRouteTransition } = useRouteTransition();
   const [selectedAgent, setSelectedAgent] = useState(agent);
   const [labelChatId, setLabelChatId] = useState(chatId);
@@ -163,7 +163,12 @@ export function ChatViewClient({
 
     if (routedPath === undefined) {
       setThreadPath(path);
-      window.history.replaceState({ [shallowRouteState]: true }, '', path);
+
+      window.history.replaceState(
+        { [shallowRouteState]: true },
+        '',
+        `${path}${window.location.search}`,
+      );
 
       return;
     }
@@ -178,6 +183,17 @@ export function ChatViewClient({
         dataRenderers={DATA_RENDERERS}
         faviconUrl={faviconUrl}
         fileViewers={fileViewers}
+        recordFromHref={(href) =>
+          recordFromAdminHref({
+            href,
+            prefix: formatAdminURL({
+              adminRoute: config.routes.admin,
+              includeBasePath: true,
+              path: '/collections/',
+            }),
+            known: (collectionSlug) => Boolean(getEntityConfig({ collectionSlug })),
+          })
+        }
         recordPanel={ChatRecordPanel}
         sourceHref={({ collection, id }) =>
           formatAdminURL({
@@ -500,28 +516,6 @@ function ChatViewInner({
       />
     </SidePanelProvider>
   );
-}
-
-function ChatWithPanelContext({
-  ChatComponent,
-  ...props
-}: ChatProps & { ChatComponent: ComponentType<ChatProps> }) {
-  const entry = useSidePanel()?.entry;
-
-  const contextParts = useMemo<ChatContextPart[]>(
-    () =>
-      entry && entry.data === undefined
-        ? [
-            {
-              type: 'data-panel-context',
-              data: { kind: entry.kind, id: entry.id, label: entry.label },
-            },
-          ]
-        : [],
-    [entry],
-  );
-
-  return <ChatComponent {...props} contextParts={contextParts} />;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

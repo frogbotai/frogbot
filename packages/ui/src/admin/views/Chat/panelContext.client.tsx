@@ -1,0 +1,51 @@
+'use client';
+
+import { type ComponentType, useMemo } from 'react';
+
+import type { ChatProps } from '../../../chat/chat.js';
+import type { ChatContextPart } from '../../../chat/context-chips.js';
+import { useSidePanel } from '../../../components/side-panel-host.js';
+
+/** The chat with what its side panel shows sent as context, a removable chip in the composer. */
+export function ChatWithPanelContext({
+  ChatComponent,
+  ...props
+}: ChatProps & { ChatComponent: ComponentType<ChatProps> }) {
+  const entry = useSidePanel()?.entry;
+
+  const contextParts = useMemo<ChatContextPart[]>(
+    () =>
+      entry && entry.data === undefined
+        ? [
+            {
+              type: 'data-panel-context',
+              data: { kind: entry.kind, id: entry.id, label: entry.label },
+            },
+          ]
+        : [],
+    [entry],
+  );
+
+  return <ChatComponent {...props} contextParts={contextParts} />;
+}
+
+/** The record an admin edit page link points at, when `known` has its collection. */
+export function recordFromAdminHref({
+  href,
+  known,
+  prefix,
+}: {
+  href: string;
+  known: (collection: string) => boolean;
+  prefix: string;
+}) {
+  const url = new URL(href, window.location.href);
+
+  if (url.origin !== window.location.origin || !url.pathname.startsWith(prefix)) return undefined;
+
+  const [collection, id, ...rest] = url.pathname.slice(prefix.length).split('/');
+
+  if (!collection || !id || rest.length || id === 'create' || !known(collection)) return undefined;
+
+  return { collection, id: decodeURIComponent(id) };
+}

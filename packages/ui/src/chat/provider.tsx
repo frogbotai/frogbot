@@ -29,6 +29,7 @@ export type ChatProviderValue = {
   faviconUrl?: (pageUrl: string) => string | undefined;
   fileViewers?: readonly FileViewer[];
   recordPanel?: ComponentType<ChatRecordPanelProps>;
+  recordFromHref?: (href: string) => SourceRecord | undefined;
   sourceHref?: (source: SourceRecord) => string | undefined;
 };
 
@@ -46,6 +47,7 @@ export function ChatProvider({
   faviconUrl,
   fileViewers,
   mentionSources,
+  recordFromHref,
   recordPanel,
   sourceHref,
   toolRenderers = [],
@@ -65,6 +67,8 @@ export function ChatProvider({
   mentionSources?: readonly MentionSource[];
   /** Shows a record in the side panel, with its own bar; without it, records open by `sourceHref`. */
   recordPanel?: ComponentType<ChatRecordPanelProps>;
+  /** The record a link in an answer points at, if any; with `recordPanel`, a click opens it in the side panel. */
+  recordFromHref?: (href: string) => SourceRecord | undefined;
   /** The link for a record a tool cited, such as its admin edit page; without it, sources are plain text. */
   sourceHref?: (source: SourceRecord) => string | undefined;
   toolRenderers?: readonly ToolRenderer[];
@@ -130,6 +134,7 @@ export function ChatProvider({
         composerHistory,
         faviconUrl,
         fileViewers,
+        recordFromHref,
         recordPanel,
         sourceHref,
       }}
