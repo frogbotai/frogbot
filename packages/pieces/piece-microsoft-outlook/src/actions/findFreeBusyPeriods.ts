@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { dateTime, graphDateTime } from '../calendar.js';
@@ -30,7 +31,11 @@ export const findFreeBusyPeriods = defineAction({
   summary: ({ calls }) =>
     calls.length === 1
       ? calls[0].input.emails.length === 1
-        ? `checked Outlook free/busy for '${calls[0].input.emails[0]}'`
+        ? quoted(
+            calls[0].input.emails[0],
+            (email) => `checked Outlook free/busy for ${email}`,
+            'checked Outlook free/busy',
+          )
         : `checked Outlook free/busy for ${calls[0].input.emails.length} people`
       : `checked Outlook free/busy ${calls.length} times`,
   description:

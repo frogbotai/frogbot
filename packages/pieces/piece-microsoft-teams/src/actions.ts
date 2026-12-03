@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from './client.js';
@@ -38,7 +39,11 @@ export const createChannel = defineAction({
   label: { en: 'Create channel' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Teams channel '${calls[0].input.channelDisplayName}'`
+      ? quoted(
+          calls[0].input.channelDisplayName,
+          (name) => `created Teams channel ${name}`,
+          'created a Teams channel',
+        )
       : `created ${calls.length} Teams channels`,
   description: 'Create a standard channel in a team.',
   input: createChannelInput,
@@ -60,7 +65,11 @@ export const createPrivateChannel = defineAction({
   label: { en: 'Create private channel' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created private Teams channel '${calls[0].input.channelDisplayName}'`
+      ? quoted(
+          calls[0].input.channelDisplayName,
+          (name) => `created private Teams channel ${name}`,
+          'created a private Teams channel',
+        )
       : `created ${calls.length} private Teams channels`,
   description: 'Create a private channel in a team.',
   async run({ client, input, req }) {
@@ -277,7 +286,11 @@ export const findChannel = defineAction({
   label: { en: 'Find channel' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Teams for channel '${calls[0].input.channelName}'`
+      ? quoted(
+          calls[0].input.channelName,
+          (name) => `searched Teams for channel ${name}`,
+          'searched Teams for a channel',
+        )
       : `searched Teams channels ${calls.length} times`,
   description: 'Find channels by exact display name.',
   input: findChannelInput,
@@ -307,7 +320,11 @@ export const findTeamMember = defineAction({
   label: { en: 'Find team member' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Teams for member '${calls[0].input.searchValue}'`
+      ? quoted(
+          calls[0].input.searchValue,
+          (value) => `searched Teams for member ${value}`,
+          'searched Teams for a member',
+        )
       : `searched Teams members ${calls.length} times`,
   description: 'Find team members by exact email or display name.',
   input: findMemberInput,

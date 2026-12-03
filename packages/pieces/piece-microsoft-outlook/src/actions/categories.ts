@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type MicrosoftOutlookClient, signal } from '../client.js';
@@ -38,7 +39,11 @@ export const addCategory = defineAction({
   summary: ({ calls }) =>
     calls.length === 1
       ? calls[0].input.categories.length === 1
-        ? `added Outlook category '${calls[0].input.categories[0]}' to an email`
+        ? quoted(
+            calls[0].input.categories[0],
+            (category) => `added Outlook category ${category} to an email`,
+            'added an Outlook category to an email',
+          )
         : `added ${calls[0].input.categories.length} Outlook categories to an email`
       : `added Outlook categories to ${calls.length} emails`,
   description: 'Add Outlook categories (labels) to an email, keeping its existing ones.',
@@ -57,7 +62,11 @@ export const removeCategory = defineAction({
   summary: ({ calls }) =>
     calls.length === 1
       ? calls[0].input.categories.length === 1
-        ? `removed Outlook category '${calls[0].input.categories[0]}' from an email`
+        ? quoted(
+            calls[0].input.categories[0],
+            (category) => `removed Outlook category ${category} from an email`,
+            'removed an Outlook category from an email',
+          )
         : `removed ${calls[0].input.categories.length} Outlook categories from an email`
       : `removed Outlook categories from ${calls.length} emails`,
   description: 'Remove Outlook categories (labels) from an email.',

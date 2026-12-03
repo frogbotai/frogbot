@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { notionId } from '../config.js';
@@ -132,7 +133,7 @@ export const findPage = defineAction({
   label: { en: 'Find page' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Notion for '${calls[0].input.title}'`
+      ? quoted(calls[0].input.title, (title) => `searched Notion for ${title}`, 'searched Notion')
       : `searched Notion ${calls.length} times`,
   description: 'Find pages by title.',
   input: z.object({

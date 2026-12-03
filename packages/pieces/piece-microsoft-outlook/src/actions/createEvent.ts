@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { calendarPath, dateTime, event, graphDateTime } from '../calendar.js';
@@ -17,7 +18,11 @@ export const createEvent = defineAction({
   label: { en: 'Create event' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Outlook event '${calls[0].input.subject}'`
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `created Outlook event ${subject}`,
+          'created an Outlook event',
+        )
       : `created ${calls.length} Outlook events`,
   description:
     'Create a calendar event. Attendees get an invitation. The end defaults to 30 minutes after the start.',

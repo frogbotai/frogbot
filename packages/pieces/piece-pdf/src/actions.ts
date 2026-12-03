@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { degrees, PageSizes, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { extractText, getDocumentProxy } from 'unpdf';
 import { z } from 'zod';
@@ -187,9 +188,11 @@ export const mergePdfFiles = defineAction({
   label: { en: 'Merge PDF files' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.outputFileName
-        ? `merged ${calls[0].input.files.length} PDF files into '${calls[0].input.outputFileName}'`
-        : `merged ${calls[0].input.files.length} PDF files`
+      ? quoted(
+          calls[0].input.outputFileName,
+          (name) => `merged ${calls[0].input.files.length} PDF files into ${name}`,
+          `merged ${calls[0].input.files.length} PDF files`,
+        )
       : `merged PDF files ${calls.length} times`,
   description: 'Merge two or more PDF documents in order.',
   input: mergePdfFilesInput,

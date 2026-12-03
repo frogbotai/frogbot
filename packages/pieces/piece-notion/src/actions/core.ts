@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { NotionClient } from '../client.js';
@@ -116,9 +117,11 @@ export const createPage = defineAction({
   label: { en: 'Create page' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.title
-        ? `created Notion page '${calls[0].input.title}'`
-        : 'created a Notion page'
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created Notion page ${title}`,
+          'created a Notion page',
+        )
       : `created ${calls.length} Notion pages`,
   description: 'Create a child page.',
   input: z.object({

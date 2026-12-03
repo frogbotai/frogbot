@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
@@ -31,7 +32,11 @@ export const createIncident = defineAction({
   label: { en: 'Create incident' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created PagerDuty incident '${calls[0].input.title}'`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created PagerDuty incident ${title}`,
+          'created a PagerDuty incident',
+        )
       : `created ${calls.length} PagerDuty incidents`,
   description: 'Create a PagerDuty incident.',
   input: createIncidentInput,

@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -11,7 +12,11 @@ export const forwardEmail = defineAction({
   summary: ({ calls }) =>
     calls.length === 1
       ? calls[0].input.to.length === 1
-        ? `forwarded an Outlook email to '${calls[0].input.to[0]}'`
+        ? quoted(
+            calls[0].input.to[0],
+            (recipient) => `forwarded an Outlook email to ${recipient}`,
+            'forwarded an Outlook email',
+          )
         : `forwarded an Outlook email to ${calls[0].input.to.length} people`
       : `forwarded ${calls.length} Outlook emails`,
   description: 'Forward an email, with its attachments, and an optional comment above it.',

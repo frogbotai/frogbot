@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -21,7 +22,11 @@ export const createEvent = defineAction({
   label: { en: 'Capture event' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `captured PostHog event '${calls[0].input.event}'`
+      ? quoted(
+          calls[0].input.event,
+          (event) => `captured PostHog event ${event}`,
+          'captured a PostHog event',
+        )
       : `captured ${calls.length} PostHog events`,
   description: 'Capture an event in PostHog.',
   input: inputSchema,

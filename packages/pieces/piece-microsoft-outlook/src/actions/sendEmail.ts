@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -9,9 +10,11 @@ export const sendEmail = defineAction({
   label: { en: 'Send email' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.subject
-        ? `sent Outlook email '${calls[0].input.subject}'`
-        : 'sent an Outlook email'
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `sent Outlook email ${subject}`,
+          'sent an Outlook email',
+        )
       : `sent ${calls.length} Outlook emails`,
   description: 'Send an email and save it to Sent Items.',
   input: z.object({ ...recipients, subject: z.string(), ...content }),

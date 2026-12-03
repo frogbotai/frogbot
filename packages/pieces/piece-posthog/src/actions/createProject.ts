@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -23,9 +24,11 @@ export const createProject = defineAction({
   label: { en: 'Create project' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.name
-        ? `created PostHog project '${calls[0].input.name}'`
-        : 'created a PostHog project'
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created PostHog project ${name}`,
+          'created a PostHog project',
+        )
       : `created ${calls.length} PostHog projects`,
   description: 'Create a PostHog project.',
   input: inputSchema,

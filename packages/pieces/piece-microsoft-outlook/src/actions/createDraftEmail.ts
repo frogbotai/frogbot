@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -9,9 +10,11 @@ export const createDraftEmail = defineAction({
   label: { en: 'Create draft email' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.subject
-        ? `drafted Outlook email '${calls[0].input.subject}'`
-        : 'drafted an Outlook email'
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `drafted Outlook email ${subject}`,
+          'drafted an Outlook email',
+        )
       : `drafted ${calls.length} Outlook emails`,
   description: 'Save a new email as a draft.',
   input: z.object({ ...recipients, subject: z.string(), ...content }),
