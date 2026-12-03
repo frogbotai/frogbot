@@ -31,7 +31,7 @@ export interface TurnClockInput {
   pending: boolean;
   /** The turn waits on the user: a tool approval or a client tool's input. */
   waiting: boolean;
-  /** The user just answered, and the reply is about to be requested again. */
+  /** Every tool call has its answer or output, and the reply is about to be requested again. */
   resuming: boolean;
   /** The id of the latest user message; a new one starts a new turn. */
   turn: string | undefined;
@@ -41,7 +41,8 @@ export interface TurnClockInput {
 
 /**
  * The clock after a change: it starts when a turn starts, pauses while the turn waits on the
- * user, continues from where it stopped when the same reply resumes, and ends when the turn does.
+ * user or on the resend after a client tool, continues from where it stopped when the same reply
+ * resumes, and ends when the turn does.
  * A request that drops the paused reply, such as an edit or a retry, starts a new turn.
  */
 export function nextTurnClock(
@@ -71,7 +72,7 @@ export function nextTurnClock(
     };
   }
 
-  if (!state || !(waiting || (resuming && state.pausedAt !== undefined))) return undefined;
+  if (!state || !(waiting || resuming)) return undefined;
 
   return state.pausedAt === undefined ? { ...state, pausedAt: now, reply } : state;
 }
