@@ -26,7 +26,11 @@ const job = z.object({
 
 export const createQueryJob = defineAction({
   slug: 'createQueryJob',
-  label: 'Create Bulk Query Job',
+  label: { en: 'Create bulk query job' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'started a Salesforce bulk query job'
+      : `started ${calls.length} Salesforce bulk query jobs`,
   description:
     "Start a Bulk API 2.0 query job for a large read. Check it with getQueryJob until it's JobComplete, then read its results. Bulk queries don't support FIELDS(), OFFSET, GROUP BY or parent-to-child subqueries.",
   input: z.object({
@@ -50,7 +54,11 @@ export const createQueryJob = defineAction({
 
 export const getQueryJob = defineAction({
   slug: 'getQueryJob',
-  label: 'Get Bulk Query Job',
+  label: { en: 'Get bulk query job' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'checked a Salesforce bulk query job'
+      : `checked Salesforce bulk query jobs ${calls.length} times`,
   description: "Read a Bulk query job's state and how many records it has processed.",
   input: z.object({ id: jobId }),
   output: job,
@@ -65,7 +73,11 @@ export const getQueryJob = defineAction({
 
 export const getQueryJobResults = defineAction({
   slug: 'getQueryJobResults',
-  label: 'Get Bulk Query Results',
+  label: { en: 'Get bulk query results' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'read Salesforce bulk query results'
+      : `read Salesforce bulk query results ${calls.length} times`,
   description:
     "Read one page of a finished Bulk query job's records, then the next page with the returned locator. Values come back as strings, empty when blank.",
   input: z.object({
@@ -102,7 +114,11 @@ export const getQueryJobResults = defineAction({
 
 export const upsertRecordsBulk = defineAction({
   slug: 'upsertRecordsBulk',
-  label: 'Bulk Upsert Records',
+  label: { en: 'Bulk upsert records' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `started a Salesforce bulk upsert of ${calls[0].input.object} records`
+      : `started ${calls.length} Salesforce bulk upserts`,
   description:
     'Insert or update many records from CSV through a Bulk API 2.0 ingest job, matched on an external ID field. Returns once the CSV is uploaded; Salesforce then processes the job.',
   input: z.object({

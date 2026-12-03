@@ -10,6 +10,11 @@ const input = z.object({
 
 export const createDomain = defineAction({
   slug: 'createDomain',
+  label: { en: 'Create domain' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `added Resend domain '${calls[0].input.name}'`
+      : `added ${calls.length} Resend domains`,
   description: 'Create a domain',
   idempotent: false,
   input,

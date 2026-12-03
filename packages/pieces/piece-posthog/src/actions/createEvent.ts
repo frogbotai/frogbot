@@ -18,6 +18,11 @@ const output = z.object({ status: z.number() }).passthrough();
 
 export const createEvent = defineAction({
   slug: 'createEvent',
+  label: { en: 'Capture event' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `captured PostHog event '${calls[0].input.event}'`
+      : `captured ${calls.length} PostHog events`,
   description: 'Capture an event in PostHog.',
   input: inputSchema,
   output,

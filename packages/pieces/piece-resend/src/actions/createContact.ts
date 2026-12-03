@@ -13,6 +13,11 @@ const input = z.object({
 
 export const createContact = defineAction({
   slug: 'createContact',
+  label: { en: 'Create contact' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `added '${calls[0].input.email}' to a Resend audience`
+      : `added ${calls.length} Resend contacts`,
   description: 'Create an audience contact',
   idempotent: false,
   input,

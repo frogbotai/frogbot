@@ -16,6 +16,11 @@ const input = z.object({
 
 export const createBroadcast = defineAction({
   slug: 'createBroadcast',
+  label: { en: 'Create broadcast' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Resend broadcast '${calls[0].input.subject}'`
+      : `created ${calls.length} Resend broadcasts`,
   description: 'Create a broadcast',
   idempotent: false,
   input,

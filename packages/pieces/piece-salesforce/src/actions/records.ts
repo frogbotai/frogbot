@@ -20,6 +20,11 @@ const values = z
 
 export const createRecord = defineAction({
   slug: 'createRecord',
+  label: { en: 'Create record' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created a Salesforce ${calls[0].input.object} record`
+      : `created ${calls.length} Salesforce records`,
   description: 'Create a record of any object from field values by API name.',
   input: z.object({ object: objectName, fields: values }),
   output: created,
@@ -37,6 +42,11 @@ export const createRecord = defineAction({
 
 export const updateRecord = defineAction({
   slug: 'updateRecord',
+  label: { en: 'Update record' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `updated a Salesforce ${calls[0].input.object} record`
+      : `updated ${calls.length} Salesforce records`,
   description: "Update fields on any object's record. Fields left out don't change.",
   input: z.object({ object: objectName, recordId: recordId('Record ID'), fields: values }),
   output: changed,
@@ -56,6 +66,11 @@ export const updateRecord = defineAction({
 
 export const deleteRecord = defineAction({
   slug: 'deleteRecord',
+  label: { en: 'Delete record' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `deleted a Salesforce ${calls[0].input.object} record`
+      : `deleted ${calls.length} Salesforce records`,
   description: "Delete any object's record. It goes to the Recycle Bin.",
   input: z.object({ object: objectName, recordId: recordId('Record ID') }),
   output: changed,
@@ -74,7 +89,11 @@ export const deleteRecord = defineAction({
 
 export const getRecordByField = defineAction({
   slug: 'getRecordByField',
-  label: 'Find Record',
+  label: { en: 'Find record' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched Salesforce ${calls[0].input.object} records for '${calls[0].input.value}'`
+      : `searched Salesforce records ${calls.length} times`,
   description:
     'Find up to 200 records of an object whose field equals a value exactly, with all their fields.',
   input: z.object({
@@ -98,7 +117,11 @@ export const getRecordByField = defineAction({
 
 export const searchRecords = defineAction({
   slug: 'searchRecords',
-  label: 'Find Records by Query',
+  label: { en: 'Find records by query' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched Salesforce ${calls[0].input.object} records`
+      : `searched Salesforce records ${calls.length} times`,
   description:
     'Find up to 200 records of an object matching a SOQL WHERE clause, with all their fields.',
   input: z.object({
@@ -127,7 +150,11 @@ const childPage = z
 
 export const listChildRecords = defineAction({
   slug: 'listChildRecords',
-  label: 'Find Child Records',
+  label: { en: 'Find child records' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `listed Salesforce ${calls[0].input.relationship}`
+      : `listed Salesforce child records ${calls.length} times`,
   description:
     "List one page of a record's children through a child relationship, such as an Account's Contacts.",
   input: z.object({
@@ -155,6 +182,11 @@ export const listChildRecords = defineAction({
 
 export const upsertRecords = defineAction({
   slug: 'upsertRecords',
+  label: { en: 'Upsert records' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `upserted ${calls[0].input.records.length} Salesforce ${calls[0].input.object} ${calls[0].input.records.length === 1 ? 'record' : 'records'}`
+      : `upserted Salesforce records ${calls.length} times`,
   description:
     'Insert or update up to 200 records, matched on an external ID field. Each record succeeds or fails on its own.',
   input: z.object({

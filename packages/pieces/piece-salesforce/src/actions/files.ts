@@ -8,7 +8,11 @@ import { created, queryPage, soqlString } from '../records.js';
 
 export const uploadFile = defineAction({
   slug: 'uploadFile',
-  label: 'Add File to Record',
+  label: { en: 'Add file to record' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'added a file to a Salesforce record'
+      : `added ${calls.length} files to Salesforce records`,
   description: 'Upload a FrogBot file to Salesforce Files and share it with a record.',
   input: z.object({ recordId: recordId('Record ID'), file: fileInput }),
   output: created,
@@ -32,7 +36,11 @@ export const uploadFile = defineAction({
 
 export const createAttachment = defineAction({
   slug: 'createAttachment',
-  label: 'Create Attachment (Legacy)',
+  label: { en: 'Create attachment (legacy)' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'attached a file to a Salesforce record'
+      : `attached ${calls.length} files to Salesforce records`,
   description:
     'Attach a FrogBot file to a record as a classic Attachment. Salesforce recommends Add File to Record instead.',
   input: z.object({ parentId: recordId('Record ID'), file: fileInput }),
@@ -65,7 +73,11 @@ const document = z.object({ Id: z.string(), Title: z.string() });
 
 export const listAttachments = defineAction({
   slug: 'listAttachments',
-  label: 'Get Record Attachments',
+  label: { en: 'Get record attachments' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed attachments on a Salesforce record'
+      : `listed attachments on ${calls.length} Salesforce records`,
   description:
     "List a record's classic Attachments and its Files, without their contents. Up to 2,000 of each.",
   input: z.object({ recordId: recordId('Record ID') }),

@@ -18,6 +18,11 @@ const input = z.object({
 
 export const send = defineAction({
   slug: 'send',
+  label: { en: 'Send email' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `sent Resend email '${calls[0].input.subject}'`
+      : `sent ${calls.length} Resend emails`,
   description: 'Send a text or HTML email',
   idempotent: false,
   input,

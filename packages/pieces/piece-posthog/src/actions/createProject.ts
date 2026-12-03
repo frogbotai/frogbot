@@ -20,6 +20,13 @@ const output = z
 
 export const createProject = defineAction({
   slug: 'createProject',
+  label: { en: 'Create project' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.name
+        ? `created PostHog project '${calls[0].input.name}'`
+        : 'created a PostHog project'
+      : `created ${calls.length} PostHog projects`,
   description: 'Create a PostHog project.',
   input: inputSchema,
   output,

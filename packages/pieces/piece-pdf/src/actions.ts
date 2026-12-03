@@ -68,7 +68,9 @@ const createPdfFromTextInput = z.object({ text: z.string().meta({ label: 'Text' 
 
 export const createPdfFromText = defineAction({
   slug: 'createPdfFromText',
-  label: 'Create PDF from text',
+  label: { en: 'Create PDF from text' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'created a PDF from text' : `created ${calls.length} PDFs from text`,
   description: 'Create an A4 PDF document from text.',
   input: createPdfFromTextInput,
   output: pdfOutput,
@@ -133,7 +135,9 @@ const createPdfFromImageInput = z.object({ image: imageFile });
 
 export const createPdfFromImage = defineAction({
   slug: 'createPdfFromImage',
-  label: 'Create PDF from image',
+  label: { en: 'Create PDF from image' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'created a PDF from an image' : `created ${calls.length} PDFs from images`,
   description: 'Create an A4 PDF from a PNG or JPEG image.',
   input: createPdfFromImageInput,
   output: pdfOutput,
@@ -180,7 +184,13 @@ const mergePdfFilesInput = z.object({
 
 export const mergePdfFiles = defineAction({
   slug: 'mergePdfFiles',
-  label: 'Merge PDF files',
+  label: { en: 'Merge PDF files' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.outputFileName
+        ? `merged ${calls[0].input.files.length} PDF files into '${calls[0].input.outputFileName}'`
+        : `merged ${calls[0].input.files.length} PDF files`
+      : `merged PDF files ${calls.length} times`,
   description: 'Merge two or more PDF documents in order.',
   input: mergePdfFilesInput,
   output: pdfOutput,
@@ -213,7 +223,9 @@ const extractPdfTextInput = z.object({ file: pdfFile });
 
 export const extractPdfText = defineAction({
   slug: 'extractPdfText',
-  label: 'Extract PDF text',
+  label: { en: 'Extract PDF text' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'extracted text from a PDF' : `extracted text from ${calls.length} PDFs`,
   description: 'Extract text from all pages of a PDF.',
   input: extractPdfTextInput,
   output: z.string(),
@@ -230,7 +242,9 @@ const countPdfPagesInput = z.object({ file: pdfFile });
 
 export const countPdfPages = defineAction({
   slug: 'countPdfPages',
-  label: 'Count PDF pages',
+  label: { en: 'Count PDF pages' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'counted pages in a PDF' : `counted pages in ${calls.length} PDFs`,
   description: 'Count the pages in a PDF document.',
   input: countPdfPagesInput,
   output: z.number().int().nonnegative(),
@@ -253,7 +267,9 @@ const extractPdfPagesInput = z.object({
 
 export const extractPdfPages = defineAction({
   slug: 'extractPdfPages',
-  label: 'Extract PDF pages',
+  label: { en: 'Extract PDF pages' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'extracted pages from a PDF' : `extracted pages from ${calls.length} PDFs`,
   description: 'Extract or rearrange inclusive page ranges.',
   input: extractPdfPagesInput,
   output: pdfOutput,
@@ -298,7 +314,9 @@ const stampPdfTextInput = z.object({ file: pdfFile, items: z.array(textItem).min
 
 export const stampPdfText = defineAction({
   slug: 'stampPdfText',
-  label: 'Stamp text on PDF',
+  label: { en: 'Stamp text on PDF' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'stamped text on a PDF' : `stamped text on ${calls.length} PDFs`,
   description: 'Place text at exact distances from the visual top-left corner.',
   input: stampPdfTextInput,
   output: pdfOutput,
@@ -369,7 +387,9 @@ const stampPdfImagesInput = z.object({ file: pdfFile, items: z.array(imageItem).
 
 export const stampPdfImages = defineAction({
   slug: 'stampPdfImages',
-  label: 'Stamp images on PDF',
+  label: { en: 'Stamp images on PDF' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'stamped images on a PDF' : `stamped images on ${calls.length} PDFs`,
   description: 'Place PNG or JPEG images at exact distances from the visual top-left corner.',
   input: stampPdfImagesInput,
   output: pdfOutput,
