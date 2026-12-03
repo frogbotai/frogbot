@@ -353,6 +353,53 @@ describe('fetchPage', () => {
     expect(result.content).toBe('# Already markdown');
   });
 
+  it("returns the page's own https favicon, preferring rel icon over apple-touch-icon", async () => {
+    const url = await serve(`<html><head>
+<link rel="apple-touch-icon" href="https://cdn.example.com/touch.png">
+<link href='https://cdn.example.com/a.ico?v=1&amp;s=2' rel='Shortcut Icon'>
+</head><body>Hi</body></html>`);
+
+    const result = await http.fetchPage({ input: { url }, req: {} as never });
+
+    expect(result.favicon).toBe('https://cdn.example.com/a.ico?v=1&s=2');
+  });
+
+  it('resolves a relative favicon against the final URL and drops it unless https', async () => {
+    const relative = await serve('<link rel="icon" href="/favicon.png"><p>Hi</p>');
+    const plain = await serve('<p>No icon</p>');
+    const text = await serve('<link rel="icon" href="https://cdn.example.com/a.ico">', {
+      'content-type': 'text/plain',
+    });
+
+    for (const url of [relative, plain, text]) {
+      const result = await http.fetchPage({ input: { url }, req: {} as never });
+
+      expect(result).not.toHaveProperty('favicon');
+    }
+  });
+
+  it('reads the favicon from a page of unclosed <link tags in linear time', async () => {
+    for (const body of ['<link '.repeat(50_000), '<link'.repeat(40_000)]) {
+      const url = await serve(body);
+      const started = performance.now();
+
+      await http.fetchPage({ input: { url, timeout: 2 }, req: {} as never });
+
+      expect(performance.now() - started).toBeLessThan(2_000);
+    }
+  }, 60_000);
+
+  it('ignores a commented-out icon link', async () => {
+    const url = await serve(`<html><head>
+<!-- <link rel="icon" href="https://old-cdn.example/retired.ico"> -->
+<link rel="icon" href="https://cdn.example/current.ico">
+</head><body>Hi<!-- <link rel="icon" href="https://unclosed.example/x.ico"></body></html>`);
+
+    const result = await http.fetchPage({ input: { url }, req: {} as never });
+
+    expect(result.favicon).toBe('https://cdn.example/current.ico');
+  });
+
   it('refuses binary content', async () => {
     const url = await serve('PNG', { 'content-type': 'image/png' });
 

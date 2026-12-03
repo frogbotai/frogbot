@@ -769,6 +769,25 @@ describe('frogbot sanitize', () => {
     );
   });
 
+  it.each(['https://icons.duckduckgo.com/ip3/{host}.ico', false as const])(
+    'accepts %s as admin.chat.faviconUrl and passes it to the admin config',
+    async (faviconUrl) => {
+      const config = sanitize(makeConfig({ admin: { chat: { faviconUrl } } }));
+      const payloadConfig = await config._internal.payloadConfig;
+
+      expect(payloadConfig.admin).toMatchObject({ chat: { faviconUrl } });
+    },
+  );
+
+  it.each(['http://icons.example.com/{host}.ico', 'https://icons.example.com/x.ico', '{host}', 42])(
+    'rejects %s as admin.chat.faviconUrl',
+    (faviconUrl) => {
+      expect(() =>
+        sanitize(makeConfig({ admin: { chat: { faviconUrl: faviconUrl as string } } })),
+      ).toThrowError('[frogbot] admin.chat.faviconUrl must be an https URL containing {host}');
+    },
+  );
+
   it('accepts built-in names and component icons on nav items and settings', () => {
     const config = makeConfig({
       collections: [
@@ -4763,6 +4782,24 @@ describe('frogbot sanitize', () => {
       expect((payloadConfig.admin?.components as any).chat.toolComponents).toEqual({
         sales: { shared: '/SharedTool' },
         support: { agent: '/AgentTool', shared: '/SharedTool' },
+      });
+    });
+
+    it('projects the skill card for an agent with skills', async () => {
+      const result = sanitize(
+        makeConfig({
+          ai,
+          agents: [{ ...agent, skills: [{ slug: 'docs', instructions: 'Use it' }] }],
+        }),
+      );
+
+      const payloadConfig = await result._internal.payloadConfig;
+
+      expect((payloadConfig.admin?.components as any).chat.toolComponents).toEqual({
+        support: {
+          load_skill: '@frogbotai/ui/chat#SkillToolRender',
+          load_skill_resource: '@frogbotai/ui/chat#SkillToolRender',
+        },
       });
     });
 

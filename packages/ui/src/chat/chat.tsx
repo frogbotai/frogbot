@@ -1017,8 +1017,9 @@ function ChatInner({
     }
   };
 
+  const agentEntry = agents.find(({ slug }) => slug === agent);
   const approvalSwitch =
-    agents.find(({ slug }) => slug === agent)?.approval &&
+    agentEntry?.approval &&
     !isReadonly &&
     (activeChatId === undefined || adapter.setAutoApprove) ? (
       <label className="fb-chat__auto-approve">
@@ -1040,6 +1041,7 @@ function ChatInner({
     pendingToolCallIds,
     isReadonly,
     channelLabel,
+    toolLabels: agentEntry?.toolLabels,
   };
 
   const toolActions: ToolActions = { ...dockActions, dockedToolCallIds };
@@ -1050,7 +1052,7 @@ function ChatInner({
       : chatDocument,
   );
 
-  const profile = agents.find(({ slug }) => slug === agent)?.profile;
+  const profile = agentEntry?.profile;
   const displayName = profile?.name ?? agent;
 
   const timestampFor = (message: UIMessage) => {

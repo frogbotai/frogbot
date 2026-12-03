@@ -10,6 +10,8 @@ import type { GreetingProps } from '../../../chat/greeting.js';
 import type { ToolRenderer, ToolRendererProps } from '../../../chat/tool-registry.js';
 import { ChatViewClient, type ChatViewSelection } from './ChatView.client.js';
 
+const DEFAULT_FAVICON_URL = 'https://www.google.com/s2/favicons?domain={host}&sz=32';
+
 function toInitialChat({
   doc,
   id,
@@ -84,6 +86,10 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
   const clientProps = (component: NonNullable<typeof chatComponents>['Chat']) =>
     component && typeof component === 'object' ? component.clientProps : undefined;
 
+  const faviconUrl = (
+    payload.config?.admin as { chat?: { faviconUrl?: string | false } } | undefined
+  )?.chat?.faviconUrl;
+
   const graphicsIcon = adminComponents?.graphics?.Icon;
   const graphicsLogo = adminComponents?.graphics?.Logo;
   const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
@@ -95,6 +101,7 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
   const componentProps = {
     ...(ChatComponent ? { ChatComponent } : {}),
     ...(GreetingComponent ? { GreetingComponent } : {}),
+    ...(faviconUrl === false ? {} : { faviconTemplate: faviconUrl ?? DEFAULT_FAVICON_URL }),
     ...(UserMessageActions ? { UserMessageActions } : {}),
     ...(AssistantMessageActions ? { AssistantMessageActions } : {}),
     ...(Object.keys(toolRenderersByAgent).length > 0 ? { toolRenderersByAgent } : {}),

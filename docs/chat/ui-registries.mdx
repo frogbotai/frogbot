@@ -86,6 +86,8 @@ A card with no `links` or `body` has no chevron and doesn't open. The card's sta
 
 To draw the card yourself, for example inside your own renderer, use `ToolCard`. It takes `icon`, `status` (`'running' | 'done' | 'error' | 'denied'`), `title`, `subtitle` and the body as children, plus Radix Collapsible's `open`, `defaultOpen` and `onOpenChange`.
 
+Some built-in tools ship their own card, so you register nothing for them: `write_todos` and `read_todos` draw a task list with `TodoToolRender`, and the [skill tools](/agents/overview#add-skills) `load_skill` and `load_skill_resource` draw a book card with `SkillToolRender`, titled **Loaded skill** or **Read** and the file, with the skill's name after it and its text as collapsed markdown.
+
 ### Link lists
 
 `LinkList` shows rows of links, each with the site's icon, the page's title, its host and an optional snippet. Every row opens in a new tab.
@@ -105,8 +107,9 @@ import { LinkList } from '@frogbotai/ui/chat/tools'
 | `url` | `string` | The page. Its host, without `www.`, shows after the title. |
 | `title` | `string` | The page's title. |
 | `snippet` | `string` | Up to two lines of text under the title. |
+| `favicon` | `string` | The site's icon from the tool result, such as Brave's `meta_url.favicon`. Only `https` URLs load. |
 
-Site icons come from `ChatProvider`'s [`faviconUrl`](/chat/ui-provider#provider-props). Without it, each row shows the host's first letter and no request leaves the page.
+A row shows `favicon`, then the icon from `ChatProvider`'s [`faviconUrl`](/chat/ui-provider#provider-props), then the host's first letter when neither is set or loads. Without both, no request leaves the page. The admin chat sets `faviconUrl` from [`admin.chat.faviconUrl`](/chat/overview#site-icons-in-link-rows).
 
 ## Tool renderer options
 
