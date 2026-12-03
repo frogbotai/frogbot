@@ -41,4 +41,6 @@ export type AgentManifestEntry<TModel extends string = string> = {
   notices?: Partial<Record<string, AgentModelNotice>>;
   /** Set when a tool of the agent, or an MCP `tools` entry, may ask for approval. */
   approval?: true;
+  /** The names people see for the agent's tools that set a `label`, by tool slug. */
+  toolLabels?: Record<string, string>;
 };
