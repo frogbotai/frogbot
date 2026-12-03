@@ -269,7 +269,7 @@ GraphQL and Local API login fail for users who need a code. See [Limits](/plugin
 
 ## Add a sign-in method from a plugin
 
-A plugin can add a sign-in method that isn't OAuth, such as SAML, with two exports. `enableSignIn` marks the collection at config time: it checks the requirements above, and FrogBot then treats the collection as it treats one with `auth.signIn`, including the session cookie strategy when `disableLocalStrategy` is set. `completeSignIn` ends the method's own callback once the identity provider has vouched for an email. It matches or creates the user under `access.create`, runs `verifyUser`, then the collection's `beforeSignIn` hooks (so two-factor still asks for its code), and issues the session.
+A plugin can add a sign-in method that isn't OAuth, such as [SAML](/plugins/saml), with two exports. `enableSignIn` marks the collection at config time: it checks the requirements above, and FrogBot then treats the collection as it treats one with `auth.signIn`, including the session cookie strategy when `disableLocalStrategy` is set. `completeSignIn` ends the method's own callback once the identity provider has vouched for an email. It matches or creates the user under `access.create`, runs `verifyUser`, then the collection's `beforeSignIn` hooks (so two-factor still asks for its code), and issues the session.
 
 ```ts
 import { completeSignIn, definePlugin, enableSignIn } from 'frogbot'
