@@ -40,7 +40,15 @@ type Asset = { id: number | string; filename: string; mimeType: string };
 
 type SentPart = { type: string; text?: string };
 
+const POINTER_LINE = /^Attached file: .* \(asset:[^)]+\)$/;
+
 function userContent(request: StubChatRequest): string[][] {
+  return userContentWithPointers(request).map((parts) =>
+    parts.filter((part) => !POINTER_LINE.test(part)),
+  );
+}
+
+function userContentWithPointers(request: StubChatRequest): string[][] {
   return request.messages
     .filter(({ role }) => role === 'user')
     .map(({ content }) =>
