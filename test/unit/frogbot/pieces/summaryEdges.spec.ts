@@ -23,6 +23,8 @@ import { createHttp } from '../../../../packages/pieces/piece-http/src/index.js'
 import { createHubSpot } from '../../../../packages/pieces/piece-hubspot/src/index.js';
 import { createJira } from '../../../../packages/pieces/piece-jira/src/index.js';
 import { createLinear } from '../../../../packages/pieces/piece-linear/src/index.js';
+import { createStripe } from '../../../../packages/pieces/piece-stripe/src/index.js';
+import { createSlack } from '../../../../packages/pieces/piece-slack/src/index.js';
 
 type Summarize = Extract<
   NonNullable<PieceActionDefinition['summary']>,
@@ -78,6 +80,52 @@ describe('piece summary edge cases', () => {
     expect(say(createExa, 'findSimilarPages', [{ url }, { url }, { url }])).toBe(
       'searched for similar pages 3 times',
     );
+  });
+
+  it.each(['U01ABCDEF23', 'W01ABCDEF23', 'C01ABCDEF23'])(
+    'slack leaves the id %s out of the line',
+    (channel) => {
+      expect(say(createSlack, 'sendChannelMessage', [{ channel }])).toBe('sent a Slack message');
+    },
+  );
+
+  it('slack names a channel by its name', () => {
+    expect(say(createSlack, 'sendChannelMessage', [{ channel: 'general' }])).toBe(
+      "sent a Slack message to '#general'",
+    );
+  });
+
+  it.each([
+    [':thumbsup:', 'reacted with :thumbsup: in Slack'],
+    [' : ', 'added a Slack reaction'],
+    ['   ', 'added a Slack reaction'],
+  ])('slack addReaction with %j', (reaction, text) => {
+    expect(say(createSlack, 'addReaction', [{ reaction }])).toBe(text);
+  });
+
+  it.each([
+    [
+      'createPaymentIntent',
+      { amount: 500, currency: 'usd' },
+      'created a Stripe payment intent for 500 USD',
+    ],
+    [
+      'createPaymentIntent',
+      { amount: 500, currency: '   ' },
+      'created a Stripe payment intent for 500',
+    ],
+    [
+      'createPrice',
+      { productId: 'p', unitAmount: 900, currency: '' },
+      'created a Stripe price of 900',
+    ],
+    [
+      'createPrice',
+      { productId: 'p', unitAmount: 900, currency: 'eur ' },
+      'created a Stripe price of 900 EUR',
+    ],
+  ])('stripe %s leaves a blank currency out', (slug, input, text) => {
+    expect(say(createStripe, slug, [input])).toBe(text);
   });
 
   it.each([
