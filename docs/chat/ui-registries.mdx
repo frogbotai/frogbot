@@ -101,7 +101,7 @@ A piece action can name its card with `component`, an [import-map](/custom-compo
 
 Each card is closed until opened, shows a spinner while the call runs, the error or denial reason when it fails, and **No results.** for an empty search. A call waiting for [approval](/chat/tool-approval) keeps its approve and deny buttons.
 
-To replace a card, list your own tool with the same slug, such as `{ ...braveSearch.searchWeb, component: '@/components/Search#Search' }`; leave out `component` to get the generic card back. Outside the admin, register the cards on `ChatProvider` yourself, by tool name:
+To replace a card, list your own tool with the same slug, such as `{ ...braveSearch.searchWeb, component: '@/components/Search#Search' }`; set `component: undefined` to get the generic card back. Outside the admin, register the cards on `ChatProvider` yourself, by tool name:
 
 ```tsx
 import { WebSearchToolRender } from '@frogbotai/ui/chat/tools'
