@@ -28,6 +28,12 @@ const output = z.object({
 export const convertExcelToCsv = defineAction({
   slug: 'convertExcelToCsv',
   label: 'Convert Excel to CSV',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.sheetName
+        ? `converted sheet '${calls[0].input.sheetName}' to CSV`
+        : 'converted an Excel file to CSV'
+      : `converted ${calls.length} Excel files to CSV`,
   description: 'Convert an Excel workbook into CSV text.',
   input: inputSchema,
   output,

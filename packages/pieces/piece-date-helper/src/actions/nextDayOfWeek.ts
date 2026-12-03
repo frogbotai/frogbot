@@ -10,6 +10,8 @@ import {
 } from '../date.js';
 import { defineAction } from '../define.js';
 
+const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 const input = z.object({
   weekday: z.number().int().min(0).max(6).meta({ label: 'Weekday' }),
   time: timeSchema,
@@ -21,6 +23,10 @@ const input = z.object({
 export const nextDayOfWeek = defineAction({
   slug: 'nextDayOfWeek',
   label: 'Next Day of Week',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `got the next ${weekdays[calls[0].input.weekday] ?? 'weekday'}`
+      : `got the next weekday ${calls.length} times`,
   description: 'Get the next occurrence of a weekday.',
   input,
   output: z.object({ result: z.string() }),

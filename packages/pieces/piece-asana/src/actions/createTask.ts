@@ -32,6 +32,11 @@ async function workspaceTags(client: AsanaClient, workspaceGid: string, abort?: 
 
 export const createTask = defineAction({
   slug: 'createTask',
+  label: { en: 'Create task' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Asana task '${calls[0].input.name}'`
+      : `created ${calls.length} Asana tasks`,
   description: 'Create a task in an Asana project, with notes, a due date, tags and an assignee.',
   input: z.object({
     workspaceGid: gid('Workspace'),

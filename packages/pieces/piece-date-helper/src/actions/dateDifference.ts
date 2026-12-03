@@ -14,6 +14,10 @@ const input = z.object({
 export const dateDifference = defineAction({
   slug: 'dateDifference',
   label: 'Date Difference',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'calculated a date difference'
+      : `calculated ${calls.length} date differences`,
   description: 'Get the component difference between two dates.',
   input,
   output: z.record(z.string(), z.number()),

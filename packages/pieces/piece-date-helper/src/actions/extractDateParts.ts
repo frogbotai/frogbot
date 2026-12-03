@@ -12,6 +12,8 @@ const input = z.object({
 export const extractDateParts = defineAction({
   slug: 'extractDateParts',
   label: 'Extract Date Parts',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'extracted date parts' : `extracted parts from ${calls.length} dates`,
   description: 'Extract selected units from a date.',
   input,
   output: z.record(z.string(), z.union([z.string(), z.number()])),

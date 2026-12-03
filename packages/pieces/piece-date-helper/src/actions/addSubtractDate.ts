@@ -23,6 +23,12 @@ const expressionPattern = /([+-])\s*(\d+)\s*(years?|months?|days?|hours?|minutes
 export const addSubtractDate = defineAction({
   slug: 'addSubtractDate',
   label: 'Add or Subtract Time',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.expression
+        ? `shifted a date by '${calls[0].input.expression}'`
+        : 'shifted a date'
+      : `shifted ${calls.length} dates`,
   description: 'Add or subtract date and time units from a date.',
   input,
   output: z.object({ result: z.string() }),

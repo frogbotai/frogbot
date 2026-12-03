@@ -8,6 +8,8 @@ const input = z.object({ timeFormat: formatSchema, timeZone: timeZoneSchema });
 export const getCurrentDate = defineAction({
   slug: 'getCurrentDate',
   label: 'Get Current Date',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got the current date' : `got the current date ${calls.length} times`,
   description: 'Get the current date.',
   input,
   output: z.object({ result: z.string() }),

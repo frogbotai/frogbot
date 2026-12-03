@@ -19,6 +19,11 @@ const createBaseInput = z.object({
 
 export const createBase = defineAction({
   slug: 'createBase',
+  label: { en: 'Create base' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Airtable base '${calls[0].input.name}'`
+      : `created ${calls.length} Airtable bases`,
   description: 'Create a base with its initial table structure.',
   input: createBaseInput,
   output: z.object({ id: z.string(), tables: z.array(tableSchema) }).passthrough(),
@@ -41,6 +46,11 @@ const createTableInput = z.object({
 
 export const createTable = defineAction({
   slug: 'createTable',
+  label: { en: 'Create table' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Airtable table '${calls[0].input.name}'`
+      : `created ${calls.length} Airtable tables`,
   description: 'Create a table in an existing base.',
   input: createTableInput,
   output: tableSchema,
@@ -63,6 +73,11 @@ const findBasesInput = z.object({
 
 export const findBases = defineAction({
   slug: 'findBases',
+  label: { en: 'Find bases' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched Airtable bases for '${calls[0].input.name}'`
+      : `searched Airtable bases ${calls.length} times`,
   description: 'Find bases whose names contain a keyword.',
   input: findBasesInput,
   output: z.array(baseSchema),
@@ -83,6 +98,11 @@ const baseInput = z.object({ baseId: z.string().min(1).meta({ label: 'Base' }) }
 
 export const getBaseSchema = defineAction({
   slug: 'getBaseSchema',
+  label: { en: 'Get base schema' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got an Airtable base schema'
+      : `got ${calls.length} Airtable base schemas`,
   description: 'Get all tables and fields in a base.',
   input: baseInput,
   output: z.array(tableSchema),
@@ -100,6 +120,9 @@ const getTableInput = baseInput.extend({ tableId: z.string().min(1).meta({ label
 
 export const getTable = defineAction({
   slug: 'getTable',
+  label: { en: 'Get table' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got an Airtable table' : `got ${calls.length} Airtable tables`,
   description: 'Get one table and its schema by ID.',
   input: getTableInput,
   output: tableSchema,
@@ -125,6 +148,11 @@ const findTableInput = baseInput.extend({
 
 export const findTable = defineAction({
   slug: 'findTable',
+  label: { en: 'Find table' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `looked up Airtable table '${calls[0].input.name}'`
+      : `looked up ${calls.length} Airtable tables`,
   description: 'Find a table by its exact name.',
   input: findTableInput,
   output: tableSchema.nullable(),

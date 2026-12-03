@@ -14,6 +14,12 @@ const input = z.object({
 export const formatDate = defineAction({
   slug: 'formatDate',
   label: 'Format Date',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.inputDate
+        ? `formatted '${calls[0].input.inputDate}'`
+        : 'formatted a date'
+      : `formatted ${calls.length} dates`,
   description: 'Convert a date from one format and time zone to another.',
   input,
   output: z.object({ result: z.string() }),

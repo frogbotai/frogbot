@@ -12,6 +12,8 @@ const outputSchema = z.object({ average: z.number() });
 export const calculateAverage = defineAction({
   slug: 'calculateAverage',
   label: 'Calculate Average',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'calculated an average' : `calculated ${calls.length} averages`,
   description: 'Calculate the average of a list of values.',
   input: inputSchema,
   output: outputSchema,

@@ -10,6 +10,21 @@ import {
 } from '../date.js';
 import { defineAction } from '../define.js';
 
+const months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 const input = z.object({
   month: z.number().int().min(1).max(12).meta({ label: 'Month' }),
   day: z.number().int().min(1).max(31).default(1).meta({ label: 'Day of Month' }),
@@ -22,6 +37,10 @@ const input = z.object({
 export const nextDayOfYear = defineAction({
   slug: 'nextDayOfYear',
   label: 'Next Day of Year',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `got the next ${months[calls[0].input.month - 1] ?? 'month'} ${calls[0].input.day ?? 1}`
+      : `got the next date ${calls.length} times`,
   description: 'Get the next occurrence of a month and day.',
   input,
   output: z.object({ result: z.string() }),
