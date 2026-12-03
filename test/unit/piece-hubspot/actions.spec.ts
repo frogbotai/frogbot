@@ -412,24 +412,28 @@ describe('uploadFile', () => {
       mimeType: 'image/png',
     });
 
-    const request = req({
-      headers: new Headers({ cookie: 'session=1' }),
-      url: 'https://app.test/api',
-    }) as unknown as { frogbot: Record<string, unknown> };
+    const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+      doc.id === 'f1' ? new Response('png bytes') : undefined;
+
+    const request = req({ url: 'https://app.test/api' }) as unknown as {
+      frogbot: Record<string, unknown>;
+    };
 
     Object.assign(request.frogbot, {
       config: {
         files: { slug: 'files' },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+          }),
+        },
       },
       findByID,
+      createRequest: () => Promise.resolve(request),
     });
 
-    stubHubSpot((call) =>
-      call.url.startsWith('https://app.test/')
-        ? new Response('png bytes')
-        : json({ id: '300', name: 'logo', access: 'PRIVATE' }, 201),
-    );
+    stubHubSpot(() => json({ id: '300', name: 'logo', access: 'PRIVATE' }, 201));
 
     const result = await hubspot.uploadFile({
       input: {
@@ -444,21 +448,22 @@ describe('uploadFile', () => {
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'files', id: 'f1', overrideAccess: false }),
     );
-    expect(calls[0]?.headers.get('cookie')).toBe('session=1');
+    expect(calls).toHaveLength(1);
 
-    const form = calls[1].form!;
+    const form = calls[0].form!;
     const file = form.get('file') as File;
 
-    expect(calls[1]).toMatchObject({
+    expect(calls[0]).toMatchObject({
       method: 'POST',
       url: 'https://api.hubapi.com/files/v3/files',
     });
-    expect(calls[1]?.headers.get('content-type')).toBeNull();
-    expect(calls[1]?.headers.get('authorization')).toBe('Bearer hubspot-token');
+    expect(calls[0]?.headers.get('content-type')).toBeNull();
+    expect(calls[0]?.headers.get('authorization')).toBe('Bearer hubspot-token');
     expect(form.get('folderId')).toBe('12');
     expect(form.get('fileName')).toBe('logo.png');
     expect(JSON.parse(form.get('options') as string)).toEqual({ access: 'PRIVATE' });
     expect(file.name).toBe('logo.png');
+    expect(file.type).toBe('image/png');
     expect(await file.text()).toBe('png bytes');
     expect(result).toEqual({ id: '300', name: 'logo', access: 'PRIVATE' });
   });

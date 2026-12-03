@@ -345,6 +345,61 @@ describe('front', () => {
     vi.mocked(Date.now).mockRestore();
   });
 
+  it('sends attachments read from file storage', async () => {
+    const fetch = vi.fn().mockResolvedValue(json());
+    vi.stubGlobal('fetch', fetch);
+
+    const findByID = vi.fn().mockResolvedValue({
+      id: 'file1',
+      filename: 'report.txt',
+      mimeType: 'text/plain',
+    });
+
+    const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+      doc.id === 'file1' ? new Response('file bytes') : undefined;
+
+    const request: Record<string, unknown> = {
+      headers: new Headers(),
+      user: null,
+      frogbot: {
+        config: {
+          files: { slug: 'files' },
+          _internal: {
+            payloadConfig: Promise.resolve({
+              collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+            }),
+          },
+        },
+        findByID,
+        createRequest: () => Promise.resolve(request),
+        connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key: auth }) },
+      },
+    };
+
+    await createFront({ auth }).sendMessage({
+      input: {
+        channelId: 'cha',
+        to: ['a@example.com'],
+        body: 'hello',
+        attachments: [{ fileId: 'file1' }],
+      },
+      req: request as never,
+    });
+
+    expect(findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'files', id: 'file1', overrideAccess: false }),
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const form = fetch.mock.calls[0]?.[1]?.body as FormData;
+    const file = form.get('attachments[0]') as File;
+
+    expect(form.get('body')).toBe('hello');
+    expect(file.name).toBe('report.txt');
+    expect(file.type).toBe('text/plain');
+    await expect(file.text()).resolves.toBe('file bytes');
+  });
+
   it('keeps Front failures useful', async () => {
     vi.stubGlobal(
       'fetch',

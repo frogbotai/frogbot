@@ -7,6 +7,7 @@ import type { TypeWithID } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { formatPointer, looksLikePointer, parsePointer } from '../uploads/pointer.js';
 import { pointerCollection } from '../uploads/readPointer.js';
+import { storedCollection, storedFileReader } from '../uploads/storedFile.js';
 
 /**
  * A document in the files collection. Its shape is the same whatever collections the app declares.
@@ -58,24 +59,82 @@ export function filesCollectionSlug(req: FrogBotRequest, piece: string): string 
   return chat?.enabled ? chat.assetsSlug : requireFilesSlug(req, piece);
 }
 
+async function findStoredFile(
+  req: FrogBotRequest,
+  piece: string,
+  args: PieceFileArgs & { id: DocID; depth?: number },
+): Promise<{ collection: string; doc: PieceFile; pointerId?: string }> {
+  if (!looksLikePointer(args.id)) {
+    const collection = requireFilesSlug(req, piece);
+
+    return { collection, doc: await req.frogbot.findByID({ ...args, collection }) };
+  }
+
+  const pointer = parsePointer(args.id);
+  const collection = pointerCollection(req, pointer);
+  const doc: PieceFile = await req.frogbot.findByID({ ...args, id: pointer.id, collection });
+
+  return {
+    collection,
+    doc,
+    ...(pointer.role === 'asset' ? { pointerId: formatPointer(pointer) } : {}),
+  };
+}
+
 /** Reads a file by pointer (`asset:12`, `file:7`) or by bare ID, which names the files collection. */
 export async function findPieceFile(
   req: FrogBotRequest,
   piece: string,
   args: PieceFileArgs & { id: DocID; depth?: number },
 ): Promise<PieceFile> {
-  if (!looksLikePointer(args.id)) {
-    return req.frogbot.findByID({ ...args, collection: requireFilesSlug(req, piece) });
-  }
+  const { doc, pointerId } = await findStoredFile(req, piece, args);
 
-  const pointer = parsePointer(args.id);
-  const doc: PieceFile = await req.frogbot.findByID({
-    ...args,
-    id: pointer.id,
-    collection: pointerCollection(req, pointer),
+  return pointerId ? { ...doc, id: pointerId } : doc;
+}
+
+/** A piece file's document with its stored bytes, name and type. */
+export type PieceFileContent = {
+  doc: PieceFile;
+  data: Buffer;
+  filename: string;
+  mimeType: string;
+};
+
+/**
+ * Reads a file's document with `findPieceFile`, then its bytes from storage, never over HTTP, so it
+ * works in a chat turn or job whose request carries no credentials. The access check is the
+ * document read, with the action's `overrideAccess`.
+ */
+export async function readPieceFile(
+  req: FrogBotRequest,
+  piece: string,
+  args: PieceFileArgs & { id: DocID },
+): Promise<PieceFileContent> {
+  const { collection, doc, pointerId } = await findStoredFile(req, piece, { ...args, depth: 0 });
+  const { filename, mimeType, prefix } = doc;
+
+  if (typeof filename !== 'string') throw new Error(`File '${args.id}' is unavailable.`);
+
+  req.signal?.throwIfAborted();
+
+  const read = storedFileReader({
+    req,
+    collection: await storedCollection({ req, slug: collection }),
+  });
+  const data = await read({
+    id: doc.id,
+    filename,
+    ...(typeof prefix === 'string' ? { prefix } : {}),
+  }).catch(() => {
+    throw new Error(`File '${args.id}' is unavailable.`);
   });
 
-  return pointer.role === 'asset' ? { ...doc, id: formatPointer(pointer) } : doc;
+  return {
+    doc: pointerId ? { ...doc, id: pointerId } : doc,
+    data: Buffer.from(data),
+    filename,
+    mimeType: typeof mimeType === 'string' ? mimeType : 'application/octet-stream',
+  };
 }
 
 export async function createPieceFile(
