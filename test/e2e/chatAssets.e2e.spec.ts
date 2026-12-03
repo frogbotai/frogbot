@@ -298,9 +298,14 @@ describe('chat assets HTTP e2e', () => {
           content: [
             { type: 'text', text: prompt },
             { type: 'text', text: `Attached file "note.txt":\n${note}` },
+            { type: 'text', text: `Attached file: ${textAsset.filename} (asset:${textAsset.id})` },
             {
               type: 'image_url',
               image_url: { url: `data:image/png;base64,${image.toString('base64')}` },
+            },
+            {
+              type: 'text',
+              text: `Attached file: ${imageAsset.filename} (asset:${imageAsset.id})`,
             },
           ],
         },
@@ -459,6 +464,7 @@ describe('chat assets HTTP e2e', () => {
       content: [
         { type: 'text', text: prompt },
         { type: 'text', text: `Attached file "report.docx":\n${reportText}` },
+        { type: 'text', text: `Attached file: ${document.filename} (asset:${document.id})` },
       ],
     });
   });
