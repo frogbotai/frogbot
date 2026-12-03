@@ -205,6 +205,25 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect(loginContexts).toEqual([]);
   });
 
+  it('leaves no new user behind when verifyUser refuses a first sign-in', async () => {
+    const response = await vouch('users', { email: 'refused-new@example.com', refuse: true });
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(sessionCookie(response)).toBeUndefined();
+    expect(verified).toEqual([expect.objectContaining({ email: 'refused-new@example.com' })]);
+    expect(await users('users', 'refused-new@example.com')).toEqual([]);
+  });
+
+  it('keeps an existing user when verifyUser refuses their sign-in', async () => {
+    expect((await vouch('users', { email: 'kept@example.com' })).status).toBe(200);
+
+    const response = await vouch('users', { email: 'kept@example.com', refuse: true });
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(sessionCookie(response)).toBeUndefined();
+    expect(await users('users', 'kept@example.com')).toHaveLength(1);
+  });
+
   it('refuses a returnTo on another origin before resolving or creating a user', async () => {
     const response = await vouch('users', {
       email: 'elsewhere@example.com',
