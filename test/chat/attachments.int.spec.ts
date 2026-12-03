@@ -412,9 +412,9 @@ describe('chat attachments reach the agent model', () => {
       [
         'Email these.',
         'Attached file "notes.md":\n# Notes',
-        `Attached file: notes.md (asset:${notes.id})`,
+        `Attached file: "notes.md" (asset:${notes.id})`,
         'image',
-        `Attached file: photo.png (asset:${photo.id})`,
+        `Attached file: "photo.png" (asset:${photo.id})`,
       ],
     ]);
   });
