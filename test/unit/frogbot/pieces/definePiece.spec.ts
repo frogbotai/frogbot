@@ -1,4 +1,3 @@
-import { getTranslation } from '@payloadcms/translations';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -317,7 +316,8 @@ describe('definePiece', () => {
     })();
 
     const en = { language: 'en', fallbackLanguage: 'en', t: (key: string) => key } as never;
-    const name = (label: AnyTool['label']) => (label ? getTranslation(label, en) : undefined);
+    const name = (label: AnyTool['label']) =>
+      typeof label === 'function' ? label({ i18n: en, t: en }) : label;
 
     expect(name(pieceActionTool(exa.search)?.label)).toBe('Exa: Search');
     expect(pieceInstanceTools(slack)?.map(({ label }) => name(label))).toEqual([

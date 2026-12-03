@@ -1,4 +1,5 @@
-import type { AnyTool, Endpoint, UIMessage } from 'frogbot';
+import type { Endpoint, UIMessage } from 'frogbot';
+import type { AnyTool } from 'frogbot/internal';
 import { write_todos } from 'frogbot/tools';
 import { z } from 'zod';
 
