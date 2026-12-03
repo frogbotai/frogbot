@@ -261,8 +261,13 @@ const props = {
       t: (key: string) => key,
       i18n: {
         t: (key: string, vars: Record<string, string> = {}) =>
-          ({ 'frogbot:continueWith': `Continue with ${vars.label}`, 'frogbot:or': 'or' })[key] ??
-          key,
+          (
+            ({
+              'frogbot:continueWith': `Continue with ${vars.label}`,
+              'frogbot:or': 'or',
+              'frogbot:signInAccessDenied': "Your account isn't allowed to use this app.",
+            }) as Record<string, string>
+          )[key] ?? key,
       },
       payload: {
         collections: { users: { config: { fields: [], auth: { loginWithUsername: false } } } },
@@ -315,6 +320,16 @@ describe('create-first-user view', () => {
       disableSuccessStatus: true,
       method: 'POST',
     });
+  });
+
+  it('shows a failed sign-in message above the sign-in buttons', async () => {
+    render(
+      await CreateFirstUserView({ ...props, searchParams: { error: 'access_denied' } } as never),
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      "Your account isn't allowed to use this app.",
+    );
   });
 
   const renderClient = () =>

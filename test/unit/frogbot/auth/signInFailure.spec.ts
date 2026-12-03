@@ -83,14 +83,19 @@ describe('signInErrorURL', () => {
     fields: [],
   });
 
-  it.each(['https://evil.example/x', '//evil.example/x', 'relative', 7])(
-    'refuses %j, which is not a path on this site',
-    (value) => {
-      expect(() => validateSignIn(collection(value))).toThrow(
-        "Collection 'people' signInErrorURL must be a path on this site",
-      );
-    },
-  );
+  it.each([
+    'https://evil.example/x',
+    '//evil.example/x',
+    '/\\evil.example/x',
+    '/x\ty',
+    '/x ',
+    'relative',
+    7,
+  ])('refuses %j, which is not a path on this site', (value) => {
+    expect(() => validateSignIn(collection(value))).toThrow(
+      "Collection 'people' signInErrorURL must be a path on this site",
+    );
+  });
 
   it('accepts a path with a query', () => {
     expect(validateSignIn(collection('/sign-in-error?from=app'))).toEqual([]);
