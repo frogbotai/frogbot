@@ -57,7 +57,7 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     plugin: ({ config }) => ({
       ...config,
       collections: config.collections.map((collection) => ({
-        ...enableSignIn(collection),
+        ...(collection.slug === 'guests' ? collection : enableSignIn(collection)),
         endpoints: [
           ...(collection.endpoints ?? []),
           {
@@ -137,6 +137,7 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
             ],
           },
         },
+        { slug: 'guests', access: { create: () => true }, auth: true, fields: [] },
         {
           slug: 'members',
           access: {
@@ -245,6 +246,15 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
 
     expect(password.status).toBeGreaterThanOrEqual(400);
     expect(sessionCookie(password)).toBeUndefined();
+  });
+
+  it('refuses a collection that enableSignIn did not mark, before touching a user', async () => {
+    const response = await vouch('guests', { email: 'guest@example.com' });
+
+    expect(response.status).toBe(500);
+    expect(sessionCookie(response)).toBeUndefined();
+    expect(verified).toEqual([]);
+    expect(await users('guests', 'guest@example.com')).toEqual([]);
   });
 
   it('enableSignIn refuses a collection that cannot hold a sign-in identity', () => {

@@ -2,10 +2,11 @@ import type { TypeWithID } from 'payload';
 
 import { safeReturnTo } from '../../connections/oauth/state.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { coordinatesSessions } from '../operation.js';
 import { finishSignIn } from './finish.js';
 import { resolveSignInIdentity } from './identity.js';
 
-/** Arguments for `completeSignIn`. */
+/** Arguments for `completeSignIn`. The collection must have `auth.signIn` or be marked with `enableSignIn`. */
 export type CompleteSignInArgs = {
   req: FrogBotRequest;
   collectionSlug: string;
@@ -53,6 +54,13 @@ export async function completeSignIn({
   verifyUser,
 }: CompleteSignInArgs): Promise<Response> {
   const config = await req.frogbot.config._internal.payloadConfig;
+  const collection = config.collections.find(({ slug }) => slug === collectionSlug);
+  if (!collection || !coordinatesSessions(collection)) {
+    throw new Error(
+      `[frogbot] Collection '${collectionSlug}' takes no sign-in. Mark it with enableSignIn.`,
+    );
+  }
+
   const returnTo = safeReturnTo(requested, config.serverURL || new URL(req.url!).origin);
   const userId = await resolveSignInIdentity({ req, collectionSlug, email });
   const hooks =
@@ -69,8 +77,6 @@ export async function completeSignIn({
     });
 
     await verifyUser?.({ req, user });
-
-    const collection = config.collections.find(({ slug }) => slug === collectionSlug)!;
 
     for (const hook of hooks) {
       const response = await hook({
