@@ -218,13 +218,34 @@ access: { create: ({ data }) => data?.email?.endsWith('@trend.com') === true }
 access: {}
 ```
 
-The rule also governs `POST /api/users`, so an open rule lets anyone create an account there too. An [`allow()`](/plugins/roles) rule needs a signed-in user, so it refuses every new person; open sign-up with a plain function. Refused people get a `403` with "This app doesn't let new people sign up. Ask an admin to add you." and nothing is created.
+The rule also governs `POST /api/users`, so an open rule lets anyone create an account there too. An [`allow()`](/plugins/roles) rule needs a signed-in user, so it refuses every new person; open sign-up with a plain function. Nothing is created for a refused person: in a browser they return to the login page with "This app doesn't let new people sign up. Ask an admin to add you.", and an API caller gets a `403` with the `oauth.sign-up` code. See [When sign-in fails](#when-sign-in-fails).
 
 The first user is the exception, as with the create-first-user screen: while the collection has no users at all, counting trashed ones, the first person to sign in gets an account whatever `access.create` says. Sign-ins to a collection run one at a time, so two people signing in at once can't both become the first user.
 
 From a terminal, [`frogbot users create <email>`](/getting-started/cli#create-the-first-user) makes that first user with a random password, under the same rule: it refuses once the collection has any user. [`frogbot users reset-password <email>`](/getting-started/cli#reset-a-lost-password) gives an existing user a new one.
 
 On Dojo, the [Dojo plugin](/plugins/dojo#sign-in-with-dojo) adds "Continue with Dojo" to the user collection, and it follows these same rules.
+
+## When sign-in fails
+
+When the provider refuses someone, or FrogBot does, a person who clicked a sign-in button goes back to a page with a short, translated message:
+
+- On the admin's user collection, the admin login page, with the reason in `?error=`, for example `/admin/login?error=sign_up_closed`. The message shows above the sign-in buttons.
+- On any other collection, which has no login page, a small page with the message and a "Back" link to `/`.
+
+| `error`            | When                                                                  | Message                                                            |
+| ------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `access_denied`    | The provider answered `access_denied`, as Okta does for a person not assigned to the app | "Your account isn't allowed to use this app. Ask an admin."        |
+| `sign_up_closed`   | The person has no account and `access.create` refused them            | "This app doesn't let new people sign up. Ask an admin to add you." |
+| `unverified_email` | The account's email isn't verified                                    | "Verify your email with the provider, then try again."             |
+| `expired`          | The sign-in's `state` is missing, used or expired, or `returnTo` is off this site                   | "That sign-in took too long. Try again."                           |
+| `failed`           | Anything else, including a setup error                                | "Sign-in failed. Try again, or ask an admin."                      |
+
+The code only picks one of these messages, so an edited URL can't show other text. The full reason goes to the server log with the request id, which the response's `X-Request-Id` header carries.
+
+A request is from a browser when it sends `Sec-Fetch-Mode: navigate` or an `Accept` header that lists `text/html`. Anything else, such as a script calling the endpoint, gets a [Problem](/rest-api/overview#errors) (`application/problem+json`) with the error's status and code.
+
+Change a message by setting its key under `frogbot` in your config's `i18n.translations`, for example `frogbot.signInSignUpClosed`. The keys are `signInAccessDenied`, `signInSignUpClosed`, `signInUnverifiedEmail`, `signInExpired` and `signInFailed`.
 
 ## Two-factor sign-in
 

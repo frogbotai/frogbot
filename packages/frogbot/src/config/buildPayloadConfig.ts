@@ -387,6 +387,7 @@ export function buildPayloadConfig({
 
   const en = i18n?.translations?.en as
     | ({
+        frogbot?: Record<string, unknown>;
         general?: Record<string, unknown>;
         upload?: Record<string, unknown>;
       } & Record<string, unknown>)
@@ -398,6 +399,17 @@ export function buildPayloadConfig({
       ...i18n?.translations,
       en: {
         ...en,
+        frogbot: {
+          back: 'Back',
+          continueWith: 'Continue with {{label}}',
+          or: 'or',
+          signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
+          signInSignUpClosed: "This app doesn't let new people sign up. Ask an admin to add you.",
+          signInUnverifiedEmail: 'Verify your email with the provider, then try again.',
+          signInExpired: 'That sign-in took too long. Try again.',
+          signInFailed: 'Sign-in failed. Try again, or ask an admin.',
+          ...en?.frogbot,
+        },
         general: {
           payloadSettings: 'FrogBot Settings',
           ...en?.general,

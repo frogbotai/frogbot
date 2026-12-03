@@ -6,10 +6,10 @@ import {
   lookupOAuthAccount,
 } from '../../connections/oauth/index.js';
 import type { Endpoint } from '../../endpoints/types.js';
-import { problemResponse } from '../../errors/afterError.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { SignInMethod } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { signInFailureResponse } from './failure.js';
 import { finishSignIn } from './finish.js';
 import { resolveSignInIdentity } from './identity.js';
 
@@ -68,13 +68,8 @@ export function buildSignInEndpoints({
   const methodFor = (req: FrogBotRequest) =>
     methods.find(({ slug }) => slug === req.routeParams?.piece);
 
-  const failure = (req: FrogBotRequest, error: unknown, headers: Headers) => {
-    const problem = problemResponse(error, { req, logger: req.frogbot.logger });
-
-    problem.headers.forEach((value, key) => headers.set(key, value));
-
-    return new Response(problem.body, { status: problem.status, headers });
-  };
+  const failure = (req: FrogBotRequest, error: unknown, headers: Headers, denied?: boolean) =>
+    signInFailureResponse({ req, error, headers, collectionSlug, denied });
 
   return [
     {
@@ -116,6 +111,7 @@ export function buildSignInEndpoints({
         const headers = new Headers({ 'cache-control': 'no-store' });
         const method = methodFor(req);
         if (!method) return failure(req, unknownMethod(), headers);
+        let denied = false;
 
         try {
           const { callbackUrl, cookiePrefix } = await routeURLs({ req, collectionSlug, method });
@@ -137,6 +133,7 @@ export function buildSignInEndpoints({
           headers.set('set-cookie', clearCookie);
 
           if (params.has('error') || params.getAll('code').length !== 1) {
+            denied = params.get('error') === 'access_denied';
             throw frogbotError('oauth.tokens');
           }
 
@@ -207,7 +204,7 @@ export function buildSignInEndpoints({
             headers,
           });
         } catch (error) {
-          return failure(req, error, headers);
+          return failure(req, error, headers, denied);
         }
       },
     },

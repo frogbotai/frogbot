@@ -64,7 +64,7 @@ export async function CreateFirstUserView({ initPageResult }: AdminViewServerPro
         />
       </div>
       <div className="fb-create-first-user__sign-in">
-        <SignInButtons payload={payload} />
+        <SignInButtons i18n={req.i18n} payload={payload} />
       </div>
     </>
   );
