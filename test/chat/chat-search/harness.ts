@@ -1,0 +1,123 @@
+import { randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+import type { PostgresAdapter } from '@frogbotai/db-postgres';
+import type { FrogBotConfig, FrogBotInstance, Tool } from 'frogbot';
+import { FrogBot, resetFrogBotCache } from 'frogbot/test';
+
+import { buildTestConfig } from '../../__helpers/shared/buildTestConfig.js';
+import { testPort } from '../../__helpers/shared/testPorts.js';
+
+export const usersSlug = 'users';
+export const agentSlug = 'recall';
+export const plainAgentSlug = 'plain';
+export const chatPort = testPort(3117);
+
+const database = process.env.FROGBOT_DATABASE || 'sqlite';
+
+async function databaseAdapter(name: string, sqlitePath: string): Promise<FrogBotConfig['db']> {
+  if (database === 'sqlite') {
+    const { sqliteAdapter } = await import('@frogbotai/db-sqlite');
+
+    return sqliteAdapter({ client: { url: `file:${sqlitePath}` } });
+  }
+
+  if (database === 'postgres') {
+    const { postgresAdapter } = await import('@frogbotai/db-postgres');
+
+    return postgresAdapter({
+      pool: {
+        connectionString:
+          process.env.POSTGRES_URL || 'postgres://frogbot:frogbot@localhost:5433/frogbot',
+      },
+      schemaName: name,
+    });
+  }
+
+  throw new Error(`Chat search tests need lexical search, which ${database} lacks here.`);
+}
+
+/** Boots FrogBot on one database that outlives each boot, so a later boot can turn `chatSearch` on. */
+export function createChatSearchHarness() {
+  const name = `chat_search_${randomUUID().replaceAll('-', '')}`;
+  const sqlitePath = fileURLToPath(new URL(`./${name}.db`, import.meta.url));
+  let frogbot: FrogBotInstance | undefined;
+  let booted = false;
+
+  async function boot({
+    chatSearch,
+    tools,
+  }: {
+    chatSearch: boolean;
+    tools?: Tool[];
+  }): Promise<FrogBotInstance> {
+    await frogbot?.destroy();
+
+    const config = await buildTestConfig({
+      db: await databaseAdapter(name, sqlitePath),
+      admin: { importMap: { autoGenerate: false } },
+      collections: [{ slug: usersSlug, auth: true, fields: [] }],
+      ai: {
+        providers: {
+          test: {
+            type: 'openai-compatible',
+            baseUrl: `http://127.0.0.1:${chatPort}/v1`,
+            apiKey: 'test-key',
+            models: [{ id: 'gpt-4.1-mini', mode: 'chat' }],
+          },
+        },
+      },
+      agents: [
+        {
+          slug: agentSlug,
+          model: 'test/gpt-4.1-mini',
+          instructions: 'Help the user.',
+          chatSearch,
+          ...(tools ? { tools } : {}),
+        },
+        { slug: plainAgentSlug, model: 'test/gpt-4.1-mini', instructions: 'Plain.' },
+      ],
+    });
+
+    (globalThis as { _payload?: Map<string, unknown> })._payload?.delete('default');
+    resetFrogBotCache();
+
+    const drop = process.env.PAYLOAD_DROP_DATABASE;
+
+    process.env.PAYLOAD_DROP_DATABASE = booted ? 'false' : 'true';
+
+    try {
+      frogbot = await new FrogBot().init({ config });
+      booted = true;
+    } finally {
+      if (drop === undefined) delete process.env.PAYLOAD_DROP_DATABASE;
+      else process.env.PAYLOAD_DROP_DATABASE = drop;
+    }
+
+    return frogbot;
+  }
+
+  async function close(): Promise<void> {
+    try {
+      if (frogbot && database === 'postgres') {
+        await (frogbot.db as unknown as PostgresAdapter).pool.query(
+          `DROP SCHEMA "${name}" CASCADE`,
+        );
+      }
+    } finally {
+      await frogbot?.destroy();
+
+      (globalThis as { _payload?: Map<string, unknown> })._payload?.delete('default');
+      resetFrogBotCache();
+
+      if (database === 'sqlite') {
+        await Promise.all(
+          ['', '-shm', '-wal'].map((suffix) => rm(`${sqlitePath}${suffix}`, { force: true })),
+        );
+      }
+    }
+  }
+
+  return { boot, close };
+}

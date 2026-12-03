@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+
+import { withChatSearchTools } from '../../../../packages/frogbot/src/chat/search/agent.js';
+import { withChatSearchIndexes } from '../../../../packages/frogbot/src/chat/search/indexes.js';
+import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
+import type { AnyTool } from '../../../../packages/frogbot/src/tools/types.js';
+
+const tool = (slug: string) => ({ slug }) as AnyTool;
+
+describe('chat search config', () => {
+  it('adds both tools only when chatSearch is true, and rejects other values', () => {
+    expect(withChatSearchTools({ chatSearch: undefined, slug: 'a', tools: undefined })).toBe(
+      undefined,
+    );
+    expect(
+      withChatSearchTools({ chatSearch: true, slug: 'a', tools: [tool('x')] })?.map(
+        ({ slug }) => slug,
+      ),
+    ).toEqual(['x', 'chat_search', 'chat_read']);
+    expect(() => withChatSearchTools({ chatSearch: 'yes', slug: 'a', tools: [] })).toThrow(
+      "Agent 'a' chatSearch must be true or false.",
+    );
+    expect(() =>
+      withChatSearchTools({ chatSearch: true, slug: 'a', tools: [tool('chat_read')] }),
+    ).toThrow("Tool slug 'chat_read' is reserved for agent chat search.");
+  });
+
+  it('indexes message text and chat titles, and reserves the index name', () => {
+    const chats: CollectionConfig = { slug: 'chats', fields: [] };
+    const messages: CollectionConfig = { slug: 'messages', fields: [] };
+    const [indexedChats, indexedMessages] = withChatSearchIndexes({
+      chatsSlug: 'chats',
+      messagesSlug: 'messages',
+      collections: [chats, messages],
+    });
+
+    expect(indexedChats.search).toEqual({
+      chat: { lexical: { fields: ['title'] }, filters: { fields: ['createdAt'] } },
+    });
+    expect(indexedMessages.search).toEqual({
+      chat: { lexical: { fields: ['text'] }, filters: { fields: ['chat', 'createdAt'] } },
+    });
+    expect(() =>
+      withChatSearchIndexes({
+        chatsSlug: 'chats',
+        messagesSlug: 'messages',
+        collections: [{ ...chats, search: { chat: { lexical: { fields: ['title'] } } } }],
+      }),
+    ).toThrow("Search index 'chat' on collection 'chats' is reserved for agent chat search.");
+  });
+});

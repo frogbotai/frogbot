@@ -72,6 +72,17 @@ exports[`defaultMessagesCollection > produces the base config shape 1`] = `
         "create": [Function],
         "update": [Function],
       },
+      "admin": {
+        "hidden": true,
+      },
+      "name": "text",
+      "type": "textarea",
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
       "defaultValue": "active",
       "index": true,
       "name": "status",

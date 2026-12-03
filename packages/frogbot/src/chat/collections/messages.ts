@@ -3,6 +3,7 @@ import type { CollectionConfig } from '../../collections/config/types.js';
 import { relationID } from '../../utilities/relationID.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
+import { messageText } from '../messageText.js';
 
 export const MESSAGE_USAGE_CONTEXT_KEY = 'frogbotMessageUsage';
 
@@ -113,6 +114,10 @@ export function defaultMessagesCollection({
           const usage = context[MESSAGE_USAGE_CONTEXT_KEY] as StoredMessageUsage | undefined;
           if (usage) data.usage = mergeUsage(originalDoc?.usage as StoredMessageUsage, usage);
 
+          if ('parts' in data) {
+            data.text = messageText({ role: data.role ?? originalDoc?.role, parts: data.parts });
+          }
+
           return data;
         },
       ],
@@ -140,6 +145,7 @@ export function defaultMessagesCollection({
         jsonSchema: [() => ({ tsType: "import('frogbot').UIMessage['parts']" })],
       },
       { name: 'metadata', type: 'json' },
+      { name: 'text', type: 'textarea', access: readOnly, admin: { hidden: true } },
       {
         name: 'status',
         type: 'select',

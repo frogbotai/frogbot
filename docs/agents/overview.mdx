@@ -37,6 +37,7 @@ export const supportAgent: AgentConfig = {
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
 | `memory` | `boolean` | `false` | Gives the agent the memory tools and its pinned memories in the prompt. Needs the root `memory` adapter. See [Memory](/memory/overview#agents). |
+| `chatSearch` | `boolean` | `false` | Gives the agent `chat_search` and `chat_read` over the person's own earlier chats. Needs a database with lexical search. See [Search earlier chats](#search-earlier-chats). |
 | `tools` | `(Tool \| ClientTool \| PieceAction \| PieceInstance \| MCPServer)[]` | — | Tools for this agent. A piece instance adds all of its actions, and an [MCP server](/mcp/overview) adds its tools on each run. See [Add tools](#add-tools). |
 | `inheritTools` | `false` | Inherits root `tools` | Set `false` to skip the root `tools` list. |
 | `stopWhen` | `StopCondition<ToolSet> \| StopCondition<ToolSet>[]` | `isStepCount(20)` | When to stop the tool loop. An array must be non-empty. |
@@ -527,6 +528,36 @@ export const supportAgent: AgentConfig = {
 Each item has `content` and a `status` of `pending`, `in_progress`, or `completed`. Keep one item `in_progress` at a time.
 
 Todos are stored on the current chat, survive continuations, and are deleted with that chat. Chat persistence must be enabled, and the tool must run within a persisted agent chat.
+
+## Search earlier chats
+
+Set `chatSearch: true` and the agent can look back at the person's earlier chats, so "what did we decide about Acme last month?" works without anyone saving a memory at the time.
+
+```ts
+export const assistant: AgentConfig = {
+  slug: 'assistant',
+  model: 'fast',
+  instructions: 'When the person refers to an earlier conversation, search their chats first.',
+  chatSearch: true
+}
+```
+
+The agent gets two tools:
+
+- `chat_search({ query, from?, to?, limit? })` finds chats whose messages or title contain the words, best match first, one hit per chat. Each hit shows the chat id, title, date, a message id and a short snippet. `from` and `to` are dates such as `2026-11-01` that narrow the hits by when the message was sent (a title match by when the chat started). `limit` defaults to 10, at most 25. It makes no model calls.
+- `chat_read({ chat, around, before?, after? })` reads the messages around one message, oldest first: 10 before and 10 after by default, at most 40 in all. It returns only text, and cuts each part at 2,000 characters.
+
+Both tools read only the chats whose `user` is the person running the agent, with that run's access, so they never show another person's chats. A run with no signed-in person gets a message instead of results. `chat_search` leaves out the chat the agent is running in. Messages a [compaction](/chat/turns#compaction) took out of the model's view are still found and read, because compaction keeps every message.
+
+Only text that the person and the agent wrote is searchable: tool inputs and results, reasoning and files are not. The agent's replies can still repeat a secret the person typed, such as an API key; it stays inside that person's own chats.
+
+How it works:
+
+- Every message keeps a hidden, read-only `text` copy of its text parts, filled on each write. A custom `message: true` collection gets it too, and can't define its own `text` field.
+- The search indexes (named `chat`, on the chat and message collections) exist only while some agent sets `chatSearch`, so other apps pay no write cost and boot on every adapter.
+- The first boot with `chatSearch` on fills `text` for messages stored before it existed, 500 at a time, so last month's chats are found right away.
+- The database must run lexical search: Postgres, SQLite, or MongoDB with [search indexes](/database/mongodb#collection-search). Otherwise startup fails with `search.not-implemented`. See [Database support](/search/overview#database-support).
+- There is no filter by Space yet.
 
 ## Ask the user a question
 
