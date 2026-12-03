@@ -108,7 +108,7 @@ const refundOrder = {
 }
 ```
 
-A user without the role can't use that agent, and isn't offered that [tool](/agents/overview#limit-who-gets-a-tool). A role on an agent or tool that isn't listed throws at startup, as on collections. Ownership clauses there throw too, since there's no document to own. A function clause there must return `true` to grant; a `Where` grants nothing. Agents and tools that a plugin ordered after plugin-roles adds (`order` above 100) still work, but an unlisted role on them throws the first time their access runs, not at startup. In AI access, read roles with `await getRoles(req)`.
+A user without the role can't use that agent, and isn't offered that [tool](/agents/overview#limit-who-gets-a-tool). A role on an agent or tool that isn't listed throws at startup, as on collections. Ownership clauses there throw too, since there's no document to own. A function clause there must return `true` to grant; a `Where` grants nothing. Agents and tools that a plugin ordered after plugin-roles adds (`order` above 100) still work, but an unlisted role on them throws the first time their access runs, not at startup. Ownership clauses on anything added that late grant nothing, since there's no hook to stamp the owner. In AI access, read roles with `await getRoles(req)`.
 
 ## Request helpers
 

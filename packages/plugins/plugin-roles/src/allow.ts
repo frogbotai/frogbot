@@ -99,8 +99,8 @@ function compile<TArgs extends RoleAccessArgs, TResult extends boolean | Where>(
 
       if (isOwnClause(clause)) {
         if (!configured.has(clause.role) || !assigned.includes(clause.role)) continue;
+        if (!binding) continue;
         if (bound.operation === 'create') return true;
-        if (bound.booleanOnly) continue;
 
         wheres.push(ownWhere(req, clause.own, bound.polymorphicOwnFields.has(clause.own)));
 
