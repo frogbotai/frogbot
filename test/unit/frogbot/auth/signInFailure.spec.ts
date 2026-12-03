@@ -1,11 +1,12 @@
 import { LockedAuth, UnverifiedEmail } from 'payload';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { failurePage } from '../../../../packages/frogbot/src/auth/signIn/continuePage.js';
 import {
   isNavigation,
   SIGN_IN_FAILURES,
   signInFailure,
+  signInFailureResponse,
 } from '../../../../packages/frogbot/src/auth/signIn/failure.js';
 import { validateSignIn } from '../../../../packages/frogbot/src/auth/signIn/validate.js';
 import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
@@ -99,5 +100,93 @@ describe('signInErrorURL', () => {
 
   it('accepts a path with a query', () => {
     expect(validateSignIn(collection('/sign-in-error?from=app'))).toEqual([]);
+  });
+});
+
+describe('sign-in failure destination', () => {
+  type Setup = {
+    users?: boolean;
+    disableLocalStrategy?: boolean;
+    findOne?: () => Promise<unknown>;
+  };
+
+  const location = async (
+    { users = false, disableLocalStrategy = false, findOne }: Setup,
+    options: { errorTo?: string; errorURL?: string; collectionSlug?: string } = {},
+  ) => {
+    const config = {
+      serverURL: 'https://app.example',
+      routes: { admin: '/admin', api: '/api' },
+      admin: { user: 'users', routes: { login: '/login', createFirstUser: '/create-first-user' } },
+      collections: [
+        { slug: 'users', auth: { disableLocalStrategy } },
+        { slug: 'members', auth: {} },
+      ],
+    };
+
+    const db = { findOne: vi.fn(findOne ?? (() => Promise.resolve(users ? { id: 1 } : null))) };
+    const req = {
+      url: 'https://app.example/api/users/sign-in/okta/callback',
+      headers: new Headers({ 'sec-fetch-mode': 'navigate' }),
+      t: (key: string) => key,
+      i18n: { language: 'en' },
+      frogbot: {
+        logger: { error: () => {}, info: () => {} },
+        db,
+        config: { _internal: { payloadConfig: Promise.resolve(config) } },
+      },
+    } as never;
+
+    const response = await signInFailureResponse({
+      req,
+      error: frogbotError('oauth.tokens'),
+      headers: new Headers({ 'cache-control': 'no-store' }),
+      collectionSlug: options.collectionSlug ?? 'users',
+      errorTo: options.errorTo,
+      errorURL: options.errorURL,
+    });
+
+    return { location: response.headers.get('location'), findOne: db.findOne };
+  };
+
+  const locked = () => Promise.reject(new Error('database is locked'));
+
+  it('redirects to a valid errorTo without looking up users, even when the lookup would throw', async () => {
+    const result = await location({ findOne: locked }, { errorTo: '/sign-in-error' });
+
+    expect(result.location).toBe('/sign-in-error?error=failed');
+    expect(result.findOne).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the login page when the user lookup throws', async () => {
+    expect((await location({ findOne: locked })).location).toBe('/admin/login?error=failed');
+  });
+
+  it.each([
+    ['a user exists', { users: true }],
+    ['local strategy is off', { disableLocalStrategy: true }],
+  ])('skips an errorTo of create-first-user when %s', async (_, setup) => {
+    expect((await location(setup, { errorTo: '/admin/create-first-user' })).location).toBe(
+      '/admin/login?error=failed',
+    );
+  });
+
+  it.each([
+    ['errorTo', { errorTo: '/admin/login?from=app' }],
+    ['signInErrorURL', { errorURL: '/admin/login?from=app' }],
+  ])(
+    'sends an explicit %s of the login page to create-first-user on a fresh app',
+    async (_, options) => {
+      expect((await location({}, options)).location).toBe(
+        '/admin/create-first-user?from=app&error=failed',
+      );
+    },
+  );
+
+  it('treats the login page with a trailing slash as the login page', async () => {
+    expect(
+      (await location({ users: true }, { errorTo: '/admin/login/', collectionSlug: 'members' }))
+        .location,
+    ).toBe('/admin/login/?error=failed');
   });
 });
