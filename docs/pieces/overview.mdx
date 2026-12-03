@@ -110,7 +110,16 @@ A piece action that takes a file accepts a bare ID of a document in the `file: t
 | `file:7` | Document `7` in the collection marked `file: true` |
 | `asset:12` | [Chat asset](/chat/overview#chat-assets) `12`, such as a file the user attached; the model sees each attachment's pointer |
 
-A custom piece reads either with `findPieceFile(req, piece, { id, req, overrideAccess })`, which applies the action's `overrideAccess` as the access check. Anything starting with `asset:` or `file:` that isn't a well-formed pointer is refused. Outside pieces, `readPointer({ req, pointer })` from `frogbot` loads a pointer's document and bytes, always with the request user's access.
+A custom piece reads either with `findPieceFile(req, piece, { id, req, overrideAccess })`, which applies the action's `overrideAccess` as the access check. Anything starting with `asset:` or `file:` that isn't a well-formed pointer is refused.
+
+Outside pieces, `frogbot` exports helpers for pointers:
+
+| Helper | Returns |
+| --- | --- |
+| `parsePointer(value)` | `{ role, id }`, where `role` is `'asset'` or `'file'` and `id` is a string. Throws for anything else. |
+| `formatPointer({ role, id })` | The pointer as text, such as `asset:12`. |
+| `looksLikePointer(value)` | Whether `value` is a string starting with `asset:` or `file:`, well formed or not. |
+| `readPointer({ req, pointer })` | `{ pointer, collection, doc, filename, mimeType, data }`, with `data` the file's bytes. It always reads with the request user's access and throws when the user can't read the file. |
 
 Pass `collection` to `req.frogbot.create` with the file to store it, with `req` and the `overrideAccess` your action's `run` received.
 
