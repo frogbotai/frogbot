@@ -75,7 +75,13 @@ const samlPlugin = definePlugin<SamlPluginOptions>({
                 'plugin-saml': [...buttons, { slug: options.slug, label: options.label }],
               },
               fields: needsField ? [...target.fields, subjectsField] : target.fields,
-              endpoints: [...samlEndpoints(options), ...(target.endpoints ?? [])],
+              endpoints: [
+                ...samlEndpoints(options, {
+                  errorURL:
+                    typeof target.auth === 'object' ? target.auth.signInErrorURL : undefined,
+                }),
+                ...(target.endpoints ?? []),
+              ],
             }
           : collection,
       ),

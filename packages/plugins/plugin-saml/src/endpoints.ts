@@ -1,4 +1,5 @@
 import { completeSignIn, type Endpoint, type FrogBotRequest } from 'frogbot';
+import { signInFailureResponse } from 'frogbot/internal';
 
 import { precheckResponse } from './assertion.js';
 import { samlError } from './errors.js';
@@ -12,7 +13,6 @@ import {
   samlURLs,
 } from './flow.js';
 import type { SamlPluginOptions } from './options.js';
-import { failure } from './page.js';
 import { serviceProvider, verifyResponse } from './sp.js';
 import { assertSubjectFree, pinSubject } from './subject.js';
 
@@ -93,8 +93,21 @@ function defaultReturnTo(urls: SamlURLs): string {
 }
 
 /** The start, ACS, finish and metadata endpoints of one SAML instance. */
-export function samlEndpoints(options: SamlPluginOptions): Endpoint[] {
+export function samlEndpoints(
+  options: SamlPluginOptions,
+  { errorURL }: { errorURL?: string } = {},
+): Endpoint[] {
   const { collection, slug } = options;
+  const failure = ({
+    req,
+    error,
+    headers,
+  }: {
+    req: FrogBotRequest;
+    error: unknown;
+    headers: Headers;
+  }) => signInFailureResponse({ req, error, headers, collectionSlug: collection, errorURL });
+
   const path = `/saml/${slug}`;
   const urlsFor = (req: FrogBotRequest) => samlURLs(req, collection, slug);
   const cacheFor = (req: FrogBotRequest) =>
@@ -174,7 +187,7 @@ export function samlEndpoints(options: SamlPluginOptions): Endpoint[] {
 
           return redirect(`${urls.finish}?id=${id}`, headers);
         } catch (error) {
-          return failure({ req, error, headers, retry: urls.start });
+          return failure({ req, error, headers });
         }
       },
     },
@@ -218,7 +231,7 @@ export function samlEndpoints(options: SamlPluginOptions): Endpoint[] {
             }),
           });
         } catch (error) {
-          return failure({ req, error, headers, retry: urls.start });
+          return failure({ req, error, headers });
         }
       },
     },

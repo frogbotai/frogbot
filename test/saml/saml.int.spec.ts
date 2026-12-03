@@ -374,14 +374,20 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect(charset.status).toBe(400);
   });
 
-  it('shows a browser a plain failure page that names only the code', async () => {
+  it('sends a browser back to the admin login with a fixed error code', async () => {
     const response = await post(okta, { SAMLResponse: 'AAAA' }, { accept: 'text/html' });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/login?error=failed');
+  });
+
+  it('shows a browser a plain page for a collection the admin does not use', async () => {
+    const response = await post(members, { SAMLResponse: 'AAAA' }, { accept: 'text/html' });
     const html = await response.text();
 
     expect(response.status).toBe(400);
     expect(response.headers.get('content-type')).toContain('text/html');
-    expect(html).toContain('saml.response');
-    expect(html).toContain(`href="${okta}"`);
+    expect(html).not.toContain('saml.response');
   });
 
   it('sends a user who needs two-factor to the code step with no session', async () => {

@@ -121,7 +121,7 @@ Okta doesn't rotate SAML certificates by itself. To roll one over without downti
 
 ## Errors
 
-Refusals answer a [Problem](/rest-api/overview#errors), or a plain page for a browser, with one of the `saml.*` codes in [Errors](/errors#frogbotai-plugin-saml). The page names the code, never which check failed.
+An API client gets a [Problem](/rest-api/overview#errors) with one of the `saml.*` codes in [Errors](/errors#frogbotai-plugin-saml). A browser is handled like a failed [OAuth sign-in](/authentication/sign-in): it goes to the collection's `signInErrorURL` (set it before the plugin in `auth`), else the admin login page, with `?error=failed`, or gets a plain page with that message. Neither says which check failed.
 
 ## Options
 
