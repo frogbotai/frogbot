@@ -51,11 +51,26 @@ const samlPlugin = definePlugin<SamlPluginOptions>({
       );
     }
 
+    const signIn = typeof target.auth === 'object' ? (target.auth.signIn ?? []) : [];
+    if (signIn.some(({ slug }) => slug === options.slug)) {
+      throw new Error(
+        `[plugin-saml] '${options.slug}' is already a sign-in slug on '${options.collection}'. Give the SAML instance another slug.`,
+      );
+    }
+
+    const existing = target.fields.find(
+      (field) => 'name' in field && field.name === SUBJECTS_FIELD,
+    );
+
+    if (existing && existing !== subjectsField) {
+      throw new Error(
+        `[plugin-saml] '${options.collection}' already defines a '${SUBJECTS_FIELD}' field. The plugin adds its own, which nobody can change through the API; remove that field or rename it.`,
+      );
+    }
+
     const enabled = enableSignIn(target);
     const afterLogin = config.admin?.components?.afterLogin ?? [];
-    const needsField =
-      options.subject !== undefined &&
-      !target.fields.some((field) => 'name' in field && field.name === SUBJECTS_FIELD);
+    const needsField = options.subject !== undefined && !existing;
 
     return {
       ...config,

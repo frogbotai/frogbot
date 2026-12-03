@@ -80,7 +80,7 @@ A response from an IdP dashboard tile, which FrogBot never asked for, never crea
 
 `subject` is optional. When set, the first sign-in links that IdP's stable user ID to the user in a read-only `samlSubjects` field, and later sign-ins must carry the same ID. If the IdP gives an address to someone new, they can't sign in to the old account: it answers `saml.subject-mismatch`. Use an ID that never changes, such as Okta's user ID or Entra's object ID as a custom attribute. NameID is often an email or UPN, so `{ from: 'nameID' }` only helps when the IdP sends a persistent NameID.
 
-Nobody can change `samlSubjects` through the API, so nobody can lock someone out. To link a person to a new ID, remove the row with the Local API:
+Nobody can change `samlSubjects` through the API, so nobody can lock someone out. The plugin adds the field itself and refuses a collection that already defines one. To link a person to a new ID, remove the row with the Local API:
 
 ```ts
 const user = await frogbot.findByID({ collection: 'users', id, overrideAccess: true })
@@ -128,7 +128,7 @@ An API client gets a [Problem](/rest-api/overview#errors) with one of the `saml.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `collection` | `string` | required | Auth collection people sign in to. The plugin throws at startup if it is missing or doesn't have auth enabled. |
-| `slug` | `string` | required | Lowercase letters, digits and dashes, unique on the collection. The endpoints live under `/api/<collection>/saml/<slug>`. |
+| `slug` | `string` | required | Lowercase letters, digits and dashes, unique on the collection, including its `auth.signIn` slugs. The endpoints live under `/api/<collection>/saml/<slug>`. |
 | `label` | `string` | required | Button text after "Continue with". |
 | `idp` | `{ entityId: string; ssoUrl: string; certificates: string[] }` | required | The IdP's entity ID, its SSO URL (https, or http on localhost), and one or more PEM signing certificates. |
 | `email` | `{ from: 'nameID' } \| { attribute: string }` | required | Where the email is in the assertion. |
