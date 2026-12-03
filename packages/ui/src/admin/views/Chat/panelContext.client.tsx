@@ -39,13 +39,28 @@ export function recordFromAdminHref({
   known: (collection: string) => boolean;
   prefix: string;
 }) {
-  const url = new URL(href, window.location.href);
+  let url: URL;
+  let id: string;
+
+  try {
+    url = new URL(href, window.location.href);
+  } catch {
+    return undefined;
+  }
 
   if (url.origin !== window.location.origin || !url.pathname.startsWith(prefix)) return undefined;
 
-  const [collection, id, ...rest] = url.pathname.slice(prefix.length).split('/');
+  const [collection, rawId, ...rest] = url.pathname.slice(prefix.length).split('/');
 
-  if (!collection || !id || rest.length || id === 'create' || !known(collection)) return undefined;
+  if (!collection || !rawId || rest.length || rawId === 'create' || !known(collection)) {
+    return undefined;
+  }
 
-  return { collection, id: decodeURIComponent(id) };
+  try {
+    id = decodeURIComponent(rawId);
+  } catch {
+    return undefined;
+  }
+
+  return { collection, id };
 }
