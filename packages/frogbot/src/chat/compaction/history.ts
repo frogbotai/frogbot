@@ -1,5 +1,8 @@
 import type { UIMessage } from 'ai';
 
+import { loadTurnContexts, withTurnContexts } from '../../agents/context/store.js';
+import type { DocID } from '../../collections/config/types.js';
+import type { FrogBotRequest } from '../../types/request.js';
 import type { AgentModelMessagesProps } from '../../uploads/toAgentModelMessages.js';
 import { toAgentModelMessages } from '../../uploads/toAgentModelMessages.js';
 import { checkpointMessage } from './checkpoint.js';
@@ -58,11 +61,38 @@ export function beforeLatestCompaction(messages: readonly UIMessage[]): Set<stri
   return new Set(latest ? messages.slice(0, latest.index).map(({ id }) => id) : []);
 }
 
-/** `toAgentModelMessages` for a chat turn: the model input starts at the latest checkpoint. */
-export function toCompactedModelMessages(props: AgentModelMessagesProps) {
+/** The ID of the latest completed compaction's checkpoint, which starts the chat's current baseline. */
+export function compactionEpoch(history: CompactedHistory): string | undefined {
+  return history.checkpoint?.id;
+}
+
+/** The history from its checkpoint on, with each stored turn context put back before its user message. */
+export async function replayHistory({
+  req,
+  chatId,
+  history,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  history: CompactedHistory;
+}): Promise<UIMessage[]> {
+  return withTurnContexts({
+    messages: withCheckpoint(history),
+    contexts: await loadTurnContexts({ req, chatId }),
+    compaction: compactionEpoch(history),
+  });
+}
+
+/** `toAgentModelMessages` for a chat turn: the model input starts at the latest checkpoint, with stored turn context. */
+export async function toCompactedModelMessages(props: AgentModelMessagesProps) {
+  const history = compactedHistory(props.messages);
+
   return toAgentModelMessages({
     ...props,
-    messages: withCheckpoint(compactedHistory(props.messages)),
+    messages:
+      props.chatId === undefined
+        ? withCheckpoint(history)
+        : await replayHistory({ req: props.req, chatId: props.chatId, history }),
   });
 }
 

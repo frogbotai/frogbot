@@ -74,7 +74,7 @@ function useAnthropic() {
       return Response.json(reply(summary));
     }
 
-    requests.push(body);
+    if (JSON.stringify(body.system).includes('Help the user.')) requests.push(body);
 
     return Response.json(reply());
   };

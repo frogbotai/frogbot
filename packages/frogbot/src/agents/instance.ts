@@ -17,7 +17,7 @@ import { resolveModelDefaultReasoning } from '../ai/reasoning.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { AIOutput, SanitizedAIConfig } from '../ai/types.js';
 import { resolveChatContext } from '../chat/chatContext.js';
-import { toCompactedModelMessages } from '../chat/compaction/history.js';
+import { compactionEpoch, toCompactedModelMessages } from '../chat/compaction/history.js';
 import type { CompactionRun } from '../chat/compaction/run.js';
 import { compactionStep, createCompactionRun, overflowRetry } from '../chat/compaction/run.js';
 import type { CompactionParts } from '../chat/compaction/stream.js';
@@ -35,8 +35,8 @@ import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
 import type { MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
-import { startAfterTurn } from '../memory/agent.js';
-import { pinnedMemoryPrompt, recallMemories, withRecalled } from '../memory/prompt.js';
+import { startAfterTurn, startBeforeCompaction } from '../memory/agent.js';
+import { recallHits, recallMemories, withRecalled } from '../memory/prompt.js';
 import { markMemoryAgentRun } from '../memory/run-context.js';
 import { canUseTool, NO_TOOL_ACCESS } from '../tools/access.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
@@ -47,7 +47,10 @@ import type { FrogBotRequest } from '../types/request.js';
 import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
-import { resolveAgentInstructions } from './instructions.js';
+import type { BuildSections } from './context/chat.js';
+import { rebuildBaseline, startChatContext } from './context/chat.js';
+import { promptSections, renderSections } from './context/sections.js';
+import type { ChatBaseline } from './context/store.js';
 import { cachedInstructions, cacheTtl, markLastMessage } from './promptCache.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
@@ -90,6 +93,8 @@ type AgentRun = {
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
   instructions?: string;
+  baseline?: ChatBaseline;
+  turnContext?: ModelMessage;
 };
 
 export function createAgentInstance(
@@ -154,14 +159,37 @@ export function createAgentInstance(
 
       const mcpToolNames = Object.keys(run.mcpTools);
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
-      const base = await resolveAgentInstructions(agentConfig, req);
-      const instructions = memory ? `${base}\n\n${await pinnedMemoryPrompt(memory)}` : base;
+      const build: BuildSections = (section) =>
+        promptSections({
+          config: agentConfig,
+          req,
+          ...(memory
+            ? { memory: { source: memory, ...(section === undefined ? {} : { section }) } }
+            : {}),
+        });
 
-      run.instructions = instructions;
+      const history = chatId === undefined ? undefined : options.compaction?.history;
+
+      if (chatId !== undefined && history) {
+        const chat = await startChatContext({
+          req,
+          chatId,
+          history,
+          build,
+          profile: memory !== undefined && req.frogbot.config.memory?.context !== undefined,
+          ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
+        });
+
+        run.baseline = chat.baseline;
+        run.turnContext = chat.turn;
+        run.instructions = renderSections(chat.baseline.sections);
+      } else {
+        run.instructions = renderSections(await build());
+      }
 
       return {
         ...call,
-        instructions: cachedInstructions(instructions),
+        instructions: cachedInstructions(run.instructions),
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
         ...(mcpToolNames.length === 0 ? {} : { tools: { ...tools, ...run.mcpTools } }),
@@ -247,7 +275,9 @@ export function createAgentInstance(
           const shape = (stepMessages: ModelMessage[]) =>
             toModelInput({ messages: stepMessages, inputs, provider, hashes: run.hashes });
 
-          if (memory && stepNumber === 0) run.recalled = recallMemories(memory, messages);
+          if (memory && stepNumber === 0 && !run.baseline) {
+            run.recalled = recallMemories(memory, messages);
+          }
 
           const compacted = run.compaction
             ? await compactionStep({
@@ -264,7 +294,19 @@ export function createAgentInstance(
               ? messages
               : [...messages, ...steeredMessages];
 
-          const stepMessages = withRecalled(compacted, await run.recalled);
+          const compaction = run.compaction ? compactionEpoch(run.compaction.history) : undefined;
+          const rebuilt =
+            chatId !== undefined &&
+            run.baseline !== undefined &&
+            compaction !== run.baseline.compaction;
+
+          if (rebuilt) {
+            run.baseline = await rebuildBaseline({ req, chatId, compaction, build });
+            run.instructions = renderSections(run.baseline.sections);
+            run.turnContext = undefined;
+          }
+
+          const stepMessages = withRecalled(compacted, run.turnContext ?? (await run.recalled));
 
           const stepModel = run.op.chatModel(model);
           const shaped = shape(stepMessages);
@@ -276,7 +318,9 @@ export function createAgentInstance(
                 ? wrapLanguageModel({ model: stepModel, middleware: overflowRetry(run.compaction) })
                 : stepModel,
             ...(providerOptions ? { providerOptions } : {}),
-            ...(ttl === '1h' ? { instructions: cachedInstructions(run.instructions!, ttl) } : {}),
+            ...(ttl === '1h' || rebuilt
+              ? { instructions: cachedInstructions(run.instructions!, ttl) }
+              : {}),
             messages: markLastMessage(shaped, ttl),
           };
         },
@@ -417,6 +461,21 @@ export function createAgentInstance(
               tools,
               options: options.compaction,
               abortSignal: call.abortSignal,
+              ...(agentConfig.memory
+                ? {
+                    beforeCompaction: (messages: ModelMessage[]) =>
+                      startBeforeCompaction(
+                        {
+                          req,
+                          agent: markMemoryAgentRun({
+                            slug: agentConfig.slug,
+                            chatId: options.chatId,
+                          }),
+                        },
+                        messages,
+                      ),
+                  }
+                : {}),
             }),
           }
         : {}),

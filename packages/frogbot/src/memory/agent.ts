@@ -38,23 +38,37 @@ export function withMemoryTools({
   return [...(tools ?? []), ...memoryTools];
 }
 
-/** Starts the adapter's `afterTurn` without waiting for it. A throw is logged, never surfaced. */
-export function startAfterTurn(source: MemoryRunSource, messages: readonly ModelMessage[]): void {
-  const adapter = source.req.frogbot.config.memory;
-  const afterTurn = adapter?.afterTurn;
+type MemoryHook = 'afterTurn' | 'beforeCompaction';
 
-  if (!adapter || !afterTurn) return;
+function startHook(hook: MemoryHook, source: MemoryRunSource, messages: readonly ModelMessage[]) {
+  const adapter = source.req.frogbot.config.memory;
+  const run = adapter?.[hook];
+
+  if (!adapter || !run) return;
 
   void (async () => {
-    const run = await memoryRun(source);
+    const memory = await memoryRun(source);
 
-    await afterTurn({
+    await run({
       req: source.req,
       namespace: adapter.namespace ?? '',
-      scopes: await run.resolved(),
+      scopes: await memory.resolved(),
       messages,
     });
   })().catch((error: unknown) => {
-    source.req.frogbot.logger.error({ err: error }, '[frogbot] Memory afterTurn failed.');
+    source.req.frogbot.logger.error({ err: error }, `[frogbot] Memory ${hook} failed.`);
   });
+}
+
+/** Starts the adapter's `afterTurn` without waiting for it. A throw is logged, never surfaced. */
+export function startAfterTurn(source: MemoryRunSource, messages: readonly ModelMessage[]): void {
+  startHook('afterTurn', source, messages);
+}
+
+/** Starts the adapter's `beforeCompaction` with the messages about to be summarized, without waiting for it. */
+export function startBeforeCompaction(
+  source: MemoryRunSource,
+  messages: readonly ModelMessage[],
+): void {
+  startHook('beforeCompaction', source, messages);
 }

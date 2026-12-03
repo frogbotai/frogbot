@@ -135,6 +135,21 @@ exports[`defaultChatsCollection > produces the base config shape 1`] = `
       "type": "checkbox",
     },
     {
+      "access": {
+        "create": [Function],
+        "read": [Function],
+        "update": [Function],
+      },
+      "admin": {
+        "hidden": true,
+      },
+      "jsonSchema": [
+        [Function],
+      ],
+      "name": "instructions",
+      "type": "json",
+    },
+    {
       "jsonSchema": [
         [Function],
       ],

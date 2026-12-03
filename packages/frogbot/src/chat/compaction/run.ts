@@ -17,7 +17,7 @@ import { compactionCeiling } from './ceiling.js';
 import { checkpointMessage } from './checkpoint.js';
 import { estimateModelMessages, estimateUIMessages } from './estimate.js';
 import type { CompactionPartData } from './history.js';
-import { beforeLatestCompaction, compactedHistory, withCheckpoint } from './history.js';
+import { beforeLatestCompaction, compactedHistory, replayHistory } from './history.js';
 import { isOverflowError } from './overflow.js';
 import type { CompactedHistory } from './split.js';
 import { lastIndex, splitHistory } from './split.js';
@@ -50,6 +50,8 @@ export type CompactionRun = {
   /** The step's messages after the prefix. */
   rest: ModelMessage[];
   shape: (messages: ModelMessage[]) => ModelMessage[];
+  /** Started with the messages about to be summarized, before the summary is requested. */
+  beforeCompaction?: (messages: ModelMessage[]) => void;
   step: number;
   model: string;
   overflowRetried: boolean;
@@ -67,6 +69,7 @@ export function createCompactionRun({
   tools,
   options,
   abortSignal,
+  beforeCompaction,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
@@ -74,8 +77,10 @@ export function createCompactionRun({
   tools: ToolSet;
   options: CompactionOptions;
   abortSignal?: AbortSignal;
+  beforeCompaction?: CompactionRun['beforeCompaction'];
 }): CompactionRun {
   return {
+    ...(beforeCompaction ? { beforeCompaction } : {}),
     req,
     chatId,
     config,
@@ -169,11 +174,15 @@ export async function compact(
 
   try {
     const { inputs, provider } = resolveModelInputs({ config: run.config, model: run.model });
+    const older = await convert(run, split.older);
+
+    run.beforeCompaction?.(older);
+
     const summary = await summarize({
       req: run.req,
       model: run.model,
       messages: toModelInput({
-        messages: await convert(run, split.older),
+        messages: older,
         inputs,
         provider,
         hashes: new Map(),
@@ -187,7 +196,11 @@ export async function compact(
       messages: split.kept,
     };
 
-    run.prefix = await convert(run, withCheckpoint(run.history));
+    run.prefix = await convert(
+      run,
+      await replayHistory({ req: run.req, chatId: run.chatId, history: run.history }),
+    );
+
     run.prefixSent = false;
 
     emit({

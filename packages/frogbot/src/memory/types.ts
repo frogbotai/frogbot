@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai';
 
-import type { CollectionConfig } from '../collections/config/types.js';
+import type { CollectionConfig, DocID } from '../collections/config/types.js';
 import type { DatabaseAdapter } from '../database/types.js';
 import type { FrogBot } from '../frogbot.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
@@ -105,6 +105,18 @@ export type MemoryAfterTurnArgs = {
   messages: readonly ModelMessage[];
 };
 
+export type MemoryBeforeCompactionArgs = MemoryAfterTurnArgs;
+
+export type MemoryContextArgs = {
+  req: FrogBotRequest;
+  namespace: string;
+  /** Every scope the person in the chat may read. */
+  scopes: { scope: string; scopeId: string }[];
+  /** The agent's slug. */
+  agent: string;
+  chatId?: DocID;
+};
+
 /** A memory backend. Core resolves scopes and checks access before it calls any method. */
 export type MemoryAdapter = MemoryOptions & {
   /** The adapter's own collection, if it stores memories in the app's database. */
@@ -113,6 +125,16 @@ export type MemoryAdapter = MemoryOptions & {
   init?: (args: { frogbot: FrogBot }) => Promise<void> | void;
   /** Called after a finished agent turn. The reply never waits for it, and a throw is logged. */
   afterTurn?: (args: MemoryAfterTurnArgs) => Promise<void> | void;
+  /**
+   * Called before older turns of a chat are summarized, with the messages about to be summarized. Compaction never
+   * waits for it, and a throw is logged.
+   */
+  beforeCompaction?: (args: MemoryBeforeCompactionArgs) => Promise<void> | void;
+  /**
+   * The memory section of the system prompt, such as a profile, built when a chat starts and after each compaction.
+   * Return `undefined` to use the pinned memories.
+   */
+  context?: (args: MemoryContextArgs) => Promise<string | undefined> | string | undefined;
   sync?: MemorySync;
   /** Adds a memory, or updates the one with the same `key` in the scope. */
   save: (args: MemorySaveArgs) => Promise<Memory>;

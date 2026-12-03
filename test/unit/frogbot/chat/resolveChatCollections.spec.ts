@@ -107,6 +107,7 @@ describe('resolveChatCollections', () => {
       'channelLabel',
       'lastMessageAt',
       'autoApprove',
+      'instructions',
       'todos',
     ]);
   });

@@ -83,6 +83,8 @@ function createAccess(chatsSlug: string): Access {
 
 const readOnly = { create: () => false, update: () => false };
 
+const hiddenAccess = { read: () => false, create: () => false, update: () => false };
+
 export function defaultMessagesCollection({
   slug,
   chatsSlug,
@@ -168,6 +170,13 @@ export function defaultMessagesCollection({
         access: readOnly,
         admin: { hidden: true },
         jsonSchema: [() => ({ tsType: "Record<string, import('frogbot').ClientToolSettlement>" })],
+      },
+      {
+        name: 'context',
+        type: 'json',
+        access: hiddenAccess,
+        admin: { hidden: true },
+        jsonSchema: [() => ({ tsType: "import('frogbot').TurnContext" })],
       },
       {
         name: 'version',
