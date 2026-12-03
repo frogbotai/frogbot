@@ -50,6 +50,8 @@ const createValid = () =>
     actions: [
       {
         slug: 'getItem',
+        label: 'Get item',
+        summary: 'got an item',
         description: 'Get an item',
         input: itemInput,
         output: itemOutput,
@@ -60,6 +62,8 @@ const createValid = () =>
       },
       {
         slug: 'fail',
+        label: 'Fail',
+        summary: 'failed',
         description: 'Fail',
         input: empty,
         run: () => Promise.reject(new Error('vendor unavailable')),
@@ -198,6 +202,37 @@ describe('pieceConformance', () => {
     );
   });
 
+  it('requires a label and a summary on every action', async () => {
+    const createUnworded = definePiece({
+      slug: 'unworded',
+      label: 'Unworded',
+      actions: [
+        { slug: 'labeled', label: 'Labeled', description: 'Run', input: empty, run: vi.fn() },
+        { slug: 'summarized', summary: 'ran', description: 'Run', input: empty, run: vi.fn() },
+        {
+          slug: 'worded',
+          label: 'Worded',
+          summary: 'ran',
+          description: 'Run',
+          input: empty,
+          run: vi.fn(),
+        },
+      ],
+    });
+
+    await expect(
+      pieceConformance(createUnworded, {
+        actions: ['labeled', 'summarized', 'worded'].map((slug) => ({
+          slug,
+          input: {},
+          expect: { result: undefined },
+        })),
+      }),
+    ).rejects.toThrow(
+      "actions need a label and a summary: 'labeled' (no summary), 'summarized' (no label).",
+    );
+  });
+
   it('rejects invalid factory options and action inputs', async () => {
     const options = validFixtures();
     options.factoryOptions = { region: 1 };
@@ -233,6 +268,8 @@ describe('pieceConformance', () => {
       actions: [
         {
           slug: 'run',
+          label: 'Run',
+          summary: 'ran',
           description: 'Run',
           input: z.object({}),
           output: z.string(),
@@ -314,7 +351,9 @@ describe('pieceConformance', () => {
     const createPiece = definePiece({
       slug: 'execution',
       label: 'Execution',
-      actions: [{ slug: 'run', description: 'Run', input: z.object({}), run }],
+      actions: [
+        { slug: 'run', label: 'Run', summary: 'ran', description: 'Run', input: z.object({}), run },
+      ],
     });
 
     await pieceConformance(createPiece, {
