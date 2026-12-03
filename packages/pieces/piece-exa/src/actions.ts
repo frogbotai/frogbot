@@ -10,7 +10,7 @@ const result = z
     publishedDate: z.string().optional(),
     author: z.string().optional(),
     text: z.string().optional(),
-    favicon: z.string().optional(),
+    favicon: z.string().nullish(),
   })
   .passthrough();
 

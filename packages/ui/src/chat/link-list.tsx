@@ -37,9 +37,10 @@ function httpsUrl(url: string | undefined) {
 
 function Favicon({ favicon, host, url }: { favicon?: string; host: string; url: string }) {
   const faviconUrl = useChatProvider()?.faviconUrl;
-  const [failed, setFailed] = useState(0);
-  const sources = [httpsUrl(favicon), faviconUrl?.(url)].filter((source) => source !== undefined);
-  const src = sources[failed];
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const src = [httpsUrl(favicon), faviconUrl?.(url)].find(
+    (source) => source !== undefined && !failed.includes(source),
+  );
 
   if (!src) {
     return (
@@ -50,7 +51,12 @@ function Favicon({ favicon, host, url }: { favicon?: string; host: string; url: 
   }
 
   return (
-    <img className="fb-link-list__favicon" src={src} alt="" onError={() => setFailed(failed + 1)} />
+    <img
+      className="fb-link-list__favicon"
+      src={src}
+      alt=""
+      onError={() => setFailed([...failed, src])}
+    />
   );
 }
 

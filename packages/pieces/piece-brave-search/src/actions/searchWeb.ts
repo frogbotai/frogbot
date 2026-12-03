@@ -15,8 +15,8 @@ const result = z
     title: z.string(),
     url: z.string(),
     description: z.string().optional(),
-    meta_url: z.object({ favicon: z.string().optional() }).passthrough().optional(),
-    profile: z.object({ img: z.string().optional() }).passthrough().optional(),
+    meta_url: z.object({ favicon: z.string().nullish() }).passthrough().optional(),
+    profile: z.object({ img: z.string().nullish() }).passthrough().optional(),
   })
   .passthrough();
 

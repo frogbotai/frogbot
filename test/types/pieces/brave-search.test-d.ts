@@ -21,7 +21,7 @@ expectTypeOf<
   NonNullable<
     NonNullable<Awaited<typeof _results>['web']>['results'][number]['meta_url']
   >['favicon']
->().toEqualTypeOf<string | undefined>();
+>().toEqualTypeOf<string | null | undefined>();
 
 const _searchWebRejectsCustomApiCallInput = () =>
   // @ts-expect-error searchWeb does not accept customApiCall input

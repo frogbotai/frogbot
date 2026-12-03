@@ -81,7 +81,7 @@ Results carry the site's icon, so a [tool card](/chat/ui-registries#link-lists) 
 import { toolCard } from '@frogbotai/ui/chat/tools'
 
 type BraveResults = {
-  web?: { results: { url: string; title: string; description?: string; meta_url?: { favicon?: string } }[] }
+  web?: { results: { url: string; title: string; description?: string; meta_url?: { favicon?: string | null } }[] }
 }
 
 const search = toolCard('brave-search_searchWeb', (part) => ({
@@ -93,13 +93,13 @@ const search = toolCard('brave-search_searchWeb', (part) => ({
           url: result.url,
           title: result.title,
           snippet: result.description,
-          favicon: result.meta_url?.favicon,
+          favicon: result.meta_url?.favicon ?? undefined,
         }))
       : undefined,
 }))
 ```
 
-The other results map the same way: an Exa result's icon is `result.favicon`, and `fetchPage` gives one row, `{ url: output.url, favicon: output.favicon }`. Brave also returns `profile.img`, the site's own icon at a larger size. The fields are optional: a result without one falls back to the next icon.
+The other results map the same way: an Exa result's icon is `result.favicon ?? undefined`, and `fetchPage` gives one row, `{ url: output.url, favicon: output.favicon }`. Brave also returns `profile.img`, the site's own icon at a larger size. The fields are optional: a result without one falls back to the next icon.
 
 ## Read the pages a search finds
 
