@@ -145,10 +145,13 @@ const addReactionInput = z.object({
 export const addReaction = defineAction({
   slug: 'addReaction',
   label: { en: 'Add reaction' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? `reacted with :${calls[0].input.reaction.replace(/:/g, '')}: in Slack`
-      : `added ${calls.length} Slack reactions`,
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `added ${calls.length} Slack reactions`;
+
+    const emoji = calls[0].input.reaction.replace(/:/g, '').trim();
+
+    return emoji ? `reacted with :${emoji}: in Slack` : 'added a Slack reaction';
+  },
   description: 'Add an emoji reaction to a message.',
   input: addReactionInput,
   output: slackResponse,

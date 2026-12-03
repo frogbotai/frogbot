@@ -25,12 +25,18 @@ import {
   productOptions,
 } from './factory.js';
 
+function amountText(amount: number, currency: string) {
+  const code = currency.trim().toUpperCase();
+
+  return code ? `${amount} ${code}` : `${amount}`;
+}
+
 export const createPaymentIntent = action({
   slug: 'createPaymentIntent',
   label: { en: 'Create payment intent' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created a Stripe payment intent for ${calls[0].input.amount} ${calls[0].input.currency.toUpperCase()}`
+      ? `created a Stripe payment intent for ${amountText(calls[0].input.amount, calls[0].input.currency)}`
       : `created ${calls.length} Stripe payment intents`,
   description: 'Create a Stripe payment intent.',
   input: z.object({
@@ -100,7 +106,7 @@ export const createPrice = action({
   label: { en: 'Create price' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created a Stripe price of ${calls[0].input.unitAmount} ${calls[0].input.currency.toUpperCase()}`
+      ? `created a Stripe price of ${amountText(calls[0].input.unitAmount, calls[0].input.currency)}`
       : `created ${calls.length} Stripe prices`,
   description: 'Create a one-time or recurring Stripe price.',
   input: z.object({

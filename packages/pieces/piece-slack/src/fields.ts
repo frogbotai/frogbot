@@ -27,5 +27,5 @@ export function tagged(prefix: string, value: string) {
 }
 
 export function channelName(value: string) {
-  return /^[CGD][A-Z0-9]{8,}$/.test(value.trim()) ? undefined : tagged('#', value);
+  return /^[CGDUW][A-Z0-9]{8,}$/.test(value.trim()) ? undefined : tagged('#', value);
 }
