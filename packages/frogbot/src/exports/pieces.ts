@@ -18,6 +18,7 @@ export type {
 export type { TurnActor } from '../chat/turn/types.js';
 export type { OidcMetadata } from '../connections/oauth/discovery.js';
 export { discoverOidc } from '../connections/oauth/discovery.js';
+export { frogbotError } from '../errors/catalog.js';
 export type {
   CustomApiCallAction,
   CustomApiCallConfig,

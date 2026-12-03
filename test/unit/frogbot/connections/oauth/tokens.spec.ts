@@ -12,9 +12,11 @@ import {
   lookupOAuthAccount,
   oauthAuth,
   oauthTokenMetadata,
+  parseOAuthAccount,
   parseOAuthTokens,
   refreshOAuthTokens,
 } from '../../../../../packages/frogbot/src/connections/oauth/tokens.js';
+import { frogbotError } from '../../../../../packages/frogbot/src/errors/catalog.js';
 import type { OAuthTokens } from '../../../../../packages/frogbot/src/pieces/types.js';
 import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
 import { connectionSetup, definition, setup } from './fixtures.js';
@@ -390,6 +392,47 @@ describe('OAuth token and account transport', () => {
     await expect(
       lookupOAuthAccount({ ...auth, tokens: { access_token: 'fresh' } }),
     ).rejects.toMatchObject({ code: 'oauth.tokens' });
+  });
+
+  it('keeps account claims, and refuses a groups claim that is not a list of strings', () => {
+    expect(
+      parseOAuthAccount({ id: 'a', label: 'A', claims: { groups: ['admins'], dept: 'ops' } }),
+    ).toEqual({ id: 'a', label: 'A', claims: { groups: ['admins'], dept: 'ops' } });
+
+    for (const groups of ['admins', [1], { admins: true }]) {
+      expect(() => parseOAuthAccount({ id: 'a', label: 'A', claims: { groups } })).toThrow();
+    }
+  });
+
+  it("passes a recipe's own oauth.account error through with its detail", async () => {
+    const { piece, req } = setup({
+      ...definition,
+      oauth: {
+        ...definition.oauth,
+        account: () =>
+          Promise.reject(frogbotError('oauth.account', { detail: 'Okta sent no `groups` claim.' })),
+      },
+    });
+
+    await expect(
+      lookupOAuthAccount({ piece, req, tokens: { access_token: 'fresh' } }),
+    ).rejects.toMatchObject({ code: 'oauth.account', message: 'Okta sent no `groups` claim.' });
+  });
+
+  it('stores no claims with a linked account', async () => {
+    const fixture = await connectionSetup(definition);
+
+    Object.assign(fixture.frogbot, { findByID: vi.fn(() => Promise.resolve({ id: 'owner' })) });
+
+    await saveOAuthConnection({
+      req: fixture.req,
+      piece: fixture.piece,
+      holder: { owner: { id: 'owner', collection: 'users' } },
+      tokens: { access_token: 'fresh' },
+      account: { id: 'account', label: 'Account', claims: { groups: ['admins'] } },
+    });
+
+    expect(fixture.row()?.account).toEqual({ id: 'account', label: 'Account' });
   });
 
   it('parses OAuth auth with oauth.auth when the recipe sets one', () => {

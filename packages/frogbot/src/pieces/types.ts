@@ -243,7 +243,19 @@ export type PieceTriggerReference = Readonly<
     })
 >;
 
-export type PieceOAuthAccount = { id: string; label: string; email?: string };
+export type PieceOAuthAccount = {
+  id: string;
+  label: string;
+  email?: string;
+  /**
+   * Provider claims the recipe was asked for, such as `groups`, passed to the collection's
+   * `beforeSignIn` hooks. Never stored with a linked account.
+   */
+  claims?: SignInClaims;
+};
+
+/** Provider claims a sign-in method passes to `beforeSignIn`; `groups` is always a list of strings. */
+export type SignInClaims = { groups?: string[] } & Record<string, unknown>;
 
 /**
  * A recipe's scopes: short names mapped to provider strings, the names requested by default,

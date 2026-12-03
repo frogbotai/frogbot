@@ -30,6 +30,7 @@ import type { AuthConfig } from '../../auth/types.js';
 import type { GeneratePreviewURL, LivePreviewConfig } from '../../config/types.js';
 import type { Endpoint } from '../../endpoints/types.js';
 import type { Field } from '../../fields/config/types.js';
+import type { SignInClaims } from '../../pieces/types.js';
 import type { SearchIndexConfig, SearchIndexDescriptors } from '../../search/types.js';
 import type { CollectionSlug, TypedCollection } from '../../types/generated.js';
 import type { PayloadCollectionConfig, SelectType, Sort, Where } from '../../types/payload.js';
@@ -321,6 +322,8 @@ export type CollectionBeforeSignInHook<T extends TypeWithID = PayloadDocument> =
   method: string;
   /** The validated same-origin path sign-in continues to. */
   returnTo: string;
+  /** The provider claims the method was asked for, such as `groups`; `{}` when it asked for none. */
+  claims: SignInClaims;
 }) => Response | void | Promise<Response | void>;
 
 export type CollectionAfterLoginHook<T extends TypeWithID = PayloadDocument> = (

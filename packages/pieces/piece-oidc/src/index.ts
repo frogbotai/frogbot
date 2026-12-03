@@ -1,6 +1,7 @@
 import {
   definePiece,
   discoverOidc,
+  frogbotError,
   type OAuthTokens,
   type PieceOAuthAccount,
   type PieceOAuthRecipe,
@@ -22,9 +23,19 @@ export type OidcOptions = {
    * can't set an email they don't own.
    */
   trustEmail?: boolean;
+  /**
+   * Userinfo claims to pass to the collection's `beforeSignIn` hooks, such as `['groups']`.
+   * `groups` also requests the `groups` scope. A sign-in whose userinfo lacks one is refused.
+   */
+  claims?: string[];
 };
 
-export const oidcScopes = { openid: 'openid', email: 'email', profile: 'profile' } as const;
+export const oidcScopes = {
+  openid: 'openid',
+  email: 'email',
+  profile: 'profile',
+  groups: 'groups',
+} as const;
 
 const oidcAuth = z.object({ accessToken: z.string().min(1).meta({ secret: true }) });
 
@@ -61,7 +72,7 @@ function idTokenClaims(idToken: unknown) {
  * Reads the signed-in person from the issuer's userinfo endpoint, after checking the token
  * response's ID token was issued by `issuer` to `clientId`, is unexpired, and names the same
  * person. The ID token came straight from the token endpoint over TLS, so its signature isn't
- * checked (OpenID Connect Core 3.1.3.7).
+ * checked (OpenID Connect Core 3.1.3.7). Requested `claims` come from userinfo only.
  */
 export async function oidcAccount({
   issuer,
@@ -69,6 +80,8 @@ export async function oidcAccount({
   tokens,
   nonce,
   trustEmail = false,
+  claims = [],
+  label = issuer,
   signal,
 }: {
   issuer: string;
@@ -77,6 +90,10 @@ export async function oidcAccount({
   /** The `nonce` the sign-in sent; the ID token must carry it. */
   nonce: string | undefined;
   trustEmail?: boolean;
+  /** Userinfo claims to return; a missing one refuses the sign-in. */
+  claims?: readonly string[];
+  /** The provider's name in the error for a missing claim. Defaults to `issuer`. */
+  label?: string;
   signal?: AbortSignal;
 }): Promise<PieceOAuthAccount & { email: string }> {
   const { userinfo_endpoint: userinfo } = await discoverOidc(issuer);
@@ -106,7 +123,8 @@ export async function oidcAccount({
   });
 
   if (!response.ok) throw new Error(`${issuer} account lookup failed.`);
-  const account = userinfoSchema.safeParse(await response.json());
+  const body: unknown = await response.json();
+  const account = userinfoSchema.safeParse(body);
   const claim = account.data?.email_verified;
   const verified = String(claim) === 'true' || (trustEmail && claim === undefined);
   if (!account.success || !verified) {
@@ -116,7 +134,23 @@ export async function oidcAccount({
   const { sub, email, name } = account.data;
   if (sub !== id.sub) throw new Error(`${issuer} userinfo names another person than its ID token.`);
 
-  return { id: sub, label: name?.trim() || email, email };
+  const sent = z.record(z.string(), z.unknown()).parse(body);
+  const missing = claims.find((claim) => sent[claim] === undefined || sent[claim] === null);
+  if (missing) {
+    throw frogbotError('oauth.account', {
+      detail: `${label} sent no \`${missing}\` claim, so the sign-in was refused.`,
+      hint: `Add the \`${missing}\` claim to the provider's userinfo for this app.`,
+    });
+  }
+
+  return {
+    id: sub,
+    label: name?.trim() || email,
+    email,
+    ...(claims.length
+      ? { claims: Object.fromEntries(claims.map((claim) => [claim, sent[claim]])) }
+      : {}),
+  };
 }
 
 /** Builds the sign-in method for a piece slug; `createOidc` and provider presets share it. */
@@ -127,12 +161,16 @@ export function defineOidc({
   slug,
   label,
   trustEmail,
+  claims = [],
 }: Omit<OidcOptions, 'label'> & { piece: string; label: string }) {
+  const required: (keyof typeof oidcScopes)[] = ['openid', 'email', 'profile'];
+  if (claims.includes('groups')) required.push('groups');
+
   const recipe = {
     issuer,
     tokenEndpointAuthMethod: 'client_secret_basic',
     pkce: true,
-    scopes: { catalog: oidcScopes, defaults: [], required: ['openid', 'email', 'profile'] },
+    scopes: { catalog: oidcScopes, defaults: [], required },
     account: ({ tokens, nonce, req }) =>
       oidcAccount({
         issuer,
@@ -140,6 +178,8 @@ export function defineOidc({
         tokens,
         nonce,
         trustEmail,
+        claims,
+        label,
         signal: req.signal,
       }),
   } satisfies PieceOAuthRecipe<unknown, unknown, PieceOAuthAccount, keyof typeof oidcScopes>;

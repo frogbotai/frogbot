@@ -21,7 +21,13 @@ const idToken = (claims: Record<string, unknown>) =>
     .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
     .join('.');
 
-type Person = { sub: string; email: string; name?: string; email_verified?: boolean | string };
+type Person = {
+  sub: string;
+  email: string;
+  name?: string;
+  email_verified?: boolean | string;
+  groups?: unknown;
+};
 
 describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
   let frogbot: FrogBotInstance;
@@ -39,13 +45,19 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
   const tokens = new Map<string, Person>();
   const refusals: string[] = [];
   const discoveries: string[] = [];
+  const hookCalls: { method: string; claims: Record<string, unknown> }[] = [];
 
   const request = (path: string | URL, init: RequestInit = {}) =>
     fetch(new URL(path, baseURL), { ...init, redirect: 'manual' });
 
   const start = (method: string) => request(`/api/users/sign-in/${method}`);
 
-  const signIn = async (method: string, issuer: string, person: Person) => {
+  const signIn = async (
+    method: string,
+    issuer: string,
+    person: Person,
+    scope = 'openid email profile',
+  ) => {
     const started = await start(method);
 
     expect(started.status).toBe(302);
@@ -57,7 +69,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
       response_type: 'code',
       client_id: CLIENT_ID,
       redirect_uri: `${baseURL}/api/users/sign-in/${method}/callback`,
-      scope: 'openid email profile',
+      scope,
       code_challenge_method: 'S256',
     });
 
@@ -191,6 +203,19 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
               createOidc({ issuer: `${idpURL}/sso`, oauth }),
               createOkta({ issuer: `${idpURL}/oauth2/default`, oauth }),
               createOidc({ issuer: `${idpURL}/wrong`, oauth, slug: 'wrong' }),
+              createOkta({
+                issuer: `${idpURL}/oauth2/groups`,
+                oauth,
+                slug: 'okta-groups',
+                claims: ['groups'],
+              }),
+            ],
+          },
+          hooks: {
+            beforeSignIn: [
+              ({ method, claims }) => {
+                hookCalls.push({ method, claims });
+              },
             ],
           },
           fields: [{ name: 'name', type: 'text' }],
@@ -217,6 +242,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
   beforeEach(() => {
     openSignUps = false;
     refusals.length = 0;
+    hookCalls.length = 0;
   });
 
   it('signs a new person up through the discovered endpoints, with a working session', async () => {
@@ -305,6 +331,56 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
 
     expect(response.status).toBe(403);
     expect(await users('bob@example.com')).toEqual([]);
+  });
+
+  it('passes requested userinfo claims to beforeSignIn and asks for the groups scope', async () => {
+    const response = await signIn(
+      'okta-groups',
+      `${idpURL}/oauth2/groups`,
+      { sub: '00u1', email: 'ada@example.com', groups: ['app-admins', 'app-users'] },
+      'openid email profile groups',
+    );
+
+    expect(response.status).toBe(200);
+    expect(hookCalls).toEqual([
+      { method: 'okta-groups', claims: { groups: ['app-admins', 'app-users'] } },
+    ]);
+  });
+
+  it('passes empty claims when the method asked for none, even if userinfo sends groups', async () => {
+    const response = await signIn('okta', `${idpURL}/oauth2/default`, {
+      sub: '00u1',
+      email: 'ada@example.com',
+      groups: ['app-admins'],
+    });
+
+    expect(response.status).toBe(200);
+    expect(hookCalls).toEqual([{ method: 'okta', claims: {} }]);
+  });
+
+  it('refuses a sign-in whose userinfo lacks a requested claim, or sends groups that are not a list', async () => {
+    openSignUps = true;
+
+    for (const groups of [undefined, 'app-admins']) {
+      const response = await signIn(
+        'okta-groups',
+        `${idpURL}/oauth2/groups`,
+        { sub: '00u3', email: 'cy@example.com', groups },
+        'openid email profile groups',
+      );
+
+      expect(response.status).toBe(400);
+      expect(session(response)).toBeUndefined();
+
+      if (groups === undefined) {
+        expect((await response.json()).detail).toBe(
+          'Okta sent no `groups` claim, so the sign-in was refused.',
+        );
+      }
+    }
+
+    expect(hookCalls).toEqual([]);
+    expect(await users('cy@example.com')).toEqual([]);
   });
 
   it('refuses to start when the discovery document names another issuer', async () => {

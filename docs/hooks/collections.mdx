@@ -410,6 +410,7 @@ The following arguments are provided to the `beforeSignIn` hook:
 | `user` | `object` | Always set | The user signing in, read with `overrideAccess`. |
 | `method` | `string` | Always set | The sign-in method's slug. |
 | `returnTo` | `string` | Always set | The validated same-origin path sign-in continues to. |
+| `claims` | `SignInClaims` | `{}` | The provider claims the method was asked for, such as `groups` from [`claims: ['groups']`](/authentication/sign-in#enable-okta-or-any-openid-connect-provider). `groups` is always a list of strings. |
 
 ### beforeLogin
 

@@ -183,6 +183,7 @@ export function buildSignInEndpoints({
                 user,
                 method: method.slug,
                 returnTo: intent.returnTo,
+                claims: account?.claims ?? {},
               });
 
               if (response) {

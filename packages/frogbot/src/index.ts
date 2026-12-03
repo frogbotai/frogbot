@@ -493,6 +493,7 @@ export type {
   PieceWebhookTrigger,
   SanitizedPiecesConfig,
   SecondFactor,
+  SignInClaims,
   SignInMethod,
 } from './pieces/types.js';
 export type { Plugin, PluginsMap, RegisteredPlugins } from './plugin.js';
