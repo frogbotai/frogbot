@@ -472,7 +472,7 @@ export default buildConfig({
 
 - A saved pick for an agent that is now `subagent`, `hidden` or not usable by the person falls back to `defaultAgent`.
 - A person who can't use `defaultAgent` gets the first agent they can, and the chat doesn't mention the other one.
-- An existing chat opens on its own agent.
+- An existing chat opens on its own agent. When that agent is now `subagent`, `hidden` or not usable by the person, the chat opens read-only, with a notice in place of the composer.
 - With no agent the person can use, the chat shows its usual empty state; it never offers a `subagent` agent.
 - [Channels](/pieces/slack) don't use `defaultAgent`: each channel answers with the agent it is attached to.
 

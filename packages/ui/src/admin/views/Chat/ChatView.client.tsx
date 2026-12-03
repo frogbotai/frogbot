@@ -17,6 +17,7 @@ import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useStat
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import { AgentSelector } from '../../../chat/agent-selector.js';
+import { AgentUnavailableNotice } from '../../../chat/channel-conversation-notice.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import { Chat } from '../../../chat/chat.js';
 import { CompactionPart } from '../../../chat/compaction-part.js';
@@ -305,16 +306,21 @@ function ChatViewInner({
   const { getPreference, setPreference } = usePreferences();
   const manifest = provider?.manifest;
   const offered = manifest?.agents.find(({ slug }) => slug === selectedAgent);
-  const entry = offered ?? manifest?.agents.find(({ slug }) => slug === manifest.defaultAgent);
+  const entry =
+    offered ??
+    (chatId === undefined
+      ? manifest?.agents.find(({ slug }) => slug === manifest.defaultAgent)
+      : undefined);
+
   const activeAgent = entry?.slug ?? selectedAgent;
   const [selectedModel, setSelectedModel] = useState<string>();
   const [reasoningByModel, setReasoningByModel] = useState<Record<string, string>>({});
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
   useEffect(() => {
-    if (!manifest || offered) return;
+    if (!manifest || offered || chatId !== undefined) return;
     setSelectedAgent(manifest.defaultAgent);
-  }, [manifest, offered, setSelectedAgent]);
+  }, [chatId, manifest, offered, setSelectedAgent]);
 
   const manifestRef = useRef(manifest);
 
@@ -401,7 +407,26 @@ function ChatViewInner({
     savePicks({ agent: nextAgent, model: nextEntry.defaultModel, reasoning: reasoningByModel });
   };
 
-  if (!entry || !activeModel || !preferencesLoaded) return null;
+  if (!preferencesLoaded) return null;
+
+  if (!entry || !activeModel) {
+    return chatId === undefined || !manifest ? null : (
+      <ChatComponent
+        {...chatComponentProps}
+        agent={selectedAgent}
+        chatId={chatId}
+        {...(initialChat === undefined ? {} : { initialChat })}
+        initialMessages={initialMessages}
+        icon={icon}
+        logo={logo}
+        errorContent={false}
+        onError={(error) => toast.error(error.message)}
+        onChatIdChange={onChatIdChange}
+        readonlyNotice={<AgentUnavailableNotice />}
+        userName={userName}
+      />
+    );
+  }
 
   const changeModel = (id: string) => {
     const nextModel = entry.models.find((model) => model === id);

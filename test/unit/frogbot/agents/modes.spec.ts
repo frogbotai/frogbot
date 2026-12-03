@@ -89,6 +89,29 @@ describe('agent modes in the chat manifest', () => {
     expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual(['coordinator', 'writer']);
   });
 
+  it('the root manifest leaves out the same agents as GET /api/agents', async () => {
+    const blocked = 'openai/blocked' as AgentModelId;
+    const locked = makeAgent('locked');
+
+    locked.config.model = { default: blocked, options: [blocked] };
+
+    const req = makeRequest({
+      agents: [
+        locked,
+        makeAgent('helper', { mode: 'subagent' }),
+        makeAgent('drafts', { hidden: true }),
+        makeAgent('writer'),
+      ],
+    });
+
+    req.frogbot.config.ai!.access = {
+      generate: ({ model }: { model: string }) => model !== blocked,
+    } as SanitizedAIConfig['access'];
+
+    expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual(await slugs(req));
+    expect(await slugs(req)).toEqual(['writer']);
+  });
+
   it('opens the configured default agent', async () => {
     const req = makeRequest({
       agents: [makeAgent('writer'), makeAgent('coordinator', { mode: 'primary' })],

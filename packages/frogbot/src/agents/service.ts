@@ -138,6 +138,8 @@ export async function listAgents({
   const agents: ManifestResponse['agents'] = [];
 
   for (const agent of await listableAgents({ req })) {
+    if ((await userDefaultModel({ agent, req })) === undefined) continue;
+
     agents.push({
       slug: agent.slug,
       ...(agent.config.profile ? { profile: agent.config.profile } : {}),

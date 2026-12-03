@@ -966,7 +966,7 @@ describe('ChatViewClient', () => {
     expect(mocks.chat).not.toHaveBeenCalled();
   });
 
-  it('keeps an open chat on screen with the default agent when a refetch drops its agent', async () => {
+  it('keeps an open chat on screen on its own agent when a refetch drops that agent', async () => {
     const threadPath = '/admin/collections/conversations/chat-1';
 
     useManifest(
@@ -990,9 +990,12 @@ describe('ChatViewClient', () => {
     moveTo(threadPath);
     await act(() => Promise.resolve());
 
-    await waitFor(() =>
-      expect(lastChatProps()).toMatchObject({ agent: 'general', model: 'openai/gpt-5' }),
+    await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+
+    expect(mocks.chat.mock.calls.map(([props]) => (props as { agent: string }).agent)).toEqual(
+      expect.not.arrayContaining(['general']),
     );
+    expect(lastChatProps()).toMatchObject({ agent: 'sales', chatId: 'chat-1' });
   });
 
   it('does not unmount an open chat, and its draft, when a refetch drops its agent', async () => {
@@ -1104,6 +1107,23 @@ describe('ChatViewClient', () => {
       await waitFor(() => expect(lastChatProps()).toMatchObject({ model: 'openai/gpt-5' }));
 
       expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('opens an existing chat of a hidden or subagent agent on that agent, not on defaultAgent', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator] };
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'helper', chatId: 'chat-1' });
+
+      await waitFor(() =>
+        expect(lastChatProps()).toMatchObject({ agent: 'helper', chatId: 'chat-1' }),
+      );
+
+      expect(mocks.chat.mock.calls.map(([props]) => (props as { agent: string }).agent)).toEqual(
+        expect.not.arrayContaining(['coordinator']),
+      );
+      expect(lastChatProps()).not.toHaveProperty('composerStartSlot');
+      expect(lastChatProps()).toHaveProperty('readonlyNotice');
     });
 
     it('opens an existing chat on its own agent with pickers: false', async () => {
