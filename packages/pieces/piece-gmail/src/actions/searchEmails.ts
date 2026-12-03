@@ -15,6 +15,17 @@ const inputSchema = z.object({
 
 export const searchEmails = defineAction({
   slug: 'searchEmails',
+  label: { en: 'Search emails' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `searched Gmail ${calls.length} times`;
+
+    const { query, subject, from } = calls[0].input;
+
+    if (query) return `searched Gmail for '${query}'`;
+    if (subject) return `searched Gmail for '${subject}'`;
+
+    return from ? `searched Gmail for emails from '${from}'` : 'searched Gmail';
+  },
   description: 'Search emails using Gmail search syntax and common filters.',
   input: inputSchema,
   output: z.array(emailOutput),

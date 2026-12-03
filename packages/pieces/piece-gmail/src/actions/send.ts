@@ -16,6 +16,19 @@ const inputSchema = z.object({
 
 export const send = defineAction({
   slug: 'send',
+  label: { en: 'Send email' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) {
+      return calls.every(({ input }) => input.draft)
+        ? `drafted ${calls.length} Gmail emails`
+        : `sent ${calls.length} Gmail emails`;
+    }
+
+    const { draft, subject } = calls[0].input;
+    const verb = draft ? 'drafted' : 'sent';
+
+    return subject ? `${verb} Gmail email '${subject}'` : `${verb} a Gmail email`;
+  },
   description: 'Send an email or save it as a draft.',
   input: inputSchema,
   output: messageOutput,

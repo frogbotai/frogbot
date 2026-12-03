@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "packages/pieces/piece-google-sheets/src/rows.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "packages/pieces/piece-slack/src/actions.ts": {
     "max-lines": {
       "count": 1

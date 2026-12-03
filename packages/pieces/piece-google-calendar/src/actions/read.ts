@@ -12,6 +12,11 @@ const getInput = eventReference.extend({
 
 export const getEvent = defineAction({
   slug: 'getEvent',
+  label: { en: 'Get event' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got a Google Calendar event'
+      : `got ${calls.length} Google Calendar events`,
   description:
     'Get an event by ID, optionally limiting attendees and choosing a response time zone.',
   input: getInput,
@@ -59,6 +64,16 @@ const listOutput = z
 
 export const listEvents = defineAction({
   slug: 'listEvents',
+  label: { en: 'List events' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `listed Google Calendar events ${calls.length} times`;
+
+    const { search } = calls[0].input;
+
+    return search
+      ? `listed Google Calendar events matching '${search}'`
+      : 'listed Google Calendar events';
+  },
   description:
     'List a page of events, filtering by type, search, and dates, with optional recurring-event expansion.',
   input: listInput,
@@ -127,6 +142,11 @@ const freeBusyOutput = z
 
 export const findFreeBusyPeriods = defineAction({
   slug: 'findFreeBusyPeriods',
+  label: { en: 'Find free/busy periods' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'checked Google Calendar availability'
+      : `checked Google Calendar availability ${calls.length} times`,
   description:
     'Find busy intervals and per-calendar errors within a time range. Gaps between busy intervals are free.',
   input: freeBusyInput,

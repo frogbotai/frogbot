@@ -24,6 +24,11 @@ export type CreateFolderInput = z.input<typeof createFolderInput>;
 
 export const createFolder = defineAction({
   slug: 'createFolder',
+  label: { en: 'Create folder' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Google Drive folder '${calls[0].input.name}'`
+      : `created ${calls.length} Google Drive folders`,
   description: 'Create a folder in Google Drive.',
   input: createFolderInput,
   output: fileOutput,
@@ -60,6 +65,11 @@ export type CreateFileInput = z.input<typeof createFileInput>;
 
 export const createFile = defineAction({
   slug: 'createFile',
+  label: { en: 'Create file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Google Drive file '${calls[0].input.name}'`
+      : `created ${calls.length} Google Drive files`,
   description: 'Create a text, CSV, or XML file in Google Drive.',
   input: createFileInput,
   output: fileOutput,
@@ -92,6 +102,14 @@ export type UploadFileInput = z.input<typeof uploadFileInput>;
 
 export const uploadFile = defineAction({
   slug: 'uploadFile',
+  label: { en: 'Upload file' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `uploaded ${calls.length} files to Google Drive`;
+
+    const { name } = calls[0].input.file;
+
+    return name ? `uploaded '${name}' to Google Drive` : 'uploaded a file to Google Drive';
+  },
   description: 'Upload an accessible FrogBot file to Google Drive.',
   input: uploadFileInput,
   output: fileOutput,
@@ -125,6 +143,14 @@ export type DownloadFileInput = z.input<typeof downloadFileInput>;
 
 export const downloadFile = defineAction({
   slug: 'downloadFile',
+  label: { en: 'Download file' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `downloaded ${calls.length} Google Drive files`;
+
+    const { name } = calls[0].input;
+
+    return name ? `downloaded '${name}' from Google Drive` : 'downloaded a Google Drive file';
+  },
   description:
     'Download a Drive file into FrogBot files, exporting Google documents to Office formats.',
   input: downloadFileInput,
@@ -139,6 +165,9 @@ export type GetFileInput = z.input<typeof fileInput>;
 
 export const getFile = defineAction({
   slug: 'getFile',
+  label: { en: 'Get file' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Google Drive file' : `got ${calls.length} Google Drive files`,
   description: 'Get metadata for a Google Drive file or folder.',
   input: fileInput,
   output: fileOutput,
@@ -171,6 +200,11 @@ export type CopyFileInput = z.input<typeof copyFileInput>;
 
 export const copyFile = defineAction({
   slug: 'copyFile',
+  label: { en: 'Copy file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `copied a Google Drive file to '${calls[0].input.name}'`
+      : `copied ${calls.length} Google Drive files`,
   description:
     'Copy a Drive file into a folder, optionally converting to a Google document or spreadsheet.',
   input: copyFileInput,
@@ -199,6 +233,11 @@ export type ExportPdfInput = z.input<typeof exportPdfInput>;
 
 export const exportPdf = defineAction({
   slug: 'exportPdf',
+  label: { en: 'Export as PDF' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `exported '${calls[0].input.name}' from Google Drive as PDF`
+      : `exported ${calls.length} Google Drive files as PDF`,
   description: 'Export a Google document to PDF and save it in a Drive folder.',
   input: exportPdfInput,
   output: fileOutput,
@@ -241,6 +280,9 @@ export type MoveFileInput = z.input<typeof moveFileInput>;
 
 export const moveFile = defineAction({
   slug: 'moveFile',
+  label: { en: 'Move file' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'moved a Google Drive file' : `moved ${calls.length} Google Drive files`,
   description: 'Move a Drive file to a folder, removing its other parents.',
   input: moveFileInput,
   output: fileOutput,
@@ -283,6 +325,11 @@ export type DeleteFileInput = z.input<typeof fileInput>;
 
 export const deleteFile = defineAction({
   slug: 'deleteFile',
+  label: { en: 'Delete file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'deleted a Google Drive file'
+      : `deleted ${calls.length} Google Drive files`,
   description: 'Permanently delete a Google Drive file or folder.',
   input: fileInput,
   output: z.object({ deleted: z.literal(true) }),
@@ -304,6 +351,11 @@ export type TrashFileInput = z.input<typeof fileInput>;
 
 export const trashFile = defineAction({
   slug: 'trashFile',
+  label: { en: 'Trash file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'moved a Google Drive file to trash'
+      : `moved ${calls.length} Google Drive files to trash`,
   description: 'Move a Google Drive file or folder to the trash.',
   input: fileInput,
   output: fileOutput,

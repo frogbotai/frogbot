@@ -2,16 +2,17 @@ import { googleOAuth, googleScopes } from '@frogbotai/piece-google';
 import { definePiece } from 'frogbot/pieces';
 
 import { customApiCall, exportWorksheet } from './api.js';
+import { appendRows } from './appendRows.js';
 import { createGoogleSheetsClient } from './client.js';
 import { googleSheetsAuth, googleSheetsScopes } from './config.js';
+import { findSpreadsheets, findWorksheets, readRange } from './find.js';
+import { getNextRows } from './nextRows.js';
 import {
   appendRow,
-  appendRows,
   deleteRow,
   deleteRows,
   findOrCreateRow,
   findRows,
-  getNextRows,
   getRow,
   getRows,
   insertRow,
@@ -27,10 +28,7 @@ import {
   createWorksheet,
   deleteWorksheet,
   findOrCreateWorksheet,
-  findSpreadsheets,
-  findWorksheets,
   formatRows,
-  readRange,
   renameWorksheet,
 } from './worksheets.js';
 

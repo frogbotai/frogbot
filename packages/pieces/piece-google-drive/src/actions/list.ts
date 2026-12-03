@@ -102,6 +102,11 @@ export type ListFilesOutput = z.output<typeof listFilesOutput>;
 
 export const listFiles = defineAction({
   slug: 'listFiles',
+  label: { en: 'List files' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed files in a Google Drive folder'
+      : `listed files in ${calls.length} Google Drive folders`,
   description:
     'List a Drive folder recursively to the requested depth, optionally downloading files into FrogBot.',
   input: listFilesInput,
@@ -182,6 +187,14 @@ export type SearchFilesInput = z.input<typeof searchFilesInput>;
 
 export const searchFiles = defineAction({
   slug: 'searchFiles',
+  label: { en: 'Search files' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `searched Google Drive ${calls.length} times`;
+
+    const { query } = calls[0].input;
+
+    return query ? `searched Google Drive for '${query}'` : 'searched Google Drive';
+  },
   description:
     'Search all pages of Google Drive files or folders by name, full text, or MIME type.',
   input: searchFilesInput,

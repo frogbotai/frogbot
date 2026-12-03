@@ -1,14 +1,12 @@
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
+import { findBranch, findIssue, findUser } from './find.js';
 import { assignees, branches, issues, labels, milestones, repositoryOptions } from './options.js';
 import {
   branchOutput,
   commentOutput,
   emptyOutput,
-  findBranchOutput,
-  findIssueOutput,
-  findUserOutput,
   gistOutput,
   githubObject,
   graphqlOutput,
@@ -22,6 +20,11 @@ const issueOptions = { ...repositoryOptions, issueNumber: issues };
 
 export const createIssue = defineAction({
   slug: 'createIssue',
+  label: { en: 'Create issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created GitHub issue '${calls[0].input.title}'`
+      : `created ${calls.length} GitHub issues`,
   description: 'Create an issue in a GitHub repository.',
   input: z.object({
     ...repository,
@@ -51,6 +54,11 @@ export const createIssue = defineAction({
 
 export const getIssue = defineAction({
   slug: 'getIssue',
+  label: { en: 'Get issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `got GitHub issue #${calls[0].input.issueNumber}`
+      : `got ${calls.length} GitHub issues`,
   description: 'Get an issue by number.',
   input: z.object({ ...repository, issueNumber }),
   output: issueOutput,
@@ -65,6 +73,11 @@ export const getIssue = defineAction({
 
 export const createIssueComment = defineAction({
   slug: 'createIssueComment',
+  label: { en: 'Comment on issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `commented on GitHub issue #${calls[0].input.issueNumber}`
+      : `added ${calls.length} GitHub comments`,
   description: 'Create a comment on an issue or pull request.',
   input: z.object({ ...repository, issueNumber, comment: z.string().min(1) }),
   output: commentOutput,
@@ -83,6 +96,11 @@ export const createIssueComment = defineAction({
 
 export const lockIssue = defineAction({
   slug: 'lockIssue',
+  label: { en: 'Lock issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `locked GitHub issue #${calls[0].input.issueNumber}`
+      : `locked ${calls.length} GitHub issues`,
   description: 'Lock an issue or pull request conversation.',
   input: z.object({
     ...repository,
@@ -105,6 +123,11 @@ export const lockIssue = defineAction({
 
 export const unlockIssue = defineAction({
   slug: 'unlockIssue',
+  label: { en: 'Unlock issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `unlocked GitHub issue #${calls[0].input.issueNumber}`
+      : `unlocked ${calls.length} GitHub issues`,
   description: 'Unlock an issue or pull request conversation.',
   input: z.object({ ...repository, issueNumber }),
   output: emptyOutput,
@@ -120,6 +143,11 @@ export const unlockIssue = defineAction({
 
 export const rawGraphqlQuery = defineAction({
   slug: 'rawGraphqlQuery',
+  label: { en: 'Run GraphQL query' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'ran a GitHub GraphQL query'
+      : `ran ${calls.length} GitHub GraphQL queries`,
   description: 'Perform an authenticated query against the GitHub GraphQL API.',
   input: z.object({
     query: z.string().min(1),
@@ -133,6 +161,14 @@ export const rawGraphqlQuery = defineAction({
 
 export const createPullRequestReviewComment = defineAction({
   slug: 'createPullRequestReviewComment',
+  label: { en: 'Add review comment' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `added ${calls.length} GitHub review comments`;
+
+    const { path, pullNumber } = calls[0].input;
+
+    return `commented on '${path}' in GitHub pull request #${pullNumber}`;
+  },
   description: 'Create an inline review comment on a pull request.',
   input: z.object({
     ...repository,
@@ -163,6 +199,11 @@ export const createPullRequestReviewComment = defineAction({
 
 export const createCommitComment = defineAction({
   slug: 'createCommitComment',
+  label: { en: 'Comment on commit' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'commented on a GitHub commit'
+      : `commented on ${calls.length} GitHub commits`,
   description: 'Create a comment on a commit.',
   input: z.object({
     ...repository,
@@ -187,6 +228,11 @@ export const createCommitComment = defineAction({
 
 export const createDiscussionComment = defineAction({
   slug: 'createDiscussionComment',
+  label: { en: 'Comment on discussion' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `commented on GitHub discussion #${calls[0].input.discussionNumber}`
+      : `commented on ${calls.length} GitHub discussions`,
   description: 'Create a comment on a GitHub discussion.',
   input: z.object({ ...repository, discussionNumber: issueNumber, body: z.string().min(1) }),
   output: graphqlOutput,
@@ -233,6 +279,16 @@ export const createDiscussionComment = defineAction({
 
 export const addIssueLabels = defineAction({
   slug: 'addIssueLabels',
+  label: { en: 'Add issue labels' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `added labels to ${calls.length} GitHub issues`;
+
+    const { labels: names, issueNumber: issue } = calls[0].input;
+
+    return names.length === 1
+      ? `added label '${names[0]}' to GitHub issue #${issue}`
+      : `added ${names.length} labels to GitHub issue #${issue}`;
+  },
   description: 'Add labels to an issue.',
   input: z.object({ ...repository, issueNumber, labels: z.array(z.string()).min(1) }),
   output: z.array(githubObject),
@@ -251,6 +307,11 @@ export const addIssueLabels = defineAction({
 
 export const createBranch = defineAction({
   slug: 'createBranch',
+  label: { en: 'Create branch' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created GitHub branch '${calls[0].input.newBranchName}'`
+      : `created ${calls.length} GitHub branches`,
   description: 'Create a branch from an existing branch.',
   input: z.object({
     ...repository,
@@ -279,6 +340,11 @@ export const createBranch = defineAction({
 
 export const deleteBranch = defineAction({
   slug: 'deleteBranch',
+  label: { en: 'Delete branch' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `deleted GitHub branch '${calls[0].input.branch}'`
+      : `deleted ${calls.length} GitHub branches`,
   description: 'Delete a repository branch.',
   input: z.object({ ...repository, branch: z.string().min(1) }),
   output: emptyOutput,
@@ -306,6 +372,14 @@ const updateIssueInput = z.object({
 
 export const updateIssue = defineAction({
   slug: 'updateIssue',
+  label: { en: 'Update issue' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `updated ${calls.length} GitHub issues`;
+
+    const { state, issueNumber: issue } = calls[0].input;
+
+    return `${state === 'closed' ? 'closed' : 'updated'} GitHub issue #${issue}`;
+  },
   description: 'Update an issue.',
   input: updateIssueInput,
   output: issueOutput,
@@ -330,85 +404,13 @@ export const updateIssue = defineAction({
     ),
 });
 
-export const findBranch = defineAction({
-  slug: 'findBranch',
-  description: 'Find a branch by its exact name.',
-  input: z.object({ ...repository, branch: z.string().min(1) }),
-  output: findBranchOutput,
-  idempotent: true,
-  options: repositoryOptions,
-  async run({ client, input }) {
-    try {
-      const result = await client.request(
-        `/repos/${input.repository.owner}/${input.repository.repo}/branches/${input.branch}`,
-        branchOutput,
-      );
-
-      return { found: true, result };
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('(404)')) {
-        return { found: false, result: {} };
-      }
-
-      throw error;
-    }
-  },
-});
-
-export const findIssue = defineAction({
-  slug: 'findIssue',
-  description: 'Find an issue by title.',
-  input: z.object({
-    ...repository,
-    title: z.string().min(1),
-    state: z.enum(['open', 'closed', 'all']),
-  }),
-  output: findIssueOutput,
-  idempotent: true,
-  options: repositoryOptions,
-  async run({ client, input }) {
-    const state = input.state === 'all' ? '' : ` state:${input.state}`;
-    const result = await client.request(
-      '/search/issues',
-      z.looseObject({ total_count: z.number().int(), items: z.array(issueOutput) }),
-      {
-        query: {
-          q: `repo:${input.repository.owner}/${input.repository.repo} is:issue in:title "${input.title}"${state}`,
-          per_page: 1,
-        },
-      },
-    );
-
-    return { found: result.total_count > 0, result: result.items };
-  },
-});
-
-export const findUser = defineAction({
-  slug: 'findUser',
-  description: 'Find a GitHub user by login.',
-  input: z.object({ username: z.string().min(1) }),
-  output: findUserOutput,
-  idempotent: true,
-  async run({ client, input }) {
-    try {
-      const result = await client.request(
-        `/users/${input.username}`,
-        z.looseObject({ id: z.number().int(), login: z.string() }),
-      );
-
-      return { found: true, result };
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('(404)')) {
-        return { found: false, result: {} };
-      }
-
-      throw error;
-    }
-  },
-});
-
 export const createGist = defineAction({
   slug: 'createGist',
+  label: { en: 'Create gist' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created GitHub gist '${calls[0].input.filename}'`
+      : `created ${calls.length} GitHub gists`,
   description: 'Create a GitHub gist.',
   input: z.object({
     description: z.string().optional(),
