@@ -24,6 +24,8 @@ async function resolveResources(
   return resources;
 }
 
+const SKILL_CARD = '@frogbotai/ui/chat#SkillToolRender';
+
 function available(values: readonly string[]) {
   return values.length > 0 ? values.join(', ') : 'none';
 }
@@ -34,6 +36,7 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
   return [
     {
       slug: 'list_skills',
+      label: 'List skills',
       description: 'List available skills and their resources',
       inputSchema: z.object({}),
       execute: async (_input, ctx) => {
@@ -53,32 +56,42 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
       },
     },
     {
+      component: SKILL_CARD,
       slug: 'load_skill',
+      label: 'Load skill',
       description: 'Load the instructions for an available skill',
       inputSchema: z.object({ skill: z.string() }),
       execute: ({ skill }, ctx) => {
         const match = bySlug.get(skill);
         if (!match) {
-          return `Skill '${skill}' not found. Available skills: ${available(skills.map(({ slug }) => slug))}.`;
+          throw new Error(
+            `Skill '${skill}' not found. Available skills: ${available(skills.map(({ slug }) => slug))}.`,
+          );
         }
 
         return resolveContent(match.instructions, ctx);
       },
     },
     {
+      component: SKILL_CARD,
       slug: 'load_skill_resource',
+      label: 'Load skill resource',
       description: 'Load a resource from an available skill',
       inputSchema: z.object({ skill: z.string(), path: z.string() }),
       execute: async ({ skill, path }, ctx) => {
         const match = bySlug.get(skill);
         if (!match) {
-          return `Skill '${skill}' not found. Available skills: ${available(skills.map(({ slug }) => slug))}.`;
+          throw new Error(
+            `Skill '${skill}' not found. Available skills: ${available(skills.map(({ slug }) => slug))}.`,
+          );
         }
 
         const resources = await resolveResources(match, ctx);
         const resource = resources.find((entry) => entry.path === path);
         if (!resource) {
-          return `Resource '${path}' not found in skill '${skill}'. Available resources: ${available(resources.map(({ path: value }) => value))}.`;
+          throw new Error(
+            `Resource '${path}' not found in skill '${skill}'. Available resources: ${available(resources.map(({ path: value }) => value))}.`,
+          );
         }
 
         return resolveContent(resource.content, ctx);

@@ -4767,6 +4767,24 @@ describe('frogbot sanitize', () => {
       });
     });
 
+    it('projects the skill card for an agent with skills', async () => {
+      const result = sanitize(
+        makeConfig({
+          ai,
+          agents: [{ ...agent, skills: [{ slug: 'docs', instructions: 'Use it' }] }],
+        }),
+      );
+
+      const payloadConfig = await result._internal.payloadConfig;
+
+      expect((payloadConfig.admin?.components as any).chat.toolComponents).toEqual({
+        support: {
+          load_skill: '@frogbotai/ui/chat#SkillToolRender',
+          load_skill_resource: '@frogbotai/ui/chat#SkillToolRender',
+        },
+      });
+    });
+
     it('allows agents to opt out of root tools', () => {
       const result = sanitize(
         makeConfig({
