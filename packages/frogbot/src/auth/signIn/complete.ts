@@ -1,11 +1,10 @@
 import type { TypeWithID } from 'payload';
 
 import { safeReturnTo } from '../../connections/oauth/state.js';
-import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { coordinatesSessions, withSessionOperation } from '../operation.js';
 import { finishSignIn } from './finish.js';
-import { resolveSignInIdentity } from './identity.js';
+import { resolveSignInIdentity, reusedKey } from './identity.js';
 
 /** Arguments for `completeSignIn`. The collection must have `auth.signIn` or be marked with `enableSignIn`. */
 export type CompleteSignInArgs = {
@@ -53,13 +52,7 @@ async function discardUser({
       req,
       collectionSlug,
       fn: async () => {
-        const user = await req.frogbot.db.findOne<TypeWithID & { sessions?: unknown[] }>({
-          collection: collectionSlug,
-          req: toPayloadRequest(req),
-          where: { id: { equals: userId } },
-        });
-
-        if (!user || user.sessions?.length) return;
+        if (await req.frogbot.kv.get(reusedKey(collectionSlug, userId))) return;
 
         await req.frogbot.delete({
           collection: collectionSlug,

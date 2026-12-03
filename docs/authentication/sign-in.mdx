@@ -309,7 +309,7 @@ export const myMethod = definePlugin({
 })
 ```
 
-`returnTo` must be a path on the server's origin; anything else is refused before a user is touched. When `verifyUser` or a `beforeSignIn` hook throws, sign-in is refused, and a user that `completeSignIn` created for this sign-in is deleted. Pass `headers` to add a `set-cookie` that clears the method's own cookie, whether a hook pauses or the session is issued.
+`returnTo` must be a path on the server's origin; anything else is refused before a user is touched. When `verifyUser` or a `beforeSignIn` hook throws, sign-in is refused, and a user that `completeSignIn` created for this sign-in is deleted, unless another sign-in found it in the meantime. Pass `headers` to add a `set-cookie` that clears the method's own cookie, whether a hook pauses or the session is issued.
 
 ## Share an app with Gmail connections
 
