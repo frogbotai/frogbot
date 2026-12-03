@@ -12,6 +12,7 @@ import {
 } from '../models.js';
 import { isProviderName } from '../providerNames.js';
 import type {
+  AIChatConfig,
   AIConfig,
   RouterConfig,
   SanitizedAICompactionConfig,
@@ -55,6 +56,26 @@ function sanitizeCompaction(compaction: unknown): SanitizedAICompactionConfig {
     auto: compaction.auto !== false,
     ...(compaction.buffer === undefined ? {} : { buffer: compaction.buffer as number }),
     keep: (compaction.keep as number | undefined) ?? DEFAULT_COMPACTION_KEEP,
+  };
+}
+
+function sanitizeChat(chat: unknown): AIChatConfig {
+  if (!isRecord(chat)) throw new Error('[frogbot] `ai.chat` must be an object.');
+
+  if (
+    chat.defaultAgent !== undefined &&
+    (typeof chat.defaultAgent !== 'string' || !chat.defaultAgent.trim())
+  ) {
+    throw new Error('[frogbot] `ai.chat.defaultAgent` must be a non-empty agent slug.');
+  }
+
+  if (chat.pickers !== undefined && typeof chat.pickers !== 'boolean') {
+    throw new Error('[frogbot] `ai.chat.pickers` must be a boolean.');
+  }
+
+  return {
+    ...(chat.defaultAgent === undefined ? {} : { defaultAgent: chat.defaultAgent }),
+    ...(chat.pickers === undefined ? {} : { pickers: chat.pickers }),
   };
 }
 
@@ -312,6 +333,7 @@ export function sanitizeAI(
     hooks,
     access,
     telemetry,
+    ...(ai.chat === undefined ? {} : { chat: sanitizeChat(ai.chat) }),
     _internal,
   };
 }

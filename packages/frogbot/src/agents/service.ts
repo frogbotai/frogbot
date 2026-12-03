@@ -68,6 +68,16 @@ export async function assertAgentAccess({
   throw frogbotError('agent.access-denied', `Access denied for agent '${agent.slug}'.`);
 }
 
+/** Refuses a person's chat turn to a `subagent` agent, which only other agents call. */
+export function assertChattable({ agent }: { agent: AgentInstance }): void {
+  if (agent.config.mode !== 'subagent') return;
+
+  throw frogbotError(
+    'agent.subagent-only',
+    `Agent '${agent.slug}' is mode 'subagent': only other agents can call it.`,
+  );
+}
+
 /** Whether `error` is `assertAgentAccess` refusing the caller, as opposed to failing. */
 export function isAgentAccessDenial(error: unknown): boolean {
   return (
@@ -141,7 +151,10 @@ async function listableAgents({ req }: { req: FrogBotRequest }): Promise<AgentIn
   const listable: AgentInstance[] = [];
 
   for (const agent of Object.values(req.frogbot.agents)) {
-    if (await hasAgentAccess({ req, agent }).catch(() => false)) listable.push(agent);
+    if (!(await hasAgentAccess({ req, agent }).catch(() => false))) continue;
+    if (agent.config.hidden || agent.config.mode === 'subagent') continue;
+
+    listable.push(agent);
   }
 
   return listable;
@@ -168,6 +181,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       slug: agent.slug,
       label: agent.config.profile?.name ?? agent.slug,
       source: 'config',
+      mode: agent.config.mode ?? 'all',
       defaultModel,
       models,
       ...(names ? { names } : {}),
@@ -179,7 +193,14 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     });
   }
 
-  return { defaultAgent: agents[0]?.slug ?? '', agents };
+  const chat = req.frogbot.config.ai?.chat;
+  const configured = agents.find(({ slug }) => slug === chat?.defaultAgent);
+
+  return {
+    defaultAgent: (configured ?? agents[0])?.slug ?? '',
+    agents,
+    ...(chat?.pickers === false ? { pickers: false as const } : {}),
+  };
 }
 
 function agentToolLabels(agent: AgentInstance): AgentManifestEntry['toolLabels'] {

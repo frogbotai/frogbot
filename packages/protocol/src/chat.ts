@@ -23,6 +23,8 @@ export type ChatManifest<TModel extends string = string> = {
   defaultAgent: string;
   agents: (AgentManifestEntry<TModel> & { profile?: AgentProfile })[];
   transcribe: boolean;
+  /** `false` hides the agent, model and reasoning pickers and opens `defaultAgent` with its default model. */
+  pickers?: boolean;
   /** Read aloud is available: the adapter's `speak` may be called. */
   speak?: boolean;
 };

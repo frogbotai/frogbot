@@ -2,7 +2,7 @@ import type { UIMessage } from 'ai';
 import { z } from 'zod';
 
 import { agentResult } from '../../agents/responses.js';
-import { assertAgentAccess, getAgent } from '../../agents/service.js';
+import { assertAgentAccess, assertChattable, getAgent } from '../../agents/service.js';
 import type { AgentInstance } from '../../agents/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import type { Endpoint } from '../../endpoints/types.js';
@@ -63,7 +63,7 @@ export function buildTurnEndpoints(): Endpoint[] {
       path: '/agents/:slug/chats/:chatId/settle',
       method: 'post',
       handler: async (req: FrogBotRequest) => {
-        const { agent, chatId } = await resolveChatRoute(req);
+        const { agent, chatId } = await resolveChatRoute(req, { turn: true });
         const body = settleSchema.safeParse(await req.json?.().catch(() => null));
 
         if (!body.success) {
@@ -124,7 +124,7 @@ export function buildTurnEndpoints(): Endpoint[] {
       path: '/agents/:slug/chats/:chatId/messages/:messageId',
       method: 'patch',
       handler: async (req: FrogBotRequest) => {
-        const { agent, chatId } = await resolveChatRoute(req);
+        const { agent, chatId } = await resolveChatRoute(req, { turn: true });
         const body = queuedMessageSchema.safeParse(await req.json?.().catch(() => null));
 
         if (!body.success || (!body.data.parts && !body.data.delivery)) {
@@ -161,10 +161,15 @@ export function buildTurnEndpoints(): Endpoint[] {
   ];
 }
 
-async function resolveChatRoute(req: FrogBotRequest): Promise<ChatRoute> {
+async function resolveChatRoute(
+  req: FrogBotRequest,
+  { turn = false }: { turn?: boolean } = {},
+): Promise<ChatRoute> {
   const agent = getAgent({ req, slug: req.routeParams?.slug as string | undefined });
 
   await assertAgentAccess({ req, agent });
+
+  if (turn) assertChattable({ agent });
 
   const chat = await findChat({
     req,

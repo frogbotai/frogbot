@@ -104,6 +104,7 @@ export type {
   AgentInstructions,
   AgentManifest,
   AgentManifestEntry,
+  AgentMode,
   AgentModelId,
   AgentModelOptions,
   AgentPieceTrigger,
@@ -153,6 +154,7 @@ export type {
 export { getConfiguredModelIds } from './ai/models.js';
 export type {
   AIAccessFn,
+  AIChatConfig,
   AIConfig,
   AIOutput,
   BaseAIOpts,

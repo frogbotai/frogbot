@@ -121,6 +121,16 @@ describe('createRestChatAdapter', () => {
     );
   });
 
+  it('passes pickers: false from /agents', async () => {
+    const { adapter } = adapterFor({
+      'GET /agents': () => Response.json({ ...agentManifest, pickers: false }),
+    });
+
+    await expect(
+      adapter.loadManifest({ signal: new AbortController().signal }),
+    ).resolves.toMatchObject({ defaultAgent: 'support', pickers: false });
+  });
+
   it('returns null when chat is disabled', async () => {
     const { adapter } = adapterFor({
       'GET /frogbot': () => Response.json({ ...serverManifest, chat: { enabled: false } }),
