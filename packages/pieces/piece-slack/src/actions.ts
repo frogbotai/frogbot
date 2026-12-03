@@ -1,5 +1,7 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
+import { createChannel, inviteUserToChannel, setChannelTopic } from './channels.js';
 import { slackResponse, slackValues } from './client.js';
 import { defineAction, defineCustomApiCall } from './define.js';
 import {
@@ -85,9 +87,11 @@ export const sendChannelMessage = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `sent ${calls.length} Slack messages`;
 
-    const name = channelName(calls[0].input.channel);
-
-    return name ? `sent a Slack message to '${name}'` : 'sent a Slack message';
+    return quoted(
+      channelName(calls[0].input.channel),
+      (name) => `sent a Slack message to ${name}`,
+      'sent a Slack message',
+    );
   },
   description: 'Send a message and optional file to a Slack channel.',
   input: sendChannelInput,
@@ -170,7 +174,7 @@ export const searchMessages = defineAction({
   label: { en: 'Search messages' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Slack for '${calls[0].input.query}'`
+      ? quoted(calls[0].input.query, (query) => `searched Slack for ${query}`, 'searched Slack')
       : `searched Slack ${calls.length} times`,
   description: 'Search all Slack messages matching a query.',
   input: searchMessagesInput,
@@ -219,9 +223,11 @@ export const updateMessage = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `updated ${calls.length} Slack messages`;
 
-    const name = channelName(calls[0].input.channel);
-
-    return name ? `updated a Slack message in '${name}'` : 'updated a Slack message';
+    return quoted(
+      channelName(calls[0].input.channel),
+      (name) => `updated a Slack message in ${name}`,
+      'updated a Slack message',
+    );
   },
   description: 'Update an existing Slack message.',
   input: updateMessageInput,
@@ -246,9 +252,11 @@ export const deleteMessage = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `deleted ${calls.length} Slack messages`;
 
-    const name = channelName(calls[0].input.channel);
-
-    return name ? `deleted a Slack message in '${name}'` : 'deleted a Slack message';
+    return quoted(
+      channelName(calls[0].input.channel),
+      (name) => `deleted a Slack message in ${name}`,
+      'deleted a Slack message',
+    );
   },
   description: 'Delete a Slack message after confirming it exists.',
   input: deleteMessageInput,
@@ -271,30 +279,6 @@ export const deleteMessage = defineAction({
   },
 });
 
-const createChannelInput = z.object({
-  channelName: z.string().min(1),
-  isPrivate: z.boolean().default(false),
-});
-
-export const createChannel = defineAction({
-  slug: 'createChannel',
-  label: { en: 'Create channel' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? `created Slack channel '#${calls[0].input.channelName.replace(/^#/, '')}'`
-      : `created ${calls.length} Slack channels`,
-  description: 'Create a public or private Slack channel.',
-  input: createChannelInput,
-  output: slackResponse,
-  idempotent: false,
-  async run({ client, input }) {
-    return client.request('conversations.create', {
-      name: input.channelName,
-      is_private: input.isPrivate,
-    });
-  },
-});
-
 const getChannelHistoryInput = z.object({
   channel,
   oldest: z.number().optional(),
@@ -309,9 +293,11 @@ export const getChannelHistory = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `read ${calls.length} Slack channels`;
 
-    const name = channelName(calls[0].input.channel);
-
-    return name ? `read Slack channel '${name}'` : 'read a Slack channel';
+    return quoted(
+      channelName(calls[0].input.channel),
+      (name) => `read Slack channel ${name}`,
+      'read a Slack channel',
+    );
   },
   description: 'Get all messages in a channel between optional timestamps.',
   input: getChannelHistoryInput,
@@ -366,9 +352,11 @@ export const listThreadMessages = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `read ${calls.length} Slack threads`;
 
-    const name = channelName(calls[0].input.channel);
-
-    return name ? `read a Slack thread in '${name}'` : 'read a Slack thread';
+    return quoted(
+      channelName(calls[0].input.channel),
+      (name) => `read a Slack thread in ${name}`,
+      'read a Slack thread',
+    );
   },
   description: 'Retrieve all messages in a Slack thread.',
   input: listThreadMessagesInput,
@@ -384,28 +372,6 @@ export const listThreadMessages = defineAction({
   },
 });
 
-const setChannelTopicInput = z.object({ channel, topic: z.string() });
-
-export const setChannelTopic = defineAction({
-  slug: 'setChannelTopic',
-  label: { en: 'Set channel topic' },
-  summary: ({ calls }) => {
-    if (calls.length > 1) return `set ${calls.length} Slack channel topics`;
-
-    const name = channelName(calls[0].input.channel);
-
-    return name ? `set the topic of Slack channel '${name}'` : 'set a Slack channel topic';
-  },
-  description: 'Set a Slack channel topic.',
-  input: setChannelTopicInput,
-  output: slackResponse,
-  idempotent: true,
-  options: { channel: channelOptions },
-  async run({ client, input }) {
-    return client.request('conversations.setTopic', input);
-  },
-});
-
 const getMessageInput = z.object({ channel, timestamp });
 
 export const getMessage = defineAction({
@@ -414,9 +380,11 @@ export const getMessage = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `got ${calls.length} Slack messages`;
 
-    const name = channelName(calls[0].input.channel);
-
-    return name ? `got a Slack message in '${name}'` : 'got a Slack message';
+    return quoted(
+      channelName(calls[0].input.channel),
+      (name) => `got a Slack message in ${name}`,
+      'got a Slack message',
+    );
   },
   description: 'Get a Slack message by channel and timestamp.',
   input: getMessageInput,
@@ -430,28 +398,6 @@ export const getMessage = defineAction({
       limit: 1,
       inclusive: true,
     });
-  },
-});
-
-const inviteUserToChannelInput = z.object({ channel, userId: user });
-
-export const inviteUserToChannel = defineAction({
-  slug: 'inviteUserToChannel',
-  label: { en: 'Invite user to channel' },
-  summary: ({ calls }) => {
-    if (calls.length > 1) return `sent ${calls.length} Slack channel invites`;
-
-    const name = channelName(calls[0].input.channel);
-
-    return name ? `invited a user to Slack channel '${name}'` : 'invited a user to a Slack channel';
-  },
-  description: 'Invite an existing user to a Slack channel.',
-  input: inviteUserToChannelInput,
-  output: slackResponse,
-  idempotent: false,
-  options: { channel: channelOptions, userId: userOptions },
-  async run({ client, input }) {
-    return client.request('conversations.invite', { channel: input.channel, users: input.userId });
   },
 });
 

@@ -19,6 +19,13 @@ export function normalizeTimestamp(value: string) {
   return link ? `${link[1]}.${link[2]}` : value;
 }
 
+export function tagged(prefix: string, value: string) {
+  const trimmed = value.trim();
+  const bare = trimmed.startsWith(prefix) ? trimmed.slice(prefix.length) : trimmed;
+
+  return bare && `${prefix}${bare}`;
+}
+
 export function channelName(value: string) {
-  return /^[CGD][A-Z0-9]{8,}$/.test(value) ? undefined : `#${value.replace(/^#/, '')}`;
+  return /^[CGD][A-Z0-9]{8,}$/.test(value.trim()) ? undefined : tagged('#', value);
 }

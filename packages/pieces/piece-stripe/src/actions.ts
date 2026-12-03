@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { StripeResponse } from './client.js';
@@ -76,7 +77,11 @@ export const createProduct = action({
   label: { en: 'Create product' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Stripe product '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Stripe product ${name}`,
+          'created a Stripe product',
+        )
       : `created ${calls.length} Stripe products`,
   description: 'Create a Stripe product.',
   input: z.object({

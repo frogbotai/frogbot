@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { StripeResponse } from './client.js';
@@ -15,7 +16,11 @@ export const createCustomer = action({
   label: { en: 'Create customer' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Stripe customer '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Stripe customer ${name}`,
+          'created a Stripe customer',
+        )
       : `created ${calls.length} Stripe customers`,
   description: 'Create a Stripe customer.',
   input: z.object({
@@ -58,7 +63,11 @@ export const searchCustomers = action({
   label: { en: 'Search customers' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Stripe customers for '${calls[0].input.email}'`
+      ? quoted(
+          calls[0].input.email,
+          (email) => `searched Stripe customers for ${email}`,
+          'searched Stripe customers',
+        )
       : `searched Stripe customers ${calls.length} times`,
   description: 'Search Stripe customers by email.',
   input: z.object({ email: z.string().email() }),
@@ -184,7 +193,11 @@ export const updateCustomer = action({
   summary: ({ calls }) =>
     calls.length === 1
       ? calls[0].input.name
-        ? `updated Stripe customer '${calls[0].input.name}'`
+        ? quoted(
+            calls[0].input.name,
+            (name) => `updated Stripe customer ${name}`,
+            'updated a Stripe customer',
+          )
         : 'updated a Stripe customer'
       : `updated ${calls.length} Stripe customers`,
   description: 'Update a Stripe customer.',

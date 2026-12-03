@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { assertDataPath, signal } from '../client.js';
@@ -124,7 +125,11 @@ export const describeObject = defineAction({
   label: { en: 'Describe object' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `described Salesforce object '${calls[0].input.object}'`
+      ? quoted(
+          calls[0].input.object,
+          (object) => `described Salesforce object ${object}`,
+          'described a Salesforce object',
+        )
       : `described ${calls.length} Salesforce objects`,
   description:
     "Describe one object's fields: type, whether custom, and for lookups the objects they point to. Pass ifModifiedSince to skip an unchanged object.",

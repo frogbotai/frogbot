@@ -1,4 +1,4 @@
-import { createPieceFile, filesCollectionSlug } from 'frogbot/pieces';
+import { createPieceFile, filesCollectionSlug, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type SlackClient, slackResponse, type SlackToken, slackValue } from './client.js';
@@ -85,9 +85,10 @@ export const uploadFile = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `uploaded ${calls.length} files to Slack`;
 
-    const name = calls[0].input.title || calls[0].input.filename || calls[0].input.file.name;
+    const { title, filename, file } = calls[0].input;
+    const name = [title, filename, file.name].find((value) => value?.trim());
 
-    return name ? `uploaded '${name}' to Slack` : 'uploaded a file to Slack';
+    return quoted(name, (name) => `uploaded ${name} to Slack`, 'uploaded a file to Slack');
   },
   description: 'Upload a file, optionally sharing it to a channel.',
   input: uploadFileInput,

@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -90,10 +91,18 @@ export const deleteRecord = defineAction({
 export const getRecordByField = defineAction({
   slug: 'getRecordByField',
   label: { en: 'Find record' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? `searched Salesforce ${calls[0].input.object} records for '${calls[0].input.value}'`
-      : `searched Salesforce records ${calls.length} times`,
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `searched Salesforce records ${calls.length} times`;
+
+    const object = calls[0].input.object.trim();
+    const records = object ? `Salesforce ${object} records` : 'Salesforce records';
+
+    return quoted(
+      calls[0].input.value,
+      (value) => `searched ${records} for ${value}`,
+      `searched ${records}`,
+    );
+  },
   description:
     'Find up to 200 records of an object whose field equals a value exactly, with all their fields.',
   input: z.object({

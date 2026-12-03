@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { SalesforceClient } from '../client.js';
@@ -6,6 +7,13 @@ import { dataRoot, extraFields, recordId } from '../config.js';
 import { defineAction } from '../define.js';
 import { changed, created, fieldValues } from '../records.js';
 import { campaignStatusOptions, picklistOptions, recordOptions } from './options.js';
+
+function fullName({ firstName, lastName }: { firstName?: string; lastName?: string }) {
+  return [firstName, lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' ');
+}
 
 const text = (label: string) => z.string().meta({ label });
 
@@ -52,7 +60,11 @@ export const createCase = defineAction({
   label: { en: 'Create case' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Salesforce case '${calls[0].input.subject}'`
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `created Salesforce case ${subject}`,
+          'created a Salesforce case',
+        )
       : `created ${calls.length} Salesforce cases`,
   description: 'Create a Case: a customer question, problem or request.',
   input: z.object({
@@ -107,7 +119,11 @@ export const createContact = defineAction({
   label: { en: 'Create contact' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Salesforce contact '${[calls[0].input.firstName, calls[0].input.lastName].filter(Boolean).join(' ')}'`
+      ? quoted(
+          fullName(calls[0].input),
+          (name) => `created Salesforce contact ${name}`,
+          'created a Salesforce contact',
+        )
       : `created ${calls.length} Salesforce contacts`,
   description: 'Create a Contact, optionally under an Account.',
   input: z.object({
@@ -171,7 +187,11 @@ export const createLead = defineAction({
   label: { en: 'Create lead' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Salesforce lead '${[calls[0].input.firstName, calls[0].input.lastName].filter(Boolean).join(' ')}'`
+      ? quoted(
+          fullName(calls[0].input),
+          (name) => `created Salesforce lead ${name}`,
+          'created a Salesforce lead',
+        )
       : `created ${calls.length} Salesforce leads`,
   description: 'Create a Lead.',
   input: z.object({
@@ -226,7 +246,11 @@ export const createNote = defineAction({
   label: { en: 'Create note' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `added Salesforce note '${calls[0].input.title}'`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `added Salesforce note ${title}`,
+          'added a Salesforce note',
+        )
       : `added ${calls.length} Salesforce notes`,
   description: 'Add a classic Note to a record.',
   input: z.object({
@@ -248,7 +272,11 @@ export const createOpportunity = defineAction({
   label: { en: 'Create opportunity' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Salesforce opportunity '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Salesforce opportunity ${name}`,
+          'created a Salesforce opportunity',
+        )
       : `created ${calls.length} Salesforce opportunities`,
   description: 'Create an Opportunity.',
   input: z.object({
@@ -307,7 +335,11 @@ export const createTask = defineAction({
   label: { en: 'Create task' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Salesforce task '${calls[0].input.subject}'`
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `created Salesforce task ${subject}`,
+          'created a Salesforce task',
+        )
       : `created ${calls.length} Salesforce tasks`,
   description:
     'Create a Task, optionally about a Contact or Lead (whoId) and another record (whatId).',
@@ -397,7 +429,11 @@ export const sendEmail = defineAction({
   label: { en: 'Log email' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `logged Salesforce email '${calls[0].input.subject}'`
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `logged Salesforce email ${subject}`,
+          'logged a Salesforce email',
+        )
       : `logged ${calls.length} Salesforce emails`,
   description:
     "Log an email to a Contact or Lead as a sent EmailMessage record, optionally related to another record. Salesforce records it on the activity timeline; it doesn't deliver it.",

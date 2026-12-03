@@ -1,11 +1,9 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type SlackClient, slackResponse, slackValue, slackValues } from './client.js';
 import { defineAction } from './define.js';
-
-function handleName(value: string) {
-  return `@${value.replace(/^@/, '')}`;
-}
+import { tagged } from './fields.js';
 
 const emailInput = z.object({ email: z.email() });
 
@@ -14,7 +12,11 @@ export const findUserByEmail = defineAction({
   label: { en: 'Find user by email' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `looked up Slack user '${calls[0].input.email}'`
+      ? quoted(
+          calls[0].input.email,
+          (email) => `looked up Slack user ${email}`,
+          'looked up a Slack user',
+        )
       : `looked up ${calls.length} Slack users`,
   description: 'Find a Slack user by exact email address.',
   input: emailInput,
@@ -32,7 +34,11 @@ export const findUserByHandle = defineAction({
   label: { en: 'Find user by handle' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `looked up Slack user '${handleName(calls[0].input.handle)}'`
+      ? quoted(
+          tagged('@', calls[0].input.handle),
+          (handle) => `looked up Slack user ${handle}`,
+          'looked up a Slack user',
+        )
       : `looked up ${calls.length} Slack users`,
   description: 'Find a Slack user by display-name handle.',
   input: handleInput,
@@ -177,7 +183,11 @@ export const getUserGroupByHandle = defineAction({
   label: { en: 'Get user group' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `got Slack user group '${handleName(calls[0].input.handle)}'`
+      ? quoted(
+          tagged('@', calls[0].input.handle),
+          (handle) => `got Slack user group ${handle}`,
+          'got a Slack user group',
+        )
       : `got ${calls.length} Slack user groups`,
   description: 'Get a Slack user group by handle.',
   input: handleInput,
@@ -217,7 +227,11 @@ export const updateUserGroupMembers = defineAction({
   label: { en: 'Update user group members' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `updated members of Slack user group '${handleName(calls[0].input.handle)}'`
+      ? quoted(
+          tagged('@', calls[0].input.handle),
+          (handle) => `updated members of Slack user group ${handle}`,
+          'updated members of a Slack user group',
+        )
       : `updated ${calls.length} Slack user groups`,
   description: 'Replace or append members in a Slack user group.',
   input: updateUserGroupMembersInput,

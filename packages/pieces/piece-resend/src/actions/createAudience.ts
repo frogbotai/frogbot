@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -9,7 +10,11 @@ export const createAudience = defineAction({
   label: { en: 'Create audience' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Resend audience '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Resend audience ${name}`,
+          'created a Resend audience',
+        )
       : `created ${calls.length} Resend audiences`,
   description: 'Create an audience',
   idempotent: false,
