@@ -1,11 +1,18 @@
 import { readdirSync } from 'node:fs';
 
-import { getTranslation, type I18nClient } from '@payloadcms/translations';
 import { z } from 'zod';
 
 import { pieceFactoryDefinition } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { PieceActionDefinition } from '../../../../packages/frogbot/src/pieces/types.js';
-import type { ToolSummaryCall } from '../../../../packages/frogbot/src/tools/types.js';
+import type {
+  ToolLabel,
+  ToolSummary,
+  ToolSummaryCall,
+} from '../../../../packages/frogbot/src/tools/types.js';
+
+type Summarize = Extract<ToolSummary, (...args: never[]) => string>;
+
+type I18nClient = Parameters<Summarize>[0]['i18n'];
 
 type JsonSchema = {
   type?: string | string[];
@@ -93,14 +100,18 @@ export function sampleInput(input: z.ZodType, full: boolean): unknown {
   return sample(schema, 'value', full);
 }
 
+function translate(label: ToolLabel): string {
+  if (typeof label === 'function') return label({ i18n, t: i18n.t });
+
+  return typeof label === 'string' ? label : (label.en ?? '');
+}
+
 function words(action: PieceActionDefinition, calls: ToolSummaryCall[]): string | undefined {
   const { summary } = action;
 
   if (summary === undefined) return undefined;
 
-  return typeof summary === 'function'
-    ? summary({ calls, i18n, t: i18n.t })
-    : getTranslation(summary, i18n);
+  return typeof summary === 'function' ? summary({ calls, i18n, t: i18n.t }) : translate(summary);
 }
 
 /** Each action of every piece factory in `dir`, with its summary of one, three and a minimal call. */
@@ -122,7 +133,7 @@ export async function pieceSummaryRows(dir: string): Promise<ActionSummaryRow[]>
 
     for (const action of definition.actions as PieceActionDefinition[]) {
       const full = { input: sampleInput(action.input, true) };
-      const label = action.label === undefined ? undefined : getTranslation(action.label, i18n);
+      const label = action.label === undefined ? undefined : translate(action.label);
 
       rows.push({
         piece: definition.slug,
