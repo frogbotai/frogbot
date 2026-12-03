@@ -59,6 +59,7 @@
     "plugins",
     "rich-text",
     "roles",
+    "saml",
     "sdk",
     "search/tool",
     "select",

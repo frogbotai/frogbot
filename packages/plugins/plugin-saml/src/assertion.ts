@@ -52,19 +52,24 @@ function time(value: string | null): number | undefined {
 }
 
 /**
- * Checks the decoded response before node-saml reads it: no DOCTYPE, no SHA-1, exactly one
+ * Checks the decoded response before node-saml reads it: no DOCTYPE, no SHA-1 algorithm (read
+ * after entity decoding, so `sha&#49;` counts), exactly one
  * plaintext assertion and it a direct child of the `Response`, and `Destination`, when present,
  * the ACS URL. Returns the unverified `InResponseTo`, which only routes the response: it is
  * checked again on the signed data.
  */
 export function precheckResponse(xml: string, acs: string): { inResponseTo: string | null } {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) refuse();
-  if (/Algorithm\s*=\s*["'][^"']*sha1["']/i.test(xml)) refuse();
 
   const root = parse(xml);
   if (root.namespaceURI !== PROTOCOL || root.localName !== 'Response') refuse();
 
   const document = root.ownerDocument;
+  const algorithms = Array.from(document.getElementsByTagName('*')).map(
+    (element) => element.getAttribute('Algorithm') ?? '',
+  );
+
+  if (algorithms.some((algorithm) => /sha1$/i.test(algorithm.trim()))) refuse();
   if (document.getElementsByTagNameNS(ASSERTION, 'EncryptedAssertion').length) {
     throw samlError('saml.encrypted-assertion');
   }

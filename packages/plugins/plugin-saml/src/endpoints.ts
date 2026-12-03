@@ -30,8 +30,9 @@ const redirect = (location: string, headers: Headers) => {
 
 /** `value` as a path on `origin`; throws `saml.flow` for anything else. */
 export function safeReturnTo(value: string, origin: string): string {
-  const url = new URL(value, origin);
+  const url = URL.parse(value, origin);
   if (
+    !url ||
     !value ||
     value !== value.trim() ||
     /[\\\p{Cc}]/u.test(value) ||

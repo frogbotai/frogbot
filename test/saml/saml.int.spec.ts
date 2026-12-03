@@ -187,6 +187,13 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect(await response.json()).toMatchObject({ code: 'saml.flow' });
   });
 
+  it('refuses a malformed returnTo with saml.flow', async () => {
+    const response = await request(`${okta}?returnTo=${encodeURIComponent('http://[')}`);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'saml.flow' });
+  });
+
   it('signs in through start, ACS, 303 and finish, creating the user and pinning the subject', async () => {
     const { acs, finish, done } = await signIn({ returnTo: '/admin/account' });
 
@@ -249,6 +256,29 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect(bare.headers.getSetCookie().some((value) => /Max-Age=0/.test(value))).toBe(true);
     expect(retried.status).toBe(400);
     expect(await usersWith('users', 'other-browser@example.com')).toEqual([]);
+  });
+
+  it('signs in once when one finish link is opened three times at once', async () => {
+    const flow = await start();
+    const acs = await post(okta, {
+      SAMLResponse: encode(
+        signedResponse({
+          key,
+          acs: `${okta}/acs`,
+          audience: `${okta}/metadata`,
+          requestId: flow.requestId,
+          assertion: { nameID: 'race@example.com', attributes: { uid: 'uid-race' } },
+        }),
+      ),
+      RelayState: flow.relayState,
+    });
+
+    const finish = acs.headers.get('location')!;
+    const results = await Promise.all(
+      [1, 2, 3].map(() => request(finish, { headers: { cookie: flow.cookie } })),
+    );
+
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 400, 400]);
   });
 
   it('refuses the finish link with another flow cookie value', async () => {

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
+import type { KVStoreValue } from 'payload';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { precheckResponse } from '../../../packages/plugins/plugin-saml/src/assertion.js';
@@ -53,11 +54,12 @@ const optionsWith = (overrides: Partial<SamlPluginOptions> = {}): SamlPluginOpti
 });
 
 function memoryKV() {
-  const store = new Map<string, unknown>();
+  const store = new Map<string, KVStoreValue>();
 
   return {
-    get: (k: string) => Promise.resolve(store.get(k) ?? null),
-    set: (k: string, value: unknown) => {
+    get: <T extends KVStoreValue>(k: string) =>
+      Promise.resolve((store.get(k) as T | undefined) ?? null),
+    set: (k: string, value: KVStoreValue) => {
       store.set(k, value);
 
       return Promise.resolve();
@@ -67,7 +69,7 @@ function memoryKV() {
 
       return Promise.resolve();
     },
-    setIfAbsent: (k: string, value: unknown) => {
+    setIfAbsent: (k: string, value: KVStoreValue) => {
       if (store.has(k)) return Promise.resolve(false);
 
       store.set(k, value);
@@ -210,6 +212,20 @@ describe('SAML response: signature', () => {
 
     const xml = responseXml({ body: signed, destination: urls.acs, inResponseTo: flow.requestId });
 
+    await expect(flow.accept(xml)).rejects.toMatchObject(refused);
+  });
+
+  it('refuses SHA-1 written with a character reference', async () => {
+    const flow = await pending();
+    const signed = sign(
+      assertionXml({ recipient: urls.acs, audience: urls.entityId, inResponseTo: flow.requestId }),
+      key,
+      { algorithms: SHA1 },
+    ).replace(/sha1"/g, 'sha&#49;"');
+
+    const xml = responseXml({ body: signed, destination: urls.acs, inResponseTo: flow.requestId });
+
+    expect(xml).not.toMatch(/sha1"/);
     await expect(flow.accept(xml)).rejects.toMatchObject(refused);
   });
 
