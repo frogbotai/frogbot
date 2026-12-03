@@ -59,17 +59,23 @@ export function buildSignInEndpoints({
   collectionSlug,
   methods,
   beforeSignIn = [],
+  errorURL,
 }: {
   collectionSlug: string;
   methods: SignInMethod[];
   beforeSignIn?: CollectionBeforeSignInHook[];
+  errorURL?: string;
 }): Endpoint[] {
   if (!methods.length) return [];
   const methodFor = (req: FrogBotRequest) =>
     methods.find(({ slug }) => slug === req.routeParams?.piece);
 
-  const failure = (req: FrogBotRequest, error: unknown, headers: Headers, denied?: boolean) =>
-    signInFailureResponse({ req, error, headers, collectionSlug, denied });
+  const failure = (
+    req: FrogBotRequest,
+    error: unknown,
+    headers: Headers,
+    { denied, errorTo }: { denied?: boolean; errorTo?: string } = {},
+  ) => signInFailureResponse({ req, error, headers, collectionSlug, denied, errorTo, errorURL });
 
   return [
     {
@@ -78,11 +84,15 @@ export function buildSignInEndpoints({
       handler: async (req) => {
         const headers = new Headers({ 'cache-control': 'no-store' });
         const method = methodFor(req);
-        if (!method) return failure(req, unknownMethod(), headers);
+        const params = new URL(req.url!).searchParams;
+        const errorTo = params.getAll('errorTo').length === 1 ? params.get('errorTo')! : undefined;
+        if (!method) return failure(req, unknownMethod(), headers, { errorTo });
         try {
           const urls = await routeURLs({ req, collectionSlug, method });
-          const params = new URL(req.url!).searchParams;
-          if (params.getAll('returnTo').length > 1) throw frogbotError('oauth.state');
+          if (params.getAll('returnTo').length > 1 || params.getAll('errorTo').length > 1) {
+            throw frogbotError('oauth.state');
+          }
+
           const started = await createOAuthState({
             kv: req.frogbot.kv,
             encryption: req.frogbot.config.connections.encryption,
@@ -92,6 +102,7 @@ export function buildSignInEndpoints({
             callbackUrl: urls.callbackUrl,
             cookiePrefix: urls.cookiePrefix,
             returnTo: params.get('returnTo') ?? urls.returnTo,
+            errorTo,
             req,
           });
 
@@ -100,7 +111,7 @@ export function buildSignInEndpoints({
 
           return new Response(null, { status: 302, headers });
         } catch (error) {
-          return failure(req, error, headers);
+          return failure(req, error, headers, { errorTo });
         }
       },
     },
@@ -112,6 +123,7 @@ export function buildSignInEndpoints({
         const method = methodFor(req);
         if (!method) return failure(req, unknownMethod(), headers);
         let denied = false;
+        let errorTo: string | undefined;
 
         try {
           const { callbackUrl, cookiePrefix } = await routeURLs({ req, collectionSlug, method });
@@ -131,6 +143,7 @@ export function buildSignInEndpoints({
           });
 
           headers.set('set-cookie', clearCookie);
+          errorTo = intent.errorTo;
 
           if (params.has('error') || params.getAll('code').length !== 1) {
             denied = params.get('error') === 'access_denied';
@@ -204,7 +217,7 @@ export function buildSignInEndpoints({
             headers,
           });
         } catch (error) {
-          return failure(req, error, headers, denied);
+          return failure(req, error, headers, { denied, errorTo });
         }
       },
     },

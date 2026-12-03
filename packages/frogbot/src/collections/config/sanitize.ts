@@ -271,6 +271,7 @@ export function sanitizeCollection(
 
     const {
       signIn: _signIn,
+      signInErrorURL: _signInErrorURL,
       strategies,
       cookies,
       forgotPassword,
@@ -364,7 +365,12 @@ export function sanitizeCollection(
   out.endpoints = wrapEndpointList(
     [
       ...(signIn.length
-        ? buildSignInEndpoints({ collectionSlug: c.slug, methods: signIn, beforeSignIn })
+        ? buildSignInEndpoints({
+            collectionSlug: c.slug,
+            methods: signIn,
+            beforeSignIn,
+            errorURL: typeof c.auth === 'object' ? c.auth.signInErrorURL : undefined,
+          })
         : []),
       ...(c.endpoints || []),
       ...(search ? buildSearchEndpoints({ collection: c.slug }) : []),

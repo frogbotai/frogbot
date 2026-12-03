@@ -12,6 +12,17 @@ export function validateSignIn(collection: CollectionConfig): SignInMethod[] {
   };
 
   if (!Array.isArray(auth.signIn)) fail('must be an array.');
+  if (
+    auth.signInErrorURL !== undefined &&
+    (typeof auth.signInErrorURL !== 'string' ||
+      !auth.signInErrorURL.startsWith('/') ||
+      auth.signInErrorURL.startsWith('//'))
+  ) {
+    throw new Error(
+      `[frogbot] Collection '${collection.slug}' signInErrorURL must be a path on this site, such as '/sign-in-error'.`,
+    );
+  }
+
   if (!auth.signIn.length) return [];
   if (
     auth.disableLocalStrategy &&

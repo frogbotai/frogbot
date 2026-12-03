@@ -1,5 +1,7 @@
+import type { SanitizedConfig } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
+import { safeReturnTo } from '../../connections/oauth/state.js';
 import { problemResponse } from '../../errors/afterError.js';
 import { toFrogBotError } from '../../errors/toProblem.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -32,10 +34,56 @@ export const isNavigation = (headers: Headers) =>
 export const signInFailure = (error: unknown, denied = false): SignInFailure =>
   denied ? 'access_denied' : (failureForCode[toFrogBotError(error).code] ?? 'failed');
 
+const inside = (pathname: string, prefix: string) =>
+  !prefix || pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+function errorDestination({
+  config,
+  origin,
+  reason,
+  candidates,
+}: {
+  config: Pick<SanitizedConfig, 'admin' | 'routes'>;
+  origin: string;
+  reason: SignInFailure;
+  candidates: (string | undefined)[];
+}): string | undefined {
+  const api = config.routes.api.replace(/\/+$/, '');
+  const admin = config.routes.admin.replace(/\/+$/, '');
+  const login = formatAdminURL({
+    adminRoute: config.routes.admin,
+    path: config.admin.routes.login,
+  });
+
+  for (const candidate of candidates) {
+    if (candidate === undefined) continue;
+    let url: URL;
+    try {
+      url = new URL(safeReturnTo(candidate, origin), origin);
+    } catch {
+      continue;
+    }
+
+    if (
+      (api && inside(url.pathname, api)) ||
+      (url.pathname !== login && inside(url.pathname, admin))
+    ) {
+      continue;
+    }
+
+    url.searchParams.set('error', reason);
+
+    return `${url.pathname}${url.search}${url.hash}`;
+  }
+
+  return undefined;
+}
+
 /**
  * A sign-in endpoint's answer to a failure. The detail is logged with the request id first. An API
- * caller gets the Problem; a browser goes back to the admin login page with a fixed `?error=` code,
- * or, for a collection with no login page, gets a page with that code's message.
+ * caller gets the Problem. A browser goes to the sign-in's `errorTo`, else the collection's
+ * `errorURL`, with a fixed `?error=` code; when neither is usable, the admin collection returns to
+ * the admin login page and any other collection gets a page with that code's message.
  */
 export async function signInFailureResponse({
   req,
@@ -43,12 +91,18 @@ export async function signInFailureResponse({
   headers,
   collectionSlug,
   denied,
+  errorTo,
+  errorURL,
 }: {
   req: FrogBotRequest;
   error: unknown;
   headers: Headers;
   collectionSlug: string;
   denied?: boolean;
+  /** The sign-in's own error destination, as the start endpoint received it. */
+  errorTo?: string;
+  /** The collection's `signInErrorURL`. */
+  errorURL?: string;
 }): Promise<Response> {
   const problem = problemResponse(error, { req, logger: req.frogbot.logger });
 
@@ -63,14 +117,21 @@ export async function signInFailureResponse({
 
   const reason = signInFailure(error, denied);
   const config = await req.frogbot.config._internal.payloadConfig;
+  const location = errorDestination({
+    config,
+    origin: config.serverURL || new URL(req.url!).origin,
+    reason,
+    candidates: [
+      errorTo,
+      errorURL,
+      collectionSlug === config.admin.user
+        ? formatAdminURL({ adminRoute: config.routes.admin, path: config.admin.routes.login })
+        : undefined,
+    ],
+  });
 
-  if (collectionSlug === config.admin.user) {
-    const login = formatAdminURL({
-      adminRoute: config.routes.admin,
-      path: config.admin.routes.login,
-    });
-
-    headers.set('location', `${login}?error=${reason}`);
+  if (location) {
+    headers.set('location', location);
 
     return new Response(null, { status: 302, headers });
   }
