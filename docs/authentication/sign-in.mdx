@@ -230,7 +230,7 @@ On Dojo, the [Dojo plugin](/plugins/dojo#sign-in-with-dojo) adds "Continue with 
 
 When the provider refuses someone, or FrogBot does, a person who clicked a sign-in button goes back to a page with a short, translated message. By default:
 
-- On the admin's user collection, the admin login page, with the reason in `?error=`, for example `/admin/login?error=sign_up_closed`. The message shows above the sign-in buttons.
+- On the admin's user collection, the admin login page, with the reason in `?error=`, for example `/admin/login?error=sign_up_closed`. The message shows above the sign-in buttons. While the collection has no users yet, it goes to `/admin/create-first-user` instead, which shows the message the same way.
 - On any other collection, which has no login page, a small page with the message and a "Back" link to `/`.
 
 | `error`            | When                                                                  | Message                                                            |
@@ -238,7 +238,7 @@ When the provider refuses someone, or FrogBot does, a person who clicked a sign-
 | `access_denied`    | The provider answered `access_denied`, as Okta does for a person not assigned to the app | "Your account isn't allowed to use this app. Ask an admin."        |
 | `sign_up_closed`   | The person has no account and `access.create` refused them            | "This app doesn't let new people sign up. Ask an admin to add you." |
 | `unverified_email` | The account's email isn't verified                                    | "Verify your email with the provider, then try again."             |
-| `expired`          | The sign-in's `state` is missing, used or expired, or `returnTo` is off this site                   | "That sign-in took too long. Try again."                           |
+| `expired`          | The sign-in's `state` is missing, used or expired, or `returnTo` or `errorTo` is off this site       | "That sign-in took too long. Try again."                           |
 | `failed`           | Anything else, including a setup error                                | "Sign-in failed. Try again, or ask an admin."                      |
 
 The code only picks one of these messages, so an edited URL can't show other text. The full reason goes to the server log with the request id, which the response's `X-Request-Id` header carries.
@@ -247,7 +247,7 @@ A request is from a browser when it sends `Sec-Fetch-Mode: navigate` or an `Acce
 
 ### Use your own error page
 
-To show the message on a page of your own, give the collection a `signInErrorURL`. FrogBot sends the browser there with the code added, and your page turns the code into a message.
+To show the message on a page of your own, give the collection a `signInErrorURL`. FrogBot sends the browser there with `error=<code>` added to the URL's own query, replacing any `error` already in it, and your page turns the code into a message.
 
 ```ts
 {
@@ -261,7 +261,7 @@ To show the message on a page of your own, give the collection a `signInErrorURL
 
 One sign-in can choose its own page with `errorTo` next to `returnTo`, for example `/api/customers/sign-in/google?returnTo=/account&errorTo=/checkout`. FrogBot keeps it with the sign-in, so it still applies when the provider sends the person back.
 
-The first of these that works is used: the sign-in's `errorTo`, then the collection's `signInErrorURL`, then the default above. An `errorTo` that isn't a path on this site refuses the sign-in before it reaches the provider, as an unsafe `returnTo` does. A destination under the API route, or inside the admin other than its login page, is skipped, because those can't be opened without signing in and could send the person round in a loop. FrogBot doesn't check `signInErrorURL` against those routes at startup, so a value there is skipped too. The page you choose must also open without a signed-in user. Only the five codes are ever added to the URL, never the provider's own text.
+The first of these that works is used: the sign-in's `errorTo`, then the collection's `signInErrorURL`, then the default above. An `errorTo` that isn't a path on this site refuses the sign-in before it reaches the provider, as an unsafe `returnTo` does. A destination under the API route, or inside the admin other than its login and create-first-user pages, is skipped, because those can't be opened without signing in and could send the person round in a loop. At startup, `signInErrorURL` must pass the same path check as `errorTo`; FrogBot doesn't check it against those routes, so a value there is skipped too. The page you choose must also open without a signed-in user. Only the five codes are ever added to the URL, never the provider's own text.
 
 Change a message by setting its key under `frogbot` in your config's `i18n.translations`, for example `frogbot.signInSignUpClosed`. The keys are `signInAccessDenied`, `signInSignUpClosed`, `signInUnverifiedEmail`, `signInExpired` and `signInFailed`.
 
