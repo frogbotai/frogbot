@@ -25,6 +25,7 @@ export const labelOptions = (
   ['gray', 'blue', 'green', 'yellow', 'red', 'pink', 'purple'] satisfies OptionColor[]
 ).map((color) => ({ label: color[0].toUpperCase() + color.slice(1), value: color, color }));
 export const reportsPath = '/reports';
+export const toolRunPath = '/browser/tool-run-chat';
 export const insightsPath = '/insights';
 export const robotSettings = { label: 'Robot', path: 'robot' };
 export const hiddenSettings = { label: 'Vault', path: 'vault' };
