@@ -28,10 +28,10 @@ export const documentTransformers = composed.transformers;
 
 /** Replaces the editor's content with `markdown`. Call inside `editor.update`. */
 export function $importDocument(markdown: string): void {
-  $convertFromMarkdownString(markdown, [...documentTransformers], undefined, true);
+  $convertFromMarkdownString(markdown, [...documentTransformers]);
 }
 
 /** The editor's content as markdown. Call inside `editor.read` or `editor.update`. */
 export function $exportDocument(): string {
-  return $convertToMarkdownString([...documentTransformers], undefined, true);
+  return $convertToMarkdownString([...documentTransformers]);
 }
