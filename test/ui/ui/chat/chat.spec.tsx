@@ -823,8 +823,8 @@ describe('Chat', () => {
   });
 
   it.each([
-    ['stop', 'ready', () => fireEvent.click(screen.getByText('Stop'))],
-    ['error', 'error', () => undefined],
+    ['stop', 'ready', (): void => void fireEvent.click(screen.getByText('Stop'))],
+    ['error', 'error', (): void => undefined],
   ] as const)(
     'ends the turn on %s with a tool still running, so a retry counts from 0s',
     (_, status, end) => {
