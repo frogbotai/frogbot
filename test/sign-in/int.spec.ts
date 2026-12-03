@@ -54,9 +54,21 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
     piece = 'work',
     code = 'person@example.com',
     returnTo,
-  }: { collection?: string; piece?: string; code?: string; returnTo?: string } = {}) => {
+    errorTo,
+  }: {
+    collection?: string;
+    piece?: string;
+    code?: string;
+    returnTo?: string;
+    errorTo?: string;
+  } = {}) => {
+    const query = new URLSearchParams({
+      ...(returnTo === undefined ? {} : { returnTo }),
+      ...(errorTo === undefined ? {} : { errorTo }),
+    }).toString();
+
     const response = await request(
-      `/rest/v1/${collection}/sign-in/${piece}${returnTo === undefined ? '' : `?returnTo=${encodeURIComponent(returnTo)}`}`,
+      `/rest/v1/${collection}/sign-in/${piece}${query ? `?${query}` : ''}`,
     );
 
     expect(response.status).toBe(302);
@@ -223,6 +235,11 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
         })),
         { slug: 'password-users', auth: true, fields: [] },
         { slug: 'members', auth: { signIn: [method] }, fields: [] },
+        {
+          slug: 'portal',
+          auth: { signIn: [method], signInErrorURL: '/portal/sign-in?from=app#top' },
+          fields: [],
+        },
         {
           slug: 'domain-members',
           access: { create: domainAccess },
@@ -1166,6 +1183,86 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
       ],
     ])('redirects %s before any state is known', async (_, path, code) => {
       expectLogin(await visit(path), code);
+    });
+
+    it("sends a collection's signInErrorURL the fixed code, keeping its own query", async () => {
+      const flow = await authorize({ collection: 'portal' });
+      flow.callback.searchParams.set('error', 'access_denied');
+      const response = await browse(flow);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(
+        '/portal/sign-in?from=app&error=access_denied#top',
+      );
+    });
+
+    it("prefers the sign-in's errorTo, carried through the state", async () => {
+      for (const collection of ['users', 'portal']) {
+        const flow = await authorize({ collection, errorTo: '/oops?keep=1' });
+        flow.callback.searchParams.set('error', 'access_denied');
+
+        expect((await browse(flow)).headers.get('location')).toBe(
+          '/oops?keep=1&error=access_denied',
+        );
+      }
+    });
+
+    it('uses errorTo on the start endpoint too, and only once given', async () => {
+      expect(
+        (await visit('/rest/v1/users/sign-in/nope?errorTo=/oops')).headers.get('location'),
+      ).toBe('/oops?error=failed');
+      expect(
+        (await visit('/rest/v1/users/sign-in/work?errorTo=/a&errorTo=/b')).headers.get('location'),
+      ).toBe('/control/login?error=expired');
+    });
+
+    it.each([
+      ['off the site', 'https://evil.example/x'],
+      ['protocol-relative', '//evil.example/x'],
+    ])('refuses an errorTo %s at the start, and falls back', async (_, errorTo) => {
+      const response = await visit(
+        `/rest/v1/portal/sign-in/work?errorTo=${encodeURIComponent(errorTo)}`,
+      );
+
+      expect(response.headers.get('location')).toBe('/portal/sign-in?from=app&error=expired#top');
+    });
+
+    it.each([
+      ['users', '/control/collections/users', '/control/login?error=access_denied'],
+      ['users', '/control/login', '/control/login?error=access_denied'],
+      [
+        'portal',
+        '/rest/v1/portal/sign-in/work',
+        '/portal/sign-in?from=app&error=access_denied#top',
+      ],
+    ])(
+      'skips an errorTo that needs sign-in or loops back into it (%s, %s)',
+      async (collection, errorTo, location) => {
+        const flow = await authorize({ collection, errorTo });
+        flow.callback.searchParams.set('error', 'access_denied');
+
+        expect((await browse(flow)).headers.get('location')).toBe(location);
+      },
+    );
+
+    it('gives a collection with no usable destination the built-in page', async () => {
+      const flow = await authorize({ collection: 'members', errorTo: '/rest/v1/members/me' });
+      flow.callback.searchParams.set('error', 'access_denied');
+      const response = await browse(flow);
+
+      expect(response.status).toBe(400);
+      expect(response.headers.get('location')).toBeNull();
+      expect(await response.text()).toContain('Your account isn&#39;t allowed to use this app.');
+    });
+
+    it('keeps the Problem for an API caller whatever the destinations', async () => {
+      const flow = await authorize({ collection: 'portal', errorTo: '/oops' });
+      flow.callback.searchParams.set('error', 'access_denied');
+      const response = await browse(flow, {});
+
+      expect(response.status).toBe(400);
+      expect(response.headers.get('location')).toBeNull();
+      expect(await response.json()).toMatchObject({ code: 'oauth.tokens' });
     });
 
     it('answers a collection with no login page with a page holding the fixed message, at the failure status', async () => {

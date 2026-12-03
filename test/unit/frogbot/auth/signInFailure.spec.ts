@@ -7,6 +7,8 @@ import {
   SIGN_IN_FAILURES,
   signInFailure,
 } from '../../../../packages/frogbot/src/auth/signIn/failure.js';
+import { validateSignIn } from '../../../../packages/frogbot/src/auth/signIn/validate.js';
+import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 
 describe('sign-in failure codes', () => {
@@ -71,5 +73,26 @@ describe('sign-in failure page', () => {
     expect(html).toContain('<a href="/">Back &#38; home</a>');
     expect(html).not.toContain('<script');
     expect(html).not.toContain('refresh');
+  });
+});
+
+describe('signInErrorURL', () => {
+  const collection = (signInErrorURL: unknown): CollectionConfig => ({
+    slug: 'people',
+    auth: { signIn: [], signInErrorURL } as CollectionConfig['auth'],
+    fields: [],
+  });
+
+  it.each(['https://evil.example/x', '//evil.example/x', 'relative', 7])(
+    'refuses %j, which is not a path on this site',
+    (value) => {
+      expect(() => validateSignIn(collection(value))).toThrow(
+        "Collection 'people' signInErrorURL must be a path on this site",
+      );
+    },
+  );
+
+  it('accepts a path with a query', () => {
+    expect(validateSignIn(collection('/sign-in-error?from=app'))).toEqual([]);
   });
 });
