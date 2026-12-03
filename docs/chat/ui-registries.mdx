@@ -105,8 +105,9 @@ import { LinkList } from '@frogbotai/ui/chat/tools'
 | `url` | `string` | The page. Its host, without `www.`, shows after the title. |
 | `title` | `string` | The page's title. |
 | `snippet` | `string` | Up to two lines of text under the title. |
+| `favicon` | `string` | The site's icon from the tool result, such as Brave's `meta_url.favicon`. Only `https` URLs load. |
 
-Site icons come from `ChatProvider`'s [`faviconUrl`](/chat/ui-provider#provider-props). Without it, each row shows the host's first letter and no request leaves the page.
+A row shows `favicon`, then the icon from `ChatProvider`'s [`faviconUrl`](/chat/ui-provider#provider-props), then the host's first letter when neither is set or loads. Without both, no request leaves the page. The admin chat sets `faviconUrl` from [`admin.chat.faviconUrl`](/chat/overview#site-icons-in-link-rows).
 
 ## Tool renderer options
 

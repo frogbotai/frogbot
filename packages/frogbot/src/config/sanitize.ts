@@ -1,6 +1,6 @@
 import { buildConfig as payloadBuildConfig } from 'payload';
 
-import { sanitizeSettings, validateAppIcon } from '../admin/config/sanitize.js';
+import { sanitizeSettings, validateAppIcon, validateFaviconUrl } from '../admin/config/sanitize.js';
 import { validateAdminIcon } from '../admin/icons.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
 import { AGENT_SCHEDULE_TASK_SLUG, resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
@@ -209,6 +209,7 @@ export function sanitize(
   }
 
   validateAppIcon(config.admin?.meta?.appIcon);
+  validateFaviconUrl(config.admin?.chat?.faviconUrl);
 
   validateInternalPathReservations(config);
   validateCLICommands(config.cli?.commands);
