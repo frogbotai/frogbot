@@ -114,15 +114,13 @@ function pageFavicon(html: string, baseUrl: string): string | undefined {
 function pageTitle(html: string): string | undefined {
   const headEnd = html.search(/<\/head\s*>|<body\b/i);
   const head = headEnd === -1 ? html : html.slice(0, headEnd);
-  const title = toText(
-    (/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(head)?.[1] ?? '').replace(
-      /&#(x[\da-f]+|\d+);/gi,
-      (entity, code: string) => {
-        const point = code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code);
+  const title = toText(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(head)?.[1] ?? '').replace(
+    /&#(x[\da-f]+|\d+);/gi,
+    (entity, code: string) => {
+      const point = code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code);
 
-        return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
-      },
-    ),
+      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+    },
   );
 
   return title || undefined;

@@ -342,7 +342,7 @@ describe('fetchPage', () => {
     const page = await http.fetchPage({
       input: {
         url: await serve(
-          '<html><head><title> Frogs &amp; toads &#8211; &#x27;n&#39; more </title></head><body><title>Late</title></body></html>',
+          '<html><head><title> Frogs &amp; toads &#8211; &#x27;n&#39; &#60;more&#62; </title></head><body><title>Late</title></body></html>',
         ),
       },
       req: {} as never,
@@ -362,7 +362,7 @@ describe('fetchPage', () => {
       req: {} as never,
     });
 
-    expect(page.title).toBe("Frogs & toads – 'n' more");
+    expect(page.title).toBe("Frogs & toads – 'n' <more>");
     expect(bare).not.toHaveProperty('title');
     expect(markdown).not.toHaveProperty('title');
   });
