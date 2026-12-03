@@ -137,6 +137,8 @@ export type ChatProps = {
   userMessageActions?: ComponentType<MessageActionsSlotProps> | false;
   assistantMessageActions?: ComponentType<MessageActionsSlotProps> | false;
   panel?: ReactNode;
+  /** Replaces the composer and makes the chat read-only, for a chat that can't take new turns. */
+  readonlyNotice?: ReactNode;
 };
 
 function isSilentTurnError(error: Error) {
@@ -234,6 +236,7 @@ function ChatInner({
   onError,
   panel,
   placeholder,
+  readonlyNotice,
   reasoning,
   renderMessage,
   renderSidebar,
@@ -276,7 +279,7 @@ function ChatInner({
 
   const channel = activeChat.chat?.channel || undefined;
   const channelLabel = channel && (activeChat.chat?.channelLabel || channel);
-  const isReadonly = channelLabel !== undefined;
+  const isReadonly = channelLabel !== undefined || readonlyNotice !== undefined;
   const [aborted, setAborted] = useState(false);
   const [actionError, setActionError] = useState<Error>();
   const [branching, setBranching] = useState(false);
@@ -1281,6 +1284,8 @@ function ChatInner({
                 lastMessage && adapter.branchChat ? () => branchMessage(lastMessage) : undefined
               }
             />
+          ) : readonlyNotice !== undefined ? (
+            readonlyNotice
           ) : (
             <Composer
               ref={composerHandle}

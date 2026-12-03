@@ -367,3 +367,34 @@ describe('Chat for a channel conversation', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });
+
+describe('Chat with a readonly notice', () => {
+  it('replaces the composer with the notice and sends nothing', async () => {
+    server.fetch.mockReset();
+
+    server.fetch.mockImplementation((input) => {
+      const url = new URL(String(input));
+
+      if (url.pathname === '/api/frogbot') {
+        return Promise.resolve(
+          Response.json({
+            ai: { transcribe: false, speak: false },
+            chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' },
+            files: { slug: 'files' },
+            agents: [],
+          }),
+        );
+      }
+
+      return Promise.resolve(
+        Response.json(url.pathname === `/api/chats/${chatId}` ? webChat : { docs: [], agents: [] }),
+      );
+    });
+
+    const { container } = renderChat({ readonlyNotice: <p>Agent unavailable</p> });
+
+    expect(await screen.findByText('Agent unavailable')).toBeTruthy();
+    expect(container.querySelector('.fb-composer')).toBeNull();
+    expect(requests(`/api/agents/${agent}`)).toHaveLength(0);
+  });
+});

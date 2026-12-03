@@ -223,7 +223,7 @@ export default buildConfig({
 
 A `hidden` agent is left out of the pickers, @mentions, `GET /api/agents` and the [chat manifest](/chat/manifest), whatever its mode, but a request that names its slug still runs. Access applies first: an agent the person can't use is left out and refused as before.
 
-The refusal covers `POST /api/agents/:slug` and the routes that continue a turn (`settle` and editing a queued message). An old chat with a `subagent` agent stays readable, and its queued messages can still be deleted. [Channels](/pieces/slack), [schedules](#schedule-runs) and calls from code run the agent as before.
+The refusal covers `POST /api/agents/:slug` and the routes that continue a turn (`settle` and editing a queued message). A person's message already queued when an agent becomes `subagent` is discarded instead of run. An old chat with a `subagent` agent stays readable, and its queued messages can still be deleted. [Channels](/pieces/slack), [schedules](#schedule-runs) and calls from code run the agent as before.
 
 To pick the agent New chat opens, and to turn the pickers off, see [Choose what New chat opens](/chat/overview#choose-what-new-chat-opens).
 
