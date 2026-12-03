@@ -1,5 +1,5 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, findPieceFile } from 'frogbot/pieces';
+import { createPieceFile, readPieceFile } from 'frogbot/pieces';
 import { lookup } from 'mime-types';
 import { z } from 'zod';
 
@@ -25,65 +25,15 @@ export async function loadImage(
   id: string | number,
   overrideAccess: boolean,
 ): Promise<LoadedImage> {
-  req.signal?.throwIfAborted();
-
-  const doc = await findPieceFile(req, 'Image Helper', {
-    id,
-    depth: 0,
-    req,
-    overrideAccess,
-  });
-
-  if (typeof doc.url !== 'string') {
-    throw new Error(`[frogbot] Image '${id}' is unavailable.`);
-  }
-
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const originURL = config.serverURL || req.url;
-
-  if (!originURL) throw new Error('[frogbot] Image requests require a server URL.');
-
-  const origin = new URL(originURL);
-  const url = new URL(doc.url, origin);
-
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new Error(`[frogbot] Image '${id}' has an invalid URL.`);
-  }
-
-  const headers = new Headers();
-
-  if (url.origin === origin.origin) {
-    for (const name of ['authorization', 'cookie']) {
-      const value = req.headers.get(name);
-
-      if (value) headers.set(name, value);
-    }
-  }
-
-  const timeout = AbortSignal.timeout(30_000);
-  const response = await fetch(url, {
-    headers,
-    redirect: 'error',
-    signal: req.signal ? AbortSignal.any([req.signal, timeout]) : timeout,
-  });
-
-  if (!response.ok) {
-    throw new Error(`[frogbot] Image '${id}' is unavailable (${response.status}).`);
-  }
-
-  const name = typeof doc.filename === 'string' ? doc.filename : 'image';
+  const file = await readPieceFile(req, 'Image Helper', { id, req, overrideAccess });
+  const name = file.filename;
   const extension = name.includes('.') ? name.split('.').pop()?.toLowerCase() : undefined;
   const mimeType =
-    typeof doc.mimeType === 'string'
-      ? doc.mimeType
+    typeof file.doc.mimeType === 'string'
+      ? file.doc.mimeType
       : (extension && lookup(extension)) || 'application/octet-stream';
 
-  return {
-    data: Buffer.from(await response.arrayBuffer()),
-    name,
-    extension,
-    mimeType,
-  };
+  return { data: file.data, name, extension, mimeType };
 }
 
 export async function saveImage({

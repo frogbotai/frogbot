@@ -41,20 +41,32 @@ const create = vi.fn(({ file }: { file: { data: Buffer; name: string; mimetype: 
   return Promise.resolve({ id, url: `/files/${id}` });
 });
 
-const req = {
+const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) => {
+  const file = files.get(String(doc.id));
+
+  return file ? new Response(new Uint8Array(file.data)) : undefined;
+};
+
+const req: Record<string, unknown> = {
   headers: new Headers({ authorization: 'Bearer test' }),
   signal: undefined,
   url: 'https://app.test/api',
   frogbot: {
     config: {
       files: { slug: 'files' },
-      _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+      _internal: {
+        payloadConfig: Promise.resolve({
+          serverURL: 'https://app.test',
+          collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+        }),
+      },
     },
     findByID,
     create,
+    createRequest: () => Promise.resolve(req),
     connections: { resolvePieceCredential: vi.fn() },
   },
-} as never;
+};
 
 async function pdf(pageCount = 1, text?: string) {
   const document = await PDFDocument.create();
@@ -96,14 +108,7 @@ beforeEach(async () => {
 
   vi.stubGlobal(
     'fetch',
-    vi.fn((input: URL) => {
-      const id = new URL(String(input)).pathname.split('/').pop()!;
-      const file = files.get(id);
-
-      return Promise.resolve(
-        new Response(file ? new Uint8Array(file.data) : null, { status: file ? 200 : 404 }),
-      );
-    }),
+    vi.fn(() => Promise.resolve(new Response(null, { status: 403 }))),
   );
 });
 
@@ -119,8 +124,11 @@ describe('pdf', () => {
 
   it('creates PDFs from text and images', async () => {
     const piece = createPdf();
-    const text = await piece.createPdfFromText({ input: { text: 'first\nsecond' }, req });
-    const image = await piece.createPdfFromImage({ input: { image: 'image' }, req });
+    const text = await piece.createPdfFromText({
+      input: { text: 'first\nsecond' },
+      req: req as never,
+    });
+    const image = await piece.createPdfFromImage({ input: { image: 'image' }, req: req as never });
 
     expect(await PDFDocument.load(files.get(text.id as string)!.data)).toHaveProperty(
       'getPageCount',
@@ -132,19 +140,21 @@ describe('pdf', () => {
   it('counts, extracts text, merges, and rearranges pages', async () => {
     const piece = createPdf();
 
-    await expect(piece.countPdfPages({ input: { file: 'two' }, req })).resolves.toBe(2);
-    await expect(piece.extractPdfText({ input: { file: 'one' }, req })).resolves.toContain(
-      'hello 1',
+    await expect(piece.countPdfPages({ input: { file: 'two' }, req: req as never })).resolves.toBe(
+      2,
     );
+    await expect(
+      piece.extractPdfText({ input: { file: 'one' }, req: req as never }),
+    ).resolves.toContain('hello 1');
 
     const merged = await piece.mergePdfFiles({
       input: { files: ['one', 'two'], outputFileName: 'joined' },
-      req,
+      req: req as never,
     });
 
     const extracted = await piece.extractPdfPages({
       input: { file: 'two', pageRanges: [{ startPage: -1, endPage: -1 }] },
-      req,
+      req: req as never,
     });
 
     expect((await PDFDocument.load(files.get(merged.id as string)!.data)).getPageCount()).toBe(3);
@@ -167,7 +177,7 @@ describe('pdf', () => {
           },
         ],
       },
-      req,
+      req: req as never,
     });
 
     const image = await piece.stampPdfImages({
@@ -175,9 +185,46 @@ describe('pdf', () => {
         file: text.id,
         items: [{ image: 'image', distanceFromLeft: 20, distanceFromTop: 20, scale: 1 }],
       },
-      req,
+      req: req as never,
     });
 
     expect((await PDFDocument.load(files.get(image.id as string)!.data)).getPageCount()).toBe(2);
+  });
+});
+
+describe('pdf files in a chat turn', () => {
+  it('reads an asset pointer’s bytes from storage when the request carries no credentials', async () => {
+    const handler = vi.fn((_req: unknown, { doc }: { doc: { id: string } }) => {
+      const file = files.get(String(doc.id));
+
+      return file ? new Response(new Uint8Array(file.data)) : undefined;
+    });
+
+    const turnReq: Record<string, unknown> = {
+      headers: new Headers(),
+      user: { id: 'user-1' },
+      context: {},
+      frogbot: {
+        config: {
+          chat: { enabled: true, assetsSlug: 'assets' },
+          files: { slug: 'files' },
+          _internal: {
+            payloadConfig: Promise.resolve({
+              serverURL: 'https://app.test',
+              collections: [{ slug: 'assets', upload: { handlers: [handler] } }],
+            }),
+          },
+        },
+        findByID,
+        createRequest: () => Promise.resolve(turnReq),
+      },
+    };
+
+    await expect(
+      createPdf().countPdfPages({ input: { file: 'asset:two' }, req: turnReq as never }),
+    ).resolves.toBe(2);
+    expect(findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'assets', id: 'two' }),
+    );
   });
 });

@@ -1,5 +1,5 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, filesCollectionSlug, findPieceFile } from 'frogbot/pieces';
+import { createPieceFile, filesCollectionSlug, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type GoogleDriveClient, requestOptions } from './client.js';
@@ -16,59 +16,18 @@ export async function loadFile({
   req,
   file,
   overrideAccess,
-  signal = req.signal ?? undefined,
 }: {
   req: FrogBotRequest;
   file: z.output<typeof fileReference>;
   overrideAccess: boolean;
-  signal?: AbortSignal;
 }): Promise<FileContent> {
-  signal?.throwIfAborted();
-  const doc = await findPieceFile(req, 'Google Drive', {
+  const content = await readPieceFile(req, 'Google Drive', {
     id: file.fileId,
-    depth: 0,
     req,
     overrideAccess,
   });
 
-  if (typeof doc.url !== 'string') throw new Error('[frogbot] File is unavailable.');
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const originURL = config.serverURL || req.url;
-  if (!originURL) throw new Error('[frogbot] File requests require a server URL.');
-  const origin = new URL(originURL);
-  const url = new URL(doc.url, origin);
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new Error('[frogbot] File URL is invalid.');
-  }
-
-  const headers = new Headers();
-  if (url.origin === origin.origin) {
-    for (const name of ['authorization', 'cookie']) {
-      const value = req.headers.get(name);
-      if (value) headers.set(name, value);
-    }
-  }
-
-  const timeout = AbortSignal.timeout(30_000);
-  const response = await fetch(url, {
-    headers,
-    redirect: 'error',
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  });
-
-  if (!response.ok) throw new Error(`[frogbot] File is unavailable (${response.status}).`);
-
-  return {
-    data: Buffer.from(await response.arrayBuffer()),
-    name:
-      file.name ??
-      (typeof doc.filename === 'string'
-        ? doc.filename
-        : typeof doc.name === 'string'
-          ? doc.name
-          : 'file'),
-    mimeType: typeof doc.mimeType === 'string' ? doc.mimeType : 'application/octet-stream',
-  };
+  return { data: content.data, name: file.name ?? content.filename, mimeType: content.mimeType };
 }
 
 async function saveFile({
