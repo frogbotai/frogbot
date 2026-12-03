@@ -543,7 +543,7 @@ describe('chat assets', () => {
         id: `branch-${++sequence}-0`,
         chat: branch,
         role: 'user',
-        parts: [{ type: 'file-reference', id: used.id, filename: used.filename }],
+        parts: [{ type: 'file-reference', id: used.id, filename: used.filename } as never],
       },
       overrideAccess: true,
     });
