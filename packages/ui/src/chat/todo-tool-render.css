@@ -58,6 +58,7 @@
   .fb-todo-tool__check {
     width: 0.875rem;
     height: 0.875rem;
+    translate: 0 calc(0.875rem / 48);
   }
 
   .fb-todo-tool__status--in_progress {
