@@ -7,10 +7,14 @@ import type { FrogBotRequest } from '../../types/request.js';
 import type { PromptSections } from './sections.js';
 import { noticeText } from './sections.js';
 
-/** A chat's frozen system prompt, stored on the chat until the next compaction. */
+/** A chat's frozen system prompt, stored on the chat until the next compaction or a turn by another author. */
 export type ChatBaseline = {
   /** The latest compaction when the baseline was built: the ID of its checkpoint message. */
   compaction?: string;
+  /** Whose run built it, from `contextActor`. */
+  actor?: string;
+  /** Whether the Memory section is the memory adapter's `context` text, which stays frozen with the baseline. */
+  profile?: true;
   sections: PromptSections;
 };
 
@@ -18,6 +22,8 @@ export type ChatBaseline = {
 export type TurnContext = {
   /** The latest compaction when the turn ran. Its notices count only until the next one. */
   compaction?: string;
+  /** Whose run made it, from `contextActor`. It is sent again only in that author's runs. */
+  actor?: string;
   /** Sections that changed since the baseline, as sent. */
   notices?: PromptSections;
   /** The recalled memories, as their rendered lines. */
@@ -29,6 +35,20 @@ export const BASELINE_FIELD = 'instructions';
 
 /** The field on messages that holds the turn context. Hidden, and never readable or writable by clients. */
 export const TURN_CONTEXT_FIELD = 'context';
+
+/**
+ * Who a run's prompt is built for: the signed-in user, else the channel author. A channel thread is one chat with
+ * many authors, and each author's memories and instructions stay out of the others' runs.
+ */
+export function contextActor(req: FrogBotRequest): string | undefined {
+  const user: { collection?: string; id: DocID } | null = req.user;
+
+  if (user) return `user:${user.collection ?? ''}:${String(user.id)}`;
+
+  const author = req.context.channel;
+
+  return author ? `channel:${author.piece}:${author.author.id}` : undefined;
+}
 
 /** The turn context as one user message's text, or `undefined` when it adds nothing. Notices from an older compaction are left out. */
 export function turnContextText(context: TurnContext, compaction?: string): string | undefined {
@@ -46,7 +66,7 @@ export function turnContextText(context: TurnContext, compaction?: string): stri
   return blocks.length === 0 ? undefined : blocks.join('\n\n');
 }
 
-/** Each stored turn context of a chat, by message ID. */
+/** Each turn context stored in a chat by the run's author, by message ID. */
 export async function loadTurnContexts({
   req,
   chatId,
@@ -63,9 +83,11 @@ export async function loadTurnContexts({
     overrideAccess: true,
   });
 
+  const actor = contextActor(req);
+
   return new Map(
     (docs as { id: DocID; context?: TurnContext | null }[]).flatMap(({ id, context }) =>
-      context ? [[String(id), context] as const] : [],
+      context && context.actor === actor ? [[String(id), context] as const] : [],
     ),
   );
 }

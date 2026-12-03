@@ -1,4 +1,4 @@
-import { pinnedMemoryPrompt } from '../../memory/prompt.js';
+import { memorySection } from '../../memory/prompt.js';
 import type { MemoryRunSource } from '../../memory/run-context.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { SanitizedAgentConfig } from '../types.js';
@@ -8,7 +8,13 @@ export type PromptSections = Record<string, string>;
 
 const ORDER = ['agent', 'skills', 'memory'];
 
-/** The agent's instructions, its skill lines and, for a `memory: true` agent, the Memory section. */
+/** The sections, and whether the Memory section is the memory adapter's `context` text. */
+export type BuiltSections = { sections: PromptSections; profile: boolean };
+
+/**
+ * The agent's instructions, its skill lines and, for a `memory: true` agent, the Memory section. A given
+ * `memory.section` is a stored `context` section, kept instead of calling the adapter again.
+ */
 export async function promptSections({
   config,
   req,
@@ -17,7 +23,7 @@ export async function promptSections({
   config: Pick<SanitizedAgentConfig, 'slug' | 'instructions' | 'skillLines'>;
   req: FrogBotRequest;
   memory?: { source: MemoryRunSource; section?: string };
-}): Promise<PromptSections> {
+}): Promise<BuiltSections> {
   const { slug, instructions, skillLines = [] } = config;
   const text = typeof instructions === 'function' ? await instructions({ req }) : instructions;
 
@@ -29,10 +35,19 @@ export async function promptSections({
     throw new Error(`[frogbot] Agent '${slug}' instructions returned an empty string.`);
   }
 
+  const built = memory
+    ? memory.section === undefined
+      ? await memorySection(memory.source)
+      : { text: memory.section, profile: true }
+    : undefined;
+
   return {
-    agent: text,
-    ...(skillLines.length === 0 ? {} : { skills: skillLines.join('\n') }),
-    ...(memory ? { memory: memory.section ?? (await pinnedMemoryPrompt(memory.source)) } : {}),
+    sections: {
+      agent: text,
+      ...(skillLines.length === 0 ? {} : { skills: skillLines.join('\n') }),
+      ...(built ? { memory: built.text } : {}),
+    },
+    profile: built?.profile ?? false,
   };
 }
 

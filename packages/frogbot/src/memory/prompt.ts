@@ -61,10 +61,12 @@ export function renderPinnedMemories({
 }
 
 /**
- * The Memory section of an opted-in agent's system prompt: the adapter's `context` text when it returns one,
- * otherwise the pinned memories.
+ * The Memory section of an opted-in agent's system prompt: the adapter's `context` text when it returns one
+ * (`profile: true`), otherwise the pinned memories.
  */
-export async function pinnedMemoryPrompt(source: MemoryRunSource): Promise<string> {
+export async function memorySection(
+  source: MemoryRunSource,
+): Promise<{ text: string; profile: boolean }> {
   const adapter = source.req.frogbot.config.memory;
   const run = await memoryRun(source);
   const resolved = await run.resolved();
@@ -79,7 +81,10 @@ export async function pinnedMemoryPrompt(source: MemoryRunSource): Promise<strin
   });
 
   if (typeof profile === 'string' && profile.trim()) {
-    return `${memoryIntro(scopes)}\n\n${savedMemories([escapeMemoryText(profile.trim())])}`;
+    return {
+      text: `${memoryIntro(scopes)}\n\n${savedMemories([escapeMemoryText(profile.trim())])}`,
+      profile: true,
+    };
   }
 
   const pages = await Promise.all(
@@ -88,7 +93,10 @@ export async function pinnedMemoryPrompt(source: MemoryRunSource): Promise<strin
     ),
   );
 
-  return renderPinnedMemories({ memories: pages.flatMap(({ docs }) => docs), scopes });
+  return {
+    text: renderPinnedMemories({ memories: pages.flatMap(({ docs }) => docs), scopes }),
+    profile: false,
+  };
 }
 
 function lastUserIndex(messages: readonly ModelMessage[]): number {

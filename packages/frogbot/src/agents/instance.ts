@@ -31,6 +31,7 @@ import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn, releaseTurn } from '../chat/turn/state.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
+import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
 import type { MCPConnections } from '../mcp/connections.js';
@@ -93,6 +94,7 @@ type AgentRun = {
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
   instructions?: string;
+  callInstructions?: string;
   baseline?: ChatBaseline;
   turnContext?: ModelMessage;
 };
@@ -170,22 +172,37 @@ export function createAgentInstance(
 
       const history = chatId === undefined ? undefined : options.compaction?.history;
 
+      const refresh = async (id: DocID, compaction?: string) => {
+        run.baseline = await rebuildBaseline({ req, chatId: id, compaction, build });
+        run.instructions = renderSections(run.baseline.sections);
+        run.turnContext = undefined;
+
+        return run.instructions;
+      };
+
       if (chatId !== undefined && history) {
         const chat = await startChatContext({
           req,
           chatId,
           history,
           build,
-          profile: memory !== undefined && req.frogbot.config.memory?.context !== undefined,
           ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
         });
 
         run.baseline = chat.baseline;
         run.turnContext = chat.turn;
         run.instructions = renderSections(chat.baseline.sections);
+
+        if (run.compaction) {
+          const compaction = run.compaction;
+
+          compaction.rebuild = () => refresh(chatId, compactionEpoch(compaction.history));
+        }
       } else {
-        run.instructions = renderSections(await build());
+        run.instructions = renderSections((await build()).sections);
       }
+
+      run.callInstructions = run.instructions;
 
       return {
         ...call,
@@ -295,15 +312,12 @@ export function createAgentInstance(
               : [...messages, ...steeredMessages];
 
           const compaction = run.compaction ? compactionEpoch(run.compaction.history) : undefined;
-          const rebuilt =
+          if (
             chatId !== undefined &&
             run.baseline !== undefined &&
-            compaction !== run.baseline.compaction;
-
-          if (rebuilt) {
-            run.baseline = await rebuildBaseline({ req, chatId, compaction, build });
-            run.instructions = renderSections(run.baseline.sections);
-            run.turnContext = undefined;
+            compaction !== run.baseline.compaction
+          ) {
+            await refresh(chatId, compaction);
           }
 
           const stepMessages = withRecalled(compacted, run.turnContext ?? (await run.recalled));
@@ -318,7 +332,7 @@ export function createAgentInstance(
                 ? wrapLanguageModel({ model: stepModel, middleware: overflowRetry(run.compaction) })
                 : stepModel,
             ...(providerOptions ? { providerOptions } : {}),
-            ...(ttl === '1h' || rebuilt
+            ...(ttl === '1h' || run.instructions !== run.callInstructions
               ? { instructions: cachedInstructions(run.instructions!, ttl) }
               : {}),
             messages: markLastMessage(shaped, ttl),

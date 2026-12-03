@@ -5,10 +5,11 @@ import type { DocID } from '../../collections/config/types.js';
 import { memoryLine } from '../../memory/line.js';
 import type { Memory } from '../../memory/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import type { PromptSections } from './sections.js';
+import type { BuiltSections, PromptSections } from './sections.js';
 import { changedSections } from './sections.js';
 import type { ChatBaseline, TurnContext } from './store.js';
 import {
+  contextActor,
   loadBaseline,
   loadTurnContexts,
   saveBaseline,
@@ -16,8 +17,8 @@ import {
   turnContextText,
 } from './store.js';
 
-/** Builds the current sections. `memory` is the Memory section to keep instead of building it again. */
-export type BuildSections = (memory?: string) => Promise<PromptSections>;
+/** Builds the current sections. `memory` is a stored `context` Memory section to keep instead of building it again. */
+export type BuildSections = (memory?: string) => Promise<BuiltSections>;
 
 export type ChatContext = {
   baseline: ChatBaseline;
@@ -48,7 +49,14 @@ export async function rebuildBaseline({
   compaction?: string;
   build: BuildSections;
 }): Promise<ChatBaseline> {
-  const baseline = { ...(compaction === undefined ? {} : { compaction }), sections: await build() };
+  const { sections, profile } = await build();
+  const actor = contextActor(req);
+  const baseline: ChatBaseline = {
+    ...(compaction === undefined ? {} : { compaction }),
+    ...(actor === undefined ? {} : { actor }),
+    ...(profile ? { profile } : {}),
+    sections,
+  };
 
   await saveBaseline({ req, chatId, baseline });
 
@@ -56,7 +64,7 @@ export async function rebuildBaseline({
 }
 
 /**
- * The chat's baseline, built when the chat has none or a compaction ran since, and the context for the turn's user
+ * The chat's baseline, built when the chat has none, a compaction ran since, or another author's run built it, and the context for the turn's user
  * message when it has none stored yet: sections that changed since the baseline and the notices already sent, and
  * memories recalled for it that no stored turn context holds.
  */
@@ -65,15 +73,12 @@ export async function startChatContext({
   chatId,
   history,
   build,
-  profile,
   recall,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   history: UIMessage[];
   build: BuildSections;
-  /** Whether the Memory section comes from the adapter's `context`, so it is built only with the baseline. */
-  profile: boolean;
   recall?: (query: string, exclude: ReadonlySet<string>) => Promise<Memory[]>;
 }): Promise<ChatContext> {
   const compacted = compactedHistory(history);
@@ -83,11 +88,15 @@ export async function startChatContext({
     loadTurnContexts({ req, chatId }),
   ]);
 
-  const current = stored?.compaction === compaction ? stored : undefined;
-  const sections = await build(profile ? current?.sections.memory : undefined);
+  const actor = contextActor(req);
+  const current =
+    stored && stored.compaction === compaction && stored.actor === actor ? stored : undefined;
+
+  const built = await build(current?.profile ? current.sections.memory : undefined);
+  const sections = built.sections;
   const baseline =
     current ??
-    (await rebuildBaseline({ req, chatId, compaction, build: () => Promise.resolve(sections) }));
+    (await rebuildBaseline({ req, chatId, compaction, build: () => Promise.resolve(built) }));
 
   const turn = lastUser(compacted.messages);
 
@@ -108,6 +117,7 @@ export async function startChatContext({
 
   const context: TurnContext = {
     ...(compaction === undefined ? {} : { compaction }),
+    ...(actor === undefined ? {} : { actor }),
     ...(Object.keys(notices).length === 0 ? {} : { notices }),
     ...(recalled.length === 0
       ? {}

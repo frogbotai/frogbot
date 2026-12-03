@@ -52,6 +52,8 @@ export type CompactionRun = {
   shape: (messages: ModelMessage[]) => ModelMessage[];
   /** Started with the messages about to be summarized, before the summary is requested. */
   beforeCompaction?: (messages: ModelMessage[]) => void;
+  /** Builds the chat's new baseline after a compaction, returning its system prompt. */
+  rebuild?: () => Promise<string>;
   step: number;
   model: string;
   overflowRetried: boolean;
@@ -257,7 +259,13 @@ export function overflowRetry(run: CompactionRun): LanguageModelMiddleware {
       if (!(await compact(run, 'auto'))) throw error;
 
       const first = prompt.findIndex(({ role }) => role !== 'system');
-      const system = first < 0 ? prompt : prompt.slice(0, first);
+      const stale = first < 0 ? prompt : prompt.slice(0, first);
+      const instructions = await run.rebuild?.();
+      const system =
+        instructions === undefined || stale[0]?.role !== 'system'
+          ? stale
+          : [{ ...stale[0], content: instructions }, ...stale.slice(1)];
+
       const messages = await convertToLanguageModelPrompt({
         prompt: {
           instructions: undefined,
