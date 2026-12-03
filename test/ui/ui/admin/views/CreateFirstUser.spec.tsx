@@ -259,6 +259,11 @@ const props = {
     locale: undefined,
     req: {
       t: (key: string) => key,
+      i18n: {
+        t: (key: string, vars: Record<string, string> = {}) =>
+          ({ 'frogbot:continueWith': `Continue with ${vars.label}`, 'frogbot:or': 'or' })[key] ??
+          key,
+      },
       payload: {
         collections: { users: { config: { fields: [], auth: { loginWithUsername: false } } } },
         config: {

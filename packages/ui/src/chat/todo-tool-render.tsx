@@ -1,5 +1,6 @@
 'use client';
 
+import CheckIcon from '../icons/icons/CheckIcon.js';
 import type { ToolRendererProps } from './tool-registry.js';
 
 type Todo = {
@@ -52,6 +53,9 @@ export function TodoToolRender({ part }: ToolRendererProps) {
               aria-label={todo.status.replace('_', ' ')}
               className={`fb-todo-tool__status fb-todo-tool__status--${todo.status}`}
             >
+              {todo.status === 'completed' && (
+                <CheckIcon className="fb-todo-tool__check" strokeWidth={2} />
+              )}
               {todo.status === 'in_progress' && (
                 <span className="fb-glow-spinner">
                   <span className="fb-glow-spinner__ring" />

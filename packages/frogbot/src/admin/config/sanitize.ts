@@ -23,6 +23,24 @@ export function validateAppIcon(appIcon: unknown): void {
   }
 }
 
+function isHttpsTemplate(template: string): boolean {
+  try {
+    return template.includes('{host}') && new URL(template).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function validateFaviconUrl(faviconUrl: unknown): void {
+  if (faviconUrl === undefined || faviconUrl === false) return;
+
+  if (typeof faviconUrl !== 'string' || !isHttpsTemplate(faviconUrl)) {
+    throw new Error(
+      "[frogbot] admin.chat.faviconUrl must be an https URL containing {host}, such as 'https://icons.duckduckgo.com/ip3/{host}.ico', or false",
+    );
+  }
+}
+
 export function sanitizeSettings(settings: SettingsEntry[] | undefined): SettingsEntry[] {
   if (settings === undefined) return [];
   if (!Array.isArray(settings)) {

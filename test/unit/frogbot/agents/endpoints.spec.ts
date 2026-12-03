@@ -233,6 +233,27 @@ describe('agent endpoints', () => {
     });
   });
 
+  it('names the tools that set a label in the manifest', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+
+    agent.config.tools = [
+      {
+        slug: 'fetch_url',
+        label: 'Read web page',
+        description: 'Fetch',
+        inputSchema: z.object({}),
+        execute,
+      },
+      { slug: 'plain', description: 'Plain', inputSchema: z.object({}), execute },
+    ];
+
+    const response = await listHandler()(makeRequest({ agent }));
+    const { agents } = (await response.json()) as { agents: { toolLabels?: unknown }[] };
+
+    expect(agents[0]?.toolLabels).toEqual({ fetch_url: 'Read web page' });
+  });
+
   it('filters the manifest for a restricted user', async () => {
     const agent = makeAgent();
 

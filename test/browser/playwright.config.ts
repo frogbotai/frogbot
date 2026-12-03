@@ -389,6 +389,7 @@ const testProjects = [
       'recordPanelBody.browser.spec.ts',
       'recordPanelSlots.browser.spec.ts',
       'sidePanelMatrix.browser.spec.ts',
+      'buttonPadding.browser.spec.ts',
     ],
   }),
   project({
@@ -400,6 +401,7 @@ const testProjects = [
       'generalPicker.browser.spec.ts',
       'iconGeometry.browser.spec.ts',
       'listControls.browser.spec.ts',
+      'messageMarkdown.browser.spec.ts',
       'messageSize.browser.spec.ts',
       'navShell.browser.spec.ts',
       'navStandalone.browser.spec.ts',
