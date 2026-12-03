@@ -203,4 +203,22 @@ describe('syncSchema on a SQLite file', () => {
     expect(tables(db)).toEqual(expect.arrayContaining(search));
     expect(count(db, 'SELECT count(*) FROM payload_migrations')).toBe(0);
   });
+
+  it('builds the search tables of an index added to a collection whose table is unchanged', async () => {
+    const db = join(dir, 'search-added.db');
+    const articles: CollectionConfig = { slug: 'articles', fields: [title] };
+
+    expect(await sync(db, [articles])).toMatchObject({ ok: true });
+
+    const conn = new DatabaseSync(db);
+
+    conn.prepare('INSERT INTO articles (title) VALUES (?)').run('Pelican pricing');
+    conn.close();
+
+    expect(
+      await sync(db, [{ ...articles, search: { titles: { lexical: { fields: ['title'] } } } }]),
+    ).toMatchObject({ ok: true });
+    expect(tables(db).some((name) => name.startsWith('frogbot_search_'))).toBe(true);
+    expect(count(db, 'SELECT count(*) FROM articles')).toBe(1);
+  });
 });
