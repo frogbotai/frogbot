@@ -40,7 +40,7 @@ const measure = (page: Page) =>
       }));
 
     const heading = blocks.findIndex((element) => element.tagName === 'H2');
-    const items = [...content.querySelectorAll('.fb-markdown__unordered-list > li')];
+    const items = [...blocks.find((element) => element.tagName === 'UL')!.children];
     const loose = content.querySelector('.fb-markdown__ordered-list > li')!;
 
     return {

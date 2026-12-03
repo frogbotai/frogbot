@@ -36,6 +36,7 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
 
     expect([...inventory].sort()).toEqual(
       [
+        'fb-markdown',
         'fb-markdown__blockquote',
         'fb-markdown__emphasis',
         'fb-markdown__heading-1',
