@@ -15,6 +15,8 @@ import { isRecord } from '../../utilities/isRecord.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
+const CHAT_DETAILS: readonly unknown[] = ['verbose', 'normal', 'focus'];
+
 export function sanitizeAgents({
   agents,
   ai,
@@ -116,6 +118,16 @@ export function sanitizeAgents({
           );
         }
       }
+    }
+
+    if (
+      agent.chat !== undefined &&
+      (!isRecord(agent.chat) ||
+        (agent.chat.detail !== undefined && !CHAT_DETAILS.includes(agent.chat.detail)))
+    ) {
+      throw new Error(
+        `[frogbot] Agent '${agent.slug}' chat.detail must be 'verbose', 'normal' or 'focus'.`,
+      );
     }
 
     if (agent.access !== undefined && typeof agent.access !== 'function') {

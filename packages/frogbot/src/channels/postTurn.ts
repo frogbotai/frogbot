@@ -1,3 +1,4 @@
+import { getTranslation, type I18nClient } from '@payloadcms/translations';
 import type { Thread } from 'chat';
 
 import type { AgentStreamResult } from '../agents/types.js';
@@ -12,14 +13,20 @@ export async function postTurn({
   controller,
   tools = [],
   logger,
+  i18n,
 }: {
   thread: Thread;
   result: Pick<AgentStreamResult, 'stream'> & { persistence: Promise<void> };
   controller: AbortController;
   tools?: readonly AnyTool[];
   logger: Logger;
+  /** Resolves the tools' labels in the request's language. */
+  i18n: I18nClient;
 }): Promise<void> {
-  const labels = new Map(tools.flatMap(({ slug, label }) => (label ? [[slug, label]] : [])));
+  const labels = new Map(
+    tools.flatMap(({ slug, label }) => (label ? [[slug, getTranslation(label, i18n)]] : [])),
+  );
+
   const typing = startTyping({ thread, labels, logger });
 
   try {

@@ -16,7 +16,7 @@ import {
   type StoredAttachment,
   type ToolCallSettlement,
 } from '../adapter.js';
-import { type MessageDocument, messageDocumentToUIMessage } from '../messages.js';
+import { type MessageDocument, messageDocumentToUIMessage, messageSummaries } from '../messages.js';
 import { chatRequest, type PayloadPage } from './request.js';
 import { FrogBotChatTransport, prepareChatRequest } from './transport.js';
 
@@ -156,6 +156,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         }),
         transcribe: server.ai.transcribe !== false,
         speak: server.ai.speak !== false,
+        ...(server.detail ? { detail: server.detail } : {}),
       };
     },
     createTransport: ({ agent, request, onChatId }) =>
@@ -206,7 +207,15 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         queued: page.docs
           .filter(({ status }) => status === 'queued')
           .map(messageDocumentToUIMessage),
+        summaries: messageSummaries(page.docs),
       };
+    },
+    saveDetail: async (detail) => {
+      await chatRequest(sdk, '/payload-preferences/chat-detail', {
+        method: 'POST',
+        body: JSON.stringify({ value: detail }),
+        headers: JSON_HEADERS,
+      });
     },
     renameChat: (chatId, title) => patchChat(chatId, { title }),
     updateChatAgent: (chatId, agent) => patchChat(chatId, { agent }),

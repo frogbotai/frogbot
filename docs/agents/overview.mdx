@@ -39,6 +39,7 @@ export const supportAgent: AgentConfig = {
 | `memory` | `boolean` | `false` | Gives the agent the memory tools and its pinned memories in the prompt. Needs the root `memory` adapter. See [Memory](/memory/overview#agents). |
 | `tools` | `(Tool \| ClientTool \| PieceAction \| PieceInstance \| MCPServer)[]` | — | Tools for this agent. A piece instance adds all of its actions, and an [MCP server](/mcp/overview) adds its tools on each run. See [Add tools](#add-tools). |
 | `inheritTools` | `false` | Inherits root `tools` | Set `false` to skip the root `tools` list. |
+| `chat` | `{ detail?: 'verbose' \| 'normal' \| 'focus' }` | `{ detail: 'normal' }` | How the agent's chats show its work until a person picks a level in the chat. See [Detail levels](/chat/overview#detail-levels). |
 | `stopWhen` | `StopCondition<ToolSet> \| StopCondition<ToolSet>[]` | `isStepCount(20)` | When to stop the tool loop. An array must be non-empty. |
 | `access` | `({ req, agent }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Who may run the agent. See [Control access](#control-access). |
 | `triggers` | `(AgentScheduleTrigger \| AgentPieceTrigger)[]` | — | [Schedule triggers](#schedule-runs) and [piece triggers](/pieces/triggers#mount-a-trigger). |
@@ -230,7 +231,8 @@ export const lookupTicket: Tool<
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `slug` | `string` | Required | Tool name the model sees. Must be unique in the agent's tool list. |
-| `label` | `string` | `slug` | The name people see, such as `Exa: Search` on a chat tool card or in a Slack typing status. A piece action's tool gets `<piece label>: <action label>`, falling back to the action slug in sentence case. |
+| `label` | `string \| Record<string, string> \| ({ i18n, t }) => string` | `slug` | The name people see, such as `Exa: Search` on a chat tool card or in a Slack typing status: a string, one string per language (`{ en: 'Read page', de: 'Seite lesen' }`), or a function of the reader's `i18n`. A piece action's tool gets `<piece label>: <action label>`, falling back to the action slug in sentence case. |
+| `summary` | `string \| Record<string, string> \| ({ calls, i18n, t }) => string` | Label and count | The words a [folded chat line](/chat/overview#detail-levels) uses for this tool's calls, written lowercase in the past tense, such as `'read 3 pages'`. A function gets only this tool's calls in the line, each `{ input, output? }`. Without one, or when it throws or returns nothing, the line shows the label and a count: `Read page ×3`. |
 | `description` | `string` | Required | Tells the model when to use the tool. Must be non-empty. |
 | `inputSchema` | `z.ZodType` | Required | Zod schema for the input. The model's arguments are validated against it before `execute` runs. |
 | `execute` | `(input, ctx: ToolCtx) => TResult \| Promise<TResult>` | Required | Runs the tool and returns its result to the model. `ctx` is described in [Tool context](#tool-context). |

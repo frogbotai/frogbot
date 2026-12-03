@@ -3,6 +3,7 @@ import type { CollectionConfig } from '../../collections/config/types.js';
 import { relationID } from '../../utilities/relationID.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
+import { type RunPart, summarizeRuns, summaryTools } from '../turn/summaries.js';
 
 export const MESSAGE_USAGE_CONTEXT_KEY = 'frogbotMessageUsage';
 
@@ -140,6 +141,27 @@ export function defaultMessagesCollection({
         jsonSchema: [() => ({ tsType: "import('frogbot').UIMessage['parts']" })],
       },
       { name: 'metadata', type: 'json' },
+      {
+        name: 'summaries',
+        type: 'json',
+        virtual: true,
+        access: readOnly,
+        admin: { hidden: true },
+        jsonSchema: [() => ({ tsType: 'Record<string, string>' })],
+        hooks: {
+          afterRead: [
+            ({ req, siblingData }) =>
+              Array.isArray(siblingData.parts)
+                ? summarizeRuns({
+                    parts: siblingData.parts as RunPart[],
+                    tools: summaryTools(req),
+                    i18n: req.i18n,
+                    logger: req.frogbot.logger,
+                  })
+                : undefined,
+          ],
+        },
+      },
       {
         name: 'status',
         type: 'select',

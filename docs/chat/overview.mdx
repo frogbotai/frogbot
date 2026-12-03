@@ -387,6 +387,51 @@ A chat with no messages shows a greeting above the composer. It renders the acti
 
 From the moment a message is sent until the reply ends, a logo pulses in a row below the thread. It is the active agent's avatar when the agent profile sets one, and otherwise the icon from `admin.components.graphics.Icon`, the FrogBot favicon by default. The row keeps its height when the agent is idle, so the thread doesn't shift, and the logo stays still when the user prefers reduced motion.
 
+## Detail levels
+
+A tool-heavy turn can make dozens of calls before it answers. The chat folds them so the answer stays in view. A person picks how much to see from the **Detail** menu in the composer:
+
+| Level | Shows |
+| --- | --- |
+| Verbose | Every tool call and thinking block, each as its own card. |
+| Normal | Each run of tool calls and thinking between two pieces of the answer as one line, such as "Read 3 pages, ran a command". Clicking the line opens the run's cards. |
+| Focus | Only the answer. |
+
+A failed or denied call, a call waiting for approval, and a tool with its own card, such as the to-do list or a question, never fold: they show as their own rows at every level. While a run streams, its last 2 steps show, with the older ones folded into "N steps"; the run folds into its line once the answer starts or the turn ends.
+
+The pick is saved to the person's account, in the same preferences store as list columns. Until they pick, the chat uses the agent's `chat.detail`, and `normal` when it sets none:
+
+```ts
+export const researcher: AgentConfig = {
+  slug: 'researcher',
+  instructions: 'Research the question, then answer with sources.',
+  chat: { detail: 'focus' },
+}
+```
+
+### How a line is worded
+
+FrogBot sorts the run's calls into one pile per tool and asks each tool for its words with its [`summary`](/agents/overview#tool-options), giving it only that tool's calls. The pieces are joined with commas in the order the tools first appear, and the first letter is capitalized. A tool without a `summary` shows its label and a count: "Read page ×3". A run with only thinking reads "Thought".
+
+```ts
+import type { Tool } from 'frogbot'
+import { z } from 'zod'
+
+const readPageInput = z.object({ url: z.string().url() })
+
+export const readPage: Tool<typeof readPageInput, string> = {
+  slug: 'read_page',
+  label: { en: 'Read page', de: 'Seite lesen' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? `read ${new URL(calls[0].input.url).hostname}` : `read ${calls.length} pages`,
+  description: 'Read a web page as text',
+  inputSchema: readPageInput,
+  execute: async ({ url }) => (await fetch(url)).text(),
+}
+```
+
+Write a summary lowercase, in the past tense, so it reads mid-line. A string, one string per language, or a function of `{ calls, i18n, t }` all work, like a field's `label`. Lines are worked out on the server in the reader's language each time messages load or a run closes, and are never stored, so a wording change reaches old chats too. Every built-in tool has a label and a summary.
+
 ## Override the chat views
 
 Set document view components under `admin.components.edit.views`. FrogBot only defaults the edit root view on the `chat: true` collection and preserves a configured override.

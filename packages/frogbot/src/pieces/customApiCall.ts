@@ -252,6 +252,11 @@ export function defineCustomApiCall<TOptions, TClient>(
 
   return {
     slug: 'customApiCall',
+    label: { en: 'Custom API call' },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? `called the ${name} API (${calls[0].input.method} ${calls[0].input.path})`
+        : `called the ${name} API ${calls.length} times`,
     description:
       config.description ??
       `Call any ${name} API endpoint with the connected credential. Returns { status, headers, body }.`,

@@ -197,10 +197,16 @@ describe('createRestChatAdapter', () => {
       'POST /frogbot/chat/compact': () => Response.json({ message: { id: 'compaction-1' } }),
       'POST /frogbot/chat/suggest-title': () => Response.json({ suggestion: 'Night frogs' }),
       'GET /agents/support agent/chats/chat 1/pending': () => Response.json({ state: 'awaiting' }),
+      'POST /payload-preferences/chat-detail': () => Response.json({ doc: {} }),
       'GET /turns?depth=0&limit=0&sort=createdAt&where[chat][equals]=chat+1': () =>
         Response.json({
           docs: [
-            { id: 1, role: 'user', parts: [{ type: 'text', text: 'sent' }] },
+            {
+              id: 1,
+              role: 'assistant',
+              parts: [{ type: 'text', text: 'sent' }],
+              summaries: { 'call-1+2': 'Read 2 pages' },
+            },
             { id: 2, role: 'user', status: 'queued', parts: [{ type: 'text', text: 'later' }] },
           ],
         }),
@@ -210,8 +216,9 @@ describe('createRestChatAdapter', () => {
     await adapter.getChat('chat 1');
 
     await expect(adapter.loadMessages('chat 1')).resolves.toEqual({
-      messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'sent' }] }],
+      messages: [{ id: '1', role: 'assistant', parts: [{ type: 'text', text: 'sent' }] }],
       queued: [{ id: '2', role: 'user', parts: [{ type: 'text', text: 'later' }] }],
+      summaries: { 'call-1+2': 'Read 2 pages' },
     });
 
     await adapter.renameChat?.('chat 1', 'New');
@@ -221,6 +228,8 @@ describe('createRestChatAdapter', () => {
     await expect(adapter.compactChat?.('chat 1')).resolves.toBeUndefined();
     await expect(adapter.suggestChatTitle?.('chat 1')).resolves.toBe('Night frogs');
     await expect(adapter.loadTurnState?.('support agent', 'chat 1')).resolves.toBe('awaiting');
+
+    await adapter.saveDetail?.('focus');
 
     expect(calls.map(({ method, path, body }) => [method, path, body])).toEqual([
       [
@@ -236,6 +245,7 @@ describe('createRestChatAdapter', () => {
       ['POST', '/frogbot/chat/compact', { chatId: 'chat 1' }],
       ['POST', '/frogbot/chat/suggest-title', { chatId: 'chat 1' }],
       ['GET', '/agents/support agent/chats/chat 1/pending', undefined],
+      ['POST', '/payload-preferences/chat-detail', { value: 'focus' }],
     ]);
   });
 

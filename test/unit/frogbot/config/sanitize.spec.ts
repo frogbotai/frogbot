@@ -4439,6 +4439,16 @@ describe('frogbot sanitize', () => {
       ).toThrow("Channel 'channel' is mounted by agents 'support' and 'sales'");
     });
 
+    it('rejects an agent chat detail outside the three levels', () => {
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, chat: { detail: 'loud' } }] } as never)),
+      ).toThrow("[frogbot] Agent 'support' chat.detail must be 'verbose', 'normal' or 'focus'.");
+
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, chat: { detail: 'focus' } }] })),
+      ).not.toThrow();
+    });
+
     it('rejects a non-object agent profile', () => {
       expect(() =>
         sanitize(makeConfig({ ai, agents: [{ ...agent, profile: 'Ada' }] } as never)),

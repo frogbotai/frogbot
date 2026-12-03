@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { ToolApproval, ToolApprovalOption, ToolApprovalResult } from '../tools/approval.js';
-import type { AnyTool, ToolCtx } from '../tools/types.js';
+import type { AnyTool, ToolCtx, ToolSummaryCall } from '../tools/types.js';
 import { type MemoryRun, memoryRun } from './run-context.js';
 import type { Memory, MemoryCallArgs } from './types.js';
 
@@ -57,7 +57,11 @@ async function call<T>(
 export const memoryTools: readonly AnyTool[] = [
   {
     slug: 'memory_search',
-    label: 'Memory: Search',
+    label: { en: 'Memory: Search' },
+    summary: ({ calls }: { calls: ToolSummaryCall<{ query: string }>[] }) =>
+      calls.length === 1
+        ? `searched memory for '${calls[0].input.query}'`
+        : `searched memory ${calls.length} times`,
     description:
       'Search saved memories. Without a scope, searches every scope you can use. Results show each memory as `[id] (scope) text`.',
     inputSchema: z.object({
@@ -86,7 +90,9 @@ export const memoryTools: readonly AnyTool[] = [
   },
   {
     slug: 'memory_save',
-    label: 'Memory: Save',
+    label: { en: 'Memory: Save' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'saved a memory' : `saved ${calls.length} memories`,
     description:
       'Save a fact worth remembering in later chats. Saving with an existing `key` replaces that memory. Pin only facts needed in every chat.',
     inputSchema: z.object({
@@ -120,7 +126,9 @@ export const memoryTools: readonly AnyTool[] = [
   },
   {
     slug: 'memory_forget',
-    label: 'Memory: Forget',
+    label: { en: 'Memory: Forget' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'forgot a memory' : `forgot ${calls.length} memories`,
     description: 'Forget one memory by the id `memory_search` showed.',
     inputSchema: z.object({
       id: z.string().min(1).describe('The memory id'),

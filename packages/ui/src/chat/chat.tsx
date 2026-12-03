@@ -1,7 +1,12 @@
 'use client';
 
 import { useChat } from '@ai-sdk/react';
-import type { AgentManifestEntry, ChatManifest, TurnErrorCode } from '@frogbotai/protocol';
+import type {
+  AgentManifestEntry,
+  ChatDetail,
+  ChatManifest,
+  TurnErrorCode,
+} from '@frogbotai/protocol';
 import {
   generateId,
   getToolName,
@@ -35,13 +40,15 @@ import {
 } from './composer/composer.js';
 import type { ComposerCommand } from './composer/context.js';
 import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
+import { DetailSelect } from './detail-select.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { Message } from './message.js';
 import { MessageActions } from './message-actions.js';
 import { MessageEditor } from './message-editor.js';
 import { MessageList, type MessageListProps } from './message-list.js';
-import { MessagePart } from './message-part.js';
+import { ChatDetailContext, MessageParts } from './message-parts.js';
+import { hasOwnRow } from './part-runs.js';
 import { useChatProvider } from './provider.js';
 import { SourceList } from './source-list.js';
 import { speechText } from './speech-text.js';
@@ -50,6 +57,7 @@ import { ToolPart } from './tool-part.js';
 import { resolveToolRenderer, type ToolPartValue, type ToolRenderer } from './tool-registry.js';
 import { toChatError, turnErrorCode } from './turn-error.js';
 import { useChatMessages } from './use-chat.js';
+import { useChatDetail } from './use-chat-detail.js';
 import { emitChatMutation, useChatDocument, useChats } from './use-chats.js';
 import { useReadAloud } from './use-read-aloud.js';
 
@@ -104,6 +112,8 @@ export type ChatProps = {
   model?: string;
   reasoning?: string;
   initialMessages?: UIMessage[];
+  /** The summaries of `initialMessages`' folded runs, by run key. */
+  initialSummaries?: Record<string, string>;
   initialChat?: ChatDocument;
   chatId?: string | number;
   defaultChatId?: string | number;
@@ -187,6 +197,7 @@ export function Chat(props: ChatProps) {
       adapter={provider.adapter}
       agents={provider.manifest.agents}
       speak={provider.manifest.speak ? provider.adapter.speak : undefined}
+      savedDetail={provider.manifest.detail}
       toolRenderers={provider.toolRenderers}
       commands={provider.commands}
     />
@@ -200,6 +211,7 @@ type ChatInnerProps = ChatProps & {
   commands?: readonly ComposerCommand[];
   modelInputs?: ComposerModelInput[];
   modelName?: string;
+  savedDetail?: ChatDetail;
   speak?: ChatPlatformAdapter['speak'];
   toolRenderers: readonly ToolRenderer[];
 };
@@ -223,6 +235,7 @@ function ChatInner({
   icon,
   initialChat,
   initialMessages,
+  initialSummaries,
   logo,
   assistantMessageActions: AssistantMessageActions,
   model,
@@ -240,6 +253,7 @@ function ChatInner({
   submitContent = 'Send',
   chatId: controlledChatId,
   chatIdControlled,
+  savedDetail,
   speak,
   throttle,
   toolRenderers,
@@ -292,6 +306,13 @@ function ChatInner({
   const queuedRequest = useRef(false);
   const toolOutputAdded = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
+  const detail = useChatDetail({
+    adapter,
+    saved: savedDetail,
+    agentDefault: agents.find(({ slug }) => slug === agent)?.detail,
+    loaded: { ...initialSummaries, ...history.summaries },
+  });
+
   const autoApprove =
     autoApproveChoice?.key === chatKey
       ? autoApproveChoice.value
@@ -344,6 +365,8 @@ function ChatInner({
         }
       : undefined,
     onData: (part) => {
+      detail.receive(part);
+
       if (part.type === 'data-queued') queueMessage((part.data as { messageId: string }).messageId);
 
       if (part.type === 'data-steered') {
@@ -1046,6 +1069,17 @@ function ChatInner({
 
   const toolActions: ToolActions = { ...dockActions, dockedToolCallIds };
 
+  const detailState = {
+    level: detail.level,
+    summaries: detail.summaries,
+    toolLabels: agentEntry?.toolLabels,
+    ownRow: (part: ToolPartValue) =>
+      hasOwnRow(part) ||
+      pendingToolCallIds.has(part.toolCallId) ||
+      dockedToolCallIds.has(part.toolCallId) ||
+      resolveToolRenderer(toolRenderers, getToolName(part)) !== undefined,
+  };
+
   const displayedChats = (chats.docs ?? []).map((chatDocument) =>
     String(chatDocument.id) === String(activeChatId) && !chatDocument.title
       ? { ...chatDocument, title: deriveChatTitle(chat.messages, fallbackTitle) }
@@ -1133,13 +1167,12 @@ function ChatInner({
           />
         ) : (
           <>
-            {message.parts.map((part, index) => (
-              <MessagePart
-                key={`${message.id}-${index}`}
-                part={part}
-                renderData={isFlagPart(part) ? renderFlagPart : undefined}
-              />
-            ))}
+            <MessageParts
+              id={message.id}
+              parts={message.parts}
+              role={message.role}
+              dataRenderer={(part) => (isFlagPart(part) ? renderFlagPart : undefined)}
+            />
             <SourceList parts={message.parts} />
           </>
         )}
@@ -1172,12 +1205,14 @@ function ChatInner({
               ))}
           </div>
         ) : (
-          <MessageList
-            icon={profile?.avatar ? <img src={profile.avatar} alt="" /> : icon}
-            messages={chat.messages}
-            pending={pending}
-            renderMessage={renderMessage ?? defaultRenderMessage}
-          />
+          <ChatDetailContext value={detailState}>
+            <MessageList
+              icon={profile?.avatar ? <img src={profile.avatar} alt="" /> : icon}
+              messages={chat.messages}
+              pending={pending}
+              renderMessage={renderMessage ?? defaultRenderMessage}
+            />
+          </ChatDetailContext>
         )}
         <div ref={composerRef} className="fb-chat__composer">
           <ChatStatus
@@ -1292,14 +1327,11 @@ function ChatInner({
               onSubmit={submit}
               placeholder={placeholder}
               startSlot={
-                approvalSwitch ? (
-                  <>
-                    {composerStartSlot}
-                    {approvalSwitch}
-                  </>
-                ) : (
-                  composerStartSlot
-                )
+                <>
+                  {composerStartSlot}
+                  <DetailSelect value={detail.level} onChange={detail.pick} />
+                  {approvalSwitch}
+                </>
               }
               endSlot={composerEndSlot}
               submitContent={submitContent}
