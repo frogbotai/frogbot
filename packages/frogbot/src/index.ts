@@ -173,6 +173,15 @@ export type {
   TranscribeAudio,
   TranscribeOpts,
 } from './ai/types.js';
+export type { ArtifactToolResult } from './artifacts/tools.js';
+export type {
+  AnyArtifactKind,
+  ArtifactAuthor,
+  ArtifactConflict,
+  ArtifactDocument,
+  ArtifactKind,
+  ArtifactKindInstructions,
+} from './artifacts/types.js';
 export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
 export { firstUser } from './auth/firstUser.js';
 export type { CompleteSignInArgs } from './auth/signIn/complete.js';

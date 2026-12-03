@@ -9,7 +9,13 @@ const apiBase = 'https://frogbot.example/api';
 
 const serverManifest = {
   ai: { transcribe: { model: 'openai/whisper-1' }, speak: false },
-  chat: { enabled: true, chatsSlug: 'conversations', messagesSlug: 'turns', assetsSlug: 'uploads' },
+  chat: {
+    enabled: true,
+    chatsSlug: 'conversations',
+    messagesSlug: 'turns',
+    assetsSlug: 'uploads',
+    artifactsSlug: 'artifacts',
+  },
   files: { slug: 'files' },
   agents: [{ slug: 'support', profile: { name: 'Ada', avatar: '/ada.png' } }, { slug: 'sales' }],
 };
@@ -107,6 +113,7 @@ describe('createRestChatAdapter', () => {
 
     await expect(adapter.loadManifest({ signal: new AbortController().signal })).resolves.toEqual({
       defaultAgent: 'support',
+      files: true,
       agents: [
         agentManifest.agents[0],
         { ...agentManifest.agents[1], profile: { name: 'Ada', avatar: '/ada.png' } },
@@ -374,6 +381,62 @@ describe('createRestChatAdapter', () => {
 
     expect(error).not.toBeInstanceOf(ChatAdapterError);
     expect((error as Error).message).toBe('Bad request');
+  });
+
+  it('reads an artifact, saves an edit on its revision, and returns a conflict with the latest', async () => {
+    const stored = {
+      id: 'a1',
+      kind: 'document',
+      title: 'Plan',
+      content: '# Plan',
+      revision: 2,
+      updatedBy: 'agent',
+    };
+
+    let refuse = false;
+
+    const { adapter, calls } = adapterFor({
+      'GET /artifacts/a1?depth=0': () => Response.json(stored),
+      'PATCH /artifacts/a1?depth=0': (body) =>
+        refuse
+          ? Response.json(
+              problem('artifact.version-conflict', 'The artifact changed since it was read.', {
+                code: 'version_conflict',
+                currentRevision: 3,
+                updatedBy: 'agent',
+                latestContent: '# Newer',
+              }),
+              { status: 409 },
+            )
+          : Response.json({
+              doc: { ...stored, ...(body as object), revision: 3, updatedBy: 'person' },
+            }),
+    });
+
+    await expect(
+      adapter.readArtifact?.('a1', { signal: new AbortController().signal }),
+    ).resolves.toEqual(stored);
+
+    await expect(adapter.saveArtifact?.('a1', { content: '# Mine', revision: 2 })).resolves.toEqual(
+      {
+        saved: { ...stored, content: '# Mine', revision: 3, updatedBy: 'person' },
+      },
+    );
+
+    expect(calls.at(-1)?.body).toEqual({ content: '# Mine', revision: 2 });
+
+    refuse = true;
+
+    await expect(
+      adapter.saveArtifact?.('a1', { content: '# Mine again', revision: 3 }),
+    ).resolves.toEqual({
+      conflict: {
+        code: 'version_conflict',
+        currentRevision: 3,
+        updatedBy: 'agent',
+        latestContent: '# Newer',
+      },
+    });
   });
 
   it('reads stored text, or the stored bytes', async () => {

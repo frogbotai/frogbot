@@ -12,6 +12,7 @@ import {
 } from '../admin/config/sanitize.js';
 import type { RootAdminMetaConfig } from '../admin/types.js';
 import { buildAgentEndpoints } from '../agents/endpoints.js';
+import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { buildManifestEndpoint } from '../chat/manifest.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
 import { sanitizeCollection } from '../collections/config/sanitize.js';
@@ -308,6 +309,18 @@ export function buildPayloadConfig({
     }),
   );
 
+  const artifactKinds = Object.fromEntries(
+    collectArtifactKinds(config.agents).map(({ slug, label, icon, component }) => [
+      slug,
+      { Component: component, label, ...(icon ? { icon } : {}) },
+    ]),
+  );
+
+  const chatAdditions = {
+    ...(Object.keys(toolComponents).length > 0 ? { toolComponents } : {}),
+    ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
+  };
+
   const adminMeta: RootAdminMetaConfig = {
     defaultOGImageType: 'static',
     titleSuffix: '- FrogBot',
@@ -342,13 +355,8 @@ export function buildPayloadConfig({
             ],
           }
         : {}),
-      ...(admin?.components?.chat || Object.keys(toolComponents).length > 0
-        ? {
-            chat: {
-              ...admin?.components?.chat,
-              ...(Object.keys(toolComponents).length > 0 ? { toolComponents } : {}),
-            },
-          }
+      ...(admin?.components?.chat || Object.keys(chatAdditions).length > 0
+        ? { chat: { ...admin?.components?.chat, ...chatAdditions } }
         : {}),
       Nav: admin?.components?.Nav ?? '@frogbotai/ui/admin/rsc#FrogBotNav',
       ...navSections(admin?.components?.navSections),

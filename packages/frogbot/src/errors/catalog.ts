@@ -255,6 +255,21 @@ const chatErrors = {
   },
 } satisfies Record<string, ErrorDefinition>;
 
+const artifactErrors = {
+  'artifact.version-conflict': {
+    status: 409,
+    title: 'The artifact changed since it was read.',
+    hint: 'Read `latestContent` and `currentRevision` from `data`, merge your change into it, and save again with that revision.',
+    docs: '/chat/artifacts#revisions',
+  },
+  'artifact.not-found': {
+    status: 404,
+    title: 'Artifact not found in this chat.',
+    hint: 'Use an artifact ID from this chat, or create one with `artifact_create`.',
+    docs: '/chat/artifacts#tools',
+  },
+} satisfies Record<string, ErrorDefinition>;
+
 const turnErrors = {
   'turn.already-settled': {
     status: 409,
@@ -355,6 +370,7 @@ export const frogbotError = defineErrors({
   ...docErrors,
   ...agentErrors,
   ...chatErrors,
+  ...artifactErrors,
   ...turnErrors,
   ...aiErrors,
   ...memoryErrors,

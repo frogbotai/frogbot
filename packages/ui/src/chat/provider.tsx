@@ -4,8 +4,9 @@ import type { ChatManifest } from '@frogbotai/protocol';
 import { type ComponentType, createContext, type ReactNode, use, useEffect, useState } from 'react';
 
 import type { ChatPlatformAdapter } from './adapter.js';
-import { ArtifactProvider } from './artifact.js';
-import type { ArtifactPersistence, ArtifactRegistryItem } from './artifact-registry.js';
+import { artifactToolRenderers } from './artifacts/artifact-tool-card.js';
+import { ArtifactsProvider } from './artifacts/context.js';
+import type { ArtifactKinds } from './artifacts/types.js';
 import type { ComposerCommand, MentionSource } from './composer/context.js';
 import type { ComposerFeature } from './composer/features.js';
 import type { ComposerHistoryStorage } from './composer/history.js';
@@ -33,6 +34,8 @@ export type ChatProviderValue = {
   sourceHref?: (source: SourceRecord) => string | undefined;
 };
 
+const NO_KINDS: ArtifactKinds = {};
+
 const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
 
 /**
@@ -43,8 +46,7 @@ const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
  */
 export function ChatProvider({
   adapter,
-  artifactKinds = [],
-  artifactPersistence,
+  artifactKinds = NO_KINDS,
   children,
   commands,
   composerFeatures,
@@ -59,8 +61,8 @@ export function ChatProvider({
   toolRenderers = [],
 }: {
   adapter: ChatPlatformAdapter;
-  artifactKinds?: readonly ArtifactRegistryItem[];
-  artifactPersistence?: ArtifactPersistence;
+  /** The component that shows each artifact kind, by slug: `{ slides: SlidesPanel }`. */
+  artifactKinds?: ArtifactKinds;
   children: ReactNode;
   commands?: readonly ComposerCommand[];
   composerFeatures?: readonly ComposerFeature[];
@@ -133,7 +135,7 @@ export function ChatProvider({
       value={{
         adapter,
         ...state,
-        toolRenderers,
+        toolRenderers: [...toolRenderers, ...artifactToolRenderers],
         dataRenderers,
         commands,
         mentionSources,
@@ -146,9 +148,9 @@ export function ChatProvider({
         sourceHref: sourceHref ?? parent?.sourceHref,
       }}
     >
-      <ArtifactProvider persistence={artifactPersistence} registry={artifactKinds}>
+      <ArtifactsProvider adapter={adapter} kinds={artifactKinds}>
         {children}
-      </ArtifactProvider>
+      </ArtifactsProvider>
     </ChatContext>
   );
 }

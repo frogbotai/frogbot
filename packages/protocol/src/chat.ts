@@ -25,6 +25,8 @@ export type ChatManifest<TModel extends string = string> = {
   transcribe: boolean;
   /** Read aloud is available: the adapter's `speak` may be called. */
   speak?: boolean;
+  /** The app has a file store: the adapter's `saveFile` may be called. */
+  files?: boolean;
 };
 
 /**

@@ -1,5 +1,6 @@
 import { defaultAccessFn, type SanitizedAIBase } from '../../ai/config/sanitize.js';
 import { getConfiguredChatModelIds, getConfiguredModelIds } from '../../ai/models.js';
+import { withArtifactTools } from '../../artifacts/sanitize.js';
 import type { ValidationMode } from '../../config/validationContext.js';
 import { sanitizeMCPServers } from '../../mcp/server.js';
 import type { MCPServer } from '../../mcp/types.js';
@@ -256,6 +257,12 @@ export function sanitizeAgents({
         agentTools = [...(agentTools ?? []), ...buildSkillTools(agent.skills)];
       }
     }
+
+    agentTools = withArtifactTools({
+      artifacts: agent.artifacts,
+      slug: agent.slug,
+      tools: agentTools,
+    });
 
     agentTools = withMemoryTools({
       memory: agent.memory,

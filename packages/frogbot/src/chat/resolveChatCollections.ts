@@ -1,3 +1,5 @@
+import { CHAT_ARTIFACTS_SLUG, defaultChatArtifactsCollection } from '../artifacts/collection.js';
+import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
 import type { CollectionConfig } from '../collections/config/types.js';
@@ -97,14 +99,29 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     ],
   });
 
+  const kinds = collectArtifactKinds(config.agents);
+
   const collections = [
-    ...withMessages,
+    ...(kinds.length > 0
+      ? withMessages.map((collection) =>
+          collection.slug === chatsSlug
+            ? cascadeDelete(collection, { collection: CHAT_ARTIFACTS_SLUG, field: 'chat' })
+            : collection,
+        )
+      : withMessages),
     defaultChatAssetsCollection({ chatsSlug, userSlug }),
     defaultChatTurnsCollection(),
+    ...(kinds.length > 0 ? [defaultChatArtifactsCollection({ chatsSlug, kinds })] : []),
   ];
 
   return {
     collections,
-    chat: { enabled: true, chatsSlug, messagesSlug, assetsSlug: CHAT_ASSETS_SLUG },
+    chat: {
+      enabled: true,
+      chatsSlug,
+      messagesSlug,
+      assetsSlug: CHAT_ASSETS_SLUG,
+      ...(kinds.length > 0 ? { artifactsSlug: CHAT_ARTIFACTS_SLUG } : {}),
+    },
   };
 }

@@ -5,6 +5,7 @@ import { formatAdminURL, getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
+import type { ArtifactKinds, ArtifactViewProps } from '../../../chat/artifacts/types.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import type { GreetingProps } from '../../../chat/greeting.js';
 import type { FileViewer, FileViewerProps } from '../../../chat/panel/file-viewers.js';
@@ -44,6 +45,7 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
   const chatComponents = (
     adminComponents as typeof adminComponents & {
       chat?: {
+        artifactKinds?: Record<string, { Component: PayloadComponent }>;
         AssistantMessageActions?: PayloadComponent;
         Chat?: PayloadComponent;
         fileViewers?: ChatFileViewerConfig[];
@@ -99,6 +101,14 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
     },
   );
 
+  const artifactKinds: ArtifactKinds = Object.fromEntries(
+    Object.entries(chatComponents?.artifactKinds ?? {}).flatMap(([slug, { Component }]) => {
+      const component = resolveChatComponent<ArtifactViewProps<never>>(Component);
+
+      return component ? [[slug, component]] : [];
+    }),
+  );
+
   const clientProps = (component: NonNullable<typeof chatComponents>['Chat']) =>
     component && typeof component === 'object' ? component.clientProps : undefined;
 
@@ -119,6 +129,7 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
     ...(GreetingComponent ? { GreetingComponent } : {}),
     ...(faviconUrl === false ? {} : { faviconTemplate: faviconUrl ?? DEFAULT_FAVICON_URL }),
     ...(fileViewers.length > 0 ? { fileViewers } : {}),
+    ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
     ...(UserMessageActions ? { UserMessageActions } : {}),
     ...(AssistantMessageActions ? { AssistantMessageActions } : {}),
     ...(Object.keys(toolRenderersByAgent).length > 0 ? { toolRenderersByAgent } : {}),

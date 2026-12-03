@@ -16,6 +16,7 @@ import type {
 import type { z } from 'zod';
 
 import type { AIOutput } from '../ai/types.js';
+import type { AnyArtifactKind } from '../artifacts/types.js';
 import type { ChannelChatAccess } from '../chat/channelAccess.js';
 import type { CompactionOptions } from '../chat/compaction/run.js';
 import type { ClientToolsOption, MessageDelivery } from '../chat/turn/types.js';
@@ -103,6 +104,8 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   memory?: boolean;
   tools?: readonly (AnyTool | PieceAction | PieceInstance | MCPServer)[];
   inheritTools?: false;
+  /** Kinds of artifacts the agent creates and edits with the person in the chat's side panel. */
+  artifacts?: readonly AnyArtifactKind[];
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
   access?: AgentAccess;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];

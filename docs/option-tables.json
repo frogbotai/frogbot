@@ -315,14 +315,9 @@
     "type": "import('@frogbotai/ui/chat').DataRenderer"
   },
   {
-    "page": "chat/ui-registries",
-    "heading": "Artifact options",
-    "type": "import('@frogbotai/ui/chat/artifacts').ArtifactRegistryItem"
-  },
-  {
-    "page": "chat/ui-registries",
-    "heading": "Artifact options",
-    "type": "import('@frogbotai/ui/chat/artifacts').ArtifactPersistence"
+    "page": "chat/artifacts",
+    "heading": "Kind options",
+    "type": "import('frogbot').ArtifactKind"
   },
   {
     "page": "chat/ui-registries",

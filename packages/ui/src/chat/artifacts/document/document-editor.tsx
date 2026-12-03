@@ -1,0 +1,146 @@
+'use client';
+
+import { CheckListPlugin } from '@lexical/react/LexicalCheckListPlugin';
+import { LexicalComposer } from '@lexical/react/LexicalComposer';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { ContentEditable } from '@lexical/react/LexicalContentEditable';
+import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
+import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
+import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin';
+import { ListPlugin } from '@lexical/react/LexicalListPlugin';
+import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
+import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
+import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
+import { $getSelection, $isRangeSelection, type EditorThemeClasses } from 'lexical';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+
+import {
+  $exportDocument,
+  $importDocument,
+  documentNodes,
+  documentTransformers,
+} from './markdown.js';
+
+const HYDRATE = 'fb-document-hydrate';
+
+export const DOCUMENT_SELECTION_LIMIT = 2000;
+
+const theme: EditorThemeClasses = {
+  paragraph: 'fb-document__paragraph',
+  heading: {
+    h1: 'fb-document__h1',
+    h2: 'fb-document__h2',
+    h3: 'fb-document__h3',
+    h4: 'fb-document__h4',
+  },
+  quote: 'fb-document__quote',
+  list: {
+    ul: 'fb-document__ul',
+    ol: 'fb-document__ol',
+    listitem: 'fb-document__li',
+    listitemChecked: 'fb-document__li--checked',
+    listitemUnchecked: 'fb-document__li--unchecked',
+    nested: { listitem: 'fb-document__li--nested' },
+  },
+  code: 'fb-document__code',
+  link: 'fb-document__link',
+  table: 'fb-document__table',
+  tableCell: 'fb-document__cell',
+  tableCellHeader: 'fb-document__cell--header',
+  hr: 'fb-document__rule',
+  text: {
+    bold: 'fb-document__bold',
+    italic: 'fb-document__italic',
+    strikethrough: 'fb-document__strike',
+    code: 'fb-document__inline-code',
+  },
+};
+
+function MarkdownSync({
+  markdown,
+  onChange,
+  onSelection,
+}: {
+  markdown: string;
+  onChange: (markdown: string) => void;
+  onSelection: (selection: string | undefined) => void;
+}) {
+  const [editor] = useLexicalComposerContext();
+  const last = useRef(markdown);
+  const callbacks = useRef({ onChange, onSelection });
+
+  useEffect(() => {
+    callbacks.current = { onChange, onSelection };
+  });
+
+  useLayoutEffect(() => {
+    if (markdown === last.current) return;
+
+    last.current = markdown;
+    editor.update(() => $importDocument(markdown), { tag: HYDRATE });
+  }, [editor, markdown]);
+
+  useLayoutEffect(
+    () =>
+      editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState, tags }) => {
+        const selected = editorState.read(() => {
+          const selection = $getSelection();
+
+          return $isRangeSelection(selection)
+            ? selection.getTextContent().slice(0, DOCUMENT_SELECTION_LIMIT)
+            : '';
+        });
+
+        callbacks.current.onSelection(selected.trim() ? selected : undefined);
+
+        if (tags.has(HYDRATE) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
+
+        const next = editorState.read($exportDocument);
+
+        if (next === last.current) return;
+
+        last.current = next;
+        callbacks.current.onChange(next);
+      }),
+    [editor],
+  );
+
+  return null;
+}
+
+/** The document kind's rich editor: GitHub-flavored markdown in, markdown out on a person's edits. */
+export function DocumentEditor({
+  markdown,
+  onChange,
+  onSelection,
+}: {
+  markdown: string;
+  onChange: (markdown: string) => void;
+  onSelection: (selection: string | undefined) => void;
+}) {
+  return (
+    <LexicalComposer
+      initialConfig={{
+        namespace: 'FrogBotDocument',
+        nodes: [...documentNodes],
+        theme,
+        editorState: () => $importDocument(markdown),
+        onError: (error) => {
+          throw error;
+        },
+      }}
+    >
+      <RichTextPlugin
+        ErrorBoundary={LexicalErrorBoundary}
+        contentEditable={<ContentEditable ariaLabel="Document" className="fb-document__editable" />}
+      />
+      <HistoryPlugin />
+      <ListPlugin />
+      <CheckListPlugin />
+      <LinkPlugin />
+      <TablePlugin />
+      <MarkdownShortcutPlugin transformers={[...documentTransformers]} />
+      <MarkdownSync markdown={markdown} onChange={onChange} onSelection={onSelection} />
+    </LexicalComposer>
+  );
+}

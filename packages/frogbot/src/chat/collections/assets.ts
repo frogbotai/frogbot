@@ -41,7 +41,7 @@ export function scopeWhere(where: Where, prefix: string): Where {
   return scoped;
 }
 
-async function readableChats({
+export async function readableChats({
   req,
   chatsSlug,
 }: {

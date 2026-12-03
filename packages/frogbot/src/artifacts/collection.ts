@@ -1,0 +1,240 @@
+import { ValidationError } from 'payload';
+
+import { canWriteChat } from '../chat/access/canWriteChat.js';
+import { CHAT_ASSETS_SLUG, readableChats, scopeWhere } from '../chat/collections/assets.js';
+import type { ChatDocument } from '../chat/findChat.js';
+import type { Access, CollectionConfig, DocID } from '../collections/config/types.js';
+import { frogbotError } from '../errors/catalog.js';
+import { toPayloadRequest } from '../seams/request.js';
+import type { FrogBotRequest } from '../types/request.js';
+import type { AnyArtifactKind, ArtifactAuthor, ArtifactDocument } from './types.js';
+
+export const CHAT_ARTIFACTS_SLUG = 'frogbot-chat-artifacts';
+
+/** Set on a write's `context` to save it as the agent's. Only core's artifact tools set it. */
+export const ARTIFACT_AGENT_CONTEXT_KEY = 'frogbotArtifactAgent';
+
+/** A person's saves within this long of their version's start update that version. */
+export const PERSON_VERSION_WINDOW_MS = 60_000;
+
+export const ARTIFACT_MAX_VERSIONS = 100;
+
+export type DefaultChatArtifactsCollectionProps = {
+  chatsSlug: string;
+  kinds: readonly AnyArtifactKind[];
+};
+
+type ArtifactVersion = {
+  id: DocID;
+  createdAt: string;
+  latest?: boolean;
+  version: Partial<ArtifactDocument>;
+};
+
+function relationId(value: unknown): DocID | undefined {
+  if (typeof value === 'object' && value !== null && 'id' in value) return value.id as DocID;
+
+  return typeof value === 'string' || typeof value === 'number' ? value : undefined;
+}
+
+async function writableChat({
+  req,
+  chatsSlug,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatsSlug: string;
+  chatId: DocID | undefined;
+}): Promise<boolean> {
+  if (chatId === undefined) return false;
+
+  const chat = (await req.frogbot
+    .findByID({ collection: chatsSlug, id: chatId, depth: 0, req, overrideAccess: true })
+    .catch(() => undefined)) as ChatDocument | undefined;
+
+  return chat !== undefined && canWriteChat({ req, chat });
+}
+
+function toVersion({
+  id,
+  createdAt,
+  latest,
+  version,
+}: {
+  id: DocID;
+  createdAt: string;
+  latest?: boolean;
+  version: Partial<ArtifactDocument>;
+}): ArtifactVersion {
+  return { id, createdAt, ...(latest === undefined ? {} : { latest }), version };
+}
+
+function authorOf(req: FrogBotRequest): ArtifactAuthor {
+  return req.context[ARTIFACT_AGENT_CONTEXT_KEY] === true ? 'agent' : 'person';
+}
+
+async function mergePersonVersion({ req, id }: { req: FrogBotRequest; id: DocID }): Promise<void> {
+  const payload = toPayloadRequest(req).payload;
+
+  const { docs } = await payload.findVersions({
+    collection: CHAT_ARTIFACTS_SLUG,
+    where: { parent: { equals: id } },
+    sort: '-createdAt',
+    limit: 2,
+    depth: 0,
+    req: toPayloadRequest(req),
+    overrideAccess: true,
+  });
+
+  const [newest, previous] = docs.map(toVersion);
+
+  if (!newest || !previous) return;
+
+  const merge =
+    newest.version.updatedBy === 'person' &&
+    previous.version.updatedBy === 'person' &&
+    Date.now() - new Date(previous.createdAt).getTime() < PERSON_VERSION_WINDOW_MS;
+
+  if (!merge) return;
+
+  await payload.db.updateVersion({
+    collection: CHAT_ARTIFACTS_SLUG,
+    id: previous.id,
+    versionData: {
+      ...previous,
+      version: newest.version,
+      ...('latest' in newest ? { latest: newest.latest } : {}),
+      updatedAt: new Date().toISOString(),
+    },
+    req: toPayloadRequest(req),
+  });
+
+  await payload.db.deleteVersions({
+    collection: CHAT_ARTIFACTS_SLUG,
+    where: { id: { equals: newest.id } },
+    req: toPayloadRequest(req),
+  });
+}
+
+/**
+ * The hidden collection that stores chat artifacts. Reading follows the chat; writing needs a chat
+ * the person may write to. Every save bumps `revision`; a save that sends an older `revision` than
+ * the stored one is refused with `artifact.version-conflict`. Each agent save is its own version,
+ * and a person's saves within a minute of their version's start update that version.
+ */
+export function defaultChatArtifactsCollection({
+  chatsSlug,
+  kinds,
+}: DefaultChatArtifactsCollectionProps): CollectionConfig {
+  const bySlug = new Map(kinds.map((kind) => [kind.slug, kind]));
+
+  const read: Access = async ({ req }) => {
+    const chats = await readableChats({ req, chatsSlug });
+
+    if (chats === true) return true;
+
+    return chats ? scopeWhere(chats, 'chat') : false;
+  };
+
+  const write: Access = async ({ req, id, data }) => {
+    if (id === undefined) {
+      return writableChat({
+        req,
+        chatsSlug,
+        chatId: relationId((data as { chat?: unknown })?.chat),
+      });
+    }
+
+    const artifact = (await req.frogbot
+      .findByID({ collection: CHAT_ARTIFACTS_SLUG, id, depth: 0, req, overrideAccess: true })
+      .catch(() => undefined)) as ArtifactDocument | undefined;
+
+    return writableChat({ req, chatsSlug, chatId: relationId(artifact?.chat) });
+  };
+
+  return {
+    slug: CHAT_ARTIFACTS_SLUG,
+    versions: { drafts: false, maxPerDoc: ARTIFACT_MAX_VERSIONS },
+    authorship: false,
+    custom: { frogbot: { internal: true } },
+    typescript: { interface: 'FrogBotChatArtifact' },
+    admin: { hidden: true, useAsTitle: 'title' },
+    graphQL: false,
+    access: { create: write, read, update: write, delete: write },
+    hooks: {
+      beforeChange: [
+        ({ collection, data, operation, originalDoc, req }) => {
+          const original = originalDoc as ArtifactDocument | undefined;
+          const kindSlug = operation === 'update' ? original?.kind : (data.kind as unknown);
+          const kind = typeof kindSlug === 'string' ? bySlug.get(kindSlug) : undefined;
+
+          if (!kind) {
+            const message = `Use one of these kinds: ${[...bySlug.keys()].join(', ')}.`;
+
+            throw new ValidationError({
+              collection: collection.slug,
+              errors: [{ path: 'kind', message }],
+            });
+          }
+
+          const content = data.content === undefined ? original?.content : data.content;
+          const parsed = kind.content.safeParse(content);
+
+          if (!parsed.success) {
+            const message = `The content doesn't fit the ${kind.slug} kind: ${parsed.error.message}`;
+
+            throw new ValidationError({
+              collection: collection.slug,
+              errors: [{ path: 'content', message }],
+            });
+          }
+
+          if (operation === 'create') {
+            return { ...data, content: parsed.data, revision: 1, updatedBy: authorOf(req) };
+          }
+
+          const current = original?.revision ?? 0;
+          const base = data.revision;
+
+          if (typeof base === 'number' && base !== current) {
+            throw frogbotError('artifact.version-conflict', {
+              data: {
+                code: 'version_conflict',
+                currentRevision: current,
+                updatedBy: original?.updatedBy ?? 'person',
+                latestContent: original?.content,
+              },
+            });
+          }
+
+          return {
+            ...data,
+            kind: original?.kind,
+            chat: original?.chat,
+            content: parsed.data,
+            revision: current + 1,
+            updatedBy: authorOf(req),
+          };
+        },
+      ],
+      afterChange: [
+        async ({ doc, operation, req }) => {
+          if (operation === 'update') {
+            await mergePersonVersion({ req, id: (doc as ArtifactDocument).id });
+          }
+
+          return doc;
+        },
+      ],
+    },
+    fields: [
+      { name: 'kind', type: 'text', required: true, index: true },
+      { name: 'title', type: 'text' },
+      { name: 'content', type: 'json', validate: () => true },
+      { name: 'chat', type: 'relationship', relationTo: chatsSlug, required: true, index: true },
+      { name: 'revision', type: 'number', defaultValue: 1 },
+      { name: 'updatedBy', type: 'select', options: ['agent', 'person'], defaultValue: 'person' },
+      { name: 'assets', type: 'relationship', relationTo: CHAT_ASSETS_SLUG, hasMany: true },
+    ],
+  };
+}

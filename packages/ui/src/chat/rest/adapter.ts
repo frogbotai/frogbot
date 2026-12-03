@@ -16,6 +16,7 @@ import {
   type StoredAttachment,
   type ToolCallSettlement,
 } from '../adapter.js';
+import type { ArtifactSaveResult, StoredArtifact } from '../artifacts/types.js';
 import { type MessageDocument, messageDocumentToUIMessage } from '../messages.js';
 import { chatRequest, type PayloadPage } from './request.js';
 import { FrogBotChatTransport, prepareChatRequest } from './transport.js';
@@ -27,9 +28,10 @@ export type RestChatAdapterOptions = {
   chatsSlug?: string;
   messagesSlug?: string;
   assetsSlug?: string;
+  artifactsSlug?: string;
 };
 
-type ChatSlug = 'chatsSlug' | 'messagesSlug' | 'assetsSlug';
+type ChatSlug = 'chatsSlug' | 'messagesSlug' | 'assetsSlug' | 'artifactsSlug';
 
 type StoredAsset = {
   filename: string;
@@ -39,6 +41,12 @@ type StoredAsset = {
 };
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+function toStoredArtifact(doc: StoredArtifact): StoredArtifact {
+  const { id, kind, title, content, revision, updatedBy } = doc;
+
+  return { id, kind, title: title ?? null, content, revision, updatedBy };
+}
 
 function segment(value: ChatId) {
   return encodeURIComponent(String(value));
@@ -103,7 +111,11 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
     if (!chat.enabled) throw new Error('FrogBot chat is disabled');
 
-    return chat[name];
+    const value = chat[name];
+
+    if (!value) throw new Error('This FrogBot server has no artifacts');
+
+    return value;
   };
 
   const chatPath = async (chatId: ChatId) =>
@@ -156,6 +168,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         }),
         transcribe: server.ai.transcribe !== false,
         speak: server.ai.speak !== false,
+        ...(server.files ? { files: true } : {}),
       };
     },
     createTransport: ({ agent, request, onChatId }) =>
@@ -300,6 +313,43 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         ...(asset.filesize == null ? {} : { filesize: asset.filesize }),
         blob: await response.blob(),
       };
+    },
+    saveFile: async (file) => {
+      const { files } = await loadServerManifest();
+
+      if (!files) throw new Error('This FrogBot server has no file store');
+
+      await sdk.upload(files.slug, file);
+    },
+    readArtifact: async (id, { signal }) => {
+      const path = `/${encodeURIComponent(await slug('artifactsSlug'))}/${segment(id)}?depth=0`;
+
+      return toStoredArtifact(await chatRequest<StoredArtifact>(sdk, path, { signal }));
+    },
+    saveArtifact: async (id, { content, revision }): Promise<ArtifactSaveResult> => {
+      const path = `/${encodeURIComponent(await slug('artifactsSlug'))}/${segment(id)}?depth=0`;
+
+      try {
+        const { doc } = await chatRequest<{ doc: StoredArtifact }>(sdk, path, {
+          method: 'PATCH',
+          body: JSON.stringify({ content, revision }),
+          headers: JSON_HEADERS,
+        });
+
+        return { saved: toStoredArtifact(doc) };
+      } catch (error) {
+        const conflict =
+          error instanceof FrogBotSDKError && error.status === 409
+            ? (error.problem?.data as Extract<
+                ArtifactSaveResult,
+                { conflict: unknown }
+              >['conflict'])
+            : undefined;
+
+        if (conflict && typeof conflict.currentRevision === 'number') return { conflict };
+
+        throw error;
+      }
     },
     transcribe: async (file) => {
       const { ai } = await loadServerManifest();
