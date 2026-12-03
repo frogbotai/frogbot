@@ -4786,6 +4786,44 @@ describe('frogbot sanitize', () => {
       });
     });
 
+    it("projects a piece action's card, and an app tool with its slug replaces it", async () => {
+      const createSearch = definePiece({
+        slug: 'search',
+        label: 'Search',
+        actions: [
+          {
+            slug: 'web',
+            description: 'Search the web',
+            input: z.object({}),
+            component: '/PieceCard',
+            async run() {},
+          },
+          { slug: 'news', description: 'Search news', input: z.object({}), async run() {} },
+        ],
+      });
+
+      const result = sanitize(
+        makeConfig({
+          ai,
+          agents: [
+            { ...agent, tools: [createSearch()] },
+            {
+              ...agent,
+              slug: 'sales',
+              tools: [createSearch(), makeTool('search_web', { component: '/AppCard' })],
+            },
+          ],
+        }),
+      );
+
+      const payloadConfig = await result._internal.payloadConfig;
+
+      expect((payloadConfig.admin?.components as any).chat.toolComponents).toEqual({
+        sales: { search_web: '/AppCard' },
+        support: { search_web: '/PieceCard' },
+      });
+    });
+
     it('projects the skill card for an agent with skills', async () => {
       const result = sanitize(
         makeConfig({

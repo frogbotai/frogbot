@@ -30,6 +30,7 @@ const output = z.object({
   status: z.number().int(),
   contentType: z.string(),
   content: z.string(),
+  title: z.string().optional(),
   favicon: z.string().optional(),
 });
 
@@ -110,6 +111,14 @@ function pageFavicon(html: string, baseUrl: string): string | undefined {
   return undefined;
 }
 
+function pageTitle(html: string): string | undefined {
+  const headEnd = html.search(/<\/head\s*>/i);
+  const head = headEnd === -1 ? html : html.slice(0, headEnd);
+  const title = toText(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(head)?.[1] ?? '');
+
+  return title || undefined;
+}
+
 async function readCapped(response: Response, url: string): Promise<string> {
   const tooLarge = () =>
     new Error(`Refused to read ${url}: the page is larger than ${MAX_PAGE_BYTES} bytes.`);
@@ -148,6 +157,7 @@ export const fetchPage = defineAction({
   input: inputSchema,
   output,
   annotations: { readOnlyHint: true, openWorldHint: true },
+  component: '@frogbotai/ui/chat#FetchPageToolRender',
   async run({ input, options }) {
     const response = await sendHttpRequest({
       url: new URL(input.url),
@@ -188,12 +198,14 @@ export const fetchPage = defineAction({
           : toText(body);
 
     const favicon = isHtml ? pageFavicon(body, finalUrl) : undefined;
+    const title = isHtml ? pageTitle(body) : undefined;
 
     return {
       url: finalUrl,
       status: response.status,
       contentType,
       content,
+      ...(title ? { title } : {}),
       ...(favicon ? { favicon } : {}),
     };
   },

@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress } from '../../../packages/pieces/piece-http/src/address.js';
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
 
+vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
+
 const lookups = vi.hoisted(() => ({ rebind: false, calls: 0 }));
 
 vi.mock('node:dns/promises', async (original) => {
@@ -334,6 +336,35 @@ describe('fetchPage', () => {
     expect(result.content).toContain('# Frogs');
     expect(result.content).toContain('[amphibians](/amphibians) & jump.');
     expect(result.content).not.toMatch(/alert|\.x\{/);
+  });
+
+  it("returns an HTML page's title from its head, and none for other text", async () => {
+    const page = await http.fetchPage({
+      input: {
+        url: await serve(
+          '<html><head><title> Frogs &amp; toads </title></head><body><title>Late</title></body></html>',
+        ),
+      },
+      req: {} as never,
+    });
+
+    const bare = await http.fetchPage({
+      input: { url: await serve('<html><body><p>Hi</p></body></html>') },
+      req: {} as never,
+    });
+
+    const markdown = await http.fetchPage({
+      input: { url: await serve('<title>No</title>', { 'content-type': 'text/markdown' }) },
+      req: {} as never,
+    });
+
+    expect(page.title).toBe('Frogs & toads');
+    expect(bare).not.toHaveProperty('title');
+    expect(markdown).not.toHaveProperty('title');
+  });
+
+  it('names the fetch-page card', () => {
+    expect({ ...http.fetchPage }.component).toBe('@frogbotai/ui/chat#FetchPageToolRender');
   });
 
   it('returns plain text or the raw HTML when asked', async () => {

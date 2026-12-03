@@ -35,6 +35,17 @@ describe('exa', () => {
     );
   });
 
+  it('names the web search card for search only', () => {
+    const tools = pieceInstanceTools(createExa({ auth: { apiKey: 'exa-test' } })) ?? [];
+
+    expect(tools.filter(({ component }) => component).map(({ slug }) => slug)).toEqual([
+      'exa_search',
+    ]);
+    expect(tools.find(({ slug }) => slug === 'exa_search')?.component).toBe(
+      '@frogbotai/ui/chat#WebSearchToolRender',
+    );
+  });
+
   it.each([
     [
       'search',

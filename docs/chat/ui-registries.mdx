@@ -74,6 +74,8 @@ const search = toolCard('web_search', (part) => ({
 <ChatProvider adapter={adapter} toolRenderers={[search]} />
 ```
 
+The Brave Search and Exa pieces and the HTTP piece's `fetchPage` already come with [cards](#cards-that-come-with-pieces), so you write one only for your own tools or to replace theirs.
+
 | Field | Type | Description |
 | --- | --- | --- |
 | `icon` | `IconName` | The tool's icon, by its name in FrogBot's icon set, such as `web`, `cursor` or `keyboard`. |
@@ -87,6 +89,30 @@ A card with no `links` or `body` has no chevron and doesn't open. The card's sta
 To draw the card yourself, for example inside your own renderer, use `ToolCard`. It takes `icon`, `status` (`'running' | 'done' | 'error' | 'denied'`), `title`, `subtitle` and the body as children, plus Radix Collapsible's `open`, `defaultOpen` and `onOpenChange`.
 
 Some built-in tools ship their own card, so you register nothing for them: `write_todos` and `read_todos` draw a task list with `TodoToolRender`, and the [skill tools](/agents/overview#add-skills) `load_skill` and `load_skill_resource` draw a book card with `SkillToolRender`, titled **Loaded skill** or **Read** and the file, with the skill's name after it and its text as collapsed markdown.
+
+### Cards that come with pieces
+
+A piece action can name its card with `component`, an [import-map](/custom-components/overview#import-map) path, as a hand-written tool does. The action's tool carries it, and the admin chat draws the action's calls with it:
+
+| Action | Card | Shows |
+| --- | --- | --- |
+| Brave Search `searchWeb`, Exa `search` | `@frogbotai/ui/chat#WebSearchToolRender` | **Searched the web**, the query and the result count, then each result as a [link row](#link-lists) with its title, snippet and the icon the provider returns |
+| HTTP `fetchPage` | `@frogbotai/ui/chat#FetchPageToolRender` | The page's title and host, then a link to the page with its icon and first 300 characters |
+
+Each card is closed until opened, shows a spinner while the call runs, the error or denial reason when it fails, and **No results.** for an empty search. A call waiting for [approval](/chat/tool-approval) keeps its approve and deny buttons.
+
+To replace a card, list your own tool with the same slug, such as `{ ...braveSearch.searchWeb, component: '@/components/Search#Search' }`; leave out `component` to get the generic card back. Outside the admin, register the cards on `ChatProvider` yourself, by tool name:
+
+```tsx
+import { WebSearchToolRender } from '@frogbotai/ui/chat/tools'
+
+<ChatProvider
+  adapter={adapter}
+  toolRenderers={[{ kind: 'brave-search_searchWeb', render: WebSearchToolRender }]}
+/>
+```
+
+After adding a piece with a card, `frogbot dev` updates the import map; build-only workflows run `frogbot generate:importmap` before the app build.
 
 ### Link lists
 
