@@ -162,6 +162,50 @@ describe('saml() config validation', () => {
     );
   });
 
+  it('throws when the slug is one of the collection auth.signIn slugs', async () => {
+    const google = { slug: 'okta' } as NonNullable<
+      Extract<CollectionConfig['auth'], object>['signIn']
+    >[number];
+
+    await expect(
+      run(
+        options(),
+        configWith({ collections: [{ slug: 'users', auth: { signIn: [google] }, fields: [] }] }),
+      ),
+    ).rejects.toThrow(/'okta' is already a sign-in slug/);
+  });
+
+  it('throws when the collection defines its own samlSubjects field', async () => {
+    const own: CollectionConfig = {
+      slug: 'users',
+      auth: true,
+      fields: [
+        {
+          name: 'samlSubjects',
+          type: 'array',
+          fields: [
+            { name: 'provider', type: 'text' },
+            { name: 'subject', type: 'text' },
+          ],
+        },
+      ],
+    };
+
+    await expect(
+      run(options({ subject: { from: 'nameID' } }), configWith({ collections: [own] })),
+    ).rejects.toThrow(/samlSubjects/);
+  });
+
+  it('keeps one samlSubjects field across two instances that pin', async () => {
+    const first = await run(options({ subject: { from: 'nameID' } }));
+    const config = await run(
+      options({ slug: 'entra', label: 'Entra', subject: { attribute: 'uid' } }),
+      first,
+    );
+
+    expect(config.collections[0].fields).toHaveLength(1);
+  });
+
   it('allows an http SSO URL and serverURL on localhost', async () => {
     await expect(
       run(
