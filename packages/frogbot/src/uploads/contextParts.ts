@@ -1,6 +1,6 @@
 import type { PanelContextPartData } from '@frogbotai/protocol';
 
-import { limitText } from './office/limitText.js';
+import { cutIndex, limitText } from './office/limitText.js';
 
 const MAX_ID = 256;
 const MAX_NAME = 64;
@@ -22,7 +22,7 @@ function text(value: unknown, max: number): string | undefined {
 function clip(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string' || !value.trim()) return undefined;
 
-  return value.length > max ? `${value.slice(0, max)}…` : value;
+  return value.length > max ? `${value.slice(0, cutIndex(value, max))}…` : value;
 }
 
 function pointer(fields: Record<string, string | undefined>): string {
@@ -37,7 +37,7 @@ export function mentionText(data: unknown): string | undefined {
   if (!isFields(data)) return undefined;
 
   const source = text(data.source, MAX_NAME);
-  const id = typeof data.id === 'number' ? String(data.id) : text(data.id, MAX_ID);
+  const id = Number.isFinite(data.id) ? String(data.id) : text(data.id, MAX_ID);
   const label = clip(data.label, MAX_LABEL);
 
   if (!source || !id) return undefined;
@@ -70,7 +70,7 @@ export function panelContextText(data: unknown): string | undefined {
  * write a web page. A part without text or a valid URL is dropped.
  */
 export function pageContextText(data: unknown): string | undefined {
-  if (!isFields(data) || typeof data.content !== 'string') return undefined;
+  if (!isFields(data) || typeof data.content !== 'string' || !data.content.trim()) return undefined;
 
   const url = text(data.url, MAX_URL);
   const title = clip(data.title, MAX_TITLE);
