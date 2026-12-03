@@ -127,6 +127,62 @@ describe('SkillToolRender', () => {
     expect(container.querySelector('.fb-skill-tool__error')?.textContent).toBe('Not allowed.');
   });
 
+  it('keeps every line of an internal error', () => {
+    const { container } = render(
+      <SkillToolRender
+        part={part({
+          state: 'output-error',
+          input: { skill: 'de\nploy' },
+          output: undefined,
+          errorText: "internal: Skill 'de\nploy' not found. Available skills: deploy, review.",
+        })}
+      />,
+    );
+
+    fireEvent.click(header(container) as Element);
+
+    expect(container.querySelector('.fb-skill-tool__error')?.textContent).toBe(
+      "Skill 'de\nploy' not found. Available skills: deploy, review.",
+    );
+  });
+
+  it('keeps every line of an error with no code', () => {
+    const { container } = render(
+      <SkillToolRender
+        part={part({
+          state: 'output-error',
+          output: undefined,
+          errorText: 'First line.\nSecond line.',
+        })}
+      />,
+    );
+
+    fireEvent.click(header(container) as Element);
+
+    expect(container.querySelector('.fb-skill-tool__error')?.textContent).toBe(
+      'First line.\nSecond line.',
+    );
+  });
+
+  it('does not say a skipped resource load was read', () => {
+    const { container } = render(
+      <SkillToolRender
+        part={part({
+          toolName: 'load_skill_resource',
+          input: { skill: 'deploy', path: 'run.sh' },
+          output: { skipped: true, reason: 'Not run: this step asked the user.' },
+        })}
+      />,
+    );
+
+    expect(screen.queryByText('Read run.sh')).toBeNull();
+    expect(screen.getByText('Load run.sh')).toBeTruthy();
+
+    fireEvent.click(header(container) as Element);
+
+    expect(screen.getByText('Not run: this step asked the user.')).toBeTruthy();
+  });
+
   it('says why a skipped load did not run instead of calling it loaded', () => {
     const { container } = render(
       <SkillToolRender
