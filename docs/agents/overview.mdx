@@ -427,7 +427,7 @@ export const supportAgent: AgentConfig = {
 }
 ```
 
-`instructions` and resource `content` accept a string or a function receiving `{ req }`. Function content is evaluated only when the agent loads it. Unknown skill and resource names return the available names so the agent can correct its next call.
+`instructions` and resource `content` accept a string or a function receiving `{ req }`. Function content is evaluated only when the agent loads it. An unknown skill or resource name fails the call with the available names in its error, so the agent can correct its next call. In chat, `load_skill` and `load_skill_resource` show as a book card, **Loaded skill** or **Read** and the file, that opens to the loaded text as markdown, and a failed call shows its error.
 
 `resources` can also be a function receiving `{ req }`, called each time `list_skills` or `load_skill_resource` runs. Use it when the list itself changes while the app runs, such as a folder of documents:
 

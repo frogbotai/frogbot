@@ -86,6 +86,8 @@ A card with no `links` or `body` has no chevron and doesn't open. The card's sta
 
 To draw the card yourself, for example inside your own renderer, use `ToolCard`. It takes `icon`, `status` (`'running' | 'done' | 'error' | 'denied'`), `title`, `subtitle` and the body as children, plus Radix Collapsible's `open`, `defaultOpen` and `onOpenChange`.
 
+Some built-in tools ship their own card, so you register nothing for them: `write_todos` and `read_todos` draw a task list with `TodoToolRender`, and the [skill tools](/agents/overview#add-skills) `load_skill` and `load_skill_resource` draw a book card with `SkillToolRender`, titled **Loaded skill** or **Read** and the file, with the skill's name after it and its text as collapsed markdown.
+
 ### Link lists
 
 `LinkList` shows rows of links, each with the site's icon, the page's title, its host and an optional snippet. Every row opens in a new tab.

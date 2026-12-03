@@ -76,18 +76,39 @@ describe('skill tools', () => {
     expect(skills[1].resources[0].content).toHaveBeenCalledWith({ req });
   });
 
-  it('returns valid names for unknown skills and paths', async () => {
+  it('throws with the valid names for unknown skills and paths', async () => {
     const registry = await tools();
 
-    expect(await registry.load_skill.execute({ skill: 'missing' }, ctx as never)).toContain(
-      'docs, dynamic',
+    await expect(
+      Promise.resolve().then(() => registry.load_skill.execute({ skill: 'missing' }, ctx as never)),
+    ).rejects.toThrow("Skill 'missing' not found. Available skills: docs, dynamic.");
+    await expect(
+      registry.load_skill_resource.execute({ skill: 'missing', path: 'api.md' }, ctx as never),
+    ).rejects.toThrow("Skill 'missing' not found. Available skills: docs, dynamic.");
+    await expect(
+      registry.load_skill_resource.execute({ skill: 'docs', path: 'missing.md' }, ctx as never),
+    ).rejects.toThrow(
+      "Resource 'missing.md' not found in skill 'docs'. Available resources: api.md.",
     );
-    expect(
-      await registry.load_skill_resource.execute(
-        { skill: 'docs', path: 'missing.md' },
-        ctx as never,
-      ),
-    ).toContain('api.md');
+  });
+
+  it('labels the skill tools and gives the loaders the skill card', async () => {
+    const { buildSkillTools } = await import('../../../../packages/frogbot/src/skills/tools.js');
+    const fields = buildSkillTools(skills as never).map(({ component, label, slug }) => ({
+      component,
+      label,
+      slug,
+    }));
+
+    expect(fields).toEqual([
+      { component: undefined, label: 'List skills', slug: 'list_skills' },
+      { component: '@frogbotai/ui/chat#SkillToolRender', label: 'Load skill', slug: 'load_skill' },
+      {
+        component: '@frogbotai/ui/chat#SkillToolRender',
+        label: 'Load skill resource',
+        slug: 'load_skill_resource',
+      },
+    ]);
   });
 
   it('calls function resources with the request on every list and load', async () => {
@@ -109,12 +130,9 @@ describe('skill tools', () => {
         ctx as never,
       ),
     ).toBe('Content later.md');
-    expect(
-      await registry.load_skill_resource.execute(
-        { skill: 'folder', path: 'gone.md' },
-        ctx as never,
-      ),
-    ).toContain('plan.md, later.md');
+    await expect(
+      registry.load_skill_resource.execute({ skill: 'folder', path: 'gone.md' }, ctx as never),
+    ).rejects.toThrow('plan.md, later.md');
     expect(resources).toHaveBeenCalledTimes(4);
     expect(resources).toHaveBeenCalledWith({ req });
   });
