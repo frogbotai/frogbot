@@ -60,7 +60,7 @@ function keys(parts: RunPart[], tools: AnyTool[]) {
 }
 
 describe('server and client agree on run keys', () => {
-  it('a finished client tool without a renderer between two reads', () => {
+  it('folds a finished client tool without a card into the run on both sides', () => {
     const r = keys(
       [
         { type: 'text' },
@@ -75,7 +75,7 @@ describe('server and client agree on run keys', () => {
     expect(r.client).toEqual(r.server);
   });
 
-  it('a summary on a call whose input never arrived logs an error', () => {
+  it('gives a summary only calls whose input arrived, so it never throws on them', () => {
     const error = vi.fn();
 
     summarizeRuns({
@@ -93,5 +93,27 @@ describe('server and client agree on run keys', () => {
     });
 
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('keeps a client tool waiting for its output in its own row on both sides', () => {
+    const waiting = call('pick_element', 'c', { state: 'input-available', output: undefined });
+    const parts = [call('read_page', 'a'), waiting, call('read_page', 'b')];
+
+    const server = Object.keys(
+      summarizeRuns({
+        parts,
+        tools: new Map([read, pick].map((t) => [t.slug, t])),
+        i18n,
+        logger: { error: vi.fn() } as never,
+      }),
+    );
+
+    const client = clientRuns({
+      parts: parts as never,
+      ownRow: (p) => hasOwnRow(p) || p.toolCallId === 'c',
+    }).map((r) => clientKey(r.calls));
+
+    expect(server).toEqual(['a+1', 'b+1']);
+    expect(client).toEqual(server);
   });
 });
