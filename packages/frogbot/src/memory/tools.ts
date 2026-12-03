@@ -5,19 +5,31 @@ import type { AnyTool, ToolCtx } from '../tools/types.js';
 import { type MemoryRun, memoryRun } from './run-context.js';
 import type { Memory, MemoryCallArgs } from './types.js';
 
-export const MEMORY_TOOL_SLUGS = ['memory_search', 'memory_save', 'memory_forget'] as const;
+export const MEMORY_TOOL_SLUGS = [
+  'memory_search',
+  'memory_save',
+  'memory_update',
+  'memory_forget',
+] as const;
 
 export type MemoryToolSlug = (typeof MEMORY_TOOL_SLUGS)[number];
 
 const DEFAULT_APPROVAL: Record<MemoryToolSlug, ToolApprovalOption> = {
   memory_search: false,
   memory_save: false,
+  memory_update: false,
   memory_forget: 'ask',
 };
 
 const SEARCH_LIMIT = 10;
 
 const FORBIDDEN = 'Memory forbidden: the app does not let this person change this scope.';
+
+const READ_FORBIDDEN = 'Memory forbidden: the app does not let this person read this scope.';
+
+const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+
+const keyInput = z.string().min(1).max(200);
 
 const scopeInput = z
   .string()
@@ -33,6 +45,10 @@ function approvalFor(slug: MemoryToolSlug): ToolApproval {
 
     return typeof option === 'function' ? option(args) : option;
   };
+}
+
+function stripHidden<T extends string | null | undefined>(value: T): T {
+  return (typeof value === 'string' ? value.replace(HIDDEN, '') : value) as T;
 }
 
 function line({ id, key, pinned, scope, text }: Memory): string {
@@ -67,6 +83,8 @@ export const memoryTools: readonly AnyTool[] = [
     approval: approvalFor('memory_search'),
     execute: ({ query, scope }, ctx) =>
       call(ctx, async ({ memory, base }) => {
+        if (scope !== undefined && !(await memory.mayRead(scope))) return READ_FORBIDDEN;
+
         const scopes = scope === undefined ? await memory.available() : [scope];
         const hits = (
           await Promise.all(
@@ -92,12 +110,7 @@ export const memoryTools: readonly AnyTool[] = [
     inputSchema: z.object({
       text: z.string().min(1).describe('The fact, in one or two sentences'),
       scope: scopeInput,
-      key: z
-        .string()
-        .min(1)
-        .max(200)
-        .optional()
-        .describe('A stable name, such as `preferred-contact`'),
+      key: keyInput.optional().describe('A stable name, such as `preferred-contact`'),
       pinned: z.boolean().optional().describe('Keep it in view in every chat'),
     }),
     approval: approvalFor('memory_save'),
@@ -110,12 +123,43 @@ export const memoryTools: readonly AnyTool[] = [
         const saved = await ctx.req.frogbot.memory.save({
           ...base,
           scope: target,
-          text,
-          ...(key === undefined ? {} : { key }),
+          text: stripHidden(text),
+          ...(key === undefined ? {} : { key: stripHidden(key) }),
           ...(pinned === undefined ? {} : { pinned }),
         });
 
         return `Saved ${line(saved).slice(2)}`;
+      }),
+  },
+  {
+    slug: 'memory_update',
+    label: 'Memory: Update',
+    description:
+      'Change the text, key or pinned state of one memory by its id, as shown in your instructions or by `memory_search`. Set `pinned: false` to unpin, or `key: null` to clear the key.',
+    inputSchema: z.object({
+      id: z.string().min(1).describe('The memory id'),
+      scope: scopeInput,
+      text: z.string().min(1).optional().describe('The new text, in one or two sentences'),
+      key: keyInput.nullable().optional().describe('A new stable name, or null to clear it'),
+      pinned: z.boolean().optional().describe('Keep it in view in every chat'),
+    }),
+    approval: approvalFor('memory_update'),
+    execute: ({ id, key, pinned, scope, text }, ctx) =>
+      call(ctx, async ({ memory, base }) => {
+        const target = scope ?? memory.defaultScope();
+
+        if (!(await memory.mayWrite(target))) return FORBIDDEN;
+
+        const updated = await ctx.req.frogbot.memory.update({
+          ...base,
+          scope: target,
+          id,
+          ...(text === undefined ? {} : { text: stripHidden(text) }),
+          ...(key === undefined ? {} : { key: stripHidden(key) }),
+          ...(pinned === undefined ? {} : { pinned }),
+        });
+
+        return `Updated ${line(updated).slice(2)}`;
       }),
   },
   {
