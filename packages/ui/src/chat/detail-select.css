@@ -1,0 +1,5 @@
+@layer frogbot {
+  .fb-detail-select .fb-composer-select__trigger-label {
+    display: none;
+  }
+}

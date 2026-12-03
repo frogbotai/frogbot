@@ -67,6 +67,7 @@ import {
   verboseEffort,
 } from '../shared';
 import { cellAccess, cellDrafts, cellKinds } from './cellEdits';
+import { toolRunEndpoint, toolRunTools } from './toolRun';
 
 const projectStatusOptions = [
   { label: 'Active', value: 'active', color: 'green' as const },
@@ -430,7 +431,7 @@ export default buildConfig({
       },
       instructions: 'Ask before acting.',
       access: ({ req }) => Boolean(req.user),
-      tools: [question, slack],
+      tools: [question, slack, ...toolRunTools],
     },
     {
       slug: pickerAgentSlug,
@@ -454,6 +455,7 @@ export default buildConfig({
     },
   ],
   endpoints: [
+    toolRunEndpoint,
     {
       path: '/browser/reset',
       method: 'post',
@@ -480,7 +482,11 @@ export default buildConfig({
         await req.frogbot.db.deleteMany({
           collection: 'payload-preferences',
           where: {
-            or: [{ key: { equals: chatPicksPreference } }, { key: { like: 'collection-' } }],
+            or: [
+              { key: { equals: chatPicksPreference } },
+              { key: { equals: 'chat-detail' } },
+              { key: { like: 'collection-' } },
+            ],
           },
         });
 
