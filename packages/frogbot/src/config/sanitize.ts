@@ -458,6 +458,7 @@ export function sanitize(
     return {
       slug: c.slug,
       auth: c.auth !== undefined && c.auth !== false,
+      ...(c.hooks?.beforeSignIn?.length ? { beforeSignIn: c.hooks.beforeSignIn } : {}),
       ...(search ? { search } : {}),
     };
   });
@@ -520,7 +521,7 @@ export function sanitize(
   const payloadSanitizedPromise = payloadBuildConfig(payloadConfig)
     .then((built) => {
       for (const collection of built.collections) {
-        if (collection.custom?.frogbot?.signIn?.length) validateSignInFields(collection);
+        if (collection.custom?.frogbot?.signInCollection) validateSignInFields(collection);
         wrapCollectionAccess(collection, attachFrogBot);
         coordinateAuthEndpoints({ collection, attachFrogBot });
       }

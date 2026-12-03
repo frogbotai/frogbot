@@ -8,7 +8,11 @@ import type { CollectionView } from '../../admin/views/types.js';
 import { buildAggregateEndpoints } from '../../aggregate/endpoints.js';
 import { buildSignInEndpoints } from '../../auth/signIn/endpoints.js';
 import { buildSignInStrategy } from '../../auth/signIn/strategy.js';
-import { validateSignIn } from '../../auth/signIn/validate.js';
+import {
+  assertSignInCollection,
+  enablesSignIn,
+  validateSignIn,
+} from '../../auth/signIn/validate.js';
 import type { AuthConfig } from '../../auth/types.js';
 import { compileCollectionViews, hasBoardView } from '../../config/collectionViews.js';
 import {
@@ -166,6 +170,9 @@ export function sanitizeCollection(
   },
 ): PayloadCollectionConfig {
   const signIn = validateSignIn(c);
+  const pluginSignIn = !signIn.length && enablesSignIn(c);
+  if (pluginSignIn) assertSignInCollection(c);
+  const takesSignIn = signIn.length > 0 || pluginSignIn;
   let collectionViews: CollectionView[] = [];
   const admin = compileCollectionViews({
     collection: c,
@@ -211,7 +218,6 @@ export function sanitizeCollection(
   };
 
   const select = withAIFieldSelect(c.fields, base.select);
-  const beforeSignIn = c.hooks?.beforeSignIn;
   const {
     beforeSignIn: _beforeSignIn,
     ...existingHooks
@@ -280,7 +286,7 @@ export function sanitizeCollection(
     } = c.auth;
 
     const sessionStrategy =
-      signIn.length && c.auth.disableLocalStrategy ? [buildSignInStrategy(c.slug)] : [];
+      takesSignIn && c.auth.disableLocalStrategy ? [buildSignInStrategy(c.slug)] : [];
 
     out.auth = {
       ...collectionAuth,
@@ -314,6 +320,7 @@ export function sanitizeCollection(
     panel: _panel,
     search: _search,
     signIn: _customSignIn,
+    signInCollection: _signInCollection,
     ...existingFrogBot
   } = isRecord(existingCustom.frogbot) ? existingCustom.frogbot : {};
 
@@ -325,6 +332,7 @@ export function sanitizeCollection(
       collectionViews,
       ...(c.admin?.components?.panel ? { panel: c.admin.components.panel } : {}),
       ...(search ? { search } : {}),
+      ...(takesSignIn ? { signInCollection: true } : {}),
       ...(signIn.length
         ? {
             signIn: signIn.map((method) => ({
@@ -363,9 +371,7 @@ export function sanitizeCollection(
 
   out.endpoints = wrapEndpointList(
     [
-      ...(signIn.length
-        ? buildSignInEndpoints({ collectionSlug: c.slug, methods: signIn, beforeSignIn })
-        : []),
+      ...(signIn.length ? buildSignInEndpoints({ collectionSlug: c.slug, methods: signIn }) : []),
       ...(c.endpoints || []),
       ...(search ? buildSearchEndpoints({ collection: c.slug }) : []),
       ...buildAggregateEndpoints({ collection: c.slug }),
