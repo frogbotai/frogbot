@@ -1,7 +1,7 @@
 import type { RoleSlug } from '@frogbotai/plugin-roles';
 import { allow, rolesPlugin } from '@frogbotai/plugin-roles';
 
-import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
+import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 
 export default buildTestConfig({
   collections: [

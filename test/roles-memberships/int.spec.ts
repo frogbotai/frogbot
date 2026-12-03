@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { getRoles } from '@frogbotai/plugin-roles';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
-import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
-import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -14,7 +14,7 @@ describe('roles from a memberships collection', () => {
   let booted: BootedFrogBot;
 
   beforeAll(async () => {
-    booted = await bootFrogBot(dirname, 'roles-memberships');
+    booted = await bootFrogBot(dirname);
   });
 
   afterAll(async () => {
