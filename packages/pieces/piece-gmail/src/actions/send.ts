@@ -19,9 +19,13 @@ export const send = defineAction({
   label: { en: 'Send email' },
   summary: ({ calls }) => {
     if (calls.length > 1) {
-      return calls.every(({ input }) => input.draft)
-        ? `drafted ${calls.length} Gmail emails`
-        : `sent ${calls.length} Gmail emails`;
+      const drafted = calls.filter(({ input }) => input.draft).length;
+      const sent = calls.length - drafted;
+
+      if (drafted === 0) return `sent ${sent} Gmail emails`;
+      if (sent === 0) return `drafted ${drafted} Gmail emails`;
+
+      return `sent ${sent} and drafted ${drafted} Gmail emails`;
     }
 
     const { draft, subject } = calls[0].input;
