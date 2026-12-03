@@ -105,8 +105,9 @@ describe('agent modes in the chat manifest', () => {
     });
 
     req.frogbot.config.ai!.access = {
-      generate: ({ model }: { model: string }) => model !== blocked,
-    } as SanitizedAIConfig['access'];
+      ...req.frogbot.config.ai!.access,
+      generate: ({ model }) => model !== blocked,
+    };
 
     expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual(await slugs(req));
     expect(await slugs(req)).toEqual(['writer']);
