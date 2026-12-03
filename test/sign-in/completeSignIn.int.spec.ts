@@ -16,7 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAdapter.js';
 
-type Vouched = { email: string; returnTo?: string; refuse?: boolean };
+type Vouched = { email: string; returnTo?: string; refuse?: boolean; hold?: boolean };
 
 const baseURL = 'http://app.test';
 
@@ -26,6 +26,9 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
   let hookCalls: Parameters<CollectionBeforeSignInHook>[0][] = [];
   let verified: TypeWithID[] = [];
   let loginContexts: unknown[] = [];
+  let holding = () => {};
+
+  let held = Promise.resolve();
 
   const request = (path: string, init: RequestInit = {}) =>
     frogbot.handleRequest(new Request(new URL(path, baseURL), { ...init, redirect: 'manual' }));
@@ -73,8 +76,13 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
                 email: body.email,
                 returnTo: body.returnTo ?? '/',
                 headers: new Headers({ 'set-cookie': 'flow=; Path=/; Max-Age=0' }),
-                verifyUser: ({ user }) => {
+                verifyUser: async ({ user }) => {
                   verified.push(user);
+                  if (body.hold) {
+                    holding();
+                    await held;
+                  }
+
                   if (body.refuse) throw new Error('refused by the method');
                 },
               });
@@ -232,6 +240,30 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect(response.status).toBeGreaterThanOrEqual(400);
     expect(sessionCookie(response)).toBeUndefined();
     expect(await users('users', 'kept@example.com')).toHaveLength(1);
+  });
+
+  it('keeps a user that a concurrent sign-in signed into while another refused its creation', async () => {
+    let release = () => {};
+
+    const entered = new Promise<void>((resolve) => (holding = resolve));
+    held = new Promise<void>((resolve) => (release = resolve));
+
+    const refusing = vouch('users', { email: 'race@example.com', refuse: true, hold: true });
+    await entered;
+    const accepted = await vouch('users', { email: 'race@example.com' });
+    release();
+    const refused = await refusing;
+    const cookie = sessionCookie(accepted);
+
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(accepted.status).toBe(200);
+    expect(await users('users', 'race@example.com')).toHaveLength(1);
+
+    const me = await request('/api/users/me', { headers: { cookie: cookie!, origin: baseURL } });
+
+    expect(((await me.json()) as { user?: { email?: string } }).user?.email).toBe(
+      'race@example.com',
+    );
   });
 
   it('refuses a returnTo on another origin before resolving or creating a user', async () => {
