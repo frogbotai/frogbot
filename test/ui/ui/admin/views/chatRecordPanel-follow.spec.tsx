@@ -69,7 +69,7 @@ describe('embedded record panel moving to another record', () => {
     render(
       <SidePanelProvider>
         <CaptureSide />
-        <ChatWithPanelContext ChatComponent={FakeChat as never} />
+        <ChatWithPanelContext agent="support" ChatComponent={FakeChat as never} />
         <EmbeddedRecord />
       </SidePanelProvider>,
     );
