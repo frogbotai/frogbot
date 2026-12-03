@@ -32,10 +32,7 @@ describeLive('live agent prompt cache: Bedrock', { keys: KEYS }, () => {
       collections: [{ slug: 'users', auth: true, fields: [] }],
       ai: {
         providers: {
-          bedrock: {
-            apiKey: process.env.AWS_BEARER_TOKEN_BEDROCK!,
-            region: process.env.AWS_REGION ?? 'us-east-1',
-          },
+          bedrock: true,
         },
       },
       agents: [
