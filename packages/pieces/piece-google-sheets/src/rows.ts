@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from './define.js';
@@ -150,7 +151,10 @@ export const updateRows = defineAction({
   slug: 'updateRows',
   label: { en: 'Update rows' },
   summary: ({ calls }) => {
-    const rows = calls.reduce((total, { input }) => total + input.rows.length, 0);
+    const rows = calls.reduce(
+      (total, { input }) => total + input.rows.filter((row) => row.row != null).length,
+      0,
+    );
 
     return rows === 1 ? 'updated a row in Google Sheets' : `updated ${rows} rows in Google Sheets`;
   },
@@ -323,7 +327,11 @@ export const findRows = defineAction({
 
     const { searchValue } = calls[0].input;
 
-    return searchValue ? `searched Google Sheets for '${searchValue}'` : 'searched Google Sheets';
+    return quoted(
+      searchValue,
+      (value) => `searched Google Sheets for ${value}`,
+      'searched Google Sheets',
+    );
   },
   description:
     'Find rows by exact case-sensitive equality or case-insensitive substring, preserving physical row numbers.',
@@ -342,9 +350,11 @@ export const findOrCreateRow = defineAction({
 
     const { searchValue } = calls[0].input;
 
-    return searchValue
-      ? `found or added a Google Sheets row for '${searchValue}'`
-      : 'found or added a Google Sheets row';
+    return quoted(
+      searchValue,
+      (value) => `found or added a Google Sheets row for ${value}`,
+      'found or added a Google Sheets row',
+    );
   },
   description: 'Return the first matching row, or append supplied values when no row matches.',
   input: findOrCreateInput,

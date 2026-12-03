@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { teamId } from '../config.js';
@@ -23,7 +24,11 @@ export const updateProject = defineAction({
   label: { en: 'Update project' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `updated Linear project '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `updated Linear project ${name}`,
+          'updated a Linear project',
+        )
       : `updated ${calls.length} Linear projects`,
   description: 'Update an existing Linear project.',
   input: inputSchema,

@@ -1,4 +1,4 @@
-import type { PieceActionDefinition } from 'frogbot/pieces';
+import { type PieceActionDefinition, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type HubSpotClient, signal } from '../client.js';
@@ -70,9 +70,11 @@ export function property(input: Values, name: string) {
 }
 
 function titled(noun: Noun, verb: string, input: Values) {
-  const title = text(noun.title?.(input));
-
-  return title ? `${verb} HubSpot ${noun.one} '${title}'` : `${verb} a HubSpot ${noun.one}`;
+  return quoted(
+    noun.title?.(input),
+    (title) => `${verb} HubSpot ${noun.one} ${title}`,
+    `${verb} a HubSpot ${noun.one}`,
+  );
 }
 
 /** Creates a record, then reads it back as upstream does. */
@@ -291,11 +293,12 @@ export function findAction<const TSlug extends string, TObject extends z.ZodRawS
       if (calls.length > 1) return `searched HubSpot ${noun.many} ${calls.length} times`;
 
       const values: Values = calls[0].input;
-      const value = text(values.firstSearchPropertyValue);
 
-      return value
-        ? `searched HubSpot ${noun.many} for '${value}'`
-        : `searched HubSpot ${noun.many}`;
+      return quoted(
+        values.firstSearchPropertyValue,
+        (value) => `searched HubSpot ${noun.many} for ${value}`,
+        `searched HubSpot ${noun.many}`,
+      );
     },
     description,
     input,

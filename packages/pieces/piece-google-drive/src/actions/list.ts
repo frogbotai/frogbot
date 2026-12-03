@@ -1,5 +1,6 @@
 import type { FrogBotRequest } from 'frogbot';
 import type { PieceOption } from 'frogbot/pieces';
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type GoogleDriveClient, requestOptions } from '../client.js';
@@ -193,7 +194,7 @@ export const searchFiles = defineAction({
 
     const { query } = calls[0].input;
 
-    return query ? `searched Google Drive for '${query}'` : 'searched Google Drive';
+    return quoted(query, (terms) => `searched Google Drive for ${terms}`, 'searched Google Drive');
   },
   description:
     'Search all pages of Google Drive files or folders by name, full text, or MIME type.',

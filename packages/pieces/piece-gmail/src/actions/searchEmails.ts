@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -20,11 +21,17 @@ export const searchEmails = defineAction({
     if (calls.length > 1) return `searched Gmail ${calls.length} times`;
 
     const { query, subject, from } = calls[0].input;
+    const bySender = quoted(
+      from,
+      (sender) => `searched Gmail for emails from ${sender}`,
+      'searched Gmail',
+    );
 
-    if (query) return `searched Gmail for '${query}'`;
-    if (subject) return `searched Gmail for '${subject}'`;
-
-    return from ? `searched Gmail for emails from '${from}'` : 'searched Gmail';
+    return quoted(
+      [query, subject].find((value) => value?.trim()),
+      (terms) => `searched Gmail for ${terms}`,
+      bySender,
+    );
   },
   description: 'Search emails using Gmail search syntax and common filters.',
   input: inputSchema,

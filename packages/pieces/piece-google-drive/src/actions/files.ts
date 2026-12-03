@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestOptions } from '../client.js';
@@ -27,7 +28,11 @@ export const createFolder = defineAction({
   label: { en: 'Create folder' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Google Drive folder '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Google Drive folder ${name}`,
+          'created a Google Drive folder',
+        )
       : `created ${calls.length} Google Drive folders`,
   description: 'Create a folder in Google Drive.',
   input: createFolderInput,
@@ -68,7 +73,11 @@ export const createFile = defineAction({
   label: { en: 'Create file' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Google Drive file '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Google Drive file ${name}`,
+          'created a Google Drive file',
+        )
       : `created ${calls.length} Google Drive files`,
   description: 'Create a text, CSV, or XML file in Google Drive.',
   input: createFileInput,
@@ -108,7 +117,11 @@ export const uploadFile = defineAction({
 
     const { name } = calls[0].input.file;
 
-    return name ? `uploaded '${name}' to Google Drive` : 'uploaded a file to Google Drive';
+    return quoted(
+      name,
+      (file) => `uploaded ${file} to Google Drive`,
+      'uploaded a file to Google Drive',
+    );
   },
   description: 'Upload an accessible FrogBot file to Google Drive.',
   input: uploadFileInput,
@@ -149,7 +162,11 @@ export const downloadFile = defineAction({
 
     const { name } = calls[0].input;
 
-    return name ? `downloaded '${name}' from Google Drive` : 'downloaded a Google Drive file';
+    return quoted(
+      name,
+      (file) => `downloaded ${file} from Google Drive`,
+      'downloaded a Google Drive file',
+    );
   },
   description:
     'Download a Drive file into FrogBot files, exporting Google documents to Office formats.',
@@ -203,7 +220,11 @@ export const copyFile = defineAction({
   label: { en: 'Copy file' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `copied a Google Drive file to '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `copied a Google Drive file to ${name}`,
+          'copied a Google Drive file',
+        )
       : `copied ${calls.length} Google Drive files`,
   description:
     'Copy a Drive file into a folder, optionally converting to a Google document or spreadsheet.',
@@ -236,7 +257,11 @@ export const exportPdf = defineAction({
   label: { en: 'Export as PDF' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `exported '${calls[0].input.name}' from Google Drive as PDF`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `exported ${name} from Google Drive as PDF`,
+          'exported a Google Drive file as PDF',
+        )
       : `exported ${calls.length} Google Drive files as PDF`,
   description: 'Export a Google document to PDF and save it in a Drive folder.',
   input: exportPdfInput,

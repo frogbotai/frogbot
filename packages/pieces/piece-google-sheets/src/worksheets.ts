@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import type { sheets_v4 } from 'googleapis';
 import { z } from 'zod';
 
@@ -37,7 +38,11 @@ export const createSpreadsheet = defineAction({
   label: { en: 'Create spreadsheet' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Google Sheets spreadsheet '${calls[0].input.title}'`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created Google Sheets spreadsheet ${title}`,
+          'created a Google Sheets spreadsheet',
+        )
       : `created ${calls.length} Google Sheets spreadsheets`,
   description: 'Create a spreadsheet, optionally in a Drive folder.',
   input: createSpreadsheetInput,
@@ -96,7 +101,11 @@ export const createWorksheet = defineAction({
   label: { en: 'Create worksheet' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created worksheet '${calls[0].input.title}' in Google Sheets`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created worksheet ${title} in Google Sheets`,
+          'created a worksheet in Google Sheets',
+        )
       : `created ${calls.length} Google Sheets worksheets`,
   description: 'Create a worksheet with optional headers.',
   input: createInput,
@@ -109,7 +118,11 @@ export const findOrCreateWorksheet = defineAction({
   label: { en: 'Find or create worksheet' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `found or created worksheet '${calls[0].input.title}' in Google Sheets`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `found or created worksheet ${title} in Google Sheets`,
+          'found or created a worksheet in Google Sheets',
+        )
       : `found or created ${calls.length} Google Sheets worksheets`,
   description: 'Find a worksheet by exact title, or create it with optional headers.',
   input: createInput,
@@ -225,7 +238,11 @@ export const renameWorksheet = defineAction({
   label: { en: 'Rename worksheet' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `renamed a Google Sheets worksheet to '${calls[0].input.title}'`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `renamed a Google Sheets worksheet to ${title}`,
+          'renamed a Google Sheets worksheet',
+        )
       : `renamed ${calls.length} Google Sheets worksheets`,
   description: 'Rename a worksheet by its stable ID.',
   input: renameInput,
@@ -366,7 +383,11 @@ export const createColumn = defineAction({
   label: { en: 'Create column' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `added column '${calls[0].input.name}' in Google Sheets`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `added column ${name} in Google Sheets`,
+          'added a column in Google Sheets',
+        )
       : `added ${calls.length} columns in Google Sheets`,
   description:
     'Insert a column at a 1-based index, or after the last header when omitted or nonpositive.',

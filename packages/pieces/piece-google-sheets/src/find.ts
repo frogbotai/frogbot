@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from './define.js';
@@ -25,7 +26,11 @@ export const readRange = defineAction({
 
     const { range } = calls[0].input;
 
-    return range ? `read range '${range}' from Google Sheets` : 'read a Google Sheets worksheet';
+    return quoted(
+      range,
+      (cells) => `read range ${cells} from Google Sheets`,
+      'read a Google Sheets worksheet',
+    );
   },
   description: 'Read a worksheet-local A1 range, with row/column orientation and value rendering.',
   input: readRangeInput,
@@ -67,7 +72,11 @@ export const findSpreadsheets = defineAction({
   label: { en: 'Find spreadsheets' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched for spreadsheet '${calls[0].input.name}' in Google Sheets`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `searched for spreadsheet ${name} in Google Sheets`,
+          'searched for a spreadsheet in Google Sheets',
+        )
       : `searched for ${calls.length} Google Sheets spreadsheets`,
   description: 'Find spreadsheets by exact or partial name across all result pages.',
   input: findSpreadsheetInput,
@@ -119,9 +128,11 @@ export const findWorksheets = defineAction({
 
     const { title } = calls[0].input;
 
-    return title
-      ? `searched for worksheet '${title}' in Google Sheets`
-      : 'listed Google Sheets worksheets';
+    return quoted(
+      title,
+      (name) => `searched for worksheet ${name} in Google Sheets`,
+      'listed Google Sheets worksheets',
+    );
   },
   description: 'Find worksheet properties by exact or partial title.',
   input: findWorksheetInput,

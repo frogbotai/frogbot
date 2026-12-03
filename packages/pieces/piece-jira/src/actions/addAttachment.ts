@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { signal } from '../client.js';
-import { issueKey } from '../config.js';
+import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { fileInput, loadFile } from '../files.js';
 import { attachment, issuePath } from '../records.js';
@@ -12,7 +12,11 @@ export const addAttachment = defineAction({
   label: { en: 'Add attachment' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `attached a file to Jira issue '${calls[0].input.issueKey}'`
+      ? aboutIssue(
+          calls[0].input.issueKey,
+          (key) => `attached a file to Jira issue ${key}`,
+          'attached a file to a Jira issue',
+        )
       : `attached ${calls.length} files in Jira`,
   description: 'Attach a FrogBot file to a Jira issue.',
   input: z.object({ issueKey, file: fileInput }),

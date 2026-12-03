@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -141,9 +142,11 @@ export const listLists = defineAction({
   label: { en: 'List lists' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.query
-        ? `listed HubSpot lists matching '${calls[0].input.query}'`
-        : 'listed HubSpot lists'
+      ? quoted(
+          calls[0].input.query,
+          (query) => `listed HubSpot lists matching ${query}`,
+          'listed HubSpot lists',
+        )
       : `listed HubSpot lists ${calls.length} times`,
   description: 'List one page of lists (segments), optionally filtered by name or object type.',
   input: z.object({

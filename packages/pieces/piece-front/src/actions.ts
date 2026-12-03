@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from './define.js';
@@ -45,7 +46,11 @@ export const addContactHandle = defineAction({
   label: { en: 'Add contact handle' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `added handle '${calls[0].input.handle}' to a Front contact`
+      ? quoted(
+          calls[0].input.handle,
+          (handle) => `added handle ${handle} to a Front contact`,
+          'added a handle to a Front contact',
+        )
       : `added ${calls.length} Front contact handles`,
   description: 'Add a handle to a contact.',
   input: z.object({ contactId: id('Contact'), source: handleSource, handle: z.string().min(1) }),
@@ -162,7 +167,11 @@ export const createAccount = defineAction({
   label: { en: 'Create account' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Front account '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Front account ${name}`,
+          'created a Front account',
+        )
       : `created ${calls.length} Front accounts`,
   description: 'Create a company account.',
   input: z.object({
@@ -187,9 +196,11 @@ export const createContact = defineAction({
   label: { en: 'Create contact' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.name
-        ? `created Front contact '${calls[0].input.name}'`
-        : 'created a Front contact'
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Front contact ${name}`,
+          'created a Front contact',
+        )
       : `created ${calls.length} Front contacts`,
   description: 'Create a contact.',
   input: z.object({
@@ -219,9 +230,11 @@ export const createDraft = defineAction({
   label: { en: 'Create draft' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.subject
-        ? `created Front draft '${calls[0].input.subject}'`
-        : 'created a Front draft'
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `created Front draft ${subject}`,
+          'created a Front draft',
+        )
       : `created ${calls.length} Front drafts`,
   description: 'Create a draft for a new conversation.',
   input: z.object({
@@ -287,7 +300,7 @@ export const createLink = defineAction({
   label: { en: 'Create link' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Front link '${calls[0].input.name}'`
+      ? quoted(calls[0].input.name, (name) => `created Front link ${name}`, 'created a Front link')
       : `created ${calls.length} Front links`,
   description: 'Create an external link.',
   input: z.object({
@@ -345,9 +358,11 @@ export const searchContacts = defineAction({
   label: { en: 'Search contacts' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.query
-        ? `searched Front contacts for '${calls[0].input.query}'`
-        : 'searched Front contacts'
+      ? quoted(
+          calls[0].input.query,
+          (query) => `searched Front contacts for ${query}`,
+          'searched Front contacts',
+        )
       : `searched Front contacts ${calls.length} times`,
   description: 'Search contacts.',
   input: z.object({
@@ -371,7 +386,11 @@ export const searchConversations = defineAction({
   label: { en: 'Search conversations' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Front conversations for '${calls[0].input.query}'`
+      ? quoted(
+          calls[0].input.query,
+          (query) => `searched Front conversations for ${query}`,
+          'searched Front conversations',
+        )
       : `searched Front conversations ${calls.length} times`,
   description: 'Search conversations.',
   input: z.object({
@@ -393,7 +412,11 @@ export const removeContactHandle = defineAction({
   label: { en: 'Remove contact handle' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `removed handle '${calls[0].input.handle}' from a Front contact`
+      ? quoted(
+          calls[0].input.handle,
+          (handle) => `removed handle ${handle} from a Front contact`,
+          'removed a handle from a Front contact',
+        )
       : `removed ${calls.length} Front contact handles`,
   description: 'Remove a handle from a contact.',
   input: z.object({
@@ -421,9 +444,11 @@ export const sendMessage = defineAction({
   label: { en: 'Send message' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.subject
-        ? `sent Front message '${calls[0].input.subject}'`
-        : 'sent a Front message'
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `sent Front message ${subject}`,
+          'sent a Front message',
+        )
       : `sent ${calls.length} Front messages`,
   description: 'Send a message that starts a conversation.',
   input: z.object({

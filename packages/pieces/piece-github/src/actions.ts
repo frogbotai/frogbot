@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
@@ -23,7 +24,11 @@ export const createIssue = defineAction({
   label: { en: 'Create issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created GitHub issue '${calls[0].input.title}'`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created GitHub issue ${title}`,
+          'created a GitHub issue',
+        )
       : `created ${calls.length} GitHub issues`,
   description: 'Create an issue in a GitHub repository.',
   input: z.object({
@@ -167,7 +172,11 @@ export const createPullRequestReviewComment = defineAction({
 
     const { path, pullNumber } = calls[0].input;
 
-    return `commented on '${path}' in GitHub pull request #${pullNumber}`;
+    return quoted(
+      path,
+      (file) => `commented on ${file} in GitHub pull request #${pullNumber}`,
+      `commented on GitHub pull request #${pullNumber}`,
+    );
   },
   description: 'Create an inline review comment on a pull request.',
   input: z.object({
@@ -286,7 +295,11 @@ export const addIssueLabels = defineAction({
     const { labels: names, issueNumber: issue } = calls[0].input;
 
     return names.length === 1
-      ? `added label '${names[0]}' to GitHub issue #${issue}`
+      ? quoted(
+          names[0],
+          (name) => `added label ${name} to GitHub issue #${issue}`,
+          `added a label to GitHub issue #${issue}`,
+        )
       : `added ${names.length} labels to GitHub issue #${issue}`;
   },
   description: 'Add labels to an issue.',
@@ -310,7 +323,11 @@ export const createBranch = defineAction({
   label: { en: 'Create branch' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created GitHub branch '${calls[0].input.newBranchName}'`
+      ? quoted(
+          calls[0].input.newBranchName,
+          (newBranchName) => `created GitHub branch ${newBranchName}`,
+          'created a GitHub branch',
+        )
       : `created ${calls.length} GitHub branches`,
   description: 'Create a branch from an existing branch.',
   input: z.object({
@@ -343,7 +360,11 @@ export const deleteBranch = defineAction({
   label: { en: 'Delete branch' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `deleted GitHub branch '${calls[0].input.branch}'`
+      ? quoted(
+          calls[0].input.branch,
+          (branch) => `deleted GitHub branch ${branch}`,
+          'deleted a GitHub branch',
+        )
       : `deleted ${calls.length} GitHub branches`,
   description: 'Delete a repository branch.',
   input: z.object({ ...repository, branch: z.string().min(1) }),
@@ -409,7 +430,11 @@ export const createGist = defineAction({
   label: { en: 'Create gist' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created GitHub gist '${calls[0].input.filename}'`
+      ? quoted(
+          calls[0].input.filename,
+          (filename) => `created GitHub gist ${filename}`,
+          'created a GitHub gist',
+        )
       : `created ${calls.length} GitHub gists`,
   description: 'Create a GitHub gist.',
   input: z.object({

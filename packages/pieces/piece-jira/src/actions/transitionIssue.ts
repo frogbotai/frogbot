@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { richText, toAdf } from '../adf.js';
 import { signal } from '../client.js';
-import { identifier, issueKey } from '../config.js';
+import { aboutIssue, identifier, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { issue, issuePath } from '../records.js';
 import { issueOptions, transitionOptions } from './options.js';
@@ -12,7 +12,11 @@ export const transitionIssue = defineAction({
   label: { en: 'Transition issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `transitioned Jira issue '${calls[0].input.issueKey}'`
+      ? aboutIssue(
+          calls[0].input.issueKey,
+          (key) => `transitioned Jira issue ${key}`,
+          'transitioned a Jira issue',
+        )
       : `transitioned ${calls.length} Jira issues`,
   description:
     "Move a Jira issue to a new status through a workflow transition, with an optional comment. Fails when the transition isn't available from the current status.",

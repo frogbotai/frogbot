@@ -1,4 +1,5 @@
 import { BlobReader, BlobWriter, getMimeType, ZipReader, ZipWriter } from '@zip.js/zip.js';
+import { quoted } from 'frogbot/pieces';
 import { lookup } from 'mime-types';
 import { z } from 'zod';
 
@@ -59,7 +60,7 @@ export const createFile = defineAction({
   label: 'Create file',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created file '${calls[0].input.fileName}'`
+      ? quoted(calls[0].input.fileName, (fileName) => `created file ${fileName}`, 'created a file')
       : `created ${calls.length} files`,
   description: 'Create a file from content',
   input: createFileInput,
@@ -112,7 +113,11 @@ export const checkFileType = defineAction({
   label: 'Check file type',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `checked whether a file is '${calls[0].input.mimeType}'`
+      ? quoted(
+          calls[0].input.mimeType,
+          (mimeType) => `checked whether a file is ${mimeType}`,
+          "checked a file's type",
+        )
       : `checked ${calls.length} file types`,
   description: 'Check whether a file matches a MIME type',
   input: checkFileTypeInput,
@@ -149,7 +154,11 @@ export const zipFiles = defineAction({
   label: 'Zip files',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created ZIP file '${calls[0].input.outputFileName}'`
+      ? quoted(
+          calls[0].input.outputFileName,
+          (outputFileName) => `created ZIP file ${outputFileName}`,
+          'created a ZIP file',
+        )
       : `created ${calls.length} ZIP files`,
   description: 'Create a compressed ZIP file from one or more files',
   input: zipFilesInput,

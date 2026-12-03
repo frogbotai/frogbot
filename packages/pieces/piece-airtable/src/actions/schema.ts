@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -22,7 +23,11 @@ export const createBase = defineAction({
   label: { en: 'Create base' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Airtable base '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Airtable base ${name}`,
+          'created an Airtable base',
+        )
       : `created ${calls.length} Airtable bases`,
   description: 'Create a base with its initial table structure.',
   input: createBaseInput,
@@ -49,7 +54,11 @@ export const createTable = defineAction({
   label: { en: 'Create table' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Airtable table '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Airtable table ${name}`,
+          'created an Airtable table',
+        )
       : `created ${calls.length} Airtable tables`,
   description: 'Create a table in an existing base.',
   input: createTableInput,
@@ -76,7 +85,11 @@ export const findBases = defineAction({
   label: { en: 'Find bases' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Airtable bases for '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `searched Airtable bases for ${name}`,
+          'searched Airtable bases',
+        )
       : `searched Airtable bases ${calls.length} times`,
   description: 'Find bases whose names contain a keyword.',
   input: findBasesInput,
@@ -151,7 +164,11 @@ export const findTable = defineAction({
   label: { en: 'Find table' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `looked up Airtable table '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `looked up Airtable table ${name}`,
+          'looked up an Airtable table',
+        )
       : `looked up ${calls.length} Airtable tables`,
   description: 'Find a table by its exact name.',
   input: findTableInput,

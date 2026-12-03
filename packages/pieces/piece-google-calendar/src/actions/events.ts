@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { quoted } from 'frogbot/pieces';
 import type { calendar_v3 } from 'googleapis';
 import { z } from 'zod';
 
@@ -64,7 +65,11 @@ export const createEvent = defineAction({
   label: { en: 'Create event' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Google Calendar event '${calls[0].input.title}'`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created Google Calendar event ${title}`,
+          'created a Google Calendar event',
+        )
       : `created ${calls.length} Google Calendar events`,
   description:
     'Create an event with attendees, guest permissions, notifications, and an optional Google Meet conference. Duration defaults to 30 minutes.',
@@ -108,7 +113,11 @@ export const updateEvent = defineAction({
 
     const { title } = calls[0].input;
 
-    return title ? `updated Google Calendar event '${title}'` : 'updated a Google Calendar event';
+    return quoted(
+      title,
+      (name) => `updated Google Calendar event ${name}`,
+      'updated a Google Calendar event',
+    );
   },
   description:
     'Update only supplied event fields, preserving omitted fields. An empty attendees array clears guests.',
@@ -162,7 +171,11 @@ export const addAttendees = defineAction({
     const { attendees } = calls[0].input;
 
     return attendees.length === 1
-      ? `added '${attendees[0]}' to a Google Calendar event`
+      ? quoted(
+          attendees[0],
+          (email) => `added ${email} to a Google Calendar event`,
+          'added an attendee to a Google Calendar event',
+        )
       : `added ${attendees.length} attendees to a Google Calendar event`;
   },
   description:

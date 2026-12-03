@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import * as XLSX from 'xlsx';
 import { z } from 'zod';
 
@@ -30,9 +31,11 @@ export const convertExcelToCsv = defineAction({
   label: 'Convert Excel to CSV',
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.sheetName
-        ? `converted sheet '${calls[0].input.sheetName}' to CSV`
-        : 'converted an Excel file to CSV'
+      ? quoted(
+          calls[0].input.sheetName,
+          (sheetName) => `converted sheet ${sheetName} to CSV`,
+          'converted an Excel file to CSV',
+        )
       : `converted ${calls.length} Excel files to CSV`,
   description: 'Convert an Excel workbook into CSV text.',
   input: inputSchema,

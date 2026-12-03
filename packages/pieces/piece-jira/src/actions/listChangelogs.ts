@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { signal } from '../client.js';
+import { aboutIssue } from '../config.js';
 import { defineAction } from '../define.js';
 import { listOutput, pageInput, tokenPage } from '../pagination.js';
 import { changeHistory } from '../records.js';
@@ -15,7 +16,11 @@ export const listChangelogs = defineAction({
   summary: ({ calls }) =>
     calls.length === 1
       ? calls[0].input.issueKeys.length === 1
-        ? `listed changes to Jira issue '${calls[0].input.issueKeys[0]}'`
+        ? aboutIssue(
+            calls[0].input.issueKeys[0],
+            (key) => `listed changes to Jira issue ${key}`,
+            'listed changes to a Jira issue',
+          )
         : `listed changes to ${calls[0].input.issueKeys.length} Jira issues`
       : `listed Jira changelogs ${calls.length} times`,
   description:

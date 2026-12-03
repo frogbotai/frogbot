@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from './define.js';
@@ -56,7 +57,7 @@ export const search = defineAction({
   label: 'Search',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched the web for '${calls[0].input.query}'`
+      ? quoted(calls[0].input.query, (query) => `searched the web for ${query}`, 'searched the web')
       : `searched the web ${calls.length} times`,
   description: 'Search the web using semantic or keyword-based search.',
   idempotent: true,
@@ -117,7 +118,11 @@ export const generateAnswer = defineAction({
   label: 'Generate answer',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `answered '${calls[0].input.query}' from the web`
+      ? quoted(
+          calls[0].input.query,
+          (query) => `answered ${query} from the web`,
+          'answered a question from the web',
+        )
       : `answered ${calls.length} questions from the web`,
   description: 'Answer a question using live web search results.',
   idempotent: true,
@@ -142,7 +147,7 @@ export const findSimilarPages = defineAction({
   summary: ({ calls }) =>
     calls.length === 1
       ? `found pages like ${calls[0].input.url}`
-      : `found pages like ${calls.length} links`,
+      : `searched for similar pages ${calls.length} times`,
   description: 'Find web pages similar to a reference URL.',
   idempotent: true,
   input: findSimilarPagesInput,

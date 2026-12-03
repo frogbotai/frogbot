@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from './define.js';
@@ -18,7 +19,11 @@ export const findBranch = defineAction({
   label: { en: 'Find branch' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `looked up GitHub branch '${calls[0].input.branch}'`
+      ? quoted(
+          calls[0].input.branch,
+          (branch) => `looked up GitHub branch ${branch}`,
+          'looked up a GitHub branch',
+        )
       : `looked up ${calls.length} GitHub branches`,
   description: 'Find a branch by its exact name.',
   input: z.object({ ...repository, branch: z.string().min(1) }),
@@ -48,7 +53,11 @@ export const findIssue = defineAction({
   label: { en: 'Find issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched GitHub issues for '${calls[0].input.title}'`
+      ? quoted(
+          calls[0].input.title,
+          (title) => `searched GitHub issues for ${title}`,
+          'searched GitHub issues',
+        )
       : `searched GitHub issues ${calls.length} times`,
   description: 'Find an issue by title.',
   input: z.object({
@@ -81,7 +90,11 @@ export const findUser = defineAction({
   label: { en: 'Find user' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `looked up GitHub user '${calls[0].input.username}'`
+      ? quoted(
+          calls[0].input.username,
+          (username) => `looked up GitHub user ${username}`,
+          'looked up a GitHub user',
+        )
       : `looked up ${calls.length} GitHub users`,
   description: 'Find a GitHub user by login.',
   input: z.object({ username: z.string().min(1) }),

@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestSignal } from '../client.js';
@@ -26,9 +27,11 @@ export const listFolder = defineAction({
   label: { en: 'List folder' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.path
-        ? `listed Dropbox folder '${calls[0].input.path}'`
-        : 'listed the root Dropbox folder'
+      ? quoted(
+          calls[0].input.path,
+          (path) => `listed Dropbox folder ${path}`,
+          'listed the root Dropbox folder',
+        )
       : `listed ${calls.length} Dropbox folders`,
   description: 'List all contents of a Dropbox folder, following pagination.',
   input: listInput,
@@ -97,7 +100,7 @@ export const searchFiles = defineAction({
   label: { en: 'Search files' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Dropbox for '${calls[0].input.query}'`
+      ? quoted(calls[0].input.query, (query) => `searched Dropbox for ${query}`, 'searched Dropbox')
       : `searched Dropbox ${calls.length} times`,
   description: 'Search Dropbox files and folders.',
   input: searchInput,

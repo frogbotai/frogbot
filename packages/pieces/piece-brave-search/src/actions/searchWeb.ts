@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -36,7 +37,7 @@ export const searchWeb = defineAction({
   label: { en: 'Search the web' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched the web for '${calls[0].input.query}'`
+      ? quoted(calls[0].input.query, (query) => `searched the web for ${query}`, 'searched the web')
       : `searched the web ${calls.length} times`,
   description: 'Search the public web with Brave Search.',
   input,

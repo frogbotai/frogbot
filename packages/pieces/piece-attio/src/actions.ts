@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { AttioClient } from './client.js';
@@ -267,9 +268,11 @@ export const attioActions = [
     label: { en: 'Create note' },
     summary: ({ calls }) =>
       calls.length === 1
-        ? calls[0].input.title
-          ? `created Attio note '${calls[0].input.title}'`
-          : 'created an Attio note'
+        ? quoted(
+            calls[0].input.title,
+            (title) => `created Attio note ${title}`,
+            'created an Attio note',
+          )
         : `created ${calls.length} Attio notes`,
     description: 'Create a note on an Attio record',
     input: z.object({

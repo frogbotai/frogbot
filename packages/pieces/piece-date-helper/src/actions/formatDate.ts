@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { correctedFormat, formatSchema, parseDate, timeZoneSchema } from '../date.js';
@@ -16,9 +17,11 @@ export const formatDate = defineAction({
   label: 'Format Date',
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.inputDate
-        ? `formatted '${calls[0].input.inputDate}'`
-        : 'formatted a date'
+      ? quoted(
+          calls[0].input.inputDate,
+          (inputDate) => `formatted ${inputDate}`,
+          'formatted a date',
+        )
       : `formatted ${calls.length} dates`,
   description: 'Convert a date from one format and time zone to another.',
   input,

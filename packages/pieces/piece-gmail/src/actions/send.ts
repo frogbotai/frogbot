@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -31,7 +32,7 @@ export const send = defineAction({
     const { draft, subject } = calls[0].input;
     const verb = draft ? 'drafted' : 'sent';
 
-    return subject ? `${verb} Gmail email '${subject}'` : `${verb} a Gmail email`;
+    return quoted(subject, (title) => `${verb} Gmail email ${title}`, `${verb} a Gmail email`);
   },
   description: 'Send an email or save it as a draft.',
   input: inputSchema,

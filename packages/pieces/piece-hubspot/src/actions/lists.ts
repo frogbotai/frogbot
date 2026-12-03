@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type HubSpotClient, signal } from '../client.js';
@@ -50,7 +51,11 @@ export const addContactToList = defineAction({
   label: { en: 'Add contact to list' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `added '${calls[0].input.email}' to a HubSpot list`
+      ? quoted(
+          calls[0].input.email,
+          (email) => `added ${email} to a HubSpot list`,
+          'added a contact to a HubSpot list',
+        )
       : `added ${calls.length} contacts to HubSpot lists`,
   description: 'Add the contact with this email to a manual contact list.',
   input,
@@ -75,7 +80,11 @@ export const removeContactFromList = defineAction({
   label: { en: 'Remove contact from list' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `removed '${calls[0].input.email}' from a HubSpot list`
+      ? quoted(
+          calls[0].input.email,
+          (email) => `removed ${email} from a HubSpot list`,
+          'removed a contact from a HubSpot list',
+        )
       : `removed ${calls.length} contacts from HubSpot lists`,
   description:
     'Remove the contact with this email from a manual contact list. Throws when the contact was not a member.',

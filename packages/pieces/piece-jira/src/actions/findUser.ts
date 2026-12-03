@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -9,7 +10,11 @@ export const findUser = defineAction({
   label: { en: 'Find user' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `searched Jira users for '${calls[0].input.keyword}'`
+      ? quoted(
+          calls[0].input.keyword,
+          (keyword) => `searched Jira users for ${keyword}`,
+          'searched Jira users',
+        )
       : `searched Jira users ${calls.length} times`,
   description:
     'Find Jira users whose name or email matches a keyword, to get the accountId other actions take.',

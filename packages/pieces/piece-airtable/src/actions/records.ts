@@ -1,5 +1,5 @@
 import type { FrogBotRequest } from 'frogbot';
-import { findPieceFile, type PieceRunArgs } from 'frogbot/pieces';
+import { findPieceFile, type PieceRunArgs, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { AirtableClient } from '../client.js';
@@ -66,9 +66,11 @@ export const findRecords = defineAction({
   label: { en: 'Find records' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.searchValue
-        ? `searched Airtable records for '${calls[0].input.searchValue}'`
-        : 'searched Airtable records'
+      ? quoted(
+          calls[0].input.searchValue,
+          (searchValue) => `searched Airtable records for ${searchValue}`,
+          'searched Airtable records',
+        )
       : `searched Airtable records ${calls.length} times`,
   description: 'Find records containing a value in a selected field.',
   input: findRecordsInput,
@@ -270,9 +272,11 @@ export const uploadAttachment = defineAction({
   label: { en: 'Upload attachment' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.filename
-        ? `uploaded '${calls[0].input.filename}' to Airtable`
-        : 'uploaded a file to Airtable'
+      ? quoted(
+          calls[0].input.filename,
+          (filename) => `uploaded ${filename} to Airtable`,
+          'uploaded a file to Airtable',
+        )
       : `uploaded ${calls.length} files to Airtable`,
   description: 'Upload a FrogBot file to an attachment field.',
   input: uploadInput,

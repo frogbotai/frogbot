@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestOptions } from '../client.js';
@@ -70,9 +71,11 @@ export const listEvents = defineAction({
 
     const { search } = calls[0].input;
 
-    return search
-      ? `listed Google Calendar events matching '${search}'`
-      : 'listed Google Calendar events';
+    return quoted(
+      search,
+      (terms) => `listed Google Calendar events matching ${terms}`,
+      'listed Google Calendar events',
+    );
   },
   description:
     'List a page of events, filtering by type, search, and dates, with optional recurring-event expansion.',

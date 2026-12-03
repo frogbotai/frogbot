@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -10,7 +11,7 @@ export const getOwnerByEmail = defineAction({
   label: { en: 'Get owner by email' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `got HubSpot owner '${calls[0].input.email}'`
+      ? quoted(calls[0].input.email, (email) => `got HubSpot owner ${email}`, 'got a HubSpot owner')
       : `got ${calls.length} HubSpot owners`,
   description: 'Get the owner (user) with this email, or null when there is none.',
   input: z.object({ email: z.email().meta({ label: 'Owner email' }) }),

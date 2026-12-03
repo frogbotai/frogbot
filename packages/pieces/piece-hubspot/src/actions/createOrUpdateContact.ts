@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -11,7 +12,11 @@ export const createOrUpdateContact = defineAction({
   label: { en: 'Create or update contact' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created or updated HubSpot contact '${calls[0].input.email}'`
+      ? quoted(
+          calls[0].input.email,
+          (email) => `created or updated HubSpot contact ${email}`,
+          'created or updated a HubSpot contact',
+        )
       : `created or updated ${calls.length} HubSpot contacts`,
   description:
     "Update the contact with this email, or create one when there is none. Returns HubSpot's created or updated contact.",

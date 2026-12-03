@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestSignal } from '../client.js';
@@ -31,7 +32,11 @@ function transfer<const TSlug extends string>(slug: TSlug, operation: string) {
     label: { en: `${verb} ${kind}` },
     summary: ({ calls }) =>
       calls.length === 1
-        ? `${done} Dropbox ${kind} '${calls[0].input.fromPath}'`
+        ? quoted(
+            calls[0].input.fromPath,
+            (fromPath) => `${done} Dropbox ${kind} ${fromPath}`,
+            `${done} a Dropbox ${kind}`,
+          )
         : `${done} ${calls.length} Dropbox ${kind}s`,
     description: `${verb} a Dropbox ${kind}.`,
     input: transferInput,
@@ -61,7 +66,11 @@ function remove<const TSlug extends string>(slug: TSlug) {
     label: { en: `Delete ${kind}` },
     summary: ({ calls }) =>
       calls.length === 1
-        ? `deleted Dropbox ${kind} '${calls[0].input.path}'`
+        ? quoted(
+            calls[0].input.path,
+            (path) => `deleted Dropbox ${kind} ${path}`,
+            `deleted a Dropbox ${kind}`,
+          )
         : `deleted ${calls.length} Dropbox ${kind}s`,
     description: `Delete a Dropbox ${kind}.`,
     input: pathInput,
@@ -95,7 +104,11 @@ export const createFolder = defineAction({
   label: { en: 'Create folder' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Dropbox folder '${calls[0].input.path}'`
+      ? quoted(
+          calls[0].input.path,
+          (path) => `created Dropbox folder ${path}`,
+          'created a Dropbox folder',
+        )
       : `created ${calls.length} Dropbox folders`,
   description: 'Create an empty Dropbox folder.',
   input: createFolderInput,
@@ -117,7 +130,11 @@ export const createTextFile = defineAction({
   label: { en: 'Create text file' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Dropbox file '${calls[0].input.path}'`
+      ? quoted(
+          calls[0].input.path,
+          (path) => `created Dropbox file ${path}`,
+          'created a Dropbox file',
+        )
       : `created ${calls.length} Dropbox files`,
   description: 'Create a Dropbox file from text.',
   input: createTextFileInput,
@@ -151,7 +168,11 @@ export const uploadFile = defineAction({
   label: { en: 'Upload file' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `uploaded '${calls[0].input.path}' to Dropbox`
+      ? quoted(
+          calls[0].input.path,
+          (path) => `uploaded ${path} to Dropbox`,
+          'uploaded a file to Dropbox',
+        )
       : `uploaded ${calls.length} files to Dropbox`,
   description: 'Upload a FrogBot file to Dropbox.',
   input: uploadFileInput,
@@ -181,7 +202,11 @@ export const downloadFile = defineAction({
   label: { en: 'Download file' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `downloaded '${calls[0].input.path}' from Dropbox`
+      ? quoted(
+          calls[0].input.path,
+          (path) => `downloaded ${path} from Dropbox`,
+          'downloaded a Dropbox file',
+        )
       : `downloaded ${calls.length} files from Dropbox`,
   description: 'Download a Dropbox file into FrogBot files.',
   input: pathInput,
@@ -221,7 +246,11 @@ export const getTemporaryLink = defineAction({
   label: { en: 'Get temporary link' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `got a Dropbox link for '${calls[0].input.path}'`
+      ? quoted(
+          calls[0].input.path,
+          (path) => `got a Dropbox link for ${path}`,
+          'got a Dropbox link',
+        )
       : `got ${calls.length} Dropbox links`,
   description: 'Get a temporary download link for a Dropbox file.',
   input: pathInput,

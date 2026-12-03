@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { signal } from '../client.js';
-import { issueKey } from '../config.js';
+import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { issueFields, issueFieldsInput } from '../fields.js';
 import { issue, issuePath } from '../records.js';
@@ -12,7 +12,11 @@ export const updateIssue = defineAction({
   label: { en: 'Update issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `updated Jira issue '${calls[0].input.issueKey}'`
+      ? aboutIssue(
+          calls[0].input.issueKey,
+          (key) => `updated Jira issue ${key}`,
+          'updated a Jira issue',
+        )
       : `updated ${calls.length} Jira issues`,
   description:
     'Update fields on a Jira issue, and optionally move it through a workflow transition first. Returns the updated issue.',

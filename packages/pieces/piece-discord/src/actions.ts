@@ -1,4 +1,5 @@
 import type { PieceActionDefinition } from 'frogbot/pieces';
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type DiscordClient, discordObject } from './client.js';
@@ -254,9 +255,11 @@ export const listMembers = defineAction({
   label: { en: 'List members' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.search
-        ? `listed Discord members matching '${calls[0].input.search}'`
-        : 'listed Discord members'
+      ? quoted(
+          calls[0].input.search,
+          (search) => `listed Discord members matching ${search}`,
+          'listed Discord members',
+        )
       : `listed Discord members ${calls.length} times`,
   description: 'List guild members as user choices.',
   input: listMembersInput,
@@ -308,7 +311,11 @@ export const renameChannel = defineAction({
   label: { en: 'Rename channel' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `renamed a Discord channel to '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `renamed a Discord channel to ${name}`,
+          'renamed a Discord channel',
+        )
       : `renamed ${calls.length} Discord channels`,
   description: 'Rename a Discord channel.',
   input: renameChannelInput,
@@ -337,7 +344,11 @@ export const createChannel = defineAction({
   label: { en: 'Create channel' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Discord channel '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Discord channel ${name}`,
+          'created a Discord channel',
+        )
       : `created ${calls.length} Discord channels`,
   description: 'Create a channel in a guild.',
   input: createChannelInput,
@@ -387,7 +398,11 @@ export const findChannel = defineAction({
   label: { en: 'Find channel' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `looked up Discord channel '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `looked up Discord channel ${name}`,
+          'looked up a Discord channel',
+        )
       : `looked up ${calls.length} Discord channels`,
   description: 'Find a guild channel by exact name.',
   input: findChannelInput,
@@ -461,7 +476,11 @@ export const createRole = defineAction({
   label: { en: 'Create role' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `created Discord role '${calls[0].input.name}'`
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Discord role ${name}`,
+          'created a Discord role',
+        )
       : `created ${calls.length} Discord roles`,
   description: 'Create a role in a guild.',
   input: createRoleInput,

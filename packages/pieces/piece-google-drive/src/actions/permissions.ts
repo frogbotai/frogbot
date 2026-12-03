@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestOptions } from '../client.js';
@@ -26,7 +27,11 @@ export const createPermission = defineAction({
   label: { en: 'Share file' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `shared a Google Drive file with '${calls[0].input.email}'`
+      ? quoted(
+          calls[0].input.email,
+          (email) => `shared a Google Drive file with ${email}`,
+          'shared a Google Drive file',
+        )
       : `shared ${calls.length} Google Drive files`,
   description: 'Grant a role on a Drive file or folder to a user by email.',
   input: createPermissionInput,
@@ -62,7 +67,11 @@ export const deletePermission = defineAction({
   label: { en: 'Remove access' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `removed '${calls[0].input.email}' from a Google Drive file`
+      ? quoted(
+          calls[0].input.email,
+          (email) => `removed ${email} from a Google Drive file`,
+          'removed someone from a Google Drive file',
+        )
       : `removed ${calls.length} Google Drive permissions`,
   description: 'Remove a Drive permission matching both user email and role.',
   input: deletePermissionInput,

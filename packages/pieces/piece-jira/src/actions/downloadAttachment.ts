@@ -1,4 +1,4 @@
-import { filesCollectionSlug } from 'frogbot/pieces';
+import { filesCollectionSlug, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -12,9 +12,11 @@ export const downloadAttachment = defineAction({
   label: { en: 'Download attachment' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? calls[0].input.name
-        ? `downloaded Jira attachment '${calls[0].input.name}'`
-        : 'downloaded a Jira attachment'
+      ? quoted(
+          calls[0].input.name,
+          (name) => `downloaded Jira attachment ${name}`,
+          'downloaded a Jira attachment',
+        )
       : `downloaded ${calls.length} Jira attachments`,
   description: 'Save a Jira attachment into FrogBot files, as the caller.',
   input: z.object({
