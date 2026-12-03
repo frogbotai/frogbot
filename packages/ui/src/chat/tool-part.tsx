@@ -158,7 +158,7 @@ export function ToolPart({
       data-state={part.state}
       icon="wrench"
       status={toolCardStatus(part)}
-      title={name}
+      title={actions?.toolLabels?.[name] ?? name}
       subtitle={summary}
       footer={footer}
     >
