@@ -590,6 +590,7 @@ describe('FrogBot admin views', () => {
         channelLabel: null,
       },
       initialMessages: [{ id: '12', role: 'assistant', parts, metadata: { source: 'test' } }],
+      initialSummaries: {},
     });
   });
 
