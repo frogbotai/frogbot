@@ -2,6 +2,7 @@ import { createDefaultRequest } from '../getFrogBot.js';
 import type { AnyTool, ToolAnnotations } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { defineCustomApiCall } from './customApiCall.js';
+import { runPieceTool } from './files.js';
 import { isPieceSignIn, validateOAuthRecipe } from './oauth.js';
 import { validateProvider } from './provider.js';
 import {
@@ -446,7 +447,9 @@ export function definePiece<const T extends PieceDefinition>(
         description: action.description,
         inputSchema: action.input,
         execute: (input, context) =>
-          invoke({ input, req: context.req, overrideAccess: context.overrideAccess }),
+          runPieceTool(context, () =>
+            invoke({ input, req: context.req, overrideAccess: context.overrideAccess }),
+          ),
         ...(action.approval === undefined ? {} : { approval: action.approval }),
         ...actionAnnotations(action),
       };
