@@ -420,7 +420,7 @@ const rolesPluginDefinition = definePlugin<RolesResolvedOptions>({
     const result = {
       ...config,
       collections,
-      custom: withRoleResolver(config.custom, resolver),
+      custom: withRoleResolver(config.custom, resolver, new Set(roleSlugs)),
     } as FrogBotConfig;
 
     validateCompiledAccess(result, roleSlugs);

@@ -24,6 +24,7 @@ function bindRunAccess<T>(
   }
 
   return bindCompiledAccess(access, {
+    booleanOnly: true,
     polymorphicOwnFields: new Set(),
     resolver,
     roles: listed,

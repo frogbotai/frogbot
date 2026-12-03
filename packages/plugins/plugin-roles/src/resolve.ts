@@ -4,8 +4,10 @@ import type { RoleResolver, RoleSlug } from './types.js';
 
 const configuredResolver = Symbol('frogbot.roleResolver');
 
+type Configured = { resolver: RoleResolver; roles: ReadonlySet<string> };
+
 type CustomWithResolver = {
-  [configuredResolver]?: RoleResolver;
+  [configuredResolver]?: Configured;
 };
 
 type Entry = {
@@ -27,14 +29,22 @@ export const defaultRoleResolver: RoleResolver = (req) => {
 export function withRoleResolver(
   custom: FrogBotConfig['custom'],
   resolver: RoleResolver,
+  roles: ReadonlySet<string>,
 ): NonNullable<FrogBotConfig['custom']> {
-  return { ...custom, [configuredResolver]: resolver };
+  return { ...custom, [configuredResolver]: { resolver, roles } };
+}
+
+function configuredForRequest(req: FrogBotRequest): Configured | undefined {
+  return (req.frogbot?.config?.custom as CustomWithResolver | undefined)?.[configuredResolver];
 }
 
 export function resolverForRequest(req: FrogBotRequest): RoleResolver {
-  const custom = req.frogbot?.config?.custom as CustomWithResolver | undefined;
+  return configuredForRequest(req)?.resolver ?? defaultRoleResolver;
+}
 
-  return custom?.[configuredResolver] ?? defaultRoleResolver;
+/** The roles listed in `rolesPlugin()` for the request's config, or `undefined` without the plugin. */
+export function listedRolesForRequest(req: FrogBotRequest): ReadonlySet<string> | undefined {
+  return configuredForRequest(req)?.roles;
 }
 
 function run(req: FrogBotRequest, resolver: RoleResolver): Entry {

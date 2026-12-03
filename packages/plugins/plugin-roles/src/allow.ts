@@ -1,7 +1,7 @@
 import type { FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
-import { resolveRequestRoles } from './resolve.js';
+import { listedRolesForRequest, resolveRequestRoles, resolverForRequest } from './resolve.js';
 import type {
   BooleanClause,
   Clause,
@@ -14,6 +14,7 @@ import type {
 export const compiledAccess = Symbol('frogbot.compiledAccess');
 
 export type CompiledBinding = {
+  booleanOnly?: boolean;
   operation?: string;
   polymorphicOwnFields: ReadonlySet<string>;
   resolver: RoleResolver;
@@ -47,6 +48,31 @@ function ownWhere(req: FrogBotRequest, field: string, polymorphic: boolean): Whe
   return { [field]: { equals: value } };
 }
 
+function requestBinding<TArgs extends RoleAccessArgs>(
+  args: TArgs,
+  clauses: readonly Clause<TArgs>[],
+): CompiledBinding {
+  const listed = listedRolesForRequest(args.req);
+
+  if (listed) {
+    for (const clause of clauses) {
+      const role =
+        typeof clause === 'function' ? undefined : isOwnClause(clause) ? clause.role : clause;
+
+      if (role !== undefined && !listed.has(role)) {
+        throw new Error(`[plugin-roles] Role '${role}' is not listed in rolesPlugin().`);
+      }
+    }
+  }
+
+  return {
+    booleanOnly: 'agent' in args,
+    polymorphicOwnFields: new Set(),
+    resolver: resolverForRequest(args.req),
+    roles: listed ?? new Set(),
+  };
+}
+
 function compile<TArgs extends RoleAccessArgs, TResult extends boolean | Where>(
   clauses: readonly Clause<TArgs>[],
   binding?: CompiledBinding,
@@ -54,10 +80,11 @@ function compile<TArgs extends RoleAccessArgs, TResult extends boolean | Where>(
   const access = async (args: TArgs): Promise<boolean | Where> => {
     const req = args.req;
     if (!req.user) return false;
-    const configured = binding?.roles ?? new Set<string>();
+    const bound = binding ?? requestBinding(args, clauses);
+    const configured = bound.roles;
     let assigned: readonly string[];
     try {
-      assigned = await resolveRequestRoles(req, binding?.resolver);
+      assigned = await resolveRequestRoles(req, bound.resolver);
     } catch {
       return false;
     }
@@ -72,18 +99,17 @@ function compile<TArgs extends RoleAccessArgs, TResult extends boolean | Where>(
 
       if (isOwnClause(clause)) {
         if (!configured.has(clause.role) || !assigned.includes(clause.role)) continue;
-        if (binding?.operation === 'create') return true;
+        if (bound.operation === 'create') return true;
+        if (bound.booleanOnly) continue;
 
-        wheres.push(
-          ownWhere(req, clause.own, binding?.polymorphicOwnFields.has(clause.own) ?? false),
-        );
+        wheres.push(ownWhere(req, clause.own, bound.polymorphicOwnFields.has(clause.own)));
 
         continue;
       }
 
       const result = await (clause as ClauseFunction<TArgs>)(args);
       if (result === true) return true;
-      if (result !== false) wheres.push(result);
+      if (result !== false && !bound.booleanOnly) wheres.push(result);
     }
 
     if (wheres.length === 0) return false;
