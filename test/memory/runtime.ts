@@ -54,7 +54,10 @@ export function createMemoryHarness({
 }: {
   agents?: FrogBotConfig['agents'];
   memory: () => MemoryAdapter;
-  providers?: NonNullable<FrogBotConfig['ai']>['providers'];
+  providers?: Pick<
+    NonNullable<NonNullable<FrogBotConfig['ai']>['providers']>,
+    'anthropic' | 'bedrock'
+  >;
 }) {
   const name = `memory_${randomUUID().replaceAll('-', '')}`;
   const sqlitePath = fileURLToPath(new URL(`./${name}.db`, import.meta.url));
