@@ -11,7 +11,11 @@ const output = z.number();
 
 export const generateRandomNumber = defineAction({
   slug: 'generateRandomNumber',
-  label: 'Generate Random Number',
+  label: { en: 'Generate random number' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `generated a random number between ${calls[0].input.firstNumber} and ${calls[0].input.secondNumber}`
+      : `generated ${calls.length} random numbers`,
   description: 'Generate a random integer between two numbers, inclusive.',
   input: inputSchema,
   output,

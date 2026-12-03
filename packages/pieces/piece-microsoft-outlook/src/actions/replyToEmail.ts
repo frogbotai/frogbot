@@ -8,6 +8,13 @@ import { addresses, attachments, message, messagePath } from '../mail.js';
 
 export const replyToEmail = defineAction({
   slug: 'replyToEmail',
+  label: { en: 'Reply to email' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.draft
+        ? 'drafted an Outlook reply'
+        : 'replied to an Outlook email'
+      : `replied to ${calls.length} Outlook emails`,
   description:
     'Reply to an email above the quoted thread, or save the reply as a draft. Reply all also includes the original recipients.',
   input: z.object({

@@ -14,6 +14,11 @@ function plus30Minutes(start: { dateTime: string; timeZone: string }) {
 
 export const createEvent = defineAction({
   slug: 'createEvent',
+  label: { en: 'Create event' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Outlook event '${calls[0].input.subject}'`
+      : `created ${calls.length} Outlook events`,
   description:
     'Create a calendar event. Attendees get an invitation. The end defaults to 30 minutes after the start.',
   input: z.object({

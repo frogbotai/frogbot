@@ -19,6 +19,11 @@ const attachment = z
 
 export const downloadAttachment = defineAction({
   slug: 'downloadAttachment',
+  label: { en: 'Download attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'downloaded Outlook attachments'
+      : `downloaded attachments from ${calls.length} Outlook emails`,
   description:
     "Save an email's file attachments into FrogBot files: all of them, or one by id. Attached Outlook items are skipped.",
   input: z.object({ messageId: identifier, attachmentId: identifier.optional() }),

@@ -7,6 +7,13 @@ import { addresses, messagePath } from '../mail.js';
 
 export const forwardEmail = defineAction({
   slug: 'forwardEmail',
+  label: { en: 'Forward email' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.to.length === 1
+        ? `forwarded an Outlook email to '${calls[0].input.to[0]}'`
+        : `forwarded an Outlook email to ${calls[0].input.to.length} people`
+      : `forwarded ${calls.length} Outlook emails`,
   description: 'Forward an email, with its attachments, and an optional comment above it.',
   input: z.object({
     messageId: identifier,

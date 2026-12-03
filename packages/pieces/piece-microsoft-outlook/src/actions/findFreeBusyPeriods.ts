@@ -26,6 +26,13 @@ const schedule = z
 
 export const findFreeBusyPeriods = defineAction({
   slug: 'findFreeBusyPeriods',
+  label: { en: 'Find free/busy periods' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.emails.length === 1
+        ? `checked Outlook free/busy for '${calls[0].input.emails[0]}'`
+        : `checked Outlook free/busy for ${calls[0].input.emails.length} people`
+      : `checked Outlook free/busy ${calls.length} times`,
   description:
     "Find people's busy periods within a time range; gaps between them are free. Work or school accounts only.",
   input: z.object({

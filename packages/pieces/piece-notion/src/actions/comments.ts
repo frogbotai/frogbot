@@ -6,6 +6,9 @@ import { notionComment } from '../schemas.js';
 
 export const addComment = defineAction({
   slug: 'addComment',
+  label: { en: 'Add comment' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'commented on a Notion page' : `commented on ${calls.length} Notion pages`,
   description: 'Add a comment to a page.',
   input: z.object({ pageId: notionId, commentText: z.string().min(1) }),
   output: notionComment,

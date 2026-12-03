@@ -34,6 +34,13 @@ async function updateCategories(
 
 export const addCategory = defineAction({
   slug: 'addCategory',
+  label: { en: 'Add category' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.categories.length === 1
+        ? `added Outlook category '${calls[0].input.categories[0]}' to an email`
+        : `added ${calls[0].input.categories.length} Outlook categories to an email`
+      : `added Outlook categories to ${calls.length} emails`,
   description: 'Add Outlook categories (labels) to an email, keeping its existing ones.',
   input,
   output,
@@ -46,6 +53,13 @@ export const addCategory = defineAction({
 
 export const removeCategory = defineAction({
   slug: 'removeCategory',
+  label: { en: 'Remove category' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.categories.length === 1
+        ? `removed Outlook category '${calls[0].input.categories[0]}' from an email`
+        : `removed ${calls[0].input.categories.length} Outlook categories from an email`
+      : `removed Outlook categories from ${calls.length} emails`,
   description: 'Remove Outlook categories (labels) from an email.',
   input,
   output,

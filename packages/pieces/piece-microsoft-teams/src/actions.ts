@@ -35,6 +35,11 @@ const createChannelInput = z.object({
 
 export const createChannel = defineAction({
   slug: 'createChannel',
+  label: { en: 'Create channel' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Teams channel '${calls[0].input.channelDisplayName}'`
+      : `created ${calls.length} Teams channels`,
   description: 'Create a standard channel in a team.',
   input: createChannelInput,
   output: channel,
@@ -52,6 +57,11 @@ export const createChannel = defineAction({
 export const createPrivateChannel = defineAction({
   ...createChannel,
   slug: 'createPrivateChannel',
+  label: { en: 'Create private channel' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created private Teams channel '${calls[0].input.channelDisplayName}'`
+      : `created ${calls.length} private Teams channels`,
   description: 'Create a private channel in a team.',
   async run({ client, input, req }) {
     return client.request(`/v1.0/teams/${encodeURIComponent(input.teamId)}/channels`, channel, {
@@ -70,6 +80,11 @@ const sendChannelMessageInput = z.object({ ...channelInput, ...bodyInput });
 
 export const sendChannelMessage = defineAction({
   slug: 'sendChannelMessage',
+  label: { en: 'Send channel message' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'sent a Teams channel message'
+      : `sent ${calls.length} Teams channel messages`,
   description: 'Send a top-level message to a channel.',
   input: sendChannelMessageInput,
   output: message,
@@ -92,6 +107,9 @@ const sendChatMessageInput = z.object({ ...chatInput, ...bodyInput });
 
 export const sendChatMessage = defineAction({
   slug: 'sendChatMessage',
+  label: { en: 'Send chat message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'sent a Teams chat message' : `sent ${calls.length} Teams chat messages`,
   description: 'Send a message to an existing chat.',
   input: sendChatMessageInput,
   output: message,
@@ -110,6 +128,11 @@ const replyInput = z.object({ ...channelInput, messageId: identifier, ...bodyInp
 
 export const replyToChannelMessage = defineAction({
   slug: 'replyToChannelMessage',
+  label: { en: 'Reply to channel message' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'replied to a Teams channel message'
+      : `replied to ${calls.length} Teams channel messages`,
   description: 'Reply to an existing channel message.',
   input: replyInput,
   output: message,
@@ -136,6 +159,9 @@ const createChatOutput = z.object({ chat, message });
 
 export const createChatAndSendMessage = defineAction({
   slug: 'createChatAndSendMessage',
+  label: { en: 'Create chat and send message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'started a Teams chat' : `started ${calls.length} Teams chats`,
   description: 'Create a chat and send its first message.',
   input: createChatInput,
   output: createChatOutput,
@@ -173,6 +199,9 @@ const getChatMessageInput = z.object({ ...chatInput, messageId: identifier });
 
 export const getChatMessage = defineAction({
   slug: 'getChatMessage',
+  label: { en: 'Get chat message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Teams chat message' : `got ${calls.length} Teams chat messages`,
   description: 'Get one message from a chat.',
   input: getChatMessageInput,
   output: message,
@@ -195,6 +224,11 @@ const deleteChatMessageOutput = z.object({
 
 export const deleteChatMessage = defineAction({
   slug: 'deleteChatMessage',
+  label: { en: 'Delete chat message' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'deleted a Teams chat message'
+      : `deleted ${calls.length} Teams chat messages`,
   description: 'Soft-delete a chat message sent by the current user.',
   input: getChatMessageInput,
   output: deleteChatMessageOutput,
@@ -218,6 +252,11 @@ const getChannelMessageInput = z.object({
 
 export const getChannelMessage = defineAction({
   slug: 'getChannelMessage',
+  label: { en: 'Get channel message' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got a Teams channel message'
+      : `got ${calls.length} Teams channel messages`,
   description: 'Get a channel message or one of its replies.',
   input: getChannelMessageInput,
   output: message,
@@ -235,6 +274,11 @@ const findChannelInput = z.object({ ...teamInput, channelName: z.string().trim()
 
 export const findChannel = defineAction({
   slug: 'findChannel',
+  label: { en: 'Find channel' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched Teams for channel '${calls[0].input.channelName}'`
+      : `searched Teams channels ${calls.length} times`,
   description: 'Find channels by exact display name.',
   input: findChannelInput,
   output: searchResult(channel),
@@ -260,6 +304,11 @@ const findMemberInput = z.object({
 
 export const findTeamMember = defineAction({
   slug: 'findTeamMember',
+  label: { en: 'Find team member' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched Teams for member '${calls[0].input.searchValue}'`
+      : `searched Teams members ${calls.length} times`,
   description: 'Find team members by exact email or display name.',
   input: findMemberInput,
   output: searchResult(member),
@@ -291,6 +340,11 @@ const transcriptOutput = z.union([z.object({ content: z.string() }), page(transc
 
 export const getMeetingTranscript = defineAction({
   slug: 'getMeetingTranscript',
+  label: { en: 'Get meeting transcript' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got a Teams meeting transcript'
+      : `got ${calls.length} Teams meeting transcripts`,
   description: 'List meeting transcripts or retrieve VTT transcript text.',
   input: transcriptInput,
   output: transcriptOutput,
@@ -320,6 +374,11 @@ const recordingOutput = z.union([recording, page(recording)]);
 
 export const getMeetingRecording = defineAction({
   slug: 'getMeetingRecording',
+  label: { en: 'Get meeting recording' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got a Teams meeting recording'
+      : `got ${calls.length} Teams meeting recordings`,
   description: 'List meeting recordings or retrieve recording metadata.',
   input: recordingInput,
   output: recordingOutput,
