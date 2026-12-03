@@ -119,5 +119,17 @@ export function createChatSearchHarness() {
     }
   }
 
-  return { boot, close };
+  async function breakMessage(id: string): Promise<void> {
+    const db = frogbot?.db as unknown as {
+      client?: { execute: (sql: string) => Promise<unknown> };
+      pool?: { query: (sql: string) => Promise<unknown> };
+    };
+
+    const table = database === 'postgres' ? `"${name}"."messages"` : 'messages';
+    const statement = `UPDATE ${table} SET role = 'tool', text = NULL WHERE id = '${id}'`;
+
+    await (database === 'postgres' ? db.pool!.query(statement) : db.client!.execute(statement));
+  }
+
+  return { boot, breakMessage, close };
 }

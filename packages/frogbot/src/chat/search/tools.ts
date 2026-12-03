@@ -1,3 +1,4 @@
+import type { Where } from 'payload';
 import { z } from 'zod';
 
 import type { SearchResult } from '../../search/types.js';
@@ -12,6 +13,7 @@ export const CHAT_SEARCH_TOOL_SLUGS = ['chat_search', 'chat_read'] as const;
 const SEARCH_LIMIT = 10;
 const MAX_SEARCH_LIMIT = 25;
 const CANDIDATES = 100;
+const ROUNDS = 5;
 const SNIPPET = 200;
 const WINDOW_SIDE = 10;
 const MAX_WINDOW = 40;
@@ -96,7 +98,7 @@ async function ownChats(
   return new Map((docs as ChatRow[]).map((chat) => [String(chat.id), chat]));
 }
 
-function dateRange(from?: string, to?: string) {
+function dateRange(from?: string, to?: string): Where[] {
   return [
     ...(from ? [{ createdAt: { greater_than_equal: from } }] : []),
     ...(to ? [{ createdAt: { less_than_equal: to } }] : []),
@@ -126,18 +128,8 @@ async function searchHits({
   const ids = [...own.values()].map(({ id }) => id);
   const range = dateRange(from, to);
 
-  const [messageResult, titleResult] = await Promise.all([
-    ctx.req.frogbot.search({
-      collection: messages,
-      index: CHAT_SEARCH_INDEX,
-      query: { text: query },
-      where: { and: [{ chat: { in: ids } }, ...range] },
-      select: { chat: true, text: true, createdAt: true },
-      limit: CANDIDATES,
-      depth: 0,
-      req: ctx.req,
-      overrideAccess: true,
-    }),
+  const [messageHits, titleResult] = await Promise.all([
+    searchMessages({ ctx, messages, ids, range, query, limit }),
     ctx.req.frogbot.search({
       collection: chats,
       index: CHAT_SEARCH_INDEX,
@@ -154,7 +146,7 @@ async function searchHits({
   const readable = await readableMessages(
     ctx,
     messages,
-    messageResult.hits.map(({ doc }) => doc.id),
+    messageHits.map(({ doc }) => doc.id),
   );
 
   const best = new Map<string, Hit>();
@@ -166,8 +158,8 @@ async function searchHits({
     if (!previous || hit.score > previous.score) best.set(key, hit);
   };
 
-  for (const { doc, score } of scored(messageResult)) {
-    const message = doc as MessageRow;
+  for (const { doc, score } of messageHits) {
+    const message = doc;
     const chat = own.get(String(relationID(message.chat)));
 
     if (!chat || !readable.has(String(message.id))) continue;
@@ -184,6 +176,53 @@ async function searchHits({
   const hits = [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 
   return withFirstMessages(ctx, messages, hits);
+}
+
+async function searchMessages({
+  ctx,
+  ids,
+  limit,
+  messages,
+  query,
+  range,
+}: {
+  ctx: ToolCtx;
+  messages: CollectionSlug;
+  ids: ID[];
+  range: Where[];
+  query: string;
+  limit: number;
+}): Promise<{ doc: MessageRow; score: number }[]> {
+  const hits: { doc: MessageRow; score: number }[] = [];
+  const found = new Set<string>();
+  let remaining = ids;
+
+  for (let round = 0; round < ROUNDS && remaining.length > 0; round++) {
+    const result = await ctx.req.frogbot.search({
+      collection: messages,
+      index: CHAT_SEARCH_INDEX,
+      query: { text: query },
+      where: { and: [{ chat: { in: remaining } }, ...range] },
+      select: { chat: true, text: true, createdAt: true },
+      limit: CANDIDATES,
+      depth: 0,
+      req: ctx.req,
+      overrideAccess: true,
+    });
+
+    for (const { doc, score } of scored(result)) {
+      const message = doc as MessageRow;
+
+      hits.push({ doc: message, score });
+      found.add(String(relationID(message.chat)));
+    }
+
+    if (result.hits.length < CANDIDATES || found.size >= limit) break;
+
+    remaining = remaining.filter((id) => !found.has(String(id)));
+  }
+
+  return hits;
 }
 
 async function readableMessages(

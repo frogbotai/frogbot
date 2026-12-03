@@ -45,9 +45,27 @@ describe('agent chat search', () => {
   let sequence = 0;
 
   const ids: Record<
-    'aliceOld' | 'aliceTitled' | 'aliceCompacted' | 'aliceLong' | 'aliceRecent' | 'bob',
+    | 'aliceOld'
+    | 'aliceTitled'
+    | 'aliceCompacted'
+    | 'aliceLong'
+    | 'aliceRecent'
+    | 'aliceLegacy'
+    | 'aliceBusy'
+    | 'aliceQuiet'
+    | 'bob',
     number | string
-  > = { aliceOld: 0, aliceTitled: 0, aliceCompacted: 0, aliceLong: 0, aliceRecent: 0, bob: 0 };
+  > = {
+    aliceOld: 0,
+    aliceTitled: 0,
+    aliceCompacted: 0,
+    aliceLong: 0,
+    aliceRecent: 0,
+    aliceLegacy: 0,
+    aliceBusy: 0,
+    aliceQuiet: 0,
+    bob: 0,
+  };
 
   const local = () => frogbot as unknown as LocalAPI;
 
@@ -159,12 +177,25 @@ describe('agent chat search', () => {
       '2026-09-02T10:00:00.000Z',
     );
 
+    ids.aliceLegacy = await createChat(alice, 'Legacy', '2026-01-01T10:00:00.000Z');
+
+    const legacyBad = await addMessage(
+      ids.aliceLegacy,
+      'user',
+      text('osprey one'),
+      '2026-01-01T10:00:00.000Z',
+    );
+
+    await addMessage(ids.aliceLegacy, 'user', text('osprey two'), '2026-01-02T10:00:00.000Z');
+
     await local().update({
       collection: 'messages',
-      where: { chat: { in: [ids.aliceOld, ids.bob] } },
+      where: { chat: { in: [ids.aliceOld, ids.bob, ids.aliceLegacy] } },
       data: { text: null },
       overrideAccess: true,
     });
+
+    await harness.breakMessage(legacyBad);
 
     frogbot = await harness.boot({ chatSearch: true });
 
@@ -223,6 +254,23 @@ describe('agent chat search', () => {
       text('Acme wants the pelican contract reviewed.'),
       '2026-12-01T10:00:00.000Z',
     );
+
+    ids.aliceBusy = await createChat(alice, 'Busy', '2026-11-20T10:00:00.000Z');
+
+    for (let index = 0; index < 120; index++) {
+      const at = new Date(Date.UTC(2026, 10, 20, 10, 0, index)).toISOString();
+
+      await addMessage(ids.aliceBusy, 'user', text(`kestrel kestrel kestrel ${index}`), at);
+    }
+
+    ids.aliceQuiet = await createChat(alice, 'Quiet', '2026-11-21T10:00:00.000Z');
+
+    await addMessage(
+      ids.aliceQuiet,
+      'user',
+      text('We went over the kestrel budget and many other long things in detail today.'),
+      '2026-11-21T10:00:00.000Z',
+    );
   });
 
   afterAll(async () => {
@@ -263,6 +311,20 @@ describe('agent chat search', () => {
     expect(await run('chat_read', { chat: ids.bob, around: bobMessage }, alice)).toBe(
       `No message ${bobMessage} in chat ${ids.bob} that you can read.`,
     );
+  });
+
+  it('fills the other old messages when one old message fails to save', async () => {
+    const result = await run('chat_search', { query: 'osprey' }, alice);
+
+    expect(result).toContain(`chat ${ids.aliceLegacy} `);
+    expect(result).toContain('osprey two');
+  });
+
+  it('finds every matching chat when one chat holds more matches than a page of candidates', async () => {
+    const result = await run('chat_search', { query: 'kestrel' }, alice);
+
+    expect(result).toContain(`chat ${ids.aliceBusy} `);
+    expect(result).toContain(`chat ${ids.aliceQuiet} `);
   });
 
   it('finds a chat by its title alone and points at its first message', async () => {
