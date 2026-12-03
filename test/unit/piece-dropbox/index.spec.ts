@@ -72,7 +72,9 @@ function requestFixture(
 
 function requestFixtures(stored: Uint8Array | string = 'uploaded') {
   const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
-    doc.id === 'source' ? new Response(stored) : undefined;
+    doc.id === 'source'
+      ? new Response(typeof stored === 'string' ? stored : new Uint8Array(stored))
+      : undefined;
 
   const findByID = vi.fn().mockResolvedValue({
     id: 'source',
