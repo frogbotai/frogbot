@@ -9,6 +9,11 @@ import { issueOptions } from './options.js';
 
 export const addAttachment = defineAction({
   slug: 'addAttachment',
+  label: { en: 'Add attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `attached a file to Jira issue '${calls[0].input.issueKey}'`
+      : `attached ${calls.length} files in Jira`,
   description: 'Attach a FrogBot file to a Jira issue.',
   input: z.object({ issueKey, file: fileInput }),
   output: z.array(attachment),

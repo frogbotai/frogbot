@@ -8,6 +8,11 @@ import { commentOptions, issueOptions } from './options.js';
 
 export const deleteComment = defineAction({
   slug: 'deleteComment',
+  label: { en: 'Delete comment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `deleted a comment on Jira issue '${calls[0].input.issueKey}'`
+      : `deleted ${calls.length} Jira comments`,
   description: 'Permanently delete a comment from a Jira issue.',
   input: z.object({ issueKey, commentId: identifier.meta({ label: 'Comment' }) }),
   output: success,

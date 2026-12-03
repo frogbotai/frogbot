@@ -9,6 +9,11 @@ import { issueTypeOptions, priorityOptions, projectOptions, userOptions } from '
 
 export const createIssue = defineAction({
   slug: 'createIssue',
+  label: { en: 'Create issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Jira issue '${calls[0].input.summary}'`
+      : `created ${calls.length} Jira issues`,
   description:
     'Create a Jira issue in a project. The description takes markdown or ADF. Returns the new issue.',
   input: z.object({

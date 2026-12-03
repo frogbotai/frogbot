@@ -9,6 +9,11 @@ import { issueOptions } from './options.js';
 
 export const listWatchers = defineAction({
   slug: 'listWatchers',
+  label: { en: 'List watchers' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `listed watchers of Jira issue '${calls[0].input.issueKey}'`
+      : `listed Jira watchers ${calls.length} times`,
   description:
     "List one page of an issue's watchers. Jira returns them whole, so the cursor is an offset into that list.",
   input: z.object({ issueKey, ...pageInput }),

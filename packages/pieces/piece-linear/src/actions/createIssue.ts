@@ -19,6 +19,11 @@ const output = z.object({ success: z.boolean(), lastSyncId: z.number().optional(
 
 export const createIssue = defineAction({
   slug: 'createIssue',
+  label: { en: 'Create issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Linear issue '${calls[0].input.title}'`
+      : `created ${calls.length} Linear issues`,
   description: 'Create an issue in a Linear team.',
   input: inputSchema,
   output,

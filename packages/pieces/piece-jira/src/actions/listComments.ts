@@ -9,6 +9,11 @@ import { issueOptions } from './options.js';
 
 export const listComments = defineAction({
   slug: 'listComments',
+  label: { en: 'List comments' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `listed comments on Jira issue '${calls[0].input.issueKey}'`
+      : `listed Jira comments ${calls.length} times`,
   description: "List one page of a Jira issue's comments, with ADF and rendered HTML bodies.",
   input: z.object({
     issueKey,

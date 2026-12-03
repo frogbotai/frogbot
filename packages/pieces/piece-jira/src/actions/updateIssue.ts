@@ -9,6 +9,11 @@ import { issueOptions, priorityOptions, transitionOptions, userOptions } from '.
 
 export const updateIssue = defineAction({
   slug: 'updateIssue',
+  label: { en: 'Update issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `updated Jira issue '${calls[0].input.issueKey}'`
+      : `updated ${calls.length} Jira issues`,
   description:
     'Update fields on a Jira issue, and optionally move it through a workflow transition first. Returns the updated issue.',
   input: z.object({

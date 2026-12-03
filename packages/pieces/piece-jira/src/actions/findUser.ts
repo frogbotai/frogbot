@@ -6,6 +6,11 @@ import { user } from '../records.js';
 
 export const findUser = defineAction({
   slug: 'findUser',
+  label: { en: 'Find user' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched Jira users for '${calls[0].input.keyword}'`
+      : `searched Jira users ${calls.length} times`,
   description:
     'Find Jira users whose name or email matches a keyword, to get the accountId other actions take.',
   input: z.object({ keyword: z.string().trim().min(1) }),

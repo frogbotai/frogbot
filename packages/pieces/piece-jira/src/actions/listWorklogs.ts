@@ -19,6 +19,11 @@ const item = z
 
 export const listWorklogs = defineAction({
   slug: 'listWorklogs',
+  label: { en: 'List worklogs' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `listed worklogs for Jira issue '${calls[0].input.issueKey}'`
+      : `listed Jira worklogs ${calls.length} times`,
   description: "List one page of an issue's worklogs.",
   input: z.object({ issueKey, ...pageInput }),
   output: listOutput(item),

@@ -19,6 +19,11 @@ const output = z.object({ success: z.boolean(), lastSyncId: z.number().optional(
 
 export const createProject = defineAction({
   slug: 'createProject',
+  label: { en: 'Create project' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Linear project '${calls[0].input.name}'`
+      : `created ${calls.length} Linear projects`,
   description: 'Create a project in a Linear team.',
   input: inputSchema,
   output,

@@ -9,6 +9,11 @@ import { issueOptions } from './options.js';
 
 export const addComment = defineAction({
   slug: 'addComment',
+  label: { en: 'Add comment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `commented on Jira issue '${calls[0].input.issueKey}'`
+      : `added ${calls.length} Jira comments`,
   description: 'Add a comment to a Jira issue. The body takes markdown or ADF.',
   input: z.object({ issueKey, body: richText }),
   output: comment,

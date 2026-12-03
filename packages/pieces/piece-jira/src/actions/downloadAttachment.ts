@@ -9,6 +9,13 @@ import { attachment } from '../records.js';
 
 export const downloadAttachment = defineAction({
   slug: 'downloadAttachment',
+  label: { en: 'Download attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.name
+        ? `downloaded Jira attachment '${calls[0].input.name}'`
+        : 'downloaded a Jira attachment'
+      : `downloaded ${calls.length} Jira attachments`,
   description: 'Save a Jira attachment into FrogBot files, as the caller.',
   input: z.object({
     attachmentId: identifier,

@@ -20,6 +20,11 @@ const record = z.record(z.string(), z.unknown());
 
 export const getIssue = defineAction({
   slug: 'getIssue',
+  label: { en: 'Get issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `got Jira issue '${calls[0].input.issueKey}'`
+      : `got ${calls.length} Jira issues`,
   description:
     'Get one Jira issue by key or id, optionally with rendered fields, transitions, edit metadata or changelog. Rich text comes back as ADF.',
   input: z.object({

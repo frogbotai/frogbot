@@ -9,6 +9,11 @@ import { commentOptions, issueOptions } from './options.js';
 
 export const updateComment = defineAction({
   slug: 'updateComment',
+  label: { en: 'Update comment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `updated a comment on Jira issue '${calls[0].input.issueKey}'`
+      : `updated ${calls.length} Jira comments`,
   description: "Replace a Jira comment's body. The body takes markdown or ADF.",
   input: z.object({ issueKey, commentId: identifier.meta({ label: 'Comment' }), body: richText }),
   output: comment,

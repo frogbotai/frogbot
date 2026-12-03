@@ -9,6 +9,11 @@ import { issueOptions, transitionOptions } from './options.js';
 
 export const transitionIssue = defineAction({
   slug: 'transitionIssue',
+  label: { en: 'Transition issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `transitioned Jira issue '${calls[0].input.issueKey}'`
+      : `transitioned ${calls.length} Jira issues`,
   description:
     "Move a Jira issue to a new status through a workflow transition, with an optional comment. Fails when the transition isn't available from the current status.",
   input: z.object({

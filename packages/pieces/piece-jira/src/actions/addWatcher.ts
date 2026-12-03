@@ -8,6 +8,11 @@ import { issueOptions, userOptions } from './options.js';
 
 export const addWatcher = defineAction({
   slug: 'addWatcher',
+  label: { en: 'Add watcher' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `added a watcher to Jira issue '${calls[0].input.issueKey}'`
+      : `added ${calls.length} Jira watchers`,
   description: 'Add a user as a watcher of a Jira issue, so they get its notifications.',
   input: z.object({
     issueKey,

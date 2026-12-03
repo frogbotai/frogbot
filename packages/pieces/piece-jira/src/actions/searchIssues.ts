@@ -15,6 +15,11 @@ const searchPage = z.object({
 
 export const searchIssues = defineAction({
   slug: 'searchIssues',
+  label: { en: 'Search issues' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched Jira for '${calls[0].input.jql}'`
+      : `searched Jira ${calls.length} times`,
   description:
     'Search Jira issues with JQL, one page at a time. Choose fields to keep pages small, and expand changelog or renderedFields when needed.',
   input: z.object({

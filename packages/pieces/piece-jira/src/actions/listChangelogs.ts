@@ -11,6 +11,13 @@ const item = z
 
 export const listChangelogs = defineAction({
   slug: 'listChangelogs',
+  label: { en: 'List changelogs' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.issueKeys.length === 1
+        ? `listed changes to Jira issue '${calls[0].input.issueKeys[0]}'`
+        : `listed changes to ${calls[0].input.issueKeys.length} Jira issues`
+      : `listed Jira changelogs ${calls.length} times`,
   description:
     'List one page of change history for up to 1,000 issues at once: who changed which field, from what to what, and when.',
   input: z.object({

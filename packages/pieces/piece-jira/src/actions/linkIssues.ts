@@ -8,6 +8,11 @@ import { issueOptions, linkTypeOptions } from './options.js';
 
 export const linkIssues = defineAction({
   slug: 'linkIssues',
+  label: { en: 'Link issues' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `linked Jira issues '${calls[0].input.firstIssueKey}' and '${calls[0].input.secondIssueKey}'`
+      : `linked ${calls.length} pairs of Jira issues`,
   description:
     'Link two Jira issues with a link type such as Blocks. The first issue takes the outward role: it blocks the second.',
   input: z.object({

@@ -19,6 +19,13 @@ const output = z.object({ success: z.boolean(), lastSyncId: z.number().optional(
 
 export const updateIssue = defineAction({
   slug: 'updateIssue',
+  label: { en: 'Update issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.title
+        ? `updated Linear issue '${calls[0].input.title}'`
+        : 'updated a Linear issue'
+      : `updated ${calls.length} Linear issues`,
   description: 'Update an existing Linear issue.',
   input: inputSchema,
   output,
