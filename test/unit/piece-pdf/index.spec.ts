@@ -128,6 +128,7 @@ describe('pdf', () => {
       input: { text: 'first\nsecond' },
       req: req as never,
     });
+
     const image = await piece.createPdfFromImage({ input: { image: 'image' }, req: req as never });
 
     expect(await PDFDocument.load(files.get(text.id as string)!.data)).toHaveProperty(
