@@ -53,6 +53,7 @@ describe('agent chat search', () => {
     | 'aliceLegacy'
     | 'aliceBusy'
     | 'aliceQuiet'
+    | 'aliceCalm'
     | 'bob',
     number | string
   > = {
@@ -64,6 +65,7 @@ describe('agent chat search', () => {
     aliceLegacy: 0,
     aliceBusy: 0,
     aliceQuiet: 0,
+    aliceCalm: 0,
     bob: 0,
   };
 
@@ -271,6 +273,25 @@ describe('agent chat search', () => {
       text('We went over the kestrel budget and many other long things in detail today.'),
       '2026-11-21T10:00:00.000Z',
     );
+
+    for (let stack = 0; stack < 6; stack++) {
+      const busy = await createChat(alice, `Stack ${stack}`, '2026-11-22T10:00:00.000Z');
+
+      for (let index = 0; index < 101; index++) {
+        const at = new Date(Date.UTC(2026, 10, 22, 10, stack, index % 60, index)).toISOString();
+
+        await addMessage(busy, 'user', text(`${'heron '.repeat(7 - stack)}${stack} ${index}`), at);
+      }
+    }
+
+    ids.aliceCalm = await createChat(alice, 'Calm', '2026-11-23T10:00:00.000Z');
+
+    await addMessage(
+      ids.aliceCalm,
+      'user',
+      text('We went over the heron budget and many other long things in detail today.'),
+      '2026-11-23T10:00:00.000Z',
+    );
   });
 
   afterAll(async () => {
@@ -325,6 +346,13 @@ describe('agent chat search', () => {
 
     expect(result).toContain(`chat ${ids.aliceBusy} `);
     expect(result).toContain(`chat ${ids.aliceQuiet} `);
+  });
+
+  it('finds every matching chat when many chats each fill a page of candidates', async () => {
+    const result = await run('chat_search', { query: 'heron', limit: 25 }, alice);
+
+    expect(result.match(/^- chat /gm)).toHaveLength(7);
+    expect(result).toContain(`chat ${ids.aliceCalm} `);
   });
 
   it('finds a chat by its title alone and points at its first message', async () => {

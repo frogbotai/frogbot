@@ -13,7 +13,6 @@ export const CHAT_SEARCH_TOOL_SLUGS = ['chat_search', 'chat_read'] as const;
 const SEARCH_LIMIT = 10;
 const MAX_SEARCH_LIMIT = 25;
 const CANDIDATES = 100;
-const ROUNDS = 5;
 const SNIPPET = 200;
 const WINDOW_SIDE = 10;
 const MAX_WINDOW = 40;
@@ -197,7 +196,7 @@ async function searchMessages({
   const found = new Set<string>();
   let remaining = ids;
 
-  for (let round = 0; round < ROUNDS && remaining.length > 0; round++) {
+  while (remaining.length > 0) {
     const result = await ctx.req.frogbot.search({
       collection: messages,
       index: CHAT_SEARCH_INDEX,
