@@ -1,5 +1,6 @@
 import type { ReasoningVariant } from '@frogbotai/gateway';
 import type { AgentModelNotice } from '@frogbotai/protocol';
+import { getTranslation } from '@payloadcms/translations';
 
 import { canUseAIModel } from '../ai/access.js';
 import { resolveModelInputs } from '../ai/modelInputs.js';
@@ -202,7 +203,8 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     const reasoning = agentReasoning({ config: req.frogbot.config.ai!, models });
     const inputs = agentInputs({ config: req.frogbot.config.ai!, models });
     const shown = agentNotices({ notices, models });
-    const toolLabels = agentToolLabels(agent);
+    const toolLabels = agentToolLabels({ agent, req });
+    const detail = agent.config.chat?.detail;
 
     agents.push({
       slug: agent.slug,
@@ -218,6 +220,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       ...(shown ? { notices: shown } : {}),
       ...(asksApproval(agent) ? { approval: true as const } : {}),
       ...(toolLabels ? { toolLabels } : {}),
+      ...(detail ? { detail } : {}),
     });
   }
 
@@ -232,9 +235,15 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
   };
 }
 
-function agentToolLabels(agent: AgentInstance): AgentManifestEntry['toolLabels'] {
+function agentToolLabels({
+  agent,
+  req,
+}: {
+  agent: AgentInstance;
+  req: FrogBotRequest;
+}): AgentManifestEntry['toolLabels'] {
   const labels = (agent.config.tools ?? []).flatMap(({ slug, label }) =>
-    label ? [[slug, label] as const] : [],
+    label ? [[slug, getTranslation(label, req.i18n)] as const] : [],
   );
 
   return labels.length > 0 ? Object.fromEntries(labels) : undefined;

@@ -1,3 +1,5 @@
+import type { I18nClient } from '@payloadcms/translations';
+import type { LabelFunction, StaticLabel } from 'payload';
 import type { z } from 'zod';
 
 import type { FrogBotComponent } from '../admin/types.js';
@@ -23,6 +25,33 @@ type BaseTool<TSchema extends z.ZodType> = {
   inputSchema: TSchema;
 };
 
+/**
+ * A name people see: a string, one string per language (`{ en: 'Read page', de: 'Seite lesen' }`),
+ * or a function of the reader's `i18n`.
+ */
+export type ToolLabel = LabelFunction | StaticLabel;
+
+/** One call a tool's `summary` reads. `output` is unset while the call runs. */
+export type ToolSummaryCall<TInput = unknown, TOutput = unknown> = {
+  input: TInput;
+  output?: TOutput;
+};
+
+/**
+ * The words a folded chat line uses for a tool's calls, in the past tense, such as `'Read 3 pages'`:
+ * a string, one string per language, or a function of only this tool's calls in the line and the
+ * reader's `i18n`. Without one, the line shows the tool's label and a count.
+ */
+export type ToolSummary<TInput = unknown, TOutput = unknown> =
+  | StaticLabel
+  | {
+      summarize(args: {
+        calls: ToolSummaryCall<TInput, TOutput>[];
+        i18n: I18nClient;
+        t: I18nClient['t'];
+      }): string;
+    }['summarize'];
+
 /** How much of a tool's result the model sees. Results past either limit are cut to whole lines. */
 export type ToolOutputLimits = {
   /** @default 2000 */
@@ -33,7 +62,9 @@ export type ToolOutputLimits = {
 
 export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = BaseTool<TSchema> & {
   /** The name people see, such as `Exa: Search`. Defaults to `slug`. */
-  label?: string;
+  label?: ToolLabel;
+  /** The words a folded chat line uses for this tool's calls, such as `'Read 3 pages'`. */
+  summary?: ToolSummary<z.infer<TSchema>, Awaited<TResult>>;
   execute: (input: z.infer<TSchema>, ctx: ToolCtx) => TResult | Promise<TResult>;
   /**
    * Limits on the result the model sees; `false` sends it whole. The chat keeps the full result.
@@ -109,7 +140,9 @@ export type ClientTool<
   TOutputSchema extends z.ZodType = z.ZodType,
 > = BaseTool<TSchema> & {
   /** The name people see, such as `Ask a question`. Defaults to `slug`. */
-  label?: string;
+  label?: ToolLabel;
+  /** The words a folded chat line uses for this tool's calls, such as `'Asked a question'`. */
+  summary?: ToolSummary<z.infer<TSchema>, z.infer<TOutputSchema>>;
   outputSchema: TOutputSchema;
   client: ClientToolConfig;
   execute?: never;

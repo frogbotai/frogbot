@@ -89,11 +89,11 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `loadManifest` | `({ signal }) => Promise<ChatManifest \| null>` | Required | Returns `{ defaultAgent, agents, transcribe, speak? }`, or `null` when chat is disabled. Each agent is an [agent manifest](/chat/manifest) entry with an optional `profile`. |
+| `loadManifest` | `({ signal }) => Promise<ChatManifest \| null>` | Required | Returns `{ defaultAgent, agents, transcribe, speak?, detail? }`, or `null` when chat is disabled. `detail` is the person's saved [detail level](/chat/overview#detail-levels). Each agent is an [agent manifest](/chat/manifest) entry with an optional `profile`. |
 | `createTransport` | `({ agent, request, onChatId }) => ChatTransport<UIMessage>` | Required | Returns the AI SDK transport for one agent. `request()` returns `{ chatId, model, reasoning, autoApprove }` at send time; `chatId` is `undefined` for a new chat, and `autoApprove` is the Auto-approve switch, to store when the request creates the chat. Call `onChatId(chatId)` for a new chat before its stream ends. The backend behind the transport stores the turn: the UI never saves messages. |
 | `listChats` | `({ agent, page, limit }) => Promise<ChatPage>` | Required | One page of chats, newest first, as `{ docs, page, totalDocs, totalPages, hasNextPage, hasPrevPage }`. |
 | `getChat` | `(chatId) => Promise<ChatDocument>` | Required | One chat's document. |
-| `loadMessages` | `(chatId) => Promise<ChatMessages>` | Required | The chat's stored messages as `{ messages, queued }`. |
+| `loadMessages` | `(chatId) => Promise<ChatMessages>` | Required | The chat's stored messages as `{ messages, queued, summaries? }`. `summaries` holds the words of each [folded line](/chat/overview#detail-levels) by run key; the REST adapter collects them from each message's `summaries` field. Without them, lines show each tool's label and a count. |
 | `renameChat` | `(chatId, title) => Promise<ChatDocument>` | — | Without it, the Rename row action is hidden. |
 | `deleteChat` | `(chatId) => Promise<void>` | — | Without it, the Delete row action is hidden. With no rename, export or delete, rows have no menu. |
 | `exportChat` | `(chatId) => Promise<void>` | — | Shows an Export row action between Rename and Delete. The adapter saves the file; a rejected export is ignored. Without it, the Export action is hidden. |
@@ -111,6 +111,7 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 | `speak` | `(text, { signal }) => Promise<Blob>` | — | Turns text into audio for [read aloud](/chat/ui-chat#read-aloud). AI replies show the button only with this and `manifest.speak`. |
 | `buildMetadata` | `(message: UIMessage) => Record<string, unknown> \| Promise<Record<string, unknown>>` | — | Returns metadata to attach to each message the user sends or edits. |
 | `executeClientTool` | `(name: string, input: unknown) => unknown` | — | Runs a client tool call in the browser as it arrives and submits its return value as the output. Without it, client tools wait for a [tool renderer](/chat/ui-registries#answer-client-tools) to answer. |
+| `saveDetail` | `(detail: 'verbose' \| 'normal' \| 'focus') => Promise<void>` | — | Saves the person's [detail level](/chat/overview#detail-levels) when they pick one in the chat. The REST adapter posts it to `/api/payload-preferences/chat-detail`, and the manifest returns it as `detail`. Without it, a pick lasts until the page reloads. |
 | `steerMessage` | `(chatId: ChatId, message: UIMessage) => Promise<void>` | — | Hands a queued message to the running turn, which takes it at its next step. Without it, queued messages have no **Steer** button. See [Queued messages](/chat/ui-chat#queued-messages). |
 
 Adapters report failures the UI recovers from as a `ChatAdapterError`, exported from `@frogbotai/ui/chat`, with a `code`:

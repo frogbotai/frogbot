@@ -67,6 +67,7 @@ describe('defaultMessagesCollection', () => {
       'parts',
       'metadata',
       'text',
+      'summaries',
       'status',
       'delivery',
       'model',
@@ -77,6 +78,37 @@ describe('defaultMessagesCollection', () => {
       'version',
       'usage',
     ]);
+  });
+
+  it('works out run summaries on read in the reader’s language, never stored', () => {
+    const summaries = field('summaries') as {
+      virtual: boolean;
+      hooks: { afterRead: ((args: unknown) => unknown)[] };
+    };
+
+    const readPage = {
+      slug: 'read_page',
+      summary: { en: 'read pages', de: 'Seiten gelesen' },
+      description: 'Read',
+      execute: () => '',
+    };
+
+    const req = {
+      i18n: { language: 'de', fallbackLanguage: 'en', t: (key: string) => key },
+      frogbot: { agents: { a: { config: { tools: [readPage] } } }, logger: { error: () => {} } },
+    };
+
+    const parts = [
+      { type: 'tool-read_page', toolCallId: 'c1', state: 'output-available', input: {} },
+      { type: 'tool-read_page', toolCallId: 'c2', state: 'output-available', input: {} },
+      { type: 'text', text: 'Done' },
+    ];
+
+    expect(summaries.virtual).toBe(true);
+    expect(summaries.hooks.afterRead[0]({ req, siblingData: { parts } })).toEqual({
+      'c1+2': 'Seiten gelesen',
+    });
+    expect(summaries.hooks.afterRead[0]({ req, siblingData: {} })).toBeUndefined();
   });
 
   it('defaults messages to an indexed active status and a zero version', () => {

@@ -83,7 +83,9 @@ import { defineAction } from '../define.js';
 
 export const getItem = defineAction({
   slug: 'getItem',
-  label: 'Get Item',
+  label: { en: 'Get item' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? `got item ${calls[0].input.id}` : `got ${calls.length} items`,
   description: 'Get one item by id.',
   input: z.object({ id: z.string() }),
   output: z.object({ id: z.string(), name: z.string() }),
@@ -93,6 +95,7 @@ export const getItem = defineAction({
 });
 ```
 
+- Every action has a `label` and a `summary`: the words a folded chat line uses for its calls, lowercase and in the past tense, read from only this action's calls in the line. See [Detail levels](../../docs/chat/overview.mdx#detail-levels).
 - With `output`, `run` must return that schema's output type. Without it, the result type comes from `run`'s return.
 - A webhook trigger's `state` is inferred from what `onEnable` returns. Write `onEnable` before `onDisable`, `renew`, and `run`.
 - A factory that builds several similar definitions takes `<const TSlug extends string>` for its slug and returns a helper call. Never type a slug as `string`: the instance then loses its per-action method types.
