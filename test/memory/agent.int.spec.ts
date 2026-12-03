@@ -462,4 +462,31 @@ describe('agent memory with a read rule', () => {
     expect(team).toContain('Memory forbidden');
     expect(team).not.toContain('40k');
   });
+
+  it('refuses memory_update on a scope the rule refuses, without showing its text', async () => {
+    const user = await harness.createUser('updater@frogbot.local');
+    const secret = await frogbot.memory.save({ scope: 'team', text: 'Team secret: layoffs.' });
+
+    model.reset();
+
+    model.respond(
+      {
+        toolCalls: [
+          {
+            id: 'call-update',
+            name: 'memory_update',
+            input: { id: secret.id, scope: 'team', pinned: false },
+          },
+        ],
+      },
+      { text: 'Done.' },
+    );
+
+    await chat('Check memory one.', user);
+
+    const result = contents(model.requests[1], 'tool').join('\n');
+
+    expect(result).toContain('Memory forbidden');
+    expect(result).not.toContain('layoffs');
+  });
 });
