@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { ModelId } from '../../ai/types.js';
 import { pagedDelete } from '../../collections/bulkDelete.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { memoryTokens, PINNED_TOKEN_BUDGET } from '../budget.js';
+import { PINNED_TOKEN_BUDGET, pinnedTokens } from '../budget.js';
 import type {
   Memory,
   MemoryAdapter,
@@ -15,6 +15,7 @@ import type {
 import { canIndexMemories, MEMORIES_SLUG, memoriesCollection } from './collection.js';
 import {
   memoryFingerprint,
+  memoryQueryWords,
   memorySimilarity,
   NEAR_DUPLICATE_SIMILARITY,
   normalizeMemoryText,
@@ -35,6 +36,8 @@ import {
 export const DEFAULT_MAX_PER_SCOPE = 10_000;
 
 const DUPLICATE_CANDIDATES = 10;
+
+const NEW_ID = '0'.repeat(24);
 
 export type DatabaseMemoryOptions = MemoryOptions & {
   /** Most memories one scope may hold; a save past it fails with `limit`. Defaults to 10,000. */
@@ -175,7 +178,11 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
     return { text, fingerprint: memoryFingerprint(text), ...(embedding ? { embedding } : {}) };
   }
 
-  async function checkPinned(target: MemoryTarget, text: string, except?: MemoryDoc['id']) {
+  async function checkPinned(
+    target: MemoryTarget,
+    memory: { key?: string | null; text: string },
+    except?: MemoryDoc['id'],
+  ) {
     const { docs } = await findMemories({
       target,
       where: {
@@ -185,7 +192,15 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
       pagination: false,
     });
 
-    const total = docs.reduce((sum, doc) => sum + memoryTokens(doc.text), memoryTokens(text));
+    const total = pinnedTokens(target.scope, [
+      ...docs.map(toMemory),
+      {
+        id: except === undefined ? NEW_ID : String(except),
+        scope: target.scope,
+        ...(memory.key ? { key: memory.key } : {}),
+        text: memory.text,
+      },
+    ]);
 
     if (total > PINNED_TOKEN_BUDGET) {
       throw frogbotError('memory.pinned-budget', {
@@ -248,12 +263,15 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
   ): Promise<Memory> {
     const pinnedAfter = pinned ?? doc.pinned === true;
     const textAfter = text ?? doc.text;
+    const keyAfter = key === undefined ? doc.key : key;
 
-    if (pinnedAfter && (doc.pinned !== true || textAfter !== doc.text)) {
-      await checkPinned(target, textAfter, doc.id);
+    if (
+      pinnedAfter &&
+      (doc.pinned !== true || textAfter !== doc.text || (keyAfter ?? '') !== (doc.key ?? ''))
+    ) {
+      await checkPinned(target, { key: keyAfter, text: textAfter }, doc.id);
     }
 
-    const keyAfter = key === undefined ? doc.key : key;
     const slot = slotFor(target, keyAfter, textAfter);
     const slotChanged = !sameSlot(slot, doc.slot);
 
@@ -302,7 +320,7 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
 
     if (existing) return change(target, existing, changes);
 
-    if (pinned) await checkPinned(target, text);
+    if (pinned) await checkPinned(target, { key, text });
 
     await checkCap(target);
 
@@ -366,6 +384,8 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
     save: (target) => serial(target, () => saveMemory(target)),
     async search(target) {
       const { limit, query } = target;
+
+      if (memoryQueryWords(query).length === 0) return [];
 
       if (!indexed(target)) {
         return searchMemoryFallback({ target, query, limit, candidates: maxPerScope });

@@ -73,7 +73,7 @@ describe('pinned memory prompt', () => {
   });
 
   it("gives each scope its own 2,000-token budget and drops only that scope's overflow", () => {
-    const big = 'x'.repeat(4 * 1_998);
+    const big = 'x'.repeat(4 * 1_990);
     const text = renderPinnedMemories({
       memories: [
         memory('1', 'me', big, '2026-01-01T00:00:00.000Z'),
@@ -112,7 +112,7 @@ describe('pinned memory prompt', () => {
     }));
 
     const escaped = Array.from({ length: 4 }, (_, index) =>
-      memory(String(index), 'team', '&'.repeat(1_900), at(index)),
+      memory(String(index), 'team', '&'.repeat(1_000), at(index)),
     );
 
     const text = renderPinnedMemories({ memories: [...keyed, ...escaped], scopes });
@@ -121,6 +121,7 @@ describe('pinned memory prompt', () => {
     expect(estimateTokens(section(text, 'team'))).toBeLessThanOrEqual(PINNED_TOKEN_BUDGET);
     expect(section(text, 'me')).toContain('(me, k0-');
     expect(section(text, 'team')).toContain('- [0] (team) &amp;');
+    expect(section(text, 'team')).not.toContain('- [1] (team)');
   });
 
   it('keeps each memory on one line, so a newline cannot forge a heading or a line', () => {
