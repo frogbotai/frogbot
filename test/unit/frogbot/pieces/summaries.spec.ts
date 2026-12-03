@@ -4,7 +4,15 @@ vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports
 
 import { pieceDirs, pieceSummaryRows } from './pieceSummaries.js';
 
-const swept = pieceDirs().filter((dir) => dir < 'piece-m');
+const noActions = new Set([
+  'piece-google',
+  'piece-microsoft',
+  'piece-oidc',
+  'piece-okta',
+  'piece-openai',
+]);
+
+const swept = pieceDirs().filter((dir) => !noActions.has(dir));
 const broken = /undefined|null|NaN|\[object Object\]/;
 
 describe('piece action summaries', () => {
@@ -15,7 +23,7 @@ describe('piece action summaries', () => {
   it.each(swept)('%s labels and summarizes every action', async (dir) => {
     const rows = await pieceSummaryRows(dir);
 
-    expect(rows.length > 0 || dir === 'piece-google', `${dir} registered no actions`).toBe(true);
+    expect(rows.length, `${dir} registered no actions`).toBeGreaterThan(0);
 
     for (const row of rows) {
       const name = `${row.piece}.${row.action}`;
