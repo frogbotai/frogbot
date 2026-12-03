@@ -413,6 +413,16 @@ describe('agent chat search', () => {
     expect(count(widest)).toBe(40);
   });
 
+  it('cuts a part with line breaks at 2000 characters', async () => {
+    const chat = await createChat(alice, 'Lines', '2026-11-12T10:00:00.000Z');
+    const lines = ['A', 'B', 'C'].map((mark) => `${mark}${mark.toLowerCase().repeat(1499)}`);
+    const around = await addMessage(chat, 'user', text(`lynx ${lines.join('\n')}`));
+    const window = await run('chat_read', { chat, around, before: 0, after: 0 }, alice);
+
+    expect(window).toContain(`B${'b'.repeat(493)}…`);
+    expect(window).not.toContain('Cc');
+  });
+
   it('runs in a real turn and leaves out the chat that turn runs in', async () => {
     model.reset();
 
@@ -437,5 +447,26 @@ describe('agent chat search', () => {
     expect(tool).toContain(`chat ${ids.aliceOld} `);
     expect(tool).not.toContain('Find the pelican contract.');
     expect(tool).not.toContain(`chat ${ids.bob} `);
+  });
+
+  it('finds the words a turn writes after a tool call', async () => {
+    model.reset();
+
+    model.respond(
+      { toolCalls: [{ id: 'call-miss', name: 'chat_search', input: { query: 'nothingmatches' } }] },
+      { text: 'The flamingo plan is approved.' },
+    );
+
+    const turn = (await local().agents[agentSlug].streamMessage({
+      req: await local().createRequest({ user: alice }),
+      prompt: 'Look it up.',
+      clientTools: { kinds: [], approval: true },
+    })) as { persistence: Promise<void> };
+
+    await turn.persistence;
+
+    expect(await run('chat_search', { query: 'flamingo' }, alice)).toContain(
+      'The flamingo plan is approved.',
+    );
   });
 });
