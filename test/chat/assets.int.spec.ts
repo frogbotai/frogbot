@@ -389,7 +389,7 @@ describe('chat assets', () => {
     expect(resolved[0]?.content).toEqual([
       { type: 'text', text: 'Read this' },
       { type: 'text', text: `Attached file "${doc.filename}":\nhello` },
-      { type: 'text', text: `Attached file: ${doc.filename} (asset:${doc.id})` },
+      { type: 'text', text: `Attached file: "${doc.filename}" (asset:${doc.id})` },
     ]);
     expect((await readAsset(doc.id)).chat).toBe(chatId);
   });
