@@ -29,28 +29,38 @@ const providerIcons: Record<string, LucideIcon> = {
 };
 
 export type SignInButtonsClientProps = {
+  /** One button per method; `label` is the button's whole text. */
   methods: { slug: string; piece: string; label: string }[];
   authorizePath: string;
   returnTo?: string;
-  showDivider?: boolean;
+  /** The text between the password form and the buttons; without it there is no divider. */
+  divider?: string;
+  /** Why the last sign-in failed, shown in an alert above the buttons. */
+  error?: string;
 };
 
 export function SignInButtonsClient({
   methods,
   authorizePath,
   returnTo,
-  showDivider = true,
+  divider,
+  error,
 }: SignInButtonsClientProps) {
   if (!methods.length) return null;
 
   return (
     <div className={baseClass}>
-      {showDivider && (
+      {divider && (
         <div className={`${baseClass}__separator`}>
           <span className={`${baseClass}__rule`} />
-          <span className={`${baseClass}__label`}>or</span>
+          <span className={`${baseClass}__label`}>{divider}</span>
           <span className={`${baseClass}__rule`} />
         </div>
+      )}
+      {error && (
+        <p className={`${baseClass}__error`} role="alert">
+          {error}
+        </p>
       )}
       {methods.map((method) => {
         const Icon = providerIcons[method.piece];
@@ -65,7 +75,7 @@ export function SignInButtonsClient({
             size="large"
             url={`${authorizePath.replace(/\/+$/, '')}/${encodeURIComponent(method.slug)}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`}
           >
-            Continue with {method.label}
+            {method.label}
           </Button>
         );
       })}

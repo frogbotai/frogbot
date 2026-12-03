@@ -2862,9 +2862,8 @@ describe('frogbot sanitize', () => {
       dashboard: 'Home',
       payloadSettings: 'FrogBot Settings',
     });
-    expect(payloadConfig.i18n.translations.es).toEqual({
-      general: { dashboard: 'Inicio' },
-    });
+    expect(payloadConfig.i18n.translations.es.general).toEqual({ dashboard: 'Inicio' });
+    expect(Object.keys(payloadConfig.i18n.translations.es)).toEqual(['general', 'frogbot']);
   });
 
   it('does not mutate the caller\u2019s input config or collection objects', () => {
