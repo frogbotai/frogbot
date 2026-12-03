@@ -10,6 +10,7 @@ import {
 import { formatLabels } from 'payload';
 
 import { bindCompiledAccess, compiledAccess, isCompiledAccess } from './allow.js';
+import { bindAgents } from './bindAgents.js';
 import { defaultRoleResolver, resolveRequestRoles, withRoleResolver } from './resolve.js';
 import type { NormalizedRole, RoleResolver, RolesPluginOptions } from './types.js';
 import { normalizeRoles } from './types.js';
@@ -17,7 +18,7 @@ import { normalizeRoles } from './types.js';
 type RolesTypeTransform = NonNullable<NonNullable<FrogBotConfig['typescript']>['schema']>[number];
 
 export { allow } from './allow.js';
-export { hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from './predicates.js';
+export { getRoles, hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from './predicates.js';
 export type {
   Clause,
   ClauseFunction,
@@ -219,13 +220,11 @@ function bindAccess(
     );
 
     if (own.length === 0) return { ...collection, access, fields: boundFields };
-    const stamp: NonNullable<NonNullable<CollectionConfig['hooks']>['beforeChange']>[number] = ({
-      data,
-      operation,
-      req,
-    }) => {
+    const stamp: NonNullable<
+      NonNullable<CollectionConfig['hooks']>['beforeChange']
+    >[number] = async ({ data, operation, req }) => {
       if (operation !== 'create' || !req.user) return data;
-      const assigned = resolveRequestRoles(req, resolver);
+      const assigned = await resolveRequestRoles(req, resolver);
 
       return own.reduce(
         (next, clause) =>
@@ -250,6 +249,7 @@ function bindAccess(
   return {
     ...config,
     collections,
+    ...bindAgents(config, listed, resolver),
     ...(config.jobs ? { jobs: bindJobs(config.jobs, listed, resolver) } : {}),
   };
 }

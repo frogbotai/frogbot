@@ -55,7 +55,13 @@ function compile<TArgs extends RoleAccessArgs, TResult extends boolean | Where>(
     const req = args.req;
     if (!req.user) return false;
     const configured = binding?.roles ?? new Set<string>();
-    const assigned: readonly string[] = resolveRequestRoles(req, binding?.resolver);
+    let assigned: readonly string[];
+    try {
+      assigned = await resolveRequestRoles(req, binding?.resolver);
+    } catch {
+      return false;
+    }
+
     const wheres: Where[] = [];
 
     for (const clause of clauses) {

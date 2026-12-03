@@ -40,13 +40,21 @@ export default buildConfig({
 
 Configured roles are stored as slugs in a `roles` select field on the `users` collection. No field is added when `roles` is omitted or empty. Roles have no reserved or implicit behavior: `allow('finance')` grants only `finance`.
 
-`allow()` accepts role slugs, ownership clauses, and native access functions. Boolean-only clauses work in collection and field access slots. Ownership or `Where` clauses work only in collection access slots. In agent and AI access slots, check roles with `hasRole(req, ...)`.
+`allow()` accepts role slugs, ownership clauses, and native access functions. Boolean-only clauses work in collection and field access slots. Ownership or `Where` clauses work only in collection access slots. Boolean clauses also work on agent and tool `access`, for example `access: allow('finance')`. In AI access slots, read roles with `await getRoles(req)`.
 
 ## Predicates
 
 ```ts
-import { hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from '@frogbotai/plugin-roles';
+import {
+  getRoles,
+  hasRole,
+  isLoggedIn,
+  ownRows,
+  rolesOf,
+  viaApiKey,
+} from '@frogbotai/plugin-roles';
 
+await getRoles(req);
 hasRole(req, 'finance', 'auditor');
 isLoggedIn(req);
 ownRows(req, 'owner');
@@ -63,6 +71,6 @@ rolesPlugin({
 });
 ```
 
-Role resolution is memoized per request. `rolesPlugin()` and `rolesPlugin({ roles: [] })` are no-ops.
+`resolveRoles` may be async, for example to read a `memberships` collection. Its result is cached per user object, so it runs once per request and once per agent turn. With an async resolver, use `allow()` or `await getRoles(req)`; `hasRole` and `rolesOf` throw until the lookup has settled. `rolesPlugin()` and `rolesPlugin({ roles: [] })` are no-ops.
 
 Use `defaultRole` to assign new users that omit `roles`. Role-field updates default to assigned `admin` users when `admin` is listed and deny everyone otherwise; replace this with `rolesFieldAccess` when needed. Bootstrap the first privileged user explicitly through FrogBot's Local API or a seed script.

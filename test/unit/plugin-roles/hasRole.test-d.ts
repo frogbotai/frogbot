@@ -1,6 +1,6 @@
 import type { FrogBotRequest } from 'frogbot';
 
-import { allow, hasRole } from '../../../packages/plugins/plugin-roles/src/index.js';
+import { allow, getRoles, hasRole } from '../../../packages/plugins/plugin-roles/src/index.js';
 
 declare module 'frogbot' {
   interface GeneratedTypes {
@@ -11,6 +11,7 @@ declare module 'frogbot' {
 declare const req: FrogBotRequest;
 
 hasRole(req, 'admin');
+void getRoles(req).then((roles) => roles.includes('admin'));
 allow('member');
 allow({ role: 'member', own: 'user' });
 
@@ -20,3 +21,5 @@ hasRole(req, 'finence');
 allow('finence');
 // @ts-expect-error Unlisted role slug.
 allow({ role: 'finence', own: 'user' });
+// @ts-expect-error Unlisted role slug.
+void getRoles(req).then((roles) => roles.includes('finence'));

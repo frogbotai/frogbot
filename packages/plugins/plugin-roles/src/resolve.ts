@@ -2,16 +2,19 @@ import type { FrogBotConfig, FrogBotRequest } from 'frogbot';
 
 import type { RoleResolver, RoleSlug } from './types.js';
 
-const resolvedRoles = Symbol('frogbot.roles');
 const configuredResolver = Symbol('frogbot.roleResolver');
-
-type RequestWithRoles = FrogBotRequest & {
-  [resolvedRoles]?: Map<RoleResolver, RoleSlug[]>;
-};
 
 type CustomWithResolver = {
   [configuredResolver]?: RoleResolver;
 };
+
+type Entry = {
+  promise: Promise<RoleSlug[]>;
+  settled?: RoleSlug[];
+  failed?: { error: unknown };
+};
+
+const cache = new WeakMap<object, Map<RoleResolver, Entry>>();
 
 export const defaultRoleResolver: RoleResolver = (req) => {
   const roles = (req.user as { roles?: unknown } | null)?.roles;
@@ -34,16 +37,74 @@ export function resolverForRequest(req: FrogBotRequest): RoleResolver {
   return custom?.[configuredResolver] ?? defaultRoleResolver;
 }
 
-export function resolveRequestRoles(
+function run(req: FrogBotRequest, resolver: RoleResolver): Entry {
+  let result: RoleSlug[] | Promise<RoleSlug[]>;
+  try {
+    result = resolver(req);
+  } catch (error) {
+    const promise = Promise.reject<RoleSlug[]>(
+      error instanceof Error ? error : new Error(String(error)),
+    );
+
+    promise.catch(() => undefined);
+
+    return { promise, failed: { error } };
+  }
+
+  if (Array.isArray(result)) return { promise: Promise.resolve(result), settled: result };
+
+  const entry: Entry = { promise: Promise.resolve(result) };
+
+  entry.promise = entry.promise.then(
+    (roles) => {
+      entry.settled = roles;
+
+      return roles;
+    },
+    (error: unknown) => {
+      entry.failed = { error };
+      throw error;
+    },
+  );
+
+  entry.promise.catch(() => undefined);
+
+  return entry;
+}
+
+function entryFor(req: FrogBotRequest, resolver: RoleResolver): Entry | undefined {
+  const user = req.user;
+  if (!user) return undefined;
+  let entries = cache.get(user);
+  if (!entries) {
+    entries = new Map();
+    cache.set(user, entries);
+  }
+
+  const cached = entries.get(resolver);
+  if (cached) return cached;
+
+  const entry = run(req, resolver);
+  entries.set(resolver, entry);
+
+  return entry;
+}
+
+export async function resolveRequestRoles(
+  req: FrogBotRequest,
+  resolver = resolverForRequest(req),
+): Promise<RoleSlug[]> {
+  return (await entryFor(req, resolver)?.promise) ?? [];
+}
+
+export function settledRequestRoles(
   req: FrogBotRequest,
   resolver = resolverForRequest(req),
 ): RoleSlug[] {
-  const request = req as RequestWithRoles;
-  request[resolvedRoles] ??= new Map();
-  const cached = request[resolvedRoles].get(resolver);
-  if (cached) return cached;
-  const roles = resolver(req);
-  request[resolvedRoles].set(resolver, roles);
+  const entry = entryFor(req, resolver);
+  if (!entry) return [];
+  if (entry.failed) throw entry.failed.error;
+  if (!entry.settled) throw new Error('plugin-roles: this resolver is async; use getRoles()');
 
-  return roles;
+  return entry.settled;
 }
