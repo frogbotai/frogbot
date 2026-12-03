@@ -135,9 +135,13 @@ const MarkdownBlock = memo(function MarkdownBlock({
 export function Markdown({ children, role = 'assistant' }: MarkdownProps) {
   const blocks = useMemo(() => markdownBlocks(children), [children]);
 
-  return blocks.map((block, index) => (
-    <MarkdownBlock key={index} role={role}>
-      {block}
-    </MarkdownBlock>
-  ));
+  return (
+    <div className="fb-markdown">
+      {blocks.map((block, index) => (
+        <MarkdownBlock key={index} role={role}>
+          {block}
+        </MarkdownBlock>
+      ))}
+    </div>
+  );
 }
