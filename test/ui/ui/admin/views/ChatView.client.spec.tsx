@@ -28,7 +28,11 @@ const mocks = vi.hoisted(() => ({
   getEntityConfig: vi.fn(() => ({ labels: { plural: { en: 'Chats', de: 'Unterhaltungen' } } })),
   getPreference: vi.fn(),
   mountChat: vi.fn(),
-  manifest: { defaultAgent: 'general', agents: [] as unknown[] },
+  manifest: { defaultAgent: 'general', agents: [] as unknown[] } as {
+    defaultAgent: string;
+    agents: unknown[];
+    pickers?: boolean;
+  },
   pathname: '/admin/collections/conversations/create',
   provider: vi.fn(),
   push: vi.fn(),
@@ -1042,5 +1046,80 @@ describe('ChatViewClient', () => {
 
     expect(lastChatProps()).toMatchObject({ agent: 'general' });
     expect(unmounted).not.toHaveBeenCalled();
+  });
+
+  describe('with a chat home from ai.chat', () => {
+    const coordinator = { ...reasoningAgent, slug: 'coordinator', label: 'coordinator' };
+
+    it('falls back to the default agent when the saved pick is no longer listed', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [agentEntry('writer'), coordinator] };
+      mocks.getPreference.mockResolvedValue({ agent: 'helper', model: 'openai/test' });
+
+      renderChatView({ agent: 'helper' });
+
+      await waitFor(() =>
+        expect(lastChatProps()).toMatchObject({ agent: 'coordinator', model: 'openai/gpt-5' }),
+      );
+    });
+
+    it('renders no agent, model or reasoning picker and ignores saved picks with pickers: false', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [agentEntry('writer'), coordinator],
+        pickers: false,
+      };
+
+      mocks.getPreference.mockResolvedValue({
+        agent: 'writer',
+        model: 'openai/test',
+        reasoning: { 'openai/gpt-5': 'high' },
+      });
+
+      renderChatView({ agent: 'writer' });
+
+      await waitFor(() =>
+        expect(lastChatProps()).toMatchObject({ agent: 'coordinator', model: 'openai/gpt-5' }),
+      );
+
+      expect(lastChatProps().reasoning).toBeUndefined();
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(mocks.setPreference).not.toHaveBeenCalled();
+    });
+
+    it('hides the single-model reasoning picker with pickers: false', async () => {
+      mocks.manifest = {
+        defaultAgent: 'general',
+        agents: [
+          agentEntry('general', {
+            defaultModel: 'openai/gpt-5',
+            models: ['openai/gpt-5'],
+            reasoning: { 'openai/gpt-5': gptLevels },
+          }),
+        ],
+        pickers: false,
+      };
+
+      renderChatView();
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ model: 'openai/gpt-5' }));
+
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('opens an existing chat on its own agent with pickers: false', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [coordinator, agentEntry('writer')],
+        pickers: false,
+      };
+
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'writer', chatId: 'chat-1' });
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'writer' }));
+
+      expect(screen.queryByRole('button')).toBeNull();
+    });
   });
 });

@@ -454,7 +454,29 @@ export default buildConfig({
 })
 ```
 
-The home page then starts an empty chat with the first configured agent, and your `admin.components.chat` overrides apply there too. The chats collection create and document routes still open the chat screen. Pair this with a New Chat item or the Recents section from [Admin navigation](/admin/admin-navigation) for a chat-first sidebar.
+The home page then starts an empty chat with the agent from [`ai.chat.defaultAgent`](#choose-what-new-chat-opens), or the first agent the person can use, and your `admin.components.chat` overrides apply there too. The chats collection create and document routes still open the chat screen. Pair this with a New Chat item or the Recents section from [Admin navigation](/admin/admin-navigation) for a chat-first sidebar.
+
+## Choose what New chat opens
+
+Set `ai.chat.defaultAgent` to the agent New chat opens, such as a coordinator that hands work to [`subagent` agents](/agents/overview#set-a-mode). Add `pickers: false` so people just chat: the agent, model and reasoning pickers are hidden, saved picks are ignored, and every new chat runs `defaultAgent` on its default model.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  ai: {
+    providers: { openai: true },
+    chat: { defaultAgent: 'coordinator', pickers: false }
+  }
+})
+```
+
+- A saved pick for an agent that is now `subagent`, `hidden` or not usable by the person falls back to `defaultAgent`.
+- A person who can't use `defaultAgent` gets the first agent they can, and the chat doesn't mention the other one.
+- An existing chat opens on its own agent.
+- With no agent the person can use, the chat shows its usual empty state; it never offers a `subagent` agent.
+- [Channels](/pieces/slack) don't use `defaultAgent`: each channel answers with the agent it is attached to.
+
+See [Chat options](/ai/overview#chat-options) for the fields.
 
 ## Customize the collections
 

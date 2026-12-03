@@ -131,6 +131,11 @@
   },
   {
     "page": "ai/overview",
+    "heading": "Chat options",
+    "type": "NonNullable<import('frogbot').AIConfig['chat']>"
+  },
+  {
+    "page": "ai/overview",
     "heading": "Built-in provider options",
     "type": "Exclude<NonNullable<NonNullable<import('frogbot').AIConfig['providers']>['openai']>, true>"
   },

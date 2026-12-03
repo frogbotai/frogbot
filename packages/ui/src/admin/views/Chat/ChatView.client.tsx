@@ -334,7 +334,7 @@ function ChatViewInner({
 
       if (!current || !loaded) return;
 
-      const preference = readChatPicks(value);
+      const preference = readChatPicks(loaded.pickers === false ? undefined : value);
       const preferredAgent = loaded.agents.find(({ slug }) => slug === preference.agent);
       const nextAgent =
         chatId === undefined ? (preferredAgent?.slug ?? loaded.defaultAgent) : initialAgent;
@@ -419,37 +419,38 @@ function ChatViewInner({
     savePicks({ agent: activeAgent, model: activeModel, reasoning: nextReasoning });
   };
 
-  const controls = (
-    <>
-      {manifest && manifest.agents.length > 1 ? (
-        <AgentSelector
-          selectedAgent={activeAgent}
-          onAgentChange={(nextAgent) => {
-            void changeAgent(nextAgent);
-          }}
-        />
-      ) : null}
-      {entry.models.length > 1 || reasoningOptions?.length ? (
-        <ModelSelector
-          models={entry.models.map((id: string) => {
-            const separator = id.indexOf('/');
+  const controls =
+    manifest?.pickers === false ? null : (
+      <>
+        {manifest && manifest.agents.length > 1 ? (
+          <AgentSelector
+            selectedAgent={activeAgent}
+            onAgentChange={(nextAgent) => {
+              void changeAgent(nextAgent);
+            }}
+          />
+        ) : null}
+        {entry.models.length > 1 || reasoningOptions?.length ? (
+          <ModelSelector
+            models={entry.models.map((id: string) => {
+              const separator = id.indexOf('/');
 
-            return {
-              id,
-              name: names?.[id] ?? (separator === -1 ? id : id.slice(separator + 1)),
-              provider: separator === -1 ? undefined : id.slice(0, separator),
-              reasoning: reasoning?.[id],
-            };
-          })}
-          notices={entry.notices}
-          selectedModelId={activeModel}
-          selectedReasoning={activeReasoning}
-          onModelChange={changeModel}
-          onReasoningChange={changeReasoning}
-        />
-      ) : null}
-    </>
-  );
+              return {
+                id,
+                name: names?.[id] ?? (separator === -1 ? id : id.slice(separator + 1)),
+                provider: separator === -1 ? undefined : id.slice(0, separator),
+                reasoning: reasoning?.[id],
+              };
+            })}
+            notices={entry.notices}
+            selectedModelId={activeModel}
+            selectedReasoning={activeReasoning}
+            onModelChange={changeModel}
+            onReasoningChange={changeReasoning}
+          />
+        ) : null}
+      </>
+    );
 
   const UserActions = UserMessageActions
     ? (props: MessageActionsSlotProps) => (

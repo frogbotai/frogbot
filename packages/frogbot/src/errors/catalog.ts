@@ -226,6 +226,12 @@ const agentErrors = {
     hint: 'Leave `reasoning` unset, or pick one of the options `detail` lists.',
     docs: '/agents/overview#invoke-over-http',
   },
+  'agent.subagent-only': {
+    status: 403,
+    title: 'This agent only answers other agents.',
+    hint: "Chat with an agent `GET /api/agents` lists. This one is `mode: 'subagent'`.",
+    docs: '/agents/overview#set-a-mode',
+  },
 } satisfies Record<Exclude<AgentErrorCode, 'auth.unauthenticated'>, ErrorDefinition>;
 
 const chatErrors = {
