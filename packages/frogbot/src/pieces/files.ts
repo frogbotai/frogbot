@@ -121,6 +121,7 @@ export async function readPieceFile(
     req,
     collection: await storedCollection({ req, slug: collection }),
   });
+
   const data = await read({
     id: doc.id,
     filename,
