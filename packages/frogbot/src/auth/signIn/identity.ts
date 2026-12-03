@@ -23,7 +23,7 @@ export async function resolveSignInIdentity({
   req: FrogBotRequest;
   collectionSlug: string;
   email: unknown;
-}): Promise<string | number> {
+}): Promise<{ id: string | number; created: boolean }> {
   const parsed = z
     .string()
     .trim()
@@ -72,7 +72,7 @@ export async function resolveSignInIdentity({
       };
 
       const existing = await find();
-      if (existing) return existing.id;
+      if (existing) return { id: existing.id, created: false };
 
       signal.throwIfAborted();
       const payloadReq = toPayloadRequest(req);
@@ -140,7 +140,7 @@ export async function resolveSignInIdentity({
         throw frogbotError('oauth.account');
       }
 
-      return user.id;
+      return { id: user.id, created: user.id === createdId };
     },
   });
 }

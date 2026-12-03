@@ -100,6 +100,7 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
                   ...(collection.hooks?.beforeSignIn ?? []),
                   (args) => {
                     hookCalls.push(args);
+                    if (args.user.email.startsWith('throw')) throw new Error('refused by a hook');
                     if (args.user.email.startsWith('pause')) {
                       return Response.redirect(new URL('/two-step', baseURL), 303);
                     }
@@ -212,6 +213,15 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect(sessionCookie(response)).toBeUndefined();
     expect(verified).toEqual([expect.objectContaining({ email: 'refused-new@example.com' })]);
     expect(await users('users', 'refused-new@example.com')).toEqual([]);
+  });
+
+  it('leaves no new user behind when a beforeSignIn hook throws on a first sign-in', async () => {
+    const response = await vouch('users', { email: 'throw-new@example.com' });
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(sessionCookie(response)).toBeUndefined();
+    expect(hookCalls).toHaveLength(1);
+    expect(await users('users', 'throw-new@example.com')).toEqual([]);
   });
 
   it('keeps an existing user when verifyUser refuses their sign-in', async () => {

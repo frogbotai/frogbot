@@ -18,7 +18,7 @@ export type CompleteSignInArgs = {
   returnTo: string;
   /** Headers added to the response, whether a `beforeSignIn` hook pauses or sign-in finishes, such as a `set-cookie` that clears the method's own cookie. */
   headers?: Headers;
-  /** Runs on the resolved user, read with `overrideAccess`, before `beforeSignIn` hooks. Throw to refuse sign-in. */
+  /** Runs on the resolved user, read with `overrideAccess`, before `beforeSignIn` hooks. Throw to refuse sign-in; a user this call created is then deleted. */
   verifyUser?: (args: { req: FrogBotRequest; user: TypeWithID }) => void | Promise<void>;
 };
 
@@ -62,33 +62,46 @@ export async function completeSignIn({
   }
 
   const returnTo = safeReturnTo(requested, config.serverURL || new URL(req.url!).origin);
-  const userId = await resolveSignInIdentity({ req, collectionSlug, email });
+  const { id: userId, created } = await resolveSignInIdentity({ req, collectionSlug, email });
   const hooks =
     req.frogbot.config.collections.find(({ slug }) => slug === collectionSlug)?.beforeSignIn ?? [];
 
   if (verifyUser || hooks.length) {
-    const user = await req.frogbot.findByID({
-      collection: collectionSlug,
-      id: userId,
-      overrideAccess: true,
-      showHiddenFields: true,
-      depth: 0,
-      req,
-    });
-
-    await verifyUser?.({ req, user });
-
-    for (const hook of hooks) {
-      const response = await hook({
-        collection,
-        context: req.context,
+    try {
+      const user = await req.frogbot.findByID({
+        collection: collectionSlug,
+        id: userId,
+        overrideAccess: true,
+        showHiddenFields: true,
+        depth: 0,
         req,
-        user,
-        method,
-        returnTo,
       });
 
-      if (response) return withHeaders(response, headers);
+      await verifyUser?.({ req, user });
+
+      for (const hook of hooks) {
+        const response = await hook({
+          collection,
+          context: req.context,
+          req,
+          user,
+          method,
+          returnTo,
+        });
+
+        if (response) return withHeaders(response, headers);
+      }
+    } catch (error) {
+      if (created) {
+        await req.frogbot.delete({
+          collection: collectionSlug,
+          id: userId,
+          overrideAccess: true,
+          req,
+        });
+      }
+
+      throw error;
     }
   }
 
