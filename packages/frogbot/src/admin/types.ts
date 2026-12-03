@@ -130,6 +130,17 @@ export interface RootAdminConfig {
    * @default false
    */
   autoRefresh?: boolean;
+  /** Options for the admin chat view. */
+  chat?: {
+    /**
+     * Where link rows in the admin chat load a site's icon when the tool result carries none: an
+     * `https` URL with `{host}`, which becomes the link's host without `www.`. `false` shows the
+     * host's first letter instead, so no request leaves the browser.
+     *
+     * @default 'https://www.google.com/s2/favicons?domain={host}&sz=32'
+     */
+    faviconUrl?: string | false;
+  };
   dashboard?: DashboardConfig;
   importMap?: {
     /** Regenerate the admin import map on boot. */

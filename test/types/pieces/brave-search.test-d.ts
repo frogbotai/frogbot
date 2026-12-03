@@ -17,6 +17,12 @@ expectTypeOf<
   NonNullable<Awaited<typeof _results>['web']>['results'][number]['url']
 >().toEqualTypeOf<string>();
 
+expectTypeOf<
+  NonNullable<
+    NonNullable<Awaited<typeof _results>['web']>['results'][number]['meta_url']
+  >['favicon']
+>().toEqualTypeOf<string | undefined>();
+
 const _searchWebRejectsCustomApiCallInput = () =>
   // @ts-expect-error searchWeb does not accept customApiCall input
   braveSearch.searchWeb({ input: { method: 'GET', path: '/web/search' }, req });

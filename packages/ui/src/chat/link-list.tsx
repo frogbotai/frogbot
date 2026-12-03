@@ -5,11 +5,13 @@ import { useState } from 'react';
 import LinkSquareIcon from '../icons/icons/LinkSquareIcon.js';
 import { useChatProvider } from './provider.js';
 
-/** One link row: the page, its title and an optional snippet. */
+/** One link row: the page, its title, an optional snippet and the icon its tool result carries. */
 export type LinkListItem = {
   url: string;
   title?: string;
   snippet?: string;
+  /** The site's icon from the tool result, tried before `ChatProvider`'s `faviconUrl`. Only `https` URLs load. */
+  favicon?: string;
 };
 
 export type LinkListProps = {
@@ -25,10 +27,19 @@ function linkHost(url: string) {
   }
 }
 
-function Favicon({ host, url }: { host: string; url: string }) {
+function httpsUrl(url: string | undefined) {
+  try {
+    return url && new URL(url).protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function Favicon({ favicon, host, url }: { favicon?: string; host: string; url: string }) {
   const faviconUrl = useChatProvider()?.faviconUrl;
-  const [failed, setFailed] = useState(false);
-  const src = failed ? undefined : faviconUrl?.(url);
+  const [failed, setFailed] = useState(0);
+  const sources = [httpsUrl(favicon), faviconUrl?.(url)].filter((source) => source !== undefined);
+  const src = sources[failed];
 
   if (!src) {
     return (
@@ -38,10 +49,12 @@ function Favicon({ host, url }: { host: string; url: string }) {
     );
   }
 
-  return <img className="fb-link-list__favicon" src={src} alt="" onError={() => setFailed(true)} />;
+  return (
+    <img className="fb-link-list__favicon" src={src} alt="" onError={() => setFailed(failed + 1)} />
+  );
 }
 
-/** Rows of links, each opening in a new tab, with the site's favicon or its initial. */
+/** Rows of links, each opening in a new tab, with the result's icon, then `faviconUrl`'s, then the site's initial. */
 export function LinkList({ className, items }: LinkListProps) {
   return (
     <ul className={`fb-link-list${className ? ` ${className}` : ''}`}>
@@ -51,7 +64,7 @@ export function LinkList({ className, items }: LinkListProps) {
         return (
           <li key={`${item.url}-${index}`} className="fb-link-list__item">
             <a className="fb-link-list__link" href={item.url} target="_blank" rel="noreferrer">
-              <Favicon host={host} url={item.url} />
+              <Favicon favicon={item.favicon} host={host} url={item.url} />
               <span className="fb-link-list__text">
                 <span className="fb-link-list__line">
                   {item.title && <span className="fb-link-list__title">{item.title}</span>}

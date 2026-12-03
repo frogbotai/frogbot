@@ -769,6 +769,25 @@ describe('frogbot sanitize', () => {
     );
   });
 
+  it.each(['https://icons.duckduckgo.com/ip3/{host}.ico', false as const])(
+    'accepts %s as admin.chat.faviconUrl and passes it to the admin config',
+    async (faviconUrl) => {
+      const config = sanitize(makeConfig({ admin: { chat: { faviconUrl } } }));
+      const payloadConfig = await config._internal.payloadConfig;
+
+      expect(payloadConfig.admin).toMatchObject({ chat: { faviconUrl } });
+    },
+  );
+
+  it.each(['http://icons.example.com/{host}.ico', 'https://icons.example.com/x.ico', '{host}', 42])(
+    'rejects %s as admin.chat.faviconUrl',
+    (faviconUrl) => {
+      expect(() =>
+        sanitize(makeConfig({ admin: { chat: { faviconUrl: faviconUrl as string } } })),
+      ).toThrowError('[frogbot] admin.chat.faviconUrl must be an https URL containing {host}');
+    },
+  );
+
   it('accepts built-in names and component icons on nav items and settings', () => {
     const config = makeConfig({
       collections: [

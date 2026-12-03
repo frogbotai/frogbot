@@ -58,6 +58,43 @@ describe('LinkList', () => {
     expect(container.querySelector('.fb-link-list__initial')?.textContent).toBe('F');
   });
 
+  it("tries the result's own icon, then the provider's, then the initial", () => {
+    const { container } = render(
+      <ChatProvider adapter={adapter} faviconUrl={(url) => `https://icons.example/?page=${url}`}>
+        <LinkList items={[{ ...items[1], favicon: 'https://amphibians.example/icon.png' }]} />
+      </ChatProvider>,
+    );
+
+    const src = () => container.querySelector('img')?.getAttribute('src');
+
+    expect(src()).toBe('https://amphibians.example/icon.png');
+
+    fireEvent.error(container.querySelector('img') as HTMLImageElement);
+
+    expect(src()).toBe('https://icons.example/?page=https://amphibians.example/tree');
+
+    fireEvent.error(container.querySelector('img') as HTMLImageElement);
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.fb-link-list__initial')?.textContent).toBe('A');
+  });
+
+  it("shows the result's icon without a provider, and ignores one that isn't https", () => {
+    const { container } = render(
+      <LinkList
+        items={[
+          { ...items[0], favicon: 'https://frogs.example/icon.png' },
+          { ...items[1], favicon: 'http://amphibians.example/icon.png' },
+        ]}
+      />,
+    );
+
+    expect(
+      [...container.querySelectorAll('img')].map((image) => image.getAttribute('src')),
+    ).toEqual(['https://frogs.example/icon.png']);
+    expect(container.querySelector('.fb-link-list__initial')?.textContent).toBe('A');
+  });
+
   it('shows the initial when faviconUrl has nothing for a page', () => {
     const { container } = render(
       <ChatProvider adapter={adapter} faviconUrl={() => undefined}>

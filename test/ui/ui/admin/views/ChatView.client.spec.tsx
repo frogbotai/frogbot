@@ -358,6 +358,34 @@ describe('ChatViewClient', () => {
     );
   });
 
+  it("gives link rows icons from the favicon template, by the page's host without www", async () => {
+    useManifest(agentEntry('general'));
+
+    renderChatView({ faviconTemplate: 'https://icons.example/{host}.ico?d={host}' });
+
+    await waitFor(() => expect(mocks.provider).toHaveBeenCalled());
+
+    const { faviconUrl } = mocks.provider.mock.calls.at(-1)![0] as {
+      faviconUrl: (pageUrl: string) => string | undefined;
+    };
+
+    expect(faviconUrl('https://www.frogs.example/a?b')).toBe(
+      'https://icons.example/frogs.example.ico?d=frogs.example',
+    );
+    expect(faviconUrl('not a url')).toBeUndefined();
+    expect(faviconUrl('mailto:frog@example.com')).toBeUndefined();
+  });
+
+  it('gives link rows no icon service without a favicon template', async () => {
+    useManifest(agentEntry('general'));
+
+    renderChatView();
+
+    await waitFor(() => expect(mocks.provider).toHaveBeenCalled());
+
+    expect(mocks.provider.mock.calls.at(-1)![0]).toMatchObject({ faviconUrl: undefined });
+  });
+
   it('renders a stored compaction as a divider with its summary', async () => {
     useManifest(agentEntry('general'));
 

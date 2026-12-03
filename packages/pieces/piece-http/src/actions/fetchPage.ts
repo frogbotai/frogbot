@@ -30,6 +30,7 @@ const output = z.object({
   status: z.number().int(),
   contentType: z.string(),
   content: z.string(),
+  favicon: z.string().optional(),
 });
 
 const accept: Record<Format, string> = {
@@ -72,6 +73,41 @@ function toText(html: string): string {
     .replace(/[ \t]+/g, ' ')
     .replace(/\s*\n\s*/g, '\n')
     .trim();
+}
+
+function attribute(tag: string, name: string): string | undefined {
+  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
+
+  return match?.[1] ?? match?.[2] ?? match?.[3];
+}
+
+function iconRank(rel: string | undefined): number {
+  const tokens = rel?.toLowerCase().split(/\s+/) ?? [];
+
+  if (tokens.includes('icon')) return 0;
+
+  return tokens.includes('apple-touch-icon') ? 1 : -1;
+}
+
+function pageFavicon(html: string, baseUrl: string): string | undefined {
+  const icons = (html.match(/<link\b[^>]*>/gi) ?? [])
+    .map((tag) => ({ href: attribute(tag, 'href')?.trim(), rank: iconRank(attribute(tag, 'rel')) }))
+    .filter(
+      (icon): icon is { href: string; rank: number } => Boolean(icon.href) && icon.rank !== -1,
+    )
+    .sort((a, b) => a.rank - b.rank);
+
+  for (const { href } of icons) {
+    try {
+      const url = new URL(href.replaceAll('&amp;', '&'), baseUrl);
+
+      if (url.protocol === 'https:') return url.href;
+    } catch {
+      continue;
+    }
+  }
+
+  return undefined;
 }
 
 async function readCapped(response: Response, url: string): Promise<string> {
@@ -151,6 +187,14 @@ export const fetchPage = defineAction({
           ? toMarkdown(body)
           : toText(body);
 
-    return { url: finalUrl, status: response.status, contentType, content };
+    const favicon = isHtml ? pageFavicon(body, finalUrl) : undefined;
+
+    return {
+      url: finalUrl,
+      status: response.status,
+      contentType,
+      content,
+      ...(favicon ? { favicon } : {}),
+    };
   },
 });
