@@ -25,7 +25,9 @@ function excelRequest(bytes?: Uint8Array | string) {
   });
 
   const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
-    bytes !== undefined && doc.id === 'workbook' ? new Response(bytes) : undefined;
+    bytes !== undefined && doc.id === 'workbook'
+      ? new Response(typeof bytes === 'string' ? bytes : new Uint8Array(bytes))
+      : undefined;
 
   const req: FrogBotRequest = {
     headers: new Headers({ authorization: 'Bearer test', cookie: 'session=test' }),
