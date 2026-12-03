@@ -33,6 +33,11 @@ const output = z
 
 export const searchWeb = defineAction({
   slug: 'searchWeb',
+  label: { en: 'Search the web' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched the web for '${calls[0].input.query}'`
+      : `searched the web ${calls.length} times`,
   description: 'Search the public web with Brave Search.',
   input,
   output,

@@ -45,6 +45,10 @@ function createBody(bodyType: z.output<typeof inputSchema>['bodyType'], body: un
 export const sendRequest = defineAction({
   slug: 'sendRequest',
   label: 'Send HTTP request',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `sent ${calls[0].input.method} ${calls[0].input.url}`
+      : `sent ${calls.length} HTTP requests`,
   description: 'Send an HTTP request and return its status, headers, and body.',
   input: inputSchema,
   output,

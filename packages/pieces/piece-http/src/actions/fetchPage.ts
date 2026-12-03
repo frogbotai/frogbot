@@ -171,6 +171,8 @@ async function readCapped(response: Response, url: string): Promise<string> {
 export const fetchPage = defineAction({
   slug: 'fetchPage',
   label: 'Fetch page',
+  summary: ({ calls }) =>
+    calls.length === 1 ? `read ${calls[0].input.url}` : `read ${calls.length} pages`,
   description:
     'Read a web page and return its content as markdown (default), plain text or HTML. Use it to read a URL found by search or given by the user.',
   input: inputSchema,
