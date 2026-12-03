@@ -1,8 +1,19 @@
 import type { SanitizedCollectionConfig } from 'payload';
 
 import type { CollectionConfig } from '../../collections/config/types.js';
+import { safeReturnTo } from '../../connections/oauth/state.js';
 import { isPieceInstance, pieceInstanceDefinition } from '../../pieces/definePiece.js';
 import type { SignInMethod } from '../../pieces/types.js';
+
+const isSitePath = (value: string) => {
+  try {
+    safeReturnTo(value, 'https://site.invalid');
+
+    return value.startsWith('/');
+  } catch {
+    return false;
+  }
+};
 
 export function validateSignIn(collection: CollectionConfig): SignInMethod[] {
   const auth = collection.auth;
@@ -14,9 +25,7 @@ export function validateSignIn(collection: CollectionConfig): SignInMethod[] {
   if (!Array.isArray(auth.signIn)) fail('must be an array.');
   if (
     auth.signInErrorURL !== undefined &&
-    (typeof auth.signInErrorURL !== 'string' ||
-      !auth.signInErrorURL.startsWith('/') ||
-      auth.signInErrorURL.startsWith('//'))
+    (typeof auth.signInErrorURL !== 'string' || !isSitePath(auth.signInErrorURL))
   ) {
     throw new Error(
       `[frogbot] Collection '${collection.slug}' signInErrorURL must be a path on this site, such as '/sign-in-error'.`,

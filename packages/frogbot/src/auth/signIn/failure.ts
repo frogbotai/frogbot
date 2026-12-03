@@ -50,10 +50,11 @@ function errorDestination({
 }): string | undefined {
   const api = config.routes.api.replace(/\/+$/, '');
   const admin = config.routes.admin.replace(/\/+$/, '');
-  const login = formatAdminURL({
-    adminRoute: config.routes.admin,
-    path: config.admin.routes.login,
-  });
+  const open = new Set(
+    [config.admin.routes.login, config.admin.routes.createFirstUser].map((path) =>
+      formatAdminURL({ adminRoute: config.routes.admin, path }),
+    ),
+  );
 
   for (const candidate of candidates) {
     if (candidate === undefined) continue;
@@ -66,24 +67,40 @@ function errorDestination({
 
     if (
       (api && inside(url.pathname, api)) ||
-      (url.pathname !== login && inside(url.pathname, admin))
+      (!open.has(url.pathname) && inside(url.pathname, admin))
     ) {
       continue;
     }
 
-    url.searchParams.set('error', reason);
+    const query = url.search
+      .slice(1)
+      .split('&')
+      .filter((pair) => pair && !new URLSearchParams(pair).has('error'));
 
-    return `${url.pathname}${url.search}${url.hash}`;
+    query.push(`error=${reason}`);
+
+    return `${url.pathname}?${query.join('&')}${url.hash}`;
   }
 
   return undefined;
+}
+
+async function awaitsFirstUser(
+  req: FrogBotRequest,
+  config: Pick<SanitizedConfig, 'admin' | 'collections'>,
+): Promise<boolean> {
+  const collection = config.collections.find(({ slug }) => slug === config.admin.user);
+  if (!collection?.auth || collection.auth.disableLocalStrategy) return false;
+
+  return !(await req.frogbot.db.findOne({ collection: collection.slug }));
 }
 
 /**
  * A sign-in endpoint's answer to a failure. The detail is logged with the request id first. An API
  * caller gets the Problem. A browser goes to the sign-in's `errorTo`, else the collection's
  * `errorURL`, with a fixed `?error=` code; when neither is usable, the admin collection returns to
- * the admin login page and any other collection gets a page with that code's message.
+ * the admin login page (create-first-user while it has no user, as Payload's admin does) and any
+ * other collection gets a page with that code's message.
  */
 export async function signInFailureResponse({
   req,
@@ -125,7 +142,12 @@ export async function signInFailureResponse({
       errorTo,
       errorURL,
       collectionSlug === config.admin.user
-        ? formatAdminURL({ adminRoute: config.routes.admin, path: config.admin.routes.login })
+        ? formatAdminURL({
+            adminRoute: config.routes.admin,
+            path: (await awaitsFirstUser(req, config))
+              ? config.admin.routes.createFirstUser
+              : config.admin.routes.login,
+          })
         : undefined,
     ],
   });
