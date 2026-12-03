@@ -8,6 +8,7 @@ import {
   createPieceFile,
   filesCollectionSlug,
   findPieceFile,
+  readPieceFile,
   runPieceTool,
 } from '../../../../packages/frogbot/src/pieces/files.js';
 import type { ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
@@ -123,6 +124,62 @@ describe('piece files and pointers', () => {
       2,
       expect.objectContaining({ collection: 'media', id: 7 }),
     );
+  });
+
+  function storageRequest(findByID: ReturnType<typeof vi.fn>, stored: Record<string, string>) {
+    const handler = vi.fn((_req: unknown, { params }: { params: { filename: string } }) =>
+      params.filename in stored ? new Response(stored[params.filename]) : undefined,
+    );
+
+    const req: Record<string, unknown> = {
+      headers: new Headers(),
+      user: { id: 'user-1' },
+      context: {},
+      frogbot: {
+        config: {
+          chat,
+          _internal: {
+            payloadConfig: Promise.resolve({
+              collections: [{ slug: 'assets', upload: { handlers: [handler] } }],
+            }),
+          },
+        },
+        findByID,
+        createRequest: () => Promise.resolve(req),
+      },
+    };
+
+    return { req: req as unknown as FrogBotRequest, handler };
+  }
+
+  it('reads a pointer’s bytes from storage with the given access, without request credentials', async () => {
+    const findByID = vi
+      .fn()
+      .mockResolvedValue({ id: 12, filename: 'a.txt', mimeType: 'text/plain', url: '/a.txt' });
+
+    const { req, handler } = storageRequest(findByID, { 'a.txt': 'hello' });
+
+    const file = await readPieceFile(req, 'PDF', { id: 'asset:12', req, overrideAccess: false });
+
+    expect(findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'assets', id: '12', overrideAccess: false }),
+    );
+    expect(handler).toHaveBeenCalledWith(
+      req,
+      expect.objectContaining({ doc: expect.objectContaining({ id: 12, filename: 'a.txt' }) }),
+    );
+    expect(file).toMatchObject({ filename: 'a.txt', mimeType: 'text/plain' });
+    expect(file.doc.id).toBe('asset:12');
+    expect(file.data.toString()).toBe('hello');
+  });
+
+  it('names the requested file when its stored bytes are missing', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 12, filename: 'gone.txt' });
+    const { req } = storageRequest(findByID, {});
+
+    await expect(
+      readPieceFile(req, 'PDF', { id: 'asset:12', req, overrideAccess: false }),
+    ).rejects.toThrow("File 'asset:12' is unavailable.");
   });
 
   it('refuses a malformed pointer instead of reading it as a bare ID', async () => {

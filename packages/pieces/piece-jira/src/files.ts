@@ -1,4 +1,4 @@
-import { createPieceFile, findPieceFile, type FrogBotRequest } from 'frogbot/pieces';
+import { createPieceFile, type FrogBotRequest, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 const label = 'Jira';
@@ -8,53 +8,18 @@ export const fileInput = z.object({
   name: z.string().optional().meta({ description: 'The file name; defaults to the stored one.' }),
 });
 
-/** Reads a FrogBot file, forwarding the caller's credentials only to FrogBot's own origin. */
+/** Reads a FrogBot file's bytes from storage. */
 export async function loadFile(
   req: FrogBotRequest,
   value: z.output<typeof fileInput>,
   overrideAccess: boolean,
 ) {
-  req.signal?.throwIfAborted();
-
-  const doc = await findPieceFile(req, label, {
-    id: value.fileId,
-    depth: 0,
-    req,
-    overrideAccess,
-  });
-
-  if (typeof doc.url !== 'string') throw new Error(`File '${value.fileId}' is unavailable.`);
-
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const base = new URL(config.serverURL || req.url!);
-  const url = new URL(doc.url, base);
-
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new Error(`File '${value.fileId}' has an invalid URL.`);
-  }
-
-  const headers = new Headers();
-
-  if (url.origin === base.origin) {
-    for (const name of ['authorization', 'cookie']) {
-      const header = req.headers.get(name);
-
-      if (header) headers.set(name, header);
-    }
-  }
-
-  const response = await fetch(url, {
-    headers,
-    redirect: 'error',
-    signal: req.signal ?? undefined,
-  });
-
-  if (!response.ok) throw new Error(`File '${value.fileId}' is unavailable (${response.status}).`);
+  const file = await readPieceFile(req, label, { id: value.fileId, req, overrideAccess });
 
   return {
-    data: await response.arrayBuffer(),
-    name: value.name ?? String(doc.filename ?? 'attachment'),
-    mimeType: typeof doc.mimeType === 'string' ? doc.mimeType : 'application/octet-stream',
+    data: new Uint8Array(file.data),
+    name: value.name ?? file.filename,
+    mimeType: file.mimeType,
   };
 }
 

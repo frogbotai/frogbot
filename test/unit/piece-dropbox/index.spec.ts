@@ -70,7 +70,10 @@ function requestFixture(
   return requests;
 }
 
-function requestFixtures() {
+function requestFixtures(stored: Uint8Array | string = 'uploaded') {
+  const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+    doc.id === 'source' ? new Response(stored) : undefined;
+
   const findByID = vi.fn().mockResolvedValue({
     id: 'source',
     url: '/api/files/source/report.txt',
@@ -79,17 +82,23 @@ function requestFixtures() {
   });
 
   const create = vi.fn().mockResolvedValue({ id: 'saved', url: '/api/files/saved/report.txt' });
-  const req = {
+  const req: FrogBotRequest = {
     url: 'https://app.test/api',
     headers: new Headers({ authorization: 'Bearer local', cookie: 'session=private' }),
     user: null,
     frogbot: {
       config: {
         files: { slug: 'files' },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+          }),
+        },
       },
       findByID,
       create,
+      createRequest: () => Promise.resolve(req),
       connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key: {} }) },
     },
   } as unknown as FrogBotRequest;
@@ -97,8 +106,8 @@ function requestFixtures() {
   return { req, findByID, create };
 }
 
-function request(): FrogBotRequest {
-  return requestFixtures().req;
+function request(stored?: Uint8Array): FrogBotRequest {
+  return requestFixtures(stored).req;
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -175,8 +184,6 @@ describe('native Dropbox contract', () => {
         return new Response('downloaded', { headers: { 'content-type': 'text/plain' } });
       }
 
-      if (url.origin === 'https://app.test') return new Response('uploaded');
-
       return json(file);
     });
 
@@ -213,7 +220,12 @@ describe('native Dropbox contract', () => {
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'files', overrideAccess: false, req }),
     );
-    expect(requests.some(({ url }) => url.pathname.endsWith('/upload'))).toBe(true);
+    expect(requests.some(({ url }) => url.origin === 'https://app.test')).toBe(false);
+    expect(
+      requests
+        .filter(({ url }) => url.pathname.endsWith('/upload'))
+        .map(({ body }) => body.toString()),
+    ).toContain('uploaded');
     expect(requests.some(({ url }) => url.pathname.endsWith('/download'))).toBe(true);
 
     const custom = requests.filter(({ redirect }) => redirect === 'manual');
@@ -232,14 +244,12 @@ describe('native Dropbox contract', () => {
 
 describe('Dropbox transport details', () => {
   it('encodes non-ASCII Dropbox content arguments and sends file bytes', async () => {
-    const requests = requestFixture(({ url }) =>
-      url.origin === 'https://app.test' ? new Response(new Uint8Array([0, 255])) : json(file),
-    );
+    const requests = requestFixture();
 
     const dropbox = createDropbox({ auth });
 
     await dropbox.uploadFile({
-      req: request(),
+      req: request(new Uint8Array([0, 255])),
       input: { path: '/café.bin', file: { fileId: 'source' } },
     });
 

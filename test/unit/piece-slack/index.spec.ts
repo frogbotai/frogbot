@@ -56,7 +56,6 @@ function signedRequest(body: string, timestamp?: number): FrogBotRequest {
 }
 
 function uploadResponse(url: string): Response {
-  if (url === 'https://example.com/files/test') return new Response('file contents');
   if (url === 'https://files.slack.com/upload/test') return new Response('ok');
   if (url.endsWith('/files.getUploadURLExternal')) {
     return Response.json({
@@ -291,7 +290,7 @@ describe('Slack native piece', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('loads a local file safely and completes Slack external upload', async () => {
+  it('reads a local file from storage and completes Slack external upload', async () => {
     const fetch = vi.fn((value: URL | RequestInfo) =>
       Promise.resolve(uploadResponse(String(value))),
     );
@@ -305,12 +304,29 @@ describe('Slack native piece', () => {
       frogbot: {
         config: {
           files: { slug: 'files' },
-          _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://example.com' }) },
+          _internal: {
+            payloadConfig: Promise.resolve({
+              serverURL: 'https://example.com',
+              collections: [
+                {
+                  slug: 'files',
+                  upload: {
+                    handlers: [
+                      (_req: unknown, { doc }: { doc: { id: string } }) =>
+                        doc.id === 'local-file' ? new Response('file contents') : undefined,
+                    ],
+                  },
+                },
+              ],
+            }),
+          },
         },
         findByID: vi.fn().mockResolvedValue({
+          id: 'local-file',
           url: '/files/test',
           filename: 'test.txt',
         }),
+        createRequest: () => Promise.resolve(req),
       },
     } as unknown as FrogBotRequest;
 
@@ -323,10 +339,12 @@ describe('Slack native piece', () => {
         req,
       }),
     ).resolves.toMatchObject({ ok: true });
-    expect(fetch).toHaveBeenCalledWith(
-      new URL('https://example.com/files/test'),
-      expect.objectContaining({ redirect: 'error', signal }),
-    );
+
+    const sent = fetch.mock.calls.find(
+      ([url]) => String(url) === 'https://files.slack.com/upload/test',
+    ) as [URL, RequestInit] | undefined;
+
+    expect(await new Response(sent?.[1].body).text()).toBe('file contents');
     expect(fetch).toHaveBeenCalledWith(
       new URL('https://files.slack.com/upload/test'),
       expect.objectContaining({ redirect: 'error', signal }),
