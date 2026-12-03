@@ -14,6 +14,10 @@ const inputSchema = z.object({
 export const compress = defineAction({
   slug: 'compress',
   label: 'Compress image',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `compressed an image to ${calls[0].input.format.toUpperCase()}`
+      : `compressed ${calls.length} images`,
   description: 'Compress an image with the selected quality.',
   input: inputSchema,
   output: savedImage,

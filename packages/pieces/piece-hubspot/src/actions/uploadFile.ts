@@ -22,6 +22,11 @@ const uploaded = z.object({
 
 export const uploadFile = defineAction({
   slug: 'uploadFile',
+  label: { en: 'Upload file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `uploaded '${calls[0].input.fileName}' to HubSpot`
+      : `uploaded ${calls.length} files to HubSpot`,
   description: "Upload a FrogBot file to a folder in HubSpot's file manager.",
   input: z.object({
     folderId: z.string().regex(/^\d+$/).meta({ label: 'Folder' }),

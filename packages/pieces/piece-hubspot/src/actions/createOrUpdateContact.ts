@@ -8,6 +8,11 @@ import { objectProperties } from './crud.js';
 
 export const createOrUpdateContact = defineAction({
   slug: 'createOrUpdateContact',
+  label: { en: 'Create or update contact' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created or updated HubSpot contact '${calls[0].input.email}'`
+      : `created or updated ${calls.length} HubSpot contacts`,
   description:
     "Update the contact with this email, or create one when there is none. Returns HubSpot's created or updated contact.",
   input: z.object({

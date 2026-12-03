@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { signal } from '../client.js';
-import { objectType, recordId } from '../config.js';
+import { objectType, objectTypeName, recordId } from '../config.js';
 import { defineAction } from '../define.js';
 import { cursorPage, pageInput, pageOutput } from '../pagination.js';
 import {
@@ -22,6 +22,11 @@ const names = (label: string, description: string) =>
 
 export const listRecords = defineAction({
   slug: 'listRecords',
+  label: { en: 'List records' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `listed HubSpot ${objectTypeName(calls[0].input.objectType)}`
+      : `listed HubSpot records ${calls.length} times`,
   description:
     'List one page of a CRM object’s records: contacts, companies, deals, tickets, activities (notes, emails, calls, meetings, tasks), line items, products or a custom object. Unlike search, this has no 10,000-result limit.',
   input: z.object({
@@ -73,6 +78,11 @@ const associationsPage = z.object({
 
 export const listAssociations = defineAction({
   slug: 'listAssociations',
+  label: { en: 'List associations' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `listed HubSpot associations to ${objectTypeName(calls[0].input.toType)}`
+      : `listed HubSpot associations ${calls.length} times`,
   description:
     'Read the associations from up to 1,000 records to one object type, with their labels. Each record’s result has its own nextCursor; pass it back in cursors to read that record’s next page.',
   input: z.object({
@@ -128,6 +138,13 @@ const listsPage = z.object({
 
 export const listLists = defineAction({
   slug: 'listLists',
+  label: { en: 'List lists' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.query
+        ? `listed HubSpot lists matching '${calls[0].input.query}'`
+        : 'listed HubSpot lists'
+      : `listed HubSpot lists ${calls.length} times`,
   description: 'List one page of lists (segments), optionally filtered by name or object type.',
   input: z.object({
     query: z.string().optional().meta({ description: 'Only lists whose name contains this.' }),
@@ -165,6 +182,11 @@ export const listLists = defineAction({
 
 export const listListMembers = defineAction({
   slug: 'listListMembers',
+  label: { en: 'List list members' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed members of a HubSpot list'
+      : `listed members of ${calls.length} HubSpot lists`,
   description: 'List one page of the record IDs in a list, ordered by record ID.',
   input: z.object({ listId: recordId('List ID'), ...pageInput }),
   output: pageOutput(listMember),
@@ -180,6 +202,9 @@ export const listListMembers = defineAction({
 
 export const listOwners = defineAction({
   slug: 'listOwners',
+  label: { en: 'List owners' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed HubSpot owners' : `listed HubSpot owners ${calls.length} times`,
   description: 'List one page of the account’s owners: the users records can be assigned to.',
   input: z.object({
     archived: z
@@ -201,6 +226,11 @@ export const listOwners = defineAction({
 
 export const listPipelines = defineAction({
   slug: 'listPipelines',
+  label: { en: 'List pipelines' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `listed HubSpot ${calls[0].input.objectType.slice(0, -1)} pipelines`
+      : `listed HubSpot pipelines ${calls.length} times`,
   description: 'List every deal or ticket pipeline, with its stages.',
   input: z.object({ objectType: z.enum(['deals', 'tickets']).meta({ label: 'Object type' }) }),
   output: z.object({ results: z.array(pipeline) }),
@@ -215,6 +245,11 @@ export const listPipelines = defineAction({
 
 export const listProperties = defineAction({
   slug: 'listProperties',
+  label: { en: 'List properties' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `listed properties of HubSpot ${objectTypeName(calls[0].input.objectType)}`
+      : `listed HubSpot properties ${calls.length} times`,
   description:
     'List every property of a CRM object, with its type and options. Use it to choose properties for listRecords.',
   input: z.object({
