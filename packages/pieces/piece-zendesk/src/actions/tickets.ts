@@ -99,6 +99,13 @@ function safe(input: { updatedStamp?: string }) {
 
 export const createTicket = defineAction({
   slug: 'createTicket',
+  label: { en: 'Create ticket' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.subject
+        ? `created Zendesk ticket '${calls[0].input.subject}'`
+        : 'created a Zendesk ticket'
+      : `created ${calls.length} Zendesk tickets`,
   description:
     'Create a ticket with its first comment. A requester email Zendesk doesn’t know becomes a new end user.',
   input: z
@@ -142,6 +149,11 @@ export const createTicket = defineAction({
 
 export const updateTicket = defineAction({
   slug: 'updateTicket',
+  label: { en: 'Update ticket' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `updated Zendesk ticket #${calls[0].input.ticketId}`
+      : `updated ${calls.length} Zendesk tickets`,
   description:
     'Update a ticket’s fields, and optionally add a comment. Only the fields given change; tags replace the existing ones.',
   input: z.object({
@@ -171,6 +183,11 @@ const tagsOutput = z.object({ tags: z.array(z.string()) });
 
 export const addTagToTicket = defineAction({
   slug: 'addTagToTicket',
+  label: { en: 'Add tags to ticket' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `tagged Zendesk ticket #${calls[0].input.ticketId}`
+      : `tagged ${calls.length} Zendesk tickets`,
   description:
     'Add tags to a ticket, keeping its others. Returns the ticket’s tags after the change.',
   input: z.object({ ticketId, tags: tagsInput, ...safeUpdate }),
@@ -187,6 +204,11 @@ export const addTagToTicket = defineAction({
 
 export const removeTagFromTicket = defineAction({
   slug: 'removeTagFromTicket',
+  label: { en: 'Remove tags from ticket' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `removed tags from Zendesk ticket #${calls[0].input.ticketId}`
+      : `removed tags from ${calls.length} Zendesk tickets`,
   description: 'Remove tags from a ticket. Returns the ticket’s tags after the change.',
   input: z.object({ ticketId, tags: tagsInput }),
   output: tagsOutput,
@@ -202,6 +224,11 @@ export const removeTagFromTicket = defineAction({
 
 export const addCommentToTicket = defineAction({
   slug: 'addCommentToTicket',
+  label: { en: 'Add comment to ticket' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `commented on Zendesk ticket #${calls[0].input.ticketId}`
+      : `commented on ${calls.length} Zendesk tickets`,
   description:
     'Add a public reply, which Zendesk emails to the requester, or an internal note (public: false) to a ticket.',
   input: z
@@ -247,6 +274,11 @@ const uploadOutput = z.object({ upload: z.object({ token: z.string(), attachment
 
 export const attachFileToTicket = defineAction({
   slug: 'attachFileToTicket',
+  label: { en: 'Attach file to ticket' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `attached a file to Zendesk ticket #${calls[0].input.ticketId}`
+      : `attached ${calls.length} files to Zendesk tickets`,
   description:
     'Upload a FrogBot file to Zendesk and attach it to a ticket on a new comment, public unless public is false.',
   input: z.object({

@@ -46,6 +46,11 @@ async function phoneNumberOptions({ client }: { client: TwilioClient }) {
 
 export const sendSms = defineAction({
   slug: 'sendSms',
+  label: { en: 'Send SMS' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `sent a Twilio SMS to '${calls[0].input.to}'`
+      : `sent ${calls.length} Twilio SMS messages`,
   description: 'Send an SMS message',
   idempotent: false,
   input: z.object({ from: phoneNumber, to: phoneNumber, body: z.string().min(1) }),
@@ -62,6 +67,11 @@ export const sendSms = defineAction({
 
 export const lookupPhoneNumber = defineAction({
   slug: 'lookupPhoneNumber',
+  label: { en: 'Look up phone number' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `looked up '${calls[0].input.phoneNumber}' in Twilio`
+      : `looked up ${calls.length} phone numbers in Twilio`,
   description: 'Look up carrier and line-type information for a phone number',
   idempotent: true,
   input: z.object({ phoneNumber }),
@@ -77,6 +87,11 @@ export const lookupPhoneNumber = defineAction({
 
 export const makeCall = defineAction({
   slug: 'makeCall',
+  label: { en: 'Make call' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `called '${calls[0].input.to}' with Twilio`
+      : `made ${calls.length} Twilio calls`,
   description: 'Call a number and speak a message',
   idempotent: false,
   input: makeCallInput,
@@ -111,6 +126,9 @@ export const makeCall = defineAction({
 
 export const getMessage = defineAction({
   slug: 'getMessage',
+  label: { en: 'Get message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Twilio message' : `got ${calls.length} Twilio messages`,
   description: 'Get a message by SID',
   idempotent: true,
   input: z.object({ messageSid: z.string().min(1) }),
@@ -124,6 +142,11 @@ export const getMessage = defineAction({
 
 export const downloadRecording = defineAction({
   slug: 'downloadRecording',
+  label: { en: 'Download recording' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'downloaded a Twilio call recording'
+      : `downloaded ${calls.length} Twilio call recordings`,
   description: 'Download a call recording',
   idempotent: true,
   input: downloadRecordingInput,

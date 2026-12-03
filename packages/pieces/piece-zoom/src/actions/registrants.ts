@@ -57,6 +57,10 @@ const registrant = z.object({
 
 export const createMeetingRegistrant = defineAction({
   slug: 'createMeetingRegistrant',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `registered '${calls[0].input.email}' for a Zoom meeting`
+      : `registered ${calls.length} people for Zoom meetings`,
   label: 'Create meeting registrant',
   description: 'Register an attendee for a Zoom meeting.',
   input: createRegistrantInput,

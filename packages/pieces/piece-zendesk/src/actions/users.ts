@@ -37,6 +37,11 @@ const userFields = {
 
 export const createUser = defineAction({
   slug: 'createUser',
+  label: { en: 'Create user' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Zendesk user '${calls[0].input.name}'`
+      : `created ${calls.length} Zendesk users`,
   description: 'Create an end user, agent or admin.',
   input: z.object({
     name: z.string().min(1),
@@ -68,6 +73,13 @@ export const createUser = defineAction({
 
 export const updateUser = defineAction({
   slug: 'updateUser',
+  label: { en: 'Update user' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.name
+        ? `updated Zendesk user '${calls[0].input.name}'`
+        : 'updated a Zendesk user'
+      : `updated ${calls.length} Zendesk users`,
   description: 'Update a user. Only the fields given change.',
   input: z.object({ userId, name: z.string().min(1).optional(), ...userFields }),
   output: userOutput,
@@ -83,6 +95,9 @@ export const updateUser = defineAction({
 
 export const deleteUser = defineAction({
   slug: 'deleteUser',
+  label: { en: 'Delete user' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'deleted a Zendesk user' : `deleted ${calls.length} Zendesk users`,
   description:
     'Delete a user. Zendesk keeps a deleted user’s tickets and marks the user inactive; it can’t be undone in the Zendesk UI.',
   input: z.object({ userId }),

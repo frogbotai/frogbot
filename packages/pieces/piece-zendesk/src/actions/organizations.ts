@@ -36,6 +36,11 @@ const organizationFields = {
 
 export const createOrganization = defineAction({
   slug: 'createOrganization',
+  label: { en: 'Create organization' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created Zendesk organization '${calls[0].input.name}'`
+      : `created ${calls.length} Zendesk organizations`,
   description: 'Create an organization. Its name must be unique.',
   input: z.object({ name: z.string().min(1), ...organizationFields }),
   output: organizationOutput,
@@ -51,6 +56,13 @@ export const createOrganization = defineAction({
 
 export const updateOrganization = defineAction({
   slug: 'updateOrganization',
+  label: { en: 'Update organization' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.name
+        ? `updated Zendesk organization '${calls[0].input.name}'`
+        : 'updated a Zendesk organization'
+      : `updated ${calls.length} Zendesk organizations`,
   description:
     'Update an organization. Only the fields given change; tags and domains replace the existing ones.',
   input: z.object({
