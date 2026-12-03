@@ -37,24 +37,25 @@ export const signInFailure = (error: unknown, denied = false): SignInFailure =>
 const inside = (pathname: string, prefix: string) =>
   !prefix || pathname === prefix || pathname.startsWith(`${prefix}/`);
 
-function errorDestination({
+async function errorDestination({
   config,
   origin,
   reason,
   candidates,
+  awaitsFirstUser,
 }: {
   config: Pick<SanitizedConfig, 'admin' | 'routes'>;
   origin: string;
   reason: SignInFailure;
   candidates: (string | undefined)[];
-}): string | undefined {
+  awaitsFirstUser: () => Promise<boolean>;
+}): Promise<string | undefined> {
   const api = config.routes.api.replace(/\/+$/, '');
   const admin = config.routes.admin.replace(/\/+$/, '');
-  const open = new Set(
-    [config.admin.routes.login, config.admin.routes.createFirstUser].map((path) =>
-      formatAdminURL({ adminRoute: config.routes.admin, path }),
-    ),
-  );
+  const [login, createFirstUser] = [
+    config.admin.routes.login,
+    config.admin.routes.createFirstUser,
+  ].map((path) => formatAdminURL({ adminRoute: config.routes.admin, path }));
 
   for (const candidate of candidates) {
     if (candidate === undefined) continue;
@@ -65,10 +66,14 @@ function errorDestination({
       continue;
     }
 
-    if (
-      (api && inside(url.pathname, api)) ||
-      (!open.has(url.pathname) && inside(url.pathname, admin))
-    ) {
+    const path = url.pathname.replace(/(.)\/+$/, '$1');
+    let { pathname } = url;
+
+    if (path === login || path === createFirstUser) {
+      const fresh = await awaitsFirstUser();
+      if (path === createFirstUser && !fresh) continue;
+      if (fresh) pathname = createFirstUser;
+    } else if ((api && inside(path, api)) || inside(path, admin)) {
       continue;
     }
 
@@ -79,20 +84,37 @@ function errorDestination({
 
     query.push(`error=${reason}`);
 
-    return `${url.pathname}?${query.join('&')}${url.hash}`;
+    return `${pathname}?${query.join('&')}${url.hash}`;
   }
 
   return undefined;
 }
 
-async function awaitsFirstUser(
+function firstUserCheck(
   req: FrogBotRequest,
   config: Pick<SanitizedConfig, 'admin' | 'collections'>,
-): Promise<boolean> {
-  const collection = config.collections.find(({ slug }) => slug === config.admin.user);
-  if (!collection?.auth || collection.auth.disableLocalStrategy) return false;
+): () => Promise<boolean> {
+  let answer: Promise<boolean> | undefined;
 
-  return !(await req.frogbot.db.findOne({ collection: collection.slug }));
+  return () => {
+    answer ??= (async () => {
+      const collection = config.collections.find(({ slug }) => slug === config.admin.user);
+      if (!collection?.auth || collection.auth.disableLocalStrategy) return false;
+
+      try {
+        return !(await req.frogbot.db.findOne({ collection: collection.slug }));
+      } catch (err) {
+        req.frogbot.logger.error(
+          { err },
+          '[frogbot] sign-in failure could not look up a first user',
+        );
+
+        return false;
+      }
+    })();
+
+    return answer;
+  };
 }
 
 /**
@@ -134,7 +156,7 @@ export async function signInFailureResponse({
 
   const reason = signInFailure(error, denied);
   const config = await req.frogbot.config._internal.payloadConfig;
-  const location = errorDestination({
+  const location = await errorDestination({
     config,
     origin: config.serverURL || new URL(req.url!).origin,
     reason,
@@ -142,14 +164,10 @@ export async function signInFailureResponse({
       errorTo,
       errorURL,
       collectionSlug === config.admin.user
-        ? formatAdminURL({
-            adminRoute: config.routes.admin,
-            path: (await awaitsFirstUser(req, config))
-              ? config.admin.routes.createFirstUser
-              : config.admin.routes.login,
-          })
+        ? formatAdminURL({ adminRoute: config.routes.admin, path: config.admin.routes.login })
         : undefined,
     ],
+    awaitsFirstUser: firstUserCheck(req, config),
   });
 
   if (location) {
