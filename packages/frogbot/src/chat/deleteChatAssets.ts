@@ -12,8 +12,9 @@ type DeleteChatAssetsProps = {
 const PAGE = 200;
 
 /**
- * Deletes a chat's assets and their stored files when the chat is deleted for good. An asset a
- * branch of the chat still references moves to that branch instead, so the branch keeps its files.
+ * Deletes a chat's assets and their stored files when the chat is deleted for good. An asset that
+ * another chat of the same person still references, such as a branch, moves to that chat instead,
+ * so it keeps its files.
  */
 export function deleteChatAssets({
   chatsSlug,
@@ -24,7 +25,7 @@ export function deleteChatAssets({
     const { docs } = await req.frogbot.find({
       collection: assetsSlug,
       where: { chat: { equals: id } },
-      select: {},
+      select: { createdAt: true },
       depth: 0,
       pagination: false,
       req,
@@ -33,12 +34,13 @@ export function deleteChatAssets({
 
     if (docs.length === 0) return;
 
-    const kept = await branchReferences({
+    const kept = await otherChatReferences({
       req,
       chatsSlug,
       messagesSlug,
       chatId: id,
       assets: new Map(docs.map((doc) => [String(doc.id), doc.id])),
+      since: earliest(docs.map((doc) => doc.createdAt)),
     });
 
     for (const [asset, chat] of kept) {
@@ -73,18 +75,20 @@ export function deleteChatAssets({
   };
 }
 
-async function branchReferences({
+async function otherChatReferences({
   req,
   chatsSlug,
   messagesSlug,
   chatId,
   assets,
+  since,
 }: {
   req: FrogBotRequest;
   chatsSlug: string;
   messagesSlug: string;
   chatId: DocID;
   assets: Map<string, DocID>;
+  since?: string;
 }): Promise<Map<DocID, DocID>> {
   const kept = new Map<DocID, DocID>();
   const chat = await req.frogbot.findByID({
@@ -95,6 +99,7 @@ async function branchReferences({
     req,
     overrideAccess: true,
     disableErrors: true,
+    trash: true,
   });
 
   const user = docID(chat?.user);
@@ -106,9 +111,9 @@ async function branchReferences({
       collection: messagesSlug,
       where: {
         and: [
-          { id: { like: 'branch-' } },
           { chat: { not_equals: chatId } },
           { 'chat.user': { equals: user } },
+          ...(since ? [{ createdAt: { greater_than_equal: since } }] : []),
         ],
       },
       select: { chat: true, parts: true },
@@ -122,9 +127,11 @@ async function branchReferences({
 
     for (const message of result.docs) {
       for (const part of Array.isArray(message.parts) ? message.parts : []) {
-        const asset = assets.get(referencedAsset(part) ?? '');
+        for (const id of referencedAssets(part)) {
+          const asset = assets.get(id);
 
-        if (asset !== undefined && !kept.has(asset)) kept.set(asset, message.chat as DocID);
+          if (asset !== undefined && !kept.has(asset)) kept.set(asset, message.chat as DocID);
+        }
       }
     }
 
@@ -132,14 +139,30 @@ async function branchReferences({
   }
 }
 
-function referencedAsset(part: unknown): string | undefined {
-  if (typeof part !== 'object' || part === null) return undefined;
+const ASSET_POINTERS = /(?<![A-Za-z0-9_-])asset:([A-Za-z0-9_-]{1,64})(?![A-Za-z0-9_-])/g;
+
+function referencedAssets(part: unknown): string[] {
+  if (typeof part !== 'object' || part === null) return [];
 
   const { type, id } = part as { type?: unknown; id?: unknown };
 
-  return type === 'file-reference' && (typeof id === 'string' || typeof id === 'number')
-    ? String(id)
-    : undefined;
+  if (type === 'file-reference') {
+    return typeof id === 'string' || typeof id === 'number' ? [String(id)] : [];
+  }
+
+  if (typeof type !== 'string' || !(type.startsWith('tool-') || type === 'dynamic-tool')) return [];
+
+  const { input, output } = part as { input?: unknown; output?: unknown };
+
+  return [...(JSON.stringify([input, output]) ?? '').matchAll(ASSET_POINTERS)].map(
+    ([, asset]) => asset,
+  );
+}
+
+function earliest(values: unknown[]): string | undefined {
+  const times = values.filter((value): value is string => typeof value === 'string').sort();
+
+  return times[0];
 }
 
 function docID(value: unknown): DocID | undefined {
