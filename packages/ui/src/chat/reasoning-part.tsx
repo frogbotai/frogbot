@@ -1,3 +1,5 @@
+'use client';
+
 import type { ReasoningUIPart } from 'ai';
 import { useLayoutEffect, useRef, useState } from 'react';
 
