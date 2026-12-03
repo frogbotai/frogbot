@@ -44,11 +44,8 @@ describe('Outlook mail actions', () => {
       mimeType: 'application/pdf',
     });
 
-    stubGraph((call) =>
-      call.url.startsWith('https://app.test/')
-        ? new Response('PDF')
-        : new Response(null, { status: 202 }),
-    );
+    files.stored.set('7', 'PDF');
+    stubGraph(() => new Response(null, { status: 202 }));
 
     const result = await outlook.sendEmail({
       input: {
@@ -63,10 +60,12 @@ describe('Outlook mail actions', () => {
     });
 
     expect(result).toEqual({ sent: true });
-    expect(calls[0]).toMatchObject({ url: 'https://app.test/api/files/file/quote.pdf' });
-    expect(calls[0]?.headers.get('cookie')).toBe('session=1');
-    expect(calls[1]).toMatchObject({ url: `${graph}/me/sendMail`, method: 'POST' });
-    expect(body(calls[1])).toEqual({
+    expect(files.findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'files', id: 7, overrideAccess: false }),
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ url: `${graph}/me/sendMail`, method: 'POST' });
+    expect(body(calls[0])).toEqual({
       message: {
         subject: 'Quote',
         body: { contentType: 'html', content: '<b>Hi</b>' },
@@ -83,25 +82,6 @@ describe('Outlook mail actions', () => {
       },
       saveToSentItems: true,
     });
-  });
-
-  it("doesn't forward the caller's cookie to a file stored on another origin", async () => {
-    const files = filesReq();
-
-    files.findByID.mockResolvedValue({ id: 7, url: 'https://cdn.test/quote.pdf' });
-
-    stubGraph((call) =>
-      call.url.startsWith('https://cdn.test/')
-        ? new Response('PDF')
-        : new Response(null, { status: 202 }),
-    );
-
-    await outlook.sendEmail({
-      input: { to: ['dana@acme.com'], subject: 'Quote', body: 'Hi', attachments: [{ fileId: 7 }] },
-      req: files.req,
-    });
-
-    expect(calls[0]?.headers.get('cookie')).toBeNull();
   });
 
   it('creates a draft and sends it', async () => {

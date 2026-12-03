@@ -60,8 +60,15 @@ export async function fixture(route?: Route) {
   });
 
   const create = vi.fn().mockResolvedValue({ id: 'saved', url: '/api/files/saved/report.txt' });
+  const stored = new Map<string, Uint8Array>([['source', new TextEncoder().encode('bytes')]]);
+  const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) => {
+    const data = stored.get(String(doc.id));
+
+    return data ? new Response(new Uint8Array(data)) : undefined;
+  };
+
   const controller = new AbortController();
-  const req = {
+  const req: FrogBotRequest = {
     url: 'https://app.test/api',
     headers: new Headers({ authorization: 'Bearer app-token', cookie: 'session=private' }),
     signal: controller.signal,
@@ -69,10 +76,16 @@ export async function fixture(route?: Route) {
     frogbot: {
       config: {
         files: { slug: 'files' },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+          }),
+        },
       },
       findByID,
       create,
+      createRequest: () => Promise.resolve(req),
       connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key: {} }) },
     },
   } as unknown as FrogBotRequest;
@@ -87,5 +100,5 @@ export async function fixture(route?: Route) {
   const { requests, network } = networkFixture(route);
   oauth.transporter.defaults.fetchImplementation = network;
 
-  return { drive, client, oauth, req, controller, requests, network, findByID, create };
+  return { drive, client, oauth, req, controller, requests, network, findByID, create, stored };
 }

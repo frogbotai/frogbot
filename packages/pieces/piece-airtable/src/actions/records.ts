@@ -1,5 +1,5 @@
 import type { FrogBotRequest } from 'frogbot';
-import { findPieceFile, type PieceRunArgs } from 'frogbot/pieces';
+import { type PieceRunArgs, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { AirtableClient } from '../client.js';
@@ -195,45 +195,9 @@ const uploadInput = z.object({
 });
 
 async function loadFile(req: FrogBotRequest, fileId: string | number, overrideAccess: boolean) {
-  const doc = await findPieceFile(req, 'Airtable', {
-    id: fileId,
-    depth: 0,
-    req,
-    overrideAccess,
-  });
+  const file = await readPieceFile(req, 'Airtable', { id: fileId, req, overrideAccess });
 
-  if (typeof doc.url !== 'string') throw new Error(`File '${fileId}' is unavailable.`);
-
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const base = new URL(config.serverURL || req.url!);
-  const url = new URL(doc.url, base);
-
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new Error('Invalid file URL.');
-  }
-
-  const headers = new Headers();
-
-  if (url.origin === base.origin) {
-    for (const name of ['authorization', 'cookie']) {
-      const value = req.headers.get(name);
-
-      if (value) headers.set(name, value);
-    }
-  }
-
-  const response = await fetch(url, {
-    headers,
-    signal: req.signal ?? undefined,
-    redirect: 'error',
-  });
-
-  if (!response.ok) throw new Error(`File '${fileId}' is unavailable (${response.status}).`);
-
-  return {
-    base64: Buffer.from(await response.arrayBuffer()).toString('base64'),
-    filename: String(doc.filename ?? 'upload'),
-  };
+  return { base64: file.data.toString('base64'), filename: file.filename };
 }
 
 export const uploadAttachment = defineAction({
