@@ -36,6 +36,11 @@ export type SidePanelOpenOptions = {
   agent?: boolean;
   /** It opened from inside the panel: the entry shown now becomes the back link's target. */
   from?: 'panel';
+  /**
+   * The content shown now moved to it on its own, as a record panel does after Duplicate: it takes
+   * the shown entry's place and keeps the back link, without asking the guard.
+   */
+  replace?: boolean;
 };
 
 export type SidePanelContextValue = {
@@ -169,6 +174,12 @@ export function SidePanelProvider({
 
       if (sameEntry(current, next)) {
         if (current && next.label !== current.label) show({ ...current, ...next }, parents);
+
+        return true;
+      }
+
+      if (options?.replace && current) {
+        show(next, parents);
 
         return true;
       }

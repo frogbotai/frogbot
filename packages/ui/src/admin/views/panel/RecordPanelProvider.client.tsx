@@ -32,6 +32,7 @@ import type {
   RecordPanelParent,
   RecordPanelState,
 } from './types.js';
+import { useSidePanelRecord } from './useSidePanelRecord.js';
 
 export type {
   RecordPanelContextValue,
@@ -83,7 +84,8 @@ export function RecordPanelProvider({
   collectionSlug: string;
   /**
    * Runs the panel inside another side panel, such as the chat's: it shows `record` and leaves the
-   * URL alone, and closing it calls `onClose`.
+   * URL alone, moving to another record replaces that side panel's entry, and closing it calls
+   * `onClose`.
    */
   onClose?: () => void;
   record?: string;
@@ -104,6 +106,7 @@ export function RecordPanelProvider({
   );
 
   const onCloseRef = useRef(onClose);
+  const { follow, rename } = useSidePanelRecord(collectionSlug);
 
   const [stack, setStack] = useState<RecordPanelParent[]>([]);
   const formRef = useRef<RecordPanelForm | undefined>(undefined);
@@ -118,6 +121,19 @@ export function RecordPanelProvider({
     stateRef.current = state;
     onCloseRef.current = onClose;
   });
+
+  useEffect(() => {
+    if (!embedded || !record) return;
+
+    const current = stateRef.current;
+
+    if (current.mode === 'edit' && current.id === record) return;
+
+    navigationRef.current += 1;
+    formRef.current = undefined;
+    setStack([]);
+    setState({ id: record, mode: 'edit' });
+  }, [embedded, record]);
 
   useEffect(() => {
     if (!enabled || embedded) return;
@@ -146,7 +162,7 @@ export function RecordPanelProvider({
   }, [embedded, enabled, recordParam]);
 
   const go = useCallback(
-    (next: RecordPanelState, parents: RecordPanelParent[] = []) => {
+    (next: RecordPanelState, parents: RecordPanelParent[] = [], label?: string) => {
       navigationRef.current += 1;
       formRef.current = undefined;
       setStack(parents);
@@ -154,8 +170,9 @@ export function RecordPanelProvider({
 
       if (!embedded) replaceRecordParam(next.mode === 'edit' ? next.id : undefined);
       else if (next.mode === 'closed') onCloseRef.current?.();
+      else if (next.mode === 'edit') follow(next.id, label);
     },
-    [embedded],
+    [embedded, follow],
   );
 
   const rerender = useCallback((id: string) => {
@@ -249,7 +266,7 @@ export function RecordPanelProvider({
           if (navigationRef.current !== navigation) return;
 
           if (response?.ok) {
-            const next = () => go({ id: parent.id, mode: 'edit' }, remaining);
+            const next = () => go({ id: parent.id, mode: 'edit' }, remaining, parent.title);
 
             if (confirmed) next();
             else guard(next);
@@ -306,9 +323,10 @@ export function RecordPanelProvider({
       navigationRef.current += 1;
       formRef.current = undefined;
       setState({ id, mode: 'edit' });
-      if (!embedded) replaceRecordParam(id);
+      if (embedded) follow(id);
+      else replaceRecordParam(id);
     },
-    [embedded],
+    [embedded, follow],
   );
 
   const expand = useCallback(() => {
@@ -335,9 +353,16 @@ export function RecordPanelProvider({
     };
   }, []);
 
-  const setForm = useCallback((form: RecordPanelForm | undefined) => {
-    formRef.current = form;
-  }, []);
+  const setForm = useCallback(
+    (form: RecordPanelForm | undefined) => {
+      formRef.current = form;
+
+      const current = stateRef.current;
+
+      if (embedded && form?.title && current.mode === 'edit') rename(current.id, form.title);
+    },
+    [embedded, rename],
+  );
 
   const value = useMemo<RecordPanelContextValue>(
     () => ({

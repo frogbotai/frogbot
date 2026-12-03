@@ -72,7 +72,7 @@ function isTyping(target: EventTarget | null): boolean {
  */
 export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement | null> }) {
   const panel = useRecordPanel();
-  const { collectionSlug, settings, state } = panel;
+  const { collectionSlug, embedded, settings, state } = panel;
   const { config, getEntityConfig } = useConfig();
   const drafts = Boolean(getEntityConfig({ collectionSlug }).versions?.drafts);
   const { t } = useTranslation();
@@ -126,8 +126,8 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     const controller = new AbortController();
     const args: RenderRecordPanelArgs =
       current.mode === 'edit'
-        ? { collectionSlug, id: current.id }
-        : { collectionSlug, initialData: current.initialData };
+        ? { collectionSlug, embedded, id: current.id }
+        : { collectionSlug, embedded, initialData: current.initialData };
 
     setLoading(true);
 
@@ -154,7 +154,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       });
 
     return () => controller.abort();
-  }, [collectionSlug, recordKey, requestKey, serverFunction, t]);
+  }, [collectionSlug, embedded, recordKey, requestKey, serverFunction, t]);
 
   useEffect(() => {
     if (!mostRecentUpdate || mostRecentUpdate.entitySlug !== collectionSlug) return;

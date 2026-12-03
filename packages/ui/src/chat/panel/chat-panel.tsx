@@ -10,6 +10,7 @@ import { coreFileViewers } from './core-viewers.js';
 import { type ChatRecordPanelProps, isLocalFile, recordFromEntry } from './entries.js';
 import { FileView } from './file-view.js';
 import { fileMediaType, type PanelFile } from './file-viewers.js';
+import { useChatPanelNav } from './panel-nav.js';
 import { ViewerNotice } from './viewers/notice.js';
 
 async function loadFile(
@@ -97,12 +98,14 @@ function download(file: PanelFile) {
 /**
  * What the chat's side panel shows for the open entry: files with the first matching file viewer
  * (the app's `fileViewers`, then core's), and records with the app's `recordPanel`, which brings
- * its own bar. The bar's ••• menu lists everything opened in this chat.
+ * its own bar and fills it from `useChatPanelNav`. The bar's ••• menu lists everything opened in
+ * this chat.
  */
 export function ChatPanel() {
   const panel = useSidePanel();
   const provider = useChatProvider();
   const entry = panel?.entry;
+  const nav = useChatPanelNav();
   const loaded = usePanelFile(entry, provider?.adapter, (named, label) =>
     panel?.open({ ...named, label }),
   );
@@ -112,30 +115,25 @@ export function ChatPanel() {
   const record = recordFromEntry(entry);
   const RecordPanel: ComponentType<ChatRecordPanelProps> | undefined = provider?.recordPanel;
 
-  if (record && RecordPanel) return <RecordPanel key={entry.id} {...record} />;
+  if (record && RecordPanel) return <RecordPanel key={record.collection} {...record} />;
 
-  const others = panel.opened.filter((item) => item.kind !== entry.kind || item.id !== entry.id);
   const file = loaded?.file;
   const viewers = [...(provider?.fileViewers ?? []), ...coreFileViewers];
 
   const menu =
-    others.length || file ? (
+    nav.opened || file ? (
       <>
         {file ? (
           <SidePanelMenuItem onSelect={() => download(file)}>Download</SidePanelMenuItem>
         ) : null}
-        {others.map((item) => (
-          <SidePanelMenuItem key={`${item.kind}:${item.id}`} onSelect={() => panel.open(item)}>
-            {item.label}
-          </SidePanelMenuItem>
-        ))}
+        {nav.opened}
       </>
     ) : undefined;
 
   return (
     <div className="fb-chat-panel">
       <SidePanelBar
-        back={panel.parent ? { label: panel.parent.label, onBack: panel.back } : undefined}
+        back={nav.back}
         labels={{ expand: panel.expanded ? 'Collapse' : 'Expand' }}
         menu={menu}
         onClose={panel.close}

@@ -4,6 +4,7 @@ import { useConfig, useModal } from '@payloadcms/ui';
 import { useEffect, useRef } from 'react';
 
 import type { ChatRecordPanelProps } from '../../../chat/panel/entries.js';
+import { useChatPanelNav } from '../../../chat/panel/panel-nav.js';
 import { ViewerNotice } from '../../../chat/panel/viewers/notice.js';
 import { SidePanelBar } from '../../../components/side-panel-bar.js';
 import { useSidePanel, useSidePanelLayer } from '../../../components/side-panel-host.js';
@@ -34,13 +35,19 @@ function SidePanelBinding() {
  */
 export function ChatRecordPanel({ collection, id }: ChatRecordPanelProps) {
   const sidePanel = useSidePanel();
+  const nav = useChatPanelNav();
   const { getEntityConfig } = useConfig();
   const viewRef = useRef<HTMLElement>(null);
 
   if (!getEntityConfig({ collectionSlug: collection })) {
     return (
       <div className="fb-chat-panel">
-        <SidePanelBar onClose={() => sidePanel?.close()} title={sidePanel?.entry?.label} />
+        <SidePanelBar
+          back={nav.back}
+          menu={nav.opened}
+          onClose={() => sidePanel?.close()}
+          title={sidePanel?.entry?.label}
+        />
         <ViewerNotice>This record can&apos;t be shown.</ViewerNotice>
       </div>
     );
