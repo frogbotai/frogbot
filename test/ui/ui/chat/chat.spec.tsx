@@ -822,6 +822,53 @@ describe('Chat', () => {
     expect(container.querySelector('.fb-working')?.textContent).toBe('');
   });
 
+  it('does not restart the counter when an automatic client tool continues the turn', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    const time = () => container.querySelector('.fb-working__time')?.textContent;
+    const reply = (parts: UIMessage['parts']): UIMessage => ({
+      id: 'a1',
+      role: 'assistant',
+      parts,
+    });
+
+    const read = {
+      type: 'dynamic-tool',
+      toolName: 'read_page',
+      toolCallId: 'call-1',
+      input: {},
+    } as const;
+
+    state.status = 'submitted';
+    state.messages = [message];
+
+    const { container, rerender } = render(<Chat {...props} />);
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    state.status = 'streaming';
+    state.messages = [message, reply([{ ...read, state: 'input-available' }])];
+    rerender(<Chat {...props} />);
+
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+
+    expect(time()).toBe('7s');
+
+    state.messages = [message, reply([{ ...read, state: 'output-available', output: 'page' }])];
+    rerender(<Chat {...props} />);
+    state.status = 'ready';
+    rerender(<Chat {...props} />);
+    state.status = 'submitted';
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBe('7s');
+  });
+
   it.each([
     ['stop', 'ready', (): void => void fireEvent.click(screen.getByText('Stop'))],
     ['error', 'error', (): void => undefined],

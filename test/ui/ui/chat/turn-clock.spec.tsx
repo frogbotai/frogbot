@@ -102,8 +102,19 @@ describe('nextTurnClock', () => {
     const started = nextTurnClock(undefined, run, 0);
 
     expect(nextTurnClock(started, idle, 5000)).toBeUndefined();
-    expect(nextTurnClock(started, answered, 5000)).toBeUndefined();
     expect(nextTurnClock(undefined, wait, 5000)).toBeUndefined();
+  });
+
+  it('keeps its start across the ready gap before an automatic client tool resends the turn', () => {
+    const gap = nextTurnClock(nextTurnClock(undefined, run, 0), answered, 7000);
+
+    expect(gap).toEqual({ startedAt: 0, pausedMs: 0, pausedAt: 7000, reply: 'a1', turn: 'u1' });
+    expect(nextTurnClock(gap, resume, 7010)).toEqual({
+      startedAt: 0,
+      pausedMs: 10,
+      reply: 'a1',
+      turn: 'u1',
+    });
   });
 
   it('starts over when a new user message starts a new turn', () => {
@@ -185,6 +196,20 @@ describe('useTurnClock', () => {
     rerender(props([user(), reply(tool('output-available'), text)], false));
 
     expect(result.current).toBeUndefined();
+  });
+
+  it('keeps one clock when a client tool finishes mid-stream and the turn resends', () => {
+    const { result, rerender } = renderHook(useTurnClock, { initialProps: props([user()], true) });
+
+    vi.setSystemTime(3000);
+    rerender(props([user(), reply(tool('input-available'))], true));
+    vi.setSystemTime(7000);
+    rerender(props([user(), reply(tool('output-available'))], true));
+    rerender(props([user(), reply(tool('output-available'))], false));
+    vi.setSystemTime(7010);
+    rerender(props([user(), reply(tool('output-available'))], true));
+
+    expect(result.current).toEqual({ startedAt: 0, pausedMs: 10, hidden: false });
   });
 
   it('pauses through an approval and the gap before the turn resumes', () => {
