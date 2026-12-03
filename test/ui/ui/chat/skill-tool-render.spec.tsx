@@ -111,6 +111,36 @@ describe('SkillToolRender', () => {
     ).toBeTruthy();
   });
 
+  it('shows only the first line of a coded error', () => {
+    const { container } = render(
+      <SkillToolRender
+        part={part({
+          state: 'output-error',
+          output: undefined,
+          errorText: 'auth.forbidden: Not allowed.\n{"code":"auth.forbidden"}',
+        })}
+      />,
+    );
+
+    fireEvent.click(header(container) as Element);
+
+    expect(container.querySelector('.fb-skill-tool__error')?.textContent).toBe('Not allowed.');
+  });
+
+  it('says why a skipped load did not run instead of calling it loaded', () => {
+    const { container } = render(
+      <SkillToolRender
+        part={part({ output: { skipped: true, reason: 'Not run: this step asked the user.' } })}
+      />,
+    );
+
+    expect(screen.getByText('Load skill')).toBeTruthy();
+
+    fireEvent.click(header(container) as Element);
+
+    expect(screen.getByText('Not run: this step asked the user.')).toBeTruthy();
+  });
+
   it('shows no body while running', () => {
     const { container } = render(
       <SkillToolRender part={part({ state: 'input-available', output: undefined })} />,

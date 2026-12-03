@@ -43,6 +43,13 @@
     color: var(--color-text);
   }
 
+  .fb-skill-tool__note {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    line-height: var(--fb-text-sm--line-height);
+  }
+
   .fb-skill-tool__error {
     margin: 0;
     color: var(--color-text-danger);

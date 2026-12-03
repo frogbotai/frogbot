@@ -13,13 +13,20 @@ function text(value: unknown) {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
-function title(part: ToolPartValue, status: ToolCardStatus) {
+function skipped(output: unknown) {
+  if (!output || typeof output !== 'object') return undefined;
+  const { reason, skipped: value } = output as { reason?: unknown; skipped?: unknown };
+
+  return value === true ? (text(reason) ?? 'Not run') : undefined;
+}
+
+function title(part: ToolPartValue, status: ToolCardStatus, ran: boolean) {
   const name = getToolName(part);
 
   if (name === 'load_skill') {
     return status === 'running'
       ? 'Loading skill'
-      : status === 'done'
+      : status === 'done' && ran
         ? 'Loaded skill'
         : 'Load skill';
   }
@@ -34,7 +41,7 @@ function title(part: ToolPartValue, status: ToolCardStatus) {
 }
 
 function errorMessage(errorText: string) {
-  return errorText.replace(/^[a-z][\w.-]*: /, '');
+  return (errorText.split('\n', 1)[0] ?? '').replace(/^[a-z][\w.-]*: /, '');
 }
 
 function Preview({ children }: { children: string }) {
@@ -87,6 +94,7 @@ export function SkillToolRender({ part }: ToolRendererProps) {
   const status = toolCardStatus(part);
   const skill = text(((part.input ?? {}) as SkillInput).skill);
   const output = part.state === 'output-available' ? text(part.output) : undefined;
+  const reason = part.state === 'output-available' ? skipped(part.output) : undefined;
 
   return (
     <ToolCard
@@ -95,11 +103,13 @@ export function SkillToolRender({ part }: ToolRendererProps) {
       data-state={part.state}
       icon="book-open"
       status={status}
-      title={title(part, status)}
+      title={title(part, status, reason === undefined)}
       subtitle={skill}
     >
       {part.state === 'output-error' ? (
         <p className="fb-skill-tool__error">{errorMessage(part.errorText)}</p>
+      ) : reason ? (
+        <p className="fb-skill-tool__note">{reason}</p>
       ) : output ? (
         <Preview>{output}</Preview>
       ) : null}
