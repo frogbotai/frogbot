@@ -18,12 +18,43 @@ export const subjectsField: Field = {
   type: 'array',
   label: 'SAML identities',
   access: { create: never, update: never },
+  custom: { 'plugin-saml': SUBJECTS_FIELD },
   admin: { readOnly: true, position: 'sidebar', initCollapsed: true },
   fields: [
     { name: 'provider', type: 'text', required: true },
     { name: 'subject', type: 'text', required: true, index: true },
   ],
 };
+
+/** True when `field` is the plugin's own subjects field, even after another plugin copied it. */
+export const isSubjectsField = (field: Field): boolean =>
+  field.custom?.['plugin-saml'] === SUBJECTS_FIELD;
+
+/**
+ * The field stored as the user's `samlSubjects`: a top-level field, or one inside a row,
+ * collapsible, unnamed group or unnamed tab, which store their fields at the top level too.
+ */
+export function findSubjectsField(fields: readonly Field[]): Field | undefined {
+  for (const field of fields) {
+    if ('name' in field && field.name) {
+      if (field.name === SUBJECTS_FIELD) return field;
+      continue;
+    }
+
+    const nested =
+      field.type === 'tabs'
+        ? field.tabs.flatMap((tab) => ('name' in tab && tab.name ? [] : tab.fields))
+        : 'fields' in field &&
+            (field.type === 'row' || field.type === 'collapsible' || field.type === 'group')
+          ? field.fields
+          : [];
+
+    const found = findSubjectsField(nested);
+    if (found) return found;
+  }
+
+  return undefined;
+}
 
 const rowsOf = (user: Record<string, unknown>): SubjectRow[] =>
   Array.isArray(user[SUBJECTS_FIELD]) ? (user[SUBJECTS_FIELD] as SubjectRow[]) : [];

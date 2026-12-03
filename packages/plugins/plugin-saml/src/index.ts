@@ -2,7 +2,7 @@ import { type CollectionConfig, definePlugin, enableSignIn, type Plugin } from '
 
 import { samlEndpoints } from './endpoints.js';
 import { isSecureURL, type SamlPluginOptions, validateOptions } from './options.js';
-import { SUBJECTS_FIELD, subjectsField } from './subject.js';
+import { findSubjectsField, isSubjectsField, SUBJECTS_FIELD, subjectsField } from './subject.js';
 
 export { samlError, type SamlErrorCode } from './errors.js';
 export type { SamlIdentityProvider, SamlPluginOptions, SamlSource } from './options.js';
@@ -58,11 +58,9 @@ const samlPlugin = definePlugin<SamlPluginOptions>({
       );
     }
 
-    const existing = target.fields.find(
-      (field) => 'name' in field && field.name === SUBJECTS_FIELD,
-    );
+    const existing = findSubjectsField(target.fields);
 
-    if (existing && existing !== subjectsField) {
+    if (existing && !isSubjectsField(existing)) {
       throw new Error(
         `[plugin-saml] '${options.collection}' already defines a '${SUBJECTS_FIELD}' field. The plugin adds its own, which nobody can change through the API; remove that field or rename it.`,
       );
