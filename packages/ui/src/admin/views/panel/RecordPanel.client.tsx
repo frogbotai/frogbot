@@ -13,17 +13,10 @@ import {
   useTranslation,
 } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
-import {
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { isInOpenMenu, useSidePanelEscape } from '../../../components/side-panel-bar.js';
+import { useResizeHandle } from '../../../components/side-panel-host.js';
 import { clampPanelWidth, getPanelPreferenceKey, PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
@@ -217,7 +210,9 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   };
 
   useSidePanelEscape(
-    open ? () => window.setTimeout(() => panelRef.current.close(), 0) : undefined,
+    open && !panel.embedded
+      ? () => window.setTimeout(() => panelRef.current.close(), 0)
+      : undefined,
     isLayerOpen,
   );
 
@@ -276,58 +271,18 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     return () => view.classList.remove('collection-view--panel-open');
   }, [open, viewRef, width]);
 
-  const startResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    const handle = event.currentTarget;
-    const right = asideRef.current?.getBoundingClientRect().right ?? window.innerWidth;
-    let next = width;
-
-    handle.setPointerCapture(event.pointerId);
-
-    const move = (moveEvent: PointerEvent) => {
-      next = clampPanelWidth(right - moveEvent.clientX);
-      setWidth(next);
-    };
-
-    const end = () => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', end);
-      handle.removeEventListener('pointercancel', end);
-      save(next);
-    };
-
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', end);
-    handle.addEventListener('pointercancel', end);
-  };
-
-  const resizeWithKeys = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    const step = event.shiftKey ? 48 : 16;
-    const delta = event.key === 'ArrowLeft' ? step : event.key === 'ArrowRight' ? -step : 0;
-    if (!delta) return;
-    event.preventDefault();
-    const next = clampPanelWidth(width + delta);
-    setWidth(next);
-    save(next);
-  };
+  const resize = useResizeHandle({
+    clamp: clampPanelWidth,
+    onCommit: save,
+    onResize: setWidth,
+    panelRef: asideRef,
+    width,
+  });
 
   if (!open) return null;
 
-  return (
-    <aside
-      aria-label="Record"
-      className={baseClass}
-      ref={asideRef}
-      style={{ '--fb-record-panel-width': `${width}px` } as React.CSSProperties}
-    >
-      <button
-        aria-label={`Resize panel, ${width} px`}
-        className={`${baseClass}__resize`}
-        onKeyDown={resizeWithKeys}
-        onPointerDown={startResize}
-        type="button"
-      />
+  const sections = (
+    <>
       <div className={`${baseClass}__header`} ref={setHeader} />
       <div className={`${baseClass}__body`} ref={bodyRef}>
         {content ? (
@@ -340,6 +295,31 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
         {loading ? <LoadingOverlay /> : null}
       </div>
       <div className={`${baseClass}__footer`} ref={setFooter} />
+    </>
+  );
+
+  if (panel.embedded) {
+    return (
+      <section aria-label="Record" className={`${baseClass} ${baseClass}--embedded`} ref={asideRef}>
+        {sections}
+      </section>
+    );
+  }
+
+  return (
+    <aside
+      aria-label="Record"
+      className={baseClass}
+      ref={asideRef}
+      style={{ '--fb-record-panel-width': `${width}px` } as React.CSSProperties}
+    >
+      <button
+        aria-label={`Resize panel, ${width} px`}
+        className={`${baseClass}__resize`}
+        type="button"
+        {...resize}
+      />
+      {sections}
     </aside>
   );
 }

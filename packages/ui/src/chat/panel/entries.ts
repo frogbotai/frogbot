@@ -1,0 +1,58 @@
+import type { SidePanelEntry } from '../../components/side-panel-host.js';
+
+/** A record the chat panel shows with the app's `recordPanel`. */
+export type ChatRecordPanelProps = { collection: string; id: string };
+
+/** A file held in memory for an entry with no stored file, such as pasted text or a file not sent yet. */
+export type ChatPanelLocalFile = { blob: Blob; name: string };
+
+/** The panel entry for a stored chat file. */
+export function fileEntry({ id, name }: { id: number | string; name: string }): SidePanelEntry {
+  return { id: String(id), kind: 'file', label: name };
+}
+
+/** The panel entry for a file held in memory; `key` tells it apart from other local files. */
+export function localFileEntry(file: ChatPanelLocalFile, key: string): SidePanelEntry {
+  return { data: file, id: `local:${key}`, kind: 'file', label: file.name };
+}
+
+/** The panel entry for a record. */
+export function recordEntry({
+  collection,
+  id,
+  label,
+}: {
+  collection: string;
+  id: number | string;
+  label: string;
+}): SidePanelEntry {
+  return { id: `${collection}/${id}`, kind: 'record', label };
+}
+
+export function recordFromEntry(entry: SidePanelEntry): ChatRecordPanelProps | undefined {
+  const slash = entry.id.indexOf('/');
+
+  if (entry.kind !== 'record' || slash < 1 || slash === entry.id.length - 1) return undefined;
+
+  return { collection: entry.id.slice(0, slash), id: entry.id.slice(slash + 1) };
+}
+
+export function isLocalFile(value: unknown): value is ChatPanelLocalFile {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as ChatPanelLocalFile).blob instanceof Blob &&
+    typeof (value as ChatPanelLocalFile).name === 'string'
+  );
+}
+
+/** A short stable key for text, for a local file entry's id. */
+export function textKey(text: string): string {
+  let hash = 5381;
+
+  for (let index = 0; index < text.length; index += 1) {
+    hash = (hash * 33) ^ text.charCodeAt(index);
+  }
+
+  return `${(hash >>> 0).toString(36)}${text.length.toString(36)}`;
+}

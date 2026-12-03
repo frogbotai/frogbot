@@ -83,6 +83,8 @@ export interface RootAdminComponents {
   chat?: {
     AssistantMessageActions?: FrogBotComponent;
     Chat?: FrogBotComponent;
+    /** Viewers for files opened in the chat's side panel, tried before the built-in ones. */
+    fileViewers?: ChatFileViewerConfig[];
     Greeting?: FrogBotComponent;
     UserMessageActions?: FrogBotComponent;
   };
@@ -107,6 +109,16 @@ export interface RootAdminComponents {
   /** Replace, modify, or add top-level admin routes. */
   views?: AdminViews;
 }
+
+/** A viewer for files of some media types in the chat's side panel. */
+export type ChatFileViewerConfig = {
+  /** The most it shows before it says what it left out; its component reads them from `caps`. */
+  caps?: { bytes?: number; pages?: number; rows?: number };
+  /** A client component that gets `{ file, caps }`, where `file` is `{ blob, mediaType, name, url }`. */
+  Component: FrogBotComponent;
+  /** The media types it shows: exact types, or `type/*` wildcards. */
+  mime: string | string[];
+};
 
 export interface RootAdminConfig {
   /**

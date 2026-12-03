@@ -28,4 +28,26 @@
   .fb-file-part--download:hover {
     background-color: var(--color-bg-hover);
   }
+
+  .fb-file-part__open {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .fb-file-part--download.fb-file-part__open {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border);
+  }
+
+  .fb-file-part__open:focus-visible {
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 2px;
+    border-radius: var(--fb-radius-lg);
+  }
 }

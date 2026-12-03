@@ -188,6 +188,21 @@ export {
   useSidePanelEscape,
 } from './components/side-panel-bar.js';
 export {
+  clampSidePanelWidth,
+  EnsureSidePanel,
+  SIDE_PANEL_SHEET_QUERY,
+  SIDE_PANEL_WIDTH,
+  type SidePanelContextValue,
+  type SidePanelEntry,
+  type SidePanelGuard,
+  SidePanelHost,
+  type SidePanelOpenOptions,
+  SidePanelProvider,
+  useResizeHandle,
+  useSidePanel,
+  useSidePanelSheet,
+} from './components/side-panel-host.js';
+export {
   Sidebar,
   SidebarInset,
   SidebarProvider,

@@ -1,0 +1,55 @@
+@layer frogbot {
+  .fb-side-panel-host {
+    background: var(--color-bg);
+    border-left: 1px solid var(--color-border);
+    color: var(--color-text);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+    width: min(var(--fb-side-panel-width, 480px), 70%);
+  }
+
+  .fb-side-panel-host--expanded {
+    border-left: 0;
+    inset: 0;
+    position: absolute;
+    width: auto;
+    z-index: 2;
+  }
+
+  .fb-side-panel-host--sheet {
+    border-left: 0;
+    inset: 0;
+    position: fixed;
+    width: auto;
+    z-index: 40;
+  }
+
+  .fb-side-panel-host__resize {
+    background: none;
+    border: 0;
+    bottom: 0;
+    cursor: col-resize;
+    left: -4px;
+    padding: 0;
+    position: absolute;
+    top: 0;
+    touch-action: none;
+    width: 8px;
+    z-index: 2;
+  }
+
+  .fb-side-panel-host__resize:hover,
+  .fb-side-panel-host__resize:focus-visible {
+    background: linear-gradient(
+      to right,
+      transparent 3px,
+      var(--color-border-selected-strong) 3px,
+      var(--color-border-selected-strong) 5px,
+      transparent 5px
+    );
+    outline: none;
+  }
+}

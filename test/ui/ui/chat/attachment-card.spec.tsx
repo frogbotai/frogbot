@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -70,7 +70,12 @@ describe('AttachmentCard', () => {
   });
 
   it('shows a text card with a preview and its type label', () => {
-    const card = renderCard({ state: 'text', typeLabel: 'MD', text: '# Notes\nFirst line' });
+    const card = renderCard({
+      state: 'text',
+      typeLabel: 'MD',
+      text: '# Notes\nFirst line',
+      onOpen: vi.fn(),
+    });
 
     expect(card.className).toBe('fb-attachment-card fb-attachment-card--text');
     expect(screen.getByRole('group', { name: 'notes.md, MD, ready' })).toBe(card);
@@ -197,95 +202,46 @@ describe('AttachmentCard', () => {
   });
 });
 
-describe('AttachmentViewer', () => {
-  it('opens the full text with the file name and returns focus on Escape', async () => {
+describe('opening an attachment', () => {
+  it('opens a text attachment with onOpen', async () => {
     const user = userEvent.setup();
+    const onOpen = vi.fn();
 
-    renderCard({ state: 'text', typeLabel: 'JS', name: 'app.js', text: 'const a = 1;\n' });
-
-    const open = screen.getByRole('button', { name: 'Open app.js' });
-
-    await user.click(open);
-
-    const dialog = await screen.findByRole('dialog', { name: 'app.js' });
-
-    expect(dialog.querySelector('pre')?.textContent).toBe('const a = 1;\n');
-    expect(dialog.contains(document.activeElement)).toBe(true);
-
-    await user.keyboard('{Escape}');
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    expect(document.activeElement).toBe(open);
-  });
-
-  it('keeps focus inside the dialog', async () => {
-    const user = userEvent.setup();
-
-    renderCard({ state: 'text', name: 'app.js', text: 'code' });
+    renderCard({ state: 'text', typeLabel: 'JS', name: 'app.js', text: 'const a = 1;\n', onOpen });
 
     await user.click(screen.getByRole('button', { name: 'Open app.js' }));
 
-    const dialog = await screen.findByRole('dialog');
-
-    for (let step = 0; step < 4; step += 1) {
-      await user.tab();
-
-      expect(dialog.contains(document.activeElement)).toBe(true);
-    }
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('closes with Close and returns focus to the card', async () => {
+  it('opens a file or image card with onOpen, but not while it uploads', async () => {
     const user = userEvent.setup();
+    const onOpen = vi.fn();
 
+    const { rerender } = render(
+      <AttachmentCard name="photo.png" state="ready" preview={<img alt="" />} onOpen={onOpen} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open photo.png' }));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <AttachmentCard
+        name="photo.png"
+        state="uploading"
+        preview={<img alt="" />}
+        onOpen={onOpen}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Open photo.png' })).toBeNull();
+  });
+
+  it("shows the text without an open button when there's nowhere to open it", () => {
     renderCard({ state: 'text', name: 'app.js', text: 'code' });
 
-    const open = screen.getByRole('button', { name: 'Open app.js' });
-
-    await user.click(open);
-    await user.click(await screen.findByRole('button', { name: 'Close' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    expect(document.activeElement).toBe(open);
-  });
-
-  it('copies the full text and announces it', async () => {
-    const user = userEvent.setup();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    const text = 'y'.repeat(1000);
-
-    renderCard({ state: 'text', name: 'notes.md', text });
-
-    await user.click(screen.getByRole('button', { name: 'Open notes.md' }));
-
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-
-    await user.click(await screen.findByRole('button', { name: 'Copy' }));
-
-    expect(writeText).toHaveBeenCalledWith(text);
-    expect((await screen.findByRole('status')).textContent).toBe('Copied');
-  });
-
-  it('announces when copying fails', async () => {
-    const user = userEvent.setup();
-    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
-
-    renderCard({ state: 'text', name: 'notes.md', text: 'words' });
-
-    await user.click(screen.getByRole('button', { name: 'Open notes.md' }));
-
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-
-    await user.click(await screen.findByRole('button', { name: 'Copy' }));
-
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe("Couldn't copy"));
-  });
-
-  it('offers no viewer while a text attachment is uploading', () => {
-    const card = renderCard({ state: 'uploading', name: 'Pasted text', text: 'Hello' });
-
-    expect(card.querySelector('.fb-attachment-card__snippet')?.textContent).toBe('Hello');
-    expect(screen.queryByRole('button', { name: 'Open Pasted text' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open app.js' })).toBeNull();
+    expect(screen.getByText('code')).toBeTruthy();
   });
 });

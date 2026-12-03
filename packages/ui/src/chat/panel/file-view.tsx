@@ -1,0 +1,81 @@
+'use client';
+
+import { Component, type ReactNode, Suspense, useEffect, useState } from 'react';
+
+import { type FileViewer, matchFileViewer, type PanelFile } from './file-viewers.js';
+import { ViewerNotice } from './viewers/notice.js';
+
+const HEAD_BYTES = 4096;
+
+class ViewerBoundary extends Component<{ children: ReactNode }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override render() {
+    return this.state.failed ? (
+      <ViewerNotice>This file can&apos;t be shown. Download it to open it.</ViewerNotice>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+function useProblem(file: PanelFile, viewer: FileViewer | undefined) {
+  const [state, setState] = useState<{ blob: Blob; problem?: string }>();
+  const check = viewer?.problem;
+
+  useEffect(() => {
+    if (!check) return;
+
+    let active = true;
+
+    void file.blob
+      .slice(0, HEAD_BYTES)
+      .arrayBuffer()
+      .then((buffer) => {
+        if (active) setState({ blob: file.blob, problem: check(new Uint8Array(buffer)) });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [check, file.blob]);
+
+  if (!check) return { checked: true };
+
+  return state?.blob === file.blob ? { checked: true, problem: state.problem } : { checked: false };
+}
+
+/**
+ * Shows a file with the first viewer that takes its media type, after that viewer's `problem`
+ * check passes. A file no viewer takes, or one the check refuses, gets a notice instead.
+ */
+export function FileView({ file, viewers }: { file: PanelFile; viewers: readonly FileViewer[] }) {
+  const viewer = matchFileViewer(viewers, file.mediaType);
+  const { checked, problem } = useProblem(file, viewer);
+
+  if (!viewer) {
+    return (
+      <ViewerNotice>
+        There&apos;s no preview for this file type. Download it to open it.
+      </ViewerNotice>
+    );
+  }
+
+  if (!checked) return null;
+
+  if (problem) return <ViewerNotice>{problem}</ViewerNotice>;
+
+  const View = viewer.component;
+
+  return (
+    <ViewerBoundary key={file.url}>
+      <Suspense fallback={null}>
+        <View caps={viewer.caps ?? {}} file={file} />
+      </Suspense>
+    </ViewerBoundary>
+  );
+}

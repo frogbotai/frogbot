@@ -35,6 +35,7 @@ import {
 } from './composer/composer.js';
 import type { ComposerCommand } from './composer/context.js';
 import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
+import { type ChatContextPart, ContextChips, contextPartKey } from './context-chips.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { Message } from './message.js';
@@ -42,6 +43,7 @@ import { MessageActions } from './message-actions.js';
 import { MessageEditor } from './message-editor.js';
 import { MessageList, type MessageListProps } from './message-list.js';
 import { MessagePart } from './message-part.js';
+import { ChatPanel } from './panel/chat-panel.js';
 import { useChatProvider } from './provider.js';
 import { SourceList } from './source-list.js';
 import { speechText } from './speech-text.js';
@@ -135,6 +137,9 @@ export type ChatProps = {
   renderMessage?: MessageListProps['renderMessage'];
   userMessageActions?: ComponentType<MessageActionsSlotProps> | false;
   assistantMessageActions?: ComponentType<MessageActionsSlotProps> | false;
+  /** Parts sent with every message, such as what the side panel shows, each a removable chip in the composer. */
+  contextParts?: readonly ChatContextPart[];
+  /** What the side panel shows while an entry is open; `ChatPanel` by default. */
   panel?: ReactNode;
 };
 
@@ -212,6 +217,7 @@ function ChatInner({
   commands: providerCommands,
   composerEndSlot,
   composerStartSlot,
+  contextParts = [],
   defaultChatId,
   dockBlocking = false,
   dockSlot,
@@ -277,6 +283,8 @@ function ChatInner({
   const channelLabel = channel && (activeChat.chat?.channelLabel || channel);
   const isReadonly = channelLabel !== undefined;
   const [aborted, setAborted] = useState(false);
+  const [removedContext, setRemovedContext] = useState<ReadonlySet<string>>(new Set());
+  const sentContext = contextParts.filter((part) => !removedContext.has(contextPartKey(part)));
   const [actionError, setActionError] = useState<Error>();
   const [branching, setBranching] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string>();
@@ -505,7 +513,10 @@ function ChatInner({
     const message: UIMessage = {
       id: entry.id,
       role: 'user',
-      parts: composerParts(next.prompt, next.attachments) as UIMessage['parts'],
+      parts: [
+        ...composerParts(next.prompt, next.attachments),
+        ...sentContext,
+      ] as UIMessage['parts'],
     };
 
     try {
@@ -772,7 +783,7 @@ function ChatInner({
     const message: UIMessage = {
       id: '',
       role: 'user',
-      parts: composerParts(prompt, attachments) as UIMessage['parts'],
+      parts: [...composerParts(prompt, attachments), ...sentContext] as UIMessage['parts'],
     };
 
     const metadata = await adapter.buildMetadata?.(message);
@@ -1150,7 +1161,7 @@ function ChatInner({
   return (
     <ToolActionsContext value={toolActions}>
       <ChatShell
-        panel={panel}
+        panel={panel ?? <ChatPanel />}
         sidebar={renderSidebar?.({
           chats: displayedChats,
           activeChatId,
@@ -1292,14 +1303,16 @@ function ChatInner({
               onSubmit={submit}
               placeholder={placeholder}
               startSlot={
-                approvalSwitch ? (
-                  <>
-                    {composerStartSlot}
-                    {approvalSwitch}
-                  </>
-                ) : (
-                  composerStartSlot
-                )
+                <>
+                  <ContextChips
+                    onRemove={(part) =>
+                      setRemovedContext((current) => new Set(current).add(contextPartKey(part)))
+                    }
+                    parts={sentContext}
+                  />
+                  {composerStartSlot}
+                  {approvalSwitch}
+                </>
               }
               endSlot={composerEndSlot}
               submitContent={submitContent}

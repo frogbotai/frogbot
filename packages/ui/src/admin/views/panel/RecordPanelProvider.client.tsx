@@ -76,9 +76,17 @@ function isNewTabClick(event?: RecordPanelOpenOptions) {
 export function RecordPanelProvider({
   children,
   collectionSlug,
+  onClose,
+  record,
 }: {
   children: ReactNode;
   collectionSlug: string;
+  /**
+   * Runs the panel inside another side panel, such as the chat's: it shows `record` and leaves the
+   * URL alone, and closing it calls `onClose`.
+   */
+  onClose?: () => void;
+  record?: string;
 }) {
   const { config, getEntityConfig } = useConfig();
   const router = useRouter();
@@ -87,12 +95,15 @@ export function RecordPanelProvider({
   const { closeModal, openModal } = useModal();
   const adminRoute = config.routes.admin;
   const settings = getPanelSettings(getEntityConfig({ collectionSlug }));
-  const enabled = settings !== false;
-  const recordParam = searchParams.get('record') ?? undefined;
+  const embedded = onClose !== undefined;
+  const enabled = embedded || settings !== false;
+  const recordParam = embedded ? record : (searchParams.get('record') ?? undefined);
 
   const [state, setState] = useState<RecordPanelState>(() =>
     enabled && recordParam ? { id: recordParam, mode: 'edit' } : { mode: 'closed' },
   );
+
+  const onCloseRef = useRef(onClose);
 
   const [stack, setStack] = useState<RecordPanelParent[]>([]);
   const formRef = useRef<RecordPanelForm | undefined>(undefined);
@@ -105,10 +116,11 @@ export function RecordPanelProvider({
 
   useEffect(() => {
     stateRef.current = state;
+    onCloseRef.current = onClose;
   });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || embedded) return;
 
     const live = new URL(window.location.href).searchParams.get('record') ?? undefined;
 
@@ -131,15 +143,20 @@ export function RecordPanelProvider({
     navigationRef.current += 1;
     setStack([]);
     setState({ mode: 'closed' });
-  }, [enabled, recordParam]);
+  }, [embedded, enabled, recordParam]);
 
-  const go = useCallback((next: RecordPanelState, parents: RecordPanelParent[] = []) => {
-    navigationRef.current += 1;
-    formRef.current = undefined;
-    setStack(parents);
-    setState(next);
-    replaceRecordParam(next.mode === 'edit' ? next.id : undefined);
-  }, []);
+  const go = useCallback(
+    (next: RecordPanelState, parents: RecordPanelParent[] = []) => {
+      navigationRef.current += 1;
+      formRef.current = undefined;
+      setStack(parents);
+      setState(next);
+
+      if (!embedded) replaceRecordParam(next.mode === 'edit' ? next.id : undefined);
+      else if (next.mode === 'closed') onCloseRef.current?.();
+    },
+    [embedded],
+  );
 
   const rerender = useCallback((id: string) => {
     setState((current) =>
@@ -282,14 +299,17 @@ export function RecordPanelProvider({
     [rerender],
   );
 
-  const switchTo = useCallback((rawId: number | string) => {
-    const id = String(rawId);
+  const switchTo = useCallback(
+    (rawId: number | string) => {
+      const id = String(rawId);
 
-    navigationRef.current += 1;
-    formRef.current = undefined;
-    setState({ id, mode: 'edit' });
-    replaceRecordParam(id);
-  }, []);
+      navigationRef.current += 1;
+      formRef.current = undefined;
+      setState({ id, mode: 'edit' });
+      if (!embedded) replaceRecordParam(id);
+    },
+    [embedded],
+  );
 
   const expand = useCallback(() => {
     if (state.mode === 'closed') return;
@@ -325,6 +345,7 @@ export function RecordPanelProvider({
       close,
       collectionSlug,
       create,
+      embedded,
       enabled,
       expand,
       guard,
@@ -345,6 +366,7 @@ export function RecordPanelProvider({
       close,
       collectionSlug,
       create,
+      embedded,
       enabled,
       expand,
       guard,
@@ -392,6 +414,7 @@ const CLOSED: RecordPanelContextValue = {
   close: noop,
   collectionSlug: '',
   create: noop,
+  embedded: false,
   enabled: false,
   expand: noop,
   guard: (action) => action(),

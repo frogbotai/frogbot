@@ -1898,5 +1898,15 @@
     "page": "admin/record-panel",
     "heading": "Components",
     "type": "import('frogbot').RecordPanelComponents"
+  },
+  {
+    "page": "chat/side-panel",
+    "heading": "File viewers",
+    "type": "import('frogbot').ChatFileViewerConfig"
+  },
+  {
+    "page": "chat/side-panel",
+    "heading": "File viewers",
+    "type": "import('@frogbotai/ui/chat').FileViewer"
   }
 ]

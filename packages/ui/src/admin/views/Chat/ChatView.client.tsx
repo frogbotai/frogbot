@@ -20,15 +20,19 @@ import { AgentSelector } from '../../../chat/agent-selector.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import { Chat } from '../../../chat/chat.js';
 import { CompactionPart } from '../../../chat/compaction-part.js';
+import type { ChatContextPart } from '../../../chat/context-chips.js';
 import type { DataRenderer } from '../../../chat/data-part.js';
 import type { GreetingProps } from '../../../chat/greeting.js';
 import { ModelSelector } from '../../../chat/model-selector.js';
+import type { FileViewer } from '../../../chat/panel/file-viewers.js';
 import { ChatProvider, useChatProvider } from '../../../chat/provider.js';
 import { createRestChatAdapter } from '../../../chat/rest/adapter.js';
 import { cookieFetch } from '../../../chat/rest/auth.js';
 import type { ToolRenderer } from '../../../chat/tool-registry.js';
 import { emitChatMutation, useChatDocument } from '../../../chat/use-chats.js';
+import { SidePanelProvider, useSidePanel } from '../../../components/side-panel-host.js';
 import { shallowRouteState } from '../../utilities/shallowRoute.js';
+import { ChatRecordPanel } from './ChatRecordPanel.client.js';
 
 const adapter = createRestChatAdapter({ fetch: cookieFetch() });
 const chatPicksPreference = 'frogbot-chat-picks';
@@ -74,6 +78,8 @@ export type ChatViewClientProps = {
   documentPath: string;
   /** An `https` URL with `{host}` that link rows load a site's icon from, or none for letters. */
   faviconTemplate?: string;
+  /** The app's viewers for files opened in the side panel, from `admin.components.chat.fileViewers`. */
+  fileViewers?: readonly FileViewer[];
   initialChat?: ChatDocument;
   initialMessages: UIMessage[];
   icon?: ReactNode;
@@ -97,6 +103,7 @@ export function ChatViewClient({
   chatsSlug,
   documentPath,
   faviconTemplate,
+  fileViewers,
   initialChat,
   initialMessages,
   initialSelection,
@@ -170,6 +177,8 @@ export function ChatViewClient({
         adapter={adapter}
         dataRenderers={DATA_RENDERERS}
         faviconUrl={faviconUrl}
+        fileViewers={fileViewers}
+        recordPanel={ChatRecordPanel}
         sourceHref={({ collection, id }) =>
           formatAdminURL({
             adminRoute: config.routes.admin,
@@ -295,7 +304,7 @@ function ChatViewInner({
   userName,
 }: Omit<
   ChatViewClientProps,
-  'chatsSlug' | 'documentPath' | 'faviconTemplate' | 'toolRenderersByAgent'
+  'chatsSlug' | 'documentPath' | 'faviconTemplate' | 'fileViewers' | 'toolRenderersByAgent'
 > & {
   onChatIdChange: (chatId: string | number | undefined) => void;
   selectedAgent: string;
@@ -468,26 +477,51 @@ function ChatViewInner({
     : undefined;
 
   return (
-    <ChatComponent
-      {...chatComponentProps}
-      agent={activeAgent}
-      model={activeModel}
-      reasoning={activeReasoning}
-      {...(chatId === undefined ? {} : { chatId })}
-      {...(ChatGreeting ? { greeting: ChatGreeting } : {})}
-      {...(initialChat === undefined ? {} : { initialChat })}
-      initialMessages={initialMessages}
-      icon={icon}
-      logo={logo}
-      errorContent={false}
-      onError={(error) => toast.error(error.message)}
-      onChatIdChange={onChatIdChange}
-      composerStartSlot={controls}
-      userMessageActions={UserActions}
-      userName={userName}
-      assistantMessageActions={AssistantActions}
-    />
+    <SidePanelProvider key={chatId ?? 'new'}>
+      <ChatWithPanelContext
+        ChatComponent={ChatComponent}
+        {...chatComponentProps}
+        agent={activeAgent}
+        model={activeModel}
+        reasoning={activeReasoning}
+        {...(chatId === undefined ? {} : { chatId })}
+        {...(ChatGreeting ? { greeting: ChatGreeting } : {})}
+        {...(initialChat === undefined ? {} : { initialChat })}
+        initialMessages={initialMessages}
+        icon={icon}
+        logo={logo}
+        errorContent={false}
+        onError={(error) => toast.error(error.message)}
+        onChatIdChange={onChatIdChange}
+        composerStartSlot={controls}
+        userMessageActions={UserActions}
+        userName={userName}
+        assistantMessageActions={AssistantActions}
+      />
+    </SidePanelProvider>
   );
+}
+
+function ChatWithPanelContext({
+  ChatComponent,
+  ...props
+}: ChatProps & { ChatComponent: ComponentType<ChatProps> }) {
+  const entry = useSidePanel()?.entry;
+
+  const contextParts = useMemo<ChatContextPart[]>(
+    () =>
+      entry && entry.data === undefined
+        ? [
+            {
+              type: 'data-panel-context',
+              data: { kind: entry.kind, id: entry.id, label: entry.label },
+            },
+          ]
+        : [],
+    [entry],
+  );
+
+  return <ChatComponent {...props} contextParts={contextParts} />;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

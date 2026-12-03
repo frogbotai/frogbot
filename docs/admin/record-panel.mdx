@@ -39,6 +39,8 @@ The menu hides what the user can't do. Delete asks first, and moves the record t
 
 A replaced `Header` keeps the title in the body. Esc closes the panel unless a menu, picker or dialog inside it is open.
 
+The chat opens records in its own [side panel](/chat/side-panel) with this panel's header and form, for any collection, even one with `panel: false`. Closing it, or opening something else in the chat panel, asks first when the form has unsaved edits.
+
 ## Settings
 
 Settings go in `admin.panel`, React components in `admin.components.panel`, the same split as the edit view.

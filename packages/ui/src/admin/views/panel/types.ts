@@ -41,6 +41,8 @@ export type RecordPanelContextValue = {
    * `from: 'panel'` the open record becomes the parent its back link returns to, as with `open`.
    */
   create: (initialData?: Data, options?: RecordPanelCreateOptions) => void;
+  /** Whether the panel runs inside another side panel, such as the chat's, which owns its frame. */
+  embedded: boolean;
   /** Whether the collection has the panel. With `panel: false` records open their edit page. */
   enabled: boolean;
   /**

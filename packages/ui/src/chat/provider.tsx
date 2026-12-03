@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChatManifest } from '@frogbotai/protocol';
-import { createContext, type ReactNode, use, useEffect, useState } from 'react';
+import { type ComponentType, createContext, type ReactNode, use, useEffect, useState } from 'react';
 
 import type { ChatPlatformAdapter } from './adapter.js';
 import { ArtifactProvider } from './artifact.js';
@@ -10,6 +10,8 @@ import type { ComposerCommand, MentionSource } from './composer/context.js';
 import type { ComposerFeature } from './composer/features.js';
 import type { ComposerHistoryStorage } from './composer/history.js';
 import type { DataRenderer } from './data-part.js';
+import type { ChatRecordPanelProps } from './panel/entries.js';
+import type { FileViewer } from './panel/file-viewers.js';
 import type { SourceRecord } from './source-part.js';
 import type { ToolRenderer } from './tool-registry.js';
 
@@ -25,6 +27,8 @@ export type ChatProviderValue = {
   composerFeatures?: readonly ComposerFeature[];
   composerHistory?: ComposerHistoryStorage;
   faviconUrl?: (pageUrl: string) => string | undefined;
+  fileViewers?: readonly FileViewer[];
+  recordPanel?: ComponentType<ChatRecordPanelProps>;
   sourceHref?: (source: SourceRecord) => string | undefined;
 };
 
@@ -40,7 +44,9 @@ export function ChatProvider({
   composerHistory,
   dataRenderers = [],
   faviconUrl,
+  fileViewers,
   mentionSources,
+  recordPanel,
   sourceHref,
   toolRenderers = [],
 }: {
@@ -54,7 +60,11 @@ export function ChatProvider({
   dataRenderers?: readonly DataRenderer[];
   /** The favicon to show for a page in `LinkList`; without it, no favicon is requested. */
   faviconUrl?: (pageUrl: string) => string | undefined;
+  /** Viewers for files opened in the side panel, tried before core's. */
+  fileViewers?: readonly FileViewer[];
   mentionSources?: readonly MentionSource[];
+  /** Shows a record in the side panel, with its own bar; without it, records open by `sourceHref`. */
+  recordPanel?: ComponentType<ChatRecordPanelProps>;
   /** The link for a record a tool cited, such as its admin edit page; without it, sources are plain text. */
   sourceHref?: (source: SourceRecord) => string | undefined;
   toolRenderers?: readonly ToolRenderer[];
@@ -119,6 +129,8 @@ export function ChatProvider({
         composerFeatures,
         composerHistory,
         faviconUrl,
+        fileViewers,
+        recordPanel,
         sourceHref,
       }}
     >

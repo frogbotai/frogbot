@@ -1,0 +1,140 @@
+'use client';
+
+import { type ComponentType, useEffect, useState } from 'react';
+
+import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
+import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
+import type { ChatPlatformAdapter } from '../adapter.js';
+import { useChatProvider } from '../provider.js';
+import { coreFileViewers } from './core-viewers.js';
+import { type ChatRecordPanelProps, isLocalFile, recordFromEntry } from './entries.js';
+import { FileView } from './file-view.js';
+import { fileMediaType, type PanelFile } from './file-viewers.js';
+import { ViewerNotice } from './viewers/notice.js';
+
+async function loadFile(
+  entry: SidePanelEntry,
+  adapter: ChatPlatformAdapter,
+  signal: AbortSignal,
+): Promise<{ blob: Blob; mediaType: string; name: string }> {
+  if (isLocalFile(entry.data)) {
+    const { blob, name } = entry.data;
+
+    return { blob, mediaType: blob.type || 'text/plain', name };
+  }
+
+  if (entry.data !== undefined || !adapter.readAttachment) throw new Error('File unavailable');
+
+  const stored = await adapter.readAttachment(entry.id, { signal });
+  const name = entry.label === entry.id ? stored.filename : entry.label;
+
+  if ('text' in stored) {
+    const mediaType = stored.mediaType.startsWith('text/') ? stored.mediaType : 'text/plain';
+
+    return { blob: new Blob([stored.text], { type: mediaType }), mediaType, name };
+  }
+
+  return { blob: stored.blob, mediaType: stored.mediaType, name };
+}
+
+function usePanelFile(entry: SidePanelEntry | undefined, adapter: ChatPlatformAdapter | undefined) {
+  const [state, setState] = useState<{ entry: SidePanelEntry; file?: PanelFile; failed?: true }>();
+
+  useEffect(() => {
+    if (entry?.kind !== 'file' || !adapter) return;
+
+    const controller = new AbortController();
+    let url: string | undefined;
+
+    void loadFile(entry, adapter, controller.signal)
+      .then(async ({ blob, mediaType, name }) => {
+        const head = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
+
+        if (controller.signal.aborted) return;
+
+        url = URL.createObjectURL(blob);
+
+        setState({
+          entry,
+          file: { blob, mediaType: fileMediaType({ head, mediaType, name }), name, url },
+        });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState({ entry, failed: true });
+      });
+
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [adapter, entry]);
+
+  return state && state.entry === entry ? state : undefined;
+}
+
+function download(file: PanelFile) {
+  const link = document.createElement('a');
+
+  link.href = file.url;
+  link.download = file.name;
+  link.click();
+}
+
+/**
+ * What the chat's side panel shows for the open entry: files with the first matching file viewer
+ * (the app's `fileViewers`, then core's), and records with the app's `recordPanel`, which brings
+ * its own bar. The bar's ••• menu lists everything opened in this chat.
+ */
+export function ChatPanel() {
+  const panel = useSidePanel();
+  const provider = useChatProvider();
+  const entry = panel?.entry;
+  const loaded = usePanelFile(entry, provider?.adapter);
+
+  if (!panel || !entry) return null;
+
+  const record = recordFromEntry(entry);
+  const RecordPanel: ComponentType<ChatRecordPanelProps> | undefined = provider?.recordPanel;
+
+  if (record && RecordPanel) return <RecordPanel key={entry.id} {...record} />;
+
+  const others = panel.opened.filter((item) => item.kind !== entry.kind || item.id !== entry.id);
+  const file = loaded?.file;
+  const viewers = [...(provider?.fileViewers ?? []), ...coreFileViewers];
+
+  const menu =
+    others.length || file ? (
+      <>
+        {file ? (
+          <SidePanelMenuItem onSelect={() => download(file)}>Download</SidePanelMenuItem>
+        ) : null}
+        {others.map((item) => (
+          <SidePanelMenuItem key={`${item.kind}:${item.id}`} onSelect={() => panel.open(item)}>
+            {item.label}
+          </SidePanelMenuItem>
+        ))}
+      </>
+    ) : undefined;
+
+  return (
+    <div className="fb-chat-panel">
+      <SidePanelBar
+        back={panel.parent ? { label: panel.parent.label, onBack: panel.back } : undefined}
+        labels={{ expand: panel.expanded ? 'Collapse' : 'Expand' }}
+        menu={menu}
+        onClose={panel.close}
+        onExpand={() => panel.setExpanded(!panel.expanded)}
+        title={file?.name ?? entry.label}
+      />
+      <div className="fb-chat-panel__body">
+        {entry.kind !== 'file' ? (
+          <ViewerNotice>This can&apos;t be shown here.</ViewerNotice>
+        ) : loaded?.failed ? (
+          <ViewerNotice>This file couldn&apos;t be loaded.</ViewerNotice>
+        ) : file ? (
+          <FileView file={file} viewers={viewers} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
