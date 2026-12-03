@@ -1,4 +1,3 @@
-import type { CollectionBeforeSignInHook } from '../../collections/config/types.js';
 import {
   consumeOAuthState,
   createOAuthState,
@@ -10,8 +9,7 @@ import { problemResponse } from '../../errors/afterError.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { SignInMethod } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { finishSignIn } from './finish.js';
-import { resolveSignInIdentity } from './identity.js';
+import { completeSignIn } from './complete.js';
 
 async function routeURLs({
   req,
@@ -58,11 +56,9 @@ const unknownMethod = () => frogbotError('route.not-found', 'No sign-in method a
 export function buildSignInEndpoints({
   collectionSlug,
   methods,
-  beforeSignIn = [],
 }: {
   collectionSlug: string;
   methods: SignInMethod[];
-  beforeSignIn?: CollectionBeforeSignInHook[];
 }): Endpoint[] {
   if (!methods.length) return [];
   const methodFor = (req: FrogBotRequest) =>
@@ -156,53 +152,11 @@ export function buildSignInEndpoints({
             signal: req.signal,
           });
 
-          const userId = await resolveSignInIdentity({
+          return await completeSignIn({
             req,
             collectionSlug,
-            email: account?.email,
-          });
-
-          if (beforeSignIn.length) {
-            const user = await req.frogbot.findByID({
-              collection: collectionSlug,
-              id: userId,
-              overrideAccess: true,
-              showHiddenFields: true,
-              depth: 0,
-              req,
-            });
-
-            const config = await req.frogbot.config._internal.payloadConfig;
-            const collection = config.collections.find(({ slug }) => slug === collectionSlug)!;
-
-            for (const hook of beforeSignIn) {
-              const response = await hook({
-                collection,
-                context: req.context,
-                req,
-                user,
-                method: method.slug,
-                returnTo: intent.returnTo,
-              });
-
-              if (response) {
-                const answer = new Headers(response.headers);
-                answer.append('set-cookie', clearCookie);
-
-                return new Response(response.body, {
-                  status: response.status,
-                  statusText: response.statusText,
-                  headers: answer,
-                });
-              }
-            }
-          }
-
-          return await finishSignIn({
-            req,
-            collectionSlug,
-            userId,
             method: method.slug,
+            email: account?.email,
             returnTo: intent.returnTo,
             headers,
           });

@@ -196,7 +196,7 @@ export function buildPayloadConfig({
     out.collections = collections.map((collection) => withLocalizedRowRepair(collection, blocks));
   }
 
-  if (collections.some((collection) => collection.custom?.frogbot?.signIn?.length)) {
+  if (collections.some((collection) => collection.custom?.frogbot?.signInCollection)) {
     const adapter = config.db as PayloadConfig['db'];
     const db: PayloadConfig['db'] = {
       ...adapter,

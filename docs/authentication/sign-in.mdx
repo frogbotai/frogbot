@@ -267,6 +267,50 @@ GraphQL and Local API login fail for users who need a code. See [Limits](/plugin
 
 - `auth.strategies` authenticates later requests. `auth.signIn` configures interactive login methods.
 
+## Add a sign-in method from a plugin
+
+A plugin can add a sign-in method that isn't OAuth, such as SAML, with two exports. `enableSignIn` marks the collection at config time: it checks the requirements above, and FrogBot then treats the collection as it treats one with `auth.signIn`, including the session cookie strategy when `disableLocalStrategy` is set. `completeSignIn` ends the method's own callback once the identity provider has vouched for an email. It matches or creates the user under `access.create`, runs `verifyUser`, then the collection's `beforeSignIn` hooks (so two-factor still asks for its code), and issues the session.
+
+```ts
+import { completeSignIn, definePlugin, enableSignIn } from 'frogbot'
+
+export const myMethod = definePlugin({
+  slug: 'my-method',
+  plugin: ({ config }) => ({
+    ...config,
+    collections: config.collections.map((collection) =>
+      collection.slug === 'users'
+        ? {
+            ...enableSignIn(collection),
+            endpoints: [
+              ...(collection.endpoints ?? []),
+              {
+                path: '/my-method/finish',
+                method: 'get',
+                handler: async (req) => {
+                  const { email, returnTo } = await verifiedIdentity(req) // your method's checks
+                  return completeSignIn({
+                    req,
+                    collectionSlug: 'users',
+                    method: 'my-method',
+                    email,
+                    returnTo,
+                    verifyUser: ({ user }) => {
+                      // throw to refuse this user
+                    },
+                  })
+                },
+              },
+            ],
+          }
+        : collection,
+    ),
+  }),
+})
+```
+
+`returnTo` must be a path on the server's origin; anything else is refused before a user is touched. Pass `headers` to add a `set-cookie` that clears the method's own cookie, whether a hook pauses or the session is issued.
+
 ## Share an app with Gmail connections
 
 Gmail extends Google's OAuth recipe with mailbox scopes. Reuse the same app credentials while keeping login and Gmail authorization separate:

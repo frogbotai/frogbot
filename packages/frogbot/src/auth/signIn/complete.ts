@@ -1,0 +1,90 @@
+import type { TypeWithID } from 'payload';
+
+import { safeReturnTo } from '../../connections/oauth/state.js';
+import type { FrogBotRequest } from '../../types/request.js';
+import { finishSignIn } from './finish.js';
+import { resolveSignInIdentity } from './identity.js';
+
+/** Arguments for `completeSignIn`. */
+export type CompleteSignInArgs = {
+  req: FrogBotRequest;
+  collectionSlug: string;
+  /** The sign-in method's slug, passed to `beforeSignIn` hooks and set on `req.context.signIn`. */
+  method: string;
+  /** The email the identity provider vouched for. It is normalized, then matched or used to create the user under the collection's `access.create`. */
+  email: unknown;
+  /** A path on the server's origin; anything else throws before a user is resolved. */
+  returnTo: string;
+  /** Headers added to the response, whether a `beforeSignIn` hook pauses or sign-in finishes, such as a `set-cookie` that clears the method's own cookie. */
+  headers?: Headers;
+  /** Runs on the resolved user, read with `overrideAccess`, before `beforeSignIn` hooks. Throw to refuse sign-in. */
+  verifyUser?: (args: { req: FrogBotRequest; user: TypeWithID }) => void | Promise<void>;
+};
+
+function withHeaders(response: Response, headers: Headers): Response {
+  const answer = new Headers(response.headers);
+
+  headers.forEach((value, key) => {
+    if (key !== 'set-cookie' && !answer.has(key)) answer.set(key, value);
+  });
+
+  for (const cookie of headers.getSetCookie()) answer.append('set-cookie', cookie);
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: answer,
+  });
+}
+
+/**
+ * Signs in the person an identity provider vouched for: resolves or creates the user by email,
+ * runs `verifyUser`, then the collection's `beforeSignIn` hooks until one answers, and otherwise
+ * issues the session with `finishSignIn`. Every sign-in method ends with it, so none can skip a
+ * `beforeSignIn` hook such as two-factor.
+ */
+export async function completeSignIn({
+  req,
+  collectionSlug,
+  method,
+  email,
+  returnTo: requested,
+  headers = new Headers(),
+  verifyUser,
+}: CompleteSignInArgs): Promise<Response> {
+  const config = await req.frogbot.config._internal.payloadConfig;
+  const returnTo = safeReturnTo(requested, config.serverURL || new URL(req.url!).origin);
+  const userId = await resolveSignInIdentity({ req, collectionSlug, email });
+  const hooks =
+    req.frogbot.config.collections.find(({ slug }) => slug === collectionSlug)?.beforeSignIn ?? [];
+
+  if (verifyUser || hooks.length) {
+    const user = await req.frogbot.findByID({
+      collection: collectionSlug,
+      id: userId,
+      overrideAccess: true,
+      showHiddenFields: true,
+      depth: 0,
+      req,
+    });
+
+    await verifyUser?.({ req, user });
+
+    const collection = config.collections.find(({ slug }) => slug === collectionSlug)!;
+
+    for (const hook of hooks) {
+      const response = await hook({
+        collection,
+        context: req.context,
+        req,
+        user,
+        method,
+        returnTo,
+      });
+
+      if (response) return withHeaders(response, headers);
+    }
+  }
+
+  return finishSignIn({ req, collectionSlug, userId, method, returnTo, headers });
+}
