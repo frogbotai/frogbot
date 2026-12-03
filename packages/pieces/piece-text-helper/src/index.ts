@@ -20,7 +20,11 @@ const concatTextInput = z.object({
 
 const concatText = defineAction({
   slug: 'concatText',
-  label: 'Concatenate Text',
+  label: { en: 'Concatenate text' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `joined ${calls[0].input.texts.length} ${calls[0].input.texts.length === 1 ? 'text' : 'texts'}`
+      : `joined texts ${calls.length} times`,
   description: 'Concatenate two or more texts.',
   input: concatTextInput,
   output: textOutput,
@@ -43,7 +47,11 @@ const replaceTextInput = z.object({
 
 const replaceText = defineAction({
   slug: 'replaceText',
-  label: 'Replace Text',
+  label: { en: 'Replace text' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `replaced '${calls[0].input.searchValue}' in text`
+      : `replaced text ${calls.length} times`,
   description: 'Replace matches of a word, character, phrase, or regular expression.',
   input: replaceTextInput,
   output: textOutput,
@@ -61,7 +69,8 @@ const splitTextInput = z.object({
 
 const splitText = defineAction({
   slug: 'splitText',
-  label: 'Split Text',
+  label: { en: 'Split text' },
+  summary: ({ calls }) => (calls.length === 1 ? 'split a text' : `split ${calls.length} texts`),
   description: 'Split text by a delimiter.',
   input: splitTextInput,
   output: z.array(z.string()),
@@ -77,7 +86,11 @@ const findTextInput = z.object({
 
 const findText = defineAction({
   slug: 'findText',
-  label: 'Find Text',
+  label: { en: 'Find text' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `searched text for '${calls[0].input.expression}'`
+      : `searched text ${calls.length} times`,
   description: 'Find a substring using text or a regular expression.',
   input: findTextInput,
   output: z.array(z.string()).nullable(),
@@ -107,7 +120,11 @@ const markdownToHtmlInput = z.object({
 
 const convertMarkdownToHtml = defineAction({
   slug: 'convertMarkdownToHtml',
-  label: 'Convert Markdown to HTML',
+  label: { en: 'Convert Markdown to HTML' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'converted Markdown to HTML'
+      : `converted Markdown to HTML ${calls.length} times`,
   description: 'Convert Markdown to HTML.',
   input: markdownToHtmlInput,
   output: textOutput,
@@ -131,7 +148,11 @@ const htmlInput = z.object({ html: z.string().meta({ label: 'HTML Content' }) })
 
 const convertHtmlToMarkdown = defineAction({
   slug: 'convertHtmlToMarkdown',
-  label: 'Convert HTML to Markdown',
+  label: { en: 'Convert HTML to Markdown' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'converted HTML to Markdown'
+      : `converted HTML to Markdown ${calls.length} times`,
   description: 'Convert HTML to Markdown.',
   input: htmlInput,
   output: textOutput,
@@ -146,7 +167,9 @@ const convertHtmlToMarkdown = defineAction({
 
 const stripHtml = defineAction({
   slug: 'stripHtml',
-  label: 'Strip HTML',
+  label: { en: 'Strip HTML' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'stripped HTML from text' : `stripped HTML from ${calls.length} texts`,
   description: 'Remove HTML tags and return plain text.',
   input: htmlInput,
   output: textOutput,
@@ -159,7 +182,9 @@ const textInput = z.object({ text: z.string().meta({ label: 'Text' }) });
 
 const slugifyText = defineAction({
   slug: 'slugifyText',
-  label: 'Slugify Text',
+  label: { en: 'Slugify text' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'slugified a text' : `slugified ${calls.length} texts`,
   description: 'Convert text to a URL-friendly slug.',
   input: textInput,
   output: textOutput,
@@ -178,7 +203,9 @@ const defaultValueInput = z.object({
 
 const useDefaultValue = defineAction({
   slug: 'useDefaultValue',
-  label: 'Use Default Value',
+  label: { en: 'Use default value' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'applied a default value' : `applied ${calls.length} default values`,
   description: 'Return a default value when the input is empty.',
   input: defaultValueInput,
   output: z.union([z.string(), z.array(z.unknown())]),
@@ -196,7 +223,11 @@ const createTextTableInput = z.object({ data: z.array(tableRow).meta({ label: 'L
 
 const createTextTable = defineAction({
   slug: 'createTextTable',
-  label: 'Create Text Table',
+  label: { en: 'Create text table' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `made a text table of ${calls[0].input.data.length} ${calls[0].input.data.length === 1 ? 'row' : 'rows'}`
+      : `made ${calls.length} text tables`,
   description: 'Convert a list of objects to an ASCII text table.',
   input: createTextTableInput,
   output: textOutput,
@@ -222,6 +253,15 @@ const createTextTable = defineAction({
 
 const extractionTarget = z.enum(['title', 'links', 'images', 'headings', 'paragraphs', 'custom']);
 const extractionType = z.enum(['textContent', 'innerHtml', 'outerHtml', 'attribute']);
+const extractionNames = {
+  title: 'the title',
+  links: 'links',
+  images: 'images',
+  headings: 'headings',
+  paragraphs: 'paragraphs',
+  custom: 'elements',
+} as const;
+
 const extractFromHtmlInput = z.object({
   html: z.string().meta({ label: 'HTML Content' }),
   target: extractionTarget.default('title').meta({ label: 'Extraction Target' }),
@@ -233,7 +273,13 @@ const extractFromHtmlInput = z.object({
 
 const extractFromHtml = defineAction({
   slug: 'extractFromHtml',
-  label: 'Extract from HTML',
+  label: { en: 'Extract from HTML' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.target
+        ? `extracted ${extractionNames[calls[0].input.target]} from HTML`
+        : 'extracted from HTML'
+      : `extracted from HTML ${calls.length} times`,
   description: 'Extract specific elements or data from an HTML document.',
   input: extractFromHtmlInput,
   output: z.union([z.string(), z.array(z.string()), z.null()]),
