@@ -378,6 +378,28 @@ describe('fetchPage', () => {
     }
   });
 
+  it('reads the favicon from a page of unclosed <link tags in linear time', async () => {
+    for (const body of ['<link '.repeat(50_000), '<link'.repeat(40_000)]) {
+      const url = await serve(body);
+      const started = performance.now();
+
+      await http.fetchPage({ input: { url, timeout: 2 }, req: {} as never });
+
+      expect(performance.now() - started).toBeLessThan(2_000);
+    }
+  }, 60_000);
+
+  it('ignores a commented-out icon link', async () => {
+    const url = await serve(`<html><head>
+<!-- <link rel="icon" href="https://old-cdn.example/retired.ico"> -->
+<link rel="icon" href="https://cdn.example/current.ico">
+</head><body>Hi<!-- <link rel="icon" href="https://unclosed.example/x.ico"></body></html>`);
+
+    const result = await http.fetchPage({ input: { url }, req: {} as never });
+
+    expect(result.favicon).toBe('https://cdn.example/current.ico');
+  });
+
   it('refuses binary content', async () => {
     const url = await serve('PNG', { 'content-type': 'image/png' });
 
