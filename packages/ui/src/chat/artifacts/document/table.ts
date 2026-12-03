@@ -16,10 +16,15 @@ import {
   TableNode,
   TableRowNode,
 } from '@lexical/table';
-import type { ElementNode, LexicalNode } from 'lexical';
+import { $getState, $setState, createState, type ElementNode, type LexicalNode } from 'lexical';
 
 const TABLE_ROW = /^\|(.+)\|\s*$/;
 const TABLE_DIVIDER = /^\|(?:\s*:?-+:?\s*\|)+\s*$/;
+
+const alignState = createState('gfmAlign', {
+  parse: (value) =>
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [],
+});
 
 /** A row's cells, split on pipes that aren't escaped, with `\|` turned back into `|`. */
 export function splitCells(row: string): string[] {
@@ -57,7 +62,9 @@ export function tableTransformer(transformers: () => readonly Transformer[]): El
         lines.push(`| ${cells.map((cell) => cellMarkdown(cell, transformers())).join(' | ')} |`);
 
         if (cells.some((cell) => cell.hasHeaderState(TableCellHeaderStates.ROW))) {
-          lines.push(`| ${cells.map(() => '---').join(' | ')} |`);
+          const aligns = $getState(node, alignState);
+
+          lines.push(`| ${cells.map((_, index) => aligns[index] ?? '---').join(' | ')} |`);
         }
       }
 
@@ -70,7 +77,13 @@ export function tableTransformer(transformers: () => readonly Transformer[]): El
       if (TABLE_DIVIDER.test(match[0] ?? '')) {
         const header = table?.getLastChild();
 
-        if (!$isTableRowNode(header)) return false;
+        if (!$isTableRowNode(header) || !table) return false;
+
+        $setState(
+          table,
+          alignState,
+          splitCells(match[0] ?? '').map((cell) => cell.replace(/\s+/g, '')),
+        );
 
         for (const cell of header.getChildren()) {
           if ($isTableCellNode(cell)) {

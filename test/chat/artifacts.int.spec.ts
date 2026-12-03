@@ -254,6 +254,56 @@ describe('chat artifacts', () => {
     expect(((await listed.json()) as { totalDocs: number }).totalDocs).toBe(0);
   });
 
+  it('refuses a bulk update, so another chat can’t overwrite an artifact', async () => {
+    const owner = await signIn('owner@frogbot.local');
+    const stranger = await signIn('stranger@frogbot.local');
+    const { ctx } = await chatFor(owner.user);
+    const other = await chatFor(stranger.user);
+
+    const created = (await tool('artifact_create')(
+      { kind: 'document', title: 'Mine', content: 'secret plan' },
+      ctx,
+    )) as Written;
+
+    await booted.frogbot.handleRequest(
+      new Request(`http://localhost/api/${CHAT_ARTIFACTS_SLUG}?where[kind][equals]=document`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', authorization: `JWT ${stranger.token}` },
+        body: JSON.stringify({ content: 'pwned', chat: other.chatId }),
+      }),
+    );
+
+    const doc = await booted.frogbot.findByID({
+      collection: CHAT_ARTIFACTS_SLUG,
+      id: created.id,
+      overrideAccess: true,
+    });
+
+    expect(doc).toMatchObject({ content: 'secret plan', revision: 1 });
+  });
+
+  it('saves only one of two writes made from the same revision', async () => {
+    const { user } = await signIn('owner@frogbot.local');
+    const { ctx } = await chatFor(user);
+
+    const created = (await tool('artifact_create')(
+      { kind: 'document', title: 'T', content: 'base' },
+      ctx,
+    )) as Written;
+
+    const results = await Promise.all([
+      tool('artifact_write')({ id: created.id, baseRevision: 1, content: 'A' }, ctx),
+      tool('artifact_write')({ id: created.id, baseRevision: 1, content: 'B' }, ctx),
+    ]);
+
+    const saved = results.filter((result) => (result as Conflict).code !== 'version_conflict');
+    const conflict = results.find((result) => (result as Conflict).code === 'version_conflict');
+
+    expect(saved).toHaveLength(1);
+    expect(conflict).toMatchObject({ currentRevision: 2, updatedBy: 'agent' });
+    expect(await tool('artifact_read')({ id: created.id }, ctx)).toMatchObject({ revision: 2 });
+  });
+
   it('rejects content that doesn’t fit the kind and deletes artifacts with their chat', async () => {
     const { user, token } = await signIn('owner@frogbot.local');
     const { chatId, ctx } = await chatFor(user);

@@ -36,7 +36,7 @@ const answer = 42;
 ---
 
 | Name | Notes |
-| --- | --- |
+| :--- | ---: |
 | Pipe | a \\| b |
 | **Bold** | [Acme](record:companies/42) |
 

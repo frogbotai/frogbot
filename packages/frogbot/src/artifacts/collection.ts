@@ -55,6 +55,53 @@ async function writableChat({
   return chat !== undefined && canWriteChat({ req, chat });
 }
 
+function versionConflict(artifact: ArtifactDocument | undefined) {
+  return frogbotError('artifact.version-conflict', {
+    data: {
+      code: 'version_conflict',
+      currentRevision: artifact?.revision ?? 0,
+      updatedBy: artifact?.updatedBy ?? 'person',
+      latestContent: artifact?.content,
+    },
+  });
+}
+
+async function claimRevision({
+  req,
+  artifact,
+  base,
+}: {
+  req: FrogBotRequest;
+  artifact: ArtifactDocument;
+  base: number;
+}): Promise<void> {
+  if (base !== artifact.revision) throw versionConflict(artifact);
+
+  const payloadReq = toPayloadRequest(req);
+
+  const claimed = await payloadReq.payload.db.updateOne({
+    collection: CHAT_ARTIFACTS_SLUG,
+    where: { and: [{ id: { equals: artifact.id } }, { revision: { equals: base } }] },
+    data: { revision: base + 1 },
+    options: { atomic: true },
+    req: payloadReq,
+  });
+
+  if (claimed) return;
+
+  const latest = (await req.frogbot
+    .findByID({
+      collection: CHAT_ARTIFACTS_SLUG,
+      id: artifact.id,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    })
+    .catch(() => undefined)) as ArtifactDocument | undefined;
+
+  throw versionConflict(latest);
+}
+
 function toVersion({
   id,
   createdAt,
@@ -136,14 +183,11 @@ export function defaultChatArtifactsCollection({
     return chats ? scopeWhere(chats, 'chat') : false;
   };
 
-  const write: Access = async ({ req, id, data }) => {
-    if (id === undefined) {
-      return writableChat({
-        req,
-        chatsSlug,
-        chatId: relationId((data as { chat?: unknown })?.chat),
-      });
-    }
+  const create: Access = ({ req, data }) =>
+    writableChat({ req, chatsSlug, chatId: relationId((data as { chat?: unknown })?.chat) });
+
+  const write: Access = async ({ req, id }) => {
+    if (id === undefined) return false;
 
     const artifact = (await req.frogbot
       .findByID({ collection: CHAT_ARTIFACTS_SLUG, id, depth: 0, req, overrideAccess: true })
@@ -160,10 +204,10 @@ export function defaultChatArtifactsCollection({
     typescript: { interface: 'FrogBotChatArtifact' },
     admin: { hidden: true, useAsTitle: 'title' },
     graphQL: false,
-    access: { create: write, read, update: write, delete: write },
+    access: { create, read, update: write, delete: write },
     hooks: {
       beforeChange: [
-        ({ collection, data, operation, originalDoc, req }) => {
+        async ({ collection, data, operation, originalDoc, req }) => {
           const original = originalDoc as ArtifactDocument | undefined;
           const kindSlug = operation === 'update' ? original?.kind : (data.kind as unknown);
           const kind = typeof kindSlug === 'string' ? bySlug.get(kindSlug) : undefined;
@@ -196,15 +240,8 @@ export function defaultChatArtifactsCollection({
           const current = original?.revision ?? 0;
           const base = data.revision;
 
-          if (typeof base === 'number' && base !== current) {
-            throw frogbotError('artifact.version-conflict', {
-              data: {
-                code: 'version_conflict',
-                currentRevision: current,
-                updatedBy: original?.updatedBy ?? 'person',
-                latestContent: original?.content,
-              },
-            });
+          if (typeof base === 'number' && original) {
+            await claimRevision({ req, artifact: original, base });
           }
 
           return {
