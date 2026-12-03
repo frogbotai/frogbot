@@ -184,7 +184,7 @@ The label depends on the part:
 | A file | `Attached file "notes.md":`, using the file name in the message part, or the stored name when the part has none. |
 | A `file-reference` part with `origin: 'paste'`, or a `data-paste` part | `Pasted text:` |
 
-After each attachment the user can read, the model receives a line naming the file's pointer, such as `Attached file: report.pdf (asset:12)`, so it can hand the file to a [piece](/pieces/overview#file-input). Control characters in the name become spaces, and names longer than 200 characters are cut.
+After each attachment the user can read, the model receives a line naming the file's pointer, such as `Attached file: "report.pdf" (asset:12)`, so it can hand the file to a [piece](/pieces/overview#file-input). The name is quoted with its quotes and backslashes escaped, control characters in it become spaces, and names longer than 200 characters are cut.
 
 SVG files are text. A leading byte-order mark is dropped, and bytes that aren't valid UTF-8 become `�`. FrogBot sets no size limit on text.
 

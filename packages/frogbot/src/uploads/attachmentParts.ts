@@ -212,7 +212,7 @@ function isLineBreaking(char: string): boolean {
   return code < 0x20 || code === 0x7f || code === 0x2028 || code === 0x2029;
 }
 
-/** The line after each attachment that names its pointer, since a file part carries no ID. */
+/** The line after each attachment that names its pointer, since a file part carries no ID. The name is quoted, so it can't add a pointer of its own. */
 export function attachmentLine({
   filename,
   pointer,
@@ -220,13 +220,11 @@ export function attachmentLine({
   filename: string;
   pointer: string;
 }): string {
-  const name = Array.from(filename, (char) => (isLineBreaking(char) ? ' ' : char))
-    .join('')
-    .trim();
+  const chars = Array.from(filename.trim(), (char) => (isLineBreaking(char) ? ' ' : char));
+  const name =
+    chars.length > MAX_LINE_NAME ? `${chars.slice(0, MAX_LINE_NAME).join('')}…` : chars.join('');
 
-  const capped = name.length > MAX_LINE_NAME ? `${name.slice(0, MAX_LINE_NAME)}…` : name;
-
-  return `Attached file: ${capped || 'file'} (${pointer})`;
+  return `Attached file: ${JSON.stringify(name || 'file')} (${pointer})`;
 }
 
 function markerName({ kind, filename }: { kind?: AttachmentKind; filename?: string }): string {
