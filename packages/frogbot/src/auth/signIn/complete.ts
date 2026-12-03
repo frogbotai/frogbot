@@ -1,8 +1,9 @@
 import type { TypeWithID } from 'payload';
 
 import { safeReturnTo } from '../../connections/oauth/state.js';
+import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { coordinatesSessions } from '../operation.js';
+import { coordinatesSessions, withSessionOperation } from '../operation.js';
 import { finishSignIn } from './finish.js';
 import { resolveSignInIdentity } from './identity.js';
 
@@ -36,6 +37,44 @@ function withHeaders(response: Response, headers: Headers): Response {
     statusText: response.statusText,
     headers: answer,
   });
+}
+
+async function discardUser({
+  req,
+  collectionSlug,
+  userId,
+}: {
+  req: FrogBotRequest;
+  collectionSlug: string;
+  userId: string | number;
+}): Promise<void> {
+  try {
+    await withSessionOperation({
+      req,
+      collectionSlug,
+      fn: async () => {
+        const user = await req.frogbot.db.findOne<TypeWithID & { sessions?: unknown[] }>({
+          collection: collectionSlug,
+          req: toPayloadRequest(req),
+          where: { id: { equals: userId } },
+        });
+
+        if (!user || user.sessions?.length) return;
+
+        await req.frogbot.delete({
+          collection: collectionSlug,
+          id: userId,
+          overrideAccess: true,
+          req,
+        });
+      },
+    });
+  } catch (error) {
+    req.frogbot.logger.error({
+      err: error,
+      msg: `[frogbot] Could not delete refused user ${userId}.`,
+    });
+  }
 }
 
 /**
@@ -92,14 +131,7 @@ export async function completeSignIn({
         if (response) return withHeaders(response, headers);
       }
     } catch (error) {
-      if (created) {
-        await req.frogbot.delete({
-          collection: collectionSlug,
-          id: userId,
-          overrideAccess: true,
-          req,
-        });
-      }
+      if (created) await discardUser({ req, collectionSlug, userId });
 
       throw error;
     }
