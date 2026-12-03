@@ -135,7 +135,7 @@ export async function oidcAccount({
   if (sub !== id.sub) throw new Error(`${issuer} userinfo names another person than its ID token.`);
 
   const sent = z.record(z.string(), z.unknown()).parse(body);
-  const missing = claims.find((claim) => sent[claim] === undefined || sent[claim] === null);
+  const missing = claims.find((claim) => !Object.hasOwn(sent, claim) || sent[claim] === null);
   if (missing) {
     throw frogbotError('oauth.account', {
       detail: `${label} sent no \`${missing}\` claim, so the sign-in was refused.`,

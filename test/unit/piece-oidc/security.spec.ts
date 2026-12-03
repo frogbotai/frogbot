@@ -111,6 +111,13 @@ describe('requested userinfo claims', () => {
     }
   });
 
+  it('refuses a missing claim named like an Object.prototype key', async () => {
+    await expect(lookup({ userinfo: {}, claims: ['constructor'] })).rejects.toMatchObject({
+      code: 'oauth.account',
+      message: 'Okta sent no `constructor` claim, so the sign-in was refused.',
+    });
+  });
+
   it('ignores a groups claim that only the unchecked ID token carries', async () => {
     await expect(
       lookup({ userinfo: {}, claims: ['groups'], token: idToken({ groups: ['app-admins'] }) }),
