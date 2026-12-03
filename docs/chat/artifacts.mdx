@@ -61,7 +61,7 @@ Artifacts live in a hidden collection beside chats and messages, `frogbot-chat-a
 - Every agent save is its own version.
 - A person's saves within a minute of their version's start update that version, so typing makes one version, not hundreds.
 
-Reading an artifact follows its chat: whoever can read the chat can read its artifacts. Creating, updating and deleting need a chat the caller may write to. Deleting a chat deletes its artifacts.
+Reading an artifact follows its chat: whoever can read the chat can read its artifacts. Creating, updating and deleting need a chat the caller may write to, one artifact at a time: bulk updates and deletes by `where` are refused. Deleting a chat deletes its artifacts.
 
 | Field | Type | Description |
 | --- | --- | --- |

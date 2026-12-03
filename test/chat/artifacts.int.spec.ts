@@ -300,8 +300,28 @@ describe('chat artifacts', () => {
     const conflict = results.find((result) => (result as Conflict).code === 'version_conflict');
 
     expect(saved).toHaveLength(1);
-    expect(conflict).toMatchObject({ currentRevision: 2, updatedBy: 'agent' });
-    expect(await tool('artifact_read')({ id: created.id }, ctx)).toMatchObject({ revision: 2 });
+
+    const winner = (await tool('artifact_read')({ id: created.id }, ctx)) as { content: string };
+
+    expect(conflict).toMatchObject({
+      currentRevision: 2,
+      updatedBy: 'agent',
+      latestContent: winner.content,
+    });
+
+    const merged = (await tool('artifact_write')(
+      {
+        id: created.id,
+        baseRevision: (conflict as Conflict).currentRevision,
+        content: `${String((conflict as Conflict).latestContent)} + merged`,
+      },
+      ctx,
+    )) as Written;
+
+    expect(merged.revision).toBe(3);
+    expect(await tool('artifact_read')({ id: created.id }, ctx)).toMatchObject({
+      content: `${winner.content} + merged`,
+    });
   });
 
   it('rejects content that doesn’t fit the kind and deletes artifacts with their chat', async () => {

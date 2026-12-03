@@ -70,10 +70,12 @@ async function claimRevision({
   req,
   artifact,
   base,
+  change,
 }: {
   req: FrogBotRequest;
   artifact: ArtifactDocument;
   base: number;
+  change: Pick<ArtifactDocument, 'content' | 'updatedBy'> & { title?: string };
 }): Promise<void> {
   if (base !== artifact.revision) throw versionConflict(artifact);
 
@@ -82,7 +84,7 @@ async function claimRevision({
   const claimed = await payloadReq.payload.db.updateOne({
     collection: CHAT_ARTIFACTS_SLUG,
     where: { and: [{ id: { equals: artifact.id } }, { revision: { equals: base } }] },
-    data: { revision: base + 1 },
+    data: { ...change, revision: base + 1 },
     options: { atomic: true },
     req: payloadReq,
   });
@@ -239,9 +241,17 @@ export function defaultChatArtifactsCollection({
 
           const current = original?.revision ?? 0;
           const base = data.revision;
+          const updatedBy = authorOf(req);
 
           if (typeof base === 'number' && original) {
-            await claimRevision({ req, artifact: original, base });
+            const title = typeof data.title === 'string' ? { title: data.title } : {};
+
+            await claimRevision({
+              req,
+              artifact: original,
+              base,
+              change: { content: parsed.data, updatedBy, ...title },
+            });
           }
 
           return {
@@ -250,7 +260,7 @@ export function defaultChatArtifactsCollection({
             chat: original?.chat,
             content: parsed.data,
             revision: current + 1,
-            updatedBy: authorOf(req),
+            updatedBy,
           };
         },
       ],
