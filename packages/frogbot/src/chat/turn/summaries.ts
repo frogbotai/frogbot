@@ -107,13 +107,14 @@ function toolWords({
 }: SummarizeProps & { name: string; pile: RunToolPart[] }): string {
   const tool = tools.get(name);
   const summary = tool?.summary;
+  const arrived = pile.filter(({ state }) => state !== 'input-streaming');
 
-  if (summary !== undefined) {
+  if (summary !== undefined && arrived.length > 0) {
     try {
       const words =
         typeof summary === 'function'
           ? summary({
-              calls: pile.map(({ input, output, state }) =>
+              calls: arrived.map(({ input, output, state }) =>
                 state === 'output-available' ? { input, output } : { input },
               ),
               i18n,
@@ -154,8 +155,11 @@ export function summarizeRun({
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function hasCard(tool: AnyTool | undefined): boolean {
-  return !!tool && (isClientTool(tool) || tool.component !== undefined);
+function hasCard(tool: AnyTool | undefined, part: RunToolPart): boolean {
+  return (
+    !!tool &&
+    (tool.component !== undefined || (isClientTool(tool) && part.state === 'input-available'))
+  );
 }
 
 /** The summaries of a message's runs that have tool calls, by `runKey`. */
@@ -164,7 +168,7 @@ export function summarizeRuns({
   ...props
 }: SummarizeProps & { parts: readonly RunPart[] }): Record<string, string> {
   const ownRow = (part: RunToolPart) =>
-    hasOwnRow(part) || hasCard(props.tools.get(partToolName(part)!));
+    hasOwnRow(part) || hasCard(props.tools.get(partToolName(part)!), part);
 
   return Object.fromEntries(
     partRuns({ parts, ownRow }).flatMap(({ calls }) => {
@@ -212,10 +216,12 @@ function applyChunk(parts: RunPart[], chunk: UIMessageChunk): void {
     case 'tool-input-start':
     case 'tool-input-available': {
       const part = find(chunk.toolCallId);
-      const input = chunk.type === 'tool-input-available' ? chunk.input : undefined;
+      const arrived = chunk.type === 'tool-input-available';
+      const state = arrived ? 'input-available' : 'input-streaming';
+      const input = arrived ? chunk.input : undefined;
 
       if (part) {
-        part.input = input;
+        Object.assign(part, { state, input });
 
         return;
       }
@@ -224,7 +230,7 @@ function applyChunk(parts: RunPart[], chunk: UIMessageChunk): void {
         type: chunk.dynamic ? 'dynamic-tool' : `tool-${chunk.toolName}`,
         toolName: chunk.toolName,
         toolCallId: chunk.toolCallId,
-        state: 'input-available',
+        state,
         input,
       });
 
