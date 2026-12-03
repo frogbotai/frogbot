@@ -377,6 +377,19 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect(await users('stateless', 'race-stateless@example.com')).toHaveLength(1);
   });
 
+  it('deletes a refused new user whose id a deleted user, found by another sign-in, held before', async () => {
+    expect((await vouch('stateless', { email: 'old-id@example.com' })).status).toBe(200);
+    expect((await vouch('stateless', { email: 'old-id@example.com' })).status).toBe(200);
+
+    const [old] = await users('stateless', 'old-id@example.com');
+    await frogbot.delete({ collection: 'stateless', id: old.id, overrideAccess: true });
+
+    const refused = await vouch('stateless', { email: 'new-id@example.com', refuse: true });
+
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(await users('stateless', 'new-id@example.com')).toEqual([]);
+  });
+
   it('refuses a returnTo on another origin before resolving or creating a user', async () => {
     const response = await vouch('users', {
       email: 'elsewhere@example.com',
