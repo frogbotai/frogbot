@@ -2,6 +2,7 @@ import type { LanguageModelMiddleware, ModelMessage, ToolSet, UIMessage } from '
 import { generateId } from 'ai';
 import { convertToLanguageModelPrompt, createDefaultDownloadFunction } from 'ai/internal';
 
+import { markLastMessage } from '../../agents/promptCache.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { resolveModelInputs } from '../../ai/modelInputs.js';
 import type { SanitizedAIConfig } from '../../ai/types.js';
@@ -245,7 +246,10 @@ export function overflowRetry(run: CompactionRun): LanguageModelMiddleware {
       const first = prompt.findIndex(({ role }) => role !== 'system');
       const system = first < 0 ? prompt : prompt.slice(0, first);
       const messages = await convertToLanguageModelPrompt({
-        prompt: { instructions: undefined, messages: run.shape([...run.prefix!, ...run.rest]) },
+        prompt: {
+          instructions: undefined,
+          messages: markLastMessage(run.shape([...run.prefix!, ...run.rest])),
+        },
         supportedUrls: await supportedUrls,
         download: createDefaultDownloadFunction(),
         abortSignal: run.abortSignal,

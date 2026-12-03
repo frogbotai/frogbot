@@ -48,7 +48,7 @@ import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
 import { resolveAgentInstructions } from './instructions.js';
-import { cachedInstructions, markLastMessage } from './promptCache.js';
+import { cachedInstructions, cacheTtl, markLastMessage } from './promptCache.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
   assertAgentAccess,
@@ -89,6 +89,7 @@ type AgentRun = {
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
+  instructions?: string;
 };
 
 export function createAgentInstance(
@@ -155,6 +156,8 @@ export function createAgentInstance(
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
       const base = await resolveAgentInstructions(agentConfig, req);
       const instructions = memory ? `${base}\n\n${await pinnedMemoryPrompt(memory)}` : base;
+
+      run.instructions = instructions;
 
       return {
         ...call,
@@ -264,6 +267,8 @@ export function createAgentInstance(
           const stepMessages = withRecalled(compacted, await run.recalled);
 
           const stepModel = run.op.chatModel(model);
+          const shaped = shape(stepMessages);
+          const ttl = cacheTtl(shaped);
 
           return {
             model:
@@ -271,7 +276,8 @@ export function createAgentInstance(
                 ? wrapLanguageModel({ model: stepModel, middleware: overflowRetry(run.compaction) })
                 : stepModel,
             ...(providerOptions ? { providerOptions } : {}),
-            messages: markLastMessage(shape(stepMessages)),
+            ...(ttl === '1h' ? { instructions: cachedInstructions(run.instructions!, ttl) } : {}),
+            messages: markLastMessage(shaped, ttl),
           };
         },
       };

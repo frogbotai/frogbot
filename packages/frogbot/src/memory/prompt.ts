@@ -118,12 +118,21 @@ export async function recallMemories(
   return { role: 'user', content: savedMemories(hits.map(({ memory }) => memoryLine(memory))) };
 }
 
-/** Puts the recalled message right before the last user message, after the stable prefix. */
+/**
+ * Puts the recalled message right before the last user message, after the stable prefix. A later tool step's messages
+ * already hold it, so they come back unchanged and the prompt only grows at the end.
+ */
 export function withRecalled(
   messages: ModelMessage[],
   recalled: ModelMessage | undefined,
 ): ModelMessage[] {
   if (!recalled) return messages;
+
+  const text = textOf(recalled);
+
+  if (messages.some((message) => message.role === 'user' && textOf(message) === text)) {
+    return messages;
+  }
 
   const index = lastUserIndex(messages);
 
