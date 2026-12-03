@@ -1255,6 +1255,22 @@ describe('Chat tool approval', () => {
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body as string)).toEqual({ autoApprove: true });
   });
+
+  it('titles a tool card with the label from the manifest, else its slug', () => {
+    state.messages = [message, approvalMessage({})];
+
+    const title = () => document.querySelector('.fb-tool-card__title')?.textContent;
+    const { unmount } = render(<Chat agent="support" />);
+
+    expect(title()).toBe('close_ticket');
+
+    unmount();
+    state.agents = [{ ...supportAgent, toolLabels: { close_ticket: 'Close ticket' } }];
+
+    render(<Chat agent="support" />);
+
+    expect(title()).toBe('Close ticket');
+  });
 });
 
 describe('Chat composer parts', () => {
