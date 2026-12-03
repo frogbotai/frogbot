@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ChatInit, UIMessage } from 'ai';
 import { APICallError } from 'ai';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   status: 'ready',
@@ -154,6 +154,8 @@ async function sendTransportMessage() {
 }
 
 describe('Chat', () => {
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
     state.status = 'ready';
     state.error = undefined;
@@ -738,6 +740,86 @@ describe('Chat', () => {
     expect(working().hasAttribute('data-active')).toBe(false);
     expect(working().hasAttribute('aria-hidden')).toBe(false);
     expect(working().textContent).toBe('');
+  });
+
+  it('counts the turn below the thread, hiding it under answer text and pausing for an approval', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    const time = () => container.querySelector('.fb-working__time')?.textContent;
+    const reply = (parts: UIMessage['parts']): UIMessage => ({
+      id: 'a1',
+      role: 'assistant',
+      parts,
+    });
+
+    const close = {
+      type: 'dynamic-tool',
+      toolName: 'close_ticket',
+      toolCallId: 'call-1',
+      input: {},
+    } as const;
+
+    state.status = 'submitted';
+    state.messages = [message];
+
+    const { container, rerender } = render(<Chat {...props} />);
+
+    expect(time()).toBe('0s');
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    state.status = 'ready';
+
+    state.messages = [
+      message,
+      reply([{ ...close, state: 'approval-requested', approval: { id: 'ap-1' } }]),
+    ];
+
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBeUndefined();
+
+    act(() => {
+      vi.advanceTimersByTime(20_000);
+    });
+
+    state.messages = [
+      message,
+      reply([{ ...close, state: 'approval-responded', approval: { id: 'ap-1', approved: true } }]),
+    ];
+
+    rerender(<Chat {...props} />);
+    state.status = 'submitted';
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBe('5s');
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    state.status = 'streaming';
+
+    state.messages = [
+      message,
+      reply([
+        { ...close, state: 'output-available', output: 'closed' },
+        { type: 'text', text: 'Closed.', state: 'streaming' },
+      ]),
+    ];
+
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBeUndefined();
+    expect(container.querySelector('.fb-working [role=status]')?.textContent).toBe('Working');
+
+    state.status = 'ready';
+    rerender(<Chat {...props} />);
+
+    expect(container.querySelector('.fb-working')?.textContent).toBe('');
   });
 
   it('uses the agent avatar, then the icon prop, then the FrogBot favicon as the working logo', () => {

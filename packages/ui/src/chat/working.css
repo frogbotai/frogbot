@@ -30,6 +30,13 @@
     animation: fb-working-pulse 1.6s ease-in-out infinite;
   }
 
+  .fb-working__time {
+    margin-inline-start: 0.625rem;
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
   .fb-working__label {
     position: absolute;
     width: 1px;

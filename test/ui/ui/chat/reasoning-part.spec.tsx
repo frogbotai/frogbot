@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import type { ReasoningUIPart } from 'ai';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ReasoningPart } from '../../../../packages/ui/src/chat/reasoning-part';
 
@@ -27,7 +27,34 @@ describe('ReasoningPart', () => {
 
     expect(details?.open).toBe(false);
     expect(screen.queryByText('Thinking')).toBeNull();
-    expect(screen.getByText('Thought').className).toBe('fb-reasoning-part__summary');
+    expect(screen.getByText('Thought for 1s').className).toBe('fb-reasoning-part__summary');
+  });
+
+  describe('duration', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('reads Thought for 8s once a part it saw live finishes 8 seconds later', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+
+      const { rerender } = render(<ReasoningPart part={part('streaming')} />);
+
+      vi.setSystemTime(8_700);
+      rerender(<ReasoningPart part={part('done')} />);
+
+      expect(screen.getByText('Thought for 8s')).toBeTruthy();
+
+      vi.setSystemTime(20_000);
+      rerender(<ReasoningPart part={{ ...part('done'), text: 'Work, revised' }} />);
+
+      expect(screen.getByText('Thought for 8s')).toBeTruthy();
+    });
+
+    it('reads Thought for a part loaded already finished', () => {
+      render(<ReasoningPart part={part('done')} />);
+
+      expect(screen.getByText('Thought').className).toBe('fb-reasoning-part__summary');
+    });
   });
 
   it('keeps the open or closed state the user chose when the stream ends', () => {
