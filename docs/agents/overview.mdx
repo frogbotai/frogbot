@@ -554,7 +554,7 @@ Only text that the person and the agent wrote is searchable: tool inputs and res
 How it works:
 
 - Every message keeps a hidden, read-only `text` copy of its text parts, filled on each write. A custom `message: true` collection gets it too, and can't define its own `text` field.
-- The search indexes (named `chat`, on the chat and message collections) exist only while some agent sets `chatSearch`, so other apps pay no write cost and boot on every adapter.
+- The search indexes (named `chat`, on the chat and message collections) exist only while some agent sets `chatSearch`, so other apps pay no write cost and boot on every adapter. Turning it off drops them on the next schema push or migration, and turning it back on rebuilds them from the stored messages.
 - The first boot with `chatSearch` on fills `text` for messages stored before it existed, 500 at a time, so last month's chats are found right away.
 - The database must run lexical search: Postgres, SQLite, or MongoDB with [search indexes](/database/mongodb#collection-search). Otherwise startup fails with `search.not-implemented`. See [Database support](/search/overview#database-support).
 - There is no filter by Space yet.

@@ -5,7 +5,7 @@ import type { SearchResult } from '../../search/types.js';
 import type { AnyTool, ToolCtx } from '../../tools/types.js';
 import type { CollectionSlug } from '../../types/generated.js';
 import { relationID } from '../../utilities/relationID.js';
-import { messageText } from '../messageText.js';
+import { messageTextParts } from '../messageText.js';
 import { CHAT_SEARCH_INDEX } from './indexes.js';
 
 export const CHAT_SEARCH_TOOL_SLUGS = ['chat_search', 'chat_read'] as const;
@@ -279,8 +279,7 @@ function hitLine({ chat, message, snippet: text }: Hit): string {
 }
 
 function messageLine(message: MessageRow): string {
-  const text = messageText({ role: message.role, parts: message.parts })
-    .split('\n')
+  const text = messageTextParts({ role: message.role, parts: message.parts })
     .map((part) => (part.length > MAX_PART ? `${part.slice(0, MAX_PART)}…` : part))
     .join('\n');
 
