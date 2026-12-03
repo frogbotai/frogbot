@@ -92,6 +92,8 @@ describe.skipIf(database === 'mongodb')('memory search by meaning', () => {
         [billing]: [0, 1, 0],
         [paraphrase]: [0.9, 0.1, 0],
         [unrelated]: [0, 0, 1],
+        'Thanks!': [1, 0, 0],
+        ok: [0.95, 0.05, 0],
       },
     });
 
@@ -122,6 +124,14 @@ describe.skipIf(database === 'mongodb')('memory search by meaning', () => {
     await frogbot.memory.search({ scope: 'me', user, query });
 
     expect(model.requests.slice(before).map(({ input }) => input)).toEqual([[query]]);
+  });
+
+  it('searches nothing, and embeds nothing, for a query made only of stopwords', async () => {
+    const before = model.requests.length;
+
+    expect(await frogbot.memory.search({ scope: 'team', query: 'Thanks!' })).toEqual([]);
+    expect(await frogbot.memory.search({ scope: 'team', query: 'ok' })).toEqual([]);
+    expect(model.requests.slice(before)).toEqual([]);
   });
 
   it('drops a meaning-only match below the similarity floor', async () => {

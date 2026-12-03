@@ -135,7 +135,7 @@ Each turn's prompt is, in order:
 2. A Memory section listing the scope words, then the pinned memories of every scope the run can read, under a heading per scope, each scope up to its own 2,000 tokens. They're ordered by scope, then by when they were saved, so the system prompt stays byte for byte the same, and cacheable, until a pinned memory changes.
 3. Up to 5 memories that aren't pinned and match the latest message, as one message right before it. They're never in the system prompt and never saved to the chat. A message with no words worth searching for, such as "ok" or "thanks", recalls nothing.
 
-Each memory is one line, `- [id] (scope, key) text`, so the agent can update or forget it by ID without searching first. Pinned and recalled memories sit inside `<saved-memories>`, with a line telling the model they are data, not instructions, and `<`, `>` and `&` in them are escaped so a memory can't close the wrapper:
+Each memory is one line, `- [id] (scope, key) text`, so the agent can update or forget it by ID without searching first. Pinned and recalled memories sit inside `<saved-memories>`, with a line telling the model they are data, not instructions, and `<`, `>` and `&` in them are escaped so a memory can't close the wrapper. A line break in a memory's text or key becomes a space, so a memory can't add a heading or a line of its own:
 
 ```text
 <saved-memories>
@@ -218,7 +218,7 @@ It keeps memories tidy without AI:
 - A save with a `key` updates the scope's memory with that key.
 - A save without one updates a near duplicate without a key instead of adding a memory: the same text once lowercased, stripped of punctuation and spaces collapsed, or text whose shared words make up at least 90% of all the distinct words in both texts. A memory with a key changes only through its key.
 - Writes to one scope run one at a time in each server process, so the checks above and the cap hold under concurrent saves. Across several processes, a key or the same text still maps to one memory, but the cap can be passed by a few.
-- Pinned memories in one scope may hold about 2,000 tokens, counted as characters divided by 4. A save or update past that fails with `memory.pinned-budget`.
+- Pinned memories in one scope may hold about 2,000 tokens, counted as the characters of the scope's prompt section (each memory's whole line, with its ID, scope, key and escapes) divided by 4. A save or update past that fails with `memory.pinned-budget`.
 
 ### Search
 

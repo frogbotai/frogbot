@@ -6,7 +6,11 @@ const IMAGE_TOKENS = 1_500;
 const PDF_TOKENS = 2_000;
 
 export function estimateTokens(text: string): number {
-  return Math.max(0, Math.round(text.length / CHARS_PER_TOKEN));
+  return estimateTokensOfLength(text.length);
+}
+
+export function estimateTokensOfLength(length: number): number {
+  return Math.max(0, Math.round(length / CHARS_PER_TOKEN));
 }
 
 export function estimateUIMessages(messages: readonly Pick<UIMessage, 'parts'>[]): number {
