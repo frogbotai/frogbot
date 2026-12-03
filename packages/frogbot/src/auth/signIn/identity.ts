@@ -130,6 +130,7 @@ export async function resolveSignInIdentity({
         });
 
         createdId = created.id;
+        await req.frogbot.kv.delete(reusedKey(collectionSlug, created.id));
       } catch (error) {
         if (
           !(error instanceof ValidationError) ||
