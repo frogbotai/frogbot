@@ -389,6 +389,7 @@ const testProjects = [
       'recordPanelBody.browser.spec.ts',
       'recordPanelSlots.browser.spec.ts',
       'sidePanelMatrix.browser.spec.ts',
+      'buttonPadding.browser.spec.ts',
     ],
   }),
   project({
