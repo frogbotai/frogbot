@@ -133,12 +133,28 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
   const indexed = (target: MemoryTarget) =>
     canIndexMemories({ atlasSearch, db: payloadOf(target).payload.db });
 
-  async function embed(target: MemoryTarget, text: string): Promise<number[] | undefined> {
-    if (!embeddingModel || !indexed(target)) return undefined;
+  let lastEmbedding: { text: string; vector: Promise<number[]> } | undefined;
 
+  function embed(target: MemoryTarget, text: string): Promise<number[] | undefined> {
+    if (!embeddingModel || !indexed(target)) return Promise.resolve(undefined);
+
+    if (lastEmbedding?.text !== text) {
+      const vector = embedText(target, embeddingModel, text);
+
+      lastEmbedding = { text, vector };
+
+      vector.catch(() => {
+        if (lastEmbedding?.vector === vector) lastEmbedding = undefined;
+      });
+    }
+
+    return lastEmbedding.vector;
+  }
+
+  async function embedText(target: MemoryTarget, model: ModelId, text: string): Promise<number[]> {
     try {
       const { embedding } = await target.req.frogbot.embed({
-        model: embeddingModel,
+        model,
         value: text,
         req: target.req,
         overrideAccess: true,
@@ -147,7 +163,7 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
       return embedding;
     } catch (error) {
       throw frogbotError('memory.unavailable', {
-        detail: `Embedding model '${embeddingModel}' failed. The server log has the provider's error.`,
+        detail: `Embedding model '${model}' failed. The server log has the provider's error.`,
         cause: error,
       });
     }
@@ -360,6 +376,7 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
         query,
         limit,
         vector: await embed(target, query),
+        floor: true,
       });
 
       return hits.map(({ doc, score }) => ({ memory: toMemory(doc), score }));
