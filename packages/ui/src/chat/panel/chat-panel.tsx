@@ -126,9 +126,7 @@ export function ChatPanel() {
 
   if (!panel || !entry) return null;
 
-  if (entry.kind === 'artifact') {
-    return <ArtifactPanel key={entry.id} entry={entry} others={nav.opened} />;
-  }
+  if (entry.kind === 'artifact') return <ArtifactPanel key={entry.id} entry={entry} />;
 
   if (entry.kind !== 'file' && entry.kind !== 'record') return <CloseUnknown close={panel.close} />;
 

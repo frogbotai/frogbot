@@ -1,9 +1,10 @@
 'use client';
 
-import { type ComponentType, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useState } from 'react';
 
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
+import { useChatPanelNav } from '../panel/panel-nav.js';
 import { ViewerNotice } from '../panel/viewers/notice.js';
 import { useArtifact, useArtifacts } from './context.js';
 import type { ArtifactAction, ArtifactPanelContext, ArtifactViewProps } from './types.js';
@@ -21,10 +22,11 @@ function serialize(value: unknown): string {
 /**
  * An artifact in the chat's side panel: its kind's component with the latest content, read-only
  * with an "Agent editing" status while the agent streams a write, and autosaving the person's
- * edits. `others` are the ••• menu's items for the rest of what this chat opened.
+ * edits.
  */
-export function ArtifactPanel({ entry, others }: { entry: SidePanelEntry; others?: ReactNode }) {
+export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   const panel = useSidePanel();
+  const nav = useChatPanelNav();
   const artifacts = useArtifacts();
   const state = useArtifact(entry.id);
   const [actions, setActions] = useState<readonly ArtifactAction[]>([]);
@@ -52,21 +54,21 @@ export function ArtifactPanel({ entry, others }: { entry: SidePanelEntry; others
   const title = record?.title ?? entry.label;
 
   const menu =
-    actions.length || others ? (
+    actions.length || nav.opened ? (
       <>
         {actions.map((action) => (
           <SidePanelMenuItem key={action.label} onSelect={action.onSelect}>
             {action.label}
           </SidePanelMenuItem>
         ))}
-        {others}
+        {nav.opened}
       </>
     ) : undefined;
 
   return (
     <div className="fb-chat-panel" data-artifact-kind={record?.kind}>
       <SidePanelBar
-        back={panel?.parent ? { label: panel.parent.label, onBack: panel.back } : undefined}
+        back={nav.back}
         labels={{ expand: panel?.expanded ? 'Collapse' : 'Expand' }}
         menu={menu}
         onClose={() => panel?.close()}
