@@ -44,6 +44,48 @@ const turn = vi.hoisted(() => ({
   stop: vi.fn(),
 }));
 
+const cacheMarkers = vi.hoisted(() => {
+  type Message = { providerOptions?: Record<string, Record<string, unknown>> };
+  type Step = { messages: Message[] } & Record<string, unknown>;
+
+  const marked = (message: Message | undefined) =>
+    message?.providerOptions?.unknown?.cache_control !== undefined;
+
+  const unmark = (message: Message): Message => {
+    if (!marked(message)) return message;
+
+    const { providerOptions: _, ...plain } = message;
+
+    return plain;
+  };
+
+  return {
+    strip(prepared: Record<string, unknown>): Record<string, unknown> {
+      const instructions = prepared.instructions as Message & { content: string };
+
+      if (!marked(instructions)) throw new Error('The instructions carry no cache marker.');
+
+      const prepareStep = prepared.prepareStep as (args: unknown) => Promise<Step>;
+
+      return {
+        ...prepared,
+        instructions: instructions.content,
+        prepareStep: async (args: unknown) => {
+          const step = await prepareStep(args);
+
+          const [last, ...earlier] = [...step.messages].reverse();
+
+          if ((last && !marked(last)) || earlier.some(marked)) {
+            throw new Error('Only the last message should carry a cache marker.');
+          }
+
+          return { ...step, messages: step.messages.map(unmark) };
+        },
+      };
+    },
+  };
+});
+
 vi.mock('ai', async (importOriginal) => {
   const original = await importOriginal<typeof AI>();
   type MockSettings = Record<string, unknown> & {
@@ -64,7 +106,10 @@ vi.mock('ai', async (importOriginal) => {
       }
 
       async prepare(call: Record<string, unknown>) {
-        agentState.prepared = await this.settings.prepareCall({ ...this.settings, ...call });
+        agentState.prepared = cacheMarkers.strip(
+          await this.settings.prepareCall({ ...this.settings, ...call }),
+        );
+
         this.record.prepared = agentState.prepared;
       }
 
@@ -1487,7 +1532,7 @@ describe('agent steer messages', () => {
     const step = await prepareStep({ messages });
 
     expect(step).toEqual({ model: expect.anything(), messages });
-    expect(step.messages).toBe(messages);
+    expect(step.messages).toEqual(messages);
   });
 
   it('does not steer runs without a chat', async () => {
@@ -1604,7 +1649,7 @@ describe('agent compaction', () => {
       steps: [],
     });
 
-    expect(step.messages).toBe(short);
+    expect(step.messages).toEqual(short);
     expect(generateText).not.toHaveBeenCalled();
   });
 
@@ -1706,7 +1751,7 @@ describe('agent compaction', () => {
       steps: [{ usage: { inputTokens: 3_900 }, response: { messages: [] } }],
     });
 
-    expect(step.messages).toBe(messages);
+    expect(step.messages).toEqual(messages);
     expect(step.model).not.toHaveProperty('doStream');
     expect(generateText).not.toHaveBeenCalled();
   });
@@ -1794,7 +1839,7 @@ describe('agent model input pass', () => {
 
     const step = await prepareStep({ messages, stepNumber: 0 });
 
-    expect(step.messages).toBe(messages);
+    expect(step.messages).toEqual(messages);
   });
 
   it('replaces images from the step a steer switches to a text-only model', async () => {
@@ -1812,7 +1857,7 @@ describe('agent model input pass', () => {
 
     const after = await prepareStep({ messages, stepNumber: 1 });
 
-    expect(before.messages).toBe(messages);
+    expect(before.messages).toEqual(messages);
     expect(after.messages).toEqual([
       photoMarker,
       { role: 'user', content: [{ type: 'text', text: 'Shorter' }] },

@@ -48,6 +48,7 @@ import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
 import { resolveAgentInstructions } from './instructions.js';
+import { cachedInstructions, markLastMessage } from './promptCache.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
   assertAgentAccess,
@@ -157,7 +158,7 @@ export function createAgentInstance(
 
       return {
         ...call,
-        instructions,
+        instructions: cachedInstructions(instructions),
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
         ...(mcpToolNames.length === 0 ? {} : { tools: { ...tools, ...run.mcpTools } }),
@@ -270,7 +271,7 @@ export function createAgentInstance(
                 ? wrapLanguageModel({ model: stepModel, middleware: overflowRetry(run.compaction) })
                 : stepModel,
             ...(providerOptions ? { providerOptions } : {}),
-            messages: shape(stepMessages),
+            messages: markLastMessage(shape(stepMessages)),
           };
         },
       };

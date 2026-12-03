@@ -130,6 +130,10 @@ export const supportAgent: AgentConfig = {
 
 The function runs on every run, including schedule and trigger runs, so keep it fast and cache slow reads yourself. An empty, whitespace-only or non-string result, or a thrown error, fails the run before the model is called. Skill discovery lines still follow the returned text.
 
+### Prompt caching
+
+Each model call in a run marks two cache breakpoints: the end of the system prompt and the newest message. Claude on Anthropic, Bedrock and Vertex then reads the unchanged prefix from cache on every tool step, and the system prompt on the next turn. OpenAI caches prefixes on its own, and providers without prompt caching ignore the markers. Text that differs on every run, such as the current time in `instructions`, changes the prefix and misses the cache, so put it in a tool or the user's message instead.
+
 ### Use the general preset
 
 `general()` provides FrogBot's default general-purpose instructions and the `general` slug. It sets `model: { options: '*' }`, which offers every configured chat model with `ai.defaultModel` as the default, subject to [`ai.access.generate`](/ai/overview#control-access). Configure that default and its provider.
