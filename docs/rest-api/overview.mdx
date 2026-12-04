@@ -245,7 +245,7 @@ import { headersWithCors } from 'frogbot'
 
 ## Errors
 
-Every REST failure is a [Problem](https://www.rfc-editor.org/rfc/rfc9457) with `Content-Type: application/problem+json`. That covers collections, auth, custom endpoints, agents and plugins. The SDK, MCP tools and the CLI send the same object.
+Every REST failure is a [Problem](https://www.rfc-editor.org/rfc/rfc9457) sent as `Content-Type: application/json`, so any client that reads JSON reads it. That covers collections, auth, custom endpoints, agents and plugins. The SDK, MCP tools and the CLI send the same object.
 
 ```json
 {

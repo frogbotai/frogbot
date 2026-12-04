@@ -1121,7 +1121,7 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
       const response = await browse(flow, { accept: 'application/json, */*' });
 
       expect(response.status).toBe(400);
-      expect(response.headers.get('content-type')).toContain('application/problem+json');
+      expect(response.headers.get('content-type')).toContain('application/json');
       expect(await response.json()).toMatchObject({ code: 'oauth.state', status: 400 });
     });
 

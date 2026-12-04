@@ -28,7 +28,7 @@ export function recordAppErrorResult(req: object, result: unknown): void {
   });
 }
 
-export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
+export const PROBLEM_CONTENT_TYPE = 'application/json';
 
 /** The incoming `X-Request-Id`, or a new `req_<16 hex>` id. */
 export function requestIdFor(req: { headers?: Headers } | undefined): string {

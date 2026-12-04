@@ -85,7 +85,7 @@ describe('@frogbotai/next routes', () => {
     )(new Request('http://localhost/api/nope'), {});
 
     expect(unknown.status).toBe(404);
-    expect(unknown.headers.get('content-type')).toContain('application/problem+json');
+    expect(unknown.headers.get('content-type')).toContain('application/json');
     expect(unknown.headers.get('access-control-allow-origin')).toBe('*');
     expect(await unknown.json()).toMatchObject({
       code: 'route.not-found',
