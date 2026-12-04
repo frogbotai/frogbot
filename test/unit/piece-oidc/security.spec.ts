@@ -18,7 +18,7 @@ describe('OpenID Connect issuer transport', () => {
   });
 });
 
-describe('requested userinfo claims', () => {
+describe('requested claims', () => {
   const issuer = 'https://claims.idp.example.com';
   const nonce = 'nonce-1';
   const encode = (part: unknown) => Buffer.from(JSON.stringify(part)).toString('base64url');
@@ -122,9 +122,49 @@ describe('requested userinfo claims', () => {
     });
   });
 
-  it('ignores a groups claim that only the unchecked ID token carries', async () => {
+  it('returns a requested groups claim that only the checked ID token carries', async () => {
     await expect(
       lookup({ userinfo: {}, claims: ['groups'], token: idToken({ groups: ['app-admins'] }) }),
+    ).resolves.toMatchObject({ claims: { groups: ['app-admins'] } });
+  });
+
+  it('takes the ID token claim over the userinfo one when both carry it', async () => {
+    await expect(
+      lookup({
+        userinfo: { groups: ['from-userinfo'] },
+        claims: ['groups'],
+        token: idToken({ groups: ['from-id-token'] }),
+      }),
+    ).resolves.toMatchObject({ claims: { groups: ['from-id-token'] } });
+  });
+
+  it('falls back to userinfo when the ID token claim is null', async () => {
+    await expect(
+      lookup({
+        userinfo: { groups: ['from-userinfo'] },
+        claims: ['groups'],
+        token: idToken({ groups: null }),
+      }),
+    ).resolves.toMatchObject({ claims: { groups: ['from-userinfo'] } });
+  });
+
+  it('never reads claims from an ID token that fails its checks', async () => {
+    await expect(
+      lookup({
+        userinfo: {},
+        claims: ['groups'],
+        token: idToken({ groups: ['app-admins'], aud: 'another-app' }),
+      }),
+    ).rejects.toThrow('returned no valid ID token');
+  });
+
+  it('refuses a wrong-type groups claim in the ID token, even when userinfo has a good one', async () => {
+    await expect(
+      lookup({
+        userinfo: { groups: ['app-users'] },
+        claims: ['groups'],
+        token: idToken({ groups: 'app-admins' }),
+      }),
     ).rejects.toMatchObject({ code: 'oauth.account' });
   });
 
