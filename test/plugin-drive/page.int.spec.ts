@@ -233,4 +233,73 @@ describe('Drive page endpoints', () => {
       400,
     );
   });
+
+  for (const order of ['file first', 'folder first'] as const) {
+    it(`deletes for good a trashed folder and a file trashed earlier inside it (${order})`, async () => {
+      const box = await folder(booted, ana, 'Box');
+      const early = await file(booted, ana, { name: 'early.txt', parent: box.id });
+
+      await post(ana, 'purge', { items: [item('file', early)], mode: 'trash' });
+      await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
+
+      expect(await names(ana, '?view=trash')).toEqual(['folder:Box', 'file:early.txt']);
+
+      const items =
+        order === 'file first'
+          ? [item('file', early), item('folder', box)]
+          : [item('folder', box), item('file', early)];
+
+      const deleted = await post<{ count: number }>(ana, 'purge', { items, mode: 'delete' });
+
+      expect([deleted.status, deleted.body.count]).toEqual([200, 2]);
+      expect(await names(ana, '?view=trash')).toEqual([]);
+    });
+  }
+
+  it('restores a folder with its contents after it was trashed twice', async () => {
+    const box = await folder(booted, ana, 'Box');
+    const inside = await file(booted, ana, { name: 'inside.txt', parent: box.id });
+
+    await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
+
+    const first = await deletedAt('folders', box.id);
+
+    await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
+
+    expect(await deletedAt('folders', box.id)).toEqual(first);
+    expect((await post(ana, 'restore', { items: [item('folder', box)] })).status).toBe(200);
+    expect(await deletedAt('files', inside.id)).toBeNull();
+  });
+
+  it('lists a trashed folder with many child folders on the first Trash page', async () => {
+    const top = await folder(booted, ana, 'zz Top');
+
+    for (let i = 0; i < 60; i += 1) {
+      await folder(booted, ana, `a${String(i).padStart(2, '0')}`, top.id);
+    }
+
+    await post(ana, 'purge', { items: [item('folder', top)], mode: 'trash' });
+
+    const page = await browse(ana, '?view=trash');
+
+    expect(page.body.items.map(({ name }) => name)).toEqual(['zz Top']);
+    expect(page.body.nextCursor).toBeNull();
+  });
+
+  it("keeps a file someone else trashed out of a viewer's Trash", async () => {
+    const memo = await file(booted, ana, { name: 'memo.txt' });
+
+    await share(booted, ana, item('file', memo), [{ to: 'user', user: sam.id, level: 'view' }]);
+    await post(ana, 'purge', { items: [item('file', memo)], mode: 'trash' });
+
+    expect(await names(sam, '?view=trash')).toEqual([]);
+    expect(await names(ana, '?view=trash')).toEqual(['file:memo.txt']);
+  });
+
+  it("answers drive.not-found when renaming a file the person can't read", async () => {
+    const memo = await file(booted, ana, { name: 'memo.txt' });
+    const res = await post(sam, 'rename', { item: item('file', memo), name: 'x.txt' });
+
+    expect([res.status, res.body.code]).toEqual([404, 'drive.not-found']);
+  });
 });
