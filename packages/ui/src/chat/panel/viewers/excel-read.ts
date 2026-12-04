@@ -1,6 +1,6 @@
 import readXlsxFile from 'read-excel-file/universal';
 
-import { OfficeZipError, readZip } from './office-zip.js';
+import { OfficeZipError, readZip, repackZip } from './office-zip.js';
 
 const MAX_CELLS = 5_000_000;
 const REFERENCE = /\sr="([A-Z]{0,3})(\d+)"/g;
@@ -20,12 +20,14 @@ function columnNumber(letters: string): number {
   return column;
 }
 
-function checkSheetSizes(bytes: Uint8Array) {
-  const sheets = readZip(bytes, (name) => /^xl\/worksheets\/[^/]+\.xml$/.test(name));
+const SHEET = /^xl\/worksheets\/[^/]+\.xml$/;
 
+function checkSheetSizes(files: Record<string, Uint8Array>) {
   let cells = 0;
 
-  for (const data of Object.values(sheets)) {
+  for (const [name, data] of Object.entries(files)) {
+    if (!SHEET.test(name)) continue;
+
     let rows = 0;
     let columns = 0;
 
@@ -55,9 +57,11 @@ function cellText(value: unknown): string {
 /** Reads every worksheet, keeping each one's first `limit` rows as text. */
 export async function readWorkbook(buffer: ArrayBuffer, limit: number): Promise<ExcelResult> {
   try {
-    checkSheetSizes(new Uint8Array(buffer));
+    const files = readZip(new Uint8Array(buffer), () => true);
 
-    const sheets = await readXlsxFile(buffer);
+    checkSheetSizes(files);
+
+    const sheets = await readXlsxFile(repackZip(files).buffer);
 
     return {
       sheets: sheets.map(({ sheet, data }) => ({

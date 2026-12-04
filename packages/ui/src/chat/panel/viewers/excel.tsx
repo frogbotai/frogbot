@@ -1,61 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { FileViewerProps } from '../file-viewers.js';
-import type { ExcelResult } from './excel-read.js';
 import { formatCount, ViewerNotice } from './notice.js';
-
-function readInWorker(buffer: ArrayBuffer, limit: number, onResult: (result: ExcelResult) => void) {
-  if (typeof Worker === 'undefined') {
-    let active = true;
-
-    void import('./excel-read.js')
-      .then(({ readWorkbook }) => readWorkbook(buffer, limit))
-      .then((result) => active && onResult(result));
-
-    return () => {
-      active = false;
-    };
-  }
-
-  const worker = new Worker(new URL('./excel-worker.js', import.meta.url), { type: 'module' });
-
-  worker.onmessage = (event: MessageEvent<ExcelResult>) => onResult(event.data);
-  worker.onerror = () => onResult({ error: 'invalid' });
-  worker.postMessage({ buffer, limit }, [buffer]);
-
-  return () => worker.terminate();
-}
+import { useOffice } from './use-office.js';
 
 export default function ExcelViewer({ caps, file }: FileViewerProps) {
-  const [state, setState] = useState<{ blob: Blob; result: ExcelResult }>();
-  const [active, setActive] = useState(0);
+  const [picked, setPicked] = useState<{ blob: Blob; index: number }>();
   const limit = caps.rows ?? 1000;
   const byteLimit = caps.bytes ?? Infinity;
   const tooLarge = file.blob.size > byteLimit;
-
-  useEffect(() => {
-    if (tooLarge) return;
-
-    const { blob } = file;
-    let stop: (() => void) | undefined;
-    let cancelled = false;
-
-    void blob.arrayBuffer().then((buffer) => {
-      if (cancelled) return;
-
-      stop = readInWorker(buffer, limit, (result) => {
-        setActive(0);
-        setState({ blob, result });
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-  }, [file, limit, tooLarge]);
+  const result = useOffice({ blob: file.blob, kind: 'excel', limit, skip: tooLarge });
+  const active = picked?.blob === file.blob ? picked.index : 0;
 
   if (tooLarge) {
     return (
@@ -66,9 +23,7 @@ export default function ExcelViewer({ caps, file }: FileViewerProps) {
     );
   }
 
-  const result = state?.blob === file.blob ? state.result : undefined;
-
-  if (!result) return null;
+  if (!result || 'files' in result || 'html' in result) return null;
 
   if ('error' in result) {
     return (
@@ -96,7 +51,7 @@ export default function ExcelViewer({ caps, file }: FileViewerProps) {
               aria-pressed={item === sheet}
               className="fb-file-view__tab"
               key={`${index}:${item.name}`}
-              onClick={() => setActive(index)}
+              onClick={() => setPicked({ blob: file.blob, index })}
               type="button"
             >
               {item.name}

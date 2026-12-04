@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 
 import type { FileViewer } from './file-viewers.js';
-import { zipProblem } from './viewers/office-zip.js';
+import { zipProblem } from './viewers/zip-problem.js';
 
 const MIB = 1024 * 1024;
 

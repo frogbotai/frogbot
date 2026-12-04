@@ -1,16 +1,8 @@
-import { readZip } from './office-zip.js';
+import { imageType } from './pptx-parts.js';
 
 const DRAWING = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const RELATIONSHIPS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/;
-const IMAGE_TYPES: Record<string, string> = {
-  bmp: 'image/bmp',
-  gif: 'image/gif',
-  jpeg: 'image/jpeg',
-  jpg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-};
 
 const utf8 = new TextDecoder();
 
@@ -92,23 +84,14 @@ function imageRefs(document: Document, rels: Map<string, string>): string[] {
     .filter((path): path is string => path !== undefined);
 }
 
-function imageType(path: string): string | undefined {
-  return IMAGE_TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()];
-}
-
-/** Reads the first `limit` slides in presentation order, and how many slides there are. */
+/**
+ * Reads the first `limit` slides in presentation order, and how many slides there are, from the
+ * parts the Office worker unzipped: the presentation and slide XML and every raster image.
+ */
 export function readPresentation(
-  bytes: Uint8Array,
+  files: Record<string, Uint8Array>,
   limit: number,
 ): { slides: PptxSlide[]; total: number } {
-  const files = readZip(
-    bytes,
-    (name) =>
-      name === 'ppt/presentation.xml' ||
-      name === 'ppt/_rels/presentation.xml.rels' ||
-      /^ppt\/slides\/(?:_rels\/)?slide\d+\.xml(?:\.rels)?$/.test(name),
-  );
-
   const order = slideOrder(files);
   const parsed = order.slice(0, limit).map((path) => {
     const document = xml(files[path]);
@@ -120,16 +103,13 @@ export function readPresentation(
     };
   });
 
-  const wanted = new Set(parsed.flatMap(({ refs }) => refs));
-  const media = wanted.size > 0 ? readZip(bytes, (name) => wanted.has(name)) : {};
-
   return {
     total: order.length,
     slides: parsed.map(({ paragraphs: text, refs }, index) => ({
       number: index + 1,
       paragraphs: text,
       images: [...new Set(refs)].flatMap((ref) => {
-        const data = media[ref];
+        const data = files[ref];
         const type = imageType(ref);
 
         return data && type ? [{ data: new Uint8Array(data), type }] : [];

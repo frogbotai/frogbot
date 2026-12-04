@@ -4,57 +4,55 @@ import { useEffect, useState } from 'react';
 
 import type { FileViewerProps } from '../file-viewers.js';
 import { formatCount, ViewerNotice } from './notice.js';
-import { officeError } from './office-zip.js';
+import { officeMessage } from './office-zip.js';
 import { readPresentation } from './pptx-read.js';
+import { useOffice } from './use-office.js';
 
 type Shown = { number: number; paragraphs: string[]; images: string[] };
 
-type Loaded = { blob: Blob; slides?: Shown[]; total?: number; error?: string };
+function show(files: Record<string, Uint8Array>, limit: number) {
+  try {
+    const { slides, total } = readPresentation(files, limit);
+
+    return {
+      total,
+      slides: slides.map(({ images, number, paragraphs }): Shown => ({
+        number,
+        paragraphs,
+        images: images.map(({ data, type }) => URL.createObjectURL(new Blob([data], { type }))),
+      })),
+    };
+  } catch {
+    return { error: officeMessage('invalid', 'PowerPoint') };
+  }
+}
 
 export default function PowerPointViewer({ caps, file }: FileViewerProps) {
-  const [state, setState] = useState<Loaded>();
   const limit = caps.pages ?? 100;
   const byteLimit = caps.bytes ?? Infinity;
   const tooLarge = file.blob.size > byteLimit;
+  const result = useOffice({ blob: file.blob, kind: 'powerpoint', skip: tooLarge });
+  const [shown, setShown] = useState<{ from: typeof result; view: ReturnType<typeof show> }>();
 
   useEffect(() => {
-    if (tooLarge) return;
+    if (!result || !('files' in result)) return;
 
-    const { blob } = file;
-    const urls: string[] = [];
-    let active = true;
+    const view = show(result.files, limit);
 
-    void blob.arrayBuffer().then((buffer) => {
-      if (!active) return;
-
-      try {
-        const { slides, total } = readPresentation(new Uint8Array(buffer), limit);
-
-        setState({
-          blob,
-          total,
-          slides: slides.map(({ images, number, paragraphs }) => ({
-            number,
-            paragraphs,
-            images: images.map(({ data, type }) => {
-              const url = URL.createObjectURL(new Blob([data], { type }));
-
-              urls.push(url);
-
-              return url;
-            }),
-          })),
-        });
-      } catch (error) {
-        setState({ blob, error: officeError(error, 'PowerPoint') });
-      }
-    });
+    setShown({ from: result, view });
 
     return () => {
-      active = false;
-      urls.forEach((url) => URL.revokeObjectURL(url));
+      if ('slides' in view)
+        view.slides.forEach(({ images }) => images.forEach((url) => URL.revokeObjectURL(url)));
     };
-  }, [file, limit, tooLarge]);
+  }, [limit, result]);
+
+  const current =
+    result && 'error' in result
+      ? { error: officeMessage(result.error, 'PowerPoint') }
+      : shown?.from === result
+        ? shown?.view
+        : undefined;
 
   if (tooLarge) {
     return (
@@ -65,11 +63,9 @@ export default function PowerPointViewer({ caps, file }: FileViewerProps) {
     );
   }
 
-  const current = state?.blob === file.blob ? state : undefined;
+  if (current && 'error' in current) return <ViewerNotice>{current.error}</ViewerNotice>;
 
-  if (current?.error) return <ViewerNotice>{current.error}</ViewerNotice>;
-
-  if (!current?.slides) return null;
+  if (!current) return null;
 
   if (current.slides.length === 0) {
     return <ViewerNotice>This presentation has no slides.</ViewerNotice>;

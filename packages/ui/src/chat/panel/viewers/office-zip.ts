@@ -1,4 +1,4 @@
-import { Inflate } from 'fflate';
+import { Inflate, zipSync } from 'fflate';
 
 const MAX_ENTRIES = 10_000;
 const MAX_EXPANDED_BYTES = 100 * 1024 * 1024;
@@ -11,17 +11,10 @@ export class OfficeZipError extends Error {
   }
 }
 
-/** A `problem` check for Office files: they are zip archives, so they start with `PK\x03\x04`. */
-export function zipProblem(label: string) {
-  return (bytes: Uint8Array): string | undefined =>
-    bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04
-      ? undefined
-      : `This file isn't a readable ${label} file.`;
-}
-
 const LOCAL = 0x04034b50;
 const CENTRAL = 0x02014b50;
 const END = 0x06054b50;
+const ZIP64_LOCATOR = 0x07064b50;
 const CHUNK = 16 * 1024;
 
 type ZipEntry = { compressed: number; method: number; name: string; offset: number; size: number };
@@ -38,11 +31,22 @@ function centralDirectory(bytes: Uint8Array): ZipEntry[] {
 
   if (end < 0 || view.getUint32(end, true) !== END) throw new OfficeZipError('invalid');
 
+  const disk = view.getUint16(end + 8, true);
   const count = view.getUint16(end + 10, true);
+  const size = view.getUint32(end + 12, true);
   let at = view.getUint32(end + 16, true);
   const entries: ZipEntry[] = [];
+  const seen = new Set<string>();
 
   if (count > MAX_ENTRIES) throw new OfficeZipError('too-large');
+
+  if (
+    disk !== count ||
+    at + size !== end ||
+    (end >= 20 && view.getUint32(end - 20, true) === ZIP64_LOCATOR)
+  ) {
+    throw new OfficeZipError('invalid');
+  }
 
   for (let index = 0; index < count; index += 1) {
     if (at + 46 > end || view.getUint32(at, true) !== CENTRAL) {
@@ -50,19 +54,24 @@ function centralDirectory(bytes: Uint8Array): ZipEntry[] {
     }
 
     const nameLength = view.getUint16(at + 28, true);
+    const name = names.decode(bytes.subarray(at + 46, at + 46 + nameLength));
+
+    if (seen.has(name)) throw new OfficeZipError('invalid');
+
+    seen.add(name);
 
     entries.push({
       method: view.getUint16(at + 10, true),
       compressed: view.getUint32(at + 20, true),
       size: view.getUint32(at + 24, true),
-      name: names.decode(bytes.subarray(at + 46, at + 46 + nameLength)),
+      name,
       offset: view.getUint32(at + 42, true),
     });
 
     at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
   }
 
-  if (entries.length === 0) throw new OfficeZipError('invalid');
+  if (entries.length === 0 || at !== end) throw new OfficeZipError('invalid');
 
   return entries;
 }
@@ -83,16 +92,17 @@ function entryData(bytes: Uint8Array, entry: ZipEntry): Uint8Array {
 }
 
 /**
- * Unzips the entries `wanted` picks. It reads the central directory, as JSZip and
- * read-excel-file do, and inflates every entry it lists while counting the real bytes, whatever
- * sizes the archive declares. So it refuses one with more than 10,000 entries or more than 100 MB
- * expanded as soon as it gets there, and the viewers check the same entries the readers open.
+ * Unzips the entries `wanted` picks. It reads the central directory and inflates every entry it
+ * lists while counting the real bytes, whatever sizes the archive declares, so it refuses one with
+ * more than 10,000 entries or more than 100 MB expanded as soon as it gets there. It also refuses
+ * any archive JSZip or fflate could read differently: split entry counts, a ZIP64 locator, bytes
+ * around the directory, or a repeated name.
  */
 export function readZip(
   bytes: Uint8Array,
   wanted: (name: string) => boolean,
 ): Record<string, Uint8Array> {
-  const out: Record<string, Uint8Array> = {};
+  const out = Object.create(null) as Record<string, Uint8Array>;
   let expanded = 0;
 
   for (const entry of centralDirectory(bytes)) {
@@ -114,6 +124,16 @@ export function readZip(
   }
 
   return out;
+}
+
+/** Entries from `readZip`, packed again as a stored archive, so a reader opens exactly what was counted. */
+export function repackZip(files: Record<string, Uint8Array>): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(zipSync(files, { level: 0 }));
+}
+
+/** The archive repacked from exactly the entries `readZip` counted, for the readers to open. */
+export function canonicalZip(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  return repackZip(readZip(bytes, () => true));
 }
 
 function inflate(data: Uint8Array, count: (chunk: Uint8Array) => void) {
@@ -145,8 +165,8 @@ function join(parts: Uint8Array[]): Uint8Array {
 }
 
 /** What a viewer says when an Office file can't be read. */
-export function officeError(error: unknown, label: string): string {
-  return error instanceof OfficeZipError && error.reason === 'too-large'
+export function officeMessage(reason: OfficeZipError['reason'], label: string): string {
+  return reason === 'too-large'
     ? `This ${label} file is too large to preview. Download it to open it.`
     : `This ${label} file couldn't be read. Download it to open it.`;
 }
