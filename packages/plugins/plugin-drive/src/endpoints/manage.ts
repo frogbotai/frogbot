@@ -205,6 +205,14 @@ export function renameEndpoint(runtime: DriveRuntime): Endpoint {
           );
         }
 
+        await req.frogbot.findByID({
+          collection: collectionOf(runtime, item.kind),
+          id: item.id,
+          depth: 0,
+          overrideAccess: false,
+          req,
+        });
+
         if (item.kind === 'folder') {
           await req.frogbot.update({
             collection: runtime.foldersSlug,
@@ -217,14 +225,6 @@ export function renameEndpoint(runtime: DriveRuntime): Endpoint {
 
           return Response.json({ item, name });
         }
-
-        await req.frogbot.findByID({
-          collection: runtime.filesSlug,
-          id: item.id,
-          depth: 0,
-          overrideAccess: false,
-          req,
-        });
 
         const file = await readPieceFile(req, 'plugin-drive', {
           id: formatPointer({ role: 'file', id: item.id }),
