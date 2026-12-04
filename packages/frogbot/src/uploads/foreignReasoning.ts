@@ -94,7 +94,7 @@ export function stepReasoning({
     return !ref || !sameFamily(ref, target);
   };
 
-  return messages.flatMap((message) => {
+  const sent = messages.flatMap((message) => {
     if (message.role !== 'assistant' || !Array.isArray(message.content)) return [message];
 
     const content = message.content.filter(
@@ -106,6 +106,11 @@ export function stepReasoning({
 
     return content.length === 0 ? [] : [{ ...message, content }];
   });
+
+  const unchanged =
+    sent.length === messages.length && sent.every((message, index) => message === messages[index]);
+
+  return unchanged ? messages : sent;
 }
 
 /**
