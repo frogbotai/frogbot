@@ -223,8 +223,10 @@ describe('Payload button selectors', () => {
     expect([...reducedMotion].sort()).toEqual([...transition].sort());
   });
 
-  it('leaves Payload buttons out of the hit-area rules, which break its form errors', () => {
-    expect([...anchored, ...hitArea, ...reach]).toEqual([]);
+  it('keeps the hit area of every listed control where it was while it slides', () => {
+    expect([...anchored].sort()).toEqual([...transition].sort());
+    expect([...hitArea].sort()).toEqual([...transition].sort());
+    expect([...reach].sort()).toEqual([...transition].sort());
   });
 
   it('lists every placed .btn that FrogBot styles, or marks it as staying still', () => {
