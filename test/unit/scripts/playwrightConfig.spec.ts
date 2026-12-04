@@ -20,6 +20,7 @@ const allProjects = [
   'plugin-seo',
   'plugin-import-export',
   'forms',
+  'roles-synced',
   'crm',
   'dojo',
   'first-user-blank',
