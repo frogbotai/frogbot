@@ -61,6 +61,7 @@ describe('Drive agent tools', () => {
       text: 'Quarterly kiwi forecast',
       parent: plans.id,
     });
+
     await runJobs(booted);
 
     expect(
