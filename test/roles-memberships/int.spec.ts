@@ -56,7 +56,7 @@ describe('roles from a memberships collection', () => {
     const financeReq = await booted.frogbot.createRequest({ user: finance });
     const memberReq = await booted.frogbot.createRequest({ user: member });
 
-    expect((await getRoles(financeReq)).sort()).toEqual(['finance', 'member']);
+    expect([...(await getRoles(financeReq))].sort()).toEqual(['finance', 'member']);
     expect(await getRoles(memberReq)).toEqual(['member']);
 
     const { docs } = await booted.frogbot.find({
