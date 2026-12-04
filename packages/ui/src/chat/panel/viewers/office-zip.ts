@@ -42,7 +42,7 @@ export function readZip(
       return;
     }
 
-    const keep = wanted(file.name) ? [] : undefined;
+    const keep: Uint8Array[] | undefined = wanted(file.name) ? [] : undefined;
 
     if (keep) chunks.set(file.name, keep);
 
