@@ -214,7 +214,7 @@ describe('Payload button selectors', () => {
     ({ body, prelude }) => prelude.includes('::after') && /inset-(?:block|inline)-/.test(body),
   );
 
-  const stillOnPurpose: string[] = [];
+  const stillOnPurpose = ['.form-submit .btn'];
 
   it('gives every listed control a transition, one direction and a reduced-motion reset', () => {
     expect(transition.length).toBeGreaterThan(0);
@@ -223,10 +223,8 @@ describe('Payload button selectors', () => {
     expect([...reducedMotion].sort()).toEqual([...transition].sort());
   });
 
-  it('keeps the hit area of every listed control where it was while it slides', () => {
-    expect([...anchored].sort()).toEqual([...transition].sort());
-    expect([...hitArea].sort()).toEqual([...transition].sort());
-    expect([...reach].sort()).toEqual([...transition].sort());
+  it('leaves Payload buttons out of the hit-area rules, which break its form errors', () => {
+    expect([...anchored, ...hitArea, ...reach]).toEqual([]);
   });
 
   it('lists every placed .btn that FrogBot styles, or marks it as staying still', () => {

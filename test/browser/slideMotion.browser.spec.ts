@@ -191,12 +191,6 @@ for (const { name, markup, point } of [
       '<div style="width: 240px"><button class="frogbot-settings-nav__item fb-slide-right-1" id="c" style="display: block; width: 100%" type="button">Account</button></div>',
     point: (box: DOMRect) => ({ x: box.left + 2, y: box.top + box.height / 2 }),
   },
-  {
-    name: 'a Payload dialog button keeps the 4px band under it',
-    markup:
-      '<div class="dialog__footer"><button class="btn btn--style-secondary" id="c" type="button">Cancel</button></div>',
-    point: (box: DOMRect) => ({ x: box.left + box.width / 2, y: box.bottom - 2 }),
-  },
 ]) {
   test(`hit testing: ${name}`, async ({ page }) => {
     await load(page, markup);

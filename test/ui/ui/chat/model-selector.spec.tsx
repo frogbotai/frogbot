@@ -798,7 +798,7 @@ describe('ModelSelector', () => {
   it('renders the trigger as a borderless text button', () => {
     render(<Harness />);
 
-    expect(trigger().className).toBe('fb-model-selector__trigger fb-slide-up-1');
+    expect(trigger().className).toBe('fb-model-selector__trigger fb-slide-none');
     expect(trigger().getAttribute('type')).toBe('button');
   });
 

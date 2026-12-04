@@ -131,7 +131,7 @@ export const ModelSelector = memo(function ModelSelector({
       }}
     >
       <PopoverTrigger asChild>
-        <button type="button" className="fb-model-selector__trigger fb-slide-up-1">
+        <button type="button" className="fb-model-selector__trigger fb-slide-none">
           {open ? (
             <span className="fb-model-selector__name">{openLabel}</span>
           ) : (
