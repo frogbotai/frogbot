@@ -25,7 +25,6 @@ export function askAgentTool({
 }: {
   targets: readonly [AskTarget, ...AskTarget[]];
 }): Tool<z.ZodType<AskAgentInput>, AskAgentResult> {
-  const slugs = targets.map(({ slug }) => slug) as [string, ...string[]];
   const lines = targets.map(
     ({ slug, name, description }) =>
       `- ${slug}${name && name !== slug ? ` (${name})` : ''}${description ? `: ${description}` : ''}`,
@@ -42,7 +41,7 @@ export function askAgentTool({
       ...lines,
     ].join('\n'),
     inputSchema: z.object({
-      agent: z.enum(slugs).describe('The agent to ask.'),
+      agent: z.string().describe('The slug of the agent to ask, from the list above.'),
       message: z.string().min(1).describe("The person's words, exactly as written."),
       context: z.string().optional().describe('Anything else the agent needs to answer.'),
       chatId: z

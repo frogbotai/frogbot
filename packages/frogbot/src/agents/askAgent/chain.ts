@@ -41,6 +41,7 @@ export async function consultChain({
       depth: 0,
       disableErrors: true,
       overrideAccess: true,
+      trash: true,
       req,
     })) as ChainChat | null;
 
