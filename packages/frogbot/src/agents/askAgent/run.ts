@@ -96,6 +96,7 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
     uiMessages: context.uiMessages,
     selection: context.selection,
     clientTools: { kinds: [], approval: false },
+    autoApprove: false,
     overrideAccess: ctx.overrideAccess,
     abortSignal: ctx.abortSignal,
   });
