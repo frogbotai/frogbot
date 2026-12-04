@@ -23,6 +23,7 @@ export async function RecentsSection({ payload, req }: RecentsSectionProps) {
       overrideAccess: false,
       req,
       sort: '-lastMessageAt',
+      where: { kind: { not_equals: 'consult' } },
     });
 
     collectionPath = formatAdminURL({

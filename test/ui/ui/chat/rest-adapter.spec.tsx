@@ -235,7 +235,7 @@ describe('createRestChatAdapter', () => {
     expect(calls.map(({ method, path, body }) => [method, path, body])).toEqual([
       [
         'GET',
-        '/conversations?depth=0&sort=-lastMessageAt&page=2&limit=10&where[agent][equals]=support',
+        '/conversations?depth=0&sort=-lastMessageAt&page=2&limit=10&where[kind][not_equals]=consult&where[agent][equals]=support',
         undefined,
       ],
       ['GET', '/conversations/chat 1?depth=0', undefined],

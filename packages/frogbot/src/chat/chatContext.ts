@@ -7,6 +7,7 @@ import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { ChannelChatAccess } from './channelAccess.js';
+import type { ChatKind } from './collections/chats.js';
 import type { ChatDocument } from './findChat.js';
 import { findWritableChat } from './findChat.js';
 import { placeholderChatTitle } from './title.js';
@@ -47,6 +48,10 @@ export type ResolveChatContextProps = {
   via?: TurnActor['via'];
   /** Stored on a chat this call creates. */
   autoApprove?: boolean;
+  /** Stored on a chat this call creates: the chat whose run started it. */
+  parentChat?: DocID;
+  /** Stored on a chat this call creates: why server code started it. */
+  kind?: ChatKind;
 };
 
 export async function resolveChatContext({
@@ -61,6 +66,8 @@ export async function resolveChatContext({
   queue = true,
   via,
   autoApprove,
+  parentChat,
+  kind,
 }: ResolveChatContextProps): Promise<ChatContext> {
   const newMessages = chatId !== undefined ? incoming.slice(-1) : incoming;
   const last = newMessages.at(-1);
@@ -86,7 +93,7 @@ export async function resolveChatContext({
 
   const resolvedChatId = chat
     ? chat.id
-    : await createChat({ req, agentSlug, messages: newMessages, autoApprove });
+    : await createChat({ req, agentSlug, messages: newMessages, autoApprove, parentChat, kind });
 
   const claim = await claimTurn({ req, chatId: resolvedChatId, from: 'idle' });
 
@@ -129,11 +136,10 @@ async function createChat({
   agentSlug,
   messages,
   autoApprove,
-}: {
-  req: FrogBotRequest;
-  agentSlug: string;
+  parentChat,
+  kind,
+}: Pick<ResolveChatContextProps, 'req' | 'agentSlug' | 'autoApprove' | 'parentChat' | 'kind'> & {
   messages: UIMessage[];
-  autoApprove?: boolean;
 }): Promise<DocID> {
   const title = placeholderChatTitle(messages);
 
@@ -145,6 +151,8 @@ async function createChat({
       lastMessageAt: new Date().toISOString(),
       ...(title ? { title } : {}),
       ...(autoApprove ? { autoApprove } : {}),
+      ...(parentChat !== undefined ? { parentChat } : {}),
+      ...(kind ? { kind } : {}),
     },
     req,
     overrideAccess: true,

@@ -100,6 +100,8 @@ describe('resolveChatCollections', () => {
       'title',
       'user',
       'agent',
+      'parentChat',
+      'kind',
       'channel',
       'externalId',
       'channelKey',
@@ -219,6 +221,8 @@ describe('resolveChatCollections', () => {
 
   it.each([
     'user',
+    'parentChat',
+    'kind',
     'channel',
     'externalId',
     'channelKey',

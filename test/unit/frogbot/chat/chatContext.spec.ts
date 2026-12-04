@@ -177,6 +177,33 @@ describe('resolveChatContext', () => {
       expect(result.chatId).toBe('chat-1');
     });
 
+    it('stores the parent chat and kind on a chat it creates', async () => {
+      const { req, create } = makeReq();
+
+      await resolveChatContext({
+        req,
+        agentSlug: 'finance',
+        incoming,
+        tools: {},
+        parentChat: 'chat-parent',
+        kind: 'consult',
+      });
+
+      expect(create).toHaveBeenNthCalledWith(1, {
+        collection: 'chats',
+        data: {
+          user: 'user-1',
+          agent: 'finance',
+          lastMessageAt: isoString,
+          title: 'One',
+          parentChat: 'chat-parent',
+          kind: 'consult',
+        },
+        req,
+        overrideAccess: true,
+      });
+    });
+
     it('creates a chat without a title when the first message has no text', async () => {
       const image: UIMessage['parts'][number] = {
         type: 'file',
