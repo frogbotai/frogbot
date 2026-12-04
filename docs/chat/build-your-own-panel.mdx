@@ -97,9 +97,10 @@ export function SlidesPanel({ content, setActions, setContent, setPanelContext, 
 }
 ```
 
-The example's full component, about 150 lines, adds a slide rail, add and delete, speaker notes and a Present mode with arrow keys.
+The example's full component, about 200 lines, adds a slide rail, add and delete, speaker notes and a Present mode with arrow keys.
 
 - `setActions` fills the panel bar's ••• menu, here with **Present**.
+- `useSidePanelLayer(open)` from `@frogbotai/ui` marks a layer inside the panel, such as Present mode, so Esc closes that layer and not the whole panel. Give the layer `role="dialog"` and move focus into it when it opens.
 - `setPanelContext` names the composer chip, so "make this one shorter" reaches the agent with the slide the person is on.
 - `askAgent(text)` sends a message as the person, for a button like **Ask agent to fix**.
 

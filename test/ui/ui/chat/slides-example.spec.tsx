@@ -1,8 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SlidesPanel } from '../../../../examples/slides/src/slides/SlidesPanel';
 import type { ArtifactAction } from '../../../../packages/ui/src/chat/artifacts/types';
+import {
+  type SidePanelContextValue,
+  SidePanelHost,
+  SidePanelProvider,
+  useSidePanel,
+} from '../../../../packages/ui/src/index';
 
 const artifact = {
   id: '3',
@@ -31,7 +37,56 @@ function props(overrides: Partial<Parameters<typeof SlidesPanel>[0]> = {}) {
   };
 }
 
+let panel: SidePanelContextValue;
+
+function Capture() {
+  panel = useSidePanel()!;
+
+  return null;
+}
+
 describe('the slides example kind', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves Present on Esc, and keeps the side panel open', () => {
+    vi.useFakeTimers();
+
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })),
+    );
+
+    let actions: readonly ArtifactAction[] = [];
+
+    render(
+      <SidePanelProvider param={false}>
+        <Capture />
+        <SidePanelHost label="Chat panel">
+          <SlidesPanel {...props({ setActions: (next) => void (actions = next) })} />
+        </SidePanelHost>
+      </SidePanelProvider>,
+    );
+
+    act(() => void panel.open({ id: 'artifact:3', kind: 'artifact', label: 'Launch' }));
+    act(() => actions[0]?.onSelect());
+
+    const presenting = screen.getByRole('dialog', { name: 'Presenting' });
+
+    expect(document.activeElement).toBe(presenting);
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    act(() => {
+      vi.runAllTimers();
+    });
+
+    expect(screen.queryByRole('dialog', { name: 'Presenting' })).toBeNull();
+    expect(screen.getByLabelText('Title')).toBeTruthy();
+  });
+
   it('draws partial content while the agent streams, read-only', () => {
     const partial = { slides: [{ title: 'Why now' }, {}] } as unknown as typeof deck;
 

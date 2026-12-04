@@ -2,9 +2,9 @@
 
 import './slides.css';
 
-import { Button } from '@frogbotai/ui';
+import { Button, useSidePanelLayer } from '@frogbotai/ui';
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Slide = { title: string; body: string; notes?: string };
 
@@ -39,6 +39,7 @@ export function SlidesPanel({
   const count = deck.slides.length;
   const [picked, setPicked] = useState(0);
   const [presenting, setPresenting] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
   const index = Math.min(picked, Math.max(count - 1, 0));
   const current = deck.slides[index];
   const readOnly = streaming;
@@ -55,8 +56,12 @@ export function SlidesPanel({
     );
   }, [current, index, setPanelContext]);
 
+  useSidePanelLayer(presenting);
+
   useEffect(() => {
     if (!presenting) return;
+
+    stage.current?.focus();
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setPresenting(false);
@@ -121,12 +126,25 @@ export function SlidesPanel({
   if (presenting) {
     return (
       <div
+        aria-label="Presenting"
+        aria-modal="true"
         className="slides__present"
-        onClick={() => setPresenting(false)}
-        role="presentation"
+        ref={stage}
+        role="dialog"
+        tabIndex={-1}
       >
         {face}
-        <span>{`${index + 1} / ${count} · Esc to exit`}</span>
+        <span>
+          {`${index + 1} / ${count} · Esc to exit `}
+          <Button
+            onClick={() => setPresenting(false)}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Exit
+          </Button>
+        </span>
       </div>
     );
   }
