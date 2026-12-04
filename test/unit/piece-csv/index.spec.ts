@@ -134,7 +134,7 @@ describe('csv', () => {
     const { req, findByID } = excelRequest();
 
     await expect(loadFile(req, 'workbook', false)).rejects.toThrow(
-      "File 'workbook' is unavailable.",
+      "File 'file:workbook' is unavailable.",
     );
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'workbook', req, overrideAccess: false }),

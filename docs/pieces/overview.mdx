@@ -44,7 +44,7 @@ Merge `pieceConfig` into your root config alongside your database, collections, 
 Pieces expose actions directly.
 
 - **As agent tools.** Pass only the actions your agent needs in `tools`, or pass the piece to expose all of its actions.
-- **On the server.** Call an action with `{ input, req }` to use the caller's credentials. Add `overrideAccess: true` for a trusted call with no user.
+- **On the server.** Call an action with `{ input, req }` to use the caller's credentials. Add `overrideAccess: true` for a trusted call with no user. From a custom tool, pass its context as `ctx` (`{ input, ctx }`), so a file the action saves lands in that tool's chat, as it does when the model calls the action.
 
 An action's `run` receives the agent run's `overrideAccess` (or the call's, default `false`) and forwards it to the files it reads and writes.
 
@@ -96,9 +96,8 @@ import { createPieceFile, filesCollectionSlug } from 'frogbot/pieces'
 filesCollectionSlug(req, 'QR Code')
 
 const doc = await createPieceFile(req, 'QR Code', {
-  req,
   overrideAccess,
-  file: { data, mimetype: 'image/png', name: 'code.png', size: data.length },
+  file: { data, mimeType: 'image/png', name: 'code.png' },
 })
 ```
 
@@ -116,7 +115,43 @@ A piece action that takes a file accepts a bare ID of a document in the `file: t
 | `file:7` | Document `7` in the collection marked `file: true` |
 | `asset:12` | [Chat asset](/chat/overview#chat-assets) `12`, such as a file the user attached; the model sees each attachment's pointer |
 
-A custom piece reads the document with `findPieceFile(req, piece, { id, req, overrideAccess })`, or the document and its bytes with `readPieceFile`, which returns `{ doc, data, filename, mimeType }`. Both apply the action's `overrideAccess` as the access check. `readPieceFile` reads the bytes from storage, not over HTTP, so it works in a chat turn or job whose request carries no credentials. Anything starting with `asset:` or `file:` that isn't a well-formed pointer is refused.
+A custom piece reads the document with `findPieceFile(req, piece, { id, overrideAccess })`, or the document and its bytes with `readPieceFile`, which returns `{ doc, pointer, data, filename, mimeType }`. `pointer` is the file's pointer whatever form the input took, and `data` is a `Buffer`.
+
+| `overrideAccess` | Who can read |
+| --- | --- |
+| `false` | The person's access applies, as for any Local API read. |
+| `true` | A trusted run reads `file:` pointers and bare IDs freely, and `asset:` pointers only from the chat it runs in. Outside a chat, such as in a schedule, it refuses every `asset:` pointer. |
+
+`readPieceFile` reads the bytes from storage, not over HTTP, so it works in a chat turn or job whose request carries no credentials. It stops when the turn is stopped, gives up after `timeoutMs` (30 seconds by default), and refuses a file over `maxBytes` with the `chat.file-too-large` error. A failed read names the pointer, such as `File 'asset:12' not found.`
+
+`looksLikePointer` matches leading spaces and any letter case, so ` Asset:12` is refused as a malformed pointer instead of being read as a bare ID.
+
+Use `pieceFileId` as the input schema for a file and `savedPieceFile` as the output schema for a saved one. `pieceFileId` tells the model to pass the pointer exactly as shown. An action that reads a file and returns a new one:
+
+```ts
+import { createPieceFile, pieceFileId, readPieceFile, savedPieceFile } from 'frogbot/pieces'
+import { z } from 'zod'
+
+defineAction({
+  slug: 'ocr',
+  input: z.object({ file: pieceFileId }),
+  output: savedPieceFile,
+  run: async ({ input, req, overrideAccess }) => {
+    const source = await readPieceFile(req, 'OCR', {
+      id: input.file,
+      overrideAccess,
+      maxBytes: 20_000_000,
+    })
+    const text = await ocr(source.data, source.mimeType)
+    const saved = await createPieceFile(req, 'OCR', {
+      overrideAccess,
+      file: { data: Buffer.from(text), name: `${source.filename}.txt`, mimeType: 'text/plain' },
+    })
+
+    return { id: saved.id, filename: `${source.filename}.txt` }
+  },
+})
+```
 
 Outside pieces, `frogbot` exports helpers for pointers:
 
@@ -125,7 +160,7 @@ Outside pieces, `frogbot` exports helpers for pointers:
 | `parsePointer(value)` | `{ role, id }`, where `role` is `'asset'` or `'file'` and `id` is a string. Throws for anything else. |
 | `formatPointer({ role, id })` | The pointer as text, such as `asset:12`. |
 | `looksLikePointer(value)` | Whether `value` is a string starting with `asset:` or `file:`, well formed or not. |
-| `readPointer({ req, pointer })` | `{ pointer, collection, doc, filename, mimeType, data }`, with `data` the file's bytes. It always reads with the request user's access and throws when the user can't read the file. |
+| `readPointer({ req, pointer, maxBytes?, timeoutMs? })` | `{ pointer, collection, doc, filename, mimeType, data }`, with `data` the file's bytes as a `Buffer`. It always reads with the request user's access, throws when the user can't read the file, and stops, times out and caps size as `readPieceFile` does. |
 
 ## Credentials and linked accounts
 

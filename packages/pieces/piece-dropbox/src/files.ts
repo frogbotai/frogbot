@@ -18,7 +18,7 @@ export async function loadFile({
   file: z.output<typeof fileReference>;
   overrideAccess: boolean;
 }): Promise<Buffer> {
-  const doc = await readPieceFile(req, 'Dropbox', { id: file.fileId, req, overrideAccess });
+  const doc = await readPieceFile(req, 'Dropbox', { id: file.fileId, overrideAccess });
 
   return doc.data;
 }
@@ -40,7 +40,6 @@ export async function saveFile({
 
   const doc = await createPieceFile(req, 'Dropbox', {
     file: { data, name, mimetype: mimeType, size: data.length },
-    req,
     overrideAccess,
   });
 

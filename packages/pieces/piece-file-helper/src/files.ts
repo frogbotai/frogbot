@@ -1,15 +1,16 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, filesCollectionSlug, readPieceFile } from 'frogbot/pieces';
+import {
+  createPieceFile,
+  filesCollectionSlug,
+  pieceFileId,
+  readPieceFile,
+  savedPieceFile,
+} from 'frogbot/pieces';
 import { lookup } from 'mime-types';
-import { z } from 'zod';
 
-export const fileId = z.union([z.string(), z.number()]);
+export const fileId = pieceFileId;
 
-export const savedFile = z.object({
-  id: z.union([z.string(), z.number()]),
-  filename: z.string(),
-  url: z.string().optional(),
-});
+export const savedFile = savedPieceFile;
 
 function resolveMimeType(value: unknown, filename: string) {
   if (typeof value === 'string' && value) return value;
@@ -28,7 +29,7 @@ export async function loadFile({
   id: string | number;
   overrideAccess: boolean;
 }) {
-  const file = await readPieceFile(req, 'Files Helper', { id, req, overrideAccess });
+  const file = await readPieceFile(req, 'Files Helper', { id, overrideAccess });
 
   return {
     data: Buffer.from(file.data),
@@ -57,7 +58,6 @@ export async function saveFile({
   const resolvedMimeType = resolveMimeType(mimeType, filename);
 
   const doc = await createPieceFile(req, 'Files Helper', {
-    req,
     overrideAccess,
     file: { data, name: filename, mimetype: resolvedMimeType, size: data.length },
   });

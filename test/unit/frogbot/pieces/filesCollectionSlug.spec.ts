@@ -8,6 +8,7 @@ import {
   createPieceFile,
   filesCollectionSlug,
   findPieceFile,
+  pieceFileId,
   readPieceFile,
   runPieceTool,
 } from '../../../../packages/frogbot/src/pieces/files.js';
@@ -190,7 +191,9 @@ describe('piece files and pointers', () => {
 
     await expect(
       findPieceFile(req, 'Gmail', { id: 'asset:5', req, overrideAccess: true }),
-    ).rejects.toThrow("File 'asset:5' not found in this chat.");
+    ).rejects.toThrow(
+      "File 'asset:5' is a chat attachment, and a run outside a chat (such as a schedule) can't read one.",
+    );
     expect(findByID).not.toHaveBeenCalled();
     expect(find).not.toHaveBeenCalled();
   });
@@ -332,5 +335,112 @@ describe('piece files and pointers', () => {
     });
 
     await expect(piece().make.execute({}, toolCtx(req, 9))).resolves.toEqual({ id: 'asset:40' });
+  });
+
+  it('reads with the positional request when the second req is left out', async () => {
+    const findByID = vi
+      .fn()
+      .mockResolvedValue({ id: 12, filename: 'a.txt', mimeType: 'text/plain' });
+
+    const { req } = storageRequest(findByID, { 'a.txt': 'mine' });
+
+    const file = await readPieceFile(req, 'OCR', { id: 'asset:12', overrideAccess: false });
+
+    expect(findByID).toHaveBeenCalledWith(expect.objectContaining({ req, overrideAccess: false }));
+    expect(file.data.toString()).toBe('mine');
+  });
+
+  it('ignores a deprecated second req that differs from the first', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 7 });
+    const req = pieceRequest({ files: { slug: 'files' }, findByID });
+    const other = pieceRequest({});
+
+    await findPieceFile(req, 'PDF', { id: 'file:7', req: other, overrideAccess: false });
+
+    expect(findByID).toHaveBeenCalledWith(expect.objectContaining({ req }));
+  });
+
+  it('names the file in a failed read, forbidden or not found', async () => {
+    const forbidden = Object.assign(new Error('You are not allowed to perform this action.'), {
+      status: 403,
+    });
+
+    const missing = Object.assign(new Error('Not Found'), { status: 404 });
+    const findByID = vi.fn().mockRejectedValueOnce(forbidden).mockRejectedValueOnce(missing);
+    const req = pieceRequest({ files: { slug: 'files' }, findByID });
+
+    await expect(
+      findPieceFile(req, 'PDF', { id: 'asset:12', overrideAccess: false }),
+    ).rejects.toMatchObject({
+      code: 'chat.file-forbidden',
+      message: "Access denied for file 'asset:12'.",
+    });
+    await expect(findPieceFile(req, 'PDF', { id: 7, overrideAccess: false })).rejects.toMatchObject(
+      {
+        code: 'chat.file-not-found',
+        message: "File 'file:7' not found.",
+      },
+    );
+  });
+
+  it('returns the file pointer whatever form the input took', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 7, filename: 'a.txt' });
+    const { req } = storageRequest(findByID, { 'a.txt': 'a' });
+
+    Object.assign(req.frogbot.config, { files: { slug: 'assets' } });
+
+    await expect(
+      readPieceFile(req, 'PDF', { id: 7, overrideAccess: false }),
+    ).resolves.toMatchObject({ pointer: 'file:7', mimeType: 'application/octet-stream' });
+  });
+
+  it('refuses a file over maxBytes after the read when its size is unknown', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 12, filename: 'big.txt' });
+    const { req } = storageRequest(findByID, { 'big.txt': 'hello world' });
+
+    await expect(
+      readPieceFile(req, 'Xero', { id: 'asset:12', overrideAccess: false, maxBytes: 10 }),
+    ).rejects.toMatchObject({ code: 'chat.file-too-large' });
+  });
+
+  it('gives an action called from a custom tool the chat fallback when it passes ctx', async () => {
+    const create = vi.fn().mockResolvedValue({
+      id: 41,
+      filename: 'out.txt',
+      mimeType: 'text/plain',
+      filesize: 1,
+      url: '/u',
+    });
+
+    const req = pieceRequest({ create });
+    const piece = definePiece({
+      slug: 'maker',
+      label: 'Maker',
+      actions: [
+        {
+          slug: 'make',
+          description: 'Makes a file',
+          input: z.object({}),
+          run: async ({ req: actionReq, overrideAccess }) => {
+            const doc = await createPieceFile(actionReq, 'Maker', { overrideAccess, file });
+
+            return { id: doc.id };
+          },
+        },
+      ],
+    });
+
+    const maker = piece();
+
+    await expect(maker.make({ input: {}, ctx: toolCtx(req, 9) })).resolves.toEqual({
+      id: 'asset:41',
+    });
+    await expect(maker.make({ input: {}, req })).rejects.toThrow(
+      'Maker requires a files collection',
+    );
+  });
+
+  it('tells the model a file input takes the pointer as shown', () => {
+    expect(z.toJSONSchema(pieceFileId).description).toContain('asset:12');
   });
 });

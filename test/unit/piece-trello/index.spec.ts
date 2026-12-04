@@ -581,7 +581,7 @@ describe('trello', () => {
         input: { cardId: 'card', attachment: { fileId: 'file' } },
         req: request as never,
       }),
-    ).rejects.toThrow("File 'file' is unavailable.");
+    ).rejects.toThrow("File 'file:file' is unavailable.");
     expect(fetch).not.toHaveBeenCalled();
   });
 });

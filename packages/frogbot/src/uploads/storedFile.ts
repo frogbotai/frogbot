@@ -113,7 +113,88 @@ async function responseBytes({
 
   if (!file.ok) throw frogbotError('chat.file-unavailable', `File '${filename}' is unavailable.`);
 
-  return new Uint8Array(await file.arrayBuffer());
+  if (!signal) return new Uint8Array(await file.arrayBuffer());
+
+  const cancel = () => void file.body?.cancel(signal.reason).catch(() => undefined);
+
+  signal.addEventListener('abort', cancel, { once: true });
+
+  try {
+    return new Uint8Array(await abortable(file.arrayBuffer(), signal));
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+const READ_TIMEOUT_MS = 30_000;
+
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error ? signal.reason : new Error('The file read was stopped.');
+}
+
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(abortReason(signal));
+
+    if (signal.aborted) abort();
+
+    signal.addEventListener('abort', abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
+function tooLarge(label: string, maxBytes: number): Error {
+  return frogbotError('chat.file-too-large', `File '${label}' is larger than ${maxBytes} bytes.`);
+}
+
+/**
+ * Reads a stored document's bytes with a size cap, a timeout (30 seconds by default) and the
+ * caller's signal, so a stopped turn stops the read. Errors name the file by `label`.
+ */
+export async function readStoredBytes({
+  req,
+  collection,
+  doc,
+  label,
+  signal,
+  maxBytes,
+  timeoutMs = READ_TIMEOUT_MS,
+}: {
+  req: FrogBotRequest;
+  collection: string;
+  doc: StoredDocument & { filesize?: unknown };
+  label: string;
+  signal?: AbortSignal | null;
+  maxBytes?: number;
+  timeoutMs?: number;
+}): Promise<Buffer> {
+  if (maxBytes !== undefined && typeof doc.filesize === 'number' && doc.filesize > maxBytes) {
+    throw tooLarge(label, maxBytes);
+  }
+
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const bounded = signal ? AbortSignal.any([signal, timeout]) : timeout;
+
+  if (bounded.aborted) throw abortReason(bounded);
+
+  const read = storedFileReader({
+    req,
+    collection: await storedCollection({ req, slug: collection }),
+    signal: bounded,
+  });
+
+  const data = await abortable(
+    read({ id: doc.id, filename: doc.filename, ...(doc.prefix ? { prefix: doc.prefix } : {}) }),
+    bounded,
+  ).catch(() => {
+    if (bounded.aborted) throw abortReason(bounded);
+
+    throw frogbotError('chat.file-unavailable', `File '${label}' is unavailable.`);
+  });
+
+  if (maxBytes !== undefined && data.byteLength > maxBytes) throw tooLarge(label, maxBytes);
+
+  return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
 }
 
 async function localFile({
