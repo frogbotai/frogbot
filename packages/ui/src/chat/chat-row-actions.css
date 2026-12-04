@@ -10,7 +10,7 @@
   @media (prefers-reduced-motion: no-preference) {
     .fb-chat-row-actions__row:hover .fb-chat-row-actions__label,
     .fb-chat-row-actions__row--open .fb-chat-row-actions__label {
-      transform: translateX(4px);
+      transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
     }
   }
 

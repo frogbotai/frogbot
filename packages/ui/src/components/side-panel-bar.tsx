@@ -145,7 +145,11 @@ export function SidePanelBar({
         {status ? <div className={`${baseClass}__status`}>{status}</div> : null}
         {menu ? (
           <DropdownMenu modal={false}>
-            <DropdownMenuTrigger aria-label={more} className={`${baseClass}__button`} title={more}>
+            <DropdownMenuTrigger
+              aria-label={more}
+              className={`${baseClass}__button fb-slide-up-1`}
+              title={more}
+            >
               <MoreHorizontalIcon aria-hidden size={16} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className={`${baseClass}__menu`}>

@@ -2,9 +2,12 @@ import ts from 'typescript';
 
 const slideClass = /\bfb-slide-(?:(?:up|right|left|down)-[123]|none)(?![\w-])/;
 const stateRole = /^(?:tab|switch|checkbox|radio)$/;
+const radixButton =
+  /^(?:\w+\.)?(?:DropdownMenuTrigger|PopoverTrigger|DialogTrigger|SheetTrigger|DialogClose|SheetClose|Close)$/;
 
 /**
- * Lines of the raw `<button>` elements in a TSX source that name no `fb-slide-*` class and carry
+ * Lines of the raw `<button>` elements, and of the Radix triggers and close buttons that render
+ * their own `<button>` (no `asChild`), in a TSX source that name no `fb-slide-*` class and carry
  * no state: a literal tab, switch, checkbox or radio role, `aria-pressed` or `aria-selected`.
  * `aria-checked` counts only with such a role, since without one the button renders as a plain
  * action.
@@ -23,7 +26,7 @@ export function unslidButtons(file, source) {
   const visit = (node) => {
     if (
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      node.tagName.getText(sourceFile) === 'button' &&
+      rendersButton(node, sourceFile) &&
       !slid(node.attributes, sourceFile)
     ) {
       found.push(sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1);
@@ -35,6 +38,19 @@ export function unslidButtons(file, source) {
   visit(sourceFile);
 
   return found;
+}
+
+function rendersButton(node, sourceFile) {
+  const tag = node.tagName.getText(sourceFile);
+
+  return (
+    tag === 'button' ||
+    (radixButton.test(tag) &&
+      !node.attributes.properties.some(
+        (attribute) =>
+          ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === 'asChild',
+      ))
+  );
 }
 
 function slid(attributes, sourceFile) {

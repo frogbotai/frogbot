@@ -259,7 +259,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
                   }
                   type="button"
                 >
-                  {rowTitle(row, titleField)}
+                  <span className="fb-panel-join__text">{rowTitle(row, titleField)}</span>
                 </button>
               </li>
             );
@@ -291,7 +291,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
                 onClick={() => void load(page + 1)}
                 type="button"
               >
-                Show more
+                <span className="fb-panel-join__text">Show more</span>
               </button>
             </li>
           ) : null}
