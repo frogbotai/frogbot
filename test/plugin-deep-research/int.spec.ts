@@ -1,0 +1,428 @@
+import { once } from 'node:events';
+import { createServer, type Server } from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel.js';
+import type { User } from './frogbot-types.js';
+import { agentSlug, modelPort, noFilesName, pagePort, searched, searchHooks } from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+type Doc = Record<string, unknown> & { id: number | string };
+
+const page =
+  '<html><body><h1>Frog jumps</h1><p>Frogs jump 20 times their length.</p><script>x()</script></body></html>';
+
+describe('deep research plugin', () => {
+  let booted: BootedFrogBot;
+  let model: StubChatModel;
+  let pages: Server;
+  const users: Record<string, { headers: Record<string, string>; id: number; user: User }> = {};
+
+  beforeAll(async () => {
+    model = await startStubChatModel(modelPort);
+
+    pages = createServer((req, res) => {
+      if (req.url === '/frogs') {
+        res.writeHead(200, { 'content-type': 'text/html' });
+        res.end(page);
+
+        return;
+      }
+
+      res.writeHead(404).end();
+    });
+
+    pages.listen(pagePort, '127.0.0.1');
+    await once(pages, 'listening');
+    booted = await bootFrogBot(dirname);
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+    await model.close();
+    await new Promise<void>((resolve) => pages.close(() => resolve()));
+  });
+
+  beforeEach(async () => {
+    model.reset();
+    searched.length = 0;
+    delete searchHooks.before;
+    await clearAndSeed(booted.frogbot, 'empty');
+
+    for (const name of ['ana', 'sam']) {
+      const credentials = { email: `${name}@frogbot.local`, password: `${name}-password` };
+      const created = await booted.restClient.post<{ doc: User }>('/api/users', credentials);
+      const login = await booted.restClient.post<{ token: string }>(
+        '/api/users/login',
+        credentials,
+      );
+
+      users[name] = {
+        headers: { Authorization: `JWT ${login.body.token}` },
+        id: created.body.doc.id,
+        user: created.body.doc,
+      };
+    }
+  });
+
+  async function status(as: 'ana' | 'sam', runId: string) {
+    const tool = booted.frogbot.config.agents
+      ?.find((agent) => agent.slug === agentSlug)
+      ?.tools?.find((entry) => 'slug' in entry && entry.slug === 'deep_research_status');
+
+    if (!tool || !('execute' in tool) || !tool.execute) {
+      throw new Error('deep_research_status is missing.');
+    }
+
+    const req = await booted.frogbot.createRequest({
+      user: { ...users[as].user, collection: 'users' },
+    });
+
+    return tool.execute(
+      { runId },
+      { req, agent: { slug: agentSlug, runId: 'run-2' }, overrideAccess: false },
+    );
+  }
+
+  async function start(input: Record<string, unknown>): Promise<string> {
+    const tool = booted.frogbot.config.agents
+      ?.find((agent) => agent.slug === agentSlug)
+      ?.tools?.find((entry) => 'slug' in entry && entry.slug === 'deep_research');
+
+    if (!tool || !('execute' in tool) || !tool.execute) {
+      throw new Error('deep_research is missing.');
+    }
+
+    const req = await booted.frogbot.createRequest({
+      user: { ...users.ana.user, collection: 'users' },
+    });
+
+    const output = await tool.execute(input, {
+      req,
+      agent: { slug: agentSlug, runId: 'run-1', chatId: 'chat-1' },
+      overrideAccess: false,
+    });
+
+    return (output as { runId: string }).runId;
+  }
+
+  function finished(runId: string): Promise<Doc> {
+    return vi.waitFor(
+      async () => {
+        const run = await booted.frogbot.findByID({
+          collection: 'deep-research-runs',
+          id: runId,
+          depth: 1,
+          overrideAccess: true,
+        });
+
+        if (run.status === 'queued' || run.status === 'running') {
+          throw new Error(`Still ${String(run.status)}.`);
+        }
+
+        return { ...run };
+      },
+      { timeout: 15_000, interval: 50 },
+    );
+  }
+
+  function scriptResearch() {
+    model.respondTitle(
+      {
+        text: JSON.stringify({
+          queries: [{ query: 'how far frogs jump', goal: 'Find distances.' }],
+        }),
+      },
+      {
+        text: JSON.stringify({
+          learnings: [`Frogs jump 20 times their length [http://127.0.0.1:${pagePort}/frogs]`],
+          followUps: [],
+        }),
+      },
+      { text: 'Frogs jump about 20 times their body length [1].' },
+    );
+  }
+
+  it('offers the tools and the question tool to the agent', () => {
+    const tools =
+      booted.frogbot.config.agents?.find((agent) => agent.slug === agentSlug)?.tools ?? [];
+
+    const slugs = tools.map((tool) => ('slug' in tool ? tool.slug : ''));
+
+    expect(slugs).toEqual(
+      expect.arrayContaining(['deep_research', 'deep_research_status', 'question']),
+    );
+  });
+
+  it('researches in the background and saves a cited markdown report in the Research folder', async () => {
+    scriptResearch();
+    const runId = await start({ question: 'How far can frogs jump?', title: 'How far frogs jump' });
+    const run = await finished(runId);
+
+    expect(run).toMatchObject({
+      status: 'done',
+      sources: 2,
+      user: expect.objectContaining({ id: users.ana.id }),
+    });
+    expect(searched).toEqual(['how far frogs jump']);
+
+    const learn = model.titleRequests[1].messages
+      .map((message) => JSON.stringify(message.content))
+      .join('');
+
+    expect(learn).toContain('Frogs jump 20 times their length.');
+    expect(learn).toContain('Snippet kept.');
+    expect(learn).not.toContain('x()');
+
+    const markdown = String(run.markdown);
+
+    expect(markdown).toMatch(/^# How far frogs jump\n/);
+    expect(markdown).toContain('[1]');
+    expect(markdown).toContain(`1. [All about frogs](<http://127.0.0.1:${pagePort}/frogs>)`);
+    expect(markdown).not.toContain('[Gone]');
+    expect(run.cited).toEqual([
+      { n: 1, url: `http://127.0.0.1:${pagePort}/frogs`, title: 'All about frogs' },
+    ]);
+
+    const report = run.report as Doc;
+
+    expect(report).toMatchObject({ filename: 'How far frogs jump.md', mimeType: 'text/markdown' });
+
+    const folder = await booted.frogbot.findByID({
+      collection: 'folders',
+      id:
+        (report._h_folders as Doc | number | string) && typeof report._h_folders === 'object'
+          ? (report._h_folders as Doc).id
+          : (report._h_folders as number | string),
+      overrideAccess: true,
+    });
+
+    expect(folder.name).toBe('Research');
+  });
+
+  it('saves into the folder the person named, reusing it', async () => {
+    scriptResearch();
+    const first = await finished(
+      await start({ question: 'Frogs?', title: 'One', folder: 'Amphibians' }),
+    );
+
+    scriptResearch();
+    const second = await finished(
+      await start({ question: 'Frogs?', title: 'Two', folder: 'Amphibians' }),
+    );
+
+    const folders = await booted.frogbot.find({
+      collection: 'folders',
+      where: { name: { equals: 'Amphibians' } },
+      overrideAccess: true,
+    });
+
+    expect([first.status, second.status]).toEqual(['done', 'done']);
+    expect(folders.totalDocs).toBe(1);
+  });
+
+  it('saves into the Research folder when the folder named is blank', async () => {
+    scriptResearch();
+    const run = await finished(await start({ question: 'Frogs?', title: 'Blank', folder: '   ' }));
+
+    expect(run.folder).toBeFalsy();
+    expect(run.status).toBe('done');
+  });
+
+  it('hides a run from everyone but the person who started it', async () => {
+    scriptResearch();
+    const runId = await start({ question: 'Frogs?', title: 'Private' });
+    await finished(runId);
+
+    const own = await booted.restClient.get(`/api/deep-research-runs/${runId}`, {
+      headers: users.ana.headers,
+    });
+
+    const other = await booted.restClient.get(`/api/deep-research-runs/${runId}`, {
+      headers: users.sam.headers,
+    });
+
+    const signedOut = await booted.restClient.get(`/api/deep-research-runs/${runId}`);
+
+    expect(own.status).toBe(200);
+    expect(other.status).toBe(404);
+    expect(signedOut.status).toBe(404);
+  });
+
+  it('stops a run when its person presses Stop, and no one else can stop it', async () => {
+    scriptResearch();
+    let runId = '';
+    const cancels: number[] = [];
+
+    searchHooks.before = async () => {
+      const other = await booted.restClient.post(
+        `/api/deep-research-runs/${runId}/cancel`,
+        {},
+        {
+          headers: users.sam.headers,
+        },
+      );
+
+      const own = await booted.restClient.post(
+        `/api/deep-research-runs/${runId}/cancel`,
+        {},
+        {
+          headers: users.ana.headers,
+        },
+      );
+
+      cancels.push(other.status, own.status);
+    };
+
+    runId = await start({ question: 'Frogs?', title: 'Stopped' });
+    const run = await finished(runId);
+
+    await vi.waitFor(() => expect(cancels).toEqual([404, 200]));
+
+    expect(run).toMatchObject({ status: 'cancelled' });
+    expect(run.report).toBeFalsy();
+  });
+
+  it('deep_research_status returns the report to its owner and nothing to anyone else', async () => {
+    scriptResearch();
+    const runId = await start({ question: 'Frogs?', title: 'Status' });
+    const run = await finished(runId);
+
+    await expect(status('ana', runId)).resolves.toMatchObject({
+      status: 'done',
+      fileId: (run.report as Doc).id,
+      report: expect.stringContaining('# Status'),
+    });
+    await expect(status('sam', runId)).rejects.toThrow(/No deep research run/);
+  });
+
+  function scriptAnyOrder(calls: number) {
+    const text = JSON.stringify({
+      queries: [{ query: 'how far frogs jump', goal: 'Find distances.' }],
+      learnings: [`Frogs jump 20 times their length [http://127.0.0.1:${pagePort}/frogs]`],
+      followUps: [],
+    });
+
+    model.respondTitle(...Array.from({ length: calls }, () => ({ text })));
+  }
+
+  async function queueRun(id: number, title: string): Promise<string> {
+    const run = await booted.frogbot.create({
+      collection: 'deep-research-runs',
+      data: { title, question: 'Frogs?', user: id, status: 'queued' },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.jobs.queue({
+      task: 'deep-research',
+      input: { run: String(run.id) },
+      overrideAccess: true,
+    });
+
+    return String(run.id);
+  }
+
+  function relationID(value: unknown): unknown {
+    if (!value || typeof value !== 'object') return value;
+
+    return 'value' in value ? relationID(value.value) : (value as Doc).id;
+  }
+
+  it('runs each run in a batch as the person who started it', async () => {
+    scriptAnyOrder(6);
+    const anaRun = await queueRun(users.ana.id, 'Ana report');
+    const samRun = await queueRun(users.sam.id, 'Sam report');
+
+    await booted.frogbot.jobs.run({ overrideAccess: true });
+    const runs = await Promise.all([finished(anaRun), finished(samRun)]);
+
+    expect(runs.map((run) => run.status)).toEqual(['done', 'done']);
+    expect(runs.map((run) => relationID((run.report as Doc).createdBy))).toEqual([
+      users.ana.id,
+      users.sam.id,
+    ]);
+
+    await vi.waitFor(
+      async () => {
+        const logs = await booted.frogbot.find({
+          collection: 'usage-logs',
+          depth: 0,
+          limit: 100,
+          overrideAccess: true,
+        });
+
+        const count = (id: number) => logs.docs.filter((log) => relationID(log.user) === id).length;
+
+        expect([count(users.ana.id), count(users.sam.id), logs.totalDocs]).toEqual([3, 3, 6]);
+      },
+      { timeout: 5_000, interval: 50 },
+    );
+  });
+
+  it('fails the run when the person may not create files', async () => {
+    scriptAnyOrder(3);
+    const blocked = await booted.frogbot.create({
+      collection: 'users',
+      data: { email: 'nora@frogbot.local', password: 'nora-password', name: noFilesName },
+      overrideAccess: true,
+    });
+
+    const runId = await queueRun(blocked.id, 'Blocked');
+    await booted.frogbot.jobs.run({ overrideAccess: true });
+    const run = await finished(runId);
+    const files = await booted.frogbot.find({ collection: 'files', overrideAccess: true });
+
+    expect(run.status).toBe('failed');
+    expect(files.totalDocs).toBe(0);
+  });
+
+  it('files each report in a folder the person can read', async () => {
+    scriptAnyOrder(3);
+    const anaRun = await finished(await queueRunAndRun(users.ana.id, 'Ana report'));
+
+    scriptAnyOrder(3);
+    const samRun = await finished(await queueRunAndRun(users.sam.id, 'Sam report'));
+
+    const folders = await booted.frogbot.find({
+      collection: 'folders',
+      where: { name: { equals: 'Research' } },
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    const owners = new Map(folders.docs.map((folder) => [folder.id, relationID(folder.createdBy)]));
+
+    expect(folders.totalDocs).toBe(2);
+    expect(owners.get(relationID((anaRun.report as Doc)._h_folders) as number)).toBe(users.ana.id);
+    expect(owners.get(relationID((samRun.report as Doc)._h_folders) as number)).toBe(users.sam.id);
+  });
+
+  async function queueRunAndRun(id: number, title: string): Promise<string> {
+    const runId = await queueRun(id, title);
+    await booted.frogbot.jobs.run({ overrideAccess: true });
+
+    return runId;
+  }
+
+  it('fails the run with a clear error when nothing is learned', async () => {
+    model.respondTitle(
+      { text: JSON.stringify({ queries: [{ query: 'nothing', goal: 'None.' }] }) },
+      { text: JSON.stringify({ learnings: [], followUps: [] }) },
+    );
+
+    const run = await finished(await start({ question: 'Nothing?', title: 'Nothing' }));
+
+    expect(run).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('found nothing to learn from'),
+    });
+    expect(run.report).toBeFalsy();
+  });
+});

@@ -1,0 +1,4 @@
+.fb-deep-research__actions {
+  display: flex;
+  gap: var(--fb-space-2, 8px);
+}

@@ -1,0 +1,163 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { DeepResearchCard } from '../../../packages/plugins/plugin-deep-research/src/client/DeepResearchCard.js';
+
+vi.mock('@frogbotai/ui/admin', () => ({
+  useConfig: () => ({ config: { serverURL: '', routes: { admin: '/admin', api: '/api' } } }),
+}));
+
+type Run = Record<string, unknown>;
+
+const runs: Run[] = [];
+
+function respond() {
+  const run = runs.length > 1 ? runs.shift() : runs[0];
+
+  return Promise.resolve(new Response(JSON.stringify(run ?? {}), { status: 200 }));
+}
+
+const fetchMock = vi.fn(respond);
+
+function part(state: string, extra: Record<string, unknown> = {}) {
+  return {
+    type: 'tool-deep_research',
+    toolCallId: 'call-1',
+    state,
+    input: { question: 'How far can frogs jump?', title: 'How far frogs jump' },
+    ...extra,
+  } as never;
+}
+
+const started = part('output-available', {
+  output: { runId: '7', title: 'How far frogs jump', status: 'queued', filesCollection: 'files' },
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  runs.length = 0;
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(respond);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('DeepResearchCard', () => {
+  it('shows the title while the tool call is starting, without polling', () => {
+    render(<DeepResearchCard part={part('input-available')} />);
+
+    expect(screen.getByText('How far frogs jump')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows live progress, then the report beside the chat once the run is done', async () => {
+    runs.push(
+      {
+        title: 'How far frogs jump',
+        status: 'running',
+        topics: ['frog jump distance records', 'frog leg muscles', 'tree frogs'],
+        sources: 4,
+      },
+      {
+        title: 'How far frogs jump',
+        status: 'done',
+        sources: 9,
+        markdown: '# How far frogs jump\n\nFrogs jump about 20 times their length [1].',
+        report: { id: 12 },
+      },
+    );
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText(
+      'Searching: frog jump distance records • frog leg muscles +1 more · 4 sources',
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/deep-research-runs/7?depth=1', {
+      credentials: 'include',
+    });
+
+    await vi.advanceTimersByTimeAsync(3000);
+    await screen.findByText('Report ready · 9 sources');
+
+    expect(screen.getByRole('link', { name: 'Open in Files' }).getAttribute('href')).toBe(
+      '/admin/collections/files/12',
+    );
+
+    const calls = fetchMock.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(9000);
+
+    expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+
+  it('shows why a run failed', async () => {
+    runs.push({
+      title: 'Nothing',
+      status: 'failed',
+      error: 'The searches found nothing to learn from.',
+    });
+
+    render(<DeepResearchCard part={started} />);
+
+    await waitFor(() =>
+      expect(screen.getByText('The searches found nothing to learn from.')).toBeTruthy(),
+    );
+  });
+
+  it('stops polling once the run is gone', async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 404 })));
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText('This run is gone.');
+    await vi.advanceTimersByTimeAsync(9000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops polling when the viewer is signed out', async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 401 })));
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText('Sign in again to see this run.');
+    await vi.advanceTimersByTimeAsync(9000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('backs off after a server error instead of polling every 3 seconds', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(new Response('{}', { status: 500 })));
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText('Error 500');
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops a running run from its card', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+
+    render(<DeepResearchCard part={started} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+
+    await screen.findByText('Stopped');
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/deep-research-runs/7/cancel', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+});
