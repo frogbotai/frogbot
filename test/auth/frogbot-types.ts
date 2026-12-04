@@ -66,12 +66,18 @@ export interface Config {
     users: UserAuthOperations;
     capped: CappedAuthOperations;
     coordinated: CoordinatedAuthOperations;
+    short: ShortAuthOperations;
+    hooked: HookedAuthOperations;
+    stripping: StrippingAuthOperations;
   };
   blocks: {};
   collections: {
     users: User;
     capped: Capped;
     coordinated: Coordinated;
+    short: Short;
+    hooked: Hooked;
+    stripping: Stripping;
     'frogbot-waitpoints': FrogBotWaitpoint;
   };
   collectionsJoins: {};
@@ -79,6 +85,9 @@ export interface Config {
     users: UsersSelect;
     capped: CappedSelect;
     coordinated: CoordinatedSelect;
+    short: ShortSelect;
+    hooked: HookedSelect;
+    stripping: StrippingSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
   };
   db: {
@@ -94,7 +103,7 @@ export interface Config {
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
   };
-  user: User | Capped | Coordinated;
+  user: User | Capped | Coordinated | Short | Hooked | Stripping;
   jobs: {
     tasks: {
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
@@ -161,6 +170,60 @@ export interface CoordinatedAuthOperations {
     password: string;
   };
 }
+export interface ShortAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface HookedAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface StrippingAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
@@ -181,6 +244,18 @@ export interface User {
     | ({
         relationTo: 'coordinated';
         value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
       } | null);
   updatedBy?:
     | ({
@@ -194,6 +269,18 @@ export interface User {
     | ({
         relationTo: 'coordinated';
         value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -246,6 +333,18 @@ export interface Capped {
     | ({
         relationTo: 'coordinated';
         value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
       } | null);
   updatedBy?:
     | ({
@@ -259,6 +358,18 @@ export interface Capped {
     | ({
         relationTo: 'coordinated';
         value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -311,6 +422,18 @@ export interface Coordinated {
     | ({
         relationTo: 'coordinated';
         value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
       } | null);
   updatedBy?:
     | ({
@@ -324,6 +447,18 @@ export interface Coordinated {
     | ({
         relationTo: 'coordinated';
         value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -357,6 +492,273 @@ export interface Coordinated {
     | null;
   password?: string | null;
   collection: 'coordinated';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "short".
+ */
+export interface Short {
+  id: number;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'short';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "hooked".
+ */
+export interface Hooked {
+  id: number;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'hooked';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stripping".
+ */
+export interface Stripping {
+  id: number;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'stripping';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -482,6 +884,96 @@ export interface CoordinatedSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "short_select".
+ */
+export interface ShortSelect {
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  email?: boolean;
+  resetPasswordToken?: boolean;
+  resetPasswordExpiration?: boolean;
+  salt?: boolean;
+  hash?: boolean;
+  resetPasswordRequestedAt?: boolean;
+  loginAttempts?: boolean;
+  lockUntil?: boolean;
+  sessions?:
+    | boolean
+    | {
+        id?: boolean;
+        createdAt?: boolean;
+        expiresAt?: boolean;
+        refreshCount?: boolean;
+        refreshedAt?: boolean;
+        label?: boolean;
+        type?: boolean;
+        metadata?: boolean;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "hooked_select".
+ */
+export interface HookedSelect {
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  email?: boolean;
+  resetPasswordToken?: boolean;
+  resetPasswordExpiration?: boolean;
+  salt?: boolean;
+  hash?: boolean;
+  resetPasswordRequestedAt?: boolean;
+  loginAttempts?: boolean;
+  lockUntil?: boolean;
+  sessions?:
+    | boolean
+    | {
+        id?: boolean;
+        createdAt?: boolean;
+        expiresAt?: boolean;
+        refreshCount?: boolean;
+        refreshedAt?: boolean;
+        label?: boolean;
+        type?: boolean;
+        metadata?: boolean;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stripping_select".
+ */
+export interface StrippingSelect {
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  email?: boolean;
+  resetPasswordToken?: boolean;
+  resetPasswordExpiration?: boolean;
+  salt?: boolean;
+  hash?: boolean;
+  resetPasswordRequestedAt?: boolean;
+  loginAttempts?: boolean;
+  lockUntil?: boolean;
+  sessions?:
+    | boolean
+    | {
+        id?: boolean;
+        createdAt?: boolean;
+        expiresAt?: boolean;
+        refreshCount?: boolean;
+        refreshedAt?: boolean;
+        label?: boolean;
+        type?: boolean;
+        metadata?: boolean;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-waitpoints_select".
  */
 export interface FrogBotWaitpointsSelect {
@@ -528,7 +1020,8 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'capped' | 'coordinated';
+    relatedCollection:
+      'users' | 'capped' | 'coordinated' | 'short' | 'hooked' | 'stripping';
     where?:
       | {
           [k: string]: unknown;
@@ -550,7 +1043,11 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('users' | 'capped' | 'coordinated')[] | null;
+    excludedCollections?:
+      | (
+          'users' | 'capped' | 'coordinated' | 'short' | 'hooked' | 'stripping'
+        )[]
+      | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
