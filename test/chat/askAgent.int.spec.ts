@@ -294,7 +294,7 @@ describe('ask_agent: an agent consults another in a linked chat', () => {
 
     model.respond(
       { toolCalls: ask('call-ask', { agent: readerAgentSlug, message: QUESTION }) },
-      { error: { status: 500, body: { error: { message: 'Boom.' } } } },
+      { error: { status: 400, body: { error: { message: 'Boom.' } } } },
       { text: 'Parent done.' },
     );
 

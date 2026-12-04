@@ -16,6 +16,7 @@ import {
   approverAgentSlug,
   chatsSlug,
   compactorAgentSlug,
+  coordinatorAgentSlug,
   lookupCalls,
   messagesSlug,
   modelPort,
@@ -555,6 +556,7 @@ describe('per-user agent model allowlists', () => {
       approverAgentSlug,
       readerAgentSlug,
       compactorAgentSlug,
+      coordinatorAgentSlug,
       generalAgentSlug,
     ]);
     expect(result.agents.find(({ slug }) => slug === questionAgentSlug)).toMatchObject({
