@@ -277,10 +277,11 @@ function applyPreset(providerOptions: Record<string, Options>, preset: Record<st
 /**
  * Translates `reasoning_effort` for non-Claude Bedrock models into the model picker's preset for
  * that effort, so chat requests and the picker send the same shape. Converse effort models (GPT,
- * Nova) get `reasoningConfig.maxReasoningEffort`; Converse models with only an on/off switch
- * (DeepSeek, Kimi, Qwen, GLM) get thinking off for `none` and on for any other effort; Mantle
- * models get OpenAI's `reasoningEffort` under `openai`, which their SDK reads. An effort the
- * model doesn't list maps to its nearest level above.
+ * Nova) get `reasoningConfig.maxReasoningEffort`, and Nova `high` drops `temperature`, `topP` and
+ * `topK`, which Nova rejects with it. Converse models with only an on/off switch (DeepSeek, Kimi,
+ * Qwen, GLM) get nothing until their request shape is confirmed. Mantle models get OpenAI's
+ * `reasoningEffort` under `openai`, which their SDK reads. An effort the model doesn't list maps
+ * to its nearest level above.
  *
  * The caller's own reasoning settings win: a `reasoningConfig`, or a `reasoningConfig` or
  * `reasoning.effort` in `additionalModelRequestFields` (passthrough included) leaves the request
@@ -302,7 +303,15 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   if (hasExplicitReasoning(args.providerOptions, fields)) return;
 
   const preset = reasoningForEffort(catalogId(args.model), effort);
-  if (preset) applyPreset(args.providerOptions, preset);
+  if (!preset) return;
+
+  applyPreset(args.providerOptions, preset);
+
+  const reasoningConfig = record(record(preset['bedrock'])?.['reasoningConfig']);
+
+  if (reasoningConfig?.['maxReasoningEffort'] === 'high' && args.params) {
+    Object.assign(args.params, { temperature: undefined, topP: undefined, topK: undefined });
+  }
 };
 
 export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [

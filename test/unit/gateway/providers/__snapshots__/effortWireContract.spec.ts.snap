@@ -1328,7 +1328,7 @@ exports[`reasoning effort wire contract > google/gemini-2.5-flash-lite chat 1`] 
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": 12288,
+      "thinkingBudget": 12800,
     },
   },
 }
@@ -1350,7 +1350,7 @@ exports[`reasoning effort wire contract > google/gemini-2.5-flash-lite responses
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": 12288,
+      "thinkingBudget": 12800,
     },
   },
 }

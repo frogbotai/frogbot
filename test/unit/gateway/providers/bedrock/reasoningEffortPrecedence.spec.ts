@@ -319,4 +319,23 @@ describe('bedrockReasoningEffort: caller options win', () => {
       });
     }
   });
+
+  it('chat: Nova high drops temperature, topP and topK, which Nova rejects with it', async () => {
+    const sampling = { temperature: 0.7, top_p: 0.9 };
+    const high = await chat({
+      model: 'bedrock/us.amazon.nova-2-lite-v1:0',
+      reasoning_effort: 'high',
+      ...sampling,
+    });
+
+    const low = await chat({
+      model: 'bedrock/us.amazon.nova-2-lite-v1:0',
+      reasoning_effort: 'low',
+      ...sampling,
+    });
+
+    expect(high).not.toHaveProperty('inferenceConfig.temperature');
+    expect(high).not.toHaveProperty('inferenceConfig.topP');
+    expect(low['inferenceConfig']).toMatchObject({ temperature: 0.7, topP: 0.9 });
+  });
 });

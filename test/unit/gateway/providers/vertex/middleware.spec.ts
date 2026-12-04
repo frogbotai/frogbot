@@ -90,6 +90,58 @@ describe('geminiThinkingBudget', () => {
     });
   });
 
+  it('sizes a catalog Gemini 2.5 budget from the effort and max_tokens', async () => {
+    const budgetFor = async (effort: string, maxOutputTokens: number) => {
+      const args = makeArgs('google/gemini-2.5-flash-lite', {
+        provider: 'google',
+        providerOptions: { unknown: { reasoning_effort: effort } },
+        params: { maxOutputTokens },
+      });
+
+      await geminiThinkingBudget('google')(args);
+
+      return args.providerOptions['google']?.['thinkingConfig'];
+    };
+
+    expect(await budgetFor('low', 4096)).toEqual({ thinkingBudget: 1024, includeThoughts: true });
+    expect(await budgetFor('high', 4096)).toEqual({ thinkingBudget: 3072, includeThoughts: true });
+    expect(await budgetFor('max', 100_000)).toEqual({
+      thinkingBudget: 24576,
+      includeThoughts: true,
+    });
+    expect(await budgetFor('none', 4096)).toEqual({ thinkingBudget: 0, includeThoughts: false });
+  });
+
+  it('sends no budget when max_tokens leaves no room for one Gemini accepts', async () => {
+    const args = makeArgs('google/gemini-2.5-pro', {
+      provider: 'google',
+      providerOptions: { unknown: { reasoning_effort: 'low' } },
+      params: { maxOutputTokens: 1100 },
+    });
+
+    await geminiThinkingBudget('google')(args);
+
+    expect(args.providerOptions['google']).toBeUndefined();
+  });
+
+  it('sends the lowest level for none on Gemini 3, which cannot turn thinking off', async () => {
+    for (const [model, thinkingLevel] of [
+      ['google/gemini-3-flash-preview', 'minimal'],
+      ['google/gemini-3.1-pro-preview', 'low'],
+    ] as const) {
+      const args = makeArgs(model, {
+        provider: 'google',
+        providerOptions: { unknown: { reasoning_effort: 'none' } },
+      });
+
+      await geminiThinkingBudget('google')(args);
+
+      expect(args.providerOptions['google']?.['thinkingConfig'], model).toMatchObject({
+        thinkingLevel,
+      });
+    }
+  });
+
   it('skips non-Gemini models', async () => {
     const args = makeArgs('vertex/claude-3.5-sonnet', {
       providerOptions: { unknown: { reasoning_effort: 'high' } },
