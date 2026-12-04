@@ -24,7 +24,10 @@ export type SidePanelEntry = {
   kind: string;
   /** Its id within its kind, written to the URL as `?panel=<kind>:<id>`. */
   id: string;
-  /** Its name for the bar and the ••• menu, for example `report.pdf`. */
+  /**
+   * Its name for the bar and the ••• menu, for example `report.pdf`. An entry read from the URL
+   * has its id here until its content names it.
+   */
   label: string;
   /** Content held in memory for an entry that can't be loaded again by id, such as pasted text. Such entries stay out of the URL. */
   data?: unknown;

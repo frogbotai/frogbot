@@ -1,5 +1,17 @@
 import type { SidePanelEntry } from '../../components/side-panel-host.js';
 
+/** The entry kinds the chat panel has a view for. */
+export const chatPanelKinds: readonly string[] = ['file', 'record'];
+
+/**
+ * Whether the chat panel can show `entry` and its content named it. An entry read from `?panel=`
+ * has its id as its label until then, so text from a crafted link never passes as what the person
+ * has open.
+ */
+export function isNamedPanelEntry(entry: SidePanelEntry): boolean {
+  return chatPanelKinds.includes(entry.kind) && entry.label !== entry.id;
+}
+
 /** A record the chat panel shows with the app's `recordPanel`. */
 export type ChatRecordPanelProps = { collection: string; id: string };
 

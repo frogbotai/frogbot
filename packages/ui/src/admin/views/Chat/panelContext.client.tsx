@@ -4,9 +4,13 @@ import { type ComponentType, useMemo } from 'react';
 
 import type { ChatProps } from '../../../chat/chat.js';
 import type { ChatContextPart } from '../../../chat/context-chips.js';
+import { isNamedPanelEntry } from '../../../chat/panel/entries.js';
 import { useSidePanel } from '../../../components/side-panel-host.js';
 
-/** The chat with what its side panel shows sent as context, a removable chip in the composer. */
+/**
+ * The chat with what its side panel shows sent as context, a removable chip in the composer: only
+ * an entry the panel has a view for, once its content named it.
+ */
 export function ChatWithPanelContext({
   ChatComponent,
   ...props
@@ -15,7 +19,7 @@ export function ChatWithPanelContext({
 
   const contextParts = useMemo<ChatContextPart[]>(
     () =>
-      entry && entry.data === undefined
+      entry && entry.data === undefined && isNamedPanelEntry(entry)
         ? [
             {
               type: 'data-panel-context',
