@@ -108,7 +108,7 @@ const refundOrder = {
 }
 ```
 
-A user without the role can't use that agent, and isn't offered that [tool](/agents/overview#limit-who-gets-a-tool). A role on an agent or tool that isn't listed throws at startup, as on collections. Ownership clauses there throw too, since there's no document to own. A function clause there must return `true` to grant; a `Where` grants nothing. Agents and tools that a plugin ordered after plugin-roles adds (`order` above 100) still work, but an unlisted role on them throws the first time their access runs, not at startup. Ownership clauses on anything added that late grant nothing, since there's no hook to stamp the owner. In AI access, read roles with `await getRoles(req)`.
+A user without the role can't use that agent, and isn't offered that [tool](/agents/overview#limit-who-gets-a-tool). The same goes for a client tool's `client.access`. A role on an agent or tool that isn't listed throws at startup, as on collections. Ownership clauses there throw too, since there's no document to own. A function clause there must return `true` to grant; a `Where` grants nothing. Agents and tools that a plugin ordered after plugin-roles adds (`order` above 100) still work, but an unlisted role on them throws the first time their access runs, not at startup. Ownership clauses on anything added that late grant nothing, since there's no hook to stamp the owner. In AI access, read roles with `await getRoles(req)`.
 
 ## Request helpers
 
@@ -125,10 +125,10 @@ viaApiKey(req)
 
 | Helper | Result |
 | --- | --- |
-| `getRoles(req)` | A promise of the user's role slugs, `[]` without a user. Works with every resolver; other plugins use it to read roles. |
+| `getRoles(req)` | A promise of the user's role slugs, `[]` without a user. Only listed slugs come back, in a frozen array. Works with every resolver; other plugins use it to read roles. Rejects if the resolver fails, so catch it where a failure should deny. |
 | `isLoggedIn(req)` | Whether `req.user` exists. |
-| `hasRole(req, ...roles)` | Whether the user has any supplied literal role. Throws with an async resolver until `getRoles(req)` has settled for that user. |
-| `rolesOf(req)` | Effective role slugs for the request. Throws like `hasRole` with an async resolver. |
+| `hasRole(req, ...roles)` | Whether the user has any supplied literal role. Throws with an async resolver. |
+| `rolesOf(req)` | Effective role slugs for the request, frozen. Throws like `hasRole` with an async resolver. |
 | `ownRows(req, field)` | An ownership query, or `false` without a user. |
 | `viaApiKey(req)` | Whether authentication used the API-key strategy. |
 
@@ -188,9 +188,9 @@ rolesPlugin({
 })
 ```
 
-The resolver must return listed slugs. Its result is cached per user object, so it runs once per request and once per agent turn, including the tool calls and consults made for that user. Another user never shares it. A resolver that throws or rejects makes `allow()` deny for that user until the next request. Read with `overrideAccess: true`, as above: a resolver that reads through `allow()` access for the same user waits on itself and never settles.
+Slugs the resolver returns that aren't listed in `roles` are dropped. Its result is cached per user object, so it runs once per request and once per agent turn, including the tool calls and consults made for that user. Another user never shares it. A resolver that throws or rejects makes `allow()` deny that check; the next check runs the resolver again. Read with `overrideAccess: true`, as above: a resolver whose read reaches roles for the same user, through `allow()` access or a hook that calls `getRoles(req)`, fails with a logged error and denies.
 
-With an async resolver, use `allow()` or `await getRoles(req)`. `hasRole` and `rolesOf` stay synchronous, so they throw `plugin-roles: this resolver is async; use getRoles()` until the lookup has settled.
+With an async resolver, use `allow()` or `await getRoles(req)`. `hasRole` and `rolesOf` stay synchronous, so they always throw `plugin-roles: this resolver is async; use getRoles()`.
 
 ## Bootstrap access
 
