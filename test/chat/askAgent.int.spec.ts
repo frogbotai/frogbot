@@ -289,6 +289,42 @@ describe('ask_agent: an agent consults another in a linked chat', () => {
     );
   });
 
+  it('returns { error } when the asked agent fails, and the turn completes', async () => {
+    const chat = await createChat();
+
+    model.respond(
+      { toolCalls: ask('call-ask', { agent: readerAgentSlug, message: QUESTION }) },
+      { error: { status: 500, body: { error: { message: 'Boom.' } } } },
+      { text: 'Parent done.' },
+    );
+
+    await turn(chat);
+
+    expect(await askResults(chat)).toEqual([
+      { error: expect.any(String), chatId: expect.anything() },
+    ]);
+    expect((await messages(chat.id)).at(-1)?.parts).toContainEqual(
+      expect.objectContaining({ type: 'text', text: 'Parent done.' }),
+    );
+  });
+
+  it('gives an agent asked at the depth limit no ask_agent', async () => {
+    const chat = await createChat();
+
+    model.respond(
+      { toolCalls: ask('call-ask', { agent: readerAgentSlug, message: QUESTION }) },
+      { text: 'Fridays.' },
+      { text: 'Done.' },
+    );
+
+    await turn(chat);
+
+    const offered = model.requests.map(({ tools = [] }) => tools.map(({ function: f }) => f.name));
+
+    expect(offered[0]).toContain('ask_agent');
+    expect(offered[1]).toEqual(['read_notes', 'read_notes_approved']);
+  });
+
   it('stops the consult when the asking turn stops', async () => {
     const chat = await createChat();
     const controller = new AbortController();

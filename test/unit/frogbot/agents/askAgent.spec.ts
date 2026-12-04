@@ -118,10 +118,12 @@ describe('consultChain', () => {
     await expect(consultChain({ req, chatId: 'top' })).resolves.toEqual({
       depth: 0,
       agents: new Set(['a']),
+      agent: 'a',
     });
     await expect(consultChain({ req, chatId: 'c2' })).resolves.toEqual({
       depth: 2,
       agents: new Set(['a', 'b', 'c']),
+      agent: 'c',
     });
   });
 
@@ -187,6 +189,14 @@ describe('runConsult refusals', () => {
 
     await expect(runConsult(ask({ agent: 'a' }), ctx(req, 'b', 'c1'))).resolves.toEqual({
       error: "Agent 'a' is already in this chain of consults.",
+    });
+  });
+
+  it('refuses an ask from an agent running on another agent’s chat', async () => {
+    const { req } = fakeRequest([{ id: 'top', agent: 'general' }], { depth: 3, agents });
+
+    await expect(runConsult(ask({}), ctx(req, 'a', 'top'))).resolves.toEqual({
+      error: "ask_agent runs only in a chat that belongs to agent 'a'.",
     });
   });
 

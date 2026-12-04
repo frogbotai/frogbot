@@ -55,6 +55,10 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
     return { error: 'This chat is already as many consults deep as the app allows.' };
   }
 
+  if (chain.agent !== ctx.agent.slug) {
+    return { error: `ask_agent runs only in a chat that belongs to agent '${ctx.agent.slug}'.` };
+  }
+
   if (chain.agents.has(target.slug)) {
     return { error: `Agent '${target.slug}' is already in this chain of consults.` };
   }

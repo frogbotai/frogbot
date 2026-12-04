@@ -12,6 +12,8 @@ export type ConsultChain = {
   depth: number;
   /** The agents of the chat and every chat above it. */
   agents: ReadonlySet<string>;
+  /** The chat's own agent. */
+  agent?: string;
 };
 
 export function askDepthLimit(req: FrogBotRequest): number {
@@ -28,6 +30,7 @@ export async function consultChain({
 }): Promise<ConsultChain> {
   const limit = askDepthLimit(req);
   const agents = new Set<string>();
+  let agent: string | undefined;
   let depth = -1;
   let next: DocID | undefined = chatId;
 
@@ -45,12 +48,14 @@ export async function consultChain({
 
     depth += 1;
 
+    if (depth === 0) agent = chat.agent ?? undefined;
+
     if (chat.agent) agents.add(chat.agent);
 
     next = parentID(chat.parentChat);
   }
 
-  return { depth: Math.max(depth, 0), agents };
+  return { depth: Math.max(depth, 0), agents, ...(agent ? { agent } : {}) };
 }
 
 export function parentID(parent: ChainChat['parentChat']): DocID | undefined {
