@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { toPayloadRequest } from 'frogbot/internal';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -12,7 +13,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe('consult chats: left out of the lists a person sees', () => {
   let booted: BootedFrogBot;
-  let ownerId: number | string;
+  let ownerId: number;
 
   beforeAll(async () => {
     booted = await bootFrogBot(dirname, 'consult-chats');
@@ -64,7 +65,7 @@ describe('consult chats: left out of the lists a person sees', () => {
     const baseFilter = await booted.payload.collections[chatsSlug].config.admin.baseFilter?.({
       limit: 10,
       page: 1,
-      req,
+      req: toPayloadRequest(req),
       sort: '',
     });
 
