@@ -15,7 +15,7 @@ export type DriveUser = {
   email: string;
   roles: string[];
   headers: Record<string, string>;
-  doc: Record<string, unknown>;
+  doc: Doc;
 };
 
 export type Doc = Record<string, unknown> & { id: DocID };

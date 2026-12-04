@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { canRead, type DriveUser, file, folder, share, signUp } from './shared.js';
+import { canRead, type DriveUser, file, folder, share, signUp, staticDir } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,14 +29,17 @@ describe('Drive versions and duplicates', () => {
       })
     ).docs as { id: DocID; version: { filename?: string } }[];
 
-  const upload = (id: DocID, as: DriveUser, text: string) => {
-    const data = Buffer.from(text);
+  const upload = async (id: DocID, as: DriveUser, text: string) => {
+    const filePath = path.join(staticDir, `upload-${randomUUID()}`, 'notes.txt');
+
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, text);
 
     return booted.frogbot.update({
       collection: 'files',
       id,
       data: {},
-      file: { data, mimetype: 'text/plain', name: 'notes.txt', size: data.byteLength },
+      filePath,
       user: as.doc,
       overrideAccess: false,
     });
