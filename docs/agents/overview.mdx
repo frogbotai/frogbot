@@ -269,7 +269,7 @@ It returns `{ answer, sources, chatId }`: the text of the asked agent's last ste
 - **It can't stop for the person.** It gets no client tools, such as [questions](/chat/questions), and a tool that needs [approval](#ask-before-a-tool-runs) is denied, even when the consult chat's `autoApprove` is on. The asked agent says what it needs in its answer instead.
 - **A follow-up continues the consult** only from the chat that started it. Any other `chatId` returns `{ error }`.
 - **Stopping the turn stops the consult.** The asked agent's run gets the asking tool call's abort signal.
-- **Depth is limited.** `ai.chat.asks.depth`, default `3`, caps how many consults deep a chain goes, counted up `parentChat`. An agent asked at the limit has no `ask_agent`, and an agent already in the chain can't be asked again, so A asking B asking A is refused. A run outside a chat, such as `agent.stream()`, has no `ask_agent`, and an agent running on another agent's chat through `stream({ chatId })` gets `{ error }`.
+- **Depth is limited.** `ai.chat.asks.depth`, default `3`, caps how many consults deep a chain goes, counted up `parentChat`. An agent asked at the limit has no `ask_agent`, and an agent already in the chain can't be asked again, so A asking B asking A is refused. A run outside a chat, such as `agent.stream()`, has no `ask_agent`, and `ask_agent` returns `{ error }` when the agent running on a chat isn't that chat's own agent.
 
 ---
 
