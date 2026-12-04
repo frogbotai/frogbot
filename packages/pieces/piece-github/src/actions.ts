@@ -17,6 +17,23 @@ import {
 
 const issueNumber = z.coerce.number().int().positive();
 const repository = { repository: repositoryInput };
+
+function ref(repo: unknown, number: unknown): string {
+  const { owner, repo: name } = (typeof repo === 'object' && repo !== null ? repo : {}) as {
+    owner?: unknown;
+    repo?: unknown;
+  };
+
+  const full =
+    typeof repo === 'string'
+      ? repo
+      : typeof owner === 'string' && typeof name === 'string'
+        ? `${owner}/${name}`
+        : undefined;
+
+  return full ? `${full}#${String(number)}` : `#${String(number)}`;
+}
+
 const issueOptions = { ...repositoryOptions, issueNumber: issues };
 
 export const createIssue = defineAction({
@@ -62,7 +79,7 @@ export const getIssue = defineAction({
   label: { en: 'Get issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `got GitHub issue #${calls[0].input.issueNumber}`
+      ? `got GitHub issue ${ref(calls[0].input.repository, calls[0].input.issueNumber)}`
       : `got ${calls.length} GitHub issues`,
   description: 'Get an issue by number.',
   input: z.object({ ...repository, issueNumber }),
@@ -81,7 +98,7 @@ export const createIssueComment = defineAction({
   label: { en: 'Comment on issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `commented on GitHub issue #${calls[0].input.issueNumber}`
+      ? `commented on GitHub issue ${ref(calls[0].input.repository, calls[0].input.issueNumber)}`
       : `added ${calls.length} GitHub comments`,
   description: 'Create a comment on an issue or pull request.',
   input: z.object({ ...repository, issueNumber, comment: z.string().min(1) }),
@@ -104,7 +121,7 @@ export const lockIssue = defineAction({
   label: { en: 'Lock issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `locked GitHub issue #${calls[0].input.issueNumber}`
+      ? `locked GitHub issue ${ref(calls[0].input.repository, calls[0].input.issueNumber)}`
       : `locked ${calls.length} GitHub issues`,
   description: 'Lock an issue or pull request conversation.',
   input: z.object({
@@ -131,7 +148,7 @@ export const unlockIssue = defineAction({
   label: { en: 'Unlock issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `unlocked GitHub issue #${calls[0].input.issueNumber}`
+      ? `unlocked GitHub issue ${ref(calls[0].input.repository, calls[0].input.issueNumber)}`
       : `unlocked ${calls.length} GitHub issues`,
   description: 'Unlock an issue or pull request conversation.',
   input: z.object({ ...repository, issueNumber }),
@@ -170,12 +187,13 @@ export const createPullRequestReviewComment = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `added ${calls.length} GitHub review comments`;
 
-    const { path, pullNumber } = calls[0].input;
+    const { path, pullNumber, repository: repo } = calls[0].input;
+    const pull = ref(repo, pullNumber);
 
     return quoted(
       path,
-      (file) => `commented on ${file} in GitHub pull request #${pullNumber}`,
-      `commented on GitHub pull request #${pullNumber}`,
+      (file) => `commented on ${file} in GitHub pull request ${pull}`,
+      `commented on GitHub pull request ${pull}`,
     );
   },
   description: 'Create an inline review comment on a pull request.',
@@ -240,7 +258,7 @@ export const createDiscussionComment = defineAction({
   label: { en: 'Comment on discussion' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? `commented on GitHub discussion #${calls[0].input.discussionNumber}`
+      ? `commented on GitHub discussion ${ref(calls[0].input.repository, calls[0].input.discussionNumber)}`
       : `commented on ${calls.length} GitHub discussions`,
   description: 'Create a comment on a GitHub discussion.',
   input: z.object({ ...repository, discussionNumber: issueNumber, body: z.string().min(1) }),
@@ -292,15 +310,16 @@ export const addIssueLabels = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `added labels to ${calls.length} GitHub issues`;
 
-    const { labels: names, issueNumber: issue } = calls[0].input;
+    const { labels: names, issueNumber, repository: repo } = calls[0].input;
+    const issue = ref(repo, issueNumber);
 
     return names.length === 1
       ? quoted(
           names[0],
-          (name) => `added label ${name} to GitHub issue #${issue}`,
-          `added a label to GitHub issue #${issue}`,
+          (name) => `added label ${name} to GitHub issue ${issue}`,
+          `added a label to GitHub issue ${issue}`,
         )
-      : `added ${names.length} labels to GitHub issue #${issue}`;
+      : `added ${names.length} labels to GitHub issue ${issue}`;
   },
   description: 'Add labels to an issue.',
   input: z.object({ ...repository, issueNumber, labels: z.array(z.string()).min(1) }),
@@ -397,9 +416,9 @@ export const updateIssue = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `updated ${calls.length} GitHub issues`;
 
-    const { state, issueNumber: issue } = calls[0].input;
+    const { state, issueNumber, repository: repo } = calls[0].input;
 
-    return `${state === 'closed' ? 'closed' : 'updated'} GitHub issue #${issue}`;
+    return `${state === 'closed' ? 'closed' : 'updated'} GitHub issue ${ref(repo, issueNumber)}`;
   },
   description: 'Update an issue.',
   input: updateIssueInput,

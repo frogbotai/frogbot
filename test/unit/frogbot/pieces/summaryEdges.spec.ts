@@ -7,12 +7,16 @@ vi.mock(
   () => import('../../../../packages/pieces/piece-google/src/index.js'),
 );
 
+import { host, quoted } from '../../../../packages/frogbot/src/exports/pieces.js';
 import { pieceFactoryDefinition } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { PieceActionDefinition } from '../../../../packages/frogbot/src/pieces/types.js';
 import { createBraveSearch } from '../../../../packages/pieces/piece-brave-search/src/index.js';
 import { createDropbox } from '../../../../packages/pieces/piece-dropbox/src/index.js';
 import { createExa } from '../../../../packages/pieces/piece-exa/src/index.js';
+import { createGithub } from '../../../../packages/pieces/piece-github/src/index.js';
 import { createGoogleSheets } from '../../../../packages/pieces/piece-google-sheets/src/index.js';
+import { createGraphql } from '../../../../packages/pieces/piece-graphql/src/index.js';
+import { createHttp } from '../../../../packages/pieces/piece-http/src/index.js';
 import { createJira } from '../../../../packages/pieces/piece-jira/src/index.js';
 import { createLinear } from '../../../../packages/pieces/piece-linear/src/index.js';
 
@@ -71,4 +75,42 @@ describe('piece summary edge cases', () => {
       'searched for similar pages 3 times',
     );
   });
+
+  it.each([
+    [createHttp, 'fetchPage', { url: secretUrl }],
+    [createHttp, 'sendRequest', { url: secretUrl, method: 'GET' }],
+    [createExa, 'findSimilarPages', { url: secretUrl }],
+    [createGraphql, 'sendRequest', { url: secretUrl, query: '{ a }' }],
+  ] as const)('names only the host of a URL: %o %s', (factory, slug, input) => {
+    const line = say(factory, slug, [input]);
+
+    expect(line).toContain('h.example');
+
+    for (const hidden of ['u:p', 'token', 'secret', '/x', '#f']) expect(line).not.toContain(hidden);
+  });
+
+  it('collapses whitespace and cuts a long subject to 40 characters', () => {
+    const line = quoted(`  a\n\tb   ${'c'.repeat(80)}  `, (subject) => subject, 'none');
+
+    expect(line).toBe(`'a b ${'c'.repeat(35)}…'`);
+    expect(Array.from(line.slice(1, -1))).toHaveLength(40);
+    expect(quoted('😀'.repeat(50), (subject) => subject, 'none')).toBe(`'${'😀'.repeat(39)}…'`);
+    expect(host('not a url')).toBeUndefined();
+  });
+
+  it.each([
+    ['getIssue', { issueNumber: 12 }, 'got GitHub issue acme/web#12'],
+    ['updateIssue', { issueNumber: 12, state: 'closed' }, 'closed GitHub issue acme/web#12'],
+    [
+      'createIssueComment',
+      { issueNumber: 12, comment: 'Hi' },
+      'commented on GitHub issue acme/web#12',
+    ],
+  ])('github %s names the repository', (slug, input, line) => {
+    expect(
+      say(createGithub, slug, [{ repository: { owner: 'acme', repo: 'web' }, ...input }]),
+    ).toBe(line);
+  });
 });
+
+const secretUrl = 'https://u:p@h.example/x?token=secret#f';

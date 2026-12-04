@@ -8,8 +8,14 @@ const swept = pieceDirs().filter((dir) => dir < 'piece-m');
 const broken = /undefined|null|NaN|\[object Object\]/;
 
 describe('piece action summaries', () => {
+  it('fails rather than checking nothing when a piece can’t be loaded', async () => {
+    await expect(pieceSummaryRows('piece-does-not-exist')).rejects.toThrow('no src/index.ts');
+  });
+
   it.each(swept)('%s labels and summarizes every action', async (dir) => {
     const rows = await pieceSummaryRows(dir);
+
+    expect(rows.length > 0 || dir === 'piece-google', `${dir} registered no actions`).toBe(true);
 
     for (const row of rows) {
       const name = `${row.piece}.${row.action}`;

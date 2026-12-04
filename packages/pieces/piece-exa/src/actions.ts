@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { host, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from './define.js';
@@ -146,7 +146,11 @@ export const findSimilarPages = defineAction({
   label: 'Find similar pages',
   summary: ({ calls }) =>
     calls.length === 1
-      ? `found pages like ${calls[0].input.url}`
+      ? quoted(
+          host(calls[0].input.url),
+          (site) => `searched for pages like ${site}`,
+          'searched for similar pages',
+        )
       : `searched for similar pages ${calls.length} times`,
   description: 'Find web pages similar to a reference URL.',
   idempotent: true,

@@ -32,6 +32,6 @@ export { createPieceFile, filesCollectionSlug, findPieceFile } from '../pieces/f
 export type * from '../pieces/types.js';
 export { findUserByEmail } from '../pieces/users.js';
 export type { QuestionInput, QuestionOutput } from '../tools/question.js';
-export { quoted } from '../tools/summary.js';
+export { host, quoted } from '../tools/summary.js';
 export type { TriggerEvent } from '../triggers/types.js';
 export type { FrogBotRequest } from '../types/request.js';

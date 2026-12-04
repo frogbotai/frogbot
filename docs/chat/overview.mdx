@@ -452,7 +452,7 @@ export const readPage: Tool<typeof readPageInput, string> = {
 
 Write a summary lowercase, in the past tense, so it reads mid-line. A string, one string per language, or a function of `{ calls, i18n, t }` all work, like a field's `label`. Lines are worked out on the server in the reader's language each time messages load or a run closes, and are never stored, so a wording change reaches old chats too. Every built-in tool has a label and a summary.
 
-A piece action that names its subject from the input can use `quoted` from `frogbot/pieces`. It quotes the trimmed value, or falls back to a generic line when the value is missing or blank, so a line never reads `created Linear issue ''`:
+A piece action that names its subject from the input can use `quoted` from `frogbot/pieces`. It collapses the value's whitespace, cuts it to 40 characters with an ellipsis and quotes it, or falls back to a generic line when the value is missing or blank, so a line never reads `created Linear issue ''`. For a URL, pass it through `host` first, so the line names only the host and never credentials, a path or a query string, which can hold tokens:
 
 ```ts
 import { quoted } from 'frogbot/pieces'
@@ -461,6 +461,15 @@ summary: ({ calls }) =>
   calls.length === 1
     ? quoted(calls[0].input.title, (title) => `created Linear issue ${title}`, 'created a Linear issue')
     : `created ${calls.length} Linear issues`,
+```
+
+```ts
+import { host, quoted } from 'frogbot/pieces'
+
+summary: ({ calls }) =>
+  calls.length === 1
+    ? quoted(host(calls[0].input.url), (site) => `read a page on ${site}`, 'read a page')
+    : `read ${calls.length} pages`,
 ```
 
 ## Override the chat views

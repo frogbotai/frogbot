@@ -120,19 +120,29 @@ function words(action: PieceActionDefinition, calls: ToolSummaryCall[]): string 
 /** Each action of every piece factory in `dir`, with its summary of one, three, a minimal and a blank-text call. */
 export async function pieceSummaryRows(dir: string): Promise<ActionSummaryRow[]> {
   const load = pieceModules[`../../../../${piecesDir}/${dir}/src/index.ts`];
-  const pieceModule = load ? await load() : {};
-  const rows: ActionSummaryRow[] = [];
 
-  for (const value of Object.values(pieceModule)) {
+  if (!load) throw new Error(`${dir} has no src/index.ts to load.`);
+
+  const pieceModule = await load();
+  const rows: ActionSummaryRow[] = [];
+  let factories = 0;
+
+  for (const [name, value] of Object.entries(pieceModule)) {
     if (typeof value !== 'function') continue;
 
     let definition;
 
     try {
       definition = pieceFactoryDefinition(value);
-    } catch {
+    } catch (error) {
+      if (/^create[A-Z]/.test(name)) {
+        throw new Error(`${dir}: ${name} isn't a piece factory.`, { cause: error });
+      }
+
       continue;
     }
+
+    factories++;
 
     for (const action of definition.actions as PieceActionDefinition[]) {
       const full = { input: sampleInput(action.input, true) };
@@ -150,6 +160,8 @@ export async function pieceSummaryRows(dir: string): Promise<ActionSummaryRow[]>
       });
     }
   }
+
+  if (factories === 0) throw new Error(`${dir} exports no piece factory.`);
 
   return rows;
 }
