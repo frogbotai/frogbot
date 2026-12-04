@@ -20,7 +20,6 @@ export type ToolCtx = {
 
 type BaseTool<TSchema extends z.ZodType> = {
   component?: FrogBotComponent;
-  ownRow?: boolean;
   slug: string;
   description: string;
   inputSchema: TSchema;
@@ -39,7 +38,7 @@ export type ToolSummaryCall<TInput = unknown, TOutput = unknown> = {
 };
 
 /**
- * The words a folded chat line uses for a tool's calls, in the past tense, such as `'Read 3 pages'`:
+ * The words a folded chat line uses for a tool's calls, in the past tense, such as `'read 3 pages'`:
  * a string, one string per language, or a function of only this tool's calls in the line and the
  * reader's `i18n`. Without one, the line shows the tool's label and a count.
  */
@@ -64,8 +63,16 @@ export type ToolOutputLimits = {
 export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = BaseTool<TSchema> & {
   /** The name people see, such as `Exa: Search`. Defaults to `slug`. */
   label?: ToolLabel;
-  /** The words a folded chat line uses for this tool's calls, such as `'Read 3 pages'`. */
+  /** The words a folded chat line uses for this tool's calls, such as `'read 3 pages'`. */
   summary?: ToolSummary<z.infer<TSchema>, Awaited<TResult>>;
+  /**
+   * Whether the `component` card stays out of folded chat lines, at every detail level. Set it on
+   * an interactive card, such as a to-do list or an artifact; leave it off for a display card, such
+   * as search results, which folds with its run and shows when the line opens.
+   * @default false
+   */
+  ownRow?: boolean;
+
   execute: (input: z.infer<TSchema>, ctx: ToolCtx) => TResult | Promise<TResult>;
   /**
    * Limits on the result the model sees; `false` sends it whole. The chat keeps the full result.
@@ -142,8 +149,16 @@ export type ClientTool<
 > = BaseTool<TSchema> & {
   /** The name people see, such as `Ask a question`. Defaults to `slug`. */
   label?: ToolLabel;
-  /** The words a folded chat line uses for this tool's calls, such as `'Asked a question'`. */
+  /** The words a folded chat line uses for this tool's calls, such as `'asked a question'`. */
   summary?: ToolSummary<z.infer<TSchema>, z.infer<TOutputSchema>>;
+  /**
+   * Whether the `component` card stays out of folded chat lines, at every detail level. Set it on
+   * an interactive card, such as a to-do list or an artifact; leave it off for a display card, such
+   * as search results, which folds with its run and shows when the line opens.
+   * @default true
+   */
+  ownRow?: boolean;
+
   outputSchema: TOutputSchema;
   client: ClientToolConfig;
   execute?: never;

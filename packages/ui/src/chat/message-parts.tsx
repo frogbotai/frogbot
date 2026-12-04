@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChatDetail } from '@frogbotai/protocol';
-import type { UIMessage } from 'ai';
+import { isToolUIPart, type UIMessage } from 'ai';
 import { createContext, type ReactNode, use, useState } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
@@ -39,24 +39,29 @@ export interface MessagePartsProps {
 type RunStep = { key: string; node: ReactNode };
 
 function Run({
+  hidden,
   id,
   live,
   steps,
+  summary,
   title,
 }: {
+  hidden: boolean;
   id: string;
   live: boolean;
   steps: RunStep[];
+  summary?: string;
   title: string;
 }) {
   const [open, setOpen] = useState(false);
   const older = live ? Math.max(steps.length - LIVE_STEPS, 0) : steps.length;
   const earlier = older === 1 ? '1 earlier step' : `${older} earlier steps`;
-  const label = live ? (open ? 'Hide earlier steps' : earlier) : title;
+  const label = live ? (open ? 'Hide earlier steps' : (summary ?? earlier)) : title;
 
   return (
     <div
       className="fb-part-run"
+      hidden={hidden || undefined}
       data-part="run"
       data-live={live || undefined}
       data-open={open || undefined}
@@ -69,7 +74,9 @@ function Run({
           aria-controls={id}
           onClick={() => setOpen((value) => !value)}
         >
-          <span className="fb-part-run__title">{label}</span>
+          <span className="fb-part-run__title" title={open && live ? undefined : label}>
+            {label}
+          </span>
           <ChevronDownIcon className="fb-part-run__chevron" aria-hidden />
         </button>
       )}
@@ -90,8 +97,8 @@ function Run({
 
 /**
  * A message's parts at the chat's detail level. `normal` folds each run of tool and thinking parts
- * into one line that opens to the parts; `focus` hides the runs when the message has an answer and
- * folds them like `normal` when it has none; `verbose`, or no chat, shows every part. A run still
+ * into one line that opens to the parts; `focus` hides the runs (kept mounted) when the message has
+ * answer text and folds them like `normal` when it has none; `verbose`, or no chat, shows every part. A run still
  * streaming shows its last two steps. Errors, approvals, denied calls and interactive cards always
  * show.
  */
@@ -111,12 +118,12 @@ export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProp
   const lastShown = parts.reduce((last, part, index) => (isSkippedPart(part) ? last : index), -1);
   const byStart = new Map(runs.map((run) => [run.start, run]));
   const inRun = (index: number) => runs.some(({ start, end }) => index >= start && index <= end);
-  const hasAnswer = parts.some((part, index) => !inRun(index) && !isSkippedPart(part));
+  const hasAnswer = parts.some(
+    (part, index) => !inRun(index) && !isSkippedPart(part) && !isToolUIPart(part),
+  );
 
   const renderRun = (run: PartRun) => {
     const runLive = live && run.end === lastShown;
-
-    if (!runLive && detail.level === 'focus' && hasAnswer) return null;
 
     const steps = parts
       .slice(run.start, run.end + 1)
@@ -135,8 +142,10 @@ export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProp
     return (
       <Run
         key={`run-${run.start}`}
+        hidden={!runLive && detail.level === 'focus' && hasAnswer}
         id={`${id}-run-${run.start}`}
         live={runLive}
+        summary={key ? detail.summaries[key] : undefined}
         steps={steps}
         title={title}
       />

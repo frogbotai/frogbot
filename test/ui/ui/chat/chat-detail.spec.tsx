@@ -96,7 +96,7 @@ const reply: UIMessage = {
   ],
 };
 
-const detail = () => screen.getByRole('button', { name: 'Detail' });
+const detail = () => screen.getByRole('button', { name: /^Detail: / });
 
 describe('Chat detail level', () => {
   beforeEach(() => {
@@ -113,7 +113,7 @@ describe('Chat detail level', () => {
     render(<Chat agent="support" />);
 
     expect(detail().textContent).toContain('Normal');
-    expect(screen.getByRole('button', { name: 'Read page ×2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Used Read page ×2' })).toBeTruthy();
   });
 
   it('starts at the agent’s default, and the person’s saved pick wins over it', () => {
@@ -130,7 +130,7 @@ describe('Chat detail level', () => {
     render(<Chat agent="support" />);
 
     expect(detail().textContent).toContain('Focus');
-    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-part="run"]:not([hidden])')).toHaveLength(0);
   });
 
   it('saves a new pick through the adapter and applies it at once', async () => {
@@ -138,7 +138,7 @@ describe('Chat detail level', () => {
 
     render(<Chat agent="support" />);
     await user.click(detail());
-    fireEvent.click(screen.getByRole('menuitem', { name: /Verbose/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Verbose/ }));
 
     expect(state.saveDetail).toHaveBeenCalledWith('verbose');
     expect(document.querySelectorAll('[data-part="tool"]')).toHaveLength(2);
@@ -175,7 +175,7 @@ describe('Chat detail level', () => {
     const first = render(<Chat agent="support" />);
 
     await user.click(detail());
-    fireEvent.click(screen.getByRole('menuitem', { name: /Focus/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Focus/ }));
     first.unmount();
 
     render(<Chat agent="support" />);

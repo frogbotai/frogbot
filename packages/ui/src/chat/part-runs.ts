@@ -42,6 +42,10 @@ export function isSkippedPart(part: Part): boolean {
   );
 }
 
+function distinctCalls(pile: readonly ToolPartValue[]): number {
+  return new Set(pile.map(({ input }) => JSON.stringify(input ?? null))).size;
+}
+
 function clip(text: string): string {
   if (text.length <= MAX_LENGTH) return text;
 
@@ -96,8 +100,8 @@ export function runKey(calls: readonly ToolPartValue[]): string | undefined {
 
 /**
  * A run's line when the server sent no summary, worded as the server words a tool without a
- * `summary`: each tool's label and its number of distinct calls, at most three tools, then "and N
- * more steps".
+ * `summary`: `used <label>` and its number of distinct calls, the biggest piles first, at most
+ * three tools, then "and N more steps".
  */
 export function fallbackSummary({
   calls,
@@ -114,16 +118,17 @@ export function fallbackSummary({
     piles.set(name, [...(piles.get(name) ?? []), call]);
   }
 
-  const groups = [...piles];
+  const groups = [...piles].sort(([, a], [, b]) => distinctCalls(b) - distinctCalls(a));
 
-  const shown = groups.slice(0, MAX_GROUPS).map(([name, pile]) => {
+  const shown = groups.slice(0, MAX_GROUPS).map(([name, pile], index) => {
     const label = toolLabels?.[name] ?? name;
-    const count = new Set(pile.map(({ input }) => JSON.stringify(input ?? null))).size;
+    const count = distinctCalls(pile);
+    const words = clip(count > 1 ? `used ${label} ×${count}` : `used ${label}`);
 
-    return clip(count > 1 ? `${label} ×${count}` : label);
+    return index === 0 ? words : words.charAt(0).toLowerCase() + words.slice(1);
   });
 
-  const more = groups.slice(MAX_GROUPS).reduce((total, [, pile]) => total + pile.length, 0);
+  const more = groups.slice(MAX_GROUPS).reduce((total, [, pile]) => total + distinctCalls(pile), 0);
   const text = `${shown.join(', ')}${more ? `, and ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}`;
 
   return text.charAt(0).toUpperCase() + text.slice(1);

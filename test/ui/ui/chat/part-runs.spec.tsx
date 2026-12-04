@@ -78,6 +78,9 @@ function renderParts({
   };
 }
 
+const runs = () =>
+  [...document.querySelectorAll('[data-part="run"]')].filter((run) => !run.closest('[hidden]'));
+
 const cards = () =>
   [...document.querySelectorAll('[data-part="tool"]')].filter((card) => !card.closest('[hidden]'));
 
@@ -105,7 +108,7 @@ describe('MessageParts', () => {
 
     renderParts({ parts: run, level: 'focus' });
 
-    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(0);
+    expect(runs()).toHaveLength(0);
     expect(cards()).toHaveLength(0);
     expect(screen.getByText('Done.')).toBeTruthy();
   });
@@ -113,7 +116,7 @@ describe('MessageParts', () => {
   it('opens the line to the run’s own cards', () => {
     renderParts({ parts: run, level: 'normal' });
 
-    const line = screen.getByRole('button', { name: 'Read page ×3, Run command' });
+    const line = screen.getByRole('button', { name: 'Used Read page ×3, used Run command' });
 
     expect(line.getAttribute('aria-expanded')).toBe('false');
 
@@ -127,7 +130,7 @@ describe('MessageParts', () => {
     renderParts({ parts: run });
 
     expect(cards()).toHaveLength(4);
-    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(0);
+    expect(runs()).toHaveLength(0);
   });
 
   it('keeps errors, denied calls and custom cards out of the line, at normal and focus', () => {
@@ -152,9 +155,7 @@ describe('MessageParts', () => {
       const shown = [...cards()].map((card) => card.getAttribute('data-state'));
 
       expect(shown).toEqual(['output-error', 'output-denied', 'output-available']);
-      expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(
-        level === 'normal' ? 3 : 0,
-      );
+      expect(runs()).toHaveLength(level === 'normal' ? 3 : 0);
 
       view.unmount();
     }
@@ -181,7 +182,7 @@ describe('MessageParts', () => {
     });
 
     expect(cards()).toHaveLength(0);
-    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(1);
+    expect(runs()).toHaveLength(1);
   });
 
   it('streams into a live run with the last 2 steps, older ones as "N steps", keeping it open', () => {
@@ -220,18 +221,63 @@ describe('MessageParts', () => {
     const parts = [tool('read_page', 'a'), text('Partial')];
     const view = renderParts({ parts, level: 'normal', live: true });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Read page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Used Read page' }));
     view.rerender([tool('read_page', 'a'), text('Partial answer, longer')]);
 
-    expect(screen.getByRole('button', { name: 'Read page' }).getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Used Read page' }).getAttribute('aria-expanded'),
+    ).toBe('true');
   });
 
   it('folds the run like normal at focus when the message has no answer', () => {
     renderParts({ parts: [tool('read_page', 'a'), tool('bash', 'b')], level: 'focus' });
 
-    expect(screen.getByRole('button', { name: 'Read page, Run command' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Used Read page, used Run command' })).toBeTruthy();
+  });
+
+  it('folds the run like normal at focus when the only thing outside it is a failed call', () => {
+    renderParts({
+      parts: [
+        tool('read_page', 'a'),
+        tool('bash', 'b'),
+        tool('bash', 'c', { state: 'output-error', errorText: 'stopped', output: undefined }),
+      ],
+      level: 'focus',
+    });
+
+    expect(runs()).toHaveLength(1);
+  });
+
+  it('keeps a run hidden at focus mounted, so it opens unchanged at normal', () => {
+    renderParts({ parts: run, level: 'focus' });
+
+    const hidden = document.querySelector('[data-part="run"]');
+
+    expect(hidden?.hasAttribute('hidden')).toBe(true);
+    expect(hidden?.querySelectorAll('[data-part="tool"]')).toHaveLength(4);
+  });
+
+  it('words a streaming run with its summary once the server sends it', () => {
+    const streaming = [tool('read_page', 'a'), tool('read_page', 'b'), tool('bash', 'c')];
+
+    renderParts({
+      parts: streaming,
+      level: 'normal',
+      live: true,
+      summaries: { 'a+3': 'Read 2 pages, ran a command' },
+    });
+
+    expect(screen.getByRole('button', { name: 'Read 2 pages, ran a command' })).toBeTruthy();
+  });
+
+  it('puts the whole line in a tooltip', () => {
+    renderParts({
+      parts: run,
+      level: 'normal',
+      summaries: { 'a+4': 'Read 3 pages, ran a command' },
+    });
+
+    expect(screen.getByTitle('Read 3 pages, ran a command')).toBeTruthy();
   });
 
   it('shows no line for thinking with no text, such as a redacted or empty summary', () => {
@@ -240,7 +286,7 @@ describe('MessageParts', () => {
       level: 'normal',
     });
 
-    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(0);
+    expect(runs()).toHaveLength(0);
   });
 
   it('keeps one line across whitespace-only text between calls', () => {
@@ -249,8 +295,8 @@ describe('MessageParts', () => {
       level: 'normal',
     });
 
-    expect(screen.getByRole('button', { name: 'Read page ×2' })).toBeTruthy();
-    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Used Read page ×2' })).toBeTruthy();
+    expect(runs()).toHaveLength(1);
   });
 
   it('keeps folded steps mounted, hidden and inert, so cards keep their state', () => {
@@ -272,7 +318,7 @@ describe('MessageParts', () => {
 
     expect(
       screen
-        .getByRole('button', { name: 'Read page ×2, Run command' })
+        .getByRole('button', { name: 'Used Read page ×2, used Run command' })
         .getAttribute('aria-expanded'),
     ).toBe('true');
     expect(cards()).toHaveLength(3);
@@ -293,7 +339,9 @@ describe('MessageParts', () => {
     });
 
     expect(
-      screen.getByRole('button', { name: 'Read page, Run command, search, and 2 more steps' }),
+      screen.getByRole('button', {
+        name: 'Used fetch ×2, used Read page, used Run command, and 1 more step',
+      }),
     ).toBeTruthy();
   });
 

@@ -24,14 +24,18 @@ describe('ComposerSelect', () => {
     await user.click(trigger);
 
     expect(
-      screen.getByRole('menuitem', { name: /Plan/ }).querySelector('.fb-composer-select__check'),
+      screen
+        .getByRole('menuitemradio', { name: /Plan/ })
+        .querySelector('.fb-composer-select__check'),
     ).toBeTruthy();
     expect(
-      screen.getByRole('menuitem', { name: /Build/ }).querySelector('.fb-composer-select__check'),
+      screen
+        .getByRole('menuitemradio', { name: /Build/ })
+        .querySelector('.fb-composer-select__check'),
     ).toBeNull();
-    expect(screen.getByRole('menuitem', { name: /Auto/ }).querySelector('svg')).toBeNull();
+    expect(screen.getByRole('menuitemradio', { name: /Auto/ }).querySelector('svg')).toBeNull();
 
-    fireEvent.click(screen.getByRole('menuitem', { name: /Build/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Build/ }));
 
     expect(onChange).toHaveBeenCalledWith('build');
   });
@@ -74,6 +78,6 @@ describe('ComposerSelect', () => {
 
     await user.click(trigger);
 
-    expect(screen.getByRole('menuitem', { name: /Ada/ }).querySelector('img')).toBeTruthy();
+    expect(screen.getByRole('menuitemradio', { name: /Ada/ }).querySelector('img')).toBeTruthy();
   });
 });

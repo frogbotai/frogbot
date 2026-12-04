@@ -149,7 +149,7 @@ function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) 
       data-part="tool"
       data-state={part.state}
       icon="wrench"
-      status={toolCardStatus(part)}
+      status={toolCardStatus(part, actions?.aborted)}
       title={actions?.toolLabels?.[name] ?? name}
       subtitle={summary}
       footer={footer}
