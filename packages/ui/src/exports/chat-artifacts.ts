@@ -7,6 +7,8 @@ export {
 } from '../chat/artifacts/artifact-tool-card.js';
 export { ArtifactsProvider, useArtifact, useArtifacts } from '../chat/artifacts/context.js';
 export { DocumentArtifact } from '../chat/artifacts/document/document-artifact.js';
+export { PageArtifact } from '../chat/artifacts/page/page-artifact.js';
+export { PAGE_CSP, PAGE_TOKENS, pageSrcdoc } from '../chat/artifacts/page/page-document.js';
 export type { ArtifactState, ArtifactStore, ArtifactWrite } from '../chat/artifacts/store.js';
 export {
   ARTIFACT_AUTOSAVE_MS,

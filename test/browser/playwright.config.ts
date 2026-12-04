@@ -413,7 +413,12 @@ const testProjects = [
   }),
   project({
     name: 'chat-assets',
-    testMatch: ['chatAssets.browser.spec.ts', 'chatPin.browser.spec.ts', ...composerSpecs],
+    testMatch: [
+      'chatAssets.browser.spec.ts',
+      'chatPin.browser.spec.ts',
+      'pageSandbox.browser.spec.ts',
+      ...composerSpecs,
+    ],
   }),
   afterProject('chat-assets', {
     name: 'chat-assets-firefox',
