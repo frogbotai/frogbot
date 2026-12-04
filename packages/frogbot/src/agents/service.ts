@@ -149,12 +149,18 @@ export async function listAgents({
   return agents;
 }
 
-async function listableAgents({ req }: { req: FrogBotRequest }): Promise<AgentInstance[]> {
+async function listableAgents({
+  req,
+  includeHidden = false,
+}: {
+  req: FrogBotRequest;
+  includeHidden?: boolean;
+}): Promise<AgentInstance[]> {
   const listable: AgentInstance[] = [];
 
   for (const agent of Object.values(req.frogbot.agents)) {
+    if (agent.config.mode === 'subagent' || (agent.config.hidden && !includeHidden)) continue;
     if (!(await hasAgentAccess({ req, agent }).catch(() => false))) continue;
-    if (agent.config.hidden || agent.config.mode === 'subagent') continue;
 
     listable.push(agent);
   }
@@ -167,7 +173,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
   const config = req.frogbot.config.ai;
   const notices = config?.linkedProviders ? await linkedNotices({ req, config }) : {};
 
-  for (const agent of await listableAgents({ req })) {
+  for (const agent of await listableAgents({ req, includeHidden: true })) {
     const models = await userAgentModels({ agent, req });
     const defaultModel = defaultAgentModel({ agent, models });
 
@@ -184,6 +190,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       label: agent.config.profile?.name ?? agent.slug,
       source: 'config',
       mode: agent.config.mode ?? 'all',
+      ...(agent.config.hidden ? { hidden: true as const } : {}),
       defaultModel,
       models,
       ...(names ? { names } : {}),
@@ -196,10 +203,11 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
   }
 
   const chat = req.frogbot.config.ai?.chat;
-  const configured = agents.find(({ slug }) => slug === chat?.defaultAgent);
+  const pickable = agents.filter(({ hidden }) => !hidden);
+  const configured = pickable.find(({ slug }) => slug === chat?.defaultAgent);
 
   return {
-    defaultAgent: (configured ?? agents[0])?.slug ?? '',
+    defaultAgent: (configured ?? pickable[0])?.slug ?? '',
     agents,
     ...(chat?.pickers === false ? { pickers: false as const } : {}),
   };

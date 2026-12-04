@@ -63,7 +63,7 @@ export function buildTurnEndpoints(): Endpoint[] {
       path: '/agents/:slug/chats/:chatId/settle',
       method: 'post',
       handler: async (req: FrogBotRequest) => {
-        const { agent, chatId } = await resolveChatRoute(req, { turn: true });
+        const { agent, chatId } = await resolveChatRoute(req);
         const body = settleSchema.safeParse(await req.json?.().catch(() => null));
 
         if (!body.success) {
@@ -74,6 +74,9 @@ export function buildTurnEndpoints(): Endpoint[] {
         }
 
         const { toolCallId, ...outcome } = body.data;
+        const endsTurn = 'dismissed' in outcome || ('approved' in outcome && !outcome.approved);
+
+        if (!endsTurn) assertChattable({ agent });
 
         const settlement = await settleClientToolCall({ req, chatId, toolCallId, outcome });
 
@@ -104,6 +107,7 @@ export function buildTurnEndpoints(): Endpoint[] {
         const turn = await continueTurn({
           req,
           chatId,
+          agentSlug: agent.slug,
           clientTools: allClientTools(agent),
           abortSignal: req.signal ?? undefined,
         });
@@ -176,10 +180,6 @@ async function resolveChatRoute(
     agentSlug: agent.slug,
     chatId: req.routeParams?.chatId as DocID,
   });
-
-  if (chat.agent !== agent.slug) {
-    throw frogbotError('turn.not-found', `Chat '${chat.id}' does not belong to this agent.`);
-  }
 
   return { agent, chatId: chat.id };
 }

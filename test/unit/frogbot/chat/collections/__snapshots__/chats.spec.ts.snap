@@ -47,6 +47,11 @@ exports[`defaultChatsCollection > produces the base config shape 1`] = `
       "type": "relationship",
     },
     {
+      "hooks": {
+        "beforeChange": [
+          [Function],
+        ],
+      },
       "index": true,
       "name": "agent",
       "type": "text",

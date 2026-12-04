@@ -1081,6 +1081,7 @@ function ChatInner({
           message.role === 'assistant' &&
           !pending &&
           activeChatId !== undefined &&
+          readonlyNotice === undefined &&
           adapter.branchChat
             ? () => branchMessage(message)
             : undefined

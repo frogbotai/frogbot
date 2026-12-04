@@ -21,7 +21,7 @@ import {
 import { findGoverningSelection, selectionData } from './turn/selection.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
-import type { MessageDelivery, TurnClaim } from './turn/types.js';
+import type { MessageDelivery, TurnActor, TurnClaim } from './turn/types.js';
 
 export type ChatContext =
   | {
@@ -43,6 +43,8 @@ export type ResolveChatContextProps = {
   channelAccess?: ChannelChatAccess;
   delivery?: MessageDelivery;
   queue?: boolean;
+  /** `code` when server code sends the messages, not a person in a client. */
+  via?: TurnActor['via'];
   /** Stored on a chat this call creates. */
   autoApprove?: boolean;
 };
@@ -57,6 +59,7 @@ export async function resolveChatContext({
   channelAccess,
   delivery = 'queue',
   queue = true,
+  via,
   autoApprove,
 }: ResolveChatContextProps): Promise<ChatContext> {
   const newMessages = chatId !== undefined ? incoming.slice(-1) : incoming;
@@ -92,13 +95,20 @@ export async function resolveChatContext({
       throw frogbotError('turn.in-progress', 'This chat already has a turn in progress.');
     }
 
-    await persistIncoming({ req, chatId: resolvedChatId, messages: [last], selection, delivery });
+    await persistIncoming({
+      req,
+      chatId: resolvedChatId,
+      messages: [last],
+      selection,
+      delivery,
+      via,
+    });
 
     return { status: 'queued', chatId: resolvedChatId, messageId: last.id, delivery };
   }
 
   try {
-    await persistIncoming({ req, chatId: resolvedChatId, messages: newMessages, selection });
+    await persistIncoming({ req, chatId: resolvedChatId, messages: newMessages, selection, via });
 
     const uiMessages = await loadChatHistory({ req, chatId: resolvedChatId, tools });
 
@@ -180,16 +190,18 @@ async function persistIncoming({
   messages,
   selection,
   delivery,
+  via,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   messages: UIMessage[];
   selection: AgentSelection;
   delivery?: MessageDelivery;
+  via?: TurnActor['via'];
 }): Promise<void> {
   const { chatsSlug, messagesSlug } = messagesConfig(req);
   const overrideAccess = true;
-  const author = actorFromRequest(req);
+  const author = actorFromRequest(req, { via });
 
   const transactionReq = toPayloadRequest(req);
   const ownsTransaction = await initTransaction(transactionReq);

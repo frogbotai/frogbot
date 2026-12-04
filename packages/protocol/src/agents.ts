@@ -38,7 +38,7 @@ export type AgentManifestEntry<TModel extends string = string> = {
   source: 'config' | 'collection';
   /** Who can chat with the agent. A listed agent is `primary` or `all`. */
   mode?: AgentMode;
-  /** Set on an agent kept out of pickers and @mentions. Listed agents never have it. */
+  /** Set on an agent kept out of pickers and @mentions. It is listed so its existing chats still open. */
   hidden?: true;
   defaultModel: TModel;
   models: TModel[];

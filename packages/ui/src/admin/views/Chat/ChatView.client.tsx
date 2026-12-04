@@ -305,11 +305,15 @@ function ChatViewInner({
   const provider = useChatProvider();
   const { getPreference, setPreference } = usePreferences();
   const manifest = provider?.manifest;
-  const offered = manifest?.agents.find(({ slug }) => slug === selectedAgent);
+  const pickable = manifest?.agents.filter(({ hidden }) => !hidden) ?? [];
+  const offered = (chatId === undefined ? pickable : manifest?.agents)?.find(
+    ({ slug }) => slug === selectedAgent,
+  );
+
   const entry =
     offered ??
     (chatId === undefined
-      ? manifest?.agents.find(({ slug }) => slug === manifest.defaultAgent)
+      ? pickable.find(({ slug }) => slug === manifest?.defaultAgent)
       : undefined);
 
   const activeAgent = entry?.slug ?? selectedAgent;
@@ -341,7 +345,10 @@ function ChatViewInner({
       if (!current || !loaded) return;
 
       const preference = readChatPicks(loaded.pickers === false ? undefined : value);
-      const preferredAgent = loaded.agents.find(({ slug }) => slug === preference.agent);
+      const preferredAgent = loaded.agents.find(
+        ({ slug, hidden }) => slug === preference.agent && !hidden,
+      );
+
       const nextAgent =
         chatId === undefined ? (preferredAgent?.slug ?? loaded.defaultAgent) : initialAgent;
 
@@ -388,7 +395,7 @@ function ChatViewInner({
   };
 
   const changeAgent = async (nextAgent: string) => {
-    const nextEntry = manifest?.agents.find(({ slug }) => slug === nextAgent);
+    const nextEntry = pickable.find(({ slug }) => slug === nextAgent);
     if (!nextEntry) return;
     if (chatId !== undefined) {
       if (!adapter.updateChatAgent) return;
@@ -447,7 +454,7 @@ function ChatViewInner({
   const controls =
     manifest?.pickers === false ? null : (
       <>
-        {manifest && manifest.agents.length > 1 ? (
+        {pickable.length > (entry.hidden ? 0 : 1) ? (
           <AgentSelector
             selectedAgent={activeAgent}
             onAgentChange={(nextAgent) => {
