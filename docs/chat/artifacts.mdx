@@ -34,11 +34,12 @@ export default buildConfig({
 
 ## Tools
 
-An agent with kinds gets these tools. Each works only on artifacts in the chat it runs in.
+An agent with kinds gets these tools. Each works only on artifacts in the chat it runs in. An `id` is the artifact's pointer, `artifact:<id>`, or its bare id; the side panel names the open artifact to the model the same way.
 
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `artifact_create` | `{ kind, title, content }` | `{ id, kind, title, revision }` |
+| `artifact_list` | `{}` | Up to 50 of the chat's artifacts, newest first: `{ id, kind, title, revision, updatedBy }` |
 | `artifact_read` | `{ id }` | `{ id, kind, title, revision, updatedBy, content }`, with `content` passed through the kind's `toModel` when it has one |
 | `artifact_write` | `{ id, baseRevision, content, title? }` | `{ id, kind, title, revision }`, or a [conflict](#revisions) |
 | `artifact_edit` | `{ id, baseRevision, find, replace, all? }` | The same as `artifact_write`. Only kinds whose `content` is a `z.string()`; `find` must match once unless `all` is `true` |
@@ -49,10 +50,10 @@ An agent with kinds gets these tools. Each works only on artifacts in the chat i
 
 Every artifact has a `revision`, which each save raises by one, and `updatedBy`, `'agent'` or `'person'`. A write names the revision it builds on. When the stored revision is newer, the write is refused:
 
-- A tool returns `{ code: 'version_conflict', currentRevision, updatedBy, latestContent }`, so the agent merges its change into the latest content and writes again.
+- A tool returns `{ code: 'version_conflict', currentRevision, updatedBy, latestContent }`, so the agent merges its change into the latest content and writes again. `latestContent` goes through the kind's `toModel`, as in `artifact_read`.
 - A REST, SDK or MCP update that sends `revision` fails with [`artifact.version-conflict`](/errors#artifact-version-conflict) (409), with the same fields in `data`. An update without `revision` always saves. A refused or failed update leaves the artifact as it was.
 
-The side panel sends the revision it loaded with every autosave. A pending edit saves before the agent starts writing, so the agent's write sees it, and autosave waits while the agent writes. If the agent's save lands first, the panel shows the newer version and says the edit wasn't saved.
+The side panel fetches the artifact each time it opens it, and sends the revision it loaded with every autosave. A pending edit saves before the agent starts writing and before the person's next message, so the agent sees it, and autosave waits while the agent writes. If the person stops the turn, or it fails mid-write, the panel goes back to the last saved content. If someone else's save lands first, the panel shows the newer version, says who saved it, and offers **Copy my edit**. Loading outside content clears the editor's undo history, so undo never brings back an overwritten version.
 
 ## Versions
 
@@ -60,7 +61,8 @@ Artifacts live in a hidden collection beside chats and messages, `frogbot-chat-a
 
 - Every agent save is its own version.
 - A person's saves within a minute of their version's start update that version, so typing makes one version, not hundreds.
-- Restoring an older version saves it as a new revision.
+- Restoring an older version saves it as a new revision. A restore that races another save is refused with the same conflict.
+- Branching a chat copies its artifacts into the branch at their latest content and revision, not their content at the branch point, and the branch's tool calls name the copies. Edits in either chat leave the other alone.
 
 Reading an artifact follows its chat: whoever can read the chat can read its artifacts. Creating, updating and deleting need a chat the caller may write to, one artifact at a time: bulk updates and deletes by `where` are refused. A caller who isn't signed in may write to no chat's artifacts, except the agent's own tools in the chat they run in. Deleting a chat deletes its artifacts.
 

@@ -21,16 +21,23 @@ const chart: AnyArtifactKind = {
 const slugs = (tools: { slug: string }[] | undefined) => tools?.map(({ slug }) => slug);
 
 describe('artifact kinds on an agent', () => {
-  it('adds create, read and write, and edit only when a kind is text', () => {
+  it('adds create, list, read and write, and edit only when a kind is text', () => {
     expect(slugs(withArtifactTools({ artifacts: [chart], slug: 'a', tools: undefined }))).toEqual([
       'artifact_create',
+      'artifact_list',
       'artifact_read',
       'artifact_write',
     ]);
 
     expect(
       slugs(withArtifactTools({ artifacts: [documentArtifact], slug: 'a', tools: undefined })),
-    ).toEqual(['artifact_create', 'artifact_read', 'artifact_write', 'artifact_edit']);
+    ).toEqual([
+      'artifact_create',
+      'artifact_list',
+      'artifact_read',
+      'artifact_write',
+      'artifact_edit',
+    ]);
   });
 
   it.each([

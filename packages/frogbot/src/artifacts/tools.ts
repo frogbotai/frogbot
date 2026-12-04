@@ -5,12 +5,14 @@ import { frogbotError } from '../errors/catalog.js';
 import { FrogBotError } from '../errors/FrogBotError.js';
 import type { AnyTool, ToolCtx } from '../tools/types.js';
 import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from './collection.js';
+import { artifactIdOf } from './pointer.js';
 import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument } from './types.js';
 
 const ARTIFACT_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
 
 export const ARTIFACT_TOOL_SLUGS = [
   'artifact_create',
+  'artifact_list',
   'artifact_read',
   'artifact_write',
   'artifact_edit',
@@ -47,8 +49,9 @@ function toResult(doc: ArtifactDocument): ArtifactToolResult {
   return { id: doc.id, kind: doc.kind, title: doc.title ?? null, revision: doc.revision };
 }
 
-async function findArtifact(ctx: ToolCtx, id: DocID): Promise<ArtifactDocument> {
+async function findArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocument> {
   const chatId = chatOf(ctx);
+  const id = artifactIdOf(pointer);
 
   const doc = (await ctx.req.frogbot
     .findByID({
@@ -128,7 +131,9 @@ function contentSchema(kinds: readonly AnyArtifactKind[]): z.ZodType {
   return rest.length === 0 ? first : z.union([first, ...rest]);
 }
 
-const idInput = z.union([z.string(), z.number()]).describe('The artifact ID');
+const idInput = z
+  .union([z.string(), z.number()])
+  .describe('The artifact, as `artifact:<id>` or its bare id');
 
 const baseRevisionInput = z
   .number()
@@ -176,6 +181,31 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         })) as ArtifactDocument;
 
         return toResult(doc);
+      },
+    },
+    {
+      slug: 'artifact_list',
+      label: 'Artifact: List',
+      component: ARTIFACT_CARD,
+      description:
+        'List the artifacts in this chat, newest first: id, kind, title, revision and who saved last.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      execute: async (_input: Record<string, never>, ctx) => {
+        const { docs } = await ctx.req.frogbot.find({
+          collection: CHAT_ARTIFACTS_SLUG,
+          where: { chat: { equals: chatOf(ctx) } },
+          sort: '-updatedAt',
+          limit: 50,
+          depth: 0,
+          req: ctx.req,
+          overrideAccess: true,
+        });
+
+        return (docs as ArtifactDocument[]).map((doc) => ({
+          ...toResult(doc),
+          updatedBy: doc.updatedBy,
+        }));
       },
     },
     {

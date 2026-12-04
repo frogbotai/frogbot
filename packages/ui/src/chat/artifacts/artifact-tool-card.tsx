@@ -13,6 +13,7 @@ import { useArtifact, useArtifacts } from './context.js';
 /** The tools core gives an agent with artifact kinds. */
 export const ARTIFACT_TOOL_SLUGS = [
   'artifact_create',
+  'artifact_list',
   'artifact_read',
   'artifact_write',
   'artifact_edit',
@@ -35,6 +36,7 @@ type ArtifactOutput = {
 
 const VERBS: Record<string, [running: string, done: string, icon: IconName]> = {
   artifact_create: ['Creating', 'Created', 'file'],
+  artifact_list: ['Listing', 'Listed', 'list'],
   artifact_read: ['Reading', 'Read', 'eye'],
   artifact_write: ['Writing', 'Wrote', 'pencil'],
   artifact_edit: ['Editing', 'Edited', 'pencil'],
@@ -84,7 +86,11 @@ function useArtifactCall(part: ToolPartValue) {
   const live = part.state === 'input-streaming' || part.state === 'input-available';
   const streams = name === 'artifact_create' || name === 'artifact_write';
   const changes = streams || name === 'artifact_edit';
-  const label = text(input.title) ?? text(output?.title) ?? 'Artifact';
+  const label =
+    text(input.title) ??
+    text(output?.title) ??
+    (name === 'artifact_list' ? 'artifacts' : 'Artifact');
+
   const latest = useRef({ panel, label });
 
   useEffect(() => {

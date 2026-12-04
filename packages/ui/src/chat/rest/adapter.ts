@@ -113,7 +113,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
     const value = chat[name];
 
-    if (!value) throw new Error('This FrogBot server has no artifacts');
+    if (!value) throw new Error(`This FrogBot server's manifest has no ${name}`);
 
     return value;
   };
