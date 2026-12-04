@@ -422,6 +422,37 @@ describe('chat artifact writes', () => {
     expect(await tool('artifact_read')({ id: created.id }, ctx)).toMatchObject({ content: 'x' });
   });
 
+  it('an anonymous run’s artifact tools leave artifacts in other user-less chats alone', async () => {
+    const chat = await userlessChat();
+    const other = await userlessChat();
+    const victim = await booted.frogbot.create({
+      collection: CHAT_ARTIFACTS_SLUG,
+      data: { kind: 'document', title: 'Other', content: 'other', chat: other.id },
+      overrideAccess: true,
+    });
+
+    const req = await booted.frogbot.createRequest({});
+    const ctx: ToolCtx = {
+      req,
+      agent: { slug: generalAgentSlug, runId: 'aw-scoped', chatId: chat.id },
+      overrideAccess: false,
+    };
+
+    await tool('artifact_create')({ kind: 'document', title: 'T', content: 'mine' }, ctx);
+
+    await expect(
+      booted.frogbot.update({
+        collection: CHAT_ARTIFACTS_SLUG,
+        id: victim.id,
+        data: { content: 'pwned' },
+        req,
+        overrideAccess: false,
+      }),
+    ).rejects.toThrow();
+
+    expect(await stored(victim.id)).toMatchObject({ content: 'other', revision: 1 });
+  });
+
   it('restoring an older version saves it as a new revision', async () => {
     const { user } = await signIn('owner@frogbot.local');
     const { ctx } = await chatFor(user);

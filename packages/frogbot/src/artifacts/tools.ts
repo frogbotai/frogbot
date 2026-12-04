@@ -84,7 +84,7 @@ async function saveArtifact(
       depth: 0,
       req: ctx.req,
       overrideAccess: ctx.overrideAccess,
-      context: { [ARTIFACT_AGENT_CONTEXT_KEY]: true },
+      context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
     })) as ArtifactDocument;
 
     return toResult(doc);
@@ -165,7 +165,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
           depth: 0,
           req: ctx.req,
           overrideAccess: ctx.overrideAccess,
-          context: { [ARTIFACT_AGENT_CONTEXT_KEY]: true },
+          context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
         })) as ArtifactDocument;
 
         return toResult(doc);

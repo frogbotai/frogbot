@@ -11,7 +11,10 @@ import type { AnyArtifactKind, ArtifactAuthor, ArtifactDocument } from './types.
 
 export const CHAT_ARTIFACTS_SLUG = 'frogbot-chat-artifacts';
 
-/** Set on a write's `context` to save it as the agent's. Only core's artifact tools set it. */
+/**
+ * Set on a write's `context`, to the run's chat id, to save it as the agent's. Only core's artifact
+ * tools set it. An anonymous run may write artifacts only in that chat.
+ */
 export const ARTIFACT_AGENT_CONTEXT_KEY = 'frogbotArtifactAgent';
 
 /**
@@ -68,7 +71,11 @@ async function writableChat({
 
   if (!chat) return false;
 
-  if (!req.user && !chat.channelKey && req.context[ARTIFACT_AGENT_CONTEXT_KEY] !== true) {
+  if (
+    !req.user &&
+    !chat.channelKey &&
+    String(req.context[ARTIFACT_AGENT_CONTEXT_KEY]) !== String(chatId)
+  ) {
     return false;
   }
 
@@ -102,7 +109,7 @@ function toVersion({
 }
 
 function authorOf(req: FrogBotRequest): ArtifactAuthor {
-  return req.context[ARTIFACT_AGENT_CONTEXT_KEY] === true ? 'agent' : 'person';
+  return req.context[ARTIFACT_AGENT_CONTEXT_KEY] === undefined ? 'person' : 'agent';
 }
 
 async function mergePersonVersion({ req, id }: { req: FrogBotRequest; id: DocID }): Promise<void> {
