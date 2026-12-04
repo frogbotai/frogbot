@@ -89,12 +89,12 @@ describe('bedrockReasoningEffort: caller options win', () => {
       credentialProvider: () => Promise.resolve({ accessKeyId: 't', secretAccessKey: 't' }),
     })('us.amazon.nova-2-lite-v1:0');
 
-    await model
-      .doGenerate({
+    await Promise.resolve(
+      model.doGenerate({
         prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
         providerOptions: a.providerOptions as never,
-      })
-      .catch(() => undefined);
+      }),
+    ).catch(() => undefined);
 
     expect(body?.['additionalModelRequestFields']).toEqual({
       top_k: 5,

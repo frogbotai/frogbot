@@ -75,15 +75,17 @@ function modelsFor(provider: Provider): string[] {
     ? entries.filter((entry) => isClaude(entry.id))
     : [];
 
-  const shapes = Map.groupBy(
-    entries.filter((entry) => !isClaude(entry.id)),
-    (entry) =>
-      [
-        entry.sdk?.npm ?? '',
-        wireFamily(entry.id),
-        ...(entry.capabilities.reasoningOptions ?? []).map((option) => option.type).sort(),
-      ].join(' '),
-  );
+  const shapes = new Map<string, ModelCatalogEntry[]>();
+
+  for (const entry of entries.filter((candidate) => !isClaude(candidate.id))) {
+    const shape = [
+      entry.sdk?.npm ?? '',
+      wireFamily(entry.id),
+      ...(entry.capabilities.reasoningOptions ?? []).map((option) => option.type).sort(),
+    ].join(' ');
+
+    shapes.set(shape, [...(shapes.get(shape) ?? []), entry]);
+  }
 
   const models = [
     newest(entries),
