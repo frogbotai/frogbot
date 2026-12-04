@@ -38,7 +38,7 @@ describe('chat search config', () => {
       chat: { lexical: { fields: ['title'] }, filters: { fields: ['createdAt'] } },
     });
     expect(indexedMessages.search).toEqual({
-      chat: { lexical: { fields: ['text'] }, filters: { fields: ['chat', 'createdAt'] } },
+      chat: { lexical: { fields: ['text'] }, filters: { fields: ['chat', 'createdAt', 'status'] } },
     });
     expect(() =>
       withChatSearchIndexes({

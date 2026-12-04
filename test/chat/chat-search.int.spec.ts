@@ -33,7 +33,6 @@ describe('agent chat search', () => {
     | 'aliceCompacted'
     | 'aliceLong'
     | 'aliceRecent'
-    | 'aliceLegacy'
     | 'aliceBusy'
     | 'aliceQuiet'
     | 'aliceCalm'
@@ -45,7 +44,6 @@ describe('agent chat search', () => {
     aliceCompacted: 0,
     aliceLong: 0,
     aliceRecent: 0,
-    aliceLegacy: 0,
     aliceBusy: 0,
     aliceQuiet: 0,
     aliceCalm: 0,
@@ -98,25 +96,7 @@ describe('agent chat search', () => {
       '2026-09-02T10:00:00.000Z',
     );
 
-    ids.aliceLegacy = await createChat(alice, 'Legacy', '2026-01-01T10:00:00.000Z');
-
-    const legacyBad = await addMessage(
-      ids.aliceLegacy,
-      'user',
-      text('osprey one'),
-      '2026-01-01T10:00:00.000Z',
-    );
-
-    await addMessage(ids.aliceLegacy, 'user', text('osprey two'), '2026-01-02T10:00:00.000Z');
-
-    await local().update({
-      collection: 'messages',
-      where: { chat: { in: [ids.aliceOld, ids.bob, ids.aliceLegacy] } },
-      data: { text: null },
-      overrideAccess: true,
-    });
-
-    await harness.breakMessage(legacyBad);
+    await harness.clearText([ids.aliceOld, ids.bob]);
 
     frogbot = await harness.boot({ chatSearch: true });
     await runJobs();
@@ -252,13 +232,6 @@ describe('agent chat search', () => {
     expect(await run('chat_read', { chat: ids.bob, around: bobMessage }, alice)).toBe(
       `No message ${bobMessage} in chat ${ids.bob} that you can read.`,
     );
-  });
-
-  it('fills the other old messages when one old message fails to save', async () => {
-    const result = await run('chat_search', { query: 'osprey' }, alice);
-
-    expect(result).toContain(`chat ${ids.aliceLegacy} `);
-    expect(result).toContain('osprey two');
   });
 
   it('finds every matching chat when one chat holds more matches than a page of candidates', async () => {

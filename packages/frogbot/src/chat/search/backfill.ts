@@ -1,53 +1,121 @@
+import type { JobsConfig, PayloadRequest, TaskConfig } from 'payload';
+
+import type { AgentConfig } from '../../agents/types.js';
+import { compareAndSet } from '../../database/compareAndSet.js';
 import type { FrogBot } from '../../frogbot.js';
+import { getFrogBotInstance } from '../../instanceRegistry.js';
+import { FROGBOT_QUEUE } from '../../jobs/autoRun.js';
 import { messageText } from '../messageText.js';
 import { usesChatSearch } from './indexes.js';
 
+export const CHAT_SEARCH_BACKFILL_TASK_SLUG = 'frogbot-backfill-chat-search';
+
 const PAGE = 500;
+const PAGES_PER_JOB = 20;
 
-/**
- * Fills the search text of messages stored before it existed, once an agent sets `chatSearch`.
- * Messages with no text get `''`, so each one is visited once. A message that fails to save is
- * logged and skipped, and the rest are still filled.
- */
-export async function backfillChatText(frogbot: FrogBot): Promise<void> {
-  const chat = frogbot.config.chat;
+type ID = number | string;
 
-  if (!chat.enabled || !usesChatSearch(frogbot.config.agents)) return;
+type BackfillTask = { input: { after?: ID }; output: Record<string, never> };
 
-  const collection = chat.messagesSlug;
-  const failed: (number | string)[] = [];
+async function fillChatText(req: PayloadRequest, collection: string, from?: ID) {
+  let after = from;
 
-  for (;;) {
-    const { docs } = await frogbot.find({
+  for (let page = 0; page < PAGES_PER_JOB; page++) {
+    const { docs } = await req.payload.find({
       collection,
       where: {
-        and: [{ text: { exists: false } }, ...(failed.length ? [{ id: { not_in: failed } }] : [])],
+        and: [
+          { text: { exists: false } },
+          ...(after === undefined ? [] : [{ id: { greater_than: after } }]),
+        ],
       },
       select: { role: true, parts: true },
-      sort: 'createdAt',
+      sort: 'id',
       limit: PAGE,
+      pagination: false,
       depth: 0,
       overrideAccess: true,
+      req,
     });
 
     for (const doc of docs) {
-      try {
-        await frogbot.update({
-          collection,
-          id: doc.id,
-          data: { text: messageText({ role: doc.role, parts: doc.parts }) },
-          depth: 0,
-          overrideAccess: true,
-        });
-      } catch (error) {
-        failed.push(doc.id);
-
-        frogbot.logger.warn(
-          `[frogbot] Chat search could not fill the text of message '${String(doc.id)}', so it stays unsearchable: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+      await compareAndSet({
+        req,
+        collection,
+        where: { and: [{ id: { equals: doc.id } }, { text: { exists: false } }] },
+        data: { text: messageText({ role: doc.role, parts: doc.parts }) },
+        touch: false,
+      });
     }
 
-    if (docs.length < PAGE) return;
+    if (docs.length < PAGE) return undefined;
+
+    after = docs[docs.length - 1].id;
   }
+
+  return after;
+}
+
+/** Adds the job that fills message search text when an agent sets `chatSearch`. */
+export function resolveChatSearchBackfillTask<T extends JobsConfig>({
+  agents,
+  jobs,
+}: {
+  agents?: readonly AgentConfig[];
+  jobs: T;
+}): T {
+  if (!usesChatSearch(agents)) return jobs;
+
+  if (jobs.tasks?.some(({ slug }) => slug === CHAT_SEARCH_BACKFILL_TASK_SLUG)) {
+    throw new Error(
+      `[frogbot] Job task slug '${CHAT_SEARCH_BACKFILL_TASK_SLUG}' is reserved for agent chat search.`,
+    );
+  }
+
+  const task: TaskConfig<BackfillTask> = {
+    slug: CHAT_SEARCH_BACKFILL_TASK_SLUG,
+    interfaceName: 'TaskFrogBotBackfillChatSearch',
+    concurrency: { key: () => CHAT_SEARCH_BACKFILL_TASK_SLUG, supersedes: true },
+    handler: async ({ input, req }) => {
+      const chat = getFrogBotInstance(req.payload)?.config.chat;
+
+      if (!chat?.enabled) return { output: {} };
+
+      const after = await fillChatText(req, chat.messagesSlug, input.after);
+
+      if (after !== undefined) {
+        await req.payload.jobs.queue({
+          task: CHAT_SEARCH_BACKFILL_TASK_SLUG,
+          queue: FROGBOT_QUEUE,
+          input: { after },
+          req,
+        });
+      }
+
+      return { output: {} };
+    },
+  };
+
+  return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
+}
+
+/**
+ * Queues the backfill on boot when an agent sets `chatSearch`, so messages stored before their
+ * search text existed become searchable without holding up startup.
+ */
+export async function queueChatSearchBackfill(frogbot: FrogBot): Promise<void> {
+  if (!frogbot.config.chat.enabled || !usesChatSearch(frogbot.config.agents)) return;
+
+  await frogbot.jobs
+    .queue({
+      task: CHAT_SEARCH_BACKFILL_TASK_SLUG,
+      queue: FROGBOT_QUEUE,
+      input: {},
+      overrideAccess: true,
+    })
+    .catch((error: unknown) =>
+      frogbot.logger.warn(
+        `[frogbot] Chat search could not queue filling the text of older messages: ${error instanceof Error ? error.message : String(error)}`,
+      ),
+    );
 }

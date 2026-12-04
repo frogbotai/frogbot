@@ -544,10 +544,12 @@ export const assistant: AgentConfig = {
 
 The agent gets two tools:
 
-- `chat_search({ query, from?, to?, limit? })` finds chats whose messages or title contain the words, best match first, one hit per chat. Each hit shows the chat id, title, date, a message id and a short snippet. `from` and `to` are dates such as `2026-11-01` that narrow the hits by when the message was sent (a title match by when the chat started). `limit` defaults to 10, at most 25. It makes no model calls.
-- `chat_read({ chat, around, before?, after? })` reads the messages around one message, oldest first: 10 before and 10 after by default, at most 40 in all. It returns only text, and cuts each part at 2,000 characters.
+- `chat_search({ query?, from?, to?, limit? })` finds chats whose messages or title contain the words, best match first, one hit per chat. Each hit shows the chat id, title, date, a message id and a short snippet. When no message holds every word, it looks for any of them, so a whole question still finds something; a few distinct words such as names work best. Without `query` it lists the person's most recent chats instead, newest first, each with its last message, for questions like "what were we talking about yesterday?". `from` and `to` are dates such as `2026-11-01` that narrow the hits by when the message was sent (a title match by when the chat started, a recent chat by its last message). `limit` defaults to 10, at most 25. It makes no model calls.
+- `chat_read({ chat, around, before?, after? })` reads the messages around one message, oldest first: 10 before and 10 after by default, at most 40 in all. It returns only text, cut at 2,000 characters a part, 4,000 a message and 40,000 in all. When the whole window doesn't fit, it keeps the messages nearest the one asked for and says the window was cut.
 
-Both tools read only the chats whose `user` is the person running the agent, with that run's access, so they never show another person's chats. A run with no signed-in person gets a message instead of results. `chat_search` leaves out the chat the agent is running in. Messages a [compaction](/chat/turns#compaction) took out of the model's view are still found and read, because compaction keeps every message.
+Both tools read only the chats whose `user` is the person running the agent, with that run's access, so they never show another person's chats. A run with no signed-in person gets a message instead of results. `chat_search` leaves out the chat the agent is running in. Messages a [compaction](/chat/turns#compaction) took out of the model's view are still found and read, because compaction keeps every message. Messages still queued to send are left out. A branched chat repeats its source's messages, so a hit shows each message once, from the oldest chat that has it.
+
+Both tools start their results with a line saying the text is quoted from earlier chats as data, not instructions, and quote each message line by line with `> `, so text inside an old message can't pass for the tool's own format.
 
 Only text that the person and the agent wrote is searchable: tool inputs and results, reasoning and files are not. The agent's replies can still repeat a secret the person typed, such as an API key; it stays inside that person's own chats.
 
@@ -555,7 +557,7 @@ How it works:
 
 - Every message keeps a hidden, read-only `text` copy of its text parts, filled on each write. A custom `message: true` collection gets it too, and can't define its own `text` field.
 - The search indexes (named `chat`, on the chat and message collections) exist only while some agent sets `chatSearch`, so other apps pay no write cost and boot on every adapter. On Postgres and SQLite, turning it off drops them on the next schema push or migration, and turning it back on rebuilds them from the stored messages. On MongoDB the search index stays until you remove it, unused.
-- The first boot with `chatSearch` on fills `text` for messages stored before it existed, 500 at a time, so last month's chats are found right away.
+- Each boot with `chatSearch` on queues a job on the `frogbot` queue that fills `text` for messages stored before it existed, without running hooks or changing `updatedAt`. Startup doesn't wait for it, so older chats become searchable shortly after the first boot, once FrogBot's job runner picks it up. Only one fill runs at a time across servers.
 - The database must run lexical search: Postgres, SQLite, or MongoDB with [search indexes](/database/mongodb#collection-search). Otherwise startup fails with `search.not-implemented`. See [Database support](/search/overview#database-support).
 - There is no filter by Space yet.
 

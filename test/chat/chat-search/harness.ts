@@ -119,16 +119,21 @@ export function createChatSearchHarness() {
     }
   }
 
-  async function breakMessage(id: string): Promise<void> {
+  async function execute(statement: (table: string) => string): Promise<void> {
     const db = frogbot?.db as unknown as {
       client?: { execute: (sql: string) => Promise<unknown> };
       pool?: { query: (sql: string) => Promise<unknown> };
     };
 
-    const table = database === 'postgres' ? `"${name}"."messages"` : 'messages';
-    const statement = `UPDATE ${table} SET role = 'tool', text = NULL WHERE id = '${id}'`;
+    const sql = statement(database === 'postgres' ? `"${name}"."messages"` : 'messages');
 
-    await (database === 'postgres' ? db.pool!.query(statement) : db.client!.execute(statement));
+    await (database === 'postgres' ? db.pool!.query(sql) : db.client!.execute(sql));
+  }
+
+  async function clearText(chats: (number | string)[]): Promise<void> {
+    const ids = chats.map((id) => `'${String(id)}'`).join(', ');
+
+    await execute((table) => `UPDATE ${table} SET text = NULL WHERE chat_id IN (${ids})`);
   }
 
   async function insertChats(user: number | string, count: number): Promise<void> {
@@ -154,5 +159,5 @@ export function createChatSearchHarness() {
 
   const pastBindLimit = database === 'postgres' ? 66_000 : 33_000;
 
-  return { boot, breakMessage, close, insertChats, pastBindLimit };
+  return { boot, clearText, close, insertChats, pastBindLimit };
 }

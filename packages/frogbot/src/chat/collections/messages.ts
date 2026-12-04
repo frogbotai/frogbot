@@ -145,7 +145,13 @@ export function defaultMessagesCollection({
         jsonSchema: [() => ({ tsType: "import('frogbot').UIMessage['parts']" })],
       },
       { name: 'metadata', type: 'json' },
-      { name: 'text', type: 'textarea', access: readOnly, admin: { hidden: true } },
+      {
+        name: 'text',
+        type: 'textarea',
+        access: readOnly,
+        admin: { hidden: true },
+        validate: () => true,
+      },
       {
         name: 'status',
         type: 'select',

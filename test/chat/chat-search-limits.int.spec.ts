@@ -52,12 +52,7 @@ describe('agent chat search limits', () => {
       '2026-08-01T10:00:00.000Z',
     );
 
-    await local().update({
-      collection: 'messages',
-      where: { chat: { equals: archive } },
-      data: { text: null },
-      overrideAccess: true,
-    });
+    await harness.clearText([archive]);
 
     archived = { id, updatedAt: (await storedMessage(id)).updatedAt };
 
@@ -97,7 +92,7 @@ describe('agent chat search limits', () => {
 
     await addMessage(chat, 'user', text('The capybara survey is due.'), '2026-11-01T10:00:00.000Z');
 
-    const result = await run('chat_search', { query: 'capybara' }, carol);
+    const result = await run('chat_search', { query: 'survey' }, carol);
 
     expect(result).toContain(`chat ${chat} `);
     expect(result).toContain('The capybara survey is due.');

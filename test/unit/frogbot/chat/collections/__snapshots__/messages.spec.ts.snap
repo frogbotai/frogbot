@@ -77,6 +77,7 @@ exports[`defaultMessagesCollection > produces the base config shape 1`] = `
       },
       "name": "text",
       "type": "textarea",
+      "validate": [Function],
     },
     {
       "access": {

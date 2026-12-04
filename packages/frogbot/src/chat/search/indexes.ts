@@ -1,10 +1,10 @@
+import type { AgentConfig } from '../../agents/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
-import type { FrogBotConfig } from '../../config/types.js';
 
 export const CHAT_SEARCH_INDEX = 'chat';
 
 /** Whether any agent sets `chatSearch: true`, which turns on the chat search indexes. */
-export function usesChatSearch(agents: FrogBotConfig['agents']): boolean {
+export function usesChatSearch(agents: readonly AgentConfig[] | undefined): boolean {
   return agents?.some((agent) => agent.chatSearch === true) ?? false;
 }
 
@@ -40,7 +40,7 @@ export function withChatSearchIndexes({
 }): CollectionConfig[] {
   return collections.map((collection) => {
     if (collection.slug === messagesSlug) {
-      return withIndex(collection, ['chat', 'createdAt'], 'text');
+      return withIndex(collection, ['chat', 'createdAt', 'status'], 'text');
     }
 
     if (collection.slug === chatsSlug) return withIndex(collection, ['createdAt'], 'title');
