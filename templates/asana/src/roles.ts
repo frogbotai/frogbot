@@ -4,13 +4,15 @@ import type { CollectionBeforeChangeHook, CollectionConfig } from 'frogbot';
 /**
  * Who can do what. Everyone signed in reads projects and tasks.
  *
- * - `admin`: everything, and the only role that adds, removes or re-roles users.
+ * - `admin`: everything in projects, tasks and the audit log, and the only role that adds,
+ *   removes or re-roles users.
  * - `manager`: creates, edits and deletes projects and tasks, and reads the audit log.
  * - `member`: creates tasks, which are assigned to them, edits only tasks assigned to them.
- *   Only admins and managers reassign a task. Deletes nothing.
+ *   Only admins and managers reassign a task. Deletes no projects or tasks.
  *
- * Files follow Drive: each person owns what they upload and shares it, or a folder, with a
- * person, a role such as `manager`, or everyone.
+ * Files follow Drive for everyone, admins included: each person owns what they upload, can
+ * delete it, and shares it, or a folder, with a person, a role such as `manager`, or everyone.
+ * Nobody reads or deletes another person's file unless it was shared with them.
  *
  * New users are members. The first user, who signs up on an empty app, is an admin.
  */
