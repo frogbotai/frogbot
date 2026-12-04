@@ -36,6 +36,7 @@ type Entry = {
   timer?: ReturnType<typeof setTimeout>;
   delay: number;
   active: boolean;
+  generation: number;
 };
 
 const POLL_MS = 3000;
@@ -61,10 +62,12 @@ function notifyDone(before: Run | undefined, after: Run) {
 
 async function poll(entry: Entry) {
   entry.timer = undefined;
+  const generation = entry.generation;
+  const current = () => entry.active && entry.generation === generation;
 
   try {
     const response = await fetch(`${entry.base}?depth=1`, { credentials: 'include' });
-    if (!entry.active) return;
+    if (!current()) return;
 
     if (response.status === 404 || response.status === 401 || response.status === 403) {
       set(entry, {
@@ -81,13 +84,13 @@ async function poll(entry: Entry) {
     if (!response.ok) throw new Error(`error ${response.status}`);
 
     const run = (await response.json()) as Run;
-    if (!entry.active) return;
+    if (!current()) return;
     notifyDone(entry.view.run, run);
     entry.delay = POLL_MS;
     set(entry, { run, reconnecting: undefined });
     if (ENDED.has(run.status)) return;
   } catch (error) {
-    if (!entry.active) return;
+    if (!current()) return;
     entry.delay = Math.min(entry.delay * 2, MAX_POLL_MS);
 
     set(entry, {
@@ -100,6 +103,7 @@ async function poll(entry: Entry) {
 
 function restart(entry: Entry) {
   if (entry.timer) clearTimeout(entry.timer);
+  entry.generation += 1;
   entry.delay = POLL_MS;
   void poll(entry);
 }
@@ -108,7 +112,7 @@ function subscribe(runId: string, base: string, listener: () => void) {
   let entry = entries.get(runId);
 
   if (!entry) {
-    entry = { base, view: {}, listeners: new Set(), delay: POLL_MS, active: true };
+    entry = { base, view: {}, listeners: new Set(), delay: POLL_MS, active: true, generation: 0 };
     entries.set(runId, entry);
     void poll(entry);
   }

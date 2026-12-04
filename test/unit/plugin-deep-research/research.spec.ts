@@ -268,6 +268,13 @@ describe('deep research loop', () => {
     ]);
   });
 
+  it('leaves citations in code alone and keeps paragraphs when it drops one', () => {
+    const sources = [{ url: 'https://e.com/1', title: 'T1' }];
+    const { body } = citeUsed('Para one.\n\n[9] Para two `arr[1]` [1].', sources);
+
+    expect(body).toBe('Para one.\n\n Para two `arr[1]` [\\[1\\]](<https://e.com/1>).');
+  });
+
   it('escapes source titles and URLs so they cannot rewrite the list', async () => {
     const report = await writeReport(
       {

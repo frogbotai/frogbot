@@ -576,4 +576,102 @@ describe('deep research plugin', () => {
     expect([other.status, own.status, twice.status]).toEqual([404, 200, 400]);
     expect(run).toMatchObject({ status: 'done', error: null });
   });
+
+  const act = (runId: string, action: string) =>
+    booted.restClient.post(
+      `/api/deep-research-runs/${runId}/${action}`,
+      {},
+      {
+        headers: users.ana.headers,
+      },
+    );
+
+  async function failedRun(title: string) {
+    model.respondTitle(
+      { text: JSON.stringify({ queries: [{ query: 'nothing', goal: 'None.' }] }) },
+      { text: JSON.stringify({ learnings: [], followUps: [] }) },
+    );
+
+    const runId = await start({ question: 'Frogs?', title });
+
+    expect(await finished(runId)).toMatchObject({ status: 'failed' });
+
+    return runId;
+  }
+
+  it('starts one job when Try again is pressed twice at once', async () => {
+    const runId = await failedRun('Twice');
+
+    searched.length = 0;
+    scriptResearch();
+    scriptResearch();
+
+    const statuses = (await Promise.all([act(runId, 'retry'), act(runId, 'retry')])).map(
+      (response) => response.status,
+    );
+
+    expect(await finished(runId)).toMatchObject({ status: 'done' });
+    expect(statuses.sort()).toEqual([200, 400]);
+    expect(searched).toHaveLength(1);
+  });
+
+  it('stops the old job when its run is stopped and tried again mid-search', async () => {
+    const queries = {
+      text: JSON.stringify({ queries: [{ query: 'how far frogs jump', goal: 'Find.' }] }),
+    };
+
+    let runId = '';
+
+    model.respondTitle(queries);
+    scriptResearch();
+
+    searchHooks.before = async () => {
+      delete searchHooks.before;
+      await act(runId, 'cancel');
+      await act(runId, 'retry');
+      await vi.waitFor(() => expect(searched).toHaveLength(2), { timeout: 5000, interval: 20 });
+    };
+
+    runId = await start({ question: 'Frogs?', title: 'Again' });
+    await vi.waitFor(() => expect(model.titleRequests).toHaveLength(4), { timeout: 10_000 });
+
+    expect(await finished(runId)).toMatchObject({ status: 'done', error: null, attempt: 1 });
+    expect(
+      model.titleRequests.filter((request) =>
+        JSON.stringify(request).includes('These are the pages'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('keeps Try again to the most runs at once when retries race', async () => {
+    const ids = [await failedRun('A'), await failedRun('B'), await failedRun('C')];
+    let release = () => undefined as void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    model.respondTitle(...Array.from({ length: 9 }, () => ({ text: '{}', hold })));
+    await Promise.all(ids.map((id) => act(id, 'retry')));
+
+    const active = await booted.frogbot.count({
+      collection: 'deep-research-runs',
+      where: { status: { in: ['queued', 'running'] } },
+      overrideAccess: true,
+    });
+
+    for (const id of ids) await act(id, 'cancel');
+
+    release();
+
+    expect(active.totalDocs).toBeLessThanOrEqual(2);
+  });
+
+  it('waits for the first sources before Write report now takes effect', async () => {
+    scriptResearch();
+    const runId = await start({ question: 'Frogs?', title: 'Early finish' });
+    const finish = await act(runId, 'finish');
+
+    expect(finish.status).toBe(200);
+    expect(await finished(runId)).toMatchObject({ status: 'done' });
+  });
 });

@@ -356,6 +356,7 @@ export interface DeepResearchRun {
     | boolean
     | null;
   finishNow?: boolean | null;
+  attempt?: number | null;
   sources?: number | null;
   failedSearches?: number | null;
   cited?:
@@ -652,6 +653,7 @@ export interface DeepResearchRunsSelect {
   topics?: boolean;
   recent?: boolean;
   finishNow?: boolean;
+  attempt?: boolean;
   sources?: boolean;
   failedSearches?: boolean;
   cited?: boolean;
@@ -880,6 +882,7 @@ export interface UploadDropzoneWidget {
 export interface TaskDeepResearch {
   input: {
     run: string;
+    attempt?: number | null;
   };
   output?: unknown;
 }

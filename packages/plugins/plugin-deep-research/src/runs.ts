@@ -203,6 +203,7 @@ function retry(maxActiveRuns: number): Endpoint {
         throw frogbotError('request.invalid', 'Only a failed or stopped run can be tried again.');
       }
 
+      const attempt = (typeof run.attempt === 'number' ? run.attempt : 0) + 1;
       const user = relationID(run.user);
       if (user === undefined) throw frogbotError('request.invalid', 'The run has no owner.');
 
@@ -218,12 +219,12 @@ function retry(maxActiveRuns: number): Endpoint {
       await req.frogbot.update({
         collection: RUNS_SLUG,
         id: run.id,
-        data: FRESH,
+        data: { ...FRESH, attempt },
         overrideAccess: true,
         req,
       });
 
-      await startRun(req, run.id);
+      await startRun(req, run.id, attempt);
 
       return Response.json({ id: run.id, status: 'queued' });
     },
@@ -269,6 +270,7 @@ export function runsCollection({
       { name: 'topics', type: 'json' },
       { name: 'recent', type: 'json' },
       { name: 'finishNow', type: 'checkbox', defaultValue: false },
+      { name: 'attempt', type: 'number', defaultValue: 0 },
       { name: 'sources', type: 'number', defaultValue: 0 },
       { name: 'failedSearches', type: 'number', defaultValue: 0 },
       { name: 'cited', type: 'json' },

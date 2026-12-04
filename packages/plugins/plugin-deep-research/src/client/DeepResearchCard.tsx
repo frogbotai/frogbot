@@ -6,7 +6,7 @@ import { Button } from '@frogbotai/ui';
 import { useConfig } from '@frogbotai/ui/admin';
 import { copyMarkdown, Markdown } from '@frogbotai/ui/chat';
 import { ToolCard, type ToolCardStatus, type ToolRendererProps } from '@frogbotai/ui/chat/tools';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 
 import { type Run, useRun } from './runStore.js';
 
@@ -182,7 +182,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
     !going || !output ? null : confirming ? (
       <>
         <span className="fb-deep-research__confirm">Stop this research?</span>
-        {writing || run?.finishNow ? null : (
+        {writing || run?.finishNow || !run?.sources ? null : (
           <Button size="sm" onClick={confirm(view.finish)}>
             Write report now
           </Button>
@@ -213,7 +213,13 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
     ) : null;
 
   const actions = (...items: ReactNode[]) =>
-    items.some(Boolean) ? <div className="fb-deep-research__actions">{items}</div> : null;
+    items.some(Boolean) ? (
+      <div className="fb-deep-research__actions">
+        {items.map((item, index) => (
+          <Fragment key={index}>{item}</Fragment>
+        ))}
+      </div>
+    ) : null;
 
   if (placement === 'panel') {
     const markdown = done ? run.markdown : undefined;

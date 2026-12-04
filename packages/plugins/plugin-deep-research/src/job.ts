@@ -133,9 +133,12 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
   return {
     slug: TASK_SLUG,
     retries: 0,
-    inputSchema: [{ name: 'run', type: 'text', required: true }],
+    inputSchema: [
+      { name: 'run', type: 'text', required: true },
+      { name: 'attempt', type: 'number' },
+    ],
     handler: async ({ input, req }) => {
-      const id = (input as { run: string }).run;
+      const { attempt = 0, run: id } = input as { attempt?: number; run: string };
       const update = (data: Record<string, unknown>) =>
         req.frogbot.update({ collection: RUNS_SLUG, id, data, overrideAccess: true, req });
 
@@ -148,10 +151,11 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
       });
 
       if (run.status !== 'queued' && run.status !== 'running') return { output: {} };
+      if ((typeof run.attempt === 'number' ? run.attempt : 0) !== attempt) return { output: {} };
 
       const finishNow = new AbortController();
 
-      const stillWanted = async () => {
+      const latest = async () => {
         const current = await req.frogbot.find({
           collection: RUNS_SLUG,
           where: { id: { equals: id } },
@@ -162,8 +166,18 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
         });
 
         const doc = current.docs[0];
+
+        return doc && (typeof doc.attempt === 'number' ? doc.attempt : 0) === attempt
+          ? doc
+          : undefined;
+      };
+
+      const stillWanted = async () => {
+        const doc = await latest();
         if (doc?.status !== 'running') throw new RunStopped();
-        if (doc.finishNow === true) finishNow.abort();
+        if (doc.finishNow === true && typeof doc.sources === 'number' && doc.sources > 0) {
+          finishNow.abort();
+        }
       };
 
       try {
@@ -221,10 +235,18 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
         await stillWanted();
         const saved = await saveRun({ run, markdown, req: asUser, settings, title });
 
-        await update({ status: 'done', ...saved, markdown, topics: [], cited: sources });
+        await update({
+          status: 'done',
+          error: null,
+          ...saved,
+          markdown,
+          topics: [],
+          cited: sources,
+        });
       } catch (error) {
         if (error instanceof RunStopped) return { output: {} };
         const message = error instanceof Error ? error.message : String(error);
+        if ((await latest().catch(() => undefined))?.status !== 'running') return { output: {} };
         await update({ status: 'failed', error: message, topics: [] }).catch(() => undefined);
         req.frogbot.logger.error({ err: error, run: id }, '[plugin-deep-research] The run failed.');
       }

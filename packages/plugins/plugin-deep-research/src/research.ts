@@ -335,19 +335,30 @@ export function citeUsed(
   body: string,
   sources: Array<{ url: string; title: string }>,
 ): { body: string; cited: CitedSource[] } {
+  const parts = body.split(/(```[\s\S]*?```|`[^`\n]*`)/);
   const order = new Map<number, number>();
 
-  for (const match of body.matchAll(/\[(\d+)\](?!\()/g)) {
-    const n = Number(match[1]);
-    if (n >= 1 && n <= sources.length && !order.has(n)) order.set(n, order.size + 1);
+  for (const [index, part] of parts.entries()) {
+    if (index % 2 === 1) continue;
+
+    for (const match of part.matchAll(/\[(\d+)\](?!\()/g)) {
+      const n = Number(match[1]);
+      if (n >= 1 && n <= sources.length && !order.has(n)) order.set(n, order.size + 1);
+    }
   }
 
-  const renumbered = body.replace(/(\s?)\[(\d+)\](?!\()/g, (_, space: string, digits: string) => {
-    const old = Number(digits);
-    const next = order.get(old);
+  const renumbered = parts
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(/([ \t]?)\[(\d+)\](?!\()/g, (_, space: string, digits: string) => {
+            const old = Number(digits);
+            const next = order.get(old);
 
-    return next ? `${space}[\\[${next}\\]](<${safeUrl(sources[old - 1].url)}>)` : '';
-  });
+            return next ? `${space}[\\[${next}\\]](<${safeUrl(sources[old - 1].url)}>)` : '';
+          }),
+    )
+    .join('');
 
   const cited = [...order.entries()].map(([old, n]) => ({
     n,

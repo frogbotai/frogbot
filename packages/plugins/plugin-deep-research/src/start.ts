@@ -19,10 +19,10 @@ export async function checkActiveRuns(req: FrogBotRequest, user: number | string
 }
 
 /** Queues a run's job and starts it in this process at once, marking the run failed if it can't start. */
-export async function startRun(req: FrogBotRequest, run: number | string) {
+export async function startRun(req: FrogBotRequest, run: number | string, attempt = 0) {
   const job = await req.frogbot.jobs.queue({
     task: TASK_SLUG,
-    input: { run: String(run) },
+    input: { run: String(run), attempt },
     overrideAccess: true,
     req,
   });
