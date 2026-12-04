@@ -167,6 +167,7 @@ export default await buildTestConfig({
   ai: {
     defaultModel: 'test/gpt-4.1-mini',
     compaction: { keep: 200 },
+    chat: { asks: { depth: 1 } },
     providers: {
       test: {
         type: 'openai-compatible',
@@ -236,6 +237,7 @@ export default await buildTestConfig({
         return !!req.user;
       },
       tools: [readNotes, readNotesApproved],
+      asks: [vaultAgentSlug],
       triggers: [
         {
           type: 'schedule',
