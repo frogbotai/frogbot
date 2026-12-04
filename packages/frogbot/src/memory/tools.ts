@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ToolApproval, ToolApprovalOption, ToolApprovalResult } from '../tools/approval.js';
 import type { AnyTool, ToolCtx } from '../tools/types.js';
+import { memoryLine, stripHidden } from './line.js';
 import { type MemoryRun, memoryRun } from './run-context.js';
 import type { Memory, MemoryCallArgs } from './types.js';
 
@@ -27,7 +28,7 @@ const FORBIDDEN = 'Memory forbidden: the app does not let this person change thi
 
 const READ_FORBIDDEN = 'Memory forbidden: the app does not let this person read this scope.';
 
-const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+const EMPTY = 'is empty once hidden characters are removed.';
 
 const keyInput = z.string().min(1).max(200);
 
@@ -47,14 +48,12 @@ function approvalFor(slug: MemoryToolSlug): ToolApproval {
   };
 }
 
-function stripHidden<T extends string | null | undefined>(value: T): T {
-  return (typeof value === 'string' ? value.replace(HIDDEN, '') : value) as T;
+function line(memory: Memory): string {
+  return memoryLine(memory, { pinned: memory.pinned });
 }
 
-function line({ id, key, pinned, scope, text }: Memory): string {
-  const tags = [scope, ...(key ? [`key: ${key}`] : []), ...(pinned ? ['pinned'] : [])];
-
-  return `- [${id}] (${tags.join(', ')}) ${text}`;
+function isBlank(value: string | null | undefined): boolean {
+  return typeof value === 'string' && value.trim() === '';
 }
 
 async function call<T>(
@@ -75,7 +74,7 @@ export const memoryTools: readonly AnyTool[] = [
     slug: 'memory_search',
     label: 'Memory: Search',
     description:
-      'Search saved memories. Without a scope, searches every scope you can use. Results show each memory as `[id] (scope) text`.',
+      'Search saved memories. Without a scope, searches every scope you can use. Results show each memory as `[id] (scope, key) text`.',
     inputSchema: z.object({
       query: z.string().min(1).describe('What to look for'),
       scope: scopeInput,
@@ -117,14 +116,19 @@ export const memoryTools: readonly AnyTool[] = [
     execute: ({ key, pinned, scope, text }, ctx) =>
       call(ctx, async ({ memory, base }) => {
         const target = scope ?? memory.defaultScope();
+        const clean = { text: stripHidden(text), key: stripHidden(key) };
+
+        if (isBlank(clean.text)) return `Memory not saved: the text ${EMPTY}`;
+
+        if (isBlank(clean.key)) return `Memory not saved: the key ${EMPTY}`;
 
         if (!(await memory.mayWrite(target))) return FORBIDDEN;
 
         const saved = await ctx.req.frogbot.memory.save({
           ...base,
           scope: target,
-          text: stripHidden(text),
-          ...(key === undefined ? {} : { key: stripHidden(key) }),
+          text: clean.text,
+          ...(clean.key === undefined ? {} : { key: clean.key }),
           ...(pinned === undefined ? {} : { pinned }),
         });
 
@@ -147,6 +151,15 @@ export const memoryTools: readonly AnyTool[] = [
     execute: ({ id, key, pinned, scope, text }, ctx) =>
       call(ctx, async ({ memory, base }) => {
         const target = scope ?? memory.defaultScope();
+        const clean = { text: stripHidden(text), key: stripHidden(key) };
+
+        if (text === undefined && key === undefined && pinned === undefined) {
+          return 'Memory not updated: give `text`, `key` or `pinned` to change.';
+        }
+
+        if (isBlank(clean.text)) return `Memory not updated: the text ${EMPTY}`;
+
+        if (isBlank(clean.key)) return `Memory not updated: the key ${EMPTY}`;
 
         if (!(await memory.mayRead(target))) return READ_FORBIDDEN;
 
@@ -156,8 +169,8 @@ export const memoryTools: readonly AnyTool[] = [
           ...base,
           scope: target,
           id,
-          ...(text === undefined ? {} : { text: stripHidden(text) }),
-          ...(key === undefined ? {} : { key: stripHidden(key) }),
+          ...(clean.text === undefined ? {} : { text: clean.text }),
+          ...(clean.key === undefined ? {} : { key: clean.key }),
           ...(pinned === undefined ? {} : { pinned }),
         });
 

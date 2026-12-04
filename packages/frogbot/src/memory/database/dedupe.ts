@@ -24,23 +24,48 @@ export function memoryFingerprint(text: string): string {
   return createHash('sha256').update(normalizeMemoryText(text)).digest('hex');
 }
 
-/** Words that say nothing about what to look for: function words and chat filler such as "thanks". */
-export const MEMORY_STOPWORDS: ReadonlySet<string> = new Set(
-  (
-    'a about above after again all also am an and any are as at be been before being below between both ' +
-    'but by can could did do does doing done down during each else ever few for from further get gets ' +
-    'got had has have having he her here hers herself him himself his how i if in into is it its itself ' +
-    'just let me might more most must my myself no nor not now of off on once only or other our ours ' +
-    'ourselves out over own please re same shall she should so some such than that the their theirs them ' +
-    'themselves then there these they this those through to too under until up us very was we were what ' +
-    'when where which while who whom whose why will with would yes yet you your yours yourself yourselves ' +
-    'hi hello hey ok okay thanks thank thx ty cool great nice sure yeah yep nope fine good alright'
-  ).split(' '),
-);
+const FUNCTION_WORDS =
+  'a about above after again all also am an and any are as at be been before being below between both ' +
+  'but by can could did do does doing done down during each else ever few for from further get gets ' +
+  'got had has have having he her here hers herself him himself his how i if in into is it its itself ' +
+  'just let me might more most must my myself no nor not now of off on once only or other our ours ' +
+  'ourselves out over own please re same shall she should so some such than that the their theirs them ' +
+  'themselves then there these they this those through to too under until up us very was we were what ' +
+  'when where which while who whom whose why will with would yes yet you your yours yourself yourselves';
 
-/** The words of a query worth searching for: no stopwords and no 1-letter words. Empty means there is nothing to search for. */
+const FILLER =
+  'hi hello hey ok okay thanks thank thx ty cool great nice sure yeah yep nope fine good alright';
+
+const FUNCTION_STOPWORDS: ReadonlySet<string> = new Set(FUNCTION_WORDS.split(' '));
+
+const MEMORY_STOPWORDS: ReadonlySet<string> = new Set([
+  ...FUNCTION_STOPWORDS,
+  ...FILLER.split(' '),
+]);
+
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+function acronyms(text: string): Set<string> {
+  if (!/\p{Ll}/u.test(text) && memoryWords(text).length > 1) return new Set();
+
+  return new Set(
+    (text.match(/\b[A-Z]{2,}\b/g) ?? [])
+      .map((word) => word.toLowerCase())
+      .filter((word) => FUNCTION_STOPWORDS.has(word)),
+  );
+}
+
+/**
+ * The words of a query worth searching for: no stopwords, unless written as an acronym, and no
+ * 1-letter words, except a CJK character. Empty means there is nothing to search for.
+ */
 export function memoryQueryWords(text: string): string[] {
-  return memoryWords(text).filter((word) => word.length > 1 && !MEMORY_STOPWORDS.has(word));
+  const kept = acronyms(text);
+
+  return memoryWords(text).filter(
+    (word) =>
+      (word.length > 1 || CJK.test(word)) && (kept.has(word) || !MEMORY_STOPWORDS.has(word)),
+  );
 }
 
 /** A lexical query that matches any of the words, so a near duplicate or a loose question still finds a memory. */
