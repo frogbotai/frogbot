@@ -67,8 +67,15 @@ async function findArtifact(ctx: ToolCtx, id: DocID): Promise<ArtifactDocument> 
   return doc;
 }
 
+function toModelConflict(kind: AnyArtifactKind, conflict: ArtifactConflict): ArtifactConflict {
+  return kind.toModel
+    ? { ...conflict, latestContent: kind.toModel(conflict.latestContent) }
+    : conflict;
+}
+
 async function saveArtifact(
   ctx: ToolCtx,
+  kind: AnyArtifactKind,
   {
     id,
     baseRevision,
@@ -90,7 +97,7 @@ async function saveArtifact(
     return toResult(doc);
   } catch (error) {
     if (error instanceof FrogBotError && error.code === 'artifact.version-conflict') {
-      return error.data as ArtifactConflict;
+      return toModelConflict(kind, error.data as ArtifactConflict);
     }
 
     throw error;
@@ -212,9 +219,14 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         ctx,
       ) => {
         const doc = await findArtifact(ctx, id);
-        const checked = checkContent(kindOf(kinds, doc.kind), value);
+        const kind = kindOf(kinds, doc.kind);
 
-        return saveArtifact(ctx, { id: doc.id, baseRevision, content: checked, title });
+        return saveArtifact(ctx, kind, {
+          id: doc.id,
+          baseRevision,
+          content: checkContent(kind, value),
+          title,
+        });
       },
     },
   ];
@@ -252,12 +264,12 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
       }
 
       if (doc.revision !== baseRevision) {
-        return {
+        return toModelConflict(kind, {
           code: 'version_conflict',
           currentRevision: doc.revision,
           updatedBy: doc.updatedBy,
           latestContent: doc.content,
-        } satisfies ArtifactConflict;
+        });
       }
 
       const matches = doc.content.split(find).length - 1;
@@ -274,7 +286,11 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         ? doc.content.split(find).join(replace)
         : doc.content.replace(find, () => replace);
 
-      return saveArtifact(ctx, { id: doc.id, baseRevision, content: checkContent(kind, next) });
+      return saveArtifact(ctx, kind, {
+        id: doc.id,
+        baseRevision,
+        content: checkContent(kind, next),
+      });
     },
   });
 

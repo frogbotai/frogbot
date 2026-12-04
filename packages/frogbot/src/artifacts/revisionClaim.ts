@@ -22,11 +22,24 @@ function takeClaim(args: UpdateOneArgs): ArtifactClaim | undefined {
   return index === -1 ? undefined : claims?.splice(index, 1)[0];
 }
 
+function isWriteConflict(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+
+  const { code, errorLabels } = error as { code?: unknown; errorLabels?: unknown };
+
+  return (
+    code === 112 ||
+    (Array.isArray(errorLabels) && errorLabels.includes('TransientTransactionError'))
+  );
+}
+
 /**
  * Makes an artifact save that names a revision claim it atomically at the database write, after
  * Payload's hooks and validation have passed, so a refused save leaves the artifact unchanged.
  * The claim raises `revision` only where it still equals the base; a lost race throws
- * `artifact.version-conflict`. If the write itself then fails, the claim is put back.
+ * `artifact.version-conflict`. The claim writes the content too, so a reader never sees the new
+ * revision with the old content. If the full write then fails outside a transaction, the claim is
+ * put back; inside one, the rollback undoes it.
  */
 export function withArtifactRevisionClaims(adapter: DatabaseAdapterResult): DatabaseAdapterResult {
   return {
@@ -42,35 +55,53 @@ export function withArtifactRevisionClaims(adapter: DatabaseAdapterResult): Data
 
         const { id, base, original } = claim;
         const req = updateArgs.req;
+        const { content, title, updatedBy, updatedAt } = updateArgs.data;
 
-        const claimed: unknown = await updateOne.call(this, {
-          collection: CHAT_ARTIFACTS_SLUG,
-          where: { and: [{ id: { equals: id } }, { revision: { equals: base } }] },
-          data: { revision: base + 1 },
-          options: { atomic: true },
-          req,
-        });
-
-        if (!claimed) {
+        const conflict = async ({ inTransaction = true } = {}) => {
           const latest = (await this.findOne({
             collection: CHAT_ARTIFACTS_SLUG,
             where: { id: { equals: id } },
-            req,
+            ...(inTransaction ? { req } : {}),
           })) as ArtifactDocument | null;
 
-          throw versionConflict(latest ?? undefined);
-        }
+          return versionConflict(latest ?? undefined);
+        };
+
+        const claimed: unknown = await updateOne
+          .call(this, {
+            collection: CHAT_ARTIFACTS_SLUG,
+            where: { and: [{ id: { equals: id } }, { revision: { equals: base } }] },
+            data: { content, title, updatedBy, updatedAt, revision: base + 1 },
+            options: { atomic: true },
+            req,
+          })
+          .catch(async (error: unknown) => {
+            if (isWriteConflict(error)) throw await conflict({ inTransaction: false });
+
+            throw error;
+          });
+
+        if (!claimed) throw await conflict();
 
         try {
           return await updateOne.call(this, updateArgs);
         } catch (error) {
-          await updateOne.call(this, {
-            collection: CHAT_ARTIFACTS_SLUG,
-            where: { and: [{ id: { equals: id } }, { revision: { equals: base + 1 } }] },
-            data: { ...original, revision: base },
-            options: { atomic: true },
-            req,
-          });
+          if (!req?.transactionID) {
+            await updateOne
+              .call(this, {
+                collection: CHAT_ARTIFACTS_SLUG,
+                where: { and: [{ id: { equals: id } }, { revision: { equals: base + 1 } }] },
+                data: { ...original, revision: base },
+                options: { atomic: true },
+                req,
+              })
+              .catch((rollbackError: unknown) =>
+                req?.payload?.logger.error({
+                  err: rollbackError,
+                  msg: 'artifact revision rollback failed',
+                }),
+              );
+          }
 
           throw error;
         }

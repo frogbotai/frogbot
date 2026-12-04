@@ -230,10 +230,10 @@ export function defaultChatArtifactsCollection({
           }
 
           const current = original?.revision ?? 0;
-          const base = data.revision;
+          const base = req.context.isRestoringVersion === true ? original?.revision : data.revision;
           const updatedBy = authorOf(req);
 
-          if (typeof base === 'number' && original && req.context.isRestoringVersion !== true) {
+          if (typeof base === 'number' && original) {
             if (base !== original.revision) throw versionConflict(original);
 
             const claims = (req.context[ARTIFACT_CLAIM_CONTEXT_KEY] ??= []) as ArtifactClaim[];
@@ -271,7 +271,7 @@ export function defaultChatArtifactsCollection({
     },
     fields: [
       { name: 'kind', type: 'text', required: true, index: true },
-      { name: 'title', type: 'text' },
+      { name: 'title', type: 'text', maxLength: 200 },
       { name: 'content', type: 'json', validate: () => true },
       { name: 'chat', type: 'relationship', relationTo: chatsSlug, required: true, index: true },
       { name: 'revision', type: 'number', defaultValue: 1 },
