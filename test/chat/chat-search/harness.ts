@@ -131,5 +131,28 @@ export function createChatSearchHarness() {
     await (database === 'postgres' ? db.pool!.query(statement) : db.client!.execute(statement));
   }
 
-  return { boot, breakMessage, close };
+  async function insertChats(user: number | string, count: number): Promise<void> {
+    const db = frogbot?.db as unknown as {
+      drizzle: { insert: (table: unknown) => { values: (rows: unknown[]) => Promise<unknown> } };
+      tables: Record<string, unknown>;
+    };
+
+    const now = new Date('2026-06-01T10:00:00.000Z').toISOString();
+
+    for (let start = 0; start < count; start += 1000) {
+      const rows = Array.from({ length: Math.min(1000, count - start) }, (_, index) => ({
+        user,
+        title: `Bulk ${start + index}`,
+        agent: agentSlug,
+        createdAt: now,
+        updatedAt: now,
+      }));
+
+      await db.drizzle.insert(db.tables.chats).values(rows);
+    }
+  }
+
+  const pastBindLimit = database === 'postgres' ? 66_000 : 33_000;
+
+  return { boot, breakMessage, close, insertChats, pastBindLimit };
 }

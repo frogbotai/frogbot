@@ -9,24 +9,8 @@ import {
   chatPort,
   createChatSearchHarness,
   plainAgentSlug,
-  usersSlug,
 } from './chat-search/harness.js';
-
-type Person = { id: number | string; collection: string };
-
-type LocalAPI = {
-  create: (args: Record<string, unknown>) => Promise<{ id: number | string }>;
-  update: (args: Record<string, unknown>) => Promise<unknown>;
-  createRequest: (args: { user: Person }) => Promise<unknown>;
-  agents: Record<string, { streamMessage: (args: Record<string, unknown>) => Promise<unknown> }>;
-};
-
-type ToolLike = {
-  slug: string;
-  execute: (input: Record<string, unknown>, ctx: unknown) => Promise<string> | string;
-};
-
-const password = 'frogbot-test-password';
+import { chatSearchHelpers, type Person, text } from './chat-search/helpers.js';
 
 const shadow: Tool<z.ZodObject<{ query: z.ZodString }>, string> = {
   slug: 'chat_search',
@@ -42,7 +26,6 @@ describe('agent chat search', () => {
   let model: StubChatModel;
   let alice: Person;
   let bob: Person;
-  let sequence = 0;
 
   const ids: Record<
     | 'aliceOld'
@@ -69,73 +52,9 @@ describe('agent chat search', () => {
     bob: 0,
   };
 
-  const local = () => frogbot as unknown as LocalAPI;
-
-  function toolsOf(slug: string): ToolLike[] {
-    const agent = frogbot.config.agents?.find((candidate) => candidate.slug === slug);
-
-    return (agent?.tools ?? []) as unknown as ToolLike[];
-  }
-
-  async function run(
-    tool: 'chat_search' | 'chat_read',
-    input: Record<string, unknown>,
-    as: Person,
-    chatId?: number | string,
-  ): Promise<string> {
-    const found = toolsOf(agentSlug).find(({ slug }) => slug === tool)!;
-    const req = await local().createRequest({ user: as });
-
-    return found.execute(input, {
-      req,
-      agent: { slug: agentSlug, runId: `run-${++sequence}`, ...(chatId ? { chatId } : {}) },
-      overrideAccess: false,
-    });
-  }
-
-  async function createUser(email: string): Promise<Person> {
-    const user = await local().create({
-      collection: usersSlug,
-      data: { email, password },
-      overrideAccess: true,
-    });
-
-    return { ...user, collection: usersSlug };
-  }
-
-  async function createChat(user: Person, title: string, createdAt?: string) {
-    const chat = await local().create({
-      collection: 'chats',
-      data: {
-        user: user.id,
-        title,
-        agent: agentSlug,
-        ...(createdAt ? { createdAt } : {}),
-      },
-      overrideAccess: true,
-    });
-
-    return chat.id;
-  }
-
-  async function addMessage(
-    chat: number | string,
-    role: 'user' | 'assistant',
-    parts: unknown[],
-    createdAt?: string,
-  ) {
-    const id = `m-${++sequence}`;
-
-    await local().create({
-      collection: 'messages',
-      data: { id, chat, role, parts, ...(createdAt ? { createdAt } : {}) },
-      overrideAccess: true,
-    });
-
-    return id;
-  }
-
-  const text = (value: string) => [{ type: 'text', text: value }];
+  const { local, toolsOf, run, createUser, createChat, addMessage, runJobs } = chatSearchHelpers(
+    () => frogbot,
+  );
 
   beforeAll(async () => {
     model = await startStubChatModel(chatPort);
@@ -200,6 +119,7 @@ describe('agent chat search', () => {
     await harness.breakMessage(legacyBad);
 
     frogbot = await harness.boot({ chatSearch: true });
+    await runJobs();
 
     ids.aliceTitled = await createChat(alice, 'Marmalade launch', '2026-10-05T10:00:00.000Z');
     await addMessage(ids.aliceTitled, 'user', text('Let us plan it.'), '2026-10-05T10:00:00.000Z');
