@@ -20,6 +20,7 @@ export type ToolCtx = {
 
 type BaseTool<TSchema extends z.ZodType> = {
   component?: FrogBotComponent;
+  ownRow?: boolean;
   slug: string;
   description: string;
   inputSchema: TSchema;

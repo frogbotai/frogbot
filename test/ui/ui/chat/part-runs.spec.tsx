@@ -78,7 +78,8 @@ function renderParts({
   };
 }
 
-const cards = () => document.querySelectorAll('[data-part="tool"]');
+const cards = () =>
+  [...document.querySelectorAll('[data-part="tool"]')].filter((card) => !card.closest('[hidden]'));
 
 describe('MessageParts', () => {
   it('folds a run into one line at normal, shows every card at verbose and none at focus', () => {
@@ -195,9 +196,7 @@ describe('MessageParts', () => {
 
     expect(cards()).toHaveLength(2);
 
-    const older = screen.getByRole('button', { name: '1 step' });
-
-    fireEvent.click(older);
+    fireEvent.click(screen.getByRole('button', { name: '1 earlier step' }));
 
     expect(cards()).toHaveLength(3);
 
@@ -206,9 +205,9 @@ describe('MessageParts', () => {
       tool('read_page', 'd', { state: 'input-available', output: undefined }),
     ]);
 
-    expect(screen.getByRole('button', { name: '2 steps' }).getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Hide earlier steps' }).getAttribute('aria-expanded'),
+    ).toBe('true');
     expect(cards()).toHaveLength(4);
 
     view.rerender([...live, tool('read_page', 'd'), text('Found it.')]);
@@ -227,6 +226,75 @@ describe('MessageParts', () => {
     expect(screen.getByRole('button', { name: 'Read page' }).getAttribute('aria-expanded')).toBe(
       'true',
     );
+  });
+
+  it('folds the run like normal at focus when the message has no answer', () => {
+    renderParts({ parts: [tool('read_page', 'a'), tool('bash', 'b')], level: 'focus' });
+
+    expect(screen.getByRole('button', { name: 'Read page, Run command' })).toBeTruthy();
+  });
+
+  it('shows no line for thinking with no text, such as a redacted or empty summary', () => {
+    renderParts({
+      parts: [{ type: 'step-start' }, { ...thought, text: '' }, text('Hi')],
+      level: 'normal',
+    });
+
+    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(0);
+  });
+
+  it('keeps one line across whitespace-only text between calls', () => {
+    renderParts({
+      parts: [tool('read_page', 'a'), text('\n\n'), tool('read_page', 'b'), text('Done.')],
+      level: 'normal',
+    });
+
+    expect(screen.getByRole('button', { name: 'Read page ×2' })).toBeTruthy();
+    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(1);
+  });
+
+  it('keeps folded steps mounted, hidden and inert, so cards keep their state', () => {
+    renderParts({ parts: run, level: 'normal' });
+
+    const all = document.querySelectorAll('[data-part="tool"]');
+
+    expect(all).toHaveLength(4);
+    expect(cards()).toHaveLength(0);
+    expect(all[0].closest('[hidden]')).toBeTruthy();
+  });
+
+  it('keeps the same row when a streaming run folds, so an open run stays open', () => {
+    const streaming = [tool('read_page', 'a'), tool('read_page', 'b'), tool('bash', 'c')];
+    const view = renderParts({ parts: streaming, level: 'normal', live: true });
+
+    fireEvent.click(screen.getByRole('button', { name: '1 earlier step' }));
+    view.rerender([...streaming, text('Found it.')]);
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Read page ×2, Run command' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(cards()).toHaveLength(3);
+  });
+
+  it('words at most three tools, then "and N more steps", counting distinct calls', () => {
+    renderParts({
+      parts: [
+        tool('read_page', 'a', { input: { url: 'x' } }),
+        tool('read_page', 'b', { input: { url: 'x' } }),
+        tool('bash', 'c'),
+        tool('search', 'd'),
+        tool('fetch', 'e'),
+        tool('fetch', 'f'),
+        text('Done.'),
+      ],
+      level: 'normal',
+    });
+
+    expect(
+      screen.getByRole('button', { name: 'Read page, Run command, search, and 2 more steps' }),
+    ).toBeTruthy();
   });
 
   it('reads "Thought" for a run with only thinking', () => {

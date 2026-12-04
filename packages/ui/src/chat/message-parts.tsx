@@ -36,52 +36,64 @@ export interface MessagePartsProps {
   dataRenderer?: (part: Part) => ((part: DataPartValue) => ReactNode) | undefined;
 }
 
-function RunLine({ title, children }: { title: string; children: ReactNode }) {
+type RunStep = { key: string; node: ReactNode };
+
+function Run({
+  id,
+  live,
+  steps,
+  title,
+}: {
+  id: string;
+  live: boolean;
+  steps: RunStep[];
+  title: string;
+}) {
   const [open, setOpen] = useState(false);
+  const older = live ? Math.max(steps.length - LIVE_STEPS, 0) : steps.length;
+  const earlier = older === 1 ? '1 earlier step' : `${older} earlier steps`;
+  const label = live ? (open ? 'Hide earlier steps' : earlier) : title;
 
   return (
-    <div className="fb-part-run" data-part="run" data-open={open || undefined}>
-      <button
-        type="button"
-        className="fb-part-run__toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="fb-part-run__title">{title}</span>
-        <ChevronDownIcon className="fb-part-run__chevron" aria-hidden />
-      </button>
-      {open && <div className="fb-part-run__steps">{children}</div>}
-    </div>
-  );
-}
-
-function LiveRun({ steps }: { steps: ReactNode[] }) {
-  const [open, setOpen] = useState(false);
-  const older = Math.max(steps.length - LIVE_STEPS, 0);
-
-  return (
-    <div className="fb-part-run fb-part-run--live" data-part="run" data-live>
+    <div
+      className="fb-part-run"
+      data-part="run"
+      data-live={live || undefined}
+      data-open={open || undefined}
+    >
       {older > 0 && (
         <button
           type="button"
-          className="fb-part-run__toggle fb-part-run__older"
+          className="fb-part-run__toggle"
           aria-expanded={open}
+          aria-controls={id}
           onClick={() => setOpen((value) => !value)}
         >
-          <span className="fb-part-run__title">{older === 1 ? '1 step' : `${older} steps`}</span>
+          <span className="fb-part-run__title">{label}</span>
           <ChevronDownIcon className="fb-part-run__chevron" aria-hidden />
         </button>
       )}
-      <div className="fb-part-run__steps">{open ? steps : steps.slice(older)}</div>
+      <div id={id} className="fb-part-run__steps" hidden={!live && !open}>
+        {steps.map(({ key, node }, index) => {
+          const folded = !open && index < older;
+
+          return (
+            <div key={key} className="fb-part-run__step" hidden={folded} inert={folded}>
+              {node}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 /**
  * A message's parts at the chat's detail level. `normal` folds each run of tool and thinking parts
- * into one line that opens to the parts; `focus` hides the runs; `verbose`, or no chat, shows every
- * part. A run still streaming shows its last two steps. Errors, approvals, denied calls and custom
- * cards always show.
+ * into one line that opens to the parts; `focus` hides the runs when the message has an answer and
+ * folds them like `normal` when it has none; `verbose`, or no chat, shows every part. A run still
+ * streaming shows its last two steps. Errors, approvals, denied calls and interactive cards always
+ * show.
  */
 export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProps) {
   const detail = use(ChatDetailContext);
@@ -98,18 +110,19 @@ export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProp
   const runs = partRuns({ parts, ownRow: detail.ownRow });
   const lastShown = parts.reduce((last, part, index) => (isSkippedPart(part) ? last : index), -1);
   const byStart = new Map(runs.map((run) => [run.start, run]));
+  const inRun = (index: number) => runs.some(({ start, end }) => index >= start && index <= end);
+  const hasAnswer = parts.some((part, index) => !inRun(index) && !isSkippedPart(part));
 
   const renderRun = (run: PartRun) => {
-    const members = parts
+    const runLive = live && run.end === lastShown;
+
+    if (!runLive && detail.level === 'focus' && hasAnswer) return null;
+
+    const steps = parts
       .slice(run.start, run.end + 1)
       .map((part, offset) => ({ part, index: run.start + offset }))
-      .filter(({ part }) => !isSkippedPart(part));
-
-    const steps = members.map(({ part, index }) => renderPart(part, index));
-
-    if (live && run.end === lastShown) return <LiveRun key={`run-${run.start}`} steps={steps} />;
-
-    if (detail.level === 'focus') return null;
+      .filter(({ part }) => !isSkippedPart(part))
+      .map(({ part, index }) => ({ key: `${id}-${index}`, node: renderPart(part, index) }));
 
     const key = runKey(run.calls);
 
@@ -120,9 +133,13 @@ export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProp
           fallbackSummary({ calls: run.calls, toolLabels: detail.toolLabels }));
 
     return (
-      <RunLine key={`run-${run.start}`} title={title}>
-        {steps}
-      </RunLine>
+      <Run
+        key={`run-${run.start}`}
+        id={`${id}-run-${run.start}`}
+        live={runLive}
+        steps={steps}
+        title={title}
+      />
     );
   };
 

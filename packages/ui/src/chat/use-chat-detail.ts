@@ -16,6 +16,8 @@ export type UseChatDetailOptions = {
   loaded?: Readonly<Record<string, string>>;
 };
 
+const picks = new WeakMap<ChatPlatformAdapter, ChatDetail>();
+
 function isSummary(data: unknown): data is { key: string; text: string } {
   const { key, text } = (data ?? {}) as Record<string, unknown>;
 
@@ -24,15 +26,16 @@ function isSummary(data: unknown): data is { key: string; text: string } {
 
 /** The chat's detail level and run summaries, with the person's pick saved through the adapter. */
 export function useChatDetail({ adapter, saved, agentDefault, loaded }: UseChatDetailOptions) {
-  const [picked, setPicked] = useState(saved);
+  const [picked, setPicked] = useState(() => picks.get(adapter) ?? saved);
   const [streamed, setStreamed] = useState<Record<string, string>>({});
 
   const level = resolveChatDetail({ picked, agentDefault });
   const summaries = { ...loaded, ...streamed };
 
   const pick = (next: ChatDetail) => {
+    picks.set(adapter, next);
     setPicked(next);
-    void adapter.saveDetail?.(next).catch(() => undefined);
+    void adapter.saveDetail?.(next).catch(() => picks.delete(adapter));
   };
 
   const receive = (part: { type: string; data?: unknown }) => {

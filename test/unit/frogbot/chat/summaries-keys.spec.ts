@@ -63,11 +63,11 @@ describe('server and client agree on run keys', () => {
   it('folds a finished client tool without a card into the run on both sides', () => {
     const r = keys(
       [
-        { type: 'text' },
+        { type: 'text', text: 'Done' },
         call('read_page', 'a'),
         call('pick_element', 'c'),
         call('read_page', 'b'),
-        { type: 'text' },
+        { type: 'text', text: 'Done' },
       ],
       [read, pick],
     );
@@ -85,7 +85,7 @@ describe('server and client agree on run keys', () => {
           input: undefined,
           output: undefined,
         }),
-        { type: 'text' },
+        { type: 'text', text: 'Done' },
       ],
       tools: new Map(memoryTools.map((t) => [t.slug, t])),
       i18n,

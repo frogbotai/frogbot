@@ -397,11 +397,11 @@ A tool-heavy turn can make dozens of calls before it answers. The chat folds the
 | --- | --- |
 | Verbose | Every tool call and thinking block, each as its own card. |
 | Normal | Each run of tool calls and thinking between two pieces of the answer as one line, such as "Read 3 pages, ran a command". Clicking the line opens the run's cards. |
-| Focus | Only the answer. |
+| Focus | Only the answer. A reply with no answer text, such as one stopped early, shows its runs as Normal does. |
 
-A failed or denied call, a call waiting for approval, and a tool with its own card, such as the to-do list or a question, never fold: they show as their own rows at every level. While a run streams, its last 2 steps show, with the older ones folded into "N steps"; the run folds into its line once the answer starts or the turn ends.
+A failed or denied call, a call waiting for approval, and an interactive card, such as the to-do list or a question, never fold: they show as their own rows at every level. A tool's card is interactive when it sets [`ownRow`](/agents/overview#tool-options); client tools do by default. Display cards, such as web search results, fold with the run and show when the line opens. While a run streams, its last 2 steps show, with the older ones behind "N earlier steps"; the run folds into its line once the answer starts or the turn ends. Folded steps stay mounted, so a card keeps its state when the line opens.
 
-The pick is saved to the person's account, in the same preferences store as list columns. Until they pick, the chat uses the agent's `chat.detail`, and `normal` when it sets none:
+The pick is saved to the person's account, in the same preferences store as list columns, and applies to every chat; there is no per-chat level yet. Until they pick, the chat uses the agent's `chat.detail`, and `normal` when it sets none:
 
 ```ts
 export const researcher: AgentConfig = {
@@ -413,7 +413,7 @@ export const researcher: AgentConfig = {
 
 ### How a line is worded
 
-FrogBot sorts the run's calls into one pile per tool and asks each tool for its words with its [`summary`](/agents/overview#tool-options), giving it only that tool's calls. The pieces are joined with commas in the order the tools first appear, and the first letter is capitalized. A tool without a `summary` shows its label and a count: "Read page ×3". A run with only thinking reads "Thought".
+FrogBot sorts the run's calls into one pile per tool and asks each tool for its words with its [`summary`](/agents/overview#tool-options), giving it only that tool's calls whose input has arrived. The pieces are joined with commas in the order the tools first appear, each cut at 200 characters, and the first letter is capitalized. Past three tools, the rest read "and N more steps". A tool without a `summary` shows its label and its number of distinct calls: "Read page ×3". A run with only thinking reads "Thought". Text with nothing but whitespace, and thinking with no text, neither join nor end a run.
 
 ```ts
 import type { Tool } from 'frogbot'

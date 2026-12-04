@@ -8,6 +8,8 @@ import type { FrogBotRequest } from '../../types/request.js';
 /** The fields of a message part that decide its run. */
 export type RunPart = {
   type: string;
+  id?: string;
+  text?: string;
   toolCallId?: string;
   toolName?: string;
   state?: string;
@@ -28,7 +30,11 @@ export type PartRun = {
 /** A run's summary, keyed by `runKey`. Sent while streaming as a transient `data-summary` part. */
 export type RunSummary = { key: string; text: string };
 
-const SKIPPED = new Set(['step-start', 'source-url', 'source-document']);
+const SKIPPED = new Set(['step-start', 'source-url', 'source-document', 'data-mention']);
+
+const MAX_GROUPS = 3;
+
+const MAX_LENGTH = 200;
 
 const OWN_ROW_STATES = new Set(['output-error', 'output-denied']);
 
@@ -36,6 +42,20 @@ export function partToolName(part: RunPart): string | undefined {
   if (part.type === 'dynamic-tool') return part.toolName;
 
   return part.type.startsWith('tool-') ? part.type.slice(5) : undefined;
+}
+
+/**
+ * Whether a part neither joins nor ends a run: step starts, sources, mentions, and text or
+ * finished thinking with nothing but whitespace.
+ */
+export function isSkippedPart(part: RunPart): boolean {
+  const blank = typeof part.text !== 'string' || !part.text.trim();
+
+  return (
+    SKIPPED.has(part.type) ||
+    (part.type === 'text' && blank) ||
+    (part.type === 'reasoning' && part.state !== 'streaming' && blank)
+  );
 }
 
 function isToolPart(part: RunPart): part is RunToolPart {
@@ -52,8 +72,8 @@ export function hasOwnRow(part: RunPart): boolean {
 
 /**
  * Splits a message's parts into runs of adjacent tool and reasoning parts. Text, files and data
- * parts end a run, and so does a tool call for which `ownRow` is true; step starts and sources
- * are skipped.
+ * parts end a run, and so does a tool call for which `ownRow` is true; skipped parts
+ * (`isSkippedPart`) are passed over.
  */
 export function partRuns({
   parts,
@@ -66,7 +86,7 @@ export function partRuns({
   let current: PartRun | undefined;
 
   parts.forEach((part, index) => {
-    if (SKIPPED.has(part.type)) return;
+    if (isSkippedPart(part)) return;
 
     const tool = isToolPart(part) ? part : undefined;
 
@@ -124,19 +144,31 @@ function toolWords({
 
       if (typeof words === 'string' && words.trim()) return words.trim();
     } catch (error) {
-      logger.error({ error, tool: name }, `[frogbot] Tool \`${name}\` failed to summarize.`);
+      logger.warn({ error, tool: name }, `[frogbot] Tool \`${name}\` failed to summarize.`);
     }
   }
 
   const title = tool && !isClientTool(tool) ? tool.annotations?.title : undefined;
   const label = tool?.label ? getTranslation(tool.label, i18n) : (title ?? name);
 
-  return pile.length > 1 ? `${label} ×${pile.length}` : label;
+  const count = new Set(pile.map(({ input }) => JSON.stringify(input ?? null))).size;
+
+  return count > 1 ? `${label} ×${count}` : label;
+}
+
+function clip(text: string): string {
+  if (text.length <= MAX_LENGTH) return text;
+
+  const cut = text.slice(0, MAX_LENGTH);
+  const last = cut.charCodeAt(cut.length - 1);
+
+  return `${last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut}…`;
 }
 
 /**
  * A run's line: its calls piled by tool, each pile in its tool's words (label and count without a
- * `summary`), joined with commas in the order the tools first appear, first letter capitalized.
+ * `summary`, each cut at 200 characters), joined with commas in the order the tools first appear.
+ * Past three tools the rest read "and N more steps". The first letter is capitalized.
  */
 export function summarizeRun({
   calls,
@@ -150,16 +182,24 @@ export function summarizeRun({
     piles.set(name, [...(piles.get(name) ?? []), call]);
   }
 
-  const text = [...piles].map(([name, pile]) => toolWords({ ...props, name, pile })).join(', ');
+  const groups = [...piles];
+  const shown = groups
+    .slice(0, MAX_GROUPS)
+    .map(([name, pile]) => clip(toolWords({ ...props, name, pile })));
+
+  const more = groups.slice(MAX_GROUPS).reduce((total, [, pile]) => total + pile.length, 0);
+  const text = `${shown.join(', ')}${more ? `, and ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}`;
 
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** Whether a tool's card stays out of folded lines: it has one, and `ownRow` (client tools by default). */
+export function keepsOwnRow(tool: AnyTool): boolean {
+  return tool.component !== undefined && (tool.ownRow ?? isClientTool(tool));
+}
+
 function hasCard(tool: AnyTool | undefined, part: RunToolPart): boolean {
-  return (
-    !!tool &&
-    (tool.component !== undefined || (isClientTool(tool) && part.state === 'input-available'))
-  );
+  return !!tool && (keepsOwnRow(tool) || (isClientTool(tool) && part.state === 'input-available'));
 }
 
 /** The summaries of a message's runs that have tool calls, by `runKey`. */
@@ -181,8 +221,12 @@ export function summarizeRuns({
 
 const registries = new WeakMap<object, Map<string, AnyTool>>();
 
-/** Every agent's tools by slug, the first agent's on a clash. */
-export function summaryTools(req: FrogBotRequest): ReadonlyMap<string, AnyTool> {
+/** An agent's tools by slug, or, with no agent, every agent's tools, the first agent's on a clash. */
+export function summaryTools(req: FrogBotRequest, agent?: string): ReadonlyMap<string, AnyTool> {
+  const own = agent ? req.frogbot.agents[agent] : undefined;
+
+  if (own) return new Map((own.config.tools ?? []).map((tool) => [tool.slug, tool] as const));
+
   const cached = registries.get(req.frogbot.agents);
 
   if (cached) return cached;
@@ -200,15 +244,49 @@ export function summaryTools(req: FrogBotRequest): ReadonlyMap<string, AnyTool> 
   return tools;
 }
 
+function lastPart(
+  parts: readonly RunPart[],
+  match: (part: RunPart) => boolean,
+): RunPart | undefined {
+  for (let index = parts.length - 1; index >= 0; index--) {
+    if (match(parts[index])) return parts[index];
+  }
+
+  return undefined;
+}
+
+function textPart(parts: readonly RunPart[], id: string): RunPart | undefined {
+  return lastPart(parts, (part) => part.type === 'text' && part.id === id);
+}
+
 function applyChunk(parts: RunPart[], chunk: UIMessageChunk): void {
   const find = (toolCallId: string) => parts.find((part) => part.toolCallId === toolCallId);
 
   switch (chunk.type) {
     case 'text-start':
-    case 'reasoning-start':
-      parts.push({ type: chunk.type === 'text-start' ? 'text' : 'reasoning' });
+      parts.push({ type: 'text', id: chunk.id, text: '' });
 
       return;
+    case 'text-delta': {
+      const part = textPart(parts, chunk.id);
+
+      if (part) part.text = `${part.text ?? ''}${chunk.delta}`;
+
+      return;
+    }
+
+    case 'reasoning-start':
+      parts.push({ type: 'reasoning', state: 'streaming' });
+
+      return;
+    case 'reasoning-end': {
+      const part = lastPart(parts, ({ type }) => type === 'reasoning');
+
+      if (part) part.state = 'done';
+
+      return;
+    }
+
     case 'file':
       parts.push({ type: 'file' });
 
@@ -277,7 +355,8 @@ function applyChunk(parts: RunPart[], chunk: UIMessageChunk): void {
 }
 
 /**
- * Passes every chunk through and, when text starts and when the turn finishes, adds a transient
+ * Passes every chunk through and, when an answer's first words arrive and when the turn finishes,
+ * adds a transient
  * `data-summary` part for each run whose summary the client doesn't have yet. Summaries are never
  * stored: a loaded message gets them from the messages collection's `summaries` field.
  */
@@ -320,7 +399,12 @@ export function runSummaries({
 
   return new TransformStream({
     transform(chunk, controller) {
-      if (chunk.type === 'text-start' || chunk.type === 'finish') emit(controller);
+      const opensAnswer =
+        chunk.type === 'text-delta' &&
+        chunk.delta.trim() !== '' &&
+        !textPart(parts, chunk.id)?.text?.trim();
+
+      if (opensAnswer || chunk.type === 'finish') emit(controller);
 
       if (chunk.type === 'start-step') stepStart = parts.length;
 

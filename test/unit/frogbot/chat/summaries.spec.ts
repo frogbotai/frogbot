@@ -48,7 +48,7 @@ function call(name: string, id: string, extra: Partial<RunPart> = {}): RunPart {
   };
 }
 
-const text: RunPart = { type: 'text' };
+const text: RunPart = { type: 'text', text: 'Done' };
 const reasoning: RunPart = { type: 'reasoning' };
 
 function summarize(parts: RunPart[], language = 'en', logger = { error: vi.fn() }) {
@@ -104,8 +104,11 @@ describe('summarizeRuns', () => {
     );
   });
 
-  it('splits a run at failed, denied and approval-waiting calls, and at tools with a card', () => {
-    const card = tool('write_todos', { component: '@frogbotai/ui/chat#TodoToolRender' });
+  it('splits a run at failed, denied and approval-waiting calls, and at interactive cards', () => {
+    const card = tool('write_todos', {
+      component: '@frogbotai/ui/chat#TodoToolRender',
+      ownRow: true,
+    });
 
     const result = summarizeRuns({
       parts: [
@@ -124,6 +127,59 @@ describe('summarizeRuns', () => {
     });
 
     expect(Object.keys(result)).toEqual(['a+1', 'c+1', 'f+1', 'h+1']);
+  });
+
+  it('folds a display card, keeps an interactive one out, and a client card out by default', () => {
+    const results = tool('web_search', { component: '@frogbotai/ui/chat#WebSearchToolRender' });
+    const pick = {
+      slug: 'pick',
+      description: 'Pick',
+      inputSchema: z.object({}),
+      outputSchema: z.object({}),
+      component: '@frogbotai/ui/chat#Pick',
+      client: { kind: 'pick' },
+    } as AnyTool;
+
+    const result = summarizeRuns({
+      parts: [call('web_search', 'a'), call('bash', 'b'), call('pick', 'c'), call('bash', 'd')],
+      tools: new Map([...tools, ['web_search', results], ['pick', pick]]),
+      i18n: i18n('en'),
+      logger: { warn: vi.fn() } as unknown as FrogBotRequest['frogbot']['logger'],
+    });
+
+    expect(Object.keys(result)).toEqual(['a+2', 'd+1']);
+  });
+
+  it('passes over whitespace-only text and empty thinking, so they neither join nor end a run', () => {
+    expect(
+      summarize([
+        call('read_page', 'a'),
+        { type: 'text', text: '\n\n' },
+        { type: 'reasoning', text: '', state: 'done' },
+        call('read_page', 'b'),
+        text,
+      ]),
+    ).toEqual({ 'a+2': 'Read 2 pages' });
+  });
+
+  it('words at most three tools, then "and N more steps", each cut at 200 characters', () => {
+    const long = tool('long', { summary: 'x'.repeat(250) });
+
+    const result = summarizeRuns({
+      parts: [
+        call('long', 'a'),
+        call('bash', 'b'),
+        call('fetch_url', 'c', { input: { url: 'same' } }),
+        call('fetch_url', 'd', { input: { url: 'same' } }),
+        call('other', 'e'),
+        call('other', 'f'),
+      ],
+      tools: new Map([...tools, ['long', long]]),
+      i18n: i18n('en'),
+      logger: { warn: vi.fn() } as unknown as FrogBotRequest['frogbot']['logger'],
+    });
+
+    expect(result['a+6']).toBe(`X${'x'.repeat(199)}…, ran a command, Fetch URL, and 2 more steps`);
   });
 
   it('ignores step starts and sources inside a run', () => {
@@ -149,7 +205,7 @@ describe('summarizeRuns', () => {
   });
 
   it('falls back to the label and a count when a summary throws, and logs it', () => {
-    const logger = { error: vi.fn() };
+    const logger = { warn: vi.fn() };
     const broken = tool('broken', {
       label: 'Broken tool',
       summary: () => {
@@ -165,7 +221,7 @@ describe('summarizeRuns', () => {
     });
 
     expect(result).toEqual({ 'a+2': 'Broken tool ×2' });
-    expect(logger.error).toHaveBeenCalledOnce();
+    expect(logger.warn).toHaveBeenCalledOnce();
   });
 
   it('names an unknown tool, such as an MCP tool, by its name', () => {
@@ -214,17 +270,24 @@ describe('runSummaries', () => {
       { type: 'start' },
       ...toolCall('read_page', 'a'),
       ...toolCall('read_page', 'b'),
+      { type: 'text-start', id: 't0' },
+      { type: 'text-delta', id: 't0', delta: '\n\n' },
+      { type: 'text-end', id: 't0' },
+      ...toolCall('read_page', 'x'),
       { type: 'text-start', id: 't1' },
+      { type: 'text-delta', id: 't1', delta: 'Found' },
+      { type: 'text-delta', id: 't1', delta: ' it.' },
       { type: 'text-end', id: 't1' },
       ...toolCall('bash', 'c'),
       { type: 'finish' },
     ]);
 
     const types = out.map((chunk) => chunk.type);
+    const answer = out.findIndex((chunk) => chunk.type === 'text-delta' && chunk.delta === 'Found');
 
-    expect(types.indexOf('data-summary')).toBeLessThan(types.indexOf('text-start'));
+    expect(types.indexOf('data-summary')).toBeLessThan(answer);
     expect(out.filter((chunk) => chunk.type === 'data-summary')).toEqual([
-      { type: 'data-summary', data: { key: 'a+2', text: 'Read 2 pages' }, transient: true },
+      { type: 'data-summary', data: { key: 'a+3', text: 'Read 3 pages' }, transient: true },
       { type: 'data-summary', data: { key: 'c+1', text: 'Ran a command' }, transient: true },
     ]);
   });

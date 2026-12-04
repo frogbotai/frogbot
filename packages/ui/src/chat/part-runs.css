@@ -50,7 +50,7 @@
     transform: none;
   }
 
-  .fb-part-run__steps {
+  .fb-part-run__steps:not([hidden]) {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -62,7 +62,7 @@
     border-inline-start: 1px solid var(--color-border);
   }
 
-  .fb-part-run--live .fb-part-run__older + .fb-part-run__steps {
+  .fb-part-run[data-live] .fb-part-run__steps {
     padding-inline-start: 0;
     border-inline-start: 0;
   }
