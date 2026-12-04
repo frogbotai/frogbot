@@ -76,13 +76,15 @@ describe('chat artifacts', () => {
   }
 
   function tool(slug: string) {
-    const found = booted.frogbot.agents[generalAgentSlug]!.config.tools?.find(
+    const found = booted.frogbot.agents.general.config.tools?.find(
       (candidate) => candidate.slug === slug,
     );
 
-    if (!found || !('execute' in found) || !found.execute) throw new Error(`No ${slug} tool.`);
+    const execute = found && 'execute' in found ? found.execute : undefined;
 
-    return (input: unknown, ctx: ToolCtx) => found.execute!(input, ctx) as Promise<unknown>;
+    if (!execute) throw new Error(`No ${slug} tool.`);
+
+    return (input: unknown, ctx: ToolCtx) => execute(input, ctx) as Promise<unknown>;
   }
 
   async function patch(

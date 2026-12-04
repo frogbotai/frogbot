@@ -93,7 +93,8 @@ describe('artifact kinds on an agent', () => {
           ...chart,
           slug: 'note',
           label: 'Note',
-          instructions: ({ req: run }) => `For ${String((run.user as { name: string }).name)}.`,
+          instructions: ({ req: run }) =>
+            `For ${String((run.user as Record<string, unknown> | null)?.name)}.`,
         },
       ],
       req,
