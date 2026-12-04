@@ -237,7 +237,10 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
         { slug: 'members', auth: { signIn: [method] }, fields: [] },
         {
           slug: 'portal',
-          auth: { signIn: [method], signInErrorURL: '/portal/sign-in?from=app#top' },
+          auth: {
+            signIn: [method],
+            signInErrorURL: '/portal/sign-in?from=app&q=a%20b&flag&error=old#top',
+          },
           fields: [],
         },
         {
@@ -1192,7 +1195,7 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
 
       expect(response.status).toBe(302);
       expect(response.headers.get('location')).toBe(
-        '/portal/sign-in?from=app&error=access_denied#top',
+        '/portal/sign-in?from=app&q=a%20b&flag&error=access_denied#top',
       );
     });
 
@@ -1224,7 +1227,9 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
         `/rest/v1/portal/sign-in/work?errorTo=${encodeURIComponent(errorTo)}`,
       );
 
-      expect(response.headers.get('location')).toBe('/portal/sign-in?from=app&error=expired#top');
+      expect(response.headers.get('location')).toBe(
+        '/portal/sign-in?from=app&q=a%20b&flag&error=expired#top',
+      );
     });
 
     it.each([
@@ -1233,7 +1238,7 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
       [
         'portal',
         '/rest/v1/portal/sign-in/work',
-        '/portal/sign-in?from=app&error=access_denied#top',
+        '/portal/sign-in?from=app&q=a%20b&flag&error=access_denied#top',
       ],
     ])(
       'skips an errorTo that needs sign-in or loops back into it (%s, %s)',
@@ -1244,6 +1249,23 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
         expect((await browse(flow)).headers.get('location')).toBe(location);
       },
     );
+
+    it('sends the first admin of a fresh app to create-first-user with the code', async () => {
+      await frogbot.db.deleteMany({ collection: 'users', where: {} });
+      const flow = await authorize();
+      flow.callback.searchParams.set('error', 'access_denied');
+
+      expect((await browse(flow)).headers.get('location')).toBe(
+        '/control/create-first-user?error=access_denied',
+      );
+
+      const own = await authorize({ errorTo: '/control/create-first-user' });
+      own.callback.searchParams.set('error', 'access_denied');
+
+      expect((await browse(own)).headers.get('location')).toBe(
+        '/control/create-first-user?error=access_denied',
+      );
+    });
 
     it('gives a collection with no usable destination the built-in page', async () => {
       const flow = await authorize({ collection: 'members', errorTo: '/rest/v1/members/me' });
