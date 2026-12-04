@@ -142,7 +142,7 @@ describe('a steer that switches the model mid-turn', () => {
   it.each(pairs)('$from.name, then $to.name', ({ from, to }) => {
     const sent = stepReasoning({
       messages: step,
-      writers: [from.model],
+      promptModel: from.model,
       model: target(from, to),
       resolve,
     });
@@ -150,5 +150,77 @@ describe('a steer that switches the model mid-turn', () => {
     const parts = (sent[1].content as Array<{ type: string }>).map(({ type }) => type);
 
     expect(parts).toEqual(from === to ? ['reasoning', 'tool-call'] : ['tool-call']);
+  });
+});
+
+describe('a turn that more than one model wrote', () => {
+  const opus = families[0].model;
+  const gpt = families[1].model;
+  const resolve = (name: string) => name;
+
+  function step(author: string, text: string): ModelMessage {
+    return {
+      role: 'assistant',
+      content: [
+        {
+          type: 'reasoning',
+          text,
+          providerOptions: { bedrock: { signature: 's' }, frogbot: { model: author } },
+        },
+        { type: 'tool-call', toolCallId: 'call-1', toolName: 'lookup', input: {} },
+      ],
+    };
+  }
+
+  it('keeps Claude’s own step reasoning after a steer switched the turn from GPT to Claude', () => {
+    const sent = stepReasoning({
+      messages: [{ role: 'user', content: 'Look up paint.' }, step(opus, 'Claude plans.')],
+      promptModel: gpt,
+      model: opus,
+      resolve,
+    });
+
+    expect(sent[1].content).toHaveLength(2);
+  });
+
+  it('leaves out the step reasoning GPT wrote before a steer switched the turn to Claude', () => {
+    const sent = stepReasoning({
+      messages: [{ role: 'user', content: 'Look up paint.' }, step(gpt, 'GPT plans.')],
+      promptModel: opus,
+      model: opus,
+      resolve,
+    });
+
+    expect((sent[1].content as Array<{ type: string }>).map(({ type }) => type)).toEqual([
+      'tool-call',
+    ]);
+  });
+
+  it('sends no empty assistant message when a step held only foreign reasoning', () => {
+    const sent = stepReasoning({
+      messages: [
+        { role: 'user', content: 'Hi' },
+        { role: 'assistant', content: [{ type: 'reasoning', text: 'Thinking.' }] },
+        { role: 'user', content: 'Again' },
+      ],
+      promptModel: opus,
+      model: gpt,
+      resolve,
+    });
+
+    expect(sent.map(({ role }) => role)).toEqual(['user', 'user']);
+  });
+
+  it('judges each stored reasoning part by the model that wrote it', async () => {
+    const chat = [
+      asked('Read my todos.'),
+      replied(gpt, thought({ author: opus, text: 'Claude thinks.' }), said('Done.')),
+      asked('Go on.'),
+    ];
+
+    expect(reasoningSent(await sendTo(gpt, chat))).toEqual([]);
+    expect(reasoningSent(await sendTo(opus, chat)).map(({ text }) => text)).toEqual([
+      'Claude thinks.',
+    ]);
   });
 });

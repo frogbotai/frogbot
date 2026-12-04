@@ -9,12 +9,16 @@ export function thought({
   namespace = 'bedrock',
   text = 'Checking 17 × 23.',
   signature = 'sig-1',
-}: { namespace?: string; text?: string; signature?: string } = {}): UIPart {
+  author,
+}: { namespace?: string; text?: string; signature?: string; author?: string } = {}): UIPart {
   return {
     type: 'reasoning',
     text,
     state: 'done',
-    providerMetadata: { [namespace]: { signature } },
+    providerMetadata: {
+      [namespace]: { signature },
+      ...(author ? { frogbot: { model: author } } : {}),
+    },
   };
 }
 

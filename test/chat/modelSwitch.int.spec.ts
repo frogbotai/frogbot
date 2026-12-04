@@ -163,6 +163,70 @@ describe('switching a chat between model families after a thinking turn', () => 
     expect(reasoningSentOn(1)).toEqual([]);
   });
 
+  async function steerToClaude(...replies: Parameters<StubChatModel['respond']>): Promise<void> {
+    let release!: () => void;
+    const hold = new Promise<void>((done) => (release = done));
+
+    model.respond(
+      { toolCalls: [{ id: 'call-read', name: 'read_todos', input: {} }], hold },
+      ...replies,
+    );
+
+    const running = post(`/agents/${wildcardAgentSlug}`, { prompt: 'Read my todos.', model: gpt });
+
+    await vi.waitFor(() => expect(model.requests).toHaveLength(1));
+
+    const [chat] = (
+      await booted.frogbot.find({ collection: chatsSlug, depth: 0, overrideAccess: true })
+    ).docs;
+
+    const steer = await post(`/agents/${wildcardAgentSlug}`, {
+      chatId: chat.id,
+      prompt: 'Think about it.',
+      model: claude,
+      delivery: 'steer',
+    });
+
+    release();
+
+    expect((await running).status).toBe(200);
+    expect(steer.status).toBe(202);
+  }
+
+  it('keeps Claude’s own step reasoning after a steer switched the turn from GPT', async () => {
+    await steerToClaude(
+      {
+        reasoning: 'Claude plans another read.',
+        toolCalls: [{ id: 'call-again', name: 'read_todos', input: {} }],
+      },
+      { text: 'Steered answer.' },
+    );
+
+    expect(model.requests.map((request) => request.model)).toEqual([
+      'us.openai.gpt-6.1-sol',
+      'us.anthropic.claude-opus-5-5',
+      'us.anthropic.claude-opus-5-5',
+    ]);
+    expect(reasoningSentOn(2)).toEqual(['Claude plans another read.']);
+  });
+
+  it('sends GPT no reasoning Claude wrote in a turn a steer switched to Claude', async () => {
+    await steerToClaude(
+      { reasoning: 'Claude signed thinking.', text: 'Steered answer.' },
+      { text: 'Next.' },
+    );
+
+    const chatId = (
+      await booted.frogbot.find({ collection: chatsSlug, depth: 0, overrideAccess: true })
+    ).docs[0].id;
+
+    await send({ chatId, prompt: 'Go on.', model: gpt });
+
+    expect(await assistantUsage()).toMatchObject([{ model: gpt }, {}]);
+    expect(await storedReasoning(chatId)).toEqual(['Claude signed thinking.']);
+    expect(reasoningSentOn(2)).toEqual([]);
+  });
+
   it('keeps a paused step’s reasoning and counts its usage once after an approval', async () => {
     model.respond(
       {
