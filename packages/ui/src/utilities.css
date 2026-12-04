@@ -54,12 +54,6 @@
     --fb-slide-inline: -1;
   }
 
-  /*
-   * Browsers hit-test the moved box, so a pointer resting in the band a control slides away from
-   * would lose hover and the control would drop back under it (Firefox) or shake (WebKit). While
-   * hovered, ::after covers that band, so the hit area stays where the control was. It sits inside
-   * the border, so it reaches 2px past the slide to cover borders up to 2px.
-   */
   :where(
     .fb-slide-right-1,
     .fb-slide-right-2,
@@ -86,155 +80,249 @@
     position: relative;
   }
 
-  :is(
-      .fb-slide-right-1,
-      .fb-slide-right-2,
-      .fb-slide-right-3,
-      .fb-slide-left-1,
-      .fb-slide-left-2,
-      .fb-slide-left-3,
-      .fb-slide-down-1,
-      .fb-slide-down-2,
-      .fb-slide-down-3,
-      .fb-slide-up-1,
-      .fb-slide-up-2,
-      .fb-slide-up-3
-    ):hover::after,
   :where(
-      .dialog__footer .btn,
-      .oauth-login-buttons .btn,
-      .create-first-user__form__two-factor .btn,
-      .fb-panel-icon-button.btn,
-      .fb-record-panel-header .btn,
-      .sort-builder .btn,
-      .file-field__pasteFromClipboard.btn,
-      .upload-dropzone-content__pasteFromClipboard.btn,
-      .popup-button-list__button
-    ):hover::after {
+    .fb-slide-right-1,
+    .fb-slide-right-2,
+    .fb-slide-right-3,
+    .fb-slide-left-1,
+    .fb-slide-left-2,
+    .fb-slide-left-3,
+    .fb-slide-down-1,
+    .fb-slide-down-2,
+    .fb-slide-down-3,
+    .fb-slide-up-1,
+    .fb-slide-up-2,
+    .fb-slide-up-3,
+    .popup-button-list__button,
+    .dialog__footer .btn,
+    .oauth-login-buttons .btn,
+    .create-first-user__form__two-factor .btn,
+    .fb-panel-icon-button.btn,
+    .fb-record-panel-header .btn,
+    .sort-builder .btn,
+    .file-field__pasteFromClipboard.btn,
+    .upload-dropzone-content__pasteFromClipboard.btn
+  )::after {
     position: absolute;
     inset: 0;
-    content: "";
   }
 
-  .fb-slide-up-1:hover::after,
-  :where(
-      .dialog__footer .btn,
-      .oauth-login-buttons .btn,
-      .create-first-user__form__two-factor .btn,
-      .fb-panel-icon-button.btn,
-      .fb-record-panel-header .btn,
-      .sort-builder .btn,
-      .file-field__pasteFromClipboard.btn,
-      .upload-dropzone-content__pasteFromClipboard.btn
-    ):hover::after {
-    inset-block-end: -6px;
+  /*
+   * Hover moves only where the pointer can hover: after a tap, touch browsers keep :hover until the
+   * next tap elsewhere, which would leave the control lifted.
+   */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    /*
+     * Browsers hit-test the moved box, so a pointer resting in the band a control slides away
+     * from would lose hover and the control would drop back under it (Firefox) or shake (WebKit).
+     * While a control moves, ::after covers that band, so the hit area stays where the control
+     * was. It sits inside the border, so it reaches 2px past the slide to cover borders up to 2px.
+     */
+    :is(
+        .fb-slide-right-1,
+        .fb-slide-right-2,
+        .fb-slide-right-3,
+        .fb-slide-left-1,
+        .fb-slide-left-2,
+        .fb-slide-left-3,
+        .fb-slide-down-1,
+        .fb-slide-down-2,
+        .fb-slide-down-3,
+        .fb-slide-up-1,
+        .fb-slide-up-2,
+        .fb-slide-up-3
+      ):not(.fb-slide-none, :disabled, [aria-disabled="true"]):hover::after,
+    :where(
+        .dialog__footer .btn,
+        .oauth-login-buttons .btn,
+        .create-first-user__form__two-factor .btn,
+        .fb-panel-icon-button.btn,
+        .fb-record-panel-header .btn,
+        .sort-builder .btn,
+        .file-field__pasteFromClipboard.btn,
+        .upload-dropzone-content__pasteFromClipboard.btn,
+        .popup-button-list__button
+      ):where(
+        :not(
+          .fb-slide-none,
+          :disabled,
+          [aria-disabled="true"],
+          .btn--disabled,
+          .popup-button-list__disabled
+        )
+      ):hover::after {
+      content: "";
+    }
+
+    .fb-slide-up-1:hover::after,
+    :where(
+        .dialog__footer .btn,
+        .oauth-login-buttons .btn,
+        .create-first-user__form__two-factor .btn,
+        .fb-panel-icon-button.btn,
+        .fb-record-panel-header .btn,
+        .sort-builder .btn,
+        .file-field__pasteFromClipboard.btn,
+        .upload-dropzone-content__pasteFromClipboard.btn
+      ):hover::after {
+      inset-block-end: -6px;
+    }
+
+    .fb-slide-up-2:hover::after {
+      inset-block-end: -10px;
+    }
+
+    .fb-slide-up-3:hover::after {
+      inset-block-end: -14px;
+    }
+
+    .fb-slide-down-1:hover::after {
+      inset-block-start: -6px;
+    }
+
+    .fb-slide-down-2:hover::after {
+      inset-block-start: -10px;
+    }
+
+    .fb-slide-down-3:hover::after {
+      inset-block-start: -14px;
+    }
+
+    .fb-slide-right-1:hover::after,
+    :where(.popup-button-list__button):hover::after {
+      inset-inline-start: -6px;
+    }
+
+    .fb-slide-right-2:hover::after {
+      inset-inline-start: -10px;
+    }
+
+    .fb-slide-right-3:hover::after {
+      inset-inline-start: -14px;
+    }
+
+    .fb-slide-left-1:hover::after {
+      inset-inline-end: -6px;
+    }
+
+    .fb-slide-left-2:hover::after {
+      inset-inline-end: -10px;
+    }
+
+    .fb-slide-left-3:hover::after {
+      inset-inline-end: -14px;
+    }
   }
 
-  .fb-slide-up-2:hover::after {
-    inset-block-end: -10px;
+  @media (hover: hover) {
+    .fb-slide-right-1:hover,
+    :where(.popup-button-list__button):where(
+        :not(
+          .fb-slide-none,
+          :disabled,
+          [aria-disabled="true"],
+          .btn--disabled,
+          .popup-button-list__disabled
+        )
+      ):hover {
+      transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-right-2:hover {
+      transform: translateX(calc(8px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-right-3:hover {
+      transform: translateX(calc(12px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-left-1:hover {
+      transform: translateX(calc(-4px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-left-2:hover {
+      transform: translateX(calc(-8px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-left-3:hover {
+      transform: translateX(calc(-12px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-down-1:hover {
+      transform: translateY(4px);
+    }
+
+    .fb-slide-down-2:hover {
+      transform: translateY(8px);
+    }
+
+    .fb-slide-down-3:hover {
+      transform: translateY(12px);
+    }
+
+    .fb-slide-up-1:hover,
+    :where(
+        .dialog__footer .btn,
+        .oauth-login-buttons .btn,
+        .create-first-user__form__two-factor .btn,
+        .fb-panel-icon-button.btn,
+        .fb-record-panel-header .btn,
+        .sort-builder .btn,
+        .file-field__pasteFromClipboard.btn,
+        .upload-dropzone-content__pasteFromClipboard.btn
+      ):where(
+        :not(
+          .fb-slide-none,
+          :disabled,
+          [aria-disabled="true"],
+          .btn--disabled,
+          .popup-button-list__disabled
+        )
+      ):hover {
+      transform: translateY(-4px);
+    }
+
+    .fb-slide-up-2:hover {
+      transform: translateY(-8px);
+    }
+
+    .fb-slide-up-3:hover {
+      transform: translateY(-12px);
+    }
   }
 
-  .fb-slide-up-3:hover::after {
-    inset-block-end: -14px;
-  }
-
-  .fb-slide-down-1:hover::after {
-    inset-block-start: -6px;
-  }
-
-  .fb-slide-down-2:hover::after {
-    inset-block-start: -10px;
-  }
-
-  .fb-slide-down-3:hover::after {
-    inset-block-start: -14px;
-  }
-
-  .fb-slide-right-1:hover::after,
-  :where(.popup-button-list__button):hover::after {
-    inset-inline-start: -6px;
-  }
-
-  .fb-slide-right-2:hover::after {
-    inset-inline-start: -10px;
-  }
-
-  .fb-slide-right-3:hover::after {
-    inset-inline-start: -14px;
-  }
-
-  .fb-slide-left-1:hover::after {
-    inset-inline-end: -6px;
-  }
-
-  .fb-slide-left-2:hover::after {
-    inset-inline-end: -10px;
-  }
-
-  .fb-slide-left-3:hover::after {
-    inset-inline-end: -14px;
-  }
-
-  .fb-slide-right-1:hover,
+  /*
+   * Rows that the keyboard highlights slide like hovered ones: Radix menus mark the row with
+   * data-highlighted, and the command menu with --active.
+   */
   .fb-slide-right-1.fb-slide-active,
-  :where(.popup-button-list__button):where(
-      :not(.fb-slide-none, :disabled, [aria-disabled="true"], .popup-button-list__disabled)
-    ):hover {
+  .fb-slide-right-1[data-highlighted],
+  .fb-command-menu__item--active.fb-slide-right-1 {
     transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
   }
 
-  .fb-slide-right-2:hover {
-    transform: translateX(calc(8px * var(--fb-slide-inline, 1)));
+  /*
+   * A trigger holds its slid position, with no transition, while its menu, popover or dialog is
+   * open, so the content is placed once from the final rect instead of following the trigger home.
+   */
+  .fb-slide-right-1[aria-haspopup][data-state="open"] {
+    transition: none;
+    transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
   }
 
-  .fb-slide-right-3:hover {
-    transform: translateX(calc(12px * var(--fb-slide-inline, 1)));
-  }
-
-  .fb-slide-left-1:hover {
+  .fb-slide-left-1[aria-haspopup][data-state="open"] {
+    transition: none;
     transform: translateX(calc(-4px * var(--fb-slide-inline, 1)));
   }
 
-  .fb-slide-left-2:hover {
-    transform: translateX(calc(-8px * var(--fb-slide-inline, 1)));
-  }
-
-  .fb-slide-left-3:hover {
-    transform: translateX(calc(-12px * var(--fb-slide-inline, 1)));
-  }
-
-  .fb-slide-down-1:hover {
+  .fb-slide-down-1[aria-haspopup][data-state="open"] {
+    transition: none;
     transform: translateY(4px);
   }
 
-  .fb-slide-down-2:hover {
-    transform: translateY(8px);
-  }
-
-  .fb-slide-down-3:hover {
-    transform: translateY(12px);
-  }
-
-  .fb-slide-up-1:hover,
-  :where(
-      .dialog__footer .btn,
-      .oauth-login-buttons .btn,
-      .create-first-user__form__two-factor .btn,
-      .fb-panel-icon-button.btn,
-      .fb-record-panel-header .btn,
-      .sort-builder .btn,
-      .file-field__pasteFromClipboard.btn,
-      .upload-dropzone-content__pasteFromClipboard.btn
-    ):where(:not(.fb-slide-none, :disabled, [aria-disabled="true"], .btn--disabled)):hover {
+  .fb-slide-up-1[aria-haspopup][data-state="open"] {
+    transition: none;
     transform: translateY(-4px);
-  }
-
-  .fb-slide-up-2:hover {
-    transform: translateY(-8px);
-  }
-
-  .fb-slide-up-3:hover {
-    transform: translateY(-12px);
   }
 
   :is(
@@ -250,13 +338,20 @@
       .fb-slide-up-1,
       .fb-slide-up-2,
       .fb-slide-up-3
-    ):is(.fb-slide-none, :disabled, [aria-disabled="true"]):is(:hover, .fb-slide-active) {
+    ):is(.fb-slide-none, :disabled, [aria-disabled="true"]):is(
+      :hover,
+      .fb-slide-active,
+      [data-highlighted],
+      [data-state="open"]
+    ) {
     transform: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .fb-slide-right-1:hover,
     .fb-slide-right-1.fb-slide-active,
+    .fb-slide-right-1[data-highlighted],
+    .fb-command-menu__item--active.fb-slide-right-1,
     .fb-slide-right-2:hover,
     .fb-slide-right-3:hover,
     .fb-slide-left-1:hover,
@@ -267,7 +362,13 @@
     .fb-slide-down-3:hover,
     .fb-slide-up-1:hover,
     .fb-slide-up-2:hover,
-    .fb-slide-up-3:hover {
+    .fb-slide-up-3:hover,
+    :is(
+        .fb-slide-right-1,
+        .fb-slide-left-1,
+        .fb-slide-down-1,
+        .fb-slide-up-1
+      )[aria-haspopup][data-state="open"] {
       transform: none;
     }
 

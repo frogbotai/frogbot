@@ -54,6 +54,18 @@ describe('slide defaults', () => {
     ]);
   });
 
+  it('lets a className direction replace the default up, so the two never fight', () => {
+    render(
+      <>
+        <Button className="fb-slide-left-1">Back</Button>
+        <Button className="fb-slide-none">Still</Button>
+      </>,
+    );
+
+    expect(slideClasses(screen.getByRole('button', { name: 'Back' }))).toEqual(['fb-slide-left-1']);
+    expect(slideClasses(screen.getByRole('button', { name: 'Still' }))).toEqual(['fb-slide-none']);
+  });
+
   it('gives asChild links the same class through buttonVariants', () => {
     expect(buttonVariants({ variant: 'outline' })).toContain(' fb-slide-up-1');
     expect(buttonVariants({ slide: 'right' })).toContain(' fb-slide-right-1');
@@ -186,7 +198,7 @@ describe('slide defaults', () => {
 describe('Payload button selectors', () => {
   const root = resolve('packages/ui/src');
   const utilities = readFileSync(join(root, 'utilities.css'), 'utf8');
-  const reducedAt = utilities.indexOf('prefers-reduced-motion');
+  const reducedAt = utilities.indexOf('prefers-reduced-motion: reduce');
   const rules = [...utilities.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
     ({ 1: prelude, 2: body, index }) => ({ at: index, body, prelude }),
   );
@@ -207,7 +219,8 @@ describe('Payload button selectors', () => {
   const reducedMotion = where(({ at }) => at > reducedAt);
   const anchored = where(({ body }) => /position: relative/.test(body));
   const hitArea = where(
-    ({ body, prelude }) => prelude.includes('::after') && /content:/.test(body),
+    ({ at, body, prelude }) =>
+      at < reducedAt && prelude.includes('::after') && /content:/.test(body),
   );
 
   const reach = where(

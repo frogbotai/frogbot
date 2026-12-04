@@ -245,3 +245,94 @@ for (const { name, markup, point } of [
     expect(new Set(samples), 'transform over 60 frames').toEqual(new Set([samples[0]]));
   });
 }
+
+const transform = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((element) => getComputedStyle(element).transform);
+
+test('an open menu trigger holds its slid position with no transition, so the menu is placed once', async ({
+  page,
+}) => {
+  await load(
+    page,
+    '<button aria-expanded="true" aria-haspopup="menu" class="fb-button fb-button--default fb-button--size-default fb-slide-up-1" data-state="open" id="t" type="button">Account</button>',
+  );
+
+  expect(await transform(page, '#t')).toBe('matrix(1, 0, 0, 1, 0, -4)');
+  expect(
+    await page.locator('#t').evaluate((element) => getComputedStyle(element).transitionDuration),
+  ).toBe('0s');
+});
+
+test('a keyboard-highlighted menu row slides like a hovered one', async ({ page }) => {
+  await load(
+    page,
+    '<div class="fb-dropdown-menu__item fb-slide-right-1" data-highlighted id="r" role="menuitem">Rename</div>',
+  );
+
+  await settle(page, '#r');
+
+  expect(await transform(page, '#r')).toBe('matrix(1, 0, 0, 1, 4, 0)');
+});
+
+test('a hovered control that stays still grows no hit area', async ({ page }) => {
+  await load(
+    page,
+    '<button class="fb-button fb-button--default fb-button--size-default fb-slide-up-1" disabled id="c" style="pointer-events: auto" type="button">Save</button>',
+  );
+
+  await page.locator('#c').hover();
+
+  expect(await transform(page, '#c')).toBe('none');
+  expect(
+    await page.locator('#c').evaluate((element) => getComputedStyle(element, '::after').content),
+  ).toBe('none');
+});
+
+test('a tap on a touch screen leaves the control in place', async ({ browser, browserName }) => {
+  test.skip(browserName === 'firefox', 'Firefox has no mobile emulation');
+
+  const context = await browser.newContext({ hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+
+  await load(
+    page,
+    '<button class="fb-button fb-button--default fb-button--size-default fb-slide-up-1" id="c" type="button">Send</button>',
+  );
+
+  await page.locator('#c').tap();
+  await settle(page, '#c');
+
+  expect(await transform(page, '#c')).toBe('none');
+
+  await context.close();
+});
+
+for (const dir of ['ltr', 'rtl']) {
+  test(`a hovered sidebar nav row stays inside the section that scrolls it (${dir})`, async ({
+    page,
+  }) => {
+    await load(
+      page,
+      `<div dir="${dir}" style="width: 260px">
+        <div class="fb-nav-section__scroll" id="s">
+          <button class="fb-app-sidebar__item fb-slide-right-1" id="row" style="width: 100%" type="button">Users</button>
+        </div>
+      </div>`,
+    );
+
+    await page.locator('#row').hover();
+    await settle(page, '#row');
+
+    const clip = await page.locator('#s').evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const left = box.left + element.clientLeft;
+
+      return { left, right: left + element.clientWidth };
+    });
+
+    const row = await rect(page, '#row');
+
+    expect(row.left).toBeGreaterThanOrEqual(clip.left);
+    expect(row.right).toBeLessThanOrEqual(clip.right);
+  });
+}

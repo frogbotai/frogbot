@@ -167,7 +167,7 @@ function AddQuestion({
             {usable.map((field) => (
               <li key={field.name}>
                 <button
-                  className="fb-form-builder__choice"
+                  className="fb-form-builder__choice fb-slide-right-1"
                   onClick={() => {
                     onAdd(field.name);
                     setOpen(false);
@@ -266,7 +266,7 @@ function QuestionRow({
           {...handleAttributes}
           {...sortable.listeners}
           aria-label={`Move ${label}`}
-          className="fb-form-builder__handle"
+          className="fb-form-builder__handle fb-slide-none"
           disabled={readOnly}
           ref={sortable.setActivatorNodeRef}
           type="button"

@@ -191,7 +191,7 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
               >
                 <button
                   aria-label="Click to copy API key"
-                  className="api-keys-dialog__token"
+                  className="api-keys-dialog__token fb-slide-up-1"
                   type="button"
                   {...copyHandlers('token')}
                 >

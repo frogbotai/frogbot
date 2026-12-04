@@ -131,7 +131,9 @@ Use `@frogbotai/ui` before writing markup. Every component reads the theme token
 
 A small label that isn't a status (a tag, a count) is a `Badge`. A status is always a `StatusBadge` with a tone: `success` for done, `warning` for waiting on someone, `danger` for failed, `info` for in progress, `neutral` for draft.
 
-Don't copy FrogBot's `fb-*` class names into your markup: they are internal and change without notice.
+Don't copy FrogBot's `fb-*` class names into your markup: they are internal and change without notice. The hover-motion classes below are the exception.
+
+`Button`, `DropdownMenuItem`, `ContextMenuItem`, `SelectItem` and command menu rows slide 4px on hover: actions up, rows right. Pass `slide="up" | "right" | "left" | "down" | "none"` to change it. A raw `<button>` takes one class: `fb-slide-up-1` (action), `fb-slide-right-1` (row or link forward), `fb-slide-left-1` (back or collapse) or `fb-slide-none` (stays still, such as a toggle or drag handle). If a parent clips overflow, leave it 4px of padding on that side.
 
 ## Styling rules
 

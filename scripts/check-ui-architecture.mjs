@@ -37,6 +37,26 @@ for (const file of files) {
   }
 }
 
+const plugins = path.resolve('packages/plugins');
+
+for (const plugin of fs.readdirSync(plugins)) {
+  const src = path.join(plugins, plugin, 'src');
+
+  if (!fs.existsSync(src)) continue;
+
+  for (const file of fs
+    .readdirSync(src, { recursive: true })
+    .filter((name) => name.endsWith('.tsx'))) {
+    const at = path.join('packages/plugins', plugin, 'src', file);
+
+    unslid.push(
+      ...unslidButtons(at, fs.readFileSync(path.join(src, file), 'utf8')).map(
+        (line) => `${at}:${line}`,
+      ),
+    );
+  }
+}
+
 if (unslid.length > 0) {
   for (const at of unslid) {
     console.error(`[check-ui-architecture] ${at} <button> has no slide.

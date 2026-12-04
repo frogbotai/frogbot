@@ -3,6 +3,8 @@ import type { ButtonHTMLAttributes } from 'react';
 
 import { type Slide, slideClass } from './slide.js';
 
+const slideClassName = /\bfb-slide-(?:(?:up|right|left|down)-[123]|none)(?![\w-])/;
+
 export type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
 
 export type ButtonSize = 'default' | 'sm' | 'lg' | 'icon';
@@ -18,7 +20,8 @@ export function buttonVariants({
   slide?: Slide;
   variant?: ButtonVariant | null;
 } = {}) {
-  const direction = slide ?? (variant === 'link' ? 'none' : 'up');
+  const named = slideClassName.test(className ?? '');
+  const direction = slide ?? (named || variant === 'link' ? 'none' : 'up');
 
   return `fb-button fb-button--${variant ?? 'default'} fb-button--size-${size ?? 'default'}${slideClass(direction)}${className ? ` ${className}` : ''}`;
 }
@@ -26,7 +29,7 @@ export function buttonVariants({
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   asChild?: boolean;
   size?: ButtonSize | null;
-  /** Hover motion: `up` by default, `none` for `variant="link"`. */
+  /** Hover motion: `up` by default; `none` for `variant="link"` or a `className` that names an `fb-slide-*` class. */
   slide?: Slide;
   variant?: ButtonVariant | null;
 }
