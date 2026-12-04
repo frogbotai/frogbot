@@ -6,7 +6,7 @@ export async function loadAttachment(
   value: { fileId: number | string; name?: string },
   overrideAccess: boolean,
 ) {
-  const file = await readPieceFile(req, 'Trello', { id: value.fileId, req, overrideAccess });
+  const file = await readPieceFile(req, 'Trello', { id: value.fileId, overrideAccess });
 
   return {
     name: value.name ?? file.filename,

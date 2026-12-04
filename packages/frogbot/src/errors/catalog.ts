@@ -253,6 +253,12 @@ const chatErrors = {
     hint: 'Upload the file again.',
     docs: '/chat/overview#chat-assets',
   },
+  'chat.file-too-large': {
+    status: 413,
+    title: 'The file is larger than this action accepts.',
+    hint: 'Use a smaller file, or raise `maxBytes` where the action reads it.',
+    docs: '/pieces/overview#file-input',
+  },
 } satisfies Record<string, ErrorDefinition>;
 
 const turnErrors = {

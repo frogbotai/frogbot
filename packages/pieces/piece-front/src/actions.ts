@@ -75,7 +75,6 @@ async function loadAttachments(
     attachments.map(async (attachment) => {
       const file = await readPieceFile(req, 'Front', {
         id: attachment.fileId,
-        req,
         overrideAccess,
       });
 

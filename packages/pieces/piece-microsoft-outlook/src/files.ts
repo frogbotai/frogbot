@@ -1,10 +1,10 @@
-import { createPieceFile, type FrogBotRequest, readPieceFile } from 'frogbot/pieces';
+import { createPieceFile, type FrogBotRequest, pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 const label = 'Microsoft Outlook';
 
 export const fileInput = z.object({
-  fileId: z.union([z.string(), z.number()]).meta({ description: 'A FrogBot files document id.' }),
+  fileId: pieceFileId,
   name: z.string().optional().meta({ description: 'The file name; defaults to the stored one.' }),
 });
 
@@ -22,7 +22,7 @@ export async function fileAttachment(
   value: z.output<typeof fileInput>,
   overrideAccess: boolean,
 ) {
-  const file = await readPieceFile(req, label, { id: value.fileId, req, overrideAccess });
+  const file = await readPieceFile(req, label, { id: value.fileId, overrideAccess });
 
   return {
     '@odata.type': '#microsoft.graph.fileAttachment',
@@ -45,7 +45,6 @@ export async function saveAttachment(
   const mimeType = attachment.contentType || 'application/octet-stream';
   const doc = await createPieceFile(req, label, {
     file: { data, mimetype: mimeType, name, size: data.length },
-    req,
     overrideAccess,
   });
 

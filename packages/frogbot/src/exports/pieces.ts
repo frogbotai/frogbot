@@ -27,12 +27,14 @@ export type {
 } from '../pieces/customApiCall.js';
 export { createPieceHelpers, definePiece } from '../pieces/definePiece.js';
 export type { EmailPiece } from '../pieces/email.js';
-export type { PieceFile, PieceFileContent } from '../pieces/files.js';
+export type { PieceFile, PieceFileContent, PieceFileInput } from '../pieces/files.js';
 export {
   createPieceFile,
   filesCollectionSlug,
   findPieceFile,
+  pieceFileId,
   readPieceFile,
+  savedPieceFile,
 } from '../pieces/files.js';
 export type * from '../pieces/types.js';
 export { findUserByEmail } from '../pieces/users.js';
