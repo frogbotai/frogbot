@@ -288,7 +288,7 @@ describe('runSummaries', () => {
     const answer = out.findIndex((chunk) => chunk.type === 'text-delta' && chunk.delta === 'Found');
 
     expect(types.indexOf('data-summary')).toBeLessThan(answer);
-    expect(out.filter((chunk) => chunk.type === 'data-summary').map(({ data }) => data)).toEqual([
+    expect(out.flatMap((chunk) => (chunk.type === 'data-summary' ? [chunk.data] : []))).toEqual([
       { key: 'a+1', text: 'Read 1 pages' },
       { key: 'a+2', text: 'Read 2 pages' },
       { key: 'a+3', text: 'Read 3 pages' },
