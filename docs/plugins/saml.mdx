@@ -1,0 +1,135 @@
+---
+title: "SAML single sign-on"
+sidebarTitle: "SAML"
+description: "Sign people in with SAML 2.0 from Okta, Microsoft Entra, Google Workspace or ADFS with the SAML plugin."
+keywords: ["SAML", "SSO", "single sign-on", "Okta", "Entra", "Azure AD", "Google Workspace", "ADFS", "authentication", "plugins"]
+---
+
+The SAML plugin signs people in to an auth collection through a SAML 2.0 identity provider (IdP). The login page shows **Continue with Okta**, the person signs in at the IdP, and FrogBot matches them by email. Sign-up rules (`access.create`), [`beforeSignIn` hooks](/authentication/sign-in) such as [two-factor sign-in](/plugins/two-factor), and the session work as they do for [OAuth sign-in](/authentication/sign-in). SAML can also be the only way in.
+
+## Install
+
+```bash
+pnpm add @frogbotai/plugin-saml
+```
+
+## Configure
+
+```ts
+import { saml } from '@frogbotai/plugin-saml'
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  serverURL: 'https://app.example.com',
+  collections: [{ slug: 'users', auth: true, fields: [] }],
+  plugins: [
+    saml({
+      collection: 'users',
+      slug: 'okta',
+      label: 'Okta',
+      idp: {
+        entityId: process.env.SAML_IDP_ENTITY_ID!,
+        ssoUrl: process.env.SAML_IDP_SSO_URL!,
+        certificates: [process.env.SAML_IDP_CERT!],
+      },
+      email: { from: 'nameID' },
+      subject: { attribute: 'uid' },
+    }),
+  ],
+})
+```
+
+`serverURL` is required: the IdP sends people back to it. List `saml()` once per IdP, each with its own `slug`. Run `frogbot generate:importmap` in build-only workflows after adding the plugin; `frogbot dev` does it for you.
+
+## Set up the identity provider
+
+Give the IdP the two values from `GET /api/<collection>/saml/<slug>/metadata` (paste the URL, or the XML, where the IdP asks for SP metadata):
+
+| IdP field | Value |
+| --- | --- |
+| SP entity ID, Audience URI | `https://app.example.com/api/users/saml/okta/metadata` |
+| ACS URL, Single sign-on URL, Reply URL | `https://app.example.com/api/users/saml/okta/acs` |
+
+Then copy the IdP's entity ID (Issuer), its SSO URL for the HTTP-Redirect binding, and its signing certificate into `idp`.
+
+- **Sign the assertion.** FrogBot requires a signed assertion; a signed Response alone isn't enough. Okta, Entra and Google Workspace sign the assertion by default.
+- **Use SHA-256.** SHA-1 signatures are refused.
+- **Turn off assertion encryption.** Encrypted assertions are refused with `saml.encrypted-assertion`.
+- **Map email from a field only admins control**, such as the directory's primary email, never a field people can edit themselves (Okta warns about user-editable usernames). Whoever controls that value controls which account the person gets.
+
+## Sign-in flow
+
+1. The **Continue with** button opens `GET /api/<collection>/saml/<slug>`. FrogBot stores the request for 10 minutes, sets a `SameSite=Lax` cookie for this browser, and redirects to the IdP with an AuthnRequest. `RelayState` is an opaque key, never a URL. An optional `returnTo` query (a path on `serverURL`) says where to land.
+2. The IdP posts the signed response to the ACS. FrogBot checks it, but creates no user, session or cookie, because browsers don't send `SameSite=Lax` cookies on that cross-site POST. It answers `303` to a one-time finish link that lasts 2 minutes.
+3. The finish link is a same-site GET, so the browser sends the cookie. FrogBot checks the cookie belongs to the request the response answers, clears it, and then signs the person in: it matches or creates the user by email under `access.create`, checks the linked subject, runs `beforeSignIn` hooks, and issues the session.
+
+A response from an IdP dashboard tile, which FrogBot never asked for, never creates a session. FrogBot restarts sign-in from step 1, which the IdP usually completes without asking again. For an Okta tile that skips that bounce, add a **Bookmark App** that points at the start URL.
+
+### What FrogBot checks
+
+- The assertion's signature, by one of `idp.certificates`. Exactly one assertion, a direct child of the Response; no DOCTYPE or entities; no SHA-1.
+- `Issuer` is `idp.entityId`; `Audience` is the SP entity ID.
+- A bearer `SubjectConfirmation` whose `Recipient` is the ACS URL and whose `InResponseTo` is the request this browser started. `Destination`, when present, is the ACS URL.
+- `NotBefore` and `NotOnOrAfter`, with 120 seconds of clock skew.
+- Each request ID is used once, and each assertion ID is remembered in KV until it expires, so a replay fails even across servers.
+- The POST body is at most 256 KB and `application/x-www-form-urlencoded`.
+
+## Email and subject
+
+`email` says where the email is: `{ from: 'nameID' }` or `{ attribute: 'email' }`. There's no default, because NameID is sometimes an opaque ID. A missing, empty or multi-valued email is refused with `saml.email`. When a comment splits the value, the whole text is used.
+
+`subject` is optional. When set, the first sign-in links that IdP's stable user ID to the user in a read-only `samlSubjects` field, and later sign-ins must carry the same ID. If the IdP gives an address to someone new, they can't sign in to the old account: it answers `saml.subject-mismatch`. Use an ID that never changes, such as Okta's user ID or Entra's object ID as a custom attribute. NameID is often an email or UPN, so `{ from: 'nameID' }` only helps when the IdP sends a persistent NameID.
+
+Nobody can change `samlSubjects` through the API, so nobody can lock someone out. The plugin adds the field itself and refuses a collection that already defines one. To link a person to a new ID, remove the row with the Local API:
+
+```ts
+const user = await frogbot.findByID({ collection: 'users', id, overrideAccess: true })
+
+await frogbot.update({
+  collection: 'users',
+  id,
+  data: { samlSubjects: user.samlSubjects.filter((row) => row.provider !== 'okta') },
+  overrideAccess: true,
+})
+```
+
+## SAML only
+
+Set `disableLocalStrategy: { enableFields: true }` on the collection and the password form goes away; people sign in only through SAML. The plugin throws at startup if `enableFields` isn't `true`, because the stored email is how people are matched.
+
+```ts
+{ slug: 'users', auth: { disableLocalStrategy: { enableFields: true } }, fields: [] }
+```
+
+On an app with no users, the first person to sign in becomes the first user, whatever `access.create` says. Sign in yourself first.
+
+## Certificate rotation
+
+Okta doesn't rotate SAML certificates by itself. To roll one over without downtime:
+
+1. Add the new certificate to `idp.certificates` and deploy. Either one now verifies.
+2. Activate the new certificate in the IdP.
+3. Remove the old one from `idp.certificates`.
+
+## Limits
+
+- Encrypted assertions, Single Logout and signed AuthnRequests aren't supported.
+- IdP metadata isn't fetched from a URL: the certificates are pinned in config.
+- Sign-in doesn't work inside a cross-site iframe, because the flow cookie is `SameSite=Lax`.
+- Someone who sees a person's sign-in URL mid-flow and has an account at the same IdP can push their own login into that flow. SAML has no fix like OAuth's PKCE; the 10-minute flow limits it.
+- With both OAuth sign-in methods and SAML on the admin's login page, each group shows its own "or" divider.
+
+## Errors
+
+An API client gets a [Problem](/rest-api/overview#errors) with one of the `saml.*` codes in [Errors](/errors#frogbotai-plugin-saml). A browser is handled like a failed [OAuth sign-in](/authentication/sign-in): it goes to the collection's `signInErrorURL` (set it before the plugin in `auth`), else the admin login page, with `?error=failed`, or gets a plain page with that message. Neither says which check failed.
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `collection` | `string` | required | Auth collection people sign in to. The plugin throws at startup if it is missing or doesn't have auth enabled. |
+| `slug` | `string` | required | Lowercase letters, digits and dashes, unique on the collection, including its `auth.signIn` slugs. The endpoints live under `/api/<collection>/saml/<slug>`. |
+| `label` | `string` | required | Button text after "Continue with". |
+| `idp` | `{ entityId: string; ssoUrl: string; certificates: string[] }` | required | The IdP's entity ID, its SSO URL (https, or http on localhost), and one or more PEM signing certificates. |
+| `email` | `{ from: 'nameID' } \| { attribute: string }` | required | Where the email is in the assertion. |
+| `subject` | `{ from: 'nameID' } \| { attribute: string }` | none | Where the IdP's stable user ID is. When set, the first sign-in links it to the user, and later sign-ins must match. |
