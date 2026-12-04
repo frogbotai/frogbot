@@ -159,7 +159,7 @@ export async function recallMemories(
 
   if (hits.length === 0) return undefined;
 
-  return { role: 'user', content: savedMemories(hits.map(memoryLine)) };
+  return { role: 'user', content: savedMemories(hits.map((memory) => memoryLine(memory))) };
 }
 
 /**
