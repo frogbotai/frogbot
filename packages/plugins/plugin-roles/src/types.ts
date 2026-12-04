@@ -1,6 +1,8 @@
 import type { AccessArgs, FieldAccess, FrogBotRequest, GeneratedTypes } from 'frogbot';
 import type { Where } from 'payload';
 
+import type { RolesFromClaims } from './fromClaims.js';
+
 /** Union of the configured role slugs, typed by `frogbot generate:types`; `string` without generated types. */
 export type RoleSlug = GeneratedTypes extends { roles: infer R extends string } ? R : string;
 
@@ -24,6 +26,12 @@ export type RolesPluginOptions = {
   defaultRole?: string;
   resolveRoles?: RoleResolver;
   rolesFieldAccess?: RolesFieldAccess;
+  /**
+   * Role mappings keyed by sign-in method slug, such as
+   * `{ okta: ({ claims }) => (claims.groups?.includes('app-admins') ? ['admin'] : []) }`. Each
+   * sign-in through a listed method replaces the user's roles, and those roles turn read-only.
+   */
+  fromClaims?: RolesFromClaims;
 };
 
 export type RoleClause = RoleSlug;

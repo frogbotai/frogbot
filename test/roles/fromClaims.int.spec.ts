@@ -1,0 +1,291 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { sqliteAdapter } from '@frogbotai/db-sqlite';
+import { createOidc } from '@frogbotai/piece-oidc';
+import { createOkta } from '@frogbotai/piece-okta';
+import { allow, rolesPlugin, type RolesPluginOptions } from '@frogbotai/plugin-roles';
+import {
+  buildConfig,
+  type CollectionConfig,
+  completeSignIn,
+  definePlugin,
+  type SignInClaims,
+} from 'frogbot';
+import { FrogBot } from 'frogbot/test';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAdapter.js';
+
+const baseURL = 'http://app.test';
+const oauth = { clientId: 'id', clientSecret: 'secret' };
+const password = 'correct horse battery staple';
+
+type User = { id: number | string; email: string; roles?: string[]; rolesSyncedBy?: string };
+
+const users = (): CollectionConfig => ({
+  slug: 'users',
+  access: { create: () => true, read: () => true, update: () => true },
+  auth: {
+    signIn: [
+      createOkta({ issuer: 'https://acme.okta.com', oauth, claims: ['groups'] }),
+      createOidc({
+        issuer: 'https://accounts.example.com',
+        oauth,
+        slug: 'google',
+        label: 'Google',
+      }),
+    ],
+  },
+  fields: [],
+});
+
+const fromClaims: NonNullable<RolesPluginOptions['fromClaims']> = {
+  okta: ({ claims }) => {
+    if (claims.groups?.includes('broken')) return ['ghost'];
+
+    return claims.groups?.includes('app-admins') ? ['member', 'admin'] : ['member'];
+  },
+};
+
+const vouchedMethod = definePlugin({
+  slug: 'vouched-method',
+  plugin: ({ config }) => ({
+    ...config,
+    collections: config.collections.map((collection) => ({
+      ...collection,
+      endpoints: [
+        ...(collection.endpoints ?? []),
+        {
+          path: '/vouched',
+          method: 'post' as const,
+          handler: async (req) => {
+            const body = (await req.json!()) as {
+              email: string;
+              method: string;
+              claims?: SignInClaims;
+            };
+
+            return completeSignIn({
+              req,
+              collectionSlug: collection.slug,
+              method: body.method,
+              email: body.email,
+              claims: body.claims,
+              returnTo: '/',
+            });
+          },
+        },
+      ],
+    })),
+  }),
+});
+
+const pauseAfter = definePlugin({
+  slug: 'pause-after',
+  order: 200,
+  plugin: ({ config }) => ({
+    ...config,
+    collections: config.collections.map((collection) => ({
+      ...collection,
+      hooks: {
+        ...collection.hooks,
+        beforeSignIn: [
+          ...(collection.hooks?.beforeSignIn ?? []),
+          ({ user }) =>
+            String(user.email).startsWith('pause')
+              ? Response.redirect(new URL('/two-step', baseURL), 303)
+              : undefined,
+        ],
+      },
+    })),
+  }),
+});
+
+describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
+  let frogbot: Awaited<ReturnType<FrogBot['init']>>;
+  let databaseDir: string;
+
+  const signIn = (method: string, email: string, claims?: SignInClaims) =>
+    frogbot.handleRequest(
+      new Request(new URL('/api/users/vouched', baseURL), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ method, email, claims }),
+        redirect: 'manual',
+      }),
+    );
+
+  const find = async (email: string) =>
+    (
+      await frogbot.find({
+        collection: 'users',
+        where: { email: { equals: email } },
+        overrideAccess: true,
+        showHiddenFields: true,
+      })
+    ).docs[0] as User | undefined;
+
+  const asAdmin = async () => {
+    const admin = await frogbot.create({
+      collection: 'users',
+      data: { email: `owner-${Date.now()}@example.com`, password, roles: ['admin'] },
+      overrideAccess: true,
+    });
+
+    return frogbot.createRequest({ user: admin });
+  };
+
+  beforeAll(async () => {
+    databaseDir = await mkdtemp(join(tmpdir(), 'frogbot-test-roles-from-claims-'));
+
+    const config = await buildConfig({
+      secret: 'roles-from-claims-test-secret',
+      serverURL: baseURL,
+      db: await getTestDatabaseAdapter({
+        sqlite: sqliteAdapter({ client: { url: `file:${join(databaseDir, 'roles.db')}` } }),
+      }),
+      admin: { user: 'users', importMap: { autoGenerate: false } },
+      typescript: { autoGenerate: false },
+      collections: [users()],
+      plugins: [
+        vouchedMethod(),
+        pauseAfter(),
+        rolesPlugin({
+          roles: ['admin', 'member', 'finance'],
+          rolesFieldAccess: { update: allow('admin') },
+          fromClaims,
+        }),
+      ],
+    });
+
+    frogbot = await new FrogBot().init({ config, disableOnInit: true });
+  });
+
+  afterAll(async () => {
+    await frogbot?.destroy();
+    if (databaseDir) await rm(databaseDir, { recursive: true, force: true });
+  });
+
+  it('writes the mapped roles on an Okta sign-in and records the method', async () => {
+    const response = await signIn('okta', 'dana@example.com', { groups: ['app-admins'] });
+
+    expect(response.status).toBe(200);
+    expect(await find('dana@example.com')).toMatchObject({
+      roles: ['admin', 'member'],
+      rolesSyncedBy: 'okta',
+    });
+  });
+
+  it('removes a role at the next sign-in once the group is gone', async () => {
+    await signIn('okta', 'leaver@example.com', { groups: ['app-admins'] });
+    await signIn('okta', 'leaver@example.com', { groups: ['app-users'] });
+
+    expect((await find('leaver@example.com'))?.roles).toEqual(['member']);
+  });
+
+  it('leaves roles alone on a sign-in through a method fromClaims does not list', async () => {
+    await signIn('okta', 'sam@example.com', { groups: ['app-admins'] });
+    await signIn('google', 'sam@example.com');
+
+    expect(await find('sam@example.com')).toMatchObject({
+      roles: ['admin', 'member'],
+      rolesSyncedBy: 'okta',
+    });
+  });
+
+  it('leaves synced roles alone on a password login', async () => {
+    await signIn('okta', 'pw@example.com', { groups: ['app-admins'] });
+    const user = await find('pw@example.com');
+
+    await frogbot.update({
+      collection: 'users',
+      id: user!.id,
+      data: { password },
+      overrideAccess: true,
+    });
+
+    await frogbot.login({ collection: 'users', data: { email: 'pw@example.com', password } });
+
+    expect((await find('pw@example.com'))?.roles).toEqual(['admin', 'member']);
+  });
+
+  it('writes roles before a later beforeSignIn hook pauses the sign-in', async () => {
+    const response = await signIn('okta', 'pause@example.com', { groups: ['app-admins'] });
+
+    expect(response.status).toBe(303);
+    expect((await find('pause@example.com'))?.roles).toEqual(['admin', 'member']);
+  });
+
+  it('refuses the sign-in and writes nothing when the mapping returns an unlisted role', async () => {
+    const response = await signIn('okta', 'broken@example.com', { groups: ['broken'] });
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(await find('broken@example.com')).toBeUndefined();
+  });
+
+  it("locks a synced user's roles but lets an admin set roles on an account made by hand", async () => {
+    await signIn('okta', 'synced@example.com', { groups: ['app-users'] });
+    const synced = await find('synced@example.com');
+    const contractor = await frogbot.create({
+      collection: 'users',
+      data: { email: 'contractor@example.com', password },
+      overrideAccess: true,
+    });
+
+    const req = await asAdmin();
+
+    for (const id of [synced!.id, contractor.id]) {
+      await frogbot.update({
+        collection: 'users',
+        id,
+        data: { roles: ['finance'] },
+        req,
+        overrideAccess: false,
+      });
+    }
+
+    expect((await find('synced@example.com'))?.roles).toEqual(['member']);
+    expect((await find('contractor@example.com'))?.roles).toEqual(['finance']);
+  });
+
+  it('keeps the method that synced roles out of reach of API writes', async () => {
+    await signIn('okta', 'unlock@example.com', { groups: ['app-users'] });
+    const user = await find('unlock@example.com');
+
+    await frogbot.update({
+      collection: 'users',
+      id: user!.id,
+      data: { rolesSyncedBy: null, roles: ['finance'] },
+      req: await asAdmin(),
+      overrideAccess: false,
+    });
+
+    expect(await find('unlock@example.com')).toMatchObject({
+      roles: ['member'],
+      rolesSyncedBy: 'okta',
+    });
+  });
+
+  const configWith = async (options: RolesPluginOptions) =>
+    buildConfig({
+      secret: 'roles-from-claims-test-secret',
+      serverURL: baseURL,
+      db: sqliteAdapter({ client: { url: `file:${join(databaseDir, 'unused.db')}` } }),
+      admin: { user: 'users', importMap: { autoGenerate: false } },
+      typescript: { autoGenerate: false },
+      collections: [users()],
+      plugins: [rolesPlugin(options)],
+    });
+
+  it('refuses a fromClaims method that is not one of the collection sign-in methods', async () => {
+    await expect(
+      configWith({ roles: ['admin'], fromClaims: { otka: () => ['admin'] } }),
+    ).rejects.toThrow("fromClaims method 'otka' is not a sign-in method of 'users'.");
+  });
+
+  it('refuses fromClaims without roles', async () => {
+    await expect(configWith({ fromClaims })).rejects.toThrow('fromClaims needs roles listed');
+  });
+});
