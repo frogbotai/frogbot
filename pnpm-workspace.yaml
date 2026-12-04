@@ -12,6 +12,7 @@ packages:
   - 'test/browser/fixtures/live-preview'
   - 'test/browser/fixtures/custom-field'
   - 'examples/tailwind'
+  - 'examples/slides'
 
 catalog:
   '@next/env': '16.4.6'

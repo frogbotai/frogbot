@@ -2,15 +2,15 @@
 title: "Artifacts"
 sidebarTitle: "Artifacts"
 description: "Give an agent documents and other things it creates and edits with the person in the chat's side panel."
-keywords: ["artifacts", "document", "side panel", "versions", "co-editing", "markdown", "kinds"]
+keywords: ["artifacts", "document", "page", "html", "sandbox", "side panel", "versions", "co-editing", "markdown", "kinds"]
 ---
 
 An artifact is something the agent and the person work on together in the [side panel](/chat/side-panel), such as a report, a draft or a plan. The agent creates it with a tool, its content streams into the panel as the agent writes, and the person edits it there too. Every save is a version, and an agent save never overwrites an edit the agent hasn't read.
 
-The `general` preset comes with the built-in `document` kind. Give another agent artifacts by listing kinds, as you list tools:
+The `general` preset comes with the built-in `document` and `page` kinds. Give another agent artifacts by listing kinds, as you list tools:
 
 ```ts
-import { documentArtifact, general } from 'frogbot/agents'
+import { documentArtifact, general, pageArtifact } from 'frogbot/agents'
 
 export default buildConfig({
   agents: [
@@ -18,7 +18,7 @@ export default buildConfig({
     {
       slug: 'writer',
       instructions: 'You draft reports with the user.',
-      artifacts: [documentArtifact],
+      artifacts: [documentArtifact, pageArtifact],
     },
   ],
 })
@@ -33,6 +33,16 @@ export default buildConfig({
 - Typing markdown makes headings, lists, task lists (`[ ] ` at the start of a line), quotes, code and rules as you go. Tables and footnotes are read from markdown, not made while typing, so a half-typed `| a |` stays text.
 - The bar has **Copy**, and its ••• menu has **Source**, to edit the markdown itself, **Download markdown**, and **Save to Files** when the app has a [files collection](/upload/files).
 - When the person selects text, the composer chip quotes it, and the next message sends it to the model. The chip goes away once the message is sent, until the person selects something else.
+
+## The page kind
+
+`pageArtifact` stores one self-contained HTML document, such as a calculator, a chart or a small demo, and runs it in the panel:
+
+- It runs in a sandboxed frame with an opaque origin (`sandbox="allow-scripts"`, never `allow-same-origin`), so it can't read the app's cookies, storage or pages.
+- A content security policy goes in first, before the agent's HTML, so nothing in the page can loosen it: no `fetch`, no external scripts, styles, fonts or images. Images, fonts and media load only from `data:` and `blob:` URLs. Links don't navigate the frame, and `<meta http-equiv="refresh">` and `<base>` are removed.
+- The page gets the theme's roles as CSS variables, such as `var(--background)`, `var(--foreground)`, `var(--primary)` and `var(--border)`, plus `var(--font-sans)` and `var(--font-mono)`, for the current light or dark theme.
+- While the agent writes, the page is an inert preview with scripts off. Scripts run once the write finishes.
+- An uncaught error or rejected promise shows a bar with the error. **Ask agent to fix** sends the errors to the agent as your message. The frame reports at most 10 errors per load, and the panel accepts messages only from that frame.
 
 ## Tools
 
@@ -142,6 +152,7 @@ export function ChartArtifact(props: ArtifactViewProps<Chart>) {
 | `status` | `'idle' \| 'unsaved' \| 'saving' \| 'saved' \| 'error'` | Where the person's edits stand. `error` means the last save failed and is being retried. The panel bar already shows it. |
 | `setPanelContext` | `(context?: { label?, selection? }) => void` | Sets what the composer chip sends with the next message, such as the text the person selected. `Chat` sends it in any `ChatShell`, not only the admin's. A selection is sent once. |
 | `setActions` | `(actions: ArtifactAction[]) => void` | Sets the kind's actions. Set them once: `onSelect` gets `{ content, title }` when picked. |
+| `askAgent` | `(text: string) => void` | Sends `text` to the agent as the person's message, such as the page kind's **Ask agent to fix**. Unset while the agent is busy or the chat is read-only. |
 
 An `ArtifactAction` is `{ label, onSelect, icon?, primary?, disabled? }`. A `primary` action is a button in the bar, showing its `icon` when it has one; the others go in the ••• menu. A kind with no primary action gets a **Copy** button that copies its content, as text for a string and as JSON otherwise.
 
@@ -164,4 +175,4 @@ const addSlide: Tool = {
 
 The chat draws its calls with the artifact card: the open artifact shows **Agent editing…** while the call runs, and then loads the revision it saved, so the person's next edit builds on it.
 
-A custom chat passes components to `ChatProvider` as `artifactKinds={{ chart: ChartArtifact }}`; see [Register tools and artifacts](/chat/ui-registries).
+A custom chat passes components to `ChatProvider` as `artifactKinds={{ chart: ChartArtifact }}`; see [Register tools and artifacts](/chat/ui-registries). For a full kind with its editor, see [Build your own panel](/chat/build-your-own-panel).

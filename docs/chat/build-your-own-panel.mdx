@@ -1,0 +1,120 @@
+---
+title: "Build your own panel"
+sidebarTitle: "Build your own panel"
+description: "Add an artifact kind with its own editor, such as a slide deck, that the agent and the person edit together in the chat's side panel."
+keywords: ["artifacts", "slides", "side panel", "custom kind", "editor", "example"]
+---
+
+An [artifact kind](/chat/artifacts) is a plain object and one client component. This page builds a slide deck, the same one as the [`examples/slides`](https://github.com/frogbotai/frogbot/tree/main/examples/slides) app: the agent writes the deck, the person edits slides beside the chat, and both see every save.
+
+## 1. Describe the content
+
+The kind's `content` schema is what the agent writes and what every save is checked against. Keep it small and flat, because the agent fills it in one tool call.
+
+```ts title="src/slides/kind.ts"
+import type { ArtifactKind } from 'frogbot'
+import { z } from 'zod'
+
+const slide = z.object({
+  title: z.string().max(200),
+  body: z.string().max(4000).describe('Short markdown-style lines, one point per line'),
+  notes: z.string().max(4000).optional().describe('Speaker notes'),
+})
+
+export const slidesContent = z.object({ slides: z.array(slide).min(1).max(60) })
+
+export const slidesArtifact: ArtifactKind<typeof slidesContent> = {
+  slug: 'slides',
+  label: 'Slides',
+  icon: 'note',
+  component: '/slides/SlidesPanel#SlidesPanel',
+  content: slidesContent,
+  instructions:
+    'A slide deck the person can edit. Keep each slide to a title and up to five short lines. Put detail in `notes`. Rewrite the whole deck with `artifact_write`.',
+  toModel: (content, selection) => /* the deck as markdown, see the example */ '',
+}
+```
+
+`instructions` tells the agent when to reach for the kind. `toModel` turns the stored JSON into the text `artifact_read` hands the model; `selection` is what the panel last sent as context, such as the slide the person is on.
+
+## 2. Give it to an agent
+
+```ts title="src/frogbot.config.ts"
+import { documentArtifact, general, pageArtifact } from 'frogbot/agents'
+
+import { slidesArtifact } from './slides/kind'
+
+export default buildConfig({
+  // ...
+  agents: [general({ artifacts: [documentArtifact, pageArtifact, slidesArtifact] })],
+})
+```
+
+Run `frogbot generate:importmap` after adding the kind, so the admin finds its component. The agent now has `artifact_create`, `artifact_read` and `artifact_write` for slides.
+
+## 3. Draw and edit it
+
+The component gets the [view props](/chat/artifacts#view-props). Three rules make a kind feel built in:
+
+- **Read partial content defensively.** While the agent streams, `content` is its unfinished input: `slides` may be missing, and the last slide may have only a `title`. Normalize before drawing.
+- **Stay read-only while `streaming`.** `setContent` is ignored then anyway; disable inputs so the person sees why.
+- **Call `setContent` with the whole next value.** The panel shows it at once and autosaves after a pause, with the revision it loaded, so an agent write in between is never lost.
+
+```tsx title="src/slides/SlidesPanel.tsx"
+'use client'
+
+import { Button } from '@frogbotai/ui'
+import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts'
+import { useEffect, useState } from 'react'
+
+type Slide = { title: string; body: string; notes?: string }
+type Deck = { slides: Slide[] }
+
+export function SlidesPanel({ content, setActions, setContent, setPanelContext, streaming }: ArtifactViewProps<Deck>) {
+  const slides = Array.isArray(content?.slides) ? content.slides : []
+  const [index, setIndex] = useState(0)
+  const current = slides[Math.min(index, slides.length - 1)]
+
+  useEffect(() => {
+    setActions([{ label: 'Present', onSelect: () => { /* full screen */ } }])
+  }, [setActions])
+
+  useEffect(() => {
+    setPanelContext(current ? { label: `Slide ${index + 1}`, selection: current.title } : undefined)
+  }, [current, index, setPanelContext])
+
+  if (!current) return <p>{streaming ? 'Writing slides…' : 'No slides yet.'}</p>
+
+  const update = (patch: Partial<Slide>) =>
+    setContent({ slides: slides.map((slide, at) => (at === index ? { ...slide, ...patch } : slide)) })
+
+  return (
+    <div>
+      <input readOnly={streaming} value={current.title ?? ''} onChange={(event) => update({ title: event.target.value })} />
+      <Button disabled={streaming} onClick={() => setIndex(index + 1)} size="sm">Next</Button>
+    </div>
+  )
+}
+```
+
+The example's full component, about 150 lines, adds a slide rail, add and delete, speaker notes and a Present mode with arrow keys.
+
+- `setActions` fills the panel bar's ••• menu, here with **Present**.
+- `setPanelContext` names the composer chip, so "make this one shorter" reaches the agent with the slide the person is on.
+- `askAgent(text)` sends a message as the person, for a button like **Ask agent to fix**.
+
+Style the component with the theme's CSS variables, such as `var(--card)`, `var(--border)` and `var(--muted-foreground)`, and it follows light and dark. The panel body is a size container, so `cqi` units size text to the panel's width.
+
+## 4. Outside the admin
+
+`@frogbotai/ui` doesn't need the admin or Next.js. In your own chat, pass the component by slug:
+
+```tsx
+<ChatProvider adapter={adapter} artifactKinds={{ slides: SlidesPanel }}>
+  <Chat />
+</ChatProvider>
+```
+
+## Tool views instead
+
+When what you want beside the chat is a tool's live screen, such as a browser or a chart that a call fills in, you don't need a kind: give the tool a `component` and [`panel`](/chat/side-panel#tool-views). An artifact is for something the person keeps and edits; a tool view shows one call.
