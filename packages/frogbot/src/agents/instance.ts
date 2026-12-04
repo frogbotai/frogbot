@@ -44,6 +44,7 @@ import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 import type { ToolCtx } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { stepReasoning } from '../uploads/foreignReasoning.js';
 import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
@@ -80,6 +81,7 @@ export type AgentInstanceDeps = {
 type AgentRun = {
   op: GatewayOperation;
   selection: ResolvedAgentSelection;
+  promptModel: string;
   models: string[];
   hashes: AttachmentHashes;
   mcpTools: ToolSet;
@@ -260,7 +262,15 @@ export function createAgentInstance(
               ? messages
               : [...messages, ...steeredMessages];
 
-          const stepMessages = withRecalled(compacted, await run.recalled);
+          const stepMessages = withRecalled(
+            stepReasoning({
+              messages: compacted,
+              writers: [run.promptModel, ...run.models.slice(0, stepNumber)],
+              model,
+              resolve: (name) => resolveModel(name, config),
+            }),
+            await run.recalled,
+          );
 
           const stepModel = run.op.chatModel(model);
 
@@ -395,6 +405,7 @@ export function createAgentInstance(
     const run: AgentRun = {
       op,
       selection,
+      promptModel: selection.model,
       models: [],
       hashes: new Map(),
       mcpTools: mcp.tools,

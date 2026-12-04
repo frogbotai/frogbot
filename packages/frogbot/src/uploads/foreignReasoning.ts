@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai';
+import type { ModelMessage, UIMessage } from 'ai';
 
 type UIPart = UIMessage['parts'][number];
 
@@ -47,9 +47,46 @@ function keeps({
 
   if (!author) return target.claude && namespaceOf(part) === target.provider;
 
+  return sameFamily(author, target);
+}
+
+function sameFamily(author: ModelRef, target: ModelRef): boolean {
   return (
     author.provider === target.provider &&
     (author.id === target.id || (author.claude && target.claude))
+  );
+}
+
+/**
+ * The messages for one step of a turn: without reasoning when a model of another family wrote part
+ * of them, as a steer that switches the model mid-turn does. `writers` are the turn's earlier models.
+ */
+export function stepReasoning({
+  messages,
+  writers,
+  model,
+  resolve,
+}: {
+  messages: ModelMessage[];
+  writers: Array<string | undefined>;
+  model: string;
+  resolve: (model: string) => string;
+}): ModelMessage[] {
+  const target = parseModel(resolve(model));
+  const foreign = writers.some((writer) => {
+    if (!writer || writer === model) return false;
+
+    const author = parseModel(resolve(writer));
+
+    return !author || !target || !sameFamily(author, target);
+  });
+
+  if (!foreign) return messages;
+
+  return messages.map((message) =>
+    message.role === 'assistant' && Array.isArray(message.content)
+      ? { ...message, content: message.content.filter(({ type }) => type !== 'reasoning') }
+      : message,
   );
 }
 

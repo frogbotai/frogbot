@@ -161,7 +161,7 @@ function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage
       ? message.metadata
       : {};
 
-  return { ...message, metadata: { ...metadata, usage } };
+  return { ...message, metadata: { ...metadata, usage: { model: usage.model } } };
 }
 
 function isToolSet(tools: object): tools is ToolSet {

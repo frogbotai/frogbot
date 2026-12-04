@@ -1,6 +1,7 @@
-import type { UIMessage } from 'ai';
+import type { ModelMessage, UIMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
 
+import { stepReasoning } from '../../../../packages/frogbot/src/uploads/foreignReasoning.js';
 import {
   asked,
   reasoningSent,
@@ -117,5 +118,37 @@ describe('a multi-step turn on one model', () => {
     const sent = await sendTo(family.model, [asked('Is 391 prime?'), turn, asked('Again')]);
 
     expect(reasoningSent(sent).map(({ text }) => text)).toEqual(['Look it up.', 'It factors.']);
+  });
+});
+
+describe('a steer that switches the model mid-turn', () => {
+  const step: ModelMessage[] = [
+    { role: 'user', content: 'Is 391 prime?' },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'reasoning',
+          text: 'Look it up.',
+          providerOptions: { bedrock: { signature: 's' } },
+        },
+        { type: 'tool-call', toolCallId: 'call-1', toolName: 'lookup', input: {} },
+      ],
+    },
+  ];
+
+  const resolve = (name: string) => name;
+
+  it.each(pairs)('$from.name, then $to.name', ({ from, to }) => {
+    const sent = stepReasoning({
+      messages: step,
+      writers: [from.model],
+      model: target(from, to),
+      resolve,
+    });
+
+    const parts = (sent[1].content as Array<{ type: string }>).map(({ type }) => type);
+
+    expect(parts).toEqual(from === to ? ['reasoning', 'tool-call'] : ['tool-call']);
   });
 });

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -9,7 +9,15 @@ import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
 import type { StubChatModel } from '../__helpers/shared/StubChatModel';
 import { startStubChatModel } from '../__helpers/shared/StubChatModel';
 import { wildcardAgentSlug } from './config.js';
-import { messagesSlug, modelPort, turnsSlug } from './shared.js';
+import {
+  approverAgentSlug,
+  chatsSlug,
+  lookupCalls,
+  messagesSlug,
+  modelPort,
+  questionAgentSlug,
+  turnsSlug,
+} from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -35,20 +43,37 @@ describe('switching a chat between model families after a thinking turn', () => 
     await clearAndSeed(booted.frogbot, 'empty');
   });
 
-  afterEach(() => model.reset());
+  afterEach(() => {
+    model.reset();
+    lookupCalls.length = 0;
+  });
 
   afterAll(async () => {
     await booted.shutdown();
     await model.close();
   });
 
-  async function send(body: Record<string, unknown>): Promise<string | number> {
-    const response = await fetch(`${booted.baseUrl}/api/agents/${wildcardAgentSlug}`, {
+  function post(route: string, body: Record<string, unknown>): Promise<Response> {
+    return fetch(`${booted.baseUrl}/api${route}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+  }
 
+  async function assistantUsage() {
+    const { docs } = await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { role: { equals: 'assistant' } },
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    return docs.map(({ usage }) => usage);
+  }
+
+  async function send(body: Record<string, unknown>): Promise<string | number> {
+    const response = await post(`/agents/${wildcardAgentSlug}`, body);
     const json = (await response.json()) as { chatId: string | number; detail?: string };
 
     expect(response.status, json.detail).toBe(200);
@@ -97,5 +122,78 @@ describe('switching a chat between model families after a thinking turn', () => 
     await send({ chatId, prompt: 'Why?', model: claude });
 
     expect(reasoningSentOn(2)).toEqual(['Checking 17 × 23.']);
+  });
+
+  it('sends no reasoning to a model a steer switches to in the middle of a turn', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((done) => (release = done));
+
+    model.respond(
+      {
+        reasoning: 'Thinker reasoning.',
+        toolCalls: [{ id: 'call-lookup', name: 'lookup', input: { topic: 'paint' } }],
+        hold,
+      },
+      { text: 'Steered.' },
+    );
+
+    const running = post(`/agents/${questionAgentSlug}`, {
+      prompt: 'Look up paint.',
+      model: 'test/thinker',
+    });
+
+    await vi.waitFor(() => expect(model.requests).toHaveLength(1));
+
+    const [chat] = (
+      await booted.frogbot.find({ collection: chatsSlug, depth: 0, overrideAccess: true })
+    ).docs;
+
+    const steer = await post(`/agents/${questionAgentSlug}`, {
+      chatId: chat.id,
+      prompt: 'Keep it short.',
+      model: 'test/gpt-4.1-mini',
+      delivery: 'steer',
+    });
+
+    release();
+    await running;
+
+    expect(steer.status).toBe(202);
+    expect(model.requests.map((request) => request.model)).toEqual(['thinker', 'gpt-4.1-mini']);
+    expect(reasoningSentOn(1)).toEqual([]);
+  });
+
+  it('keeps a paused step’s reasoning and counts its usage once after an approval', async () => {
+    model.respond(
+      {
+        reasoning: 'Plan the close.',
+        toolCalls: [{ id: 'call-close', name: 'close_ticket', input: { ticket: 'T-1' } }],
+      },
+      { text: 'Closed it.' },
+    );
+
+    const paused = (await (
+      await post(`/agents/${approverAgentSlug}`, { prompt: 'Close T-1.' })
+    ).json()) as { chatId: string; status: string };
+
+    expect(paused.status).toBe('awaiting-input');
+    expect(await assistantUsage()).toMatchObject([{ inputTokens: 3, outputTokens: 2 }]);
+
+    const done = (await (
+      await post(`/agents/${approverAgentSlug}/chats/${paused.chatId}/settle`, {
+        toolCallId: 'call-close',
+        approved: true,
+      })
+    ).json()) as { status: string };
+
+    expect(done.status).toBe('completed');
+
+    await vi.waitFor(async () =>
+      expect(await assistantUsage()).toMatchObject([
+        { inputTokens: 6, outputTokens: 4, totalTokens: 10 },
+      ]),
+    );
+
+    expect(reasoningSentOn(1)).toEqual(['Plan the close.']);
   });
 });

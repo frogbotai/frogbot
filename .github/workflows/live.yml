@@ -68,5 +68,5 @@ jobs:
           fi
       - run: pnpm vitest run --project gateway-e2e
       - name: Model switch after a Claude thinking turn
-        if: contains(vars.LIVE_PROVIDERS, 'bedrock') && !inputs.sweep
+        if: ${{ !cancelled() && contains(vars.LIVE_PROVIDERS, 'bedrock') && !inputs.sweep }}
         run: pnpm vitest run --project live test/live/modelSwitch.live.spec.ts
