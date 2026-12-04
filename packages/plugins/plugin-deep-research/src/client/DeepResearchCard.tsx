@@ -6,7 +6,7 @@ import { Button } from '@frogbotai/ui';
 import { useConfig } from '@frogbotai/ui/admin';
 import { Markdown } from '@frogbotai/ui/chat';
 import { ToolCard, type ToolCardStatus, type ToolRendererProps } from '@frogbotai/ui/chat/tools';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 type Started = { runId: string; title: string; filesCollection?: string };
 
@@ -40,14 +40,53 @@ function reportID(run: Run | undefined): number | string | undefined {
   return report && typeof report === 'object' ? report.id : (report ?? undefined);
 }
 
+type Store = { run?: Run; listeners: Set<() => void> };
+
+const stores = new Map<string, Store>();
+
+function store(runId: string): Store {
+  const found = stores.get(runId);
+  if (found) return found;
+  const created: Store = { listeners: new Set() };
+  stores.set(runId, created);
+
+  return created;
+}
+
+function subscribe(runId: string, listener: () => void) {
+  const entry = store(runId);
+  entry.listeners.add(listener);
+
+  return () => {
+    entry.listeners.delete(listener);
+    if (entry.listeners.size === 0) stores.delete(runId);
+  };
+}
+
+function share(runId: string, update: (current: Run | undefined) => Run | undefined) {
+  const entry = store(runId);
+  const next = update(entry.run);
+  if (!next) return;
+  entry.run = next;
+
+  for (const listener of entry.listeners) listener();
+}
+
 function useRun(runId: string | undefined): {
   run?: Run;
   failed?: string;
+  saving: boolean;
   stop: () => Promise<void>;
   save: () => Promise<void>;
 } {
   const { config } = useConfig();
-  const [run, setRun] = useState<Run>();
+  const id = runId ?? '';
+  const run = useSyncExternalStore(
+    useCallback((listener: () => void) => subscribe(id, listener), [id]),
+    () => stores.get(id)?.run,
+  );
+
+  const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string>();
   const [ended, setEnded] = useState(false);
   const finished = ended || (run !== undefined && ENDED.has(run.status));
@@ -78,7 +117,7 @@ function useRun(runId: string | undefined): {
 
         const next = (await response.json()) as Run;
         if (stopped) return;
-        setRun(next);
+        share(id, () => next);
         setFailed(undefined);
         delay = POLL_MS;
         if (ENDED.has(next.status)) return;
@@ -97,7 +136,7 @@ function useRun(runId: string | undefined): {
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, [base, finished, runId]);
+  }, [base, finished, id, runId]);
 
   const stop = async () => {
     const response = await fetch(`${base}/cancel`, { method: 'POST', credentials: 'include' });
@@ -107,22 +146,29 @@ function useRun(runId: string | undefined): {
       return;
     }
 
-    setRun((current) => (current ? { ...current, status: 'cancelled', topics: [] } : current));
+    share(id, (current) => (current ? { ...current, status: 'cancelled', topics: [] } : current));
   };
 
   const save = async () => {
-    const response = await fetch(`${base}/save`, { method: 'POST', credentials: 'include' });
-    if (!response.ok) {
-      setFailed(`Could not save the report to Files (error ${response.status}).`);
+    setSaving(true);
+    setFailed(undefined);
 
-      return;
+    try {
+      const response = await fetch(`${base}/save`, { method: 'POST', credentials: 'include' });
+      if (!response.ok) {
+        setFailed(`Could not save the report to Files (error ${response.status}).`);
+
+        return;
+      }
+
+      const saved = (await response.json()) as { report: number | string };
+      share(id, (current) => (current ? { ...current, report: saved.report } : current));
+    } finally {
+      setSaving(false);
     }
-
-    const saved = (await response.json()) as { report: number | string };
-    setRun((current) => (current ? { ...current, report: saved.report } : current));
   };
 
-  return { run, failed, stop, save };
+  return { run, failed, saving, stop, save };
 }
 
 function progress(run: Run | undefined): string {
@@ -153,7 +199,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
   const { config } = useConfig();
   const output = part.state === 'output-available' ? started(part.output) : undefined;
   const input = part.input as { title?: string } | undefined;
-  const { failed, run, save, stop } = useRun(output?.runId);
+  const { failed, run, save, saving, stop } = useRun(output?.runId);
   const title = run?.title ?? output?.title ?? input?.title ?? 'Deep research';
 
   if (part.state === 'output-error' || part.state === 'output-denied') {
@@ -183,7 +229,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
 
   const subtitle =
     run?.status === 'done'
-      ? `Report ready · ${run.sources ?? 0} sources`
+      ? (failed ?? `Report ready · ${run.sources ?? 0} sources`)
       : run?.status === 'failed'
         ? (run.error ?? 'The run failed.')
         : run?.status === 'cancelled'
@@ -201,8 +247,8 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
         <a href={filePath}>Open in Files</a>
       </Button>
     ) : (
-      <Button size="sm" variant="outline" onClick={() => void save()}>
-        Save to Files
+      <Button disabled={saving} size="sm" variant="outline" onClick={() => void save()}>
+        {saving ? 'Saving…' : 'Save to Files'}
       </Button>
     );
 

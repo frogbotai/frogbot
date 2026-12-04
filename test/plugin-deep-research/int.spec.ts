@@ -207,17 +207,30 @@ describe('deep research plugin', () => {
     expect(folder.name).toBe('Research');
   });
 
-  it('keeps a report started in a chat as a file of that chat until its person saves it to Files', async () => {
-    const { chatsSlug, assetsSlug } = booted.frogbot.config.chat;
+  async function chatRun(title: string) {
     const chat = await booted.frogbot.create({
-      collection: chatsSlug,
+      collection: 'chats',
       data: { user: users.ana.id, agent: agentSlug },
       overrideAccess: true,
     });
 
     scriptResearch();
-    const runId = await start({ question: 'Frogs?', title: 'In chat' }, String(chat.id));
-    const run = await finished(runId);
+    const runId = await start({ question: 'Frogs?', title }, String(chat.id));
+
+    return { chat, runId, run: await finished(runId) };
+  }
+
+  function save(runId: string, as?: 'ana' | 'sam') {
+    return booted.restClient.post<{ file: string; report: number }>(
+      `/api/deep-research-runs/${runId}/save`,
+      {},
+      as ? { headers: users[as].headers } : {},
+    );
+  }
+
+  it('keeps a report started in a chat as a file only that chat can read', async () => {
+    const assetsSlug = 'frogbot-chat-assets';
+    const { chat, run } = await chatRun('In chat');
     const assets = await booted.frogbot.find({
       collection: assetsSlug,
       depth: 0,
@@ -234,34 +247,33 @@ describe('deep research plugin', () => {
       (await booted.frogbot.find({ collection: 'files', overrideAccess: true })).totalDocs,
     ).toBe(0);
 
-    const other = await booted.restClient.post(
-      `/api/deep-research-runs/${runId}/save`,
-      {},
-      { headers: users.sam.headers },
-    );
-
-    const saved = await booted.restClient.post<{ file: string; report: number }>(
-      `/api/deep-research-runs/${runId}/save`,
-      {},
-      { headers: users.ana.headers },
-    );
-
-    const again = await booted.restClient.post<{ report: number }>(
-      `/api/deep-research-runs/${runId}/save`,
-      {},
-      { headers: users.ana.headers },
-    );
-
-    const file = await booted.frogbot.findByID({
-      collection: 'files',
-      id: saved.body.report,
-      overrideAccess: true,
+    const id = String(assets.docs[0].id);
+    const sam = await booted.restClient.get(`/api/${assetsSlug}/${id}`, {
+      headers: users.sam.headers,
     });
 
-    expect([other.status, saved.status, again.status]).toEqual([404, 200, 200]);
-    expect(saved.body.file).toBe(`file:${String(saved.body.report)}`);
-    expect(again.body.report).toBe(saved.body.report);
-    expect(file).toMatchObject({ filename: 'In chat.md' });
+    const ana = await booted.restClient.get(`/api/${assetsSlug}/${id}`, {
+      headers: users.ana.headers,
+    });
+
+    expect([sam.status, ana.status]).toEqual([404, 200]);
+  });
+
+  it('saves a chat report to Files once, for its person only, and points the run at the copy', async () => {
+    const { runId } = await chatRun('Saved');
+    const refused = [(await save(runId, 'sam')).status, (await save(runId)).status];
+    const [first, second] = await Promise.all([save(runId, 'ana'), save(runId, 'ana')]);
+    const again = await save(runId, 'ana');
+    const files = await booted.frogbot.find({ collection: 'files', overrideAccess: true });
+
+    expect(refused).toEqual([404, 401]);
+    expect([first.status, second.status, again.status]).toEqual([200, 200, 200]);
+    expect(files.docs).toEqual([expect.objectContaining({ filename: 'Saved.md' })]);
+    expect([first.body.report, second.body.report, again.body.report]).toEqual(
+      Array.from({ length: 3 }, () => files.docs[0].id),
+    );
+    expect(first.body.file).toBe(`file:${String(files.docs[0].id)}`);
+    await expect(status('ana', runId)).resolves.toMatchObject({ file: first.body.file });
   });
 
   it('saves into the folder the person named, reusing it', async () => {

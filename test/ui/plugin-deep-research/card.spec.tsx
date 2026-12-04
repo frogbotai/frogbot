@@ -213,4 +213,42 @@ describe('DeepResearchCard', () => {
       credentials: 'include',
     });
   });
+
+  it('tells the person when Save to Files fails', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+
+    render(<DeepResearchCard part={started} />);
+
+    const save = await screen.findByRole('button', { name: 'Save to Files' });
+
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 403 })));
+    fireEvent.click(save);
+
+    expect(await screen.findByText('Could not save the report to Files (error 403).')).toBeTruthy();
+  });
+
+  it('shows a save from the side panel on the card too', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+
+    const { container } = render(
+      <>
+        <DeepResearchCard part={started} openPanel={() => undefined} />
+        <DeepResearchCard part={started} placement="panel" />
+      </>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Save to Files' })).toHaveLength(2),
+    );
+
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve(new Response(JSON.stringify({ report: 31, file: 'file:31' }))),
+    );
+
+    fireEvent.click(container.querySelector('.fb-deep-research__panel button') as HTMLElement);
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: 'Open in Files' })).toHaveLength(2),
+    );
+  });
 });

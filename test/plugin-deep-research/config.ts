@@ -71,7 +71,6 @@ export default await buildTestConfig({
       }
     : {}),
   admin: { user: 'users' },
-  chat: true,
   collections: [Users, Files, Folders],
   ai: {
     defaultModel: 'test/chat',

@@ -90,7 +90,7 @@ Where the report goes:
 
 | Run started | Report kept as | Who can read it |
 | --- | --- | --- |
-| In a saved chat | A [chat asset](/chat/overview#chat-assets) of that chat | Whoever can read the chat. Deleting the chat deletes it. |
+| In a saved chat | A [chat asset](/chat/overview#chat-assets) of that chat | Whoever can read the chat. Deleting the chat deletes the file; the run keeps the report's text for its owner until the run is deleted. |
 | Anywhere else, such as without [chat persistence](/chat/overview) | A file in the folder | Whoever can read the folder |
 
 The report is named after the title, such as `How far frogs jump.md`. The file and its folder are created as the person who started the run, with their access: if they can't create files, or can't create the folder when it's missing, saving fails, and if they can't read a folder with the name, a new one is made for them. The job also runs the model as that person, so usage is billed to them.

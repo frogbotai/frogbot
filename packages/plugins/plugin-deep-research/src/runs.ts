@@ -82,41 +82,58 @@ function relationID(value: unknown): number | string | undefined {
   return undefined;
 }
 
-function saveToFiles({ folder, store }: { folder: string; store: FileStore }): Endpoint {
+const saving = new Map<string, Promise<unknown>>();
+
+async function copyToFiles(
+  req: FrogBotRequest,
+  run: Record<string, unknown> & { id: number | string },
+  { folder, store }: { folder: string; store: FileStore },
+): Promise<number | string> {
+  const existing = relationID(run.report);
+  if (existing !== undefined) return existing;
+  if (run.status !== 'done' || typeof run.markdown !== 'string') {
+    throw frogbotError('request.invalid', "The report isn't written yet.");
+  }
+
+  const report = await saveReport({
+    folder: typeof run.folder === 'string' && run.folder ? run.folder : folder,
+    markdown: run.markdown,
+    req,
+    store,
+    title: String(run.title),
+  });
+
+  await req.frogbot.update({
+    collection: RUNS_SLUG,
+    id: run.id,
+    data: { report, file: formatPointer({ role: 'file', id: report }) },
+    overrideAccess: true,
+    req,
+  });
+
+  return report;
+}
+
+function saveToFiles(settings: { folder: string; store: FileStore }): Endpoint {
   return {
     method: 'post',
     path: '/:id/save',
     handler: async (req) => {
-      const run = await ownRun(req, 'save');
-      const existing = relationID(run.report);
-      if (existing !== undefined) {
-        return Response.json({
-          report: existing,
-          file: formatPointer({ role: 'file', id: existing }),
-        });
+      const key = String(req.routeParams?.id);
+      const previous = saving.get(key) ?? Promise.resolve();
+      const pending = previous
+        .catch(() => undefined)
+        .then(async () => copyToFiles(req, await ownRun(req, 'save'), settings));
+
+      saving.set(key, pending);
+
+      try {
+        const report = await pending;
+
+        return Response.json({ report, file: formatPointer({ role: 'file', id: report }) });
+      } finally {
+        if (saving.get(key) === pending) saving.delete(key);
       }
-
-      if (run.status !== 'done' || typeof run.markdown !== 'string') {
-        throw frogbotError('request.invalid', "The report isn't written yet.");
-      }
-
-      const report = await saveReport({
-        folder: typeof run.folder === 'string' && run.folder ? run.folder : folder,
-        markdown: run.markdown,
-        req,
-        store,
-        title: String(run.title),
-      });
-
-      await req.frogbot.update({
-        collection: RUNS_SLUG,
-        id: run.id,
-        data: { report },
-        overrideAccess: true,
-        req,
-      });
-
-      return Response.json({ report, file: formatPointer({ role: 'file', id: report }) });
     },
   };
 }
@@ -145,7 +162,7 @@ const cancel: Endpoint = {
 
 /**
  * One deep research run: what was asked, where it is, and the report once it's written: `file` is its pointer
- * (`asset:<id>` in the chat it started from, else `file:<id>`), and `report` is its copy in the files collection.
+ * (`asset:<id>` in the chat it started from, `file:<id>` once it's in Files), and `report` is its copy in the files collection.
  */
 export function runsCollection({
   folder,
