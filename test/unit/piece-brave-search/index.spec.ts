@@ -38,6 +38,17 @@ describe('brave-search', () => {
     );
   });
 
+  it('names the web search card for searchWeb only', () => {
+    const tools = pieceInstanceTools(createBraveSearch({ auth: { apiKey: 'brave-test-key' } }));
+
+    expect(
+      Object.fromEntries(tools?.map(({ slug, component }) => [slug, component]) ?? []),
+    ).toEqual({
+      'brave-search_searchWeb': '@frogbotai/ui/chat#WebSearchToolRender',
+      'brave-search_customApiCall': undefined,
+    });
+  });
+
   it('maps web search auth and query parameters exactly', async () => {
     const fetch = vi.fn().mockResolvedValue(
       new Response(

@@ -1139,6 +1139,9 @@ importers:
 
   packages/pieces/piece-http:
     dependencies:
+      entities:
+        specifier: 7.0.1
+        version: 7.0.1
       turndown:
         specifier: 7.2.0
         version: 7.2.0

@@ -1,0 +1,9 @@
+@layer frogbot {
+  .fb-web-card__note {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+}

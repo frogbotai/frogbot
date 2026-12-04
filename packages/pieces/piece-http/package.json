@@ -24,6 +24,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "entities": "7.0.1",
     "turndown": "7.2.0",
     "undici": "^7.30.1",
     "zod": "^4.3.6"
@@ -32,9 +33,9 @@
     "frogbot": "workspace:*"
   },
   "devDependencies": {
+    "@types/turndown": "^5.0.6",
     "frogbot": "workspace:*",
-    "typescript": "catalog:",
-    "@types/turndown": "^5.0.6"
+    "typescript": "catalog:"
   },
   "publishConfig": {
     "access": "public",

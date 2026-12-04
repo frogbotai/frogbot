@@ -56,6 +56,7 @@ export const search = defineAction({
   label: 'Search',
   description: 'Search the web using semantic or keyword-based search.',
   idempotent: true,
+  component: '@frogbotai/ui/chat#WebSearchToolRender',
   input: searchInput,
   output: results,
   async run({ input, client, req }) {

@@ -335,6 +335,27 @@ describe('definePiece', () => {
     ).toBe('Exa: Search');
   });
 
+  it("copies an action's component onto its tool, and leaves it off when unset", () => {
+    const piece = definePiece({
+      slug: 'cards',
+      label: 'Cards',
+      actions: [
+        {
+          slug: 'search',
+          description: 'Search',
+          input: z.object({}),
+          component: '@frogbotai/ui/chat#WebSearchToolRender',
+          async run() {},
+        },
+        { slug: 'plain', description: 'Plain', input: z.object({}), async run() {} },
+      ],
+    })();
+
+    expect(pieceActionTool(piece.search)?.component).toBe('@frogbotai/ui/chat#WebSearchToolRender');
+    expect({ ...piece.search }.component).toBe('@frogbotai/ui/chat#WebSearchToolRender');
+    expect(pieceActionTool(piece.plain)).not.toHaveProperty('component');
+  });
+
   it('isolates and reuses clients by runtime and credential', async () => {
     const client = vi.fn(({ auth }) => ({ auth }));
     const createCached = definePiece({

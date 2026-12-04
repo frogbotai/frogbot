@@ -1,3 +1,4 @@
+import { decodeHTML } from 'entities';
 import TurndownService from 'turndown';
 import { z } from 'zod';
 
@@ -7,6 +8,8 @@ import { defineAction } from '../define.js';
 export const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_TIMEOUT_SECONDS = 120;
 const DEFAULT_TIMEOUT_SECONDS = 30;
+const HEAD_LENGTH = 64 * 1024;
+const TITLE_LENGTH = 300;
 
 const format = z.enum(['markdown', 'text', 'html']);
 
@@ -30,6 +33,7 @@ const output = z.object({
   status: z.number().int(),
   contentType: z.string(),
   content: z.string(),
+  title: z.string().optional(),
   favicon: z.string().optional(),
 });
 
@@ -75,6 +79,10 @@ function toText(html: string): string {
     .trim();
 }
 
+function withoutComments(html: string): string {
+  return html.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+}
+
 function attribute(tag: string, name: string): string | undefined {
   const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
 
@@ -90,7 +98,7 @@ function iconRank(rel: string | undefined): number {
 }
 
 function pageFavicon(html: string, baseUrl: string): string | undefined {
-  const icons = (html.replace(/<!--[\s\S]*?(?:-->|$)/g, '').match(/<link\b[^<>]*>/gi) ?? [])
+  const icons = (withoutComments(html).match(/<link\b[^<>]*>/gi) ?? [])
     .map((tag) => ({ href: attribute(tag, 'href')?.trim(), rank: iconRank(attribute(tag, 'rel')) }))
     .filter(
       (icon): icon is { href: string; rank: number } => Boolean(icon.href) && icon.rank !== -1,
@@ -108,6 +116,26 @@ function pageFavicon(html: string, baseUrl: string): string | undefined {
   }
 
   return undefined;
+}
+
+function pageTitle(html: string): string | undefined {
+  const head = withoutComments(html.slice(0, HEAD_LENGTH));
+  const headEnd = head.search(/<\/head\s*>|<body\b/i);
+  const scope = headEnd === -1 ? head : head.slice(0, headEnd);
+  const open = /<title\b[^<>]*>/i.exec(scope);
+
+  if (!open) return undefined;
+  const start = open.index + open[0].length;
+  const close = /<\/title/gi;
+  close.lastIndex = start;
+  const end = close.exec(scope)?.index;
+
+  if (end === undefined) return undefined;
+  const title = decodeHTML(scope.slice(start, end).replace(/<[^<>]*>/g, ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return Array.from(title).slice(0, TITLE_LENGTH).join('').trimEnd() || undefined;
 }
 
 async function readCapped(response: Response, url: string): Promise<string> {
@@ -148,6 +176,7 @@ export const fetchPage = defineAction({
   input: inputSchema,
   output,
   annotations: { readOnlyHint: true, openWorldHint: true },
+  component: '@frogbotai/ui/chat#FetchPageToolRender',
   async run({ input, options }) {
     const response = await sendHttpRequest({
       url: new URL(input.url),
@@ -188,12 +217,14 @@ export const fetchPage = defineAction({
           : toText(body);
 
     const favicon = isHtml ? pageFavicon(body, finalUrl) : undefined;
+    const title = isHtml ? pageTitle(body) : undefined;
 
     return {
       url: finalUrl,
       status: response.status,
       contentType,
       content,
+      ...(title ? { title } : {}),
       ...(favicon ? { favicon } : {}),
     };
   },

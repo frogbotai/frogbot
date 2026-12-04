@@ -135,4 +135,5 @@ export {
 } from '../chat/use-chats.js';
 export type { TranscriptionStatus } from '../chat/use-transcription.js';
 export { useTranscription } from '../chat/use-transcription.js';
+export { FetchPageToolRender, WebSearchToolRender } from '../chat/web-tool-cards.js';
 export type { ChatManifest } from '@frogbotai/protocol';
