@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { GRAPHQL_POST } from '@frogbotai/next/routes';
 import type { User } from 'payload';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -13,6 +13,10 @@ import config from './config.js';
 import {
   cappedSlug,
   coordinatedSlug,
+  hookedSlug,
+  seenByHooks,
+  shortSlug,
+  strippingSlug,
   testUserEmail,
   testUserPassword,
   usersSlug,
@@ -137,6 +141,74 @@ describe('auth.maxSessionAge', () => {
     expect(body.data?.refreshTokenCapped ?? null).toBeNull();
     expect(body.errors?.[0]?.extensions?.statusCode).toBe(401);
     expect(await readSessions(cappedSlug, id)).toEqual([]);
+  });
+
+  describe('as time passes', () => {
+    let t0: number;
+    const at = (seconds: number) => vi.setSystemTime(t0 + seconds * 1000);
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      t0 = Date.now();
+      seenByHooks.length = 0;
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const me = async (collection: string, token: string) =>
+      (
+        await booted.restClient.get<{ user: unknown }>(`/api/${collection}/me`, {
+          headers: { Authorization: `JWT ${token}` },
+        })
+      ).body.user;
+
+    it('refuses with 401 once the token has expired at the cap', async () => {
+      const { token } = await signIn(shortSlug);
+      at(61);
+
+      expect((await refresh(shortSlug, token)).status).toBe(401);
+    });
+
+    it('keeps a chain of refreshes within the cap, then refuses with 401', async () => {
+      const { token } = await signIn(shortSlug);
+      at(25);
+      const second = await refresh(shortSlug, token);
+      at(50);
+      const third = await refresh(shortSlug, second.body.refreshedToken!);
+
+      expect(third.status).toBe(200);
+      expect(third.body.exp! * 1000).toBeLessThanOrEqual(t0 + 60_000);
+
+      at(61);
+
+      expect((await refresh(shortSlug, third.body.refreshedToken!)).status).toBe(401);
+    });
+
+    it("gives the collection's own refresh hooks only a token within the cap", async () => {
+      const { token } = await signIn(hookedSlug);
+      at(30);
+
+      expect((await refresh(hookedSlug, token)).status).toBe(200);
+      expect(seenByHooks.map(({ hook }) => hook)).toEqual(['afterRefresh', 'afterOperation']);
+
+      for (const { exp, token: seen } of seenByHooks) {
+        expect(exp * 1000).toBeLessThanOrEqual(t0 + 60_000);
+        expect(claims(seen).exp).toBe(exp);
+      }
+
+      at(65);
+
+      expect(await me(hookedSlug, seenByHooks[0].token)).toBeNull();
+    });
+
+    it('refreshes when an afterOperation hook leaves out the token', async () => {
+      const { token } = await signIn(strippingSlug);
+      at(30);
+
+      expect((await refresh(strippingSlug, token)).status).toBe(200);
+    });
   });
 
   it('leaves a collection without maxSessionAge unchanged', async () => {
