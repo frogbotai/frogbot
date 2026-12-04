@@ -7,6 +7,8 @@ import { ViewerNotice } from './viewers/notice.js';
 
 const HEAD_BYTES = 4096;
 
+const CANT_SHOW = "This file can't be shown. Download it to open it.";
+
 class ViewerBoundary extends Component<{ children: ReactNode }> {
   override state = { failed: false };
 
@@ -15,11 +17,7 @@ class ViewerBoundary extends Component<{ children: ReactNode }> {
   }
 
   override render() {
-    return this.state.failed ? (
-      <ViewerNotice>This file can&apos;t be shown. Download it to open it.</ViewerNotice>
-    ) : (
-      this.props.children
-    );
+    return this.state.failed ? <ViewerNotice>{CANT_SHOW}</ViewerNotice> : this.props.children;
   }
 }
 
@@ -37,6 +35,9 @@ function useProblem(file: PanelFile, viewer: FileViewer | undefined) {
       .arrayBuffer()
       .then((buffer) => {
         if (active) setState({ blob: file.blob, problem: check(new Uint8Array(buffer)) });
+      })
+      .catch(() => {
+        if (active) setState({ blob: file.blob, problem: CANT_SHOW });
       });
 
     return () => {

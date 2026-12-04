@@ -25,9 +25,9 @@ export type FileViewerProps = {
 
 /**
  * Shows files of some media types in the side panel. `mime` takes exact types and `type/*`
- * wildcards. `problem` reads the file's first bytes before the viewer loads and returns why it
- * can't show them, if it can't. Load heavy viewers with `React.lazy`, so their code downloads only
- * when a matching file opens.
+ * wildcards, in any case. `problem` reads the file's first bytes before the viewer loads and
+ * returns why it can't show them, if it can't. Load heavy viewers with `React.lazy`, so their
+ * code downloads only when a matching file opens.
  */
 export type FileViewer = {
   caps?: FileViewerCaps;
@@ -100,7 +100,9 @@ export function fileMediaType({
     : stored || 'application/octet-stream';
 }
 
-function matches(pattern: string, mediaType: string): boolean {
+function matches(value: string, mediaType: string): boolean {
+  const pattern = value.toLowerCase();
+
   if (pattern === '*/*' || pattern === mediaType) return true;
 
   return pattern.endsWith('/*') && mediaType.startsWith(pattern.slice(0, -1));
