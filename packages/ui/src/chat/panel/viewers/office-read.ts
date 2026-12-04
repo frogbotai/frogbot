@@ -56,7 +56,9 @@ export async function readOffice(request: OfficeRequest): Promise<OfficeResult> 
 export function transferables(result: OfficeResult): ArrayBuffer[] {
   if (!('files' in result)) return [];
 
-  return Object.values(result.files).flatMap(({ buffer }) =>
+  const buffers = Object.values(result.files).flatMap(({ buffer }) =>
     buffer instanceof ArrayBuffer ? [buffer] : [],
   );
+
+  return [...new Set(buffers)];
 }

@@ -116,7 +116,7 @@ export function readZip(
       keep?.push(chunk);
     };
 
-    if (entry.method === 0) count(data);
+    if (entry.method === 0) count(data.slice());
     else if (entry.method === 8) inflate(data, count);
     else throw new OfficeZipError('invalid');
 

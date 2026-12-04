@@ -10,6 +10,10 @@ import {
   type FileViewer,
 } from '../../../../packages/ui/src/chat/panel/file-viewers';
 import { sanitizeOfficeHtml } from '../../../../packages/ui/src/chat/panel/viewers/office-html';
+import {
+  readOffice,
+  transferables,
+} from '../../../../packages/ui/src/chat/panel/viewers/office-read';
 import { readZip } from '../../../../packages/ui/src/chat/panel/viewers/office-zip';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -306,6 +310,18 @@ class SilentWorker {
 }
 
 describe('Office viewers off the main thread', () => {
+  it('posts a PowerPoint with several stored entries back from the worker', async () => {
+    const bytes = zipSync({
+      'ppt/presentation.xml': [strToU8('<p/>'), { level: 6 }],
+      'ppt/media/image1.png': [new Uint8Array(100).fill(1), { level: 0 }],
+      'ppt/media/image2.png': [new Uint8Array(100).fill(2), { level: 0 }],
+    });
+
+    const result = await readOffice({ kind: 'powerpoint', buffer: bytes.buffer.slice(0) });
+
+    expect(() => structuredClone(result, { transfer: transferables(result) })).not.toThrow();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
