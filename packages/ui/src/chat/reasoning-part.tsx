@@ -18,7 +18,9 @@ function useThoughtFor(live: boolean) {
     else if (startedAt.current !== undefined) {
       const started = startedAt.current;
 
-      setDuration((current) => current ?? Math.max(1000, Date.now() - started));
+      setDuration(
+        (current) => current ?? Math.max(1, Math.round((Date.now() - started) / 1000)) * 1000,
+      );
     }
   }, [live]);
 
