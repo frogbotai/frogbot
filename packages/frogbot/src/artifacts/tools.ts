@@ -56,7 +56,7 @@ async function findArtifact(ctx: ToolCtx, id: DocID): Promise<ArtifactDocument> 
       id,
       depth: 0,
       req: ctx.req,
-      overrideAccess: ctx.overrideAccess,
+      overrideAccess: true,
     })
     .catch(() => undefined)) as ArtifactDocument | undefined;
 

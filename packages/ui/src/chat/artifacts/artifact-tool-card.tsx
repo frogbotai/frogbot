@@ -54,6 +54,12 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
+function settledId(state: ToolPartValue['state'], input: ArtifactInput): string | undefined {
+  return state !== 'input-streaming' || Object.keys(input).at(-1) !== 'id'
+    ? idOf(input.id)
+    : undefined;
+}
+
 /** The panel entry for an artifact. */
 export function artifactEntry({ id, label }: { id: string; label: string }): SidePanelEntry {
   return id.startsWith('call:')
@@ -71,9 +77,10 @@ function useArtifactCall(part: ToolPartValue) {
 
   const conflict = output?.code === 'version_conflict';
   const callKey = `call:${part.toolCallId}`;
-  const id = (output && !conflict ? idOf(output.id) : undefined) ?? idOf(input.id);
+  const inputId = settledId(part.state, input);
+  const id = (output && !conflict ? idOf(output.id) : undefined) ?? inputId;
   const key = id ?? callKey;
-  const watched = useRef<string | undefined>(undefined);
+  const watched = useRef<string[]>([]);
   const live = part.state === 'input-streaming' || part.state === 'input-available';
   const streams = name === 'artifact_create' || name === 'artifact_write';
   const changes = streams || name === 'artifact_edit';
@@ -93,49 +100,57 @@ function useArtifactCall(part: ToolPartValue) {
 
       store.stream(key, { content, kind: text(input.kind), title: text(input.title) });
 
-      if (watched.current === undefined) {
-        watched.current = key;
+      const panelNow = latest.current.panel;
+      const entry = artifactEntry({ id: key, label: latest.current.label });
 
-        latest.current.panel?.open(artifactEntry({ id: key, label: latest.current.label }), {
-          agent: true,
-        });
+      if (watched.current.length === 0) {
+        panelNow?.open(entry, { agent: true });
+      } else if (
+        !watched.current.includes(key) &&
+        watched.current.includes(panelNow?.entry?.id ?? '')
+      ) {
+        panelNow?.open(entry, { replace: true });
       }
+
+      if (!watched.current.includes(key)) watched.current.push(key);
 
       return;
     }
 
     const streamed = watched.current;
 
-    if (streamed === undefined) return;
+    if (streamed.length === 0) return;
 
-    watched.current = undefined;
+    watched.current = [];
 
     const panelNow = latest.current.panel;
     const savedId = output && !conflict ? idOf(output.id) : undefined;
     const revision = typeof output?.revision === 'number' ? output.revision : undefined;
 
     if (streams && savedId && revision !== undefined && output) {
-      store.settle(
-        streamed,
-        {
-          id: savedId,
-          kind: text(output.kind) ?? text(input.kind) ?? '',
-          title: text(output.title) ?? null,
-          revision,
-        },
-        input.content,
-      );
+      const write = {
+        id: savedId,
+        kind: text(output.kind) ?? text(input.kind) ?? '',
+        title: text(output.title) ?? null,
+        revision,
+      };
+
+      streamed.forEach((streamedKey) => store.settle(streamedKey, write, input.content));
     } else {
-      store.refresh(streamed);
+      streamed.forEach((streamedKey) => store.refresh(streamedKey));
     }
 
-    if (savedId && panelNow?.entry?.id === streamed && streamed !== savedId) {
-      panelNow.open(artifactEntry({ id: savedId, label: latest.current.label }));
+    const finalId = savedId ?? inputId;
+    const shown = panelNow?.entry?.id;
+
+    if (finalId && shown && shown !== finalId && streamed.includes(shown)) {
+      panelNow.open(artifactEntry({ id: finalId, label: latest.current.label }));
     }
   }, [
     changes,
     conflict,
     input.content,
+    inputId,
     input.kind,
     input.title,
     key,

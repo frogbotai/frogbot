@@ -105,7 +105,11 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
       if ('saved' in result) {
         const latest = get(id);
 
-        set(id, { record: result.saved, dirty: latest.content !== sent, notice: undefined });
+        set(id, {
+          record: result.saved,
+          dirty: !latest.streaming && latest.content !== sent,
+          notice: undefined,
+        });
       } else {
         const { currentRevision, latestContent, updatedBy } = result.conflict;
         const record = {
@@ -164,7 +168,7 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
 
       const record = state.record ?? (kind ? placeholder({ id, kind, title }) : undefined);
 
-      set(id, { content, streaming: true, ...(record ? { record } : {}) });
+      set(id, { content, streaming: true, dirty: false, ...(record ? { record } : {}) });
 
       if (!state.record) load(id);
     },

@@ -50,7 +50,7 @@ An agent with kinds gets these tools. Each works only on artifacts in the chat i
 Every artifact has a `revision`, which each save raises by one, and `updatedBy`, `'agent'` or `'person'`. A write names the revision it builds on. When the stored revision is newer, the write is refused:
 
 - A tool returns `{ code: 'version_conflict', currentRevision, updatedBy, latestContent }`, so the agent merges its change into the latest content and writes again.
-- A REST, SDK or MCP update that sends `revision` fails with [`artifact.version-conflict`](/errors#artifact-version-conflict) (409), with the same fields in `data`. An update without `revision` always saves.
+- A REST, SDK or MCP update that sends `revision` fails with [`artifact.version-conflict`](/errors#artifact-version-conflict) (409), with the same fields in `data`. An update without `revision` always saves. A refused or failed update leaves the artifact as it was.
 
 The side panel sends the revision it loaded with every autosave. A pending edit saves before the agent starts writing, so the agent's write sees it, and autosave waits while the agent writes. If the agent's save lands first, the panel shows the newer version and says the edit wasn't saved.
 
@@ -60,8 +60,9 @@ Artifacts live in a hidden collection beside chats and messages, `frogbot-chat-a
 
 - Every agent save is its own version.
 - A person's saves within a minute of their version's start update that version, so typing makes one version, not hundreds.
+- Restoring an older version saves it as a new revision.
 
-Reading an artifact follows its chat: whoever can read the chat can read its artifacts. Creating, updating and deleting need a chat the caller may write to, one artifact at a time: bulk updates and deletes by `where` are refused. Deleting a chat deletes its artifacts.
+Reading an artifact follows its chat: whoever can read the chat can read its artifacts. Creating, updating and deleting need a chat the caller may write to, one artifact at a time: bulk updates and deletes by `where` are refused. A caller who isn't signed in may write to no chat's artifacts, except the agent's own tools in the chat they run in. Deleting a chat deletes its artifacts.
 
 | Field | Type | Description |
 | --- | --- | --- |

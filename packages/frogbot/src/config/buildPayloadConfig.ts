@@ -12,6 +12,8 @@ import {
 } from '../admin/config/sanitize.js';
 import type { RootAdminMetaConfig } from '../admin/types.js';
 import { buildAgentEndpoints } from '../agents/endpoints.js';
+import { CHAT_ARTIFACTS_SLUG } from '../artifacts/collection.js';
+import { withArtifactRevisionClaims } from '../artifacts/revisionClaim.js';
 import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { buildManifestEndpoint } from '../chat/manifest.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
@@ -228,6 +230,10 @@ export function buildPayloadConfig({
     };
 
     out.db = db;
+  }
+
+  if (collections.some((collection) => collection.slug === CHAT_ARTIFACTS_SLUG)) {
+    out.db = withArtifactRevisionClaims(out.db);
   }
 
   const userEndpoints: unknown = config.endpoints;

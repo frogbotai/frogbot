@@ -14,6 +14,20 @@ export const CHAT_ARTIFACTS_SLUG = 'frogbot-chat-artifacts';
 /** Set on a write's `context` to save it as the agent's. Only core's artifact tools set it. */
 export const ARTIFACT_AGENT_CONTEXT_KEY = 'frogbotArtifactAgent';
 
+/**
+ * Where `beforeChange` lists the revisions that saves on this request build on. Each save's
+ * database write then claims its revision atomically, after validation: see
+ * `withArtifactRevisionClaims`. A list, because an agent's parallel tool calls share a request.
+ */
+export const ARTIFACT_CLAIM_CONTEXT_KEY = 'frogbotArtifactClaim';
+
+/** The revision a save builds on, and the stored fields to put back if the write fails. */
+export type ArtifactClaim = {
+  id: DocID;
+  base: number;
+  original: Pick<ArtifactDocument, 'content' | 'updatedBy'> & { title: string | null };
+};
+
 /** A person's saves within this long of their version's start update that version. */
 export const PERSON_VERSION_WINDOW_MS = 60_000;
 
@@ -52,10 +66,17 @@ async function writableChat({
     .findByID({ collection: chatsSlug, id: chatId, depth: 0, req, overrideAccess: true })
     .catch(() => undefined)) as ChatDocument | undefined;
 
-  return chat !== undefined && canWriteChat({ req, chat });
+  if (!chat) return false;
+
+  if (!req.user && !chat.channelKey && req.context[ARTIFACT_AGENT_CONTEXT_KEY] !== true) {
+    return false;
+  }
+
+  return canWriteChat({ req, chat });
 }
 
-function versionConflict(artifact: ArtifactDocument | undefined) {
+/** The `artifact.version-conflict` error, carrying the stored artifact's revision and content. */
+export function versionConflict(artifact: ArtifactDocument | undefined) {
   return frogbotError('artifact.version-conflict', {
     data: {
       code: 'version_conflict',
@@ -64,44 +85,6 @@ function versionConflict(artifact: ArtifactDocument | undefined) {
       latestContent: artifact?.content,
     },
   });
-}
-
-async function claimRevision({
-  req,
-  artifact,
-  base,
-  change,
-}: {
-  req: FrogBotRequest;
-  artifact: ArtifactDocument;
-  base: number;
-  change: Pick<ArtifactDocument, 'content' | 'updatedBy'> & { title?: string };
-}): Promise<void> {
-  if (base !== artifact.revision) throw versionConflict(artifact);
-
-  const payloadReq = toPayloadRequest(req);
-
-  const claimed = await payloadReq.payload.db.updateOne({
-    collection: CHAT_ARTIFACTS_SLUG,
-    where: { and: [{ id: { equals: artifact.id } }, { revision: { equals: base } }] },
-    data: { ...change, revision: base + 1 },
-    options: { atomic: true },
-    req: payloadReq,
-  });
-
-  if (claimed) return;
-
-  const latest = (await req.frogbot
-    .findByID({
-      collection: CHAT_ARTIFACTS_SLUG,
-      id: artifact.id,
-      depth: 0,
-      req,
-      overrideAccess: true,
-    })
-    .catch(() => undefined)) as ArtifactDocument | undefined;
-
-  throw versionConflict(latest);
 }
 
 function toVersion({
@@ -209,7 +192,7 @@ export function defaultChatArtifactsCollection({
     access: { create, read, update: write, delete: write },
     hooks: {
       beforeChange: [
-        async ({ collection, data, operation, originalDoc, req }) => {
+        ({ collection, data, operation, originalDoc, req }) => {
           const original = originalDoc as ArtifactDocument | undefined;
           const kindSlug = operation === 'update' ? original?.kind : (data.kind as unknown);
           const kind = typeof kindSlug === 'string' ? bySlug.get(kindSlug) : undefined;
@@ -243,14 +226,19 @@ export function defaultChatArtifactsCollection({
           const base = data.revision;
           const updatedBy = authorOf(req);
 
-          if (typeof base === 'number' && original) {
-            const title = typeof data.title === 'string' ? { title: data.title } : {};
+          if (typeof base === 'number' && original && req.context.isRestoringVersion !== true) {
+            if (base !== original.revision) throw versionConflict(original);
 
-            await claimRevision({
-              req,
-              artifact: original,
+            const claims = (req.context[ARTIFACT_CLAIM_CONTEXT_KEY] ??= []) as ArtifactClaim[];
+
+            claims.push({
+              id: original.id,
               base,
-              change: { content: parsed.data, updatedBy, ...title },
+              original: {
+                content: original.content,
+                title: original.title ?? null,
+                updatedBy: original.updatedBy,
+              },
             });
           }
 
