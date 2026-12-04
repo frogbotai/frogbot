@@ -230,6 +230,13 @@ export type AIChatConfig = {
   defaultAgent?: string;
   /** `false` hides the agent, model and reasoning pickers and ignores saved picks. Default: `true`. */
   pickers?: boolean;
+  /** How agents consult each other with `ask_agent`. */
+  asks?: AIChatAsksConfig;
+};
+
+export type AIChatAsksConfig = {
+  /** How many consults deep a chain may go; an agent asked at the limit has no `ask_agent`. Default: `3`. */
+  depth?: number;
 };
 
 export type AIConfig = {

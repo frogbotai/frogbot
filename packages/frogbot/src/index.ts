@@ -95,6 +95,7 @@ export type {
   WidgetServerProps,
   WidgetWidth,
 } from './admin/views/types.js';
+export type { AskAgentInput, AskAgentResult } from './agents/askAgent/tool.js';
 export type { PromptSections } from './agents/context/sections.js';
 export type { ChatBaseline, TurnContext } from './agents/context/store.js';
 export type {
@@ -156,6 +157,7 @@ export type {
 export { getConfiguredModelIds } from './ai/models.js';
 export type {
   AIAccessFn,
+  AIChatAsksConfig,
   AIChatConfig,
   AIConfig,
   AIOutput,
