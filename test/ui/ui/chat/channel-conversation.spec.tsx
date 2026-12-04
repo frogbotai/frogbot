@@ -422,8 +422,9 @@ describe('Branch in a chat with a readonly notice', () => {
         );
       }
 
-      if (url.pathname === '/api/messages')
+      if (url.pathname === '/api/messages') {
         return Promise.resolve(Response.json({ docs: answered }));
+      }
 
       return Promise.resolve(
         Response.json(url.pathname === `/api/chats/${chatId}` ? webChat : { docs: [], agents: [] }),
