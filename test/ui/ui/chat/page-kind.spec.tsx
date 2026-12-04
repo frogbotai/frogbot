@@ -133,4 +133,36 @@ describe('page kind', () => {
     expect(srcdoc).toContain('--background:#000;');
     expect(srcdoc).toContain('--foreground:redbodyx:y;');
   });
+
+  it.each([
+    ['an entity-encoded "r"', '<meta http-equiv="&#114;efresh" content="0;url=https://x.test">'],
+    ['an entity-encoded "f"', '<meta http-equiv="re&#x66;resh" content="0;url=https://x.test">'],
+    [
+      'a quoted ">" before http-equiv',
+      '<meta data-x=">" http-equiv="refresh" content="0;url=https://x.test">',
+    ],
+    ['a quoted ">" in content first', '<meta content="0;url=https://x.test/>" http-equiv=refresh>'],
+    [
+      'a declarative shadow root',
+      '<div><template shadowrootmode="open"><meta http-equiv="refresh" content="0;url=https://x.test"><base href="https://x.test/"></template></div>',
+    ],
+  ])('removes a <meta refresh> with %s', (_, meta) => {
+    const srcdoc = pageSrcdoc({ dark: false, html: `<p>Hi</p>${meta}`, tokens: {} });
+    const parsed = new DOMParser().parseFromString(srcdoc, 'text/html');
+    const all = (root: ParentNode): Element[] =>
+      Array.from(root.querySelectorAll('*')).flatMap((element) => [
+        element,
+        ...(element instanceof HTMLTemplateElement ? all(element.content) : []),
+      ]);
+
+    const refreshes = all(parsed).filter(
+      (element) =>
+        element.localName === 'base' ||
+        (element.localName === 'meta' &&
+          element.getAttribute('http-equiv')?.trim().toLowerCase() === 'refresh'),
+    );
+
+    expect(refreshes.map((element) => element.outerHTML)).toEqual([]);
+    expect(srcdoc).toContain('<p>Hi</p>');
+  });
 });

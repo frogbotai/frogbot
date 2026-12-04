@@ -6,6 +6,10 @@ import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapt
 import { ChatShell } from '../../../../packages/ui/src/chat/chat-shell';
 import { ChatPanel } from '../../../../packages/ui/src/chat/panel/chat-panel';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
+import {
+  type ToolActions,
+  ToolActionsContext,
+} from '../../../../packages/ui/src/chat/tool-actions';
 import { ToolPart } from '../../../../packages/ui/src/chat/tool-part';
 import type {
   ToolPartValue,
@@ -184,5 +188,91 @@ describe('tool views in the chat panel', () => {
 
     expect(screen.getByText('undefined https://frogbot.ai input-available')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open browser' })).toBeNull();
+  });
+});
+
+describe('tool views keep the card in step', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })),
+    );
+
+    window.history.replaceState(null, '', '/admin/chats/1');
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  function Dismissable({ dismiss, placement }: ToolRendererProps) {
+    return dismiss ? (
+      <button onClick={() => void dismiss()} type="button">
+        {`Dismiss ${placement}`}
+      </button>
+    ) : (
+      <p>{`No dismiss ${placement}`}</p>
+    );
+  }
+
+  const tree = (children: ReactNode, panelMode: ToolRenderer['panel'], actions?: ToolActions) => (
+    <ChatProvider
+      adapter={adapter}
+      toolRenderers={[{ kind: 'browser', render: Dismissable, panel: panelMode }]}
+    >
+      <ChatShell panel={<ChatPanel />}>
+        <Capture />
+        <ToolActionsContext value={actions}>{children}</ToolActionsContext>
+      </ChatShell>
+    </ChatProvider>
+  );
+
+  const actions = (dismissToolCall: ToolActions['dismissToolCall']): ToolActions => ({
+    addToolOutput: () => Promise.resolve(),
+    dismissToolCall,
+    pendingToolCallIds: new Set(['c2']),
+  });
+
+  it("calls the card's current dismiss from the panel, not the first one", () => {
+    const part = call('c2', 'input-available');
+    const first = vi.fn(() => Promise.resolve());
+    const second = vi.fn(() => Promise.resolve());
+    const { rerender } = render(tree(<ToolPart part={part} />, true, actions(first)));
+
+    act(() => void panel.open({ id: 'c2', kind: 'tool', label: 'browser' }));
+    rerender(tree(<ToolPart part={part} />, true, actions(second)));
+    fireEvent.click(within(chatPanel()).getByRole('button', { name: 'Dismiss panel' }));
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith('c2');
+  });
+
+  it('gives the panel dismiss once the card gets it', () => {
+    const part = call('c2', 'input-available');
+    const dismiss = vi.fn(() => Promise.resolve());
+    const { rerender } = render(tree(<ToolPart part={part} />, true, actions(undefined)));
+
+    act(() => void panel.open({ id: 'c2', kind: 'tool', label: 'browser' }));
+
+    expect(within(chatPanel()).getByText('No dismiss panel')).toBeTruthy();
+
+    rerender(tree(<ToolPart part={part} />, true, actions(dismiss)));
+    fireEvent.click(within(chatPanel()).getByRole('button', { name: 'Dismiss panel' }));
+
+    expect(dismiss).toHaveBeenCalledWith('c2');
+  });
+
+  it("doesn't reopen an 'auto' call the person closed when its card mounts again", () => {
+    const { rerender } = render(
+      tree(<ToolPart key="first" part={call('c1', 'input-available')} />, 'auto'),
+    );
+
+    expect(panel.entry).toMatchObject({ kind: 'tool', id: 'c1' });
+
+    act(() => panel.close());
+
+    expect(panel.entry).toBeUndefined();
+
+    rerender(tree(<ToolPart key="again" part={call('c1', 'input-available')} />, 'auto'));
+
+    expect(panel.entry).toBeUndefined();
   });
 });
