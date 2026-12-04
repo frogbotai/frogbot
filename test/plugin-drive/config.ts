@@ -37,6 +37,18 @@ export default await buildTestConfig({
       }
     : {}),
   admin: { user: 'users' },
+  ai: {
+    defaultModel: 'test/model',
+    providers: {
+      test: {
+        type: 'openai-compatible',
+        baseUrl: 'http://127.0.0.1:9/v1',
+        apiKey: 'test-key',
+        models: [{ id: 'model', mode: 'chat' }],
+      },
+    },
+  },
+  agents: [{ slug: 'general', model: 'test/model', instructions: 'Help.', access: () => true }],
   collections: [Users, Files],
   plugins: [drivePlugin()],
 });

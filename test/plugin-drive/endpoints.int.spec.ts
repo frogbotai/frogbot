@@ -103,7 +103,7 @@ describe('Drive endpoints', () => {
     expect(denied.body.code).toBe('drive.not-found');
   });
 
-  it('matches names across Drive with q, and lists the trash with view=trash', async () => {
+  it('matches names across Drive with q, and lists the trashed folder for its contents with view=trash', async () => {
     const box = await folder(booted, ana, 'Box');
 
     await file(booted, ana, { name: 'budget-2026.txt', parent: box.id });
@@ -121,7 +121,7 @@ describe('Drive endpoints', () => {
 
     const trash = await browse(ana, '?view=trash');
 
-    expect(trash.body.items.map(({ name }) => name)).toEqual(['Box', 'budget-2026.txt']);
+    expect(trash.body.items.map(({ name }) => name)).toEqual(['Box']);
     expect((await browse(ana)).body.items.map(({ name }) => name)).toEqual(['notes.txt']);
   });
 

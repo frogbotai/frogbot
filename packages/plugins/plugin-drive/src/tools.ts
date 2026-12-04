@@ -1,0 +1,163 @@
+import type { Tool } from 'frogbot';
+import { formatPointer, looksLikePointer, parsePointer, readPointer } from 'frogbot';
+import type { AnyTool } from 'frogbot/internal';
+import { z } from 'zod';
+
+import { type DriveRuntime, relationId } from './runtime.js';
+import { extractText } from './text.js';
+
+/** The most text `drive_read` returns; the model can ask for a later `offset`. */
+export const READ_CHARS = 40_000;
+
+const SEARCH_LIMIT = 20;
+
+const MAX_SAVE_BYTES = 1024 * 1024;
+
+const SAFE_NAME = /^[^/\\\0]{1,200}$/;
+
+function fileRef(value: string): string {
+  return looksLikePointer(value)
+    ? formatPointer(parsePointer(value))
+    : formatPointer({ role: 'file', id: value });
+}
+
+function hit(runtime: DriveRuntime, doc: Record<string, unknown>) {
+  return {
+    pointer: formatPointer({ role: 'file', id: String(doc.id) }),
+    name: String(doc.filename ?? ''),
+    mimeType: typeof doc.mimeType === 'string' ? doc.mimeType : null,
+    folder: relationId(doc[runtime.folderField]) ?? null,
+    updatedAt: String(doc.updatedAt ?? ''),
+  };
+}
+
+function searchTool(runtime: DriveRuntime): Tool<z.ZodObject<{ query: z.ZodString }>> {
+  return {
+    slug: 'drive_search',
+    label: 'Drive: Search',
+    description:
+      "Search the person's Drive for files they can open, by name and, where indexed, by the words inside. Returns each file's pointer (file:<id>) for drive_read.",
+    inputSchema: z.object({ query: z.string().trim().min(1).max(200) }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    execute: async ({ query }, ctx) => {
+      const req = ctx.req;
+
+      if (!req.user) return { files: [], error: 'Drive searches only for a signed-in person.' };
+
+      if (runtime.searchIndex) {
+        const { hits } = await req.frogbot.search({
+          collection: runtime.filesSlug,
+          index: runtime.searchIndex,
+          query: { text: query },
+          limit: SEARCH_LIMIT,
+          depth: 0,
+          req,
+          overrideAccess: false,
+        });
+
+        if (hits.length > 0) {
+          return { files: hits.map(({ doc }) => hit(runtime, doc as Record<string, unknown>)) };
+        }
+      }
+
+      const { docs } = await req.frogbot.find({
+        collection: runtime.filesSlug,
+        where: { filename: { like: query } },
+        sort: '-updatedAt',
+        limit: SEARCH_LIMIT,
+        depth: 0,
+        req,
+        overrideAccess: false,
+      });
+
+      return { files: docs.map((doc) => hit(runtime, doc)) };
+    },
+  };
+}
+
+function readTool(): Tool<
+  z.ZodObject<{ pointer: z.ZodString; offset: z.ZodOptional<z.ZodNumber> }>
+> {
+  return {
+    slug: 'drive_read',
+    label: 'Drive: Read file',
+    description:
+      'Read a Drive file (file:<id>) or chat attachment (asset:<id>) the person can open, as text. Word, Excel, PowerPoint, PDF and text files are read; long text comes in parts, continue with offset.',
+    inputSchema: z.object({
+      pointer: z.string().trim().min(1).max(80),
+      offset: z.number().int().min(0).optional(),
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    execute: async ({ pointer, offset = 0 }, ctx) => {
+      const file = await readPointer({ req: ctx.req, pointer: fileRef(pointer) });
+      const stored = typeof file.doc.text === 'string' ? file.doc.text : undefined;
+      const text =
+        stored ??
+        (await extractText({ bytes: file.data, filename: file.filename, mimeType: file.mimeType }));
+
+      if (text === undefined) {
+        return {
+          pointer: formatPointer(file.pointer),
+          name: file.filename,
+          mimeType: file.mimeType,
+          error: "This file type can't be read as text.",
+        };
+      }
+
+      const end = Math.min(text.length, offset + READ_CHARS);
+
+      return {
+        pointer: formatPointer(file.pointer),
+        name: file.filename,
+        mimeType: file.mimeType,
+        text: text.slice(offset, end),
+        ...(end < text.length ? { nextOffset: end, length: text.length } : {}),
+      };
+    },
+  };
+}
+
+const saveInput = z.object({
+  name: z.string().trim().regex(SAFE_NAME),
+  content: z.string().max(MAX_SAVE_BYTES),
+  folder: z.union([z.string().min(1).max(64), z.number().int()]).optional(),
+});
+
+function saveTool(runtime: DriveRuntime): Tool<typeof saveInput> {
+  return {
+    slug: 'drive_save',
+    label: 'Drive: Save file',
+    description:
+      "Save text (markdown, CSV, plain text) as a new file in the person's Drive, at the root or in a folder they can edit. Returns its pointer.",
+    inputSchema: saveInput,
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    execute: async ({ name, content, folder }, ctx) => {
+      const req = ctx.req;
+      const data = Buffer.from(content, 'utf8');
+      const lower = name.toLowerCase();
+      const mimetype = lower.endsWith('.md')
+        ? 'text/markdown'
+        : lower.endsWith('.csv')
+          ? 'text/csv'
+          : lower.endsWith('.json')
+            ? 'application/json'
+            : 'text/plain';
+
+      const doc = await req.frogbot.create({
+        collection: runtime.filesSlug,
+        data: folder === undefined ? {} : { [runtime.folderField]: folder },
+        file: { data, mimetype, name, size: data.byteLength },
+        depth: 0,
+        req,
+        overrideAccess: false,
+      });
+
+      return hit(runtime, doc);
+    },
+  };
+}
+
+/** Drive's agent tools. Each runs with the person's access, even on a trusted run. */
+export function driveTools(runtime: DriveRuntime): AnyTool[] {
+  return [searchTool(runtime), readTool(), saveTool(runtime)];
+}

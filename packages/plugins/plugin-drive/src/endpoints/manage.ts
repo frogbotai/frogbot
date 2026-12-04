@@ -2,12 +2,10 @@ import type { DocID, Endpoint } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
-import { isEditor } from '../access.js';
-import { PURGE_CONTEXT_KEY, RESTORE_CONTEXT_KEY } from '../collections.js';
+import { RESTORE_CONTEXT_KEY } from '../collections.js';
 import { driveError } from '../errors.js';
-import { subtree, writeEach } from '../recompute.js';
-import { assertAllowed, collectionOf, type DriveRuntime, loadItem } from '../runtime.js';
-import type { DriveGrant, DriveItem } from '../types.js';
+import { collectionOf, type DriveRuntime } from '../runtime.js';
+import type { DriveGrant } from '../types.js';
 import { asItem, failure, isDocID, isRecord, readBody, requireUser } from './shared.js';
 
 const MAX_GRANTS = 100;
@@ -84,123 +82,6 @@ export function shareEndpoint(runtime: DriveRuntime): Endpoint {
       }
     },
   };
-}
-
-/**
- * `POST /api/drive/purge`: `mode: 'trash'` moves a folder and everything inside it to the trash;
- * `mode: 'delete'` deletes them for good, stored files included. Needs edit access to the folder,
- * and the app's own update (trash) or delete access to everything inside it: one item it refuses
- * refuses the whole purge, before anything changes.
- */
-export function purgeEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
-    path: '/drive/purge',
-    method: 'post',
-    handler: async (req) => {
-      const payloadReq = toPayloadRequest(req);
-      let started = false;
-
-      try {
-        requireUser(req);
-
-        const body = await readBody(req);
-        const folder = body.folder;
-        const mode = body.mode;
-
-        if (!isDocID(folder) || (mode !== 'trash' && mode !== 'delete')) {
-          throw driveError(
-            'drive.invalid',
-            '`folder` is a folder id and `mode` is trash or delete.',
-          );
-        }
-
-        started = await initTransaction(payloadReq);
-        req.context[PURGE_CONTEXT_KEY] = true;
-
-        const root: DriveItem = { kind: 'folder', id: folder };
-        const levels = await subtree(runtime, req, folder);
-        const count = levels.reduce((sum, level) => sum + level.length, 1);
-        const idsOf = (kind: DriveItem['kind']) =>
-          levels
-            .flat()
-            .filter((item) => item.kind === kind)
-            .map(({ id }) => id);
-
-        if (mode === 'trash') {
-          const deletedAt = new Date().toISOString();
-
-          await req.frogbot.update({
-            collection: runtime.foldersSlug,
-            id: folder,
-            data: { deletedAt },
-            depth: 0,
-            overrideAccess: false,
-            req,
-          });
-
-          for (const kind of ['folder', 'file'] as const) {
-            await assertAllowed(runtime, req, kind, 'update', idsOf(kind));
-          }
-
-          for (const kind of ['folder', 'file'] as const) {
-            await writeEach(req, collectionOf(runtime, kind), idsOf(kind), { deletedAt });
-          }
-        } else {
-          await assertEditor(runtime, req, root);
-          await assertAllowed(runtime, req, 'folder', 'delete', [folder, ...idsOf('folder')]);
-          await assertAllowed(runtime, req, 'file', 'delete', idsOf('file'));
-
-          for (const level of [...levels].reverse()) await deleteLevel(runtime, req, level);
-
-          await deleteLevel(runtime, req, [root]);
-        }
-
-        if (started) await commitTransaction(payloadReq);
-
-        return Response.json({ mode, count });
-      } catch (error) {
-        if (started) await killTransaction(payloadReq);
-
-        return failure(req, error);
-      } finally {
-        delete req.context[PURGE_CONTEXT_KEY];
-        delete req.context[RESTORE_CONTEXT_KEY];
-      }
-    },
-  };
-}
-
-async function assertEditor(
-  runtime: DriveRuntime,
-  req: Parameters<Endpoint['handler']>[0],
-  item: DriveItem,
-): Promise<void> {
-  if (!(await loadItem(runtime, req, item))) throw driveError('drive.not-found');
-
-  if (!(await isEditor(runtime, req, item, { trash: true }))) throw driveError('drive.forbidden');
-}
-
-async function deleteLevel(
-  runtime: DriveRuntime,
-  req: Parameters<Endpoint['handler']>[0],
-  level: DriveItem[],
-): Promise<void> {
-  for (const kind of ['file', 'folder'] as const) {
-    const ids: DocID[] = level.filter((item) => item.kind === kind).map(({ id }) => id);
-
-    if (ids.length === 0) continue;
-
-    const { docs, errors } = await req.frogbot.delete({
-      collection: collectionOf(runtime, kind),
-      where: { id: { in: ids } },
-      trash: true,
-      depth: 0,
-      overrideAccess: false,
-      req,
-    });
-
-    if (errors.length > 0 || docs.length < ids.length) throw driveError('drive.forbidden');
-  }
 }
 
 /**
@@ -289,7 +170,6 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
 
         return failure(req, error);
       } finally {
-        delete req.context[PURGE_CONTEXT_KEY];
         delete req.context[RESTORE_CONTEXT_KEY];
       }
     },

@@ -1,0 +1,120 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { Tool, ToolCtx } from 'frogbot';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { type DriveUser, file, folder, runJobs, share, signUp } from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+type Result = Record<string, unknown> & { files?: { pointer: string; name: string }[] };
+
+describe('Drive agent tools', () => {
+  let booted: BootedFrogBot;
+  let ana: DriveUser;
+  let sam: DriveUser;
+
+  const call = async (
+    slug: string,
+    input: unknown,
+    as: DriveUser | undefined,
+    overrideAccess = false,
+  ) => {
+    const tool = booted.frogbot.agents.general?.config.tools?.find(
+      (entry): entry is Tool => entry.slug === slug && 'execute' in entry,
+    );
+
+    if (!tool) throw new Error(`No tool ${slug}`);
+
+    const ctx: ToolCtx = {
+      req: await booted.frogbot.createRequest(as ? { user: as.doc } : {}),
+      agent: { slug: 'general', runId: 'run-1' },
+      overrideAccess,
+    };
+
+    return (await tool.execute(tool.inputSchema.parse(input), ctx)) as Result;
+  };
+
+  beforeAll(async () => {
+    booted = await bootFrogBot(dirname);
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(booted.frogbot, 'empty');
+    ana = await signUp(booted, 'ana');
+    sam = await signUp(booted, 'sam', ['sales']);
+  });
+
+  it('searches by the words inside only what the person can read, then by name', async () => {
+    const plans = await folder(booted, ana, 'Plans');
+
+    await file(booted, ana, {
+      name: 'forecast.md',
+      text: 'Quarterly kiwi forecast',
+      parent: plans.id,
+    });
+    await runJobs(booted);
+
+    expect(
+      (await call('drive_search', { query: 'kiwi' }, ana)).files?.map(({ name }) => name),
+    ).toEqual(['forecast.md']);
+    expect((await call('drive_search', { query: 'kiwi' }, sam)).files).toEqual([]);
+    expect((await call('drive_search', { query: 'kiwi' }, undefined, true)).files).toEqual([]);
+    expect((await call('drive_search', { query: 'forecast' }, ana)).files?.[0]?.name).toBe(
+      'forecast.md',
+    );
+
+    await share(booted, ana, { kind: 'folder', id: plans.id }, [
+      { to: 'role', role: 'sales', level: 'view' },
+    ]);
+
+    expect((await call('drive_search', { query: 'kiwi' }, sam)).files).toHaveLength(1);
+  });
+
+  it('reads a file by pointer with the person access, in parts', async () => {
+    const doc = await file(booted, ana, { name: 'long.txt', text: 'x'.repeat(50_000) });
+    const read = await call('drive_read', { pointer: `file:${doc.id}` }, ana);
+
+    expect(read.name).toBe('long.txt');
+    expect(String(read.text)).toHaveLength(40_000);
+    expect(read.nextOffset).toBe(40_000);
+
+    const rest = await call('drive_read', { pointer: String(doc.id), offset: 40_000 }, ana);
+
+    expect(String(rest.text)).toHaveLength(10_000);
+    expect(rest.nextOffset).toBeUndefined();
+    await expect(call('drive_read', { pointer: `file:${doc.id}` }, sam)).rejects.toThrow();
+  });
+
+  it('saves text as a file the person owns, only into folders they can edit', async () => {
+    const plans = await folder(booted, ana, 'Plans');
+    const saved = await call(
+      'drive_save',
+      { name: 'summary.md', content: '# Summary', folder: plans.id },
+      ana,
+    );
+
+    expect(saved.pointer).toMatch(/^file:/);
+    expect(saved.mimeType).toBe('text/markdown');
+
+    const stored = await booted.frogbot.findByID({
+      collection: 'files',
+      id: String(saved.pointer).slice('file:'.length),
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(stored.owner).toBe(ana.id);
+    await expect(
+      call('drive_save', { name: 'nope.md', content: 'x', folder: plans.id }, sam),
+    ).rejects.toThrow();
+  });
+});
