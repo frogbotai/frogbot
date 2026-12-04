@@ -1,4 +1,5 @@
 import type { ModelMessage, UIMessage } from 'ai';
+import { generateId } from 'ai';
 
 import { messagesConfig } from '../../chat/turn/messages.js';
 import type { DocID } from '../../collections/config/types.js';
@@ -173,19 +174,31 @@ export async function saveBaseline({
   });
 }
 
-type TurnContextMark = { message: string; context: TurnContext };
+type TurnContextMark = { key: string; message: string; context: TurnContext };
+
+const PLACEHOLDER_KEY = generateId();
+
+function parseMark(text: string): Partial<TurnContextMark> | undefined {
+  try {
+    return JSON.parse(text) as Partial<TurnContextMark>;
+  } catch {
+    return undefined;
+  }
+}
 
 function markOf(message: ModelMessage): TurnContextMark | undefined {
   if (message.role !== 'user' || typeof message.content === 'string') return undefined;
 
-  const mark = message.content[0]?.providerOptions?.frogbot?.turnContext;
+  const text = message.content[0]?.providerOptions?.frogbot?.turnContext;
+  const mark = typeof text === 'string' ? parseMark(text) : undefined;
 
-  return typeof mark === 'string' ? (JSON.parse(mark) as TurnContextMark) : undefined;
+  return mark?.key === PLACEHOLDER_KEY ? (mark as TurnContextMark) : undefined;
 }
 
 /**
  * The messages with a placeholder for each stored turn context right before the message it was stored with. Which of
  * its parts are sent depends on the run's baseline and access, so `resolveTurnContexts` fills them in once those are known.
+ * Each placeholder carries a key that never leaves the process, so a part a client sends can't pass for one.
  */
 export function withTurnContexts({
   messages,
@@ -201,7 +214,7 @@ export function withTurnContexts({
 
     if (!context) return [message];
 
-    const mark: TurnContextMark = { message: message.id, context };
+    const mark: TurnContextMark = { key: PLACEHOLDER_KEY, message: message.id, context };
     const turnContext = JSON.stringify(mark);
 
     return [
