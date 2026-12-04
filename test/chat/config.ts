@@ -170,6 +170,8 @@ export default await buildTestConfig({
           },
           { id: 'writer', mode: 'chat', reasoningOptions: [{ type: 'effort', values: ['max'] }] },
           { id: 'reasoner', mode: 'chat', reasoning: true },
+          { id: 'us.anthropic.claude-opus-5-5', mode: 'chat' },
+          { id: 'us.openai.gpt-6.1-sol', mode: 'chat' },
           { id: 'text-only', mode: 'chat', modalities: { input: ['text'], output: ['text'] } },
           {
             id: 'media',

@@ -800,6 +800,7 @@ describe('toAgentModelMessages with reasoning from another model', () => {
       replied(opus, thought(), said('No, 17 × 23.')),
       asked('Repeat the number only.'),
     ];
+
     const stored = structuredClone(history);
 
     const sent = await sendTo(gpt, history);

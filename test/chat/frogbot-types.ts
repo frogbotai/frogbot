@@ -230,6 +230,8 @@ export interface User {
         | 'test/small-window'
         | 'test/text-only'
         | 'test/thinker'
+        | 'test/us.anthropic.claude-opus-5-5'
+        | 'test/us.openai.gpt-6.1-sol'
         | 'test/writer'
       )[]
     | null;
@@ -804,6 +806,8 @@ declare module 'frogbot' {
       | 'test/small-window'
       | 'test/text-only'
       | 'test/thinker'
+      | 'test/us.anthropic.claude-opus-5-5'
+      | 'test/us.openai.gpt-6.1-sol'
       | 'test/writer';
   }
 }
