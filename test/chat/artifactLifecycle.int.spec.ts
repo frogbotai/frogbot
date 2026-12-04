@@ -1,0 +1,202 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { ToolCtx } from 'frogbot';
+import { resolveChatContext } from 'frogbot/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { CHAT_ARTIFACTS_SLUG } from '../../packages/frogbot/src/artifacts/collection.js';
+import { branchChat } from '../../packages/frogbot/src/chat/branchChat.js';
+import { toPayloadRequest } from '../../packages/frogbot/src/seams/request.js';
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
+import { generalAgentSlug } from './config.js';
+import { agentSlug, messagesSlug, usersSlug } from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+type Written = { id: number | string; revision: number };
+
+describe('chat artifact lifecycle', () => {
+  let booted: BootedFrogBot;
+  let sequence = 0;
+  let restoreDb: (() => void) | undefined;
+
+  async function owner() {
+    const user = await booted.frogbot.create({
+      collection: usersSlug,
+      data: { email: `owner-${++sequence}@frogbot.local`, password: 'frogbot-int-password' },
+      overrideAccess: true,
+    });
+
+    return booted.frogbot.createRequest({ user: { ...user, collection: usersSlug } } as never);
+  }
+
+  async function chatCtx(req: Awaited<ReturnType<typeof owner>>, chatId?: number | string) {
+    const id =
+      chatId ??
+      (
+        await resolveChatContext({
+          req,
+          agentSlug,
+          incoming: [
+            { id: `al-${++sequence}`, role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+          ],
+          tools: {},
+        })
+      ).chatId;
+
+    const ctx: ToolCtx = {
+      req,
+      agent: { slug: generalAgentSlug, runId: `al-run-${++sequence}`, chatId: id },
+      overrideAccess: false,
+    };
+
+    return { chatId: id, ctx };
+  }
+
+  function tool(slug: string) {
+    const found = booted.frogbot.agents.general.config.tools?.find(
+      (candidate) => candidate.slug === slug,
+    );
+
+    const execute = found && 'execute' in found ? found.execute : undefined;
+
+    if (!execute) throw new Error(`No ${slug} tool.`);
+
+    return (input: unknown, ctx: ToolCtx) => execute(input, ctx) as Promise<unknown>;
+  }
+
+  async function stored(id: number | string) {
+    return booted.frogbot.findByID({
+      collection: CHAT_ARTIFACTS_SLUG,
+      id,
+      depth: 0,
+      overrideAccess: true,
+    }) as Promise<{ content: unknown; revision: number; chat: unknown }>;
+  }
+
+  beforeAll(async () => {
+    booted = await bootFrogBot(dirname, 'chat-artifacts');
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(booted.frogbot, 'empty');
+  });
+
+  afterEach(() => {
+    restoreDb?.();
+    restoreDb = undefined;
+  });
+
+  it('a branch gets its own copy of the chat’s artifacts, and its tool parts name the copies', async () => {
+    const req = await owner();
+    const { chatId, ctx } = await chatCtx(req);
+    const created = (await tool('artifact_create')(
+      { kind: 'document', title: 'Launch brief', content: 'v1' },
+      ctx,
+    )) as Written;
+
+    const message = await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: `al-msg-${++sequence}`,
+        chat: chatId,
+        role: 'assistant',
+        parts: [
+          {
+            type: 'dynamic-tool',
+            toolName: 'artifact_create',
+            toolCallId: 'c1',
+            state: 'output-available',
+            input: { kind: 'document', title: 'Launch brief', content: 'v1' },
+            output: created,
+          },
+        ],
+      },
+      overrideAccess: true,
+    });
+
+    const branched = await branchChat({ req, chatId, messageId: message.id });
+    const { docs } = await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { chat: { equals: branched.chatId } },
+      sort: '-createdAt',
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    const part = (docs[0].parts as Array<{ output: Written; input: Record<string, unknown> }>)[0];
+
+    expect(String(part.output.id)).not.toBe(String(created.id));
+
+    const branch = await chatCtx(req, branched.chatId);
+
+    expect(await tool('artifact_read')({ id: part.output.id }, branch.ctx)).toMatchObject({
+      content: 'v1',
+    });
+
+    await tool('artifact_write')(
+      { id: part.output.id, baseRevision: part.output.revision, content: 'branch' },
+      branch.ctx,
+    );
+
+    expect(await stored(created.id)).toMatchObject({ content: 'v1' });
+  });
+
+  it('a restore that races another write is refused instead of overwriting it', async () => {
+    const req = await owner();
+    const { ctx } = await chatCtx(req);
+    const created = (await tool('artifact_create')(
+      { kind: 'document', title: 'T', content: 'first' },
+      ctx,
+    )) as Written;
+
+    await tool('artifact_write')({ id: created.id, baseRevision: 1, content: 'second' }, ctx);
+
+    const { docs } = await booted.frogbot.findVersions({
+      collection: CHAT_ARTIFACTS_SLUG,
+      where: { parent: { equals: created.id } },
+      sort: 'createdAt',
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    const db = toPayloadRequest(req).payload.db;
+    const updateOne = db.updateOne;
+    let raced = false;
+
+    restoreDb = () => {
+      db.updateOne = updateOne;
+    };
+
+    db.updateOne = async function (this: typeof db, args) {
+      if (!raced && args.collection === CHAT_ARTIFACTS_SLUG && args.id !== undefined) {
+        raced = true;
+
+        await updateOne.call(this, {
+          collection: CHAT_ARTIFACTS_SLUG,
+          id: created.id,
+          data: { content: 'agent', revision: 3, updatedBy: 'agent' },
+        });
+      }
+
+      return updateOne.call(this, args);
+    };
+
+    await expect(
+      booted.frogbot.restoreVersion({
+        collection: CHAT_ARTIFACTS_SLUG,
+        id: docs[0].id,
+        overrideAccess: true,
+      }),
+    ).rejects.toMatchObject({ code: 'artifact.version-conflict' });
+
+    expect(await stored(created.id)).toMatchObject({ content: 'agent', revision: 3 });
+  });
+});
