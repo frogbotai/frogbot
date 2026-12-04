@@ -18,7 +18,8 @@ test('roles synced from Okta are read-only and say so; a hand-made account stays
     has: page.locator('label', { hasText: 'Roles managed by' }),
   });
 
-  await expect(managedBy).toContainText('Okta');
+  await expect(managedBy.locator('input')).toHaveValue('Okta');
+  await expect(managedBy.locator('input')).not.toBeEditable();
 
   await page.goto(`/collections/users/${handMade}`);
   await expect(rolesField(page).first()).toBeVisible();
