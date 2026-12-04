@@ -12,6 +12,7 @@ import { buildSkillTools } from '../../skills/tools.js';
 import { sanitizeToolList } from '../../tools/config/sanitize.js';
 import type { AnyTool } from '../../tools/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
+import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
@@ -27,7 +28,7 @@ type SanitizeAgentsArgs = {
 const AGENT_MODES = new Set(['primary', 'subagent', 'all']);
 
 export function sanitizeAgents(args: SanitizeAgentsArgs): SanitizedAgentConfig[] | undefined {
-  const agents = sanitizeAgentList(args);
+  const agents = withAskTools(sanitizeAgentList(args));
   const defaultAgent = args.ai?.chat?.defaultAgent;
 
   if (defaultAgent === undefined) return agents;
@@ -47,6 +48,58 @@ export function sanitizeAgents(args: SanitizeAgentsArgs): SanitizedAgentConfig[]
   }
 
   return agents;
+}
+
+function withAskTools(
+  agents: SanitizedAgentConfig[] | undefined,
+): SanitizedAgentConfig[] | undefined {
+  const bySlug = new Map(agents?.map((agent) => [agent.slug, agent]));
+
+  return agents?.map((agent) => {
+    const { asks } = agent;
+
+    if (asks === undefined) return agent;
+
+    if (!Array.isArray(asks)) {
+      throw new Error(`[frogbot] Agent '${agent.slug}' asks must be an array of agent slugs.`);
+    }
+
+    for (const [index, slug] of asks.entries()) {
+      const target = typeof slug === 'string' ? bySlug.get(slug) : undefined;
+      const problem = !target
+        ? 'is not a configured agent'
+        : slug === agent.slug
+          ? 'is the agent itself'
+          : asks.indexOf(slug) !== index
+            ? 'is listed twice'
+            : target.mode === 'primary'
+              ? "is mode 'primary', so other agents can't ask it"
+              : undefined;
+
+      if (problem) {
+        throw new Error(
+          `[frogbot] Agent '${agent.slug}' asks '${String(slug)}', which ${problem}.`,
+        );
+      }
+    }
+
+    const [first, ...rest] = asks.map((slug) => {
+      const { profile } = bySlug.get(slug)!;
+
+      return { slug, name: profile?.name, description: profile?.description };
+    });
+
+    if (!first) return agent;
+
+    if (agent.tools?.some((tool) => tool.slug === ASK_AGENT_SLUG)) {
+      throw new Error(`[frogbot] Tool slug '${ASK_AGENT_SLUG}' is reserved for agent \`asks\`.`);
+    }
+
+    return {
+      ...agent,
+      tools: [...(agent.tools ?? []), askAgentTool({ targets: [first, ...rest] })],
+    };
+  });
 }
 
 function sanitizeAgentList({

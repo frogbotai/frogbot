@@ -11,6 +11,7 @@ import {
   approverAgentSlug,
   chatsSlug,
   compactorAgentSlug,
+  coordinatorAgentSlug,
   lookupCalls,
   memberName,
   modelPort,
@@ -24,6 +25,7 @@ import {
   refunderName,
   unavailableTopic,
   usersSlug,
+  vaultAgentSlug,
 } from './shared.js';
 
 const Users: CollectionConfig = {
@@ -252,6 +254,21 @@ export default await buildTestConfig({
       instructions: 'Help the user.',
       access: () => true,
       tools: [lookup, question, closeTicket],
+    },
+    {
+      slug: coordinatorAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Consult the other agents.',
+      hidden: true,
+      access: () => true,
+      asks: [readerAgentSlug, vaultAgentSlug],
+    },
+    {
+      slug: vaultAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Guard the vault.',
+      mode: 'subagent',
+      access: () => false,
     },
     generalAgent,
   ],

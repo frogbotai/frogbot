@@ -47,6 +47,8 @@ import type { FrogBotRequest } from '../types/request.js';
 import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
+import { askDepthLimit, consultChain } from './askAgent/chain.js';
+import { ASK_AGENT_SLUG } from './askAgent/tool.js';
 import { resolveAgentInstructions } from './instructions.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
@@ -375,6 +377,10 @@ export function createAgentInstance(
           }),
       overrideAccess ? new Set<string>() : deniedTools({ req, agent }),
     ]);
+
+    if (toolSlugs.has(ASK_AGENT_SLUG) && !(await canAsk({ req, chatId: options.chatId }))) {
+      denied.add(ASK_AGENT_SLUG);
+    }
 
     const op = gateway.operation({
       operation: 'chat.completions',
@@ -841,6 +847,20 @@ async function persistCompactionParts({
       : { id: generateId(), role: 'assistant', parts };
 
   await persistAssistantMessage({ req, chatId, message });
+}
+
+async function canAsk({
+  req,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatId: number | string | undefined;
+}): Promise<boolean> {
+  if (chatId === undefined) return false;
+
+  const { depth } = await consultChain({ req, chatId });
+
+  return depth < askDepthLimit(req);
 }
 
 async function readAutoApprove({
