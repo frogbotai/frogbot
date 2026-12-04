@@ -6,7 +6,7 @@ export type { SummaryKind } from '../admin/views/summary.js';
 export { getSummaryKind, SUMMARY_OPERATIONS } from '../admin/views/summary.js';
 export { executeAuthStrategy } from '../auth/executeAuthStrategy.js';
 export type { SignInFailure } from '../auth/signIn/failure.js';
-export { SIGN_IN_FAILURES } from '../auth/signIn/failure.js';
+export { SIGN_IN_FAILURES, signInFailureResponse } from '../auth/signIn/failure.js';
 export { checkLockfile, findAppRoot } from '../bin/deploy/appRoot.js';
 export { DeployError } from '../bin/deploy/error.js';
 export type { RunDeployOptions } from '../bin/deploy/run.js';

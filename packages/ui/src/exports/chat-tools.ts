@@ -12,3 +12,4 @@ export { ToolCard, toolCard, toolCardStatus } from '../chat/tool-card.js';
 export { ToolPart } from '../chat/tool-part.js';
 export type { ToolPartValue, ToolRenderer, ToolRendererProps } from '../chat/tool-registry.js';
 export { resolveToolRenderer } from '../chat/tool-registry.js';
+export { FetchPageToolRender, WebSearchToolRender } from '../chat/web-tool-cards.js';

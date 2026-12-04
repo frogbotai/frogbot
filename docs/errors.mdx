@@ -1464,6 +1464,88 @@ The block change didn't save.
 
 **Read more:** [MCP server › Edit blocks](/plugins/mcp#edit-blocks)
 
+## `@frogbotai/plugin-saml`
+
+### <code id="saml.body-too-large">saml.body-too-large</code>
+
+`413` · Not retryable
+
+The SAML response is too large.
+
+**What to do:** The sign-in response must be at most 256 KB. Check the identity provider sends one assertion.
+
+**Read more:** [SAML single sign-on › Errors](/plugins/saml#errors)
+
+### <code id="saml.email">saml.email</code>
+
+`400` · Not retryable
+
+The identity provider sent no usable email.
+
+**What to do:** Map exactly one email to the source the plugin reads (`email` option).
+
+**Read more:** [SAML single sign-on › Errors](/plugins/saml#errors)
+
+### <code id="saml.encrypted-assertion">saml.encrypted-assertion</code>
+
+`400` · Not retryable
+
+Encrypted SAML assertions are not supported.
+
+**What to do:** Turn off assertion encryption for this app in the identity provider.
+
+**Read more:** [SAML single sign-on › Errors](/plugins/saml#errors)
+
+### <code id="saml.flow">saml.flow</code>
+
+`400` · Not retryable
+
+This sign-in expired, was already used or was started in another browser.
+
+**What to do:** Start sign-in again from the same browser.
+
+**Read more:** [SAML single sign-on › Errors](/plugins/saml#errors)
+
+### <code id="saml.media-type">saml.media-type</code>
+
+`415` · Not retryable
+
+The SAML response has the wrong media type.
+
+**What to do:** Post the response as application/x-www-form-urlencoded with the HTTP-POST binding.
+
+**Read more:** [SAML single sign-on › Errors](/plugins/saml#errors)
+
+### <code id="saml.response">saml.response</code>
+
+`400` · Not retryable
+
+The SAML response couldn't be accepted.
+
+**What to do:** Sign in again. If it keeps failing, check the identity provider settings against the metadata URL.
+
+**Read more:** [SAML single sign-on › Errors](/plugins/saml#errors)
+
+### <code id="saml.subject">saml.subject</code>
+
+`400` · Not retryable
+
+The identity provider sent no usable subject.
+
+**What to do:** Map exactly one stable ID to the source the plugin reads (`subject` option).
+
+**Read more:** [SAML single sign-on › Errors](/plugins/saml#errors)
+
+### <code id="saml.subject-mismatch">saml.subject-mismatch</code>
+
+`403` · Not retryable
+
+This sign-in belongs to another account.
+
+**What to do:** The identity provider ID linked to this account differs. A developer can remove the link.
+
+**Read more:** [SAML single sign-on › Errors](/plugins/saml#errors)
+
 ## `@frogbotai/plugin-two-factor`
 
 ### <code id="two-factor.already-on">two-factor.already-on</code>

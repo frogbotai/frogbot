@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress } from '../../../packages/pieces/piece-http/src/address.js';
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
 
+vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
+
 const lookups = vi.hoisted(() => ({ rebind: false, calls: 0 }));
 
 vi.mock('node:dns/promises', async (original) => {
@@ -334,6 +336,76 @@ describe('fetchPage', () => {
     expect(result.content).toContain('# Frogs');
     expect(result.content).toContain('[amphibians](/amphibians) & jump.');
     expect(result.content).not.toMatch(/alert|\.x\{/);
+  });
+
+  it("returns an HTML page's title from its head, and none for other text", async () => {
+    const page = await http.fetchPage({
+      input: {
+        url: await serve(
+          '<html><head><title> Frogs &amp; toads &#8211; &#x27;n&#39; &#60;more&#62; </title></head><body><title>Late</title></body></html>',
+        ),
+      },
+      req: {} as never,
+    });
+
+    const bare = await http.fetchPage({
+      input: {
+        url: await serve(
+          '<!doctype html><body><svg><title>Menu icon</title></svg><p>Hi</p></body>',
+        ),
+      },
+      req: {} as never,
+    });
+
+    const markdown = await http.fetchPage({
+      input: { url: await serve('<title>No</title>', { 'content-type': 'text/markdown' }) },
+      req: {} as never,
+    });
+
+    expect(page.title).toBe("Frogs & toads – 'n' <more>");
+    expect(bare).not.toHaveProperty('title');
+    expect(markdown).not.toHaveProperty('title');
+  });
+
+  it('decodes a title once, named entities included, skipping comments and collapsing whitespace', async () => {
+    const result = await http.fetchPage({
+      input: {
+        url: await serve(
+          '<html><head><!-- <title>Old</title> --><title>\n  Frogs&rsquo; guide &mdash;\n  &amp;lt;b&amp;gt; &amp;#39;\n</title></head><body></body></html>',
+        ),
+      },
+      req: {} as never,
+    });
+
+    expect(result.title).toBe('Frogs\u2019 guide \u2014 &lt;b&gt; &#39;');
+  });
+
+  it('keeps the title intact when lowercasing would change its length', async () => {
+    const result = await http.fetchPage({
+      input: { url: await serve('<title>İstanbul İİ guide</title>') },
+      req: {} as never,
+    });
+
+    expect(result.title).toBe('İstanbul İİ guide');
+  });
+
+  it('reads the title of a large page with an unclosed <title> in linear time, capped in length', async () => {
+    for (const body of [
+      `<title>${'a '.repeat(300_000)}`,
+      '<title>'.repeat(80_000),
+      `<title>${'x'.repeat(2_000)}</title>`,
+    ]) {
+      const url = await serve(body);
+      const started = performance.now();
+      const result = await http.fetchPage({ input: { url, format: 'html' }, req: {} as never });
+
+      expect(performance.now() - started).toBeLessThan(1_000);
+      expect((result.title ?? '').length).toBeLessThanOrEqual(300);
+    }
+  }, 30_000);
+
+  it('names the fetch-page card', () => {
+    expect({ ...http.fetchPage }.component).toBe('@frogbotai/ui/chat#FetchPageToolRender');
   });
 
   it('returns plain text or the raw HTML when asked', async () => {

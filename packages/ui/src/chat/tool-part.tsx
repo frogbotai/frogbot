@@ -2,9 +2,8 @@ import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } fr
 
 import { useChatProvider } from './provider.js';
 import { useToolActions } from './tool-actions.js';
-import { ToolApproval } from './tool-approval.js';
-import { ToolCard, toolCardStatus } from './tool-card.js';
-import type { ToolRenderer } from './tool-registry.js';
+import { ToolCard, toolCardStatus, useToolApprovalFooter } from './tool-card.js';
+import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
 
 const SUMMARY_KEYS = ['description', 'query', 'url', 'path', 'pattern', 'name'];
@@ -137,20 +136,13 @@ export function ToolPart({
     );
   }
 
-  const summary = summarize(part.input);
-  const { answerApproval } = actions ?? {};
+  return <GenericToolPart name={name} part={part} />;
+}
 
-  const footer =
-    part.state === 'approval-requested' &&
-    part.approval.isAutomatic !== true &&
-    answerApproval &&
-    !actions?.isReadonly ? (
-      <ToolApproval
-        reason={part.approval.requestReason}
-        reasonRequired={!actions?.denyWithoutReason}
-        onAnswer={(answer) => answerApproval(part.toolCallId, answer)}
-      />
-    ) : undefined;
+function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) {
+  const actions = useToolActions();
+  const summary = summarize(part.input);
+  const footer = useToolApprovalFooter(part);
 
   return (
     <ToolCard

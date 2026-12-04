@@ -37,23 +37,25 @@ export const signInFailure = (error: unknown, denied = false): SignInFailure =>
 const inside = (pathname: string, prefix: string) =>
   !prefix || pathname === prefix || pathname.startsWith(`${prefix}/`);
 
-function errorDestination({
+async function errorDestination({
   config,
   origin,
   reason,
   candidates,
+  awaitsFirstUser,
 }: {
   config: Pick<SanitizedConfig, 'admin' | 'routes'>;
   origin: string;
   reason: SignInFailure;
   candidates: (string | undefined)[];
-}): string | undefined {
+  awaitsFirstUser: () => Promise<boolean>;
+}): Promise<string | undefined> {
   const api = config.routes.api.replace(/\/+$/, '');
   const admin = config.routes.admin.replace(/\/+$/, '');
-  const login = formatAdminURL({
-    adminRoute: config.routes.admin,
-    path: config.admin.routes.login,
-  });
+  const [login, createFirstUser] = [
+    config.admin.routes.login,
+    config.admin.routes.createFirstUser,
+  ].map((path) => formatAdminURL({ adminRoute: config.routes.admin, path }));
 
   for (const candidate of candidates) {
     if (candidate === undefined) continue;
@@ -64,26 +66,63 @@ function errorDestination({
       continue;
     }
 
-    if (
-      (api && inside(url.pathname, api)) ||
-      (url.pathname !== login && inside(url.pathname, admin))
-    ) {
+    const path = url.pathname.replace(/(.)\/+$/, '$1');
+    let { pathname } = url;
+
+    if (path === login || path === createFirstUser) {
+      const fresh = await awaitsFirstUser();
+      if (path === createFirstUser && !fresh) continue;
+      if (fresh) pathname = createFirstUser;
+    } else if ((api && inside(path, api)) || inside(path, admin)) {
       continue;
     }
 
-    url.searchParams.set('error', reason);
+    const query = url.search
+      .slice(1)
+      .split('&')
+      .filter((pair) => pair && !new URLSearchParams(pair).has('error'));
 
-    return `${url.pathname}${url.search}${url.hash}`;
+    query.push(`error=${reason}`);
+
+    return `${pathname}?${query.join('&')}${url.hash}`;
   }
 
   return undefined;
+}
+
+function firstUserCheck(
+  req: FrogBotRequest,
+  config: Pick<SanitizedConfig, 'admin' | 'collections'>,
+): () => Promise<boolean> {
+  let answer: Promise<boolean> | undefined;
+
+  return () => {
+    answer ??= (async () => {
+      const collection = config.collections.find(({ slug }) => slug === config.admin.user);
+      if (!collection?.auth || collection.auth.disableLocalStrategy) return false;
+
+      try {
+        return !(await req.frogbot.db.findOne({ collection: collection.slug }));
+      } catch (err) {
+        req.frogbot.logger.error(
+          { err },
+          '[frogbot] sign-in failure could not look up a first user',
+        );
+
+        return false;
+      }
+    })();
+
+    return answer;
+  };
 }
 
 /**
  * A sign-in endpoint's answer to a failure. The detail is logged with the request id first. An API
  * caller gets the Problem. A browser goes to the sign-in's `errorTo`, else the collection's
  * `errorURL`, with a fixed `?error=` code; when neither is usable, the admin collection returns to
- * the admin login page and any other collection gets a page with that code's message.
+ * the admin login page (create-first-user while it has no user, as Payload's admin does) and any
+ * other collection gets a page with that code's message.
  */
 export async function signInFailureResponse({
   req,
@@ -117,7 +156,7 @@ export async function signInFailureResponse({
 
   const reason = signInFailure(error, denied);
   const config = await req.frogbot.config._internal.payloadConfig;
-  const location = errorDestination({
+  const location = await errorDestination({
     config,
     origin: config.serverURL || new URL(req.url!).origin,
     reason,
@@ -128,6 +167,7 @@ export async function signInFailureResponse({
         ? formatAdminURL({ adminRoute: config.routes.admin, path: config.admin.routes.login })
         : undefined,
     ],
+    awaitsFirstUser: firstUserCheck(req, config),
   });
 
   if (location) {
