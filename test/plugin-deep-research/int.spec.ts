@@ -91,7 +91,7 @@ describe('deep research plugin', () => {
     );
   }
 
-  async function start(input: Record<string, unknown>): Promise<string> {
+  async function start(input: Record<string, unknown>, chatId = 'chat-1'): Promise<string> {
     const tool = booted.frogbot.config.agents
       ?.find((agent) => agent.slug === agentSlug)
       ?.tools?.find((entry) => 'slug' in entry && entry.slug === 'deep_research');
@@ -106,7 +106,7 @@ describe('deep research plugin', () => {
 
     const output = await tool.execute(input, {
       req,
-      agent: { slug: agentSlug, runId: 'run-1', chatId: 'chat-1' },
+      agent: { slug: agentSlug, runId: 'run-1', chatId },
       overrideAccess: false,
     });
 
@@ -207,6 +207,63 @@ describe('deep research plugin', () => {
     expect(folder.name).toBe('Research');
   });
 
+  it('keeps a report started in a chat as a file of that chat until its person saves it to Files', async () => {
+    const { chatsSlug, assetsSlug } = booted.frogbot.config.chat;
+    const chat = await booted.frogbot.create({
+      collection: chatsSlug,
+      data: { user: users.ana.id, agent: agentSlug },
+      overrideAccess: true,
+    });
+
+    scriptResearch();
+    const runId = await start({ question: 'Frogs?', title: 'In chat' }, String(chat.id));
+    const run = await finished(runId);
+    const assets = await booted.frogbot.find({
+      collection: assetsSlug,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(run).toMatchObject({ status: 'done', report: null });
+    expect(assets.docs).toEqual([
+      expect.objectContaining({ filename: 'In chat.md', mimeType: 'text/markdown' }),
+    ]);
+    expect(relationID(assets.docs[0].chat)).toBe(chat.id);
+    expect(run.file).toBe(`asset:${String(assets.docs[0].id)}`);
+    expect(
+      (await booted.frogbot.find({ collection: 'files', overrideAccess: true })).totalDocs,
+    ).toBe(0);
+
+    const other = await booted.restClient.post(
+      `/api/deep-research-runs/${runId}/save`,
+      {},
+      { headers: users.sam.headers },
+    );
+
+    const saved = await booted.restClient.post<{ file: string; report: number }>(
+      `/api/deep-research-runs/${runId}/save`,
+      {},
+      { headers: users.ana.headers },
+    );
+
+    const again = await booted.restClient.post<{ report: number }>(
+      `/api/deep-research-runs/${runId}/save`,
+      {},
+      { headers: users.ana.headers },
+    );
+
+    const file = await booted.frogbot.findByID({
+      collection: 'files',
+      id: saved.body.report,
+      overrideAccess: true,
+    });
+
+    expect([other.status, saved.status, again.status]).toEqual([404, 200, 200]);
+    expect(saved.body.file).toBe(`file:${String(saved.body.report)}`);
+    expect(again.body.report).toBe(saved.body.report);
+    expect(file).toMatchObject({ filename: 'In chat.md' });
+  });
+
   it('saves into the folder the person named, reusing it', async () => {
     scriptResearch();
     const first = await finished(
@@ -297,7 +354,7 @@ describe('deep research plugin', () => {
 
     await expect(status('ana', runId)).resolves.toMatchObject({
       status: 'done',
-      fileId: (run.report as Doc).id,
+      file: `file:${String((run.report as Doc).id)}`,
       report: expect.stringContaining('# Status'),
     });
     await expect(status('sam', runId)).rejects.toThrow(/No deep research run/);

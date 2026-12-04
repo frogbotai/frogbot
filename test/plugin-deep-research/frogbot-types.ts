@@ -335,7 +335,7 @@ export interface DeepResearchRun {
   folder?: string | null;
   user: number | User;
   chat?: string | null;
-  status: 'queued' | 'running' | 'done' | 'failed';
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   topics?:
     | {
         [k: string]: unknown;
@@ -346,6 +346,17 @@ export interface DeepResearchRun {
     | boolean
     | null;
   sources?: number | null;
+  failedSearches?: number | null;
+  cited?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  file?: string | null;
   report?: (number | null) | File;
   markdown?: string | null;
   error?: string | null;
@@ -628,6 +639,9 @@ export interface DeepResearchRunsSelect {
   status?: boolean;
   topics?: boolean;
   sources?: boolean;
+  failedSearches?: boolean;
+  cited?: boolean;
+  file?: boolean;
   report?: boolean;
   markdown?: boolean;
   error?: boolean;

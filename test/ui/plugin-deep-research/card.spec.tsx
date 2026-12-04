@@ -160,4 +160,57 @@ describe('DeepResearchCard', () => {
     });
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
   });
+
+  it('opens the finished report beside the chat from its card', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+    const openPanel = vi.fn();
+
+    render(<DeepResearchCard part={started} openPanel={openPanel} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open report' }));
+
+    expect(openPanel).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the report in the side panel, with progress until it is written', async () => {
+    runs.push(
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 },
+      {
+        title: 'How far frogs jump',
+        status: 'done',
+        sources: 2,
+        markdown: '# How far frogs jump\n\nFrogs jump about 20 times their length.',
+      },
+    );
+
+    render(<DeepResearchCard part={started} placement="panel" />);
+
+    await screen.findByText('Searching: frogs · 1 source');
+    await vi.advanceTimersByTimeAsync(3000);
+    await screen.findByText('Frogs jump about 20 times their length.');
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('saves a chat report to Files, then links to it', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+
+    render(<DeepResearchCard part={started} />);
+
+    const save = await screen.findByRole('button', { name: 'Save to Files' });
+
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve(new Response(JSON.stringify({ report: 31, file: 'file:31' }))),
+    );
+
+    fireEvent.click(save);
+
+    const link = await screen.findByRole('link', { name: 'Open in Files' });
+
+    expect(link.getAttribute('href')).toBe('/admin/collections/files/31');
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/deep-research-runs/7/save', {
+      method: 'POST',
+      credentials: 'include',
+    });
+  });
 });

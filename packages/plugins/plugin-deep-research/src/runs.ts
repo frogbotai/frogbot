@@ -2,9 +2,13 @@ import {
   type CollectionAfterReadHook,
   type CollectionConfig,
   type Endpoint,
+  formatPointer,
   frogbotError,
+  type FrogBotRequest,
   type Where,
 } from 'frogbot';
+
+import { type FileStore, saveReport } from './report.js';
 
 export const RUNS_SLUG = 'deep-research-runs';
 export const TASK_SLUG = 'deep-research';
@@ -44,29 +48,84 @@ const failStale: CollectionAfterReadHook = ({ doc, req }) => {
   return { ...doc, status: 'failed', error: STALE_ERROR, topics: [] };
 };
 
+async function ownRun(req: FrogBotRequest, action: string) {
+  if (!req.user) throw frogbotError('auth.unauthenticated', `Sign in to ${action} a research run.`);
+  const id = req.routeParams?.id;
+  if (typeof id !== 'string' || !id) {
+    throw frogbotError('request.invalid', 'The run id is missing.');
+  }
+
+  const found = await req.frogbot.find({
+    collection: RUNS_SLUG,
+    where: { id: { equals: id } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: false,
+    req,
+  });
+
+  const run = found.docs[0];
+  if (!run) {
+    throw frogbotError('doc.not-found', `No deep research run "${id}" that you can read.`);
+  }
+
+  return run;
+}
+
+function relationID(value: unknown): number | string | undefined {
+  if (typeof value === 'number' || typeof value === 'string') return value;
+  if (value && typeof value === 'object' && 'id' in value) {
+    const { id } = value;
+    if (typeof id === 'number' || typeof id === 'string') return id;
+  }
+
+  return undefined;
+}
+
+function saveToFiles({ folder, store }: { folder: string; store: FileStore }): Endpoint {
+  return {
+    method: 'post',
+    path: '/:id/save',
+    handler: async (req) => {
+      const run = await ownRun(req, 'save');
+      const existing = relationID(run.report);
+      if (existing !== undefined) {
+        return Response.json({
+          report: existing,
+          file: formatPointer({ role: 'file', id: existing }),
+        });
+      }
+
+      if (run.status !== 'done' || typeof run.markdown !== 'string') {
+        throw frogbotError('request.invalid', "The report isn't written yet.");
+      }
+
+      const report = await saveReport({
+        folder: typeof run.folder === 'string' && run.folder ? run.folder : folder,
+        markdown: run.markdown,
+        req,
+        store,
+        title: String(run.title),
+      });
+
+      await req.frogbot.update({
+        collection: RUNS_SLUG,
+        id: run.id,
+        data: { report },
+        overrideAccess: true,
+        req,
+      });
+
+      return Response.json({ report, file: formatPointer({ role: 'file', id: report }) });
+    },
+  };
+}
+
 const cancel: Endpoint = {
   method: 'post',
   path: '/:id/cancel',
   handler: async (req) => {
-    if (!req.user) throw frogbotError('auth.unauthenticated', 'Sign in to stop a research run.');
-    const id = req.routeParams?.id;
-    if (typeof id !== 'string' || !id) {
-      throw frogbotError('request.invalid', 'The run id is missing.');
-    }
-
-    const found = await req.frogbot.find({
-      collection: RUNS_SLUG,
-      where: { id: { equals: id } },
-      limit: 1,
-      depth: 0,
-      overrideAccess: false,
-      req,
-    });
-
-    const run = found.docs[0];
-    if (!run) {
-      throw frogbotError('doc.not-found', `No deep research run "${id}" that you can read.`);
-    }
+    const run = await ownRun(req, 'stop');
 
     if (run.status !== 'queued' && run.status !== 'running') {
       return Response.json({ id: run.id, status: run.status });
@@ -84,19 +143,24 @@ const cancel: Endpoint = {
   },
 };
 
-/** One deep research run: what was asked, where it is, and the report file once it's written. */
+/**
+ * One deep research run: what was asked, where it is, and the report once it's written: `file` is its pointer
+ * (`asset:<id>` in the chat it started from, else `file:<id>`), and `report` is its copy in the files collection.
+ */
 export function runsCollection({
-  files,
+  folder,
+  store,
   users,
 }: {
-  files: string;
+  folder: string;
+  store: FileStore;
   users: string;
 }): CollectionConfig {
   return {
     slug: RUNS_SLUG,
     admin: { hidden: true, useAsTitle: 'title' },
     access: { create: () => false, read: own(users), update: () => false, delete: own(users) },
-    endpoints: [cancel],
+    endpoints: [cancel, saveToFiles({ folder, store })],
     hooks: { afterRead: [failStale] },
     fields: [
       { name: 'title', type: 'text', required: true },
@@ -116,7 +180,8 @@ export function runsCollection({
       { name: 'sources', type: 'number', defaultValue: 0 },
       { name: 'failedSearches', type: 'number', defaultValue: 0 },
       { name: 'cited', type: 'json' },
-      { name: 'report', type: 'relationship', relationTo: files },
+      { name: 'file', type: 'text' },
+      { name: 'report', type: 'relationship', relationTo: store.files },
       { name: 'markdown', type: 'textarea' },
       { name: 'error', type: 'text' },
     ],

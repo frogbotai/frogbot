@@ -15,7 +15,7 @@ const startInput = z.object({
     .string()
     .max(120)
     .optional()
-    .describe('The folder to save the report in, only when the person named one.'),
+    .describe('The Files folder to save the report in, only when the person named one.'),
 });
 
 const statusInput = z.object({ runId: z.string().min(1) });
@@ -69,7 +69,8 @@ export function deepResearchTool({
     slug: 'deep_research',
     label: 'Deep research',
     component: CARD,
-    description: `Research a question in depth on the web, in the background, and save a cited markdown report to the app's files (folder "${defaultFolder}" unless the person names another). It takes several minutes. Before calling it, ask the person 1 to 3 short questions with the question tool about scope, time period, sources or the angle they care about, unless the request is already specific. Call it right after they answer. Then tell them it's running, that they can keep chatting or close the tab, and that the card shows progress and links to the report file when it's done. Use deep_research_status to read the report later.`,
+    panel: true,
+    description: `Research a question in depth on the web, in the background, and write a cited markdown report. In a chat the report is saved as a file of the chat, and the person can save it to Files (folder "${defaultFolder}" unless they name another); elsewhere it goes straight to Files. It takes several minutes. Before calling it, ask the person 1 to 3 short questions with the question tool about scope, time period, sources or the angle they care about, unless the request is already specific. Call it right after they answer. Then tell them it's running, that they can keep chatting or close the tab, and that the card shows progress and opens the report beside the chat when it's done. Use deep_research_status to read the report later.`,
     inputSchema: startInput,
     execute: async ({ folder, question, title }, ctx) => {
       const user = ctx.req.user;
@@ -124,7 +125,7 @@ export const deepResearchStatusTool: Tool<typeof statusInput, Record<string, unk
   slug: 'deep_research_status',
   label: 'Deep research status',
   description:
-    "Check a deep research run started with deep_research, by its runId. Once it's done, returns the report's file ID and its markdown, so you can summarize it or answer questions from it.",
+    "Check a deep research run started with deep_research, by its runId. Once it's done, returns the report's markdown and `file`, its file pointer (such as asset:12), which file tools take, so you can summarize it, answer from it, or pass it on.",
   inputSchema: statusInput,
   maxOutput: { bytes: 200_000, lines: 5000 },
   execute: async ({ runId }, ctx) => {
@@ -139,7 +140,6 @@ export const deepResearchStatusTool: Tool<typeof statusInput, Record<string, unk
 
     const run = found.docs[0];
     if (!run) throw new Error(`No deep research run "${runId}" that you can read.`);
-    const report = run.report as { id?: number | string } | number | string | null | undefined;
     const base = {
       runId,
       title: run.title,
@@ -152,7 +152,7 @@ export const deepResearchStatusTool: Tool<typeof statusInput, Record<string, unk
 
     return {
       ...base,
-      fileId: typeof report === 'object' && report ? report.id : report,
+      file: run.file,
       report: run.markdown,
       cited: run.cited ?? [],
     };

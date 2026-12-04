@@ -73,6 +73,7 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
     }
 
     const users = userSlug(config);
+    const store = { files, folders, folderField: FOLDER_FIELD };
     const tools = [
       deepResearchTool({
         defaultFolder: folder,
@@ -95,7 +96,7 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
 
     return {
       ...config,
-      collections: [...config.collections, runsCollection({ files, users })],
+      collections: [...config.collections, runsCollection({ folder, store, users })],
       agents: (config.agents ?? []).map((agent) => {
         if (!agentSlugs.has(agent.slug)) return agent;
         const own = agent.tools ?? [];
@@ -115,7 +116,7 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
             maxSearches: whole('maxSearches', options.maxSearches, 40, 500),
             model,
             search: options.search,
-            store: { files, folders, folderField: FOLDER_FIELD },
+            store,
             timeoutMinutes: whole('timeoutMinutes', options.timeoutMinutes, 20, 240),
             users,
           }),

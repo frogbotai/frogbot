@@ -3,7 +3,8 @@ import type { FrogBotRequest } from 'frogbot';
 /** The folder field the files collection files into, and the folders collection it points at. */
 export type FileStore = { files: string; folders: string; folderField: string };
 
-function fileName(title: string): string {
+/** The report's file name: its title, made safe for a file system, as `<title>.md`. */
+export function fileName(title: string): string {
   const base = [...title]
     .map((character) => (character < ' ' || '\\/:*?"<>|'.includes(character) ? ' ' : character))
     .join('')

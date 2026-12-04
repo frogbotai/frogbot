@@ -1,7 +1,14 @@
 import { createHttp } from '@frogbotai/piece-http';
-import type { FrogBotRequest, ModelId, PieceAction, TaskConfig } from 'frogbot';
+import {
+  formatPointer,
+  type FrogBotRequest,
+  type ModelId,
+  type PieceAction,
+  type TaskConfig,
+} from 'frogbot';
+import { saveChatAsset } from 'frogbot/tools';
 
-import { type FileStore, saveReport } from './report.js';
+import { fileName, type FileStore, saveReport } from './report.js';
 import {
   MAX_PAGE_CHARACTERS,
   research,
@@ -70,6 +77,60 @@ export function searcher(settings: ResearchSettings, req: FrogBotRequest) {
         }),
     );
   };
+}
+
+async function saveRun({
+  markdown,
+  req,
+  run,
+  settings,
+  title,
+}: {
+  markdown: string;
+  req: FrogBotRequest;
+  run: Record<string, unknown>;
+  settings: ResearchSettings;
+  title: string;
+}): Promise<{ file: string; report?: number | string }> {
+  const chat = req.frogbot.config.chat;
+  const chatId = typeof run.chat === 'string' && run.chat ? run.chat : undefined;
+
+  if (chat.enabled && chatId !== undefined) {
+    const found = await req.frogbot.find({
+      collection: chat.chatsSlug,
+      where: { id: { equals: chatId } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+      req,
+    });
+
+    const target = found.docs[0];
+    if (target) {
+      const asset = await saveChatAsset({
+        ctx: {
+          req,
+          agent: { slug: TASK_SLUG, runId: String(run.id), chatId: target.id },
+          overrideAccess: false,
+        },
+        filename: fileName(title),
+        mimeType: 'text/markdown',
+        data: Buffer.from(markdown, 'utf8'),
+      });
+
+      return { file: formatPointer({ role: 'asset', id: asset.id }) };
+    }
+  }
+
+  const report = await saveReport({
+    folder: typeof run.folder === 'string' && run.folder ? run.folder : settings.folder,
+    markdown,
+    req,
+    store: settings.store,
+    title,
+  });
+
+  return { file: formatPointer({ role: 'file', id: report }), report };
 }
 
 /** The job that runs one deep research run and saves its report. */
@@ -154,15 +215,9 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
         await update({ topics: ['Writing the report'], sources: found.sources.length });
         const { markdown, sources } = await writeReport(loop, question, title, found);
         await stillWanted();
-        const report = await saveReport({
-          folder: typeof run.folder === 'string' && run.folder ? run.folder : settings.folder,
-          markdown,
-          req: asUser,
-          store: settings.store,
-          title,
-        });
+        const saved = await saveRun({ run, markdown, req: asUser, settings, title });
 
-        await update({ status: 'done', report, markdown, topics: [], cited: sources });
+        await update({ status: 'done', ...saved, markdown, topics: [], cited: sources });
       } catch (error) {
         if (error instanceof RunStopped) return { output: {} };
         const message = error instanceof Error ? error.message : String(error);

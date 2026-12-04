@@ -4,6 +4,7 @@ import './DeepResearchCard.css';
 
 import { Button } from '@frogbotai/ui';
 import { useConfig } from '@frogbotai/ui/admin';
+import { Markdown } from '@frogbotai/ui/chat';
 import { ToolCard, type ToolCardStatus, type ToolRendererProps } from '@frogbotai/ui/chat/tools';
 import { useEffect, useState } from 'react';
 
@@ -17,7 +18,7 @@ type Run = {
   failedSearches?: number | null;
   error?: string | null;
   markdown?: string | null;
-  report?: { id: number | string; url?: string | null } | number | string | null;
+  report?: { id: number | string } | number | string | null;
 };
 
 const POLL_MS = 3000;
@@ -33,10 +34,17 @@ function started(output: unknown): Started | undefined {
     : undefined;
 }
 
+function reportID(run: Run | undefined): number | string | undefined {
+  const report = run?.report;
+
+  return report && typeof report === 'object' ? report.id : (report ?? undefined);
+}
+
 function useRun(runId: string | undefined): {
   run?: Run;
   failed?: string;
   stop: () => Promise<void>;
+  save: () => Promise<void>;
 } {
   const { config } = useConfig();
   const [run, setRun] = useState<Run>();
@@ -102,7 +110,19 @@ function useRun(runId: string | undefined): {
     setRun((current) => (current ? { ...current, status: 'cancelled', topics: [] } : current));
   };
 
-  return { run, failed, stop };
+  const save = async () => {
+    const response = await fetch(`${base}/save`, { method: 'POST', credentials: 'include' });
+    if (!response.ok) {
+      setFailed(`Could not save the report to Files (error ${response.status}).`);
+
+      return;
+    }
+
+    const saved = (await response.json()) as { report: number | string };
+    setRun((current) => (current ? { ...current, report: saved.report } : current));
+  };
+
+  return { run, failed, stop, save };
 }
 
 function progress(run: Run | undefined): string {
@@ -128,12 +148,12 @@ function progress(run: Run | undefined): string {
   return `${searching}${sources}${dropped}`;
 }
 
-/** The chat card for `deep_research`: live progress while the run works, then the report. */
-export function DeepResearchCard({ part }: ToolRendererProps) {
+/** The chat card for `deep_research`: live progress while the run works, then the report beside the chat. */
+export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRendererProps) {
   const { config } = useConfig();
   const output = part.state === 'output-available' ? started(part.output) : undefined;
   const input = part.input as { title?: string } | undefined;
-  const { failed, run, stop } = useRun(output?.runId);
+  const { failed, run, save, stop } = useRun(output?.runId);
   const title = run?.title ?? output?.title ?? input?.title ?? 'Deep research';
 
   if (part.state === 'output-error' || part.state === 'output-denied') {
@@ -148,7 +168,7 @@ export function DeepResearchCard({ part }: ToolRendererProps) {
     );
   }
 
-  const report = run?.report && typeof run.report === 'object' ? run.report : undefined;
+  const report = reportID(run);
   const going =
     !failed && (run === undefined || run.status === 'queued' || run.status === 'running');
 
@@ -171,9 +191,60 @@ export function DeepResearchCard({ part }: ToolRendererProps) {
           : (failed ?? progress(run));
 
   const filePath =
-    report && output?.filesCollection
-      ? `${config.routes.admin}/collections/${output.filesCollection}/${report.id}`
+    report !== undefined && output?.filesCollection
+      ? `${config.routes.admin}/collections/${output.filesCollection}/${report}`
       : undefined;
+
+  const files =
+    run?.status !== 'done' || !output?.filesCollection ? null : filePath ? (
+      <Button asChild size="sm" variant="outline">
+        <a href={filePath}>Open in Files</a>
+      </Button>
+    ) : (
+      <Button size="sm" variant="outline" onClick={() => void save()}>
+        Save to Files
+      </Button>
+    );
+
+  const stopButton =
+    going && output ? (
+      <Button size="sm" variant="outline" onClick={() => void stop()}>
+        Stop
+      </Button>
+    ) : null;
+
+  if (placement === 'panel') {
+    return (
+      <div className="fb-deep-research__panel">
+        {files || stopButton ? (
+          <div className="fb-deep-research__actions">
+            {files}
+            {stopButton}
+          </div>
+        ) : null}
+        {run?.status === 'done' && run.markdown ? (
+          <div className="fb-deep-research__report">
+            <Markdown>{run.markdown}</Markdown>
+          </div>
+        ) : (
+          <p className="fb-deep-research__status" role="status">
+            {subtitle}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const open =
+    openPanel && run?.status === 'done' ? (
+      <Button size="sm" onClick={openPanel}>
+        Open report
+      </Button>
+    ) : openPanel && going && output ? (
+      <Button size="sm" variant="outline" onClick={openPanel}>
+        Open
+      </Button>
+    ) : null;
 
   return (
     <ToolCard
@@ -183,17 +254,11 @@ export function DeepResearchCard({ part }: ToolRendererProps) {
       title={title}
       subtitle={subtitle}
       footer={
-        run?.status === 'done' && filePath ? (
+        open || files || stopButton ? (
           <div className="fb-deep-research__actions">
-            <Button asChild size="sm" variant="outline">
-              <a href={filePath}>Open in Files</a>
-            </Button>
-          </div>
-        ) : going && output ? (
-          <div className="fb-deep-research__actions">
-            <Button size="sm" variant="outline" onClick={() => void stop()}>
-              Stop
-            </Button>
+            {open}
+            {files}
+            {stopButton}
           </div>
         ) : undefined
       }

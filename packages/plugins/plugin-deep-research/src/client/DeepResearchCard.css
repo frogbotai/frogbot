@@ -1,4 +1,21 @@
 .fb-deep-research__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--fb-space-2, 8px);
+}
+
+.fb-deep-research__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-space-4, 16px);
+  padding: var(--fb-space-4, 16px) var(--fb-space-6, 24px) var(--fb-space-8, 32px);
+}
+
+.fb-deep-research__status {
+  margin: 0;
+  color: var(--fb-muted-foreground, inherit);
+}
+
+.fb-deep-research__report h2 {
+  margin-top: 1.5em;
 }
