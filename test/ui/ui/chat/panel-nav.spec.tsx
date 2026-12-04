@@ -67,7 +67,7 @@ describe('a record open in the chat panel', () => {
     );
 
     await act(() => Promise.resolve());
-    act(() => void panel.open({ id: 'notes', kind: 'file', label: 'notes.md' }));
+    act(() => void panel.open({ id: 'notes', kind: 'asset', label: 'notes.md' }));
 
     act(
       () =>

@@ -263,7 +263,7 @@ describe('Chat', () => {
   it('sends context parts with each message until their chip is removed', async () => {
     const context = {
       type: 'data-panel-context' as const,
-      data: { kind: 'file', id: '12', label: 'report.pdf' },
+      data: { kind: 'asset', id: '12', label: 'report.pdf' },
     };
 
     render(<Chat agent="support" contextParts={[context]} />);

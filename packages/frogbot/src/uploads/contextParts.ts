@@ -2,7 +2,7 @@ import type { PanelContextPartData } from '@frogbotai/protocol';
 
 import { artifactIdOf, artifactPointer } from '../artifacts/pointer.js';
 import { cutIndex, limitText } from './office/limitText.js';
-import { formatPointer, looksLikePointer, parsePointer } from './pointer.js';
+import { type FilePointerRole, formatPointer, looksLikePointer, parsePointer } from './pointer.js';
 
 const MAX_ID = 256;
 const MAX_NAME = 64;
@@ -47,14 +47,20 @@ export function mentionText(data: unknown): string | undefined {
   return `Mentioned: ${pointer({ source, id, label })}`;
 }
 
-function filePointer(id: string): string | undefined {
-  if (!looksLikePointer(id)) return filePointer(`asset:${id}`);
-
+function filePointer(role: FilePointerRole, id: string): string | undefined {
   try {
-    return formatPointer(parsePointer(id));
+    const pointer = looksLikePointer(id) ? parsePointer(id) : { role, id };
+
+    return pointer.role === role ? formatPointer(pointer) : undefined;
   } catch {
     return undefined;
   }
+}
+
+function panelId(kind: string, id: string): string | undefined {
+  if (kind === 'asset' || kind === 'file') return filePointer(kind, id);
+
+  return kind === 'artifact' ? artifactRef(id) : id;
 }
 
 function artifactRef(id: string): string | undefined {
@@ -67,9 +73,9 @@ function artifactRef(id: string): string | undefined {
 
 /**
  * The `data-panel-context` part as an escaped pointer to what the side panel showed, with the
- * person's selection capped. A file's id is its pointer, `asset:12` for a chat asset, and an
- * artifact's is `artifact:7`. A part with
- * a missing or oversized `kind` or `id`, or a file or artifact id that isn't a pointer, is dropped.
+ * person's selection capped. A chat asset's id becomes its pointer, `asset:12`, a files
+ * collection file's `file:7`, and an artifact's `artifact:7`. A part with a missing or oversized
+ * `kind` or `id`, or an id that isn't its kind's pointer, is dropped.
  */
 export function panelContextText(data: unknown): string | undefined {
   if (!isFields(data)) return undefined;
@@ -79,7 +85,7 @@ export function panelContextText(data: unknown): string | undefined {
 
   const fields: Partial<PanelContextPartData> = {
     kind,
-    id: id && kind === 'file' ? filePointer(id) : id && kind === 'artifact' ? artifactRef(id) : id,
+    id: kind && id ? panelId(kind, id) : undefined,
     label: clip(data.label, MAX_LABEL),
     selection: clip(data.selection, MAX_SELECTION),
   };

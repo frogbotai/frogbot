@@ -350,14 +350,14 @@ describe('toAgentModelMessages', () => {
         { type: 'data-panel-context', data: { kind: ['file'], id: '1', label: 'a' } } as never,
         {
           type: 'data-panel-context',
-          data: { kind: 'file', id: '1', label: 'L'.repeat(300) },
+          data: { kind: 'asset', id: '1', label: 'L'.repeat(300) },
         } as never,
       ),
     ]);
 
     expect(texts(messages)).toEqual([
       'Hi',
-      `Open in the side panel: {"kind":"file","id":"asset:1","label":"${'L'.repeat(200)}…"}`,
+      `Open in the side panel: {"kind":"asset","id":"asset:1","label":"${'L'.repeat(200)}…"}`,
     ]);
   });
 

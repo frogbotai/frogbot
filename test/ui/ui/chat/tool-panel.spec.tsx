@@ -146,7 +146,7 @@ describe('tool views in the chat panel', () => {
 
     expect(panel.entry).toBeUndefined();
 
-    act(() => void panel.open({ id: 'notes', kind: 'file', label: 'notes.md' }));
+    act(() => void panel.open({ id: 'notes', kind: 'asset', label: 'notes.md' }));
 
     rerender(
       tree(
@@ -157,7 +157,7 @@ describe('tool views in the chat panel', () => {
       ),
     );
 
-    expect(panel.entry).toMatchObject({ kind: 'file', id: 'notes' });
+    expect(panel.entry).toMatchObject({ kind: 'asset', id: 'notes' });
     expect(screen.getAllByRole('button', { name: 'Open browser' })).toHaveLength(2);
   });
 

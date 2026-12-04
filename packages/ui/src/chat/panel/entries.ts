@@ -5,7 +5,7 @@ import { useArtifact } from '../artifacts/context.js';
 import type { ChatContextPart } from '../context-chips.js';
 
 /** The entry kinds the chat panel has a view for. */
-export const chatPanelKinds: readonly string[] = ['file', 'record'];
+export const chatPanelKinds: readonly string[] = ['asset', 'record'];
 
 /**
  * Whether the chat panel can show `entry` and its content named it. An entry read from `?panel=`
@@ -55,23 +55,21 @@ export type ChatRecordPanelProps = { collection: string; id: string };
 /** A file held in memory for an entry with no stored file, such as pasted text or a file not sent yet. */
 export type ChatPanelLocalFile = { blob: Blob; name: string };
 
-const ASSET_POINTER = /^asset:([A-Za-z0-9_-]{1,64})$/;
+const ASSET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** The panel entry for a stored chat file, its id the asset's pointer, as in `asset:12`. */
+/** The panel entry for a stored chat file, so the URL holds its pointer, as in `?panel=asset:12`. */
 export function fileEntry({ id, name }: { id: number | string; name: string }): SidePanelEntry {
-  return { id: `asset:${id}`, kind: 'file', label: name };
+  return { id: String(id), kind: 'asset', label: name };
 }
 
-/** The chat asset id a file entry's pointer names; a plain id is taken as one too. */
+/** The chat asset id an `asset` entry names; a file held in memory names none. */
 export function assetFromEntry(entry: SidePanelEntry): string | undefined {
-  if (entry.kind !== 'file') return undefined;
-
-  return ASSET_POINTER.exec(entry.id)?.[1] ?? (entry.id.includes(':') ? undefined : entry.id);
+  return entry.kind === 'asset' && ASSET_ID.test(entry.id) ? entry.id : undefined;
 }
 
 /** The panel entry for a file held in memory; `key` tells it apart from other local files. */
 export function localFileEntry(file: ChatPanelLocalFile, key: string): SidePanelEntry {
-  return { data: file, id: `local:${key}`, kind: 'file', label: file.name };
+  return { data: file, id: `local:${key}`, kind: 'asset', label: file.name };
 }
 
 /** The panel entry for a record. */
