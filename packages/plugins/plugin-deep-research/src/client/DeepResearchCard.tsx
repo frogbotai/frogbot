@@ -253,7 +253,16 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
             </div>
           </>
         ) : (
-          <Progress run={run} status={detail ?? subtitle ?? 'Starting'} />
+          <Progress
+            run={run}
+            status={
+              (run?.status === 'running' && !run.finishNow && !view.notice && !view.reconnecting
+                ? subtitle
+                : detail) ??
+              subtitle ??
+              'Starting'
+            }
+          />
         )}
       </div>
     );
@@ -264,7 +273,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
       <Button size="sm" onClick={openPanel}>
         Open report
       </Button>
-    ) : openPanel && going && output ? (
+    ) : openPanel && going && output && !confirming ? (
       <Button size="sm" variant="outline" onClick={openPanel}>
         Open
       </Button>

@@ -189,7 +189,10 @@ describe('DeepResearchCard', () => {
 
     render(<DeepResearchCard part={started} placement="panel" />);
 
-    await screen.findByText('Searching: frogs');
+    await screen.findByText('1 source');
+
+    expect(screen.getByText('frogs')).toBeTruthy();
+
     await vi.advanceTimersByTimeAsync(3000);
     await screen.findByText('Frogs jump about 20 times their length.');
 

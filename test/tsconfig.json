@@ -18,6 +18,7 @@
     "auth-strategies",
     "board",
     "browser/fixtures/chat-assets",
+    "browser/fixtures/deep-research",
     "browser/fixtures/custom-field",
     "browser/fixtures/dojo",
     "browser/fixtures/forms",

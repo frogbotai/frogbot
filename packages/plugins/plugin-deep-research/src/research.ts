@@ -153,7 +153,7 @@ async function learn(
         followUps: z.array(z.string()),
       }),
     }),
-    abortSignal: AbortSignal.any([loop.signal, AbortSignal.timeout(MODEL_CALL_MS)]),
+    abortSignal: AbortSignal.timeout(MODEL_CALL_MS),
     req: loop.req,
   });
 
@@ -262,6 +262,15 @@ export async function research(loop: ResearchLoop, question: string): Promise<Fi
   const seen = new Map<string, { url: string; title: string }>();
   let used = 0;
   let failed = 0;
+  let topics: string[] = [];
+  const report = () =>
+    loop.onProgress({
+      topics,
+      sources: seen.size,
+      failed,
+      recent: [...seen.values()].slice(-RECENT),
+    });
+
   const running: Running = {
     ...loop,
     search: async (query: string) => {
@@ -275,19 +284,19 @@ export async function research(loop: ResearchLoop, question: string): Promise<Fi
         seen.set(url, { url, title });
       }
 
+      await report();
+
       return results;
     },
     think: (task) => modelSlot(task),
     failed: () => {
       failed += 1;
     },
-    progress: (topics) =>
-      loop.onProgress({
-        topics,
-        sources: seen.size,
-        failed,
-        recent: [...seen.values()].slice(-RECENT),
-      }),
+    progress: (next) => {
+      topics = next;
+
+      return report();
+    },
   };
 
   const found = await explore(running, question, loop.breadth, loop.depth, {
