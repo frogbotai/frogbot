@@ -2,7 +2,7 @@
   "name": "frogbot-test-suite",
   "version": "0.0.0",
   "private": true,
-  "description": "Firmware integration + e2e test suite. Mirrors Payload's `test/` package layout \u2014 owns its own `\"type\": \"module\"` so config files load as ESM, owns test-only devDependencies, and exposes thin proxy scripts back to the root.",
+  "description": "Firmware integration + e2e test suite. Mirrors Payload's `test/` package layout — owns its own `\"type\": \"module\"` so config files load as ESM, owns test-only devDependencies, and exposes thin proxy scripts back to the root.",
   "type": "module",
   "scripts": {
     "test": "pnpm -C \"../\" run test",
@@ -90,6 +90,7 @@
     "@frogbotai/plugin-notifications": "workspace:*",
     "@frogbotai/plugin-redirects": "workspace:*",
     "@frogbotai/plugin-roles": "workspace:*",
+    "@frogbotai/plugin-saml": "workspace:*",
     "@frogbotai/plugin-sentry": "workspace:*",
     "@frogbotai/plugin-seo": "workspace:*",
     "@frogbotai/plugin-stripe": "workspace:*",
@@ -140,6 +141,7 @@
     "read-excel-file": "9.3.10",
     "sharp": "0.35.5",
     "xlsx": "^0.18.5",
+    "xml-crypto": "6.4.0",
     "zod": "^4.3.6"
   }
 }

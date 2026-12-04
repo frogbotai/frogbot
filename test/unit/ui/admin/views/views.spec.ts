@@ -157,6 +157,7 @@ const server = {
 };
 
 const { ChatView } = await import('../../../../../packages/ui/src/admin/views/Chat/index.js');
+const GOOGLE_FAVICONS = 'https://www.google.com/s2/favicons?domain={host}&sz=32';
 const { CollectionViewShell } =
   await import('../../../../../packages/ui/src/admin/views/CollectionViewShell.js');
 
@@ -580,6 +581,7 @@ describe('FrogBot admin views', () => {
       chatId: 'chat-1',
       chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
+      faviconTemplate: GOOGLE_FAVICONS,
       initialChat: {
         id: 'chat-1',
         agent: 'general',
@@ -652,6 +654,7 @@ describe('FrogBot admin views', () => {
       agent: 'general',
       chatsSlug: 'conversations',
       documentPath: '/control/collections/conversations',
+      faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],
     });
   });
@@ -670,6 +673,7 @@ describe('FrogBot admin views', () => {
       agent: 'general',
       chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
+      faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],
     });
   });
@@ -687,8 +691,23 @@ describe('FrogBot admin views', () => {
       agent: 'general',
       chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
+      faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],
     });
+  });
+
+  it.each([
+    ['https://icons.duckduckgo.com/ip3/{host}.ico', 'https://icons.duckduckgo.com/ip3/{host}.ico'],
+    [false, undefined],
+  ])('ChatView passes admin.chat.faviconUrl %s to the client', async (faviconUrl, expected) => {
+    const element = await ChatView({
+      doc: {},
+      payload: { config: { admin: { chat: { faviconUrl } }, routes: { admin: '/admin' } } },
+      routeSegments: [],
+      user: { id: 'user-1' },
+    } as never);
+
+    expect(element?.props.faviconTemplate).toBe(expected);
   });
 
   it('ChatView does not query when canonical view auth has no user', async () => {

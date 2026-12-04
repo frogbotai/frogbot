@@ -78,7 +78,8 @@
   }
 
   .fb-link-list__host {
-    flex-shrink: 2;
+    max-width: 50%;
+    flex-shrink: 0;
     color: var(--color-text-secondary);
   }
 

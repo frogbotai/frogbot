@@ -174,8 +174,11 @@ export type {
 } from './ai/types.js';
 export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
 export { firstUser } from './auth/firstUser.js';
+export type { CompleteSignInArgs } from './auth/signIn/complete.js';
+export { completeSignIn } from './auth/signIn/complete.js';
 export type { FinishSignInArgs } from './auth/signIn/finish.js';
 export { finishSignIn } from './auth/signIn/finish.js';
+export { enableSignIn } from './auth/signIn/validate.js';
 export type {
   AuthConfig,
   AuthStrategy,

@@ -50,6 +50,8 @@ An action's `run` receives the agent run's `overrideAccess` (or the call's, defa
 
 An action is also a tool object, so you change one by spreading it: `{ ...googleSheets.updateRow, approval: 'ask' }` asks a person before each call and keeps the action's connection. Listed next to the whole piece, it replaces the piece's tool of the same slug. See [Change a tool you didn't write](/agents/overview#change-a-tool-you-didnt-write).
 
+An action can also name a chat card with `component`, an import-map path that its tool carries, as the [web search pieces](/chat/ui-registries#cards-that-come-with-pieces) do. Spread the action with your own `component` to replace it.
+
 Tool slugs combine the instance slug and action name, such as `google-sheets_getRows`, so tools from different pieces do not collide. See [Google actions](/pieces/index#google-actions) for the action inventory and key input details.
 
 ## Factory options

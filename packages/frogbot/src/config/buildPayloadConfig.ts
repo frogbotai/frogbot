@@ -56,6 +56,17 @@ const noopEmailAdapter: PayloadEmailAdapter<void> = ({ payload }) => ({
   },
 });
 
+const FROGBOT_TRANSLATIONS = {
+  back: 'Back',
+  continueWith: 'Continue with {{label}}',
+  or: 'or',
+  signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
+  signInSignUpClosed: "This app doesn't let new people sign up. Ask an admin to add you.",
+  signInUnverifiedEmail: 'Verify your email with the provider, then try again.',
+  signInExpired: 'That sign-in took too long. Try again.',
+  signInFailed: 'Sign-in failed. Try again, or ask an admin.',
+};
+
 export function buildPayloadConfig({
   config,
   onInit,
@@ -196,7 +207,7 @@ export function buildPayloadConfig({
     out.collections = collections.map((collection) => withLocalizedRowRepair(collection, blocks));
   }
 
-  if (collections.some((collection) => collection.custom?.frogbot?.signIn?.length)) {
+  if (collections.some((collection) => collection.custom?.frogbot?.signInCollection)) {
     const adapter = config.db as PayloadConfig['db'];
     const db: PayloadConfig['db'] = {
       ...adapter,
@@ -381,34 +392,40 @@ export function buildPayloadConfig({
 
   const i18n = (
     config as {
-      i18n?: { translations?: Record<string, unknown> } & Record<string, unknown>;
+      i18n?: {
+        supportedLanguages?: Record<string, unknown>;
+        translations?: Record<string, Record<string, Record<string, unknown>> | undefined>;
+      } & Record<string, unknown>;
     }
   ).i18n;
 
-  const en = i18n?.translations?.en as
-    | ({
-        general?: Record<string, unknown>;
-        upload?: Record<string, unknown>;
-      } & Record<string, unknown>)
-    | undefined;
+  const languages = new Set([
+    'en',
+    ...Object.keys(i18n?.supportedLanguages ?? {}),
+    ...Object.keys(i18n?.translations ?? {}),
+  ]);
 
-  out.i18n = {
-    ...i18n,
-    translations: {
-      ...i18n?.translations,
-      en: {
-        ...en,
-        general: {
-          payloadSettings: 'FrogBot Settings',
-          ...en?.general,
+  const translations = Object.fromEntries(
+    [...languages].map((language) => {
+      const own = i18n?.translations?.[language];
+
+      return [
+        language,
+        {
+          ...own,
+          frogbot: { ...FROGBOT_TRANSLATIONS, ...own?.frogbot },
+          ...(language === 'en'
+            ? {
+                general: { payloadSettings: 'FrogBot Settings', ...own?.general },
+                upload: { pasteURL: 'Paste link', ...own?.upload },
+              }
+            : {}),
         },
-        upload: {
-          pasteURL: 'Paste link',
-          ...en?.upload,
-        },
-      },
-    },
-  };
+      ];
+    }),
+  );
+
+  out.i18n = { ...i18n, translations };
 
   if (payloadPlugins?.length) out.plugins = payloadPlugins;
   if (storage.length) out.storage = storage;

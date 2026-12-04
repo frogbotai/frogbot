@@ -75,6 +75,11 @@ export type PieceActionDefinition<
   annotations?: ToolAnnotations;
   /** Whether a person approves each call when an agent runs this action. @default false */
   approval?: ToolApprovalOption;
+  /**
+   * The chat card for this action's calls, as an import-map path, copied onto the action's tool.
+   * An app's own tool with the same slug, and its `component`, replaces it.
+   */
+  component?: Tool['component'];
   options?: Partial<{
     [TKey in keyof z.output<TInput>]: (args: {
       input: Partial<z.output<TInput>>;

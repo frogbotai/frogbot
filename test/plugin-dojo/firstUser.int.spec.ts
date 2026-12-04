@@ -75,7 +75,7 @@ describe('dojo() on an app shared to Dojo empty', () => {
   it('"Continue with Dojo" with the sharer\'s email signs in as the seeded user', async () => {
     const [seeded] = await users();
 
-    expect(await signIn(sharer)).toBe(seeded.id);
+    expect(await signIn(sharer)).toEqual({ id: seeded.id, created: false });
   });
 
   it("refuses another Dojo account through the collection's own access.create", async () => {

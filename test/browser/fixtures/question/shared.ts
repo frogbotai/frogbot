@@ -30,6 +30,17 @@ export const robotSettings = { label: 'Robot', path: 'robot' };
 export const hiddenSettings = { label: 'Vault', path: 'vault' };
 export const agentSlug = 'questioner';
 export const pickerAgentSlug = 'picker';
+export const searchAgentSlug = 'searcher';
+export const ownSearchAgentSlug = 'own-searcher';
+export const searchChatPath = '/browser/search-chat';
+export const searchResults = [
+  {
+    title: 'Tree frog',
+    url: 'https://en.wikipedia.org/wiki/Tree_frog',
+    description: 'A <strong>tree frog</strong> spends most of its life in trees.',
+  },
+  { title: 'Frog care', url: 'https://frogs.example/care', description: 'Feeding &amp; housing.' },
+];
 export const modelPort = Number(process.env.FROGBOT_TEST_PORT_OFFSET ?? 0) + 3129;
 export const chatPicksPreference = 'frogbot-chat-picks';
 export const turnsSlug = 'frogbot-chat-turns';

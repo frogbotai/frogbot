@@ -15,6 +15,8 @@ export type ToolActions = {
   dockedToolCallIds?: ReadonlySet<string>;
   isReadonly?: boolean;
   channelLabel?: string;
+  /** The names people see for tools, by tool slug, from the agent's manifest entry. */
+  toolLabels?: Readonly<Record<string, string>>;
 };
 
 export const ToolActionsContext = createContext<ToolActions | undefined>(undefined);

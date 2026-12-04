@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress } from '../../../packages/pieces/piece-http/src/address.js';
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
 
+vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
+
 const lookups = vi.hoisted(() => ({ rebind: false, calls: 0 }));
 
 vi.mock('node:dns/promises', async (original) => {
@@ -336,6 +338,76 @@ describe('fetchPage', () => {
     expect(result.content).not.toMatch(/alert|\.x\{/);
   });
 
+  it("returns an HTML page's title from its head, and none for other text", async () => {
+    const page = await http.fetchPage({
+      input: {
+        url: await serve(
+          '<html><head><title> Frogs &amp; toads &#8211; &#x27;n&#39; &#60;more&#62; </title></head><body><title>Late</title></body></html>',
+        ),
+      },
+      req: {} as never,
+    });
+
+    const bare = await http.fetchPage({
+      input: {
+        url: await serve(
+          '<!doctype html><body><svg><title>Menu icon</title></svg><p>Hi</p></body>',
+        ),
+      },
+      req: {} as never,
+    });
+
+    const markdown = await http.fetchPage({
+      input: { url: await serve('<title>No</title>', { 'content-type': 'text/markdown' }) },
+      req: {} as never,
+    });
+
+    expect(page.title).toBe("Frogs & toads – 'n' <more>");
+    expect(bare).not.toHaveProperty('title');
+    expect(markdown).not.toHaveProperty('title');
+  });
+
+  it('decodes a title once, named entities included, skipping comments and collapsing whitespace', async () => {
+    const result = await http.fetchPage({
+      input: {
+        url: await serve(
+          '<html><head><!-- <title>Old</title> --><title>\n  Frogs&rsquo; guide &mdash;\n  &amp;lt;b&amp;gt; &amp;#39;\n</title></head><body></body></html>',
+        ),
+      },
+      req: {} as never,
+    });
+
+    expect(result.title).toBe('Frogs\u2019 guide \u2014 &lt;b&gt; &#39;');
+  });
+
+  it('keeps the title intact when lowercasing would change its length', async () => {
+    const result = await http.fetchPage({
+      input: { url: await serve('<title>İstanbul İİ guide</title>') },
+      req: {} as never,
+    });
+
+    expect(result.title).toBe('İstanbul İİ guide');
+  });
+
+  it('reads the title of a large page with an unclosed <title> in linear time, capped in length', async () => {
+    for (const body of [
+      `<title>${'a '.repeat(300_000)}`,
+      '<title>'.repeat(80_000),
+      `<title>${'x'.repeat(2_000)}</title>`,
+    ]) {
+      const url = await serve(body);
+      const started = performance.now();
+      const result = await http.fetchPage({ input: { url, format: 'html' }, req: {} as never });
+
+      expect(performance.now() - started).toBeLessThan(1_000);
+      expect((result.title ?? '').length).toBeLessThanOrEqual(300);
+    }
+  }, 30_000);
+
+  it('names the fetch-page card', () => {
+    expect({ ...http.fetchPage }.component).toBe('@frogbotai/ui/chat#FetchPageToolRender');
+  });
+
   it('returns plain text or the raw HTML when asked', async () => {
     const url = await serve(page);
     const text = await http.fetchPage({ input: { url, format: 'text' }, req: {} as never });
@@ -351,6 +423,53 @@ describe('fetchPage', () => {
     const result = await http.fetchPage({ input: { url }, req: {} as never });
 
     expect(result.content).toBe('# Already markdown');
+  });
+
+  it("returns the page's own https favicon, preferring rel icon over apple-touch-icon", async () => {
+    const url = await serve(`<html><head>
+<link rel="apple-touch-icon" href="https://cdn.example.com/touch.png">
+<link href='https://cdn.example.com/a.ico?v=1&amp;s=2' rel='Shortcut Icon'>
+</head><body>Hi</body></html>`);
+
+    const result = await http.fetchPage({ input: { url }, req: {} as never });
+
+    expect(result.favicon).toBe('https://cdn.example.com/a.ico?v=1&s=2');
+  });
+
+  it('resolves a relative favicon against the final URL and drops it unless https', async () => {
+    const relative = await serve('<link rel="icon" href="/favicon.png"><p>Hi</p>');
+    const plain = await serve('<p>No icon</p>');
+    const text = await serve('<link rel="icon" href="https://cdn.example.com/a.ico">', {
+      'content-type': 'text/plain',
+    });
+
+    for (const url of [relative, plain, text]) {
+      const result = await http.fetchPage({ input: { url }, req: {} as never });
+
+      expect(result).not.toHaveProperty('favicon');
+    }
+  });
+
+  it('reads the favicon from a page of unclosed <link tags in linear time', async () => {
+    for (const body of ['<link '.repeat(50_000), '<link'.repeat(40_000)]) {
+      const url = await serve(body);
+      const started = performance.now();
+
+      await http.fetchPage({ input: { url, timeout: 2 }, req: {} as never });
+
+      expect(performance.now() - started).toBeLessThan(2_000);
+    }
+  }, 60_000);
+
+  it('ignores a commented-out icon link', async () => {
+    const url = await serve(`<html><head>
+<!-- <link rel="icon" href="https://old-cdn.example/retired.ico"> -->
+<link rel="icon" href="https://cdn.example/current.ico">
+</head><body>Hi<!-- <link rel="icon" href="https://unclosed.example/x.ico"></body></html>`);
+
+    const result = await http.fetchPage({ input: { url }, req: {} as never });
+
+    expect(result.favicon).toBe('https://cdn.example/current.ico');
   });
 
   it('refuses binary content', async () => {
