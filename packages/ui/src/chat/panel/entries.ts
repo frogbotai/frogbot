@@ -18,9 +18,18 @@ export type ChatRecordPanelProps = { collection: string; id: string };
 /** A file held in memory for an entry with no stored file, such as pasted text or a file not sent yet. */
 export type ChatPanelLocalFile = { blob: Blob; name: string };
 
-/** The panel entry for a stored chat file. */
+const ASSET_POINTER = /^asset:([A-Za-z0-9_-]{1,64})$/;
+
+/** The panel entry for a stored chat file, its id the asset's pointer, as in `asset:12`. */
 export function fileEntry({ id, name }: { id: number | string; name: string }): SidePanelEntry {
-  return { id: String(id), kind: 'file', label: name };
+  return { id: `asset:${id}`, kind: 'file', label: name };
+}
+
+/** The chat asset id a file entry's pointer names; a plain id is taken as one too. */
+export function assetFromEntry(entry: SidePanelEntry): string | undefined {
+  if (entry.kind !== 'file') return undefined;
+
+  return ASSET_POINTER.exec(entry.id)?.[1] ?? (entry.id.includes(':') ? undefined : entry.id);
 }
 
 /** The panel entry for a file held in memory; `key` tells it apart from other local files. */

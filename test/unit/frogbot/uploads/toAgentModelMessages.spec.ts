@@ -277,7 +277,7 @@ describe('toAgentModelMessages', () => {
 
     expect(texts(messages)).toEqual([
       'Hi',
-      `Open in the side panel: {"kind":"file","id":"1","label":"${'L'.repeat(200)}…"}`,
+      `Open in the side panel: {"kind":"file","id":"asset:1","label":"${'L'.repeat(200)}…"}`,
     ]);
   });
 

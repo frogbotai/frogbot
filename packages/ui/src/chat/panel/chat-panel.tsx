@@ -7,7 +7,12 @@ import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-h
 import type { ChatPlatformAdapter } from '../adapter.js';
 import { useChatProvider } from '../provider.js';
 import { coreFileViewers } from './core-viewers.js';
-import { type ChatRecordPanelProps, isLocalFile, recordFromEntry } from './entries.js';
+import {
+  assetFromEntry,
+  type ChatRecordPanelProps,
+  isLocalFile,
+  recordFromEntry,
+} from './entries.js';
 import { FileView } from './file-view.js';
 import { fileMediaType, type PanelFile } from './file-viewers.js';
 import { useChatPanelNav } from './panel-nav.js';
@@ -24,9 +29,13 @@ async function loadFile(
     return { blob, mediaType: blob.type || 'text/plain', name };
   }
 
-  if (entry.data !== undefined || !adapter.readAttachment) throw new Error('File unavailable');
+  const asset = assetFromEntry(entry);
 
-  const stored = await adapter.readAttachment(entry.id, { signal });
+  if (entry.data !== undefined || !asset || !adapter.readAttachment) {
+    throw new Error('File unavailable');
+  }
+
+  const stored = await adapter.readAttachment(asset, { signal });
   const name = entry.label === entry.id ? stored.filename : entry.label;
 
   if ('text' in stored) {

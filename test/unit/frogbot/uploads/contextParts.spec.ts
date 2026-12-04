@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   mentionText,
   pageContextText,
+  panelContextText,
 } from '../../../../packages/frogbot/src/uploads/contextParts.js';
 
 const page = (content: string) =>
@@ -42,5 +43,17 @@ describe('context parts reaching the model', () => {
 
     expect(text.split('\n')).toHaveLength(1);
     expect(JSON.parse(json)).toEqual({ source: 'pages', id: 'a"}\n', label });
+  });
+
+  it('names a file in the panel by its chat asset pointer', () => {
+    const named = (id: string) => panelContextText({ kind: 'file', id, label: 'report.pdf' });
+
+    expect(named('asset:12')).toBe(
+      'Open in the side panel: {"kind":"file","id":"asset:12","label":"report.pdf"}',
+    );
+    expect(named('12')).toBe(
+      'Open in the side panel: {"kind":"file","id":"asset:12","label":"report.pdf"}',
+    );
+    expect(named('asset:../12')).toBeUndefined();
   });
 });

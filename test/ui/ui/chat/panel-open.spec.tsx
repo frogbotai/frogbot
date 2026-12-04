@@ -121,7 +121,10 @@ describe('opening things in the chat panel', () => {
     window.history.replaceState(null, '', '/admin/chats/1');
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('opens a chat attachment in the panel and holds it in the URL', async () => {
     const user = userEvent.setup();
@@ -130,8 +133,27 @@ describe('opening things in the chat panel', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Open notes.md' }));
 
-    expect(window.location.search).toBe('?panel=file%3Anotes');
+    expect(window.location.search).toBe('?panel=file%3Aasset%3Anotes');
     expect(await within(chatPanel()).findByRole('heading', { name: 'Launch notes' })).toBeTruthy();
+  });
+
+  it("reads a file entry's asset pointer and refuses another store's", async () => {
+    const read = vi.spyOn(adapter, 'readAttachment');
+
+    window.history.replaceState(null, '', '/admin/chats/1?panel=file%3Aasset%3Anotes');
+
+    const first = renderChat(null);
+
+    expect(await within(chatPanel()).findByRole('heading', { name: 'Launch notes' })).toBeTruthy();
+    expect(read).toHaveBeenLastCalledWith('notes', expect.anything());
+
+    first.unmount();
+    read.mockClear();
+    window.history.replaceState(null, '', '/admin/chats/1?panel=file%3Afile%3Anotes');
+    renderChat(null);
+
+    expect(await within(chatPanel()).findByText("This file couldn't be loaded.")).toBeTruthy();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("opens a tool's record source in the panel, not on another page", async () => {

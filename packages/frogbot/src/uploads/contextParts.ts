@@ -1,6 +1,7 @@
 import type { PanelContextPartData } from '@frogbotai/protocol';
 
 import { cutIndex, limitText } from './office/limitText.js';
+import { formatPointer, looksLikePointer, parsePointer } from './pointer.js';
 
 const MAX_ID = 256;
 const MAX_NAME = 64;
@@ -45,16 +46,30 @@ export function mentionText(data: unknown): string | undefined {
   return `Mentioned: ${pointer({ source, id, label })}`;
 }
 
+function filePointer(id: string): string | undefined {
+  if (!looksLikePointer(id)) return filePointer(`asset:${id}`);
+
+  try {
+    return formatPointer(parsePointer(id));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The `data-panel-context` part as an escaped pointer to what the side panel showed, with the
- * person's selection capped. A part with a missing or oversized `kind` or `id` is dropped.
+ * person's selection capped. A file's id is its pointer, `asset:12` for a chat asset. A part with
+ * a missing or oversized `kind` or `id`, or a file id that isn't a pointer, is dropped.
  */
 export function panelContextText(data: unknown): string | undefined {
   if (!isFields(data)) return undefined;
 
+  const kind = text(data.kind, MAX_NAME);
+  const id = text(data.id, MAX_ID);
+
   const fields: Partial<PanelContextPartData> = {
-    kind: text(data.kind, MAX_NAME),
-    id: text(data.id, MAX_ID),
+    kind,
+    id: kind === 'file' && id ? filePointer(id) : id,
     label: clip(data.label, MAX_LABEL),
     selection: clip(data.selection, MAX_SELECTION),
   };
