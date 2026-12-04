@@ -82,6 +82,31 @@ async function writableChat({
   return canWriteChat({ req, chat });
 }
 
+async function existingAssets(
+  value: unknown,
+  { req }: { req: FrogBotRequest },
+): Promise<true | string> {
+  if (!Array.isArray(value) || value.length === 0) return true;
+
+  const ids = value.map(relationId);
+  const unique = new Set(ids.map(String));
+  const message = 'Each asset must be an uploaded chat file.';
+
+  if (ids.includes(undefined)) return message;
+
+  const found = await toPayloadRequest(req)
+    .payload.count({
+      collection: CHAT_ASSETS_SLUG,
+      where: { id: { in: [...unique] } },
+      overrideAccess: true,
+      req: toPayloadRequest(req),
+    })
+    .then(({ totalDocs }) => totalDocs)
+    .catch(() => 0);
+
+  return found === unique.size || message;
+}
+
 /** The `artifact.version-conflict` error, carrying the stored artifact's revision and content. */
 export function versionConflict(artifact: ArtifactDocument | undefined) {
   return frogbotError('artifact.version-conflict', {
@@ -276,7 +301,13 @@ export function defaultChatArtifactsCollection({
       { name: 'chat', type: 'relationship', relationTo: chatsSlug, required: true, index: true },
       { name: 'revision', type: 'number', defaultValue: 1 },
       { name: 'updatedBy', type: 'select', options: ['agent', 'person'], defaultValue: 'person' },
-      { name: 'assets', type: 'relationship', relationTo: CHAT_ASSETS_SLUG, hasMany: true },
+      {
+        name: 'assets',
+        type: 'relationship',
+        relationTo: CHAT_ASSETS_SLUG,
+        hasMany: true,
+        validate: existingAssets,
+      },
     ],
   };
 }
