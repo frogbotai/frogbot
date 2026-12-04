@@ -150,6 +150,32 @@ describe('document kind component', () => {
     expect(setContent).not.toHaveBeenCalled();
   });
 
+  it('undo never brings back content from before an outside update', () => {
+    const { rerender, setContent } = renderDocument({ content: 'Mine', streaming: false });
+
+    rerender(
+      <DocumentArtifact
+        artifact={artifact}
+        content="The agent's version"
+        setActions={() => undefined}
+        setContent={setContent}
+        setPanelContext={() => undefined}
+        streaming={false}
+      />,
+    );
+
+    const editor = screen.getByRole('textbox', { name: 'Document' });
+
+    expect(editor.textContent).toContain("The agent's version");
+
+    act(() => {
+      fireEvent.keyDown(editor, { key: 'z', code: 'KeyZ', ctrlKey: true, metaKey: true });
+    });
+
+    expect(editor.textContent).toContain("The agent's version");
+    expect(setContent).not.toHaveBeenCalled();
+  });
+
   it('edits the markdown in the Source view from the ••• menu', () => {
     const { actions, setContent } = renderDocument({ content: '# Plan', streaming: false });
 
