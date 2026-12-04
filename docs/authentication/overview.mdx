@@ -77,6 +77,7 @@ The following options are available:
 | `lockTime` | `number` | `600000` | Time, in milliseconds, that a user stays locked after failing to log in more times than `maxLoginAttempts` allows. |
 | `loginWithUsername` | `boolean \| LoginWithUsernameOptions` | `false` | Lets users log in with a username. [More details](#login-with-username). |
 | `maxLoginAttempts` | `number` | `5` | Failed logins allowed before the user is locked out for `lockTime`. Set to `0` to disable. |
+| `maxSessionAge` | `number` | — | The longest a session lasts, in seconds from sign-in. Refreshing never extends a session past it: after it, refresh answers 401 and the user signs in again. Needs `useSessions` and must be at least `tokenExpiration`. What a sign-in provider says, such as a role, is read again only at the next sign-in, so a role removed at the provider lasts at most this long. Removing it at once needs SCIM, which FrogBot doesn't support yet. |
 | `removeTokenFromResponses` | `true` | — | Leaves the token out of the bodies of auth responses such as login, refresh, and reset password. The auth cookie is still set. |
 | `strategies` | `AuthStrategy[]` | `[]` | Advanced - custom authentication strategies for this collection. [More details](/authentication/custom-strategies). |
 | `signIn` | `SignInMethod[]` | — | OAuth piece instances that provide interactive login for this collection. [More details](/authentication/sign-in). |

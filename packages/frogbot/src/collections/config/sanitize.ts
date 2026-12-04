@@ -6,6 +6,7 @@ import type {
 
 import type { CollectionView } from '../../admin/views/types.js';
 import { buildAggregateEndpoints } from '../../aggregate/endpoints.js';
+import { sessionAgeHooks, validateMaxSessionAge } from '../../auth/sessionAge.js';
 import { buildSignInEndpoints } from '../../auth/signIn/endpoints.js';
 import { buildSignInStrategy } from '../../auth/signIn/strategy.js';
 import {
@@ -275,7 +276,9 @@ export function sanitizeCollection(
       );
     }
 
+    validateMaxSessionAge({ slug: c.slug, auth: c.auth });
     const {
+      maxSessionAge: _maxSessionAge,
       signIn: _signIn,
       signInErrorURL: _signInErrorURL,
       strategies,
@@ -348,10 +351,21 @@ export function sanitizeCollection(
 
   const setupFrogBot = (args: { req: PayloadRequest }) => bootstrapFrogBot(args, attachFrogBot);
   const { afterError, afterLogout, afterMe } = existingHooks;
+  const maxSessionAge = typeof c.auth === 'object' ? c.auth.maxSessionAge : undefined;
+  const sessionAge = maxSessionAge
+    ? sessionAgeHooks({ collection: c.slug, maxSessionAge })
+    : undefined;
 
   out.hooks = {
     ...existingHooks,
-    beforeOperation: [setupFrogBot, ...(existingHooks.beforeOperation ?? [])],
+    beforeOperation: [
+      setupFrogBot,
+      ...(sessionAge ? [sessionAge.beforeOperation] : []),
+      ...(existingHooks.beforeOperation ?? []),
+    ],
+    ...(sessionAge
+      ? { afterOperation: [...(existingHooks.afterOperation ?? []), sessionAge.afterOperation] }
+      : {}),
     ...(afterMe?.length ? { afterMe: [setupFrogBot, ...afterMe] } : {}),
     ...(afterLogout?.length ? { afterLogout: [setupFrogBot, ...afterLogout] } : {}),
     ...(afterError?.length

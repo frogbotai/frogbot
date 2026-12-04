@@ -20,6 +20,13 @@ describe('sanitizeCollection auth', () => {
 
     expect(collection.auth).toEqual({ tokenExpiration: 60 });
   });
+
+  it('keeps maxSessionAge in FrogBot and caps refresh with collection hooks', () => {
+    const collection = sanitize({ tokenExpiration: 60, maxSessionAge: 60 });
+
+    expect(collection.auth).toEqual({ tokenExpiration: 60 });
+    expect(collection.hooks?.afterOperation).toHaveLength(1);
+  });
 });
 
 describe('sanitizeCollection upload', () => {

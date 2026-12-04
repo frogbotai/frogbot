@@ -64,15 +64,21 @@ export type SupportedTimezones =
 export interface Config {
   auth: {
     users: UserAuthOperations;
+    capped: CappedAuthOperations;
+    coordinated: CoordinatedAuthOperations;
   };
   blocks: {};
   collections: {
     users: User;
+    capped: Capped;
+    coordinated: Coordinated;
     'frogbot-waitpoints': FrogBotWaitpoint;
   };
   collectionsJoins: {};
   collectionsSelect: {
     users: UsersSelect;
+    capped: CappedSelect;
+    coordinated: CoordinatedSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
   };
   db: {
@@ -88,7 +94,7 @@ export interface Config {
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
   };
-  user: User;
+  user: User | Capped | Coordinated;
   jobs: {
     tasks: {
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
@@ -119,6 +125,42 @@ export interface UserAuthOperations {
     password: string;
   };
 }
+export interface CappedAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface CoordinatedAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
@@ -127,14 +169,32 @@ export interface User {
   id: number;
   name?: string | null;
   role?: ('admin' | 'member') | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null);
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -167,6 +227,136 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "capped".
+ */
+export interface Capped {
+  id: number;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'capped';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coordinated".
+ */
+export interface Coordinated {
+  id: number;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'coordinated';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -205,6 +395,66 @@ export interface FrogBotWaitpoint {
 export interface UsersSelect {
   name?: boolean;
   role?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  email?: boolean;
+  resetPasswordToken?: boolean;
+  resetPasswordExpiration?: boolean;
+  salt?: boolean;
+  hash?: boolean;
+  resetPasswordRequestedAt?: boolean;
+  loginAttempts?: boolean;
+  lockUntil?: boolean;
+  sessions?:
+    | boolean
+    | {
+        id?: boolean;
+        createdAt?: boolean;
+        expiresAt?: boolean;
+        refreshCount?: boolean;
+        refreshedAt?: boolean;
+        label?: boolean;
+        type?: boolean;
+        metadata?: boolean;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "capped_select".
+ */
+export interface CappedSelect {
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  email?: boolean;
+  resetPasswordToken?: boolean;
+  resetPasswordExpiration?: boolean;
+  salt?: boolean;
+  hash?: boolean;
+  resetPasswordRequestedAt?: boolean;
+  loginAttempts?: boolean;
+  lockUntil?: boolean;
+  sessions?:
+    | boolean
+    | {
+        id?: boolean;
+        createdAt?: boolean;
+        expiresAt?: boolean;
+        refreshCount?: boolean;
+        refreshedAt?: boolean;
+        label?: boolean;
+        type?: boolean;
+        metadata?: boolean;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coordinated_select".
+ */
+export interface CoordinatedSelect {
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -278,7 +528,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users';
+    relatedCollection: 'users' | 'capped' | 'coordinated';
     where?:
       | {
           [k: string]: unknown;
@@ -300,7 +550,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: 'users'[] | null;
+    excludedCollections?: ('users' | 'capped' | 'coordinated')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

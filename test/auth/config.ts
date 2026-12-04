@@ -1,7 +1,7 @@
-import type { CollectionConfig } from 'frogbot';
+import { type CollectionConfig, enableSignIn } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
-import { usersSlug } from './shared.js';
+import { cappedSlug, coordinatedSlug, usersSlug } from './shared.js';
 
 const Users: CollectionConfig = {
   slug: usersSlug,
@@ -13,4 +13,13 @@ const Users: CollectionConfig = {
   ],
 };
 
-export default await buildTestConfig({ collections: [Users] });
+const Capped: CollectionConfig = {
+  slug: cappedSlug,
+  auth: { maxSessionAge: 60, tokenExpiration: 60 },
+  access: openAccess,
+  fields: [],
+};
+
+const Coordinated = enableSignIn({ ...Capped, slug: coordinatedSlug });
+
+export default await buildTestConfig({ collections: [Users, Capped, Coordinated] });

@@ -51,6 +51,11 @@ export interface AuthConfig {
     domain?: string;
   };
   useSessions?: boolean;
+  /**
+   * Seconds a session may last from sign-in. Refresh never extends a session past it and answers
+   * 401 after it. Needs `useSessions` and must be at least `tokenExpiration`.
+   */
+  maxSessionAge?: number;
   strategies?: AuthStrategy[];
 }
 
