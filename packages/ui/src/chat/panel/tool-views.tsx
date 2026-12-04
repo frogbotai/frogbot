@@ -1,6 +1,13 @@
 'use client';
 
-import { createContext, type ReactNode, use, useMemo, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
 
 import type { SidePanelEntry } from '../../components/side-panel-host.js';
 import type { ToolRenderer, ToolRendererProps } from '../tool-registry.js';
@@ -30,6 +37,7 @@ function createToolViewStore() {
   const views = new Map<string, ToolView>();
   const latest = new Map<string, ToolView['props']>();
   const opened = new Set<string>();
+  const holders = new Map<string, number>();
   const listeners = new Set<Listener>();
 
   return {
@@ -63,6 +71,24 @@ function createToolViewStore() {
 
       listeners.forEach((listener) => listener());
     },
+    hold(id: string): () => void {
+      holders.set(id, (holders.get(id) ?? 0) + 1);
+
+      return () => {
+        const left = (holders.get(id) ?? 1) - 1;
+
+        if (left > 0) {
+          holders.set(id, left);
+
+          return;
+        }
+
+        holders.delete(id);
+        latest.delete(id);
+
+        if (views.delete(id)) listeners.forEach((listener) => listener());
+      };
+    },
     claimAutoOpen(id: string): boolean {
       if (opened.has(id)) return false;
 
@@ -78,7 +104,8 @@ type ToolViewStore = ReturnType<typeof createToolViewStore>;
 const ToolViewsContext = createContext<ToolViewStore | undefined>(undefined);
 
 /**
- * Holds the tool calls that can open in the side panel. `ChatProvider` mounts it; a provider
+ * Holds the tool calls that can open in the side panel, each while its card or the panel shows
+ * it, so a long session doesn't keep every call's output. `ChatProvider` mounts it; a provider
  * inside another shares the outer store, so the panel the outer chat draws still finds them.
  */
 export function ToolViewsProvider({ children }: { children: ReactNode }) {
@@ -91,6 +118,13 @@ export function ToolViewsProvider({ children }: { children: ReactNode }) {
 /** The store of tool calls the panel can show, inside `ChatProvider`. */
 export function useToolViews(): ToolViewStore | undefined {
   return use(ToolViewsContext);
+}
+
+/** Keeps the view of call `id` in the store while the calling component is mounted. */
+export function useHoldToolView(id: string | undefined): void {
+  const store = use(ToolViewsContext);
+
+  useEffect(() => (store && id !== undefined ? store.hold(id) : undefined), [id, store]);
 }
 
 /** One tool call's view, re-rendering when its part changes. */

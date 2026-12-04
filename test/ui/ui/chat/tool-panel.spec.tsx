@@ -179,6 +179,39 @@ describe('tool views in the chat panel', () => {
     expect(within(chatPanel()).getByText("This tool call isn't in this chat.")).toBeTruthy();
   });
 
+  it('forgets a call once its card is gone, unless the panel shows it', () => {
+    const { rerender } = renderChat(
+      <>
+        <ToolPart part={call('c1', 'output-available')} />
+        <ToolPart part={call('c2', 'output-available')} />
+      </>,
+      true,
+    );
+
+    act(() => void panel.open({ id: 'c2', kind: 'tool', label: 'Browser' }));
+
+    rerender(
+      <ChatProvider
+        adapter={adapter}
+        toolRenderers={[{ kind: 'browser', render: Browser, panel: true }]}
+      >
+        <ChatShell panel={<ChatPanel />}>
+          <Capture />
+        </ChatShell>
+      </ChatProvider>,
+    );
+
+    expect(within(chatPanel()).getByText('panel https://frogbot.ai output-available')).toBeTruthy();
+
+    act(() => void panel.open({ id: 'c1', kind: 'tool', label: 'Browser' }));
+
+    expect(within(chatPanel()).getByText("This tool call isn't in this chat.")).toBeTruthy();
+
+    act(() => void panel.open({ id: 'c2', kind: 'tool', label: 'Browser' }));
+
+    expect(within(chatPanel()).getByText("This tool call isn't in this chat.")).toBeTruthy();
+  });
+
   it('keeps tools without panel as plain cards', () => {
     render(
       <ChatProvider adapter={adapter} toolRenderers={[{ kind: 'browser', render: Browser }]}>

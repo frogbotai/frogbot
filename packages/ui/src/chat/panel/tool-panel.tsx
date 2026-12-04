@@ -6,7 +6,13 @@ import { SidePanelBar } from '../../components/side-panel-bar.js';
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
 import type { ToolRenderer } from '../tool-registry.js';
 import { useChatPanelNav } from './panel-nav.js';
-import { toolEntry, type ToolView, useToolView, useToolViews } from './tool-views.js';
+import {
+  toolEntry,
+  type ToolView,
+  useHoldToolView,
+  useToolView,
+  useToolViews,
+} from './tool-views.js';
 import { ViewerNotice } from './viewers/notice.js';
 
 /**
@@ -34,6 +40,8 @@ export function PanelToolCard({
     views?.set(id, { label, render: renderer.render, props });
   });
 
+  useHoldToolView(id);
+
   useEffect(() => {
     const current = latest.current;
 
@@ -58,6 +66,8 @@ export function ToolPanel({ entry }: { entry: SidePanelEntry }) {
   const panel = useSidePanel();
   const nav = useChatPanelNav();
   const view = useToolView(entry.id);
+
+  useHoldToolView(entry.id);
 
   return (
     <div className="fb-chat-panel" data-tool-panel={entry.id}>
