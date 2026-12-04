@@ -268,6 +268,46 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
     });
   });
 
+  it('lets an admin edit a user whose syncing method has since left fromClaims', async () => {
+    const user = await frogbot.create({
+      collection: 'users',
+      data: { email: 'retired@example.com', password, roles: ['admin'] },
+      overrideAccess: true,
+    });
+
+    await frogbot.db.updateOne({
+      collection: 'users',
+      id: user.id,
+      data: { rolesSyncedBy: 'retired-method' },
+      req: await frogbot.createRequest({}),
+    });
+
+    await frogbot.update({
+      collection: 'users',
+      id: user.id,
+      data: { roles: ['finance'] },
+      req: await asAdmin(),
+      overrideAccess: false,
+    });
+
+    expect(await find('retired@example.com')).toMatchObject({
+      roles: ['finance'],
+      rolesSyncedBy: 'retired-method',
+    });
+  });
+
+  it('shows the label of the method that synced the roles, read-only', async () => {
+    await signIn('okta', 'label@example.com', { groups: ['app-users'] });
+    const user = await find('label@example.com');
+    const read = await frogbot.findByID({
+      collection: 'users',
+      id: user!.id,
+      overrideAccess: true,
+    });
+
+    expect(read).toMatchObject({ rolesSyncedBy: 'okta', rolesManagedBy: 'Okta' });
+  });
+
   const configWith = async (options: RolesPluginOptions) =>
     buildConfig({
       secret: 'roles-from-claims-test-secret',
