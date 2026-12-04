@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { strToU8, unzipSync, zipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { coreFileViewers } from '../../../../packages/ui/src/chat/panel/core-viewers';
 import { FileView } from '../../../../packages/ui/src/chat/panel/file-view';
@@ -266,12 +266,69 @@ describe('Office file viewers', () => {
     expect(() => readZip(bomb, () => false)).toThrow('too-large');
   });
 
+  it('prefixes ids from the document, so bookmark names never become bare ids in the page', async () => {
+    show(
+      docx(
+        '<w:p><w:bookmarkStart w:id="0" w:name="opener"/><w:r><w:t>Marked</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>',
+      ),
+      'marked.docx',
+      DOCX,
+    );
+
+    expect(await screen.findByText('Marked')).toBeTruthy();
+    expect(document.getElementById('opener')).toBeNull();
+    expect(document.getElementById('docx-opener')).toBeTruthy();
+  });
+
   it('picks the Office viewers by extension when the stored type is generic', () => {
     expect(fileMediaType({ mediaType: 'application/octet-stream', name: 'a.docx' })).toBe(DOCX);
     expect(fileMediaType({ mediaType: '', name: 'b.XLSX' })).toBe(XLSX);
     expect(fileMediaType({ mediaType: 'application/octet-stream', name: 'c.pptx' })).toBe(PPTX);
     expect(fileMediaType({ mediaType: 'text/plain', name: 'extracted.docx' })).toBe('text/plain');
   });
+});
+
+class SilentWorker {
+  static urls: string[] = [];
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: (() => void) | null = null;
+  terminated = false;
+
+  constructor(url: URL) {
+    SilentWorker.urls.push(String(url));
+  }
+
+  postMessage() {}
+
+  terminate() {
+    this.terminated = true;
+  }
+}
+
+describe('Office viewers off the main thread', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    SilentWorker.urls = [];
+  });
+
+  it.each([
+    ['plan.docx', DOCX, () => docx('<w:p><w:r><w:t>x</w:t></w:r></w:p>')],
+    ['deck.pptx', PPTX, () => pptx([['Only title']])],
+    ['scores.xlsx', XLSX, () => xlsx({ Sheet: [['a']] })],
+  ])(
+    'reads %s in a worker, and says it is too large when the worker takes over 20 seconds',
+    async (name, type, bytes) => {
+      vi.stubGlobal('Worker', SilentWorker);
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      show(bytes(), name, type);
+
+      await vi.waitFor(() => expect(SilentWorker.urls).toHaveLength(1));
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(await screen.findByText(/too large to preview/)).toBeTruthy();
+    },
+  );
 });
 
 function hugeSheet() {

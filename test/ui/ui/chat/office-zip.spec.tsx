@@ -1,7 +1,8 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
-import { readZip } from '../../../../packages/ui/src/chat/panel/viewers/office-zip';
+import { canonicalZip, readZip } from '../../../../packages/ui/src/chat/panel/viewers/office-zip';
 
 const MB = 1024 * 1024;
 const LOCAL = 0x04034b50;
@@ -61,7 +62,114 @@ function hideInsideStoredEntry(inner: Uint8Array): Uint8Array {
   return out;
 }
 
+function view(bytes: Uint8Array) {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+function renameAll(bytes: Uint8Array, from: string, to: string): Uint8Array {
+  const source = strToU8(from);
+  const target = strToU8(to);
+
+  expect(target.length).toBe(source.length);
+
+  for (let at = 0; at <= bytes.length - source.length; at += 1) {
+    if (source.every((byte, index) => bytes[at + index] === byte)) bytes.set(target, at);
+  }
+
+  return bytes;
+}
+
+const BIG = 2 * MB;
+const big = () => new Uint8Array(BIG);
+
+function extraCentralRecord(): Uint8Array {
+  const bytes = renameAll(
+    zipSync({ 'word/document.xml': strToU8('<small/>'), 'word/documenX.xml': big() }),
+    'word/documenX.xml',
+    'word/document.xml',
+  );
+
+  const { end } = endRecord(bytes);
+
+  view(bytes).setUint16(end + 8, 1, true);
+  view(bytes).setUint16(end + 10, 1, true);
+
+  return bytes;
+}
+
+function splitCounts(): Uint8Array {
+  const bytes = zipSync({ 'xl/a.xml': strToU8('<small/>'), 'xl/worksheets/sheet1.xml': big() });
+  const { end } = endRecord(bytes);
+
+  view(bytes).setUint16(end + 10, 1, true);
+
+  return bytes;
+}
+
+function bytesBeforeEnd(): Uint8Array {
+  const bytes = zipSync({ 'word/document.xml': strToU8('<small/>') });
+  const { end } = endRecord(bytes);
+  const out = new Uint8Array(bytes.length + 64);
+
+  out.set(bytes.subarray(0, end));
+  out.set(bytes.subarray(end), end + 64);
+
+  return out;
+}
+
 describe('readZip', () => {
+  it('refuses an end record that counts fewer entries than follow it (JSZip reads them all)', async () => {
+    const bytes = extraCentralRecord();
+    const jszip = await JSZip.loadAsync(bytes);
+
+    expect((await jszip.file('word/document.xml')?.async('uint8array'))?.length).toBe(BIG);
+    expect(() => readZip(bytes, () => false)).toThrow('invalid');
+  });
+
+  it('refuses split entry counts (fflate reads the count on this disk)', () => {
+    const bytes = splitCounts();
+
+    expect(unzipSync(bytes)['xl/worksheets/sheet1.xml']?.length).toBe(BIG);
+    expect(() => readZip(bytes, () => false)).toThrow('invalid');
+  });
+
+  it('refuses bytes between the central directory and its end record', () => {
+    expect(() => readZip(bytesBeforeEnd(), () => false)).toThrow('invalid');
+  });
+
+  it('refuses two entries with the same name', () => {
+    const bytes = renameAll(
+      zipSync({ 'a.xml': strToU8('<a/>'), 'b.xml': strToU8('<b/>') }),
+      'b.xml',
+      'a.xml',
+    );
+
+    expect(() => readZip(bytes, () => false)).toThrow('invalid');
+  });
+
+  it('refuses a ZIP64 locator before the end record', () => {
+    const bytes = zipSync({ 'a.xml': strToU8('<a/>') });
+    const { end, size, start } = endRecord(bytes);
+    const out = new Uint8Array(bytes.length + 20);
+
+    out.set(bytes.subarray(0, end));
+    out.set(bytes.subarray(end), end + 20);
+    view(out).setUint32(end, 0x07064b50, true);
+    view(out).setUint32(end + 20 + 16, start, true);
+    view(out).setUint32(end + 20 + 12, size, true);
+
+    expect(() => readZip(out, () => false)).toThrow('invalid');
+  });
+
+  it('repacks an archive so the readers open exactly the entries it counted', async () => {
+    const source = zipSync({ 'word/document.xml': strToU8('<w/>'), 'word/a.xml': strToU8('<a/>') });
+    const canonical = canonicalZip(source);
+    const jszip = await JSZip.loadAsync(canonical);
+
+    expect(Object.keys(unzipSync(canonical)).sort()).toEqual(['word/a.xml', 'word/document.xml']);
+    expect(await jszip.file('word/document.xml')?.async('string')).toBe('<w/>');
+  });
+
   it('refuses a 101 MB entry whose local header declares 0 bytes', () => {
     const bomb = zeroLocalSizes(zipSync({ 'word/document.xml': new Uint8Array(101 * MB) }));
 
