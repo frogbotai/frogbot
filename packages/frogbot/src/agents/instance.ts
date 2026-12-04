@@ -36,9 +36,10 @@ import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
 import type { MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
+import type { CompactionInput } from '../memory/agent.js';
 import { startAfterTurn, startBeforeCompaction } from '../memory/agent.js';
-import { recallHits, recallMemories, withRecalled } from '../memory/prompt.js';
-import { markMemoryAgentRun } from '../memory/run-context.js';
+import { lastUserIndex, recallHits, recallMemories, withRecalled } from '../memory/prompt.js';
+import { markMemoryAgentRun, memoryRun } from '../memory/run-context.js';
 import { canUseTool, NO_TOOL_ACCESS } from '../tools/access.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
 import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
@@ -50,8 +51,9 @@ import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
 import type { BuildSections } from './context/chat.js';
 import { rebuildBaseline, startChatContext } from './context/chat.js';
-import { promptSections, renderSections } from './context/sections.js';
-import type { ChatBaseline } from './context/store.js';
+import { noticeRule, promptSections, renderSections } from './context/sections.js';
+import type { ChatBaseline, TurnContextFilter } from './context/store.js';
+import { isTurnContext, resolveTurnContexts, turnContextsOf } from './context/store.js';
 import { cachedInstructions, cacheTtl, markLastMessage } from './promptCache.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
@@ -94,10 +96,15 @@ type AgentRun = {
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
   instructions?: string;
+  instructionsTail?: string[];
   callInstructions?: string;
   baseline?: ChatBaseline;
   turnContext?: ModelMessage;
 };
+
+function systemKey(run: AgentRun): string {
+  return [run.instructions, ...(run.instructionsTail ?? [])].join('\n\n');
+}
 
 export function createAgentInstance(
   agentConfig: SanitizedAgentConfig,
@@ -171,13 +178,25 @@ export function createAgentInstance(
         });
 
       const history = chatId === undefined ? undefined : options.compaction?.history;
+      const scopes = memory ? await (await memoryRun(memory)).resolved() : [];
+      const readable = scopes.map(({ scopeId }) => scopeId);
+      const contexts = turnContextsOf(call.messages ?? []);
+      let filter: TurnContextFilter = { readable: new Set(readable) };
 
       const refresh = async (id: DocID, compaction?: string) => {
-        run.baseline = await rebuildBaseline({ req, chatId: id, compaction, build });
+        run.baseline = await rebuildBaseline({
+          req,
+          chatId: id,
+          compaction,
+          scopes: readable,
+          build,
+        });
+
         run.instructions = renderSections(run.baseline.sections);
+        run.instructionsTail = [noticeRule(run.baseline.id)];
         run.turnContext = undefined;
 
-        return run.instructions;
+        return [run.instructions, ...run.instructionsTail];
       };
 
       if (chatId !== undefined && history) {
@@ -185,6 +204,8 @@ export function createAgentInstance(
           req,
           chatId,
           history,
+          contexts,
+          scopes,
           build,
           ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
         });
@@ -192,21 +213,26 @@ export function createAgentInstance(
         run.baseline = chat.baseline;
         run.turnContext = chat.turn;
         run.instructions = renderSections(chat.baseline.sections);
+        run.instructionsTail = [noticeRule(chat.baseline.id)];
+        filter = { baseline: chat.baseline.id, readable: chat.readable };
 
         if (run.compaction) {
           const compaction = run.compaction;
 
+          compaction.contexts = new Map(chat.saved ? [...contexts, chat.saved] : contexts);
+          compaction.readable = chat.readable;
           compaction.rebuild = () => refresh(chatId, compactionEpoch(compaction.history));
         }
       } else {
         run.instructions = renderSections((await build()).sections);
       }
 
-      run.callInstructions = run.instructions;
+      run.callInstructions = systemKey(run);
 
       return {
         ...call,
-        instructions: cachedInstructions(run.instructions),
+        ...(call.messages ? { messages: resolveTurnContexts(call.messages, filter) } : {}),
+        instructions: cachedInstructions(run.instructions, '5m', run.instructionsTail),
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
         ...(mcpToolNames.length === 0 ? {} : { tools: { ...tools, ...run.mcpTools } }),
@@ -320,7 +346,11 @@ export function createAgentInstance(
             await refresh(chatId, compaction);
           }
 
-          const stepMessages = withRecalled(compacted, run.turnContext ?? (await run.recalled));
+          const stepMessages = withRecalled(
+            compacted,
+            run.turnContext ?? (await run.recalled),
+            lastUserIndex(compacted.slice(0, compacted.length - steeredMessages.length)),
+          );
 
           const stepModel = run.op.chatModel(model);
           const shaped = shape(stepMessages);
@@ -332,8 +362,8 @@ export function createAgentInstance(
                 ? wrapLanguageModel({ model: stepModel, middleware: overflowRetry(run.compaction) })
                 : stepModel,
             ...(providerOptions ? { providerOptions } : {}),
-            ...(ttl === '1h' || run.instructions !== run.callInstructions
-              ? { instructions: cachedInstructions(run.instructions!, ttl) }
+            ...(ttl === '1h' || systemKey(run) !== run.callInstructions
+              ? { instructions: cachedInstructions(run.instructions!, ttl, run.instructionsTail) }
               : {}),
             messages: markLastMessage(shaped, ttl),
           };
@@ -477,7 +507,7 @@ export function createAgentInstance(
               abortSignal: call.abortSignal,
               ...(agentConfig.memory
                 ? {
-                    beforeCompaction: (messages: ModelMessage[]) =>
+                    beforeCompaction: (input: CompactionInput) =>
                       startBeforeCompaction(
                         {
                           req,
@@ -486,7 +516,7 @@ export function createAgentInstance(
                             chatId: options.chatId,
                           }),
                         },
-                        messages,
+                        input,
                       ),
                   }
                 : {}),
@@ -555,7 +585,7 @@ export function createAgentInstance(
             ModelMessage[] | undefined) ?? []);
 
     startAfterTurn({ req: req!, agent: markMemoryAgentRun({ slug: agentConfig.slug, chatId }) }, [
-      ...input,
+      ...input.filter((message) => !isTurnContext(message)),
       ...response,
     ]);
   };

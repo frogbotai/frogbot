@@ -61,9 +61,11 @@ const cacheMarkers = vi.hoisted(() => {
 
   return {
     strip(prepared: Record<string, unknown>): Record<string, unknown> {
-      const instructions = prepared.instructions as Message & { content: string };
+      const [instructions, ...tail] = prepared.instructions as (Message & { content: string })[];
 
-      if (!marked(instructions)) throw new Error('The instructions carry no cache marker.');
+      if (!marked(instructions) || tail.some(marked)) {
+        throw new Error('Only the first system message should carry a cache marker.');
+      }
 
       const prepareStep = prepared.prepareStep as (args: unknown) => Promise<Step>;
 

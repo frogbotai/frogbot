@@ -203,7 +203,18 @@ describe('notices and turn context', () => {
     expect(token).toBeTruthy();
     expect(systemText(second.sent[0])).toContain(`<instructions-updated token="${token}">`);
     expect(messages.split('<instructions-updated').length - 1).toBe(1);
-    expect(messages).toContain('&lt;instructions-updated&gt;');
+    expect(messages).toContain('&lt;instructions-updated>');
+  });
+
+  it('keeps the cached system block the same across chats, with the token after it', async () => {
+    const user = await harness.createUser('two-chats@frogbot.local');
+    const [one] = (await turn(user, 'Hello, frog.')).sent;
+    const [two] = (await turn(user, 'Hello, toad.')).sent;
+    const [a, b] = [one.system, two.system] as { text: string }[][];
+
+    expect(strip(a[0])).toEqual(strip(b[0]));
+    expect(a[1].text).toContain('<instructions-updated token=');
+    expect(a[1].text).not.toBe(b[1].text);
   });
 
   it('reads the stored turn context once per turn, selecting only that field', async () => {

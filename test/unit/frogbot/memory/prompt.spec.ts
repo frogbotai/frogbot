@@ -47,7 +47,7 @@ const pinned = [
 const header = [
   '## Memory',
   '',
-  'You can search, save, update and forget memories. Scopes: me, agent, team, client.',
+  'You can search, save, update and forget memories. Scopes: team, client, agent, me.',
 ];
 
 const note =
@@ -66,15 +66,15 @@ describe('pinned memory prompt', () => {
         '<saved-memories>',
         note,
         '',
-        heading('me', [pinned[2], pinned[1]]),
-        '- [2] (me, contact) Prefers email.',
-        '- [1] (me) Call me Sam.',
-        '',
         heading('team', [pinned[0]]),
         '- [3] (team) The office closes at six.',
         '',
         heading('client', [pinned[3]]),
         '- [4] (client) Acme pays net 30.',
+        '',
+        heading('me', [pinned[2], pinned[1]]),
+        '- [2] (me, contact) Prefers email.',
+        '- [1] (me) Call me Sam.',
         '</saved-memories>',
       ].join('\n'),
     );
@@ -208,7 +208,7 @@ describe('pinned memory prompt', () => {
 
   it('lists the scopes without a pinned section when nothing is pinned', () => {
     expect(renderPinnedMemories({ memories: [], scopes: ['me', 'agent', 'team'] })).toBe(
-      '## Memory\n\nYou can search, save, update and forget memories. Scopes: me, agent, team.',
+      '## Memory\n\nYou can search, save, update and forget memories. Scopes: team, agent, me.',
     );
   });
 });

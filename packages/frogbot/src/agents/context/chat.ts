@@ -1,17 +1,18 @@
 import type { ModelMessage, UIMessage } from 'ai';
+import { generateId } from 'ai';
 
 import { compactedHistory, compactionEpoch } from '../../chat/compaction/history.js';
 import type { DocID } from '../../collections/config/types.js';
 import { memoryLine } from '../../memory/line.js';
+import type { MemoryResolvedScope } from '../../memory/run-context.js';
 import type { Memory } from '../../memory/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { BuiltSections, PromptSections } from './sections.js';
-import { changedSections } from './sections.js';
+import { changedSections, dropsContent } from './sections.js';
 import type { ChatBaseline, TurnContext } from './store.js';
 import {
   contextActor,
   loadBaseline,
-  loadTurnContexts,
   saveBaseline,
   saveTurnContext,
   turnContextText,
@@ -22,8 +23,12 @@ export type BuildSections = (memory?: string) => Promise<BuiltSections>;
 
 export type ChatContext = {
   baseline: ChatBaseline;
+  /** The memory scope IDs the run can read now. */
+  readable: ReadonlySet<string>;
   /** The turn context made by this run, to put before the turn's user message. */
   turn?: ModelMessage;
+  /** The turn's own context, stored or made by this run, by message ID. */
+  saved?: [string, TurnContext];
 };
 
 function lastUser(messages: readonly UIMessage[]): UIMessage | undefined {
@@ -37,24 +42,32 @@ function userText(message: UIMessage): string {
     .trim();
 }
 
+function sameScopes(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((scope, index) => scope === b[index]);
+}
+
 /** Builds a new baseline from the current sections and stores it on the chat. */
 export async function rebuildBaseline({
   req,
   chatId,
   compaction,
+  scopes,
   build,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   compaction?: string;
+  scopes: readonly string[];
   build: BuildSections;
 }): Promise<ChatBaseline> {
   const { sections, profile } = await build();
   const actor = contextActor(req);
   const baseline: ChatBaseline = {
+    id: generateId(),
     ...(compaction === undefined ? {} : { compaction }),
     ...(actor === undefined ? {} : { actor }),
     ...(profile ? { profile } : {}),
+    scopes: [...scopes],
     sections,
   };
 
@@ -63,51 +76,76 @@ export async function rebuildBaseline({
   return baseline;
 }
 
+function sentSections(baseline: ChatBaseline, earlier: readonly TurnContext[]): PromptSections {
+  return earlier
+    .filter((context) => context.baseline === baseline.id)
+    .reduce<PromptSections>((state, { notices }) => ({ ...state, ...notices }), baseline.sections);
+}
+
 /**
- * The chat's baseline, built when the chat has none, a compaction ran since, or another author's run built it, and the context for the turn's user
- * message when it has none stored yet: sections that changed since the baseline and the notices already sent, and
- * memories recalled for it that no stored turn context holds.
+ * The chat's baseline, and the context for the turn's user message when it has none stored yet: sections that
+ * changed since the baseline, and memories recalled for it that no stored turn context holds.
+ *
+ * The stored baseline is kept unless a compaction ran since, another author's run built it, the readable scopes
+ * changed, or the current sections drop a line it, or a notice sent against it, holds. Access wins over the cache.
  */
 export async function startChatContext({
   req,
   chatId,
   history,
+  contexts,
+  scopes,
   build,
   recall,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   history: UIMessage[];
+  /** The turn contexts stored in the history, by message ID. */
+  contexts: ReadonlyMap<string, TurnContext>;
+  /** The memory scopes the run can read. */
+  scopes: readonly MemoryResolvedScope[];
   build: BuildSections;
   recall?: (query: string, exclude: ReadonlySet<string>) => Promise<Memory[]>;
 }): Promise<ChatContext> {
   const compacted = compactedHistory(history);
   const compaction = compactionEpoch(compacted);
-  const [stored, contexts] = await Promise.all([
-    loadBaseline({ req, chatId }),
-    loadTurnContexts({ req, chatId }),
-  ]);
-
+  const stored = await loadBaseline({ req, chatId });
   const actor = contextActor(req);
-  const current =
-    stored && stored.compaction === compaction && stored.actor === actor ? stored : undefined;
+  const earlier = compacted.messages.flatMap(({ id }) => contexts.get(id) ?? []);
+  const scopeIds = new Map(scopes.map(({ scope, scopeId }) => [scope, scopeId]));
+  const readable = new Set(scopeIds.values());
 
-  const built = await build(current?.profile ? current.sections.memory : undefined);
+  const reusable =
+    stored &&
+    stored.compaction === compaction &&
+    stored.actor === actor &&
+    sameScopes(stored.scopes ?? [], [...readable])
+      ? stored
+      : undefined;
+
+  const built = await build(reusable?.profile ? reusable.sections.memory : undefined);
   const sections = built.sections;
   const baseline =
-    current ??
-    (await rebuildBaseline({ req, chatId, compaction, build: () => Promise.resolve(built) }));
+    reusable && !dropsContent(sentSections(reusable, earlier), sections)
+      ? reusable
+      : await rebuildBaseline({
+          req,
+          chatId,
+          compaction,
+          scopes: [...readable],
+          build: () => Promise.resolve(built),
+        });
 
   const turn = lastUser(compacted.messages);
 
-  if (!turn || contexts.has(turn.id)) return { baseline };
+  if (!turn) return { baseline, readable };
 
-  const earlier = compacted.messages.flatMap(({ id }) => contexts.get(id) ?? []);
-  const sent = earlier
-    .filter((context) => context.compaction === compaction)
-    .reduce<PromptSections>((state, { notices }) => ({ ...state, ...notices }), baseline.sections);
+  const existing = contexts.get(turn.id);
 
-  const notices = changedSections(sent, sections);
+  if (existing) return { baseline, readable, saved: [turn.id, existing] };
+
+  const notices = changedSections(sentSections(baseline, earlier), sections);
   const recalled = recall
     ? await recall(
         userText(turn),
@@ -116,19 +154,32 @@ export async function startChatContext({
     : [];
 
   const context: TurnContext = {
-    ...(compaction === undefined ? {} : { compaction }),
+    baseline: baseline.id,
     ...(actor === undefined ? {} : { actor }),
     ...(Object.keys(notices).length === 0 ? {} : { notices }),
     ...(recalled.length === 0
       ? {}
-      : { recalled: recalled.map((memory) => ({ id: memory.id, line: memoryLine(memory) })) }),
+      : {
+          recalled: recalled.flatMap((memory) => {
+            const scopeId = scopeIds.get(memory.scope);
+
+            return scopeId === undefined
+              ? []
+              : [{ id: memory.id, scopeId, line: memoryLine(memory) }];
+          }),
+        }),
   };
 
-  const text = turnContextText(context, compaction);
+  const text = turnContextText(context, { baseline: baseline.id, readable });
 
-  if (text === undefined) return { baseline };
+  if (text === undefined) return { baseline, readable };
 
   await saveTurnContext({ req, messageId: turn.id, context });
 
-  return { baseline, turn: { role: 'user', content: text } };
+  return {
+    baseline,
+    readable,
+    turn: { role: 'user', content: text },
+    saved: [turn.id, context],
+  };
 }

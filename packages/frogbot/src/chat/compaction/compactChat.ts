@@ -69,10 +69,10 @@ export async function compactChat({
       abortSignal: lease.signal,
       ...(agent.config.memory
         ? {
-            beforeCompaction: (messages) =>
+            beforeCompaction: (input) =>
               startBeforeCompaction(
                 { req, agent: markMemoryAgentRun({ slug: agent.slug, chatId: chat.id }) },
-                messages,
+                input,
               ),
           }
         : {}),

@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai';
 
+import type { TurnContext } from '../../agents/context/store.js';
 import { loadTurnContexts, withTurnContexts } from '../../agents/context/store.js';
 import type { DocID } from '../../collections/config/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -66,24 +67,30 @@ export function compactionEpoch(history: CompactedHistory): string | undefined {
   return history.checkpoint?.id;
 }
 
-/** The history from its checkpoint on, with each stored turn context put back before its user message. */
+/**
+ * The history from its checkpoint on, with a placeholder for each stored turn context before its user message. Reads
+ * the turn contexts of the current window unless `contexts` already holds them.
+ */
 export async function replayHistory({
   req,
   chatId,
   history,
+  contexts,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   history: CompactedHistory;
+  contexts?: ReadonlyMap<string, TurnContext>;
 }): Promise<UIMessage[]> {
   return withTurnContexts({
     messages: withCheckpoint(history),
-    contexts: await loadTurnContexts({ req, chatId }),
-    compaction: compactionEpoch(history),
+    contexts:
+      contexts ??
+      (await loadTurnContexts({ req, chatId, ids: history.messages.map(({ id }) => id) })),
   });
 }
 
-/** `toAgentModelMessages` for a chat turn: the model input starts at the latest checkpoint, with stored turn context. */
+/** `toAgentModelMessages` for a chat turn: the model input starts at the latest checkpoint, with turn context placeholders that `resolveTurnContexts` fills. */
 export async function toCompactedModelMessages(props: AgentModelMessagesProps) {
   const history = compactedHistory(props.messages);
 

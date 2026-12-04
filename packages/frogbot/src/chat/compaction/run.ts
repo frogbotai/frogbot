@@ -2,6 +2,8 @@ import type { LanguageModelMiddleware, ModelMessage, ToolSet, UIMessage } from '
 import { generateId } from 'ai';
 import { convertToLanguageModelPrompt, createDefaultDownloadFunction } from 'ai/internal';
 
+import type { TurnContext } from '../../agents/context/store.js';
+import { resolveTurnContexts } from '../../agents/context/store.js';
 import { markLastMessage } from '../../agents/promptCache.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { resolveModelInputs } from '../../ai/modelInputs.js';
@@ -9,6 +11,8 @@ import type { SanitizedAIConfig } from '../../ai/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
+import type { CompactionInput } from '../../memory/agent.js';
+import type { MemoryCompactionTurn } from '../../memory/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { toAgentModelMessages } from '../../uploads/toAgentModelMessages.js';
 import { toModelInput } from '../../uploads/toModelInput.js';
@@ -51,9 +55,13 @@ export type CompactionRun = {
   rest: ModelMessage[];
   shape: (messages: ModelMessage[]) => ModelMessage[];
   /** Started with the messages about to be summarized, before the summary is requested. */
-  beforeCompaction?: (messages: ModelMessage[]) => void;
-  /** Builds the chat's new baseline after a compaction, returning its system prompt. */
-  rebuild?: () => Promise<string>;
+  beforeCompaction?: (input: CompactionInput) => void;
+  /** The turn contexts in the history, by message ID, so a compaction replays them without reading them again. */
+  contexts?: Map<string, TurnContext>;
+  /** The memory scope IDs the run can read, so a compaction replays only recalled lines it may still send. */
+  readable?: ReadonlySet<string>;
+  /** Builds the chat's new baseline after a compaction, returning the text of each system message, in order. */
+  rebuild?: () => Promise<string[]>;
   step: number;
   model: string;
   overflowRetried: boolean;
@@ -178,7 +186,11 @@ export async function compact(
     const { inputs, provider } = resolveModelInputs({ config: run.config, model: run.model });
     const older = await convert(run, split.older);
 
-    run.beforeCompaction?.(older);
+    run.beforeCompaction?.({
+      chatId: run.chatId,
+      messages: older,
+      turns: () => compactionTurns(run, split.older),
+    });
 
     const summary = await summarize({
       req: run.req,
@@ -198,9 +210,17 @@ export async function compact(
       messages: split.kept,
     };
 
-    run.prefix = await convert(
-      run,
-      await replayHistory({ req: run.req, chatId: run.chatId, history: run.history }),
+    run.prefix = resolveTurnContexts(
+      await convert(
+        run,
+        await replayHistory({
+          req: run.req,
+          chatId: run.chatId,
+          history: run.history,
+          ...(run.contexts ? { contexts: run.contexts } : {}),
+        }),
+      ),
+      { readable: run.readable ?? new Set() },
     );
 
     run.prefixSent = false;
@@ -260,11 +280,12 @@ export function overflowRetry(run: CompactionRun): LanguageModelMiddleware {
 
       const first = prompt.findIndex(({ role }) => role !== 'system');
       const stale = first < 0 ? prompt : prompt.slice(0, first);
-      const instructions = await run.rebuild?.();
-      const system =
-        instructions === undefined || stale[0]?.role !== 'system'
-          ? stale
-          : [{ ...stale[0], content: instructions }, ...stale.slice(1)];
+      const instructions = (await run.rebuild?.()) ?? [];
+      const system = stale.map((message, index) =>
+        message.role === 'system' && instructions[index] !== undefined
+          ? { ...message, content: instructions[index] }
+          : message,
+      );
 
       const messages = await convertToLanguageModelPrompt({
         prompt: {
@@ -313,6 +334,44 @@ function convert(run: CompactionRun, messages: UIMessage[]): Promise<ModelMessag
     tools: run.tools,
     onUnavailable: 'marker',
   });
+}
+
+async function compactionTurns(
+  run: CompactionRun,
+  messages: UIMessage[],
+): Promise<MemoryCompactionTurn[]> {
+  const ids = messages.flatMap(({ id, role }) => (role === 'user' ? [id] : []));
+  const { docs } = await run.req.frogbot.find({
+    collection: messagesConfig(run.req).messagesSlug,
+    where: { and: [{ chat: { equals: run.chatId } }, { id: { in: ids } }] },
+    select: { author: true },
+    pagination: false,
+    depth: 0,
+    req: run.req,
+    overrideAccess: true,
+  });
+
+  const authors = new Map(
+    (docs as Pick<TurnMessageDocument, 'id' | 'author'>[]).map(({ id, author }) => [
+      String(id),
+      author ?? null,
+    ]),
+  );
+
+  const groups = messages.reduce<UIMessage[][]>((turns, message) => {
+    if (message.role === 'user' || turns.length === 0) turns.push([]);
+
+    turns.at(-1)!.push(message);
+
+    return turns;
+  }, []);
+
+  return Promise.all(
+    groups.map(async (group) => ({
+      author: authors.get(group[0].id) ?? null,
+      messages: await convert(run, group),
+    })),
+  );
 }
 
 async function estimate({

@@ -13,6 +13,7 @@ export type {
   MemoryBeforeCompactionArgs,
   MemoryCallArgs,
   MemoryChange,
+  MemoryCompactionTurn,
   MemoryContextArgs,
   MemoryForgetArgs,
   MemoryGetArgs,

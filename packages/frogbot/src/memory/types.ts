@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai';
 
+import type { TurnActor } from '../chat/turn/types.js';
 import type { CollectionConfig, DocID } from '../collections/config/types.js';
 import type { DatabaseAdapter } from '../database/types.js';
 import type { FrogBot } from '../frogbot.js';
@@ -105,7 +106,18 @@ export type MemoryAfterTurnArgs = {
   messages: readonly ModelMessage[];
 };
 
-export type MemoryBeforeCompactionArgs = MemoryAfterTurnArgs;
+/** One turn of the messages about to be summarized: who wrote its user message, and the turn's messages. */
+export type MemoryCompactionTurn = { author: TurnActor | null; messages: ModelMessage[] };
+
+export type MemoryBeforeCompactionArgs = MemoryAfterTurnArgs & {
+  /** The chat being compacted. */
+  chatId: DocID;
+  /**
+   * `messages` split by turn, each with its author. A channel thread holds several people's turns, while `scopes` are
+   * those of the person whose run started the compaction, so save a turn only to a scope its author owns.
+   */
+  turns: MemoryCompactionTurn[];
+};
 
 export type MemoryContextArgs = {
   req: FrogBotRequest;

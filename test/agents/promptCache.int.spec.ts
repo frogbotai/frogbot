@@ -202,7 +202,7 @@ describe('agent prompt cache markers', () => {
       const system = request.system as Block[];
       const messages = request.messages as Message[];
 
-      expect(system.at(-1)?.cache_control).toEqual(ephemeral);
+      expect(system[0]?.cache_control).toEqual(ephemeral);
       expect(cacheControls(system)).toHaveLength(1);
       expect(cacheControls(messages.at(-1)!.content.slice(-1))).toEqual([ephemeral]);
       expect(messages.flatMap(({ content }) => cacheControls(content))).toHaveLength(1);
@@ -222,7 +222,7 @@ describe('agent prompt cache markers', () => {
       const system = request.system as Block[];
       const messages = request.messages as Message[];
 
-      expect(system.at(-1)).toEqual(cachePoint);
+      expect(system[1]).toEqual(cachePoint);
       expect(cachePoints(system)).toBe(1);
       expect(messages.at(-1)?.content.at(-1)).toEqual(cachePoint);
       expect(messages.reduce((count, { content }) => count + cachePoints(content), 0)).toBe(1);
@@ -376,7 +376,7 @@ describe('agent prompt cache markers', () => {
     const system = retry.system as Block[];
     const messages = retry.messages as Message[];
 
-    expect(system.at(-1)?.cache_control).toEqual(ephemeral);
+    expect(system[0]?.cache_control).toEqual(ephemeral);
     expect(messages.at(-1)?.content.at(-1)?.cache_control).toEqual(ephemeral);
   });
 });

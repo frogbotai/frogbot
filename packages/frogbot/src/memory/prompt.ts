@@ -3,7 +3,7 @@ import type { ModelMessage } from 'ai';
 import { pinnedHeading, pinnedTokens, pinnedWithinBudget } from './budget.js';
 import { memoryQueryWords } from './database/dedupe.js';
 import { escapeMemoryText, memoryLine } from './line.js';
-import { memoryRun, type MemoryRunSource } from './run-context.js';
+import { type MemoryResolvedScope, memoryRun, type MemoryRunSource } from './run-context.js';
 import type { Memory } from './types.js';
 
 /** How many memories that aren't pinned are recalled for a turn. */
@@ -28,15 +28,20 @@ function memoryIntro(scopes: readonly string[]): string {
   ].join('\n');
 }
 
+const RANK: Record<string, number> = { team: 0, agent: 2, me: 3 };
+
+function sharedFirst(scopes: readonly string[]): string[] {
+  return [...scopes].sort((a, b) => (RANK[a] ?? 1) - (RANK[b] ?? 1));
+}
+
 function byAge(a: Memory, b: Memory): number {
   return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 }
 
 /**
- * Pinned memories under a heading per scope that shows how much of its own 2,000-token budget the
- * scope uses, in a
- * fixed order: scope, then `createdAt`, then `id`. The output depends only on the pinned set, so
- * the system prompt stays cacheable.
+ * Pinned memories under a heading per scope that shows how much of its own 2,000-token budget the scope uses, in a
+ * fixed order: scope (shared most widely first), then `createdAt`, then `id`. The output depends only on the pinned
+ * set, so the system prompt stays cacheable.
  */
 export function renderPinnedMemories({
   memories,
@@ -45,9 +50,10 @@ export function renderPinnedMemories({
   memories: readonly Memory[];
   scopes: readonly string[];
 }): string {
-  const intro = memoryIntro(scopes);
+  const order = sharedFirst(scopes);
+  const intro = memoryIntro(order);
 
-  const sections = scopes.flatMap((scope) => {
+  const sections = order.flatMap((scope) => {
     const kept = pinnedWithinBudget(
       scope,
       memories.filter((entry) => entry.scope === scope).sort(byAge),
@@ -65,6 +71,30 @@ export function renderPinnedMemories({
   return `${intro}\n\n${savedMemories(sections)}`;
 }
 
+async function adapterContext(
+  source: MemoryRunSource,
+  scopes: MemoryResolvedScope[],
+): Promise<string | undefined> {
+  const adapter = source.req.frogbot.config.memory;
+
+  try {
+    return await adapter?.context?.({
+      req: source.req,
+      namespace: adapter.namespace ?? '',
+      scopes,
+      agent: source.agent.slug,
+      ...(source.agent.chatId === undefined ? {} : { chatId: source.agent.chatId }),
+    });
+  } catch (error) {
+    source.req.frogbot.logger.error(
+      { err: error },
+      '[frogbot] Memory context failed; using pinned memories.',
+    );
+
+    return undefined;
+  }
+}
+
 /**
  * The Memory section of an opted-in agent's system prompt: the adapter's `context` text when it returns one
  * (`profile: true`), otherwise the pinned memories.
@@ -72,22 +102,15 @@ export function renderPinnedMemories({
 export async function memorySection(
   source: MemoryRunSource,
 ): Promise<{ text: string; profile: boolean }> {
-  const adapter = source.req.frogbot.config.memory;
   const run = await memoryRun(source);
   const resolved = await run.resolved();
   const scopes = resolved.map(({ scope }) => scope);
 
-  const profile = await adapter?.context?.({
-    req: source.req,
-    namespace: adapter.namespace ?? '',
-    scopes: resolved,
-    agent: source.agent.slug,
-    ...(source.agent.chatId === undefined ? {} : { chatId: source.agent.chatId }),
-  });
+  const profile = await adapterContext(source, resolved);
 
   if (typeof profile === 'string' && profile.trim()) {
     return {
-      text: `${memoryIntro(scopes)}\n\n${savedMemories([escapeMemoryText(profile.trim())])}`,
+      text: `${memoryIntro(sharedFirst(scopes))}\n\n${savedMemories([escapeMemoryText(profile.trim())])}`,
       profile: true,
     };
   }
@@ -104,7 +127,8 @@ export async function memorySection(
   };
 }
 
-function lastUserIndex(messages: readonly ModelMessage[]): number {
+/** The index of the last user message, or -1. */
+export function lastUserIndex(messages: readonly ModelMessage[]): number {
   for (let index = messages.length - 1; index >= 0; index--) {
     if (messages[index]?.role === 'user') return index;
   }
@@ -163,12 +187,14 @@ export async function recallMemories(
 }
 
 /**
- * Puts the recalled message right before the last user message, after the stable prefix. A later tool step's messages
- * already hold it, so they come back unchanged and the prompt only grows at the end.
+ * Puts the recalled message right before the message at `before`, by default the last user message: the turn's own
+ * message, after the stable prefix. A later tool step's messages already hold it, so they come back unchanged and the
+ * prompt only grows at the end.
  */
 export function withRecalled(
   messages: ModelMessage[],
   recalled: ModelMessage | undefined,
+  before = lastUserIndex(messages),
 ): ModelMessage[] {
   if (!recalled) return messages;
 
@@ -178,9 +204,7 @@ export function withRecalled(
     return messages;
   }
 
-  const index = lastUserIndex(messages);
+  if (before === -1) return messages;
 
-  if (index === -1) return messages;
-
-  return [...messages.slice(0, index), recalled, ...messages.slice(index)];
+  return [...messages.slice(0, before), recalled, ...messages.slice(before)];
 }

@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai';
+import type { ModelMessage, UIMessage } from 'ai';
 
 import { messagesConfig } from '../../chat/turn/messages.js';
 import type { DocID } from '../../collections/config/types.js';
@@ -7,28 +7,35 @@ import type { FrogBotRequest } from '../../types/request.js';
 import type { PromptSections } from './sections.js';
 import { noticeText } from './sections.js';
 
-/** A chat's frozen system prompt, stored on the chat until the next compaction or a turn by another author. */
+/** A chat's frozen system prompt, stored on the chat until the next compaction, a turn by another author, or a build that drops part of it. */
 export type ChatBaseline = {
+  /** Unique per build. Notices count only against the baseline they were made for, and carry it as their token. */
+  id: string;
   /** The latest compaction when the baseline was built: the ID of its checkpoint message. */
   compaction?: string;
   /** Whose run built it, from `contextActor`. */
   actor?: string;
   /** Whether the Memory section is the memory adapter's `context` text, which stays frozen with the baseline. */
   profile?: true;
+  /** The memory scope IDs the run could read when it was built, sorted. */
+  scopes: string[];
   sections: PromptSections;
 };
 
 /** What a turn added before its user message, stored on that message and sent again on later turns. */
 export type TurnContext = {
-  /** The latest compaction when the turn ran. Its notices count only until the next one. */
-  compaction?: string;
+  /** The baseline the notices were made against. They are sent again only while it is the chat's baseline. */
+  baseline?: string;
   /** Whose run made it, from `contextActor`. It is sent again only in that author's runs. */
   actor?: string;
   /** Sections that changed since the baseline, as sent. */
   notices?: PromptSections;
-  /** The recalled memories, as their rendered lines. */
-  recalled?: { id: string; line: string }[];
+  /** The recalled memories, as their rendered lines. A line is sent again only while the run can read its scope. */
+  recalled?: { id: string; scopeId: string; line: string }[];
 };
+
+/** What decides which parts of a stored turn context are sent: the chat's current baseline and the scope IDs the run can read. */
+export type TurnContextFilter = { baseline?: string; readable: ReadonlySet<string> };
 
 /** The field on chats that holds the baseline. Hidden, and never readable or writable by clients. */
 export const BASELINE_FIELD = 'instructions';
@@ -50,33 +57,50 @@ export function contextActor(req: FrogBotRequest): string | undefined {
   return author ? `channel:${author.piece}:${author.author.id}` : undefined;
 }
 
-/** The turn context as one user message's text, or `undefined` when it adds nothing. Notices from an older compaction are left out. */
-export function turnContextText(context: TurnContext, compaction?: string): string | undefined {
+/** The turn context as one user message's text, or `undefined` when it adds nothing. */
+export function turnContextText(
+  context: TurnContext,
+  { baseline, readable }: TurnContextFilter,
+): string | undefined {
   const notices =
-    context.compaction === compaction && context.notices && Object.keys(context.notices).length > 0
-      ? [noticeText(context.notices)]
+    baseline !== undefined &&
+    context.baseline === baseline &&
+    context.notices &&
+    Object.keys(context.notices).length > 0
+      ? [noticeText(context.notices, baseline)]
       : [];
 
-  const recalled = context.recalled?.length
-    ? [savedMemories(context.recalled.map(({ line }) => line))]
-    : [];
+  const lines = (context.recalled ?? []).flatMap(({ scopeId, line }) =>
+    readable.has(scopeId) ? [line] : [],
+  );
 
-  const blocks = [...notices, ...recalled];
+  const blocks = [...notices, ...(lines.length === 0 ? [] : [savedMemories(lines)])];
 
   return blocks.length === 0 ? undefined : blocks.join('\n\n');
 }
 
-/** Each turn context stored in a chat by the run's author, by message ID. */
+/** The turn contexts the run's author stored on the given messages, by message ID. Reads only the `context` field. */
 export async function loadTurnContexts({
   req,
   chatId,
+  ids,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
+  ids: readonly string[];
 }): Promise<Map<string, TurnContext>> {
+  if (ids.length === 0) return new Map();
+
   const { docs } = await req.frogbot.find({
     collection: messagesConfig(req).messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { [TURN_CONTEXT_FIELD]: { exists: true } }] },
+    where: {
+      and: [
+        { chat: { equals: chatId } },
+        { id: { in: [...ids] } },
+        { [TURN_CONTEXT_FIELD]: { exists: true } },
+      ],
+    },
+    select: { [TURN_CONTEXT_FIELD]: true },
     pagination: false,
     depth: 0,
     req,
@@ -149,24 +173,82 @@ export async function saveBaseline({
   });
 }
 
-/** The messages with each stored turn context put back, as a user message, right before the message it was stored with. */
+type TurnContextMark = { message: string; context: TurnContext };
+
+function markOf(message: ModelMessage): TurnContextMark | undefined {
+  if (message.role !== 'user' || typeof message.content === 'string') return undefined;
+
+  const mark = message.content[0]?.providerOptions?.frogbot?.turnContext;
+
+  return typeof mark === 'string' ? (JSON.parse(mark) as TurnContextMark) : undefined;
+}
+
+/**
+ * The messages with a placeholder for each stored turn context right before the message it was stored with. Which of
+ * its parts are sent depends on the run's baseline and access, so `resolveTurnContexts` fills them in once those are known.
+ */
 export function withTurnContexts({
   messages,
   contexts,
-  compaction,
 }: {
   messages: UIMessage[];
   contexts: ReadonlyMap<string, TurnContext>;
-  compaction?: string;
 }): UIMessage[] {
   if (contexts.size === 0) return messages;
 
   return messages.flatMap((message) => {
     const context = contexts.get(message.id);
-    const text = context ? turnContextText(context, compaction) : undefined;
 
-    return text === undefined
-      ? [message]
-      : [{ id: `context-${message.id}`, role: 'user', parts: [{ type: 'text', text }] }, message];
+    if (!context) return [message];
+
+    const mark: TurnContextMark = { message: message.id, context };
+    const turnContext = JSON.stringify(mark);
+
+    return [
+      {
+        id: `context-${message.id}`,
+        role: 'user',
+        parts: [
+          {
+            type: 'text',
+            text: '',
+            providerMetadata: { frogbot: { turnContext } },
+          },
+        ],
+      },
+      message,
+    ];
+  });
+}
+
+/** Whether a model message is a turn context placeholder from `withTurnContexts`. */
+export function isTurnContext(message: ModelMessage): boolean {
+  return markOf(message) !== undefined;
+}
+
+/** The turn contexts held by the placeholders in `messages`, by message ID. */
+export function turnContextsOf(messages: readonly ModelMessage[]): Map<string, TurnContext> {
+  return new Map(
+    messages.flatMap((message) => {
+      const mark = markOf(message);
+
+      return mark ? [[mark.message, mark.context] as const] : [];
+    }),
+  );
+}
+
+/** Fills each placeholder with what the filter lets through, and drops the ones left empty. */
+export function resolveTurnContexts(
+  messages: readonly ModelMessage[],
+  filter: TurnContextFilter,
+): ModelMessage[] {
+  return messages.flatMap((message): ModelMessage[] => {
+    const mark = markOf(message);
+
+    if (!mark) return [message];
+
+    const text = turnContextText(mark.context, filter);
+
+    return text === undefined ? [] : [{ role: 'user', content: [{ type: 'text', text }] }];
   });
 }

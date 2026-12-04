@@ -127,7 +127,7 @@ export async function branchChat({
 
     const [baseline, contexts] = await Promise.all([
       loadBaseline({ req, chatId: source.id }),
-      loadTurnContexts({ req, chatId: source.id }),
+      loadTurnContexts({ req, chatId: source.id, ids: messages.map(({ id }) => String(id)) }),
     ]);
 
     const chat = await req.frogbot.create({

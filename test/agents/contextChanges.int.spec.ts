@@ -116,7 +116,8 @@ describe('context pipeline changes mid-chat', () => {
       {
         slug: 'shifty',
         model,
-        instructions: () => `Help the user. Rule version ${version}.`,
+        instructions: () =>
+          ['Help the user.', ...(version > 1 ? [`Rule version ${version}.`] : [])].join('\n'),
         memory: true,
       },
     ] as never,
@@ -201,9 +202,9 @@ describe('context pipeline changes mid-chat', () => {
     expect(second.sent.length).toBe(2);
     expect(systemText(second.sent[0])).not.toContain('Allergic to newts.');
     expect(systemText(last)).toContain('Allergic to newts.');
-    expect(count(last.messages, '<instructions-updated>')).toBe(0);
+    expect(count(last.messages, '<instructions-updated token=')).toBe(0);
     expect(strip(third.sent[0].system)).toEqual(strip(last.system));
-    expect(count(third.sent[0].messages, '<instructions-updated>')).toBe(0);
+    expect(count(third.sent[0].messages, '<instructions-updated token=')).toBe(0);
   });
 
   function expectSamePrefix(previous: Body, next: Body) {
@@ -214,7 +215,7 @@ describe('context pipeline changes mid-chat', () => {
     expect(after.slice(0, before.length)).toEqual(before);
   }
 
-  it('sends a notice for a pinned memory saved, then another when it is forgotten, keeping the prefix', async () => {
+  it('sends a notice for a pinned memory saved, and rebuilds the baseline when it is forgotten', async () => {
     const first = await turn('helper', 'Hello there, frog.');
     const saved = await frogbot.memory.save({
       scope: 'me',
@@ -230,14 +231,16 @@ describe('context pipeline changes mid-chat', () => {
     const third = await turn('helper', 'What about the lilies today?', first.chatId);
     const fourth = await turn('helper', 'And the reeds today?', first.chatId);
 
-    expectSamePrefix(second.sent[0], third.sent[0]);
-    expectSamePrefix(third.sent[0], fourth.sent[0]);
+    expect(count(second.sent[0].messages, '<instructions-updated token=')).toBe(1);
+    expect(`${systemText(third.sent[0])}${JSON.stringify(third.sent[0].messages)}`).not.toContain(
+      'Prefers phone calls.',
+    );
+    expect(count(third.sent[0].messages, '<instructions-updated token=')).toBe(0);
 
-    expect(count(third.sent[0].messages, '<instructions-updated>')).toBe(2);
-    expect(count(fourth.sent[0].messages, '<instructions-updated>')).toBe(2);
+    expectSamePrefix(third.sent[0], fourth.sent[0]);
   });
 
-  it('sends one notice when the instructions function returns new text', async () => {
+  it('sends a notice when the instructions add a line, and rebuilds when they drop one', async () => {
     version = 1;
 
     const first = await turn('shifty', 'Hello there, frog.');
@@ -247,11 +250,18 @@ describe('context pipeline changes mid-chat', () => {
     const second = await turn('shifty', 'Hello again, frog.', first.chatId);
     const third = await turn('shifty', 'Still here, frog.', first.chatId);
 
-    expect(systemText(second.sent[0])).toContain('Rule version 1.');
+    version = 3;
+
+    const fourth = await turn('shifty', 'Anything new, frog?', first.chatId);
+
+    expect(systemText(second.sent[0])).not.toContain('Rule version 2.');
     expect(count(second.sent[0].messages, 'Rule version 2.')).toBe(1);
-    expect(count(third.sent[0].messages, '<instructions-updated>')).toBe(1);
+    expect(count(third.sent[0].messages, '<instructions-updated token=')).toBe(1);
 
     expectSamePrefix(second.sent[0], third.sent[0]);
+
+    expect(systemText(fourth.sent[0])).toContain('Rule version 3.');
+    expect(JSON.stringify(fourth.sent[0].messages)).not.toContain('Rule version 2.');
   });
 
   it('folds a pending notice into the new baseline on the overflow retry', async () => {
@@ -271,9 +281,9 @@ describe('context pipeline changes mid-chat', () => {
 
     expect(third.sent.length).toBe(2);
     expect(systemText(retried)).toContain('Allergic to newts.');
-    expect(count(retried.messages, '<instructions-updated>')).toBe(0);
+    expect(count(retried.messages, '<instructions-updated token=')).toBe(0);
     expect(strip(fourth.sent[0].system)).toEqual(strip(retried.system));
-    expect(count(fourth.sent[0].messages, '<instructions-updated>')).toBe(0);
+    expect(count(fourth.sent[0].messages, '<instructions-updated token=')).toBe(0);
   });
 
   it("never sends one author's memories or notices in another author's turn of a channel thread", async () => {

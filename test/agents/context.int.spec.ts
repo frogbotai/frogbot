@@ -172,7 +172,7 @@ describe('agent context pipeline', () => {
 
     expectSamePrefix(first.request, second.request);
 
-    expect(occurrences(second.request.messages, '<instructions-updated>')).toBe(1);
+    expect(occurrences(second.request.messages, '<instructions-updated token=')).toBe(1);
     expect(occurrences(second.request.messages, 'Prefers phone calls.')).toBe(1);
 
     expectSamePrefix(second.request, third.request);
@@ -232,7 +232,7 @@ describe('agent context pipeline', () => {
     const after = await turn('And newts?', first.chatId);
 
     expect(systemText(after.request)).toContain('Allergic to newts.');
-    expect(occurrences(after.request.messages, '<instructions-updated>')).toBe(0);
+    expect(occurrences(after.request.messages, '<instructions-updated token=')).toBe(0);
   });
 });
 
@@ -354,7 +354,7 @@ describe('a memory adapter whose context() returns nothing', () => {
     const second = anthropic.requests.at(-1)!;
 
     expect(systemText(second)).not.toContain('Prefers phone calls.');
-    expect(occurrences(second.messages, '<instructions-updated>')).toBe(1);
+    expect(occurrences(second.messages, '<instructions-updated token=')).toBe(1);
     expect(occurrences(second.messages, 'Prefers phone calls.')).toBe(1);
   });
 });
