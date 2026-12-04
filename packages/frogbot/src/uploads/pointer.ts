@@ -8,7 +8,7 @@ const POINTER = /^(asset|file):([A-Za-z0-9_-]{1,64})$/;
 
 /** Whether `value` is written as a pointer, well formed or not, so a bare ID is never misread. */
 export function looksLikePointer(value: unknown): value is string {
-  return typeof value === 'string' && /^(asset|file):/.test(value);
+  return typeof value === 'string' && /^\s*(asset|file):/i.test(value);
 }
 
 /** Parses `asset:<id>` or `file:<id>` and refuses anything else. */
@@ -31,5 +31,11 @@ export function formatPointer({
   role: FilePointerRole;
   id: string | number;
 }): string {
-  return `${role}:${id}`;
+  return formatted(`${role}:${id}`);
+}
+
+function formatted(value: string): string {
+  parsePointer(value);
+
+  return value;
 }
