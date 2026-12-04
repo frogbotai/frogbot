@@ -2,6 +2,7 @@ import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
+import { canEditFolder } from '../access.js';
 import { driveError } from '../errors.js';
 import {
   collectionOf,
@@ -133,7 +134,8 @@ export function moveEndpoint(runtime: DriveRuntime): Endpoint {
 /**
  * `POST /api/drive/move-preview`: who would gain and who would lose access if `items` moved to
  * `to`, from the target's and the current parent's lists. Each subject is `user:<id>`,
- * `role:<slug>` or `everyone`.
+ * `role:<slug>` or `everyone`. Like the move itself, it needs edit access to the target, and
+ * answers 404 for a target the person can't read.
  */
 export function movePreviewEndpoint(runtime: DriveRuntime): Endpoint {
   return {
@@ -146,6 +148,13 @@ export function movePreviewEndpoint(runtime: DriveRuntime): Endpoint {
         const body = await readBody(req);
         const moving = items(body);
         const to = target(body);
+
+        if (to !== null) {
+          await readable(runtime, req, { kind: 'folder', id: to });
+
+          if (!(await canEditFolder(runtime, req, to))) throw driveError('drive.forbidden');
+        }
+
         const next = await parentLists(runtime, req, to ?? undefined);
         const gains = new Set<string>();
         const loses = new Set<string>();

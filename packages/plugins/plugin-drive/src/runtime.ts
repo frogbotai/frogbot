@@ -1,5 +1,6 @@
-import type { DocID, FrogBotRequest } from 'frogbot';
+import type { Access, DocID, FrogBotRequest } from 'frogbot';
 
+import { driveError } from './errors.js';
 import type { DriveCanShare, DriveGrant, DriveItemKind } from './types.js';
 
 /** What the plugin resolved from the app's config, shared by its hooks, access and endpoints. */
@@ -12,7 +13,11 @@ export type DriveRuntime = {
   resolveRoles: (req: FrogBotRequest) => string[];
   canShare?: DriveCanShare;
   recomputeLimit: number;
+  /** Each kind's access as the collection runs it: the app's own rule joined with Drive's. */
+  access: Partial<Record<DriveItemKind, Record<DriveOperation, Access>>>;
 };
+
+export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
 
 export const EVERYONE = 'everyone';
 
@@ -24,6 +29,9 @@ export const TEXT_TASK = 'drive-text';
 
 /** The access fields every Drive item stores. */
 export type DriveLists = { readers: string[]; editors: string[] };
+
+/** A parent folder's lists, and the recompute its subtree is still waiting for, if any. */
+export type DriveParent = DriveLists & { pending?: string };
 
 export type DriveItemDoc = {
   id: DocID;
@@ -136,15 +144,56 @@ export async function loadItem(
     .catch(() => undefined);
 }
 
-/** The lists of the folder an item sits in, or none at the root. */
+/** The lists of the folder an item sits in, and its pending recompute, or none at the root. */
 export async function parentLists(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   parent: DocID | undefined,
-): Promise<DriveLists | undefined> {
+): Promise<DriveParent | undefined> {
   if (parent === undefined) return undefined;
 
   const folder = await loadItem(runtime, req, { kind: 'folder', id: parent });
 
-  return folder ? { readers: folder.readers ?? [], editors: folder.editors ?? [] } : undefined;
+  if (!folder) return undefined;
+
+  return {
+    readers: folder.readers ?? [],
+    editors: folder.editors ?? [],
+    ...(folder.drivePending ? { pending: folder.drivePending } : {}),
+  };
+}
+
+/**
+ * Refuses unless the collection's own access, Drive's joined with the app's, allows `operation` on
+ * every one of `ids`, so a bulk write never quietly skips or overrides a single item.
+ */
+export async function assertAllowed(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  kind: DriveItemKind,
+  operation: DriveOperation,
+  ids: DocID[],
+): Promise<void> {
+  if (ids.length === 0) return;
+
+  const rule = runtime.access[kind]?.[operation];
+  const slug = collectionOf(runtime, kind);
+  const allowed = rule ? await rule({ req, slug }) : false;
+
+  if (allowed === true) return;
+
+  const matched =
+    allowed === false
+      ? 0
+      : (
+          await req.frogbot.count({
+            collection: slug,
+            where: { and: [allowed, { id: { in: ids } }] },
+            trash: true,
+            overrideAccess: true,
+            req,
+          })
+        ).totalDocs;
+
+  if (matched < new Set(ids.map(String)).size) throw driveError('drive.forbidden');
 }

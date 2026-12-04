@@ -1,9 +1,16 @@
-import type { CollectionConfig, DocID, Field, FieldAccess, FrogBotRequest } from 'frogbot';
+import type {
+  CollectionConfig,
+  DocID,
+  Field,
+  FieldAccess,
+  FieldHook,
+  FrogBotRequest,
+} from 'frogbot';
 import { FROGBOT_QUEUE, hashUpload } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
-import { ValidationError } from 'payload';
+import { Forbidden, ValidationError } from 'payload';
 
-import { driveAccess } from './access.js';
+import { canEditFolder, driveAccess } from './access.js';
 import { recomputeBelow } from './recompute.js';
 import {
   type DriveItemDoc,
@@ -43,6 +50,7 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
       relationTo: runtime.usersSlug,
       index: true,
       admin: { readOnly: true, position: 'sidebar' },
+      hooks: { beforeChange: [refuseUneditableParent(runtime)] },
     },
     {
       name: 'grants',
@@ -81,6 +89,20 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
     { name: 'editors', type: 'text', hasMany: true, hidden: true, index: true },
     { name: 'drivePending', type: 'text', hidden: true, index: true },
   ];
+}
+
+function refuseUneditableParent(runtime: DriveRuntime): FieldHook {
+  return async ({ data, operation, overrideAccess, req, value }) => {
+    if (operation !== 'create' || overrideAccess) return value;
+
+    const parent = relationId(data?.[runtime.folderField]);
+
+    if (parent !== undefined && !(await canEditFolder(runtime, req, parent))) {
+      throw new Forbidden(req.t);
+    }
+
+    return value;
+  };
 }
 
 function fileFields(): Field[] {
@@ -152,12 +174,15 @@ export function withDrive(
   ]);
 
   const hooks = collection.hooks ?? {};
+  const access = driveAccess(runtime, collection.access);
+
+  runtime.access[kind] = access;
 
   return {
     ...collection,
     trash: true,
     ...(kind === 'file' ? { versions: collection.versions ?? true } : {}),
-    access: { ...collection.access, ...driveAccess(runtime, collection.access) },
+    access: { ...collection.access, ...access },
     fields: [
       ...collection.fields,
       ...driveFields(runtime, kind),
@@ -188,10 +213,11 @@ export function withDrive(
           }
 
           const owner = ownerOf(req, operation, data, original);
+          const parentList = await parentLists(runtime, req, parent);
           const lists = itemLists({
             owner,
             grants: (data.grants ?? original?.grants) as DriveGrant[] | undefined,
-            parent: await parentLists(runtime, req, parent),
+            parent: parentList,
           });
 
           if (
@@ -208,9 +234,8 @@ export function withDrive(
             ...data,
             owner: relationId(owner) ?? null,
             ...lists,
+            drivePending: parentList?.pending ?? null,
           };
-
-          delete next.drivePending;
 
           if (kind === 'file' && req.file) next.sha256 = await hashUpload(req.file);
 
@@ -239,6 +264,7 @@ export function withDrive(
             task: TEXT_TASK,
             queue: FROGBOT_QUEUE,
             input: { id: item.id },
+            overrideAccess: true,
             req: toPayloadRequest(req),
           });
 
@@ -255,6 +281,8 @@ async function withDuplicate(
   doc: DriveItemDoc,
   sha256: string,
 ): Promise<DriveItemDoc> {
+  if (!req.user) return doc;
+
   const { docs } = await req.frogbot.find({
     collection: runtime.filesSlug,
     where: { and: [{ sha256: { equals: sha256 } }, { id: { not_equals: doc.id } }] },

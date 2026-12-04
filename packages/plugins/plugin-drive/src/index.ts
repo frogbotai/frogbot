@@ -94,6 +94,7 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       resolveRoles: rolesOptions?.resolveRoles ?? defaultRoles,
       canShare: options.canShare,
       recomputeLimit: options.recomputeLimit ?? DEFAULT_RECOMPUTE_LIMIT,
+      access: {},
     };
 
     const files: CollectionConfig = existingFiles ?? {

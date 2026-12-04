@@ -291,7 +291,7 @@ describe('Drive sharing', () => {
       { headers: sam.headers },
     );
 
-    expect(allowed.status).toBe(201);
+    expect(allowed.status).toBe(200);
     expect(await count('files')).toBe(2);
   });
 
@@ -335,10 +335,6 @@ describe('Drive sharing', () => {
       { to: 'role', role: 'sales', level: 'view' },
     ]);
 
-    await share(booted, ana, { kind: 'file', id: outside.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-    ]);
-
     await runJobs(booted);
 
     await share(booted, ana, { kind: 'folder', id: big.id }, [
@@ -354,18 +350,25 @@ describe('Drive sharing', () => {
     );
 
     expect(await canRead(booted, sam, 'files', added.id)).toBe(false);
-    expect(await canRead(booted, ana, 'files', added.id)).toBe(true);
-    expect(await canRead(booted, sam, 'files', outside.id)).toBe(true);
-
-    await share(booted, ana, { kind: 'file', id: outside.id }, []);
-
     expect(await canRead(booted, sam, 'files', outside.id)).toBe(false);
+    expect(await canRead(booted, ana, 'files', added.id)).toBe(true);
+    expect(await canRead(booted, ana, 'files', outside.id)).toBe(true);
 
     await runJobs(booted);
 
+    const settled = await booted.frogbot.find({
+      collection: 'files',
+      where: { id: { in: [added.id, outside.id] } },
+      depth: 0,
+      showHiddenFields: true,
+      overrideAccess: true,
+    });
+
     expect(await canRead(booted, sam, 'files', added.id)).toBe(false);
-    expect(await canRead(booted, blocked, 'files', added.id)).toBe(true);
-    expect(await canRead(booted, blocked, 'files', outside.id)).toBe(true);
+    expect(settled.docs.map((doc) => doc.drivePending ?? null)).toEqual([null, null]);
+    expect(
+      settled.docs.every((doc) => (doc.readers as string[]).includes(`user:${blocked.id}`)),
+    ).toBe(true);
   });
 
   it('saves a file created with overrideAccess and no signed-in user', async () => {

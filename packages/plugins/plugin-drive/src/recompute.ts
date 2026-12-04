@@ -113,8 +113,9 @@ function collection(runtime: DriveRuntime, { kind }: DriveItem): string {
 
 /**
  * Writes an item's lists from its owner, own grants and current parent, straight to the database,
- * so a recompute never runs hooks or adds a file version. Clears the item's pending mark when it
- * names `pending`.
+ * so a recompute never runs hooks or adds a file version. An item under a folder still waiting for
+ * its own recompute takes that folder's pending mark; otherwise its mark clears when it names
+ * `pending`.
  */
 export async function recomputeItem(
   runtime: DriveRuntime,
@@ -126,23 +127,18 @@ export async function recomputeItem(
 
   if (!doc) return;
 
-  const lists = itemLists({
-    owner: doc.owner,
-    grants: doc.grants,
-    parent: await parentLists(runtime, req, parentOf(runtime, doc)),
-  });
-
-  const clear = pending !== undefined && doc.drivePending === pending;
-
-  if (sameList(doc.readers, lists.readers) && sameList(doc.editors, lists.editors) && !clear) {
-    return;
-  }
+  const parent = await parentLists(runtime, req, parentOf(runtime, doc));
+  const lists = itemLists({ owner: doc.owner, grants: doc.grants, parent });
+  const current = doc.drivePending ?? null;
+  const mark = parent?.pending ?? (pending !== undefined && current === pending ? null : current);
 
   const slug = collection(runtime, item);
 
-  await writeEach(req, slug, [item.id], lists);
+  if (!(sameList(doc.readers, lists.readers) && sameList(doc.editors, lists.editors))) {
+    await writeEach(req, slug, [item.id], lists);
+  }
 
-  if (clear) await writeEach(req, slug, [item.id], { drivePending: null });
+  if (mark !== current) await writeEach(req, slug, [item.id], { drivePending: mark });
 }
 
 /**
@@ -200,6 +196,7 @@ export async function recomputeBelow(
     task: RECOMPUTE_TASK,
     queue: FROGBOT_QUEUE,
     input: { folder: pending },
+    overrideAccess: true,
     req: toPayloadRequest(req),
   });
 }
