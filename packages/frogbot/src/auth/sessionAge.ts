@@ -1,7 +1,8 @@
 import {
-  type CollectionAfterOperationHook,
   type CollectionBeforeOperationHook,
+  type CollectionRefreshHook,
   commitTransaction,
+  getFieldsToSign,
   jwtSign,
   type PayloadRequest,
   UnauthorizedError,
@@ -12,7 +13,7 @@ import type { AuthConfig } from './types.js';
 
 type SessionAgeArgs = { collection: string; maxSessionAge: number };
 
-type TokenClaims = Record<string, unknown> & { exp?: number; id?: unknown; sid?: unknown };
+type RefreshArguments = Parameters<CollectionRefreshHook>[0]['args'];
 
 export function validateMaxSessionAge({ slug, auth }: { slug: string; auth: AuthConfig }): void {
   const { maxSessionAge, tokenExpiration = 7200, useSessions } = auth;
@@ -34,7 +35,21 @@ export function validateMaxSessionAge({ slug, auth }: { slug: string; auth: Auth
   }
 }
 
-async function liveSession({
+function sessionId({ refreshToken, req }: RefreshArguments): string | undefined {
+  if (!refreshToken) return req.user?._sid;
+
+  try {
+    const { sid } = JSON.parse(
+      req.payload.decrypt(refreshToken, { secret: req.payload.config.secret }),
+    ) as { sid?: unknown };
+
+    return typeof sid === 'string' ? sid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function capSession({
   req,
   collection,
   maxSessionAge,
@@ -51,81 +66,73 @@ async function liveSession({
   const sessions = user?.sessions ?? [];
   const session = sessions.find(({ id }) => id === sid);
   const cap = session ? new Date(session.createdAt ?? 0).getTime() + maxSessionAge * 1000 : 0;
+  const pastCap = !session || Date.now() >= cap;
 
-  if (!session || Date.now() >= cap) {
-    if (session) {
-      await req.payload.db.updateOne({
-        id: userId,
-        collection,
-        data: { sessions: sessions.filter(({ id }) => id !== sid), updatedAt: null },
-        req,
-        returning: false,
-      });
+  if (!pastCap && new Date(session.expiresAt).getTime() <= cap) return cap;
+  if (session && !pastCap) session.expiresAt = new Date(cap);
 
-      await commitTransaction(req);
-    }
-
-    throw new UnauthorizedError(req.t);
+  if (session) {
+    await req.payload.db.updateOne({
+      id: userId,
+      collection,
+      data: {
+        sessions: pastCap ? sessions.filter(({ id }) => id !== sid) : sessions,
+        updatedAt: null,
+      },
+      req,
+      returning: false,
+    });
   }
 
-  return { sessions, session, cap };
+  if (!pastCap) return cap;
+  if (session) await commitTransaction(req);
+  throw new UnauthorizedError(req.t);
 }
 
-function readClaims(token: string): TokenClaims {
-  try {
-    return JSON.parse(
-      Buffer.from(token.split('.')[1] ?? '', 'base64url').toString(),
-    ) as TokenClaims;
-  } catch {
-    return {};
-  }
-}
-
-/** Collection hooks that keep every refresh path within `auth.maxSessionAge` of sign-in. */
+/**
+ * Collection hooks that keep every refresh within `auth.maxSessionAge` of sign-in. `check` runs
+ * before the collection's own `refresh` hooks and `sign` after them, so every token a later hook
+ * sees already ends by the cap.
+ */
 export function sessionAgeHooks(args: SessionAgeArgs): {
   beforeOperation: CollectionBeforeOperationHook;
-  afterOperation: CollectionAfterOperationHook;
+  check: CollectionRefreshHook;
+  sign: CollectionRefreshHook;
 } {
+  const capped = new WeakMap<PayloadRequest, { cap: number; sid: string }>();
+
   return {
-    beforeOperation: async ({ args: operationArgs, operation, req }) => {
-      const user = req.user;
-      if (operation === 'refresh' && user?.collection === args.collection && user._sid) {
-        await liveSession({ ...args, req, userId: user.id, sid: user._sid });
+    beforeOperation: ({ args: operationArgs, operation, req }) => {
+      if (operation === 'refresh' && !req.user && !operationArgs.refreshToken) {
+        throw new UnauthorizedError(req.t);
       }
 
       return operationArgs;
     },
-    afterOperation: async ({ operation, req, result }) => {
-      if (operation !== 'refresh') return result;
-      const { exp, iat: _iat, ...fieldsToSign } = readClaims(result.refreshedToken);
-      const { id: userId, sid } = fieldsToSign;
-      if (typeof sid !== 'string' || (typeof userId !== 'string' && typeof userId !== 'number')) {
-        throw new UnauthorizedError(req.t);
-      }
+    check: async ({ args: refreshArgs, user }) => {
+      const { req } = refreshArgs;
+      const sid = sessionId(refreshArgs);
+      if (!sid) throw new UnauthorizedError(req.t);
+      capped.set(req, { cap: await capSession({ ...args, req, userId: user.id, sid }), sid });
+    },
+    sign: async ({ args: { collection, req }, user }) => {
+      const session = capped.get(req);
+      if (!session || !req.user) throw new UnauthorizedError(req.t);
+      const { tokenExpiration } = collection.config.auth;
+      const untilCap = Math.floor(session.cap / 1000) - Math.floor(Date.now() / 1000);
 
-      const { sessions, session, cap } = await liveSession({ ...args, req, userId, sid });
-
-      if (new Date(session.expiresAt).getTime() > cap) {
-        session.expiresAt = new Date(cap);
-
-        await req.payload.db.updateOne({
-          id: userId,
-          collection: args.collection,
-          data: { sessions, updatedAt: null },
-          req,
-          returning: false,
-        });
-      }
-
-      if (exp === undefined || exp * 1000 <= cap) return result;
-      const now = Math.floor(Date.now() / 1000);
-      const signed = await jwtSign({
-        fieldsToSign,
+      const { exp, token } = await jwtSign({
+        fieldsToSign: getFieldsToSign({
+          collectionConfig: collection.config,
+          email: user.email as string,
+          sid: session.sid,
+          user: req.user,
+        }),
         secret: req.payload.secret,
-        tokenExpiration: Math.floor(cap / 1000) - now,
+        tokenExpiration: Math.min(tokenExpiration, untilCap),
       });
 
-      return { ...result, exp: signed.exp, refreshedToken: signed.token };
+      return { exp, refreshedToken: token, setCookie: true, user };
     },
   };
 }

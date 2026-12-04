@@ -25,7 +25,7 @@ describe('sanitizeCollection auth', () => {
     const collection = sanitize({ tokenExpiration: 60, maxSessionAge: 60 });
 
     expect(collection.auth).toEqual({ tokenExpiration: 60 });
-    expect(collection.hooks?.afterOperation).toHaveLength(1);
+    expect(collection.hooks?.refresh).toHaveLength(2);
   });
 });
 
