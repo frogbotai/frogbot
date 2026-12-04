@@ -46,30 +46,36 @@ test('a page artifact has no network and reports its errors', async ({ page }) =
   expect(blocked).toEqual(['https://img.page-sandbox.test/x.png']);
 });
 
-test('a link in the streaming preview never navigates the frame', async ({ page }) => {
-  const reached: string[] = [];
+const links = {
+  'a slash-separated target':
+    '<a id="go" href="https://exfil.page-sandbox.test/a"/target="_self">go</a>',
+  'an SVG link':
+    '<svg width="100" height="40"><a id="go" href="https://exfil.page-sandbox.test/s"><rect width="100" height="40"/></a></svg>',
+  'an SVG xlink':
+    '<svg width="100" height="40" xmlns:xlink="http://www.w3.org/1999/xlink"><a id="go" xlink:href="https://exfil.page-sandbox.test/x"><rect width="100" height="40"/></a></svg>',
+  'an image map area':
+    '<img id="go" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="100" height="40" usemap="#m"><map name="m"><area shape="rect" coords="0,0,100,40" href="https://exfil.page-sandbox.test/m"></map>',
+};
 
-  await page.route('**/*.page-sandbox.test/**', (route) => {
-    reached.push(route.request().url());
+for (const preview of [true, false]) {
+  for (const [name, html] of Object.entries(links)) {
+    test(`${name} never navigates the ${preview ? 'streaming preview' : 'live page'}`, async ({
+      page,
+    }) => {
+      await page.route('**/*.page-sandbox.test/**', (route) => route.abort());
 
-    return route.abort();
-  });
+      await page.setContent(
+        `<iframe sandbox="${preview ? '' : 'allow-scripts'}" srcdoc="${attribute(pageSrcdoc({ dark: false, html, preview, tokens: {} }))}"></iframe>`,
+      );
 
-  const preview = pageSrcdoc({
-    dark: false,
-    html: '<a id="go" href="https://exfil.page-sandbox.test/preview" target="_self">go</a>',
-    preview: true,
-    tokens: {},
-  });
+      const navigation = page
+        .waitForRequest('**/*.page-sandbox.test/**', { timeout: 1000 })
+        .catch(() => undefined);
 
-  await page.setContent(`<iframe sandbox="" srcdoc="${attribute(preview)}"></iframe>`);
+      // eslint-disable-next-line playwright/no-force-option -- inert preview content fails Playwright's hit check; the test asserts the click does nothing
+      await page.frameLocator('iframe').locator('#go').click({ force: true });
 
-  const navigation = page
-    .waitForRequest('**/*.page-sandbox.test/**', { timeout: 1000 })
-    .catch(() => undefined);
-
-  await page.frameLocator('iframe').locator('#go').click();
-
-  expect(await navigation).toBeUndefined();
-  expect(reached).toEqual([]);
-});
+      expect((await navigation)?.url()).toBeUndefined();
+    });
+  }
+}

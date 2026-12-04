@@ -71,15 +71,11 @@ describe('page kind', () => {
     expect(frame().getAttribute('sandbox')).toBe('allow-scripts');
   });
 
-  it('drops link targets and opens links in a refused new window while streaming', () => {
-    const html = '<a href="https://x.test" target="_self">x</a>';
-    const preview = pageSrcdoc({ dark: false, html, preview: true, tokens: {} });
-    const live = pageSrcdoc({ dark: false, html, tokens: {} });
+  it('makes the streaming preview inert, and leaves the live page interactive', () => {
+    const html = '<a href="https://x.test">x</a>';
 
-    expect(preview).toContain('<base target="_blank">');
-    expect(preview).not.toContain('target="_self"');
-    expect(live).not.toContain('<base');
-    expect(live).toContain('target="_self"');
+    expect(pageSrcdoc({ dark: false, html, preview: true, tokens: {} })).toContain('<body inert>');
+    expect(pageSrcdoc({ dark: false, html, tokens: {} })).not.toContain('inert');
   });
 
   it('shows the fix bar for errors from its own frame only, and asks the agent', () => {
