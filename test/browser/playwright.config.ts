@@ -396,6 +396,7 @@ const testProjects = [
   project({
     name: 'blank',
     testMatch: [
+      'adminErrors.browser.spec.ts',
       'boxSizing.browser.spec.ts',
       'composerSize.browser.spec.ts',
       'filterPanel.browser.spec.ts',
