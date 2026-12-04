@@ -203,6 +203,13 @@ export interface Post {
   color?: string | null;
   note?: string | null;
   relatedPost?: (number | null) | Post;
+  links?:
+    | {
+        label?: string | null;
+        url?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -488,6 +495,13 @@ export interface PostsSelect {
   color?: boolean;
   note?: boolean;
   relatedPost?: boolean;
+  links?:
+    | boolean
+    | {
+        label?: boolean;
+        url?: boolean;
+        id?: boolean;
+      };
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;

@@ -207,6 +207,37 @@ test.describe('FrogBot UI in the admin', () => {
     );
   });
 
+  test('rounds array rows as panels while buttons stay pills', async ({ page }) => {
+    await openPostCreate(page, 'light');
+
+    const field = page.locator('#field-links');
+    const addRow = field.getByRole('button', { name: /add link/i });
+
+    await addRow.click();
+
+    const panel = field.locator('.collapsible.array-field__row').first();
+
+    await expect(panel).toHaveCSS('border-radius', '12px');
+    await expect(panel.locator('> .collapsible__toggle-wrap')).toHaveCSS(
+      'border-radius',
+      '12px 12px 0px 0px',
+    );
+    await expect(panel.locator('.collapsible__content').first()).toHaveCSS(
+      'border-radius',
+      '0px 0px 12px 12px',
+    );
+    await expect(addRow).toHaveCSS('border-radius', '9999px');
+
+    await field.getByRole('button', { name: /collapse all/i }).click();
+
+    await expect(panel).toHaveClass(/collapsible--collapsed/);
+    await expect(panel.locator('> .collapsible__toggle-wrap')).toHaveCSS('border-radius', '12px');
+    await expect(panel.locator('> .collapsible__toggle-wrap .collapsible__toggle')).toHaveCSS(
+      'border-radius',
+      '12px',
+    );
+  });
+
   test('colors user code blocks with the admin theme', async ({ page }) => {
     await openPostCreate(page, 'light');
 
