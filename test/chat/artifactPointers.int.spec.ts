@@ -105,11 +105,16 @@ describe('artifact pointers and parallel writes', () => {
 
     const message = await booted.frogbot.create({
       collection: messagesSlug,
-      data: { id: `ap-msg-${++sequence}`, chat: chatId, role: 'assistant', parts: parts(created) },
+      data: {
+        id: `ap-msg-${++sequence}`,
+        chat: chatId as never,
+        role: 'assistant',
+        parts: parts(created) as never,
+      },
       overrideAccess: true,
     });
 
-    const branched = await branchChat({ req, chatId, messageId: message.id });
+    const branched = await branchChat({ req: req as never, chatId, messageId: message.id });
     const { docs } = await booted.frogbot.find({
       collection: messagesSlug,
       where: { chat: { equals: branched.chatId } },
@@ -190,7 +195,7 @@ describe('artifact pointers and parallel writes', () => {
       ctx,
     )) as Written;
 
-    const preq = toPayloadRequest(req);
+    const preq = toPayloadRequest(req as never);
     await initTransaction(preq);
     const results = await Promise.all([
       tool('artifact_write')({ id: created.id, baseRevision: 1, content: 'A' }, ctx),

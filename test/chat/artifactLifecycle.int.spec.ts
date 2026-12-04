@@ -106,7 +106,7 @@ describe('chat artifact lifecycle', () => {
       collection: messagesSlug,
       data: {
         id: `al-msg-${++sequence}`,
-        chat: chatId,
+        chat: chatId as never,
         role: 'assistant',
         parts: [
           {
@@ -122,7 +122,7 @@ describe('chat artifact lifecycle', () => {
       overrideAccess: true,
     });
 
-    const branched = await branchChat({ req, chatId, messageId: message.id });
+    const branched = await branchChat({ req: req as never, chatId, messageId: message.id });
     const { docs } = await booted.frogbot.find({
       collection: messagesSlug,
       where: { chat: { equals: branched.chatId } },
@@ -167,7 +167,7 @@ describe('chat artifact lifecycle', () => {
       overrideAccess: true,
     });
 
-    const db = toPayloadRequest(req).payload.db;
+    const db = toPayloadRequest(req as never).payload.db;
     const updateOne = db.updateOne;
     let raced = false;
 
