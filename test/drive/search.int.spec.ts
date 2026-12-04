@@ -79,6 +79,7 @@ describe('Drive search', () => {
       mimetype: 'text/markdown',
       text: '# Mango plan',
     });
+
     const image = await file(booted, ana, {
       name: 'dot.bin',
       mimetype: 'application/octet-stream',

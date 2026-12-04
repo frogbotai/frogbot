@@ -18,8 +18,9 @@ import { asItems, failure, isDocID, readBody, requireUser } from './shared.js';
 function target(body: Record<string, unknown>): DocID | null {
   if (body.to === null || body.to === undefined) return null;
 
-  if (!isDocID(body.to))
+  if (!isDocID(body.to)) {
     throw driveError('drive.invalid', '`to` is a folder id, or null for the root.');
+  }
 
   return body.to;
 }
