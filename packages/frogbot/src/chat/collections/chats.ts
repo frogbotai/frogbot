@@ -6,6 +6,11 @@ import type { FieldHook } from '../../fields/config/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { resolveChannelLabel } from '../channelLabel.js';
 
+/** Why server code started a chat. A chat with no `kind` is a person's own conversation. */
+export const CHAT_KINDS = ['consult'] as const;
+
+export type ChatKind = (typeof CHAT_KINDS)[number];
+
 export type DefaultChatsCollectionProps = {
   slug: string;
   userSlug: string;
@@ -101,6 +106,22 @@ export function defaultChatsCollection({
         },
       },
       { name: 'agent', type: 'text', index: true, hooks: { beforeChange: [chattableAgent] } },
+      {
+        name: 'parentChat',
+        type: 'relationship',
+        relationTo: slug,
+        index: true,
+        access: readOnly,
+        admin: { readOnly: true },
+      },
+      {
+        name: 'kind',
+        type: 'select',
+        options: [...CHAT_KINDS],
+        index: true,
+        access: readOnly,
+        admin: { readOnly: true },
+      },
       {
         name: 'channel',
         type: 'text',

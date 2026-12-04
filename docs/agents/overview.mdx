@@ -290,6 +290,7 @@ Client tools replace `execute` with `outputSchema` and `client`; see [Build a cl
 | `req` | `FrogBotRequest` | The request for the run. Reach the app through `req.frogbot`. |
 | `agent` | `{ slug: string; runId: string; chatId?: number \| string }` | The running agent, the run ID shared with [hooks](#follow-hooks), and the chat ID when the run belongs to a persisted chat. Direct `generateText` and `streamText` calls use the slug `'direct'`, and [MCP](/plugins/mcp#tools) calls `'mcp'`, with no `chatId`. |
 | `overrideAccess` | `boolean` | Whether the run is trusted. `false` when a person chats, over MCP, and on local calls by default; `true` on [prompt schedules](#schedule-runs) and local calls that pass it. |
+| `abortSignal` | `AbortSignal \| undefined` | Aborts when the run stops, such as when a person stops the turn. Pass it to long work, such as a `fetch`, so that stops too. Absent when nothing runs the tool as a model's call. |
 
 Forward `ctx.overrideAccess` to Local API calls, so one tool acts as the user in chat and stays trusted on a schedule, where there is no user:
 

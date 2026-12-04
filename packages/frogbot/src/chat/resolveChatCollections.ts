@@ -64,6 +64,8 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     defaultCollection: defaultChatsCollection({ slug: chatsSlug, userSlug }),
     reservedFields: [
       'user',
+      'parentChat',
+      'kind',
       'channel',
       'externalId',
       'channelKey',
