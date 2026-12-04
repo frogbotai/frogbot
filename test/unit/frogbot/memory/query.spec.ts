@@ -17,4 +17,23 @@ describe('memory query words', () => {
       expect(anyWordQuery(prompt)).toBeUndefined();
     }
   });
+
+  it('keeps uppercase acronyms that look like stopwords', () => {
+    expect(memoryQueryWords('IT?')).toEqual(['it']);
+    expect(memoryQueryWords('Who runs the US office?')).toEqual(['runs', 'us', 'office']);
+    expect(memoryQueryWords('WHO guidance')).toEqual(['who', 'guidance']);
+  });
+
+  it('still drops filler and shouted stopwords', () => {
+    for (const prompt of ['OK', 'THANKS!', 'Ok', 'HI']) {
+      expect(memoryQueryWords(prompt)).toEqual([]);
+    }
+
+    expect(memoryQueryWords('WHAT IS THE PLAN')).toEqual(['plan']);
+  });
+
+  it('keeps one-character CJK words', () => {
+    expect(memoryQueryWords('茶')).toEqual(['茶']);
+    expect(memoryQueryWords('猫?')).toEqual(['猫']);
+  });
 });
