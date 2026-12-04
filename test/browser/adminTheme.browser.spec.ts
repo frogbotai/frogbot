@@ -220,15 +220,22 @@ test.describe('FrogBot UI in the admin', () => {
       'border-radius',
       '12px 12px 0px 0px',
     );
-    await expect(panel.locator('> .collapsible__content')).toHaveCSS(
+    await expect(panel.locator('.collapsible__content').first()).toHaveCSS(
       'border-radius',
       '0px 0px 12px 12px',
     );
     await expect(addRow).toHaveCSS('border-radius', '9999px');
 
-    await panel.locator('> .collapsible__toggle-wrap .collapsible__toggle').click();
+    await page
+      .locator('#field-links')
+      .getByRole('button', { name: /collapse all/i })
+      .click();
     await expect(panel).toHaveClass(/collapsible--collapsed/);
     await expect(panel.locator('> .collapsible__toggle-wrap')).toHaveCSS('border-radius', '12px');
+    await expect(panel.locator('> .collapsible__toggle-wrap .collapsible__toggle')).toHaveCSS(
+      'border-radius',
+      '12px',
+    );
   });
 
   test('colors user code blocks with the admin theme', async ({ page }) => {
