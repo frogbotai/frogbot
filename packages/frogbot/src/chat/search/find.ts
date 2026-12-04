@@ -3,6 +3,7 @@ import type { Where } from 'payload';
 import type { SearchResult } from '../../search/types.js';
 import type { ToolCtx } from '../../tools/types.js';
 import { relationID } from '../../utilities/relationID.js';
+import { BRANCH_ID_PREFIX } from '../branchChat.js';
 import { CHAT_SEARCH_INDEX } from './indexes.js';
 import { type ChatRow, type ID, type MessageRow, SENT, slugs } from './shared.js';
 
@@ -203,7 +204,15 @@ async function searchPage(
   return [...best.values()];
 }
 
+function isBranchCopy(message?: MessageRow): boolean {
+  return String(message?.id ?? '').startsWith(BRANCH_ID_PREFIX);
+}
+
 function collapseCopies(hits: Hit[]): Hit[] {
+  const originals = new Set(
+    hits.flatMap(({ message }) => (message?.text && !isBranchCopy(message) ? [message.text] : [])),
+  );
+
   const seen = new Set<string>();
 
   return hits
@@ -214,8 +223,8 @@ function collapseCopies(hits: Hit[]): Hit[] {
     .filter(({ message }) => {
       const text = message?.text;
 
-      if (!text) return true;
-      if (seen.has(text)) return false;
+      if (!text || !isBranchCopy(message)) return true;
+      if (originals.has(text) || seen.has(text)) return false;
 
       seen.add(text);
 
@@ -232,11 +241,13 @@ async function searchAll(scope: Scope & { query: string }): Promise<Hit[]> {
 }
 
 function anyWord(query: string): string | undefined {
-  if (/["-]/.test(query)) return undefined;
+  if (/"|(^|\s)-/.test(query)) return undefined;
 
-  const terms = query.match(termPattern) ?? [];
+  const words = query
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{M}\p{N}]/u.test(word) && word.toLowerCase() !== 'or');
 
-  return terms.length > 1 ? terms.join(' or ') : undefined;
+  return words.length > 1 ? words.join(' or ') : undefined;
 }
 
 async function edgeMessage(

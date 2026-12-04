@@ -225,6 +225,7 @@ describe('agent chat search limits', () => {
     const second = await createChat(alice, 'Plans two', '2026-11-05T12:00:00.000Z');
 
     await addMessage(first, 'user', text('The narwhal plan is ready.'), '2026-11-05T11:00:00.000Z');
+
     await addMessage(
       second,
       'user',

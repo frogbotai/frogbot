@@ -89,6 +89,7 @@ export function resolveChatSearchBackfillTask<T extends JobsConfig>({
           queue: FROGBOT_QUEUE,
           input: { after },
           req,
+          overrideAccess: true,
         });
       }
 
