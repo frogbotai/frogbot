@@ -18,6 +18,8 @@ const operators = new Set([
   'less_than_equal',
 ]);
 
+const manyOperators = new Set(['equals', 'in']);
+
 function validValue(
   type: SearchIndexDescriptor['filterFields'][string]['type'],
   value: unknown,
@@ -55,7 +57,7 @@ function validateWhere(
 
     const field = Object.hasOwn(index.filterFields, path) ? index.filterFields[path] : undefined;
 
-    if (!field || field.many) {
+    if (!field) {
       throw searchFilterUnsupported(`${label} cannot filter path '${path}'.`);
     }
 
@@ -72,7 +74,7 @@ function validateWhere(
       const isList = operator === 'in' || operator === 'not_in';
 
       if (
-        !operators.has(operator) ||
+        !(field.many ? manyOperators : operators).has(operator) ||
         (operator === 'exists' && typeof value !== 'boolean') ||
         (isList &&
           (!Array.isArray(value) ||
