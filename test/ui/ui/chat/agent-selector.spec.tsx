@@ -53,13 +53,15 @@ describe('AgentSelector', () => {
     await user.click(screen.getByRole('button', { name: /Ada/ }));
 
     expect(
-      screen.getByRole('menuitem', { name: /Ada/ }).querySelector('img')?.getAttribute('src'),
+      screen.getByRole('menuitemradio', { name: /Ada/ }).querySelector('img')?.getAttribute('src'),
     ).toBe('/ada.png');
     expect(
-      screen.getByRole('menuitem', { name: /sales/ }).querySelector('.lucide-brand-frog-bot-icon'),
+      screen
+        .getByRole('menuitemradio', { name: /sales/ })
+        .querySelector('.lucide-brand-frog-bot-icon'),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('menuitem', { name: /sales/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /sales/ }));
 
     expect(onAgentChange).toHaveBeenCalledWith('sales');
   });

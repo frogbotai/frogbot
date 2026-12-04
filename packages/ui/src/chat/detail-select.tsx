@@ -20,9 +20,12 @@ export type DetailSelectProps = {
  * only the answer.
  */
 export function DetailSelect({ value, onChange }: DetailSelectProps) {
+  const name = `Detail: ${options.find((option) => option.value === value)?.label ?? value}`;
+
   return (
     <ComposerSelect
-      aria-label="Detail"
+      aria-label={name}
+      title={name}
       className="fb-detail-select"
       value={value}
       options={options}

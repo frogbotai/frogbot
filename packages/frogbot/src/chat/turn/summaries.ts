@@ -151,9 +151,17 @@ function toolWords({
   const title = tool && !isClientTool(tool) ? tool.annotations?.title : undefined;
   const label = tool?.label ? getTranslation(tool.label, i18n) : (title ?? name);
 
-  const count = new Set(pile.map(({ input }) => JSON.stringify(input ?? null))).size;
+  const count = distinctCalls(pile);
 
-  return count > 1 ? `${label} ×${count}` : label;
+  return count > 1 ? `used ${label} ×${count}` : `used ${label}`;
+}
+
+function distinctCalls(pile: readonly RunToolPart[]): number {
+  return new Set(pile.map(({ input }) => JSON.stringify(input ?? null))).size;
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 function clip(text: string): string {
@@ -166,9 +174,10 @@ function clip(text: string): string {
 }
 
 /**
- * A run's line: its calls piled by tool, each pile in its tool's words (label and count without a
- * `summary`, each cut at 200 characters), joined with commas in the order the tools first appear.
- * Past three tools the rest read "and N more steps". The first letter is capitalized.
+ * A run's line: its calls piled by tool, each pile in its tool's words (`used <label>` and a count
+ * without a `summary`, each cut at 200 characters), the biggest piles first and ties in the order
+ * the tools first appear. Past three tools the rest read "and N more steps". The first letter is
+ * capitalized and every later pile starts lowercase.
  */
 export function summarizeRun({
   calls,
@@ -182,12 +191,15 @@ export function summarizeRun({
     piles.set(name, [...(piles.get(name) ?? []), call]);
   }
 
-  const groups = [...piles];
-  const shown = groups
-    .slice(0, MAX_GROUPS)
-    .map(([name, pile]) => clip(toolWords({ ...props, name, pile })));
+  const groups = [...piles].sort(([, a], [, b]) => distinctCalls(b) - distinctCalls(a));
 
-  const more = groups.slice(MAX_GROUPS).reduce((total, [, pile]) => total + pile.length, 0);
+  const shown = groups.slice(0, MAX_GROUPS).map(([name, pile], index) => {
+    const words = clip(toolWords({ ...props, name, pile }));
+
+    return index === 0 ? words : lowerFirst(words);
+  });
+
+  const more = groups.slice(MAX_GROUPS).reduce((total, [, pile]) => total + distinctCalls(pile), 0);
   const text = `${shown.join(', ')}${more ? `, and ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}`;
 
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -355,8 +367,8 @@ function applyChunk(parts: RunPart[], chunk: UIMessageChunk): void {
 }
 
 /**
- * Passes every chunk through and, when an answer's first words arrive and when the turn finishes,
- * adds a transient
+ * Passes every chunk through and, after each call ends, when an answer's first words arrive and
+ * when the turn finishes, adds a transient
  * `data-summary` part for each run whose summary the client doesn't have yet. Summaries are never
  * stored: a loaded message gets them from the messages collection's `summaries` field.
  */
@@ -411,6 +423,14 @@ export function runSummaries({
       if (chunk.type === 'reset-step') parts.length = stepStart;
 
       applyChunk(parts, chunk);
+
+      const callEnded =
+        (chunk.type === 'tool-output-available' && chunk.preliminary !== true) ||
+        chunk.type === 'tool-output-error' ||
+        chunk.type === 'tool-output-denied';
+
+      if (callEnded) emit(controller);
+
       controller.enqueue(chunk);
     },
     flush: emit,

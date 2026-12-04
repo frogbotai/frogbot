@@ -28,6 +28,8 @@ export type ComposerSelectProps = {
   options: readonly ComposerSelectOption[];
   onChange: (value: string) => void;
   'aria-label'?: string;
+  /** A tooltip on the trigger. */
+  title?: string;
   className?: string;
 };
 
@@ -51,6 +53,7 @@ export const ComposerSelect = memo(function ComposerSelect({
   className,
   onChange,
   options,
+  title,
   value,
 }: ComposerSelectProps) {
   const selected = options.find((option) => option.value === value);
@@ -62,6 +65,7 @@ export const ComposerSelect = memo(function ComposerSelect({
           variant="outline"
           size="sm"
           aria-label={ariaLabel}
+          title={title}
           className={`fb-composer-select__trigger${className ? ` ${className}` : ''}`}
         >
           <OptionIcon icon={selected?.icon} image={selected?.image} />
@@ -73,6 +77,8 @@ export const ComposerSelect = memo(function ComposerSelect({
         {options.map((option) => (
           <DropdownMenuItem
             key={option.value}
+            role="menuitemradio"
+            aria-checked={option.value === value}
             onSelect={() => onChange(option.value)}
             className="fb-composer-select__item"
           >

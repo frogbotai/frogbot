@@ -27,10 +27,12 @@
   }
 
   .fb-part-run__title {
+    display: -webkit-box;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .fb-part-run__chevron {
@@ -40,6 +42,8 @@
     color: var(--color-icon-secondary);
     transform: rotate(-90deg);
     transition: transform 150ms ease;
+    align-self: flex-start;
+    margin-block-start: 0.125rem;
   }
 
   .fb-part-run__chevron:dir(rtl) {

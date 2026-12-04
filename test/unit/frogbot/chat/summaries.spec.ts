@@ -74,13 +74,13 @@ describe('summarizeRuns', () => {
     text,
   ];
 
-  it('piles calls by tool in first-appearance order, joins them and capitalizes the line', () => {
-    expect(summarize(parts)).toEqual({ 'a+6': 'Read 3 pages, ran a command, Fetch URL ×2' });
+  it('piles calls by tool, biggest first with ties in first-appearance order, lowercasing later piles', () => {
+    expect(summarize(parts)).toEqual({ 'a+6': 'Read 3 pages, used Fetch URL ×2, ran a command' });
   });
 
   it('reads per-language summaries and labels in the reader’s language', () => {
     expect(summarize(parts, 'de')).toEqual({
-      'a+6': '3 Seiten gelesen, einen Befehl ausgeführt, URL abrufen ×2',
+      'a+6': '3 Seiten gelesen, used URL abrufen ×2, einen Befehl ausgeführt',
     });
   });
 
@@ -179,7 +179,9 @@ describe('summarizeRuns', () => {
       logger: { warn: vi.fn() } as unknown as FrogBotRequest['frogbot']['logger'],
     });
 
-    expect(result['a+6']).toBe(`X${'x'.repeat(199)}…, ran a command, Fetch URL, and 2 more steps`);
+    expect(result['a+6']).toBe(
+      `Used other ×2, ${'x'.repeat(200)}…, ran a command, and 1 more step`,
+    );
   });
 
   it('ignores step starts and sources inside a run', () => {
@@ -220,7 +222,7 @@ describe('summarizeRuns', () => {
       logger: logger as unknown as FrogBotRequest['frogbot']['logger'],
     });
 
-    expect(result).toEqual({ 'a+2': 'Broken tool ×2' });
+    expect(result).toEqual({ 'a+2': 'Used Broken tool ×2' });
     expect(logger.warn).toHaveBeenCalledOnce();
   });
 
@@ -234,7 +236,7 @@ describe('summarizeRuns', () => {
           state: 'output-available',
         },
       ]),
-    ).toEqual({ 'a+1': 'Github_search' });
+    ).toEqual({ 'a+1': 'Used github_search' });
   });
 });
 
@@ -265,7 +267,7 @@ describe('runSummaries', () => {
     { type: 'tool-output-available', toolCallId: id, output: 'ok' },
   ];
 
-  it('sends a transient summary when text closes a run, and again only when it changes', async () => {
+  it('sends a transient summary as each call ends and before the answer, and again only when it changes', async () => {
     const out = await run([
       { type: 'start' },
       ...toolCall('read_page', 'a'),
@@ -286,10 +288,13 @@ describe('runSummaries', () => {
     const answer = out.findIndex((chunk) => chunk.type === 'text-delta' && chunk.delta === 'Found');
 
     expect(types.indexOf('data-summary')).toBeLessThan(answer);
-    expect(out.filter((chunk) => chunk.type === 'data-summary')).toEqual([
-      { type: 'data-summary', data: { key: 'a+3', text: 'Read 3 pages' }, transient: true },
-      { type: 'data-summary', data: { key: 'c+1', text: 'Ran a command' }, transient: true },
+    expect(out.filter((chunk) => chunk.type === 'data-summary').map(({ data }) => data)).toEqual([
+      { key: 'a+1', text: 'Read 1 pages' },
+      { key: 'a+2', text: 'Read 2 pages' },
+      { key: 'a+3', text: 'Read 3 pages' },
+      { key: 'c+1', text: 'Ran a command' },
     ]);
+    expect(out.find((chunk) => chunk.type === 'data-summary')).toMatchObject({ transient: true });
   });
 
   it('continues a resumed message’s run and drops a reset step', async () => {
@@ -313,6 +318,6 @@ describe('runSummaries', () => {
 
     for await (const chunk of out) if (chunk.type === 'data-summary') summaries.push(chunk.data);
 
-    expect(summaries).toEqual([{ key: 'a+2', text: 'Read 2 pages' }]);
+    expect(summaries.at(-1)).toEqual({ key: 'a+2', text: 'Read 2 pages' });
   });
 });

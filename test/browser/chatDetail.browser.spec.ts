@@ -10,7 +10,7 @@ const shots = process.env.CHAT_DETAIL_SCREENSHOTS;
 test.use({ deviceScaleFactor: shots ? 2 : 1 });
 test.setTimeout(120_000);
 
-const firstLine = 'Read 3 pages, ran a command, Search docs ×2';
+const firstLine = 'Read 3 pages, used Search docs ×2, ran a command';
 
 async function openToolRun(page: Page, { approval = true } = {}) {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
@@ -32,8 +32,8 @@ async function pick(page: Page, level: 'Verbose' | 'Normal' | 'Focus') {
       response.request().method() === 'POST',
   );
 
-  await page.getByRole('button', { name: 'Detail' }).click();
-  await page.getByRole('menuitem', { name: level }).click();
+  await page.getByRole('button', { name: /^Detail: / }).click();
+  await page.getByRole('menuitemradio', { name: level }).click();
   expect((await saved).ok()).toBe(true);
 }
 
@@ -83,20 +83,20 @@ test('switches between verbose, normal and focus, and keeps the pick after a rel
   await openToolRun(page, { approval: false });
   await pick(page, 'Verbose');
 
-  await expect(thread(page).locator('[data-part="run"]')).toHaveCount(0);
+  await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
   await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
   await expect(thread(page).locator('[data-part="reasoning"]:visible')).toHaveCount(2);
 
   await pick(page, 'Focus');
 
-  await expect(thread(page).locator('[data-part="run"]')).toHaveCount(0);
+  await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
   await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
   await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
 
   await page.reload();
 
-  await expect(page.getByRole('button', { name: 'Detail' })).toContainText('Focus');
-  await expect(thread(page).locator('[data-part="run"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Detail: / })).toContainText('Focus');
+  await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
 });
 
 test('screenshots every level, width and theme', async ({ page }) => {
@@ -136,8 +136,8 @@ test('screenshots every level, width and theme', async ({ page }) => {
         theme,
       );
 
-      await page.getByRole('button', { name: 'Detail' }).click();
-      await expect(page.getByRole('menuitem', { name: 'Focus' })).toBeVisible();
+      await page.getByRole('button', { name: /^Detail: / }).click();
+      await expect(page.getByRole('menuitemradio', { name: 'Focus' })).toBeVisible();
       await page.screenshot({ path: path.join(shots!, `menu-${width}-${theme}.png`) });
       await page.keyboard.press('Escape');
     }

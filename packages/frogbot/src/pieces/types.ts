@@ -67,7 +67,7 @@ export type PieceActionDefinition<
   slug: string;
   /** The action's name, such as `Search`. Its tool's label is the piece label and this one. */
   label?: ToolLabel;
-  /** The words a folded chat line uses for the action's calls, such as `'Searched the web'`. */
+  /** The words a folded chat line uses for the action's calls, such as `'searched the web'`. */
   summary?: ToolSummary<z.output<TInput>, Awaited<TResult>>;
   description: string;
   input: TInput;
