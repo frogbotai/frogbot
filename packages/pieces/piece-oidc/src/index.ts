@@ -43,10 +43,10 @@ function names(option: 'claims' | 'scopes', value: unknown): string[] {
   if (value === undefined) return [];
   if (
     !Array.isArray(value) ||
-    !value.every((name) => typeof name === 'string' && name.length > 0) ||
+    !value.every((name) => typeof name === 'string' && /^\S+$/.test(name)) ||
     new Set(value).size !== value.length
   ) {
-    throw new Error(`\`${option}\` must be a list of distinct, non-empty names.`);
+    throw new Error(`\`${option}\` must be a list of distinct, non-empty names without spaces.`);
   }
 
   return value;

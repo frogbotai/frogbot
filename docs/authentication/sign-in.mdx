@@ -177,7 +177,7 @@ Both request `openid email profile` plus `scopes` (and `groups` on the Okta org 
 - Userinfo redirects, isn't JSON, or its email isn't a plain ASCII address without surrounding spaces. Signed (`application/jwt`) userinfo isn't supported.
 - Userinfo lacks a claim listed in `claims`, or sends a `groups` claim that isn't a list of at most 1,000 names of up to 256 characters. Claims come from userinfo only, never from the ID token.
 
-`claims` and `scopes` must be lists of distinct, non-empty names; anything else fails at startup. A browser refused for a claim sees the generic `failed` message, as [When sign-in fails](#when-sign-in-fails) describes; the server log names the claim, with a warning that says how to fix the provider's setup.
+`claims` and `scopes` must be lists of distinct, non-empty names without spaces; anything else fails at startup. A browser refused for a claim sees the generic `failed` message, as [When sign-in fails](#when-sign-in-fails) describes; the server log names the claim, with a warning that says how to fix the provider's setup.
 
 The issuer must be `https`, except on `localhost`. FrogBot keeps the discovery document for an hour.
 

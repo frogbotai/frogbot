@@ -208,15 +208,15 @@ describe('scopes for requested claims', () => {
     });
   });
 
-  it('refuses claims or scopes that are not distinct, non-empty names at boot', () => {
-    for (const claims of ['groups', [''], ['groups', 'groups'], [7]]) {
+  it('refuses claims or scopes that are not distinct, non-empty names without spaces at boot', () => {
+    for (const claims of ['groups', [''], ['groups', 'groups'], [7], ['a b']]) {
       expect(() =>
         createOidc({ issuer: 'https://login.example.com', oauth, claims: claims as string[] }),
-      ).toThrow('`claims` must be a list of distinct, non-empty names.');
+      ).toThrow('`claims` must be a list of distinct, non-empty names without spaces.');
     }
 
     expect(() =>
       createOkta({ issuer: 'https://acme.okta.com', oauth, scopes: ['groups', 'groups'] }),
-    ).toThrow('`scopes` must be a list of distinct, non-empty names.');
+    ).toThrow('`scopes` must be a list of distinct, non-empty names without spaces.');
   });
 });
