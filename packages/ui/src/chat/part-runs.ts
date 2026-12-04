@@ -16,6 +16,10 @@ export type PartRun = {
 
 const SKIPPED = new Set(['step-start', 'source-url', 'source-document', 'data-mention']);
 
+const MAX_GROUPS = 3;
+
+const MAX_LENGTH = 200;
+
 const OWN_ROW_STATES = new Set(['output-error', 'output-denied']);
 
 /** Whether a tool call renders as its own row whatever the tool: failed, denied or awaiting approval. */
@@ -26,9 +30,25 @@ export function hasOwnRow(part: ToolPartValue): boolean {
   );
 }
 
-/** Whether a part renders nothing of its own and neither starts nor ends a run. */
+/**
+ * Whether a part neither joins nor ends a run, as on the server: step starts, sources, mentions,
+ * and text or finished thinking with nothing but whitespace.
+ */
 export function isSkippedPart(part: Part): boolean {
-  return SKIPPED.has(part.type);
+  return (
+    SKIPPED.has(part.type) ||
+    (part.type === 'text' && !part.text.trim()) ||
+    (part.type === 'reasoning' && part.state !== 'streaming' && !part.text.trim())
+  );
+}
+
+function clip(text: string): string {
+  if (text.length <= MAX_LENGTH) return text;
+
+  const cut = text.slice(0, MAX_LENGTH);
+  const last = cut.charCodeAt(cut.length - 1);
+
+  return `${last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut}…`;
 }
 
 /**
@@ -74,7 +94,11 @@ export function runKey(calls: readonly ToolPartValue[]): string | undefined {
   return calls.length > 0 ? `${calls[0].toolCallId}+${calls.length}` : undefined;
 }
 
-/** A run's line when the server sent no summary: each tool's label and a count, in order. */
+/**
+ * A run's line when the server sent no summary, worded as the server words a tool without a
+ * `summary`: each tool's label and its number of distinct calls, at most three tools, then "and N
+ * more steps".
+ */
 export function fallbackSummary({
   calls,
   toolLabels,
@@ -82,21 +106,25 @@ export function fallbackSummary({
   calls: readonly ToolPartValue[];
   toolLabels?: Readonly<Record<string, string>>;
 }): string {
-  const counts = new Map<string, number>();
+  const piles = new Map<string, ToolPartValue[]>();
 
   for (const call of calls) {
     const name = getToolName(call);
 
-    counts.set(name, (counts.get(name) ?? 0) + 1);
+    piles.set(name, [...(piles.get(name) ?? []), call]);
   }
 
-  const text = [...counts]
-    .map(([name, count]) => {
-      const label = toolLabels?.[name] ?? name;
+  const groups = [...piles];
 
-      return count > 1 ? `${label} ×${count}` : label;
-    })
-    .join(', ');
+  const shown = groups.slice(0, MAX_GROUPS).map(([name, pile]) => {
+    const label = toolLabels?.[name] ?? name;
+    const count = new Set(pile.map(({ input }) => JSON.stringify(input ?? null))).size;
+
+    return clip(count > 1 ? `${label} ×${count}` : label);
+  });
+
+  const more = groups.slice(MAX_GROUPS).reduce((total, [, pile]) => total + pile.length, 0);
+  const text = `${shown.join(', ')}${more ? `, and ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}`;
 
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

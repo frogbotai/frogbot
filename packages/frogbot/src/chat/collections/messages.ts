@@ -1,5 +1,6 @@
 import type { Access, CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
+import type { FrogBotRequest } from '../../types/request.js';
 import { relationID } from '../../utilities/relationID.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
@@ -84,6 +85,54 @@ function createAccess(chatsSlug: string): Access {
 
 const readOnly = { create: () => false, update: () => false };
 
+const chatAgents = new WeakMap<object, Map<string, Promise<string | undefined>>>();
+
+function chatAgent({
+  req,
+  chat,
+  chatsSlug,
+}: {
+  req: FrogBotRequest;
+  chat: unknown;
+  chatsSlug: string;
+}): Promise<string | undefined> {
+  const agent = (chat as { agent?: unknown } | null)?.agent;
+
+  if (typeof agent === 'string') return Promise.resolve(agent);
+
+  const id = relationID(chat);
+
+  if (id === null) return Promise.resolve(undefined);
+
+  const byChat = chatAgents.get(req) ?? new Map<string, Promise<string | undefined>>();
+
+  chatAgents.set(req, byChat);
+
+  const found =
+    byChat.get(String(id)) ??
+    req.frogbot
+      .findByID({
+        collection: chatsSlug,
+        id,
+        depth: 0,
+        disableErrors: true,
+        overrideAccess: true,
+        req,
+      })
+      .then(
+        (doc) => {
+          const slug = (doc as { agent?: unknown } | null)?.agent;
+
+          return typeof slug === 'string' ? slug : undefined;
+        },
+        () => undefined,
+      );
+
+  byChat.set(String(id), found);
+
+  return found;
+}
+
 export function defaultMessagesCollection({
   slug,
   chatsSlug,
@@ -150,15 +199,18 @@ export function defaultMessagesCollection({
         jsonSchema: [() => ({ tsType: 'Record<string, string>' })],
         hooks: {
           afterRead: [
-            ({ req, siblingData }) =>
-              Array.isArray(siblingData.parts)
-                ? summarizeRuns({
-                    parts: siblingData.parts as RunPart[],
-                    tools: summaryTools(req),
-                    i18n: req.i18n,
-                    logger: req.frogbot.logger,
-                  })
-                : undefined,
+            async ({ req, siblingData }) => {
+              if (!Array.isArray(siblingData.parts)) return undefined;
+
+              const agent = await chatAgent({ req, chat: siblingData.chat, chatsSlug });
+
+              return summarizeRuns({
+                parts: siblingData.parts as RunPart[],
+                tools: summaryTools(req, agent),
+                i18n: req.i18n,
+                logger: req.frogbot.logger,
+              });
+            },
           ],
         },
       },

@@ -68,13 +68,13 @@ test('folds each run into a worded line that opens to its cards, keeping the err
     1,
   );
   await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
-  await expect(thread(page).locator('[data-part="tool"]')).toHaveCount(1);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
   await expect(page.locator('.fb-chat__dock [data-part="tool"]')).toHaveCount(1);
 
   await line.click();
 
   await expect(line).toHaveAttribute('aria-expanded', 'true');
-  await expect(thread(page).locator('[data-part="tool"]')).toHaveCount(7);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(7);
 });
 
 test('switches between verbose, normal and focus, and keeps the pick after a reload', async ({
@@ -84,13 +84,13 @@ test('switches between verbose, normal and focus, and keeps the pick after a rel
   await pick(page, 'Verbose');
 
   await expect(thread(page).locator('[data-part="run"]')).toHaveCount(0);
-  await expect(thread(page).locator('[data-part="tool"]')).toHaveCount(8);
-  await expect(thread(page).locator('[data-part="reasoning"]')).toHaveCount(2);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
+  await expect(thread(page).locator('[data-part="reasoning"]:visible')).toHaveCount(2);
 
   await pick(page, 'Focus');
 
   await expect(thread(page).locator('[data-part="run"]')).toHaveCount(0);
-  await expect(thread(page).locator('[data-part="tool"]')).toHaveCount(1);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
   await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
 
   await page.reload();

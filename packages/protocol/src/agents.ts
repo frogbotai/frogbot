@@ -46,4 +46,6 @@ export type AgentManifestEntry<TModel extends string = string> = {
   toolLabels?: Record<string, string>;
   /** The agent's default detail level, from its `chat.detail`. */
   detail?: ChatDetail;
+  /** The slugs of the agent's tools whose card stays out of folded lines (`ownRow`). */
+  ownRowTools?: string[];
 };

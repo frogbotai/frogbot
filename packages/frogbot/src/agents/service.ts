@@ -9,6 +9,7 @@ import { linkedNotices, narrowToLinkedModels } from '../ai/providerModels.js';
 import { resolveModelReasoning } from '../ai/reasoning.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { SanitizedAIConfig } from '../ai/types.js';
+import { keepsOwnRow } from '../chat/turn/summaries.js';
 import type { ManifestResponse } from '../chat/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { isFrogBotError } from '../errors/FrogBotError.js';
@@ -165,6 +166,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     const shown = agentNotices({ notices, models });
     const toolLabels = agentToolLabels({ agent, req });
     const detail = agent.config.chat?.detail;
+    const ownRowTools = (agent.config.tools ?? []).filter(keepsOwnRow).map(({ slug }) => slug);
 
     agents.push({
       slug: agent.slug,
@@ -179,6 +181,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       ...(asksApproval(agent) ? { approval: true as const } : {}),
       ...(toolLabels ? { toolLabels } : {}),
       ...(detail ? { detail } : {}),
+      ...(ownRowTools.length > 0 ? { ownRowTools } : {}),
     });
   }
 

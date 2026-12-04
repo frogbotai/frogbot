@@ -1077,7 +1077,7 @@ function ChatInner({
       hasOwnRow(part) ||
       pendingToolCallIds.has(part.toolCallId) ||
       dockedToolCallIds.has(part.toolCallId) ||
-      resolveToolRenderer(toolRenderers, getToolName(part)) !== undefined,
+      (agentEntry?.ownRowTools?.includes(getToolName(part)) ?? false),
   };
 
   const displayedChats = (chats.docs ?? []).map((chatDocument) =>

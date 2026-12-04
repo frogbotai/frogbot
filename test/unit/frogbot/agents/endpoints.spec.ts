@@ -284,6 +284,24 @@ describe('agent endpoints', () => {
     });
   });
 
+  it('lists the tools whose card keeps its own row', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+    const card = '@frogbotai/ui/chat#Card';
+    const inputSchema = z.object({});
+
+    agent.config.tools = [
+      { slug: 'todos', component: card, ownRow: true, description: 'T', inputSchema, execute },
+      { slug: 'search', component: card, description: 'S', inputSchema, execute },
+      { slug: 'plain', description: 'P', inputSchema, execute },
+    ];
+
+    const response = await listHandler()(makeRequest({ agent }));
+    const { agents } = (await response.json()) as { agents: { ownRowTools?: unknown }[] };
+
+    expect(agents[0]?.ownRowTools).toEqual(['todos']);
+  });
+
   it('filters the manifest for a restricted user', async () => {
     const agent = makeAgent();
 

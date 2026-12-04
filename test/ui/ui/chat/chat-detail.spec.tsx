@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   saveDetail: vi.fn(() => Promise.resolve()),
   manifestDetail: undefined as 'verbose' | 'normal' | 'focus' | undefined,
   agentDetail: undefined as 'verbose' | 'normal' | 'focus' | undefined,
+  ownRowTools: undefined as string[] | undefined,
+  adapter: undefined as unknown,
   history: { messages: [] as UIMessage[], queued: [] as UIMessage[], summaries: {} },
 }));
 
@@ -31,11 +33,11 @@ vi.mock('@ai-sdk/react', () => ({
 
 vi.mock('../../../../packages/ui/src/chat/provider', () => ({
   useChatProvider: () => ({
-    adapter: {
+    adapter: (state.adapter ??= {
       createTransport: () => ({}),
       loadMessages: vi.fn(),
       saveDetail: state.saveDetail,
-    },
+    }),
     loading: false,
     manifest: {
       defaultAgent: 'support',
@@ -50,6 +52,7 @@ vi.mock('../../../../packages/ui/src/chat/provider', () => ({
           models: ['openai/gpt-4o'],
           toolLabels: { read_page: 'Read page' },
           ...(state.agentDetail ? { detail: state.agentDetail } : {}),
+          ...(state.ownRowTools ? { ownRowTools: state.ownRowTools } : {}),
         },
       ],
     },
@@ -75,8 +78,20 @@ const reply: UIMessage = {
   id: 'reply-1',
   role: 'assistant',
   parts: [
-    { type: 'tool-read_page', toolCallId: 'a', state: 'output-available', input: {}, output: '' },
-    { type: 'tool-read_page', toolCallId: 'b', state: 'output-available', input: {}, output: '' },
+    {
+      type: 'tool-read_page',
+      toolCallId: 'a',
+      state: 'output-available',
+      input: { url: 'a' },
+      output: '',
+    },
+    {
+      type: 'tool-read_page',
+      toolCallId: 'b',
+      state: 'output-available',
+      input: { url: 'b' },
+      output: '',
+    },
     { type: 'text', text: 'Here is what I found.', state: 'done' },
   ],
 };
@@ -89,6 +104,8 @@ describe('Chat detail level', () => {
     state.saveDetail.mockClear();
     state.manifestDetail = undefined;
     state.agentDetail = undefined;
+    state.ownRowTools = undefined;
+    state.adapter = undefined;
     state.history = { messages: [], queued: [], summaries: {} };
   });
 
@@ -142,5 +159,27 @@ describe('Chat detail level', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Read the docs twice' })).toBeTruthy();
+  });
+
+  it('keeps a tool the manifest lists in ownRowTools out of the line', () => {
+    state.ownRowTools = ['read_page'];
+
+    render(<Chat agent="support" />);
+
+    expect(document.querySelectorAll('[data-part="run"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-part="tool"]')).toHaveLength(2);
+  });
+
+  it('keeps a new pick when the chat remounts with the same adapter', async () => {
+    const user = userEvent.setup();
+    const first = render(<Chat agent="support" />);
+
+    await user.click(detail());
+    fireEvent.click(screen.getByRole('menuitem', { name: /Focus/ }));
+    first.unmount();
+
+    render(<Chat agent="support" />);
+
+    expect(detail().textContent).toContain('Focus');
   });
 });

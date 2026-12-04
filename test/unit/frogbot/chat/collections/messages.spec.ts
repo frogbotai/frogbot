@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { defaultChatsCollection } from '../../../../../packages/frogbot/src/chat/collections/chats.js';
 import { defaultMessagesCollection } from '../../../../../packages/frogbot/src/chat/collections/messages.js';
@@ -78,7 +78,7 @@ describe('defaultMessagesCollection', () => {
     ]);
   });
 
-  it('works out run summaries on read in the reader’s language, never stored', () => {
+  it('works out run summaries on read in the reader’s language, never stored', async () => {
     const summaries = field('summaries') as {
       virtual: boolean;
       hooks: { afterRead: ((args: unknown) => unknown)[] };
@@ -103,10 +103,45 @@ describe('defaultMessagesCollection', () => {
     ];
 
     expect(summaries.virtual).toBe(true);
-    expect(summaries.hooks.afterRead[0]({ req, siblingData: { parts } })).toEqual({
+    expect(await summaries.hooks.afterRead[0]({ req, siblingData: { parts } })).toEqual({
       'c1+2': 'Seiten gelesen',
     });
-    expect(summaries.hooks.afterRead[0]({ req, siblingData: {} })).toBeUndefined();
+    expect(await summaries.hooks.afterRead[0]({ req, siblingData: {} })).toBeUndefined();
+  });
+
+  it('words a stored run with the tools of the chat’s agent, looking the chat up once', async () => {
+    const summaries = field('summaries') as {
+      hooks: { afterRead: ((args: unknown) => Promise<unknown>)[] };
+    };
+
+    const readPage = (summary: string) => ({
+      slug: 'read_page',
+      summary,
+      description: 'Read',
+      execute: () => '',
+    });
+
+    const findByID = vi.fn(() => Promise.resolve({ id: 'chat-1', agent: 'sales' }));
+
+    const req = {
+      i18n: { language: 'en', fallbackLanguage: 'en', t: (key: string) => key },
+      frogbot: {
+        agents: {
+          support: { config: { tools: [readPage('read for support')] } },
+          sales: { config: { tools: [readPage('read for sales')] } },
+        },
+        findByID,
+        logger: { warn: () => {} },
+      },
+    };
+
+    const parts = [{ type: 'tool-read_page', toolCallId: 'c1', state: 'output-available' }];
+    const read = () =>
+      summaries.hooks.afterRead[0]({ req, siblingData: { chat: 'chat-1', parts } });
+
+    expect(await read()).toEqual({ 'c1+1': 'Read for sales' });
+    expect(await read()).toEqual({ 'c1+1': 'Read for sales' });
+    expect(findByID).toHaveBeenCalledOnce();
   });
 
   it('defaults messages to an indexed active status and a zero version', () => {
