@@ -203,4 +203,34 @@ describe('Drive page endpoints', () => {
       (await booted.frogbot.count({ collection: 'drive-marks', overrideAccess: true })).totalDocs,
     ).toBe(0);
   });
+
+  it('renames a file, keeping its bytes as a new version, and a folder', async () => {
+    const plans = await folder(booted, ana, 'Plans');
+    const notes = await file(booted, ana, { name: 'notes.txt', text: 'kept bytes' });
+
+    expect(
+      (await post(ana, 'rename', { item: item('file', notes), name: 'final.txt' })).status,
+    ).toBe(200);
+    expect(
+      (await post(ana, 'rename', { item: item('folder', plans), name: 'Roadmap' })).status,
+    ).toBe(200);
+    expect(await names(ana)).toEqual(['folder:Roadmap', 'file:final.txt']);
+
+    const stored = await booted.frogbot.findByID({
+      collection: 'files',
+      id: notes.id,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    const read = await fetch(new URL(String(stored.url), booted.baseUrl), { headers: ana.headers });
+
+    expect(await read.text()).toBe('kept bytes');
+    expect((await post(sam, 'rename', { item: item('file', notes), name: 'x.txt' })).status).toBe(
+      404,
+    );
+    expect((await post(ana, 'rename', { item: item('file', notes), name: 'a/b.txt' })).status).toBe(
+      400,
+    );
+  });
 });

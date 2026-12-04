@@ -1,0 +1,233 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { DriveAdapter } from '../../../packages/plugins/plugin-drive/src/client/adapter.js';
+import { DrivePage } from '../../../packages/plugins/plugin-drive/src/client/DrivePage.js';
+import { DRAG_TYPE } from '../../../packages/plugins/plugin-drive/src/client/format.js';
+import type {
+  DriveBrowseResult,
+  DriveEntry,
+} from '../../../packages/plugins/plugin-drive/src/types.js';
+
+if (!('PointerEvent' in window)) {
+  Object.defineProperty(window, 'PointerEvent', { value: MouseEvent });
+}
+
+if (!window.matchMedia) {
+  Object.defineProperty(window, 'matchMedia', {
+    value: () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+}
+
+const now = '2026-12-04T10:00:00.000Z';
+
+function entry(
+  kind: DriveEntry['kind'],
+  id: number,
+  name: string,
+  extra: Partial<DriveEntry> = {},
+): DriveEntry {
+  return { kind, id, name, updatedAt: now, owner: 1, parent: null, starred: false, ...extra };
+}
+
+function fakeAdapter(listings: Record<string, DriveBrowseResult>) {
+  const listing = (key: string): DriveBrowseResult =>
+    listings[key] ?? { breadcrumb: [], items: [], nextCursor: null };
+
+  const done = () => Promise.resolve();
+
+  return {
+    config: vi.fn(() =>
+      Promise.resolve({
+        filesSlug: 'files',
+        foldersSlug: 'folders',
+        folderField: '_h_folders',
+        usersSlug: 'users',
+        user: 1,
+        roles: [],
+      }),
+    ),
+    browse: vi.fn(({ folder, view, q }: { folder?: string; view?: string; q?: string }) =>
+      Promise.resolve(listing(q ? `q:${q}` : view ? `view:${view}` : `folder:${folder ?? ''}`)),
+    ),
+    details: vi.fn((item: { kind: 'file' | 'folder'; id: string | number }) =>
+      Promise.resolve({
+        ...entry(item.kind, Number(item.id), 'report.txt', { mimeType: 'text/plain', filesize: 5 }),
+        grants: [],
+      }),
+    ),
+    download: vi.fn(() => Promise.resolve(new Blob(['hello'], { type: 'text/plain' }))),
+    createFolder: vi.fn((name: string) => Promise.resolve(entry('folder', 99, name))),
+    upload: vi.fn((file: File) => Promise.resolve({ entry: entry('file', 100, file.name) })),
+    rename: vi.fn(done),
+    move: vi.fn(done),
+    movePreview: vi.fn(() => Promise.resolve({ gains: [], loses: [] })),
+    trash: vi.fn(done),
+    remove: vi.fn(done),
+    restore: vi.fn(done),
+    share: vi.fn(() => Promise.resolve([])),
+    mark: vi.fn(done),
+    people: vi.fn(() => Promise.resolve([])),
+  } satisfies DriveAdapter;
+}
+
+const root: DriveBrowseResult = {
+  breadcrumb: [],
+  items: [
+    entry('folder', 7, 'Plans'),
+    entry('file', 12, 'report.txt', { mimeType: 'text/plain', filesize: 5 }),
+  ],
+  nextCursor: null,
+};
+
+describe('DrivePage', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/admin/drive');
+    window.localStorage.clear();
+  });
+
+  it('lists My Drive and opens a file in the panel with its preview', async () => {
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+
+    const row = await screen.findByText('report.txt');
+
+    fireEvent.click(row);
+
+    const panel = await screen
+      .findByRole('complementary', { name: 'Drive panel' })
+      .catch(() => screen.findByLabelText('Drive panel'));
+
+    await waitFor(() =>
+      expect(adapter.details).toHaveBeenCalledWith({ kind: 'file', id: '12' }, expect.anything()),
+    );
+
+    await waitFor(() => expect(adapter.download).toHaveBeenCalled());
+
+    expect(within(panel).getAllByText('report.txt').length).toBeGreaterThan(0);
+    expect(adapter.mark).toHaveBeenCalledWith({ kind: 'file', id: 12 }, { opened: true });
+    expect(new URL(window.location.href).searchParams.get('panel')).toBe('file:12');
+  });
+
+  it('opens a folder in the page with its breadcrumb', async () => {
+    const adapter = fakeAdapter({
+      'folder:': root,
+      'folder:7': {
+        breadcrumb: [{ id: 7, name: 'Plans' }],
+        items: [entry('file', 13, 'inside.txt')],
+        nextCursor: null,
+      },
+    });
+
+    render(<DrivePage adapter={adapter} />);
+    fireEvent.click(await screen.findByText('Plans'));
+
+    expect(await screen.findByText('inside.txt')).toBeTruthy();
+    expect(new URL(window.location.href).searchParams.get('folder')).toBe('7');
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain('Plans');
+  });
+
+  it('uploads dropped files into the folder shown, with progress', async () => {
+    const adapter = fakeAdapter({
+      'folder:7': {
+        breadcrumb: [{ id: 7, name: 'Plans' }],
+        items: [entry('file', 13, 'inside.txt')],
+        nextCursor: null,
+      },
+    });
+
+    window.history.replaceState(null, '', '/admin/drive?folder=7');
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('inside.txt');
+
+    const file = new File(['abc'], 'dropped.txt', { type: 'text/plain' });
+    const zone = screen.getByText('inside.txt').closest('.fb-dropzone') as HTMLElement;
+
+    fireEvent.dragEnter(zone, { dataTransfer: { types: ['Files'], files: [file] } });
+    fireEvent.drop(zone, { dataTransfer: { types: ['Files'], files: [file] } });
+
+    await waitFor(() =>
+      expect(adapter.upload).toHaveBeenCalledWith(file, '7', expect.any(Function)),
+    );
+
+    expect(await screen.findByText(/upload complete/)).toBeTruthy();
+  });
+
+  it('moves a row dragged onto a folder', async () => {
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+
+    const file = (await screen.findByText('report.txt')).closest('[role="row"]') as HTMLElement;
+    const folder = screen.getByText('Plans').closest('[role="row"]') as HTMLElement;
+
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      types: [DRAG_TYPE],
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? '',
+      effectAllowed: 'move',
+      dropEffect: 'move',
+    };
+
+    fireEvent.dragStart(file, { dataTransfer });
+    fireEvent.dragOver(folder, { dataTransfer });
+    fireEvent.drop(folder, { dataTransfer });
+
+    await waitFor(() => expect(adapter.move).toHaveBeenCalledWith([{ kind: 'file', id: 12 }], '7'));
+  });
+
+  it('trashes the selection with Delete and restores a folder from the trash', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({
+      'folder:': root,
+      'view:trash': {
+        breadcrumb: [],
+        items: [entry('folder', 7, 'Plans', { deletedAt: now })],
+        nextCursor: null,
+      },
+    });
+
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('Plans');
+
+    await user.click(screen.getByLabelText('Select Plans'));
+    fireEvent.keyDown(screen.getByRole('grid', { name: 'Files' }), { key: 'Delete' });
+
+    await waitFor(() => expect(adapter.trash).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+
+    await user.click(screen.getByRole('button', { name: 'Trash' }));
+    await screen.findByText('Plans');
+    await user.click(screen.getByLabelText('Select Plans'));
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => expect(adapter.restore).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+  });
+
+  it('renames with F2', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('report.txt');
+    await user.click(screen.getByLabelText('Select report.txt'));
+    fireEvent.keyDown(screen.getByRole('grid', { name: 'Files' }), { key: 'F2' });
+
+    const input = await screen.findByLabelText('Rename report.txt');
+
+    await user.clear(input);
+    await user.type(input, 'final.txt{Enter}');
+
+    await waitFor(() =>
+      expect(adapter.rename).toHaveBeenCalledWith({ kind: 'file', id: 12 }, 'final.txt'),
+    );
+
+    await act(() => Promise.resolve());
+  });
+});

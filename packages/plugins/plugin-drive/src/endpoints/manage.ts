@@ -1,5 +1,7 @@
 import type { DocID, Endpoint } from 'frogbot';
+import { formatPointer } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
+import { readPieceFile } from 'frogbot/pieces';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
 import { RESTORE_CONTEXT_KEY } from '../collections.js';
@@ -171,6 +173,73 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
         return failure(req, error);
       } finally {
         delete req.context[RESTORE_CONTEXT_KEY];
+      }
+    },
+  };
+}
+
+const MAX_NAME = 200;
+
+const MAX_RENAME_BYTES = 200 * 1024 * 1024;
+
+/**
+ * `POST /api/drive/rename`: renames a file or folder to `name`. Needs edit access. A file is
+ * stored again under the new name as a new version, because Payload keeps a stored file's name.
+ */
+export function renameEndpoint(runtime: DriveRuntime): Endpoint {
+  return {
+    path: '/drive/rename',
+    method: 'post',
+    handler: async (req) => {
+      try {
+        requireUser(req);
+
+        const body = await readBody(req);
+        const item = asItem(body.item);
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+
+        if (!item || !name || name.length > MAX_NAME || /[/\\\0]/.test(name)) {
+          throw driveError(
+            'drive.invalid',
+            '`item` is `{ kind, id }` and `name` is 1 to 200 characters, without slashes.',
+          );
+        }
+
+        if (item.kind === 'folder') {
+          await req.frogbot.update({
+            collection: runtime.foldersSlug,
+            id: item.id,
+            data: { name },
+            depth: 0,
+            overrideAccess: false,
+            req,
+          });
+
+          return Response.json({ item, name });
+        }
+
+        const file = await readPieceFile(req, 'plugin-drive', {
+          id: formatPointer({ role: 'file', id: item.id }),
+          overrideAccess: false,
+          maxBytes: MAX_RENAME_BYTES,
+        });
+
+        if (file.filename === name) return Response.json({ item, name });
+
+        const payloadReq = toPayloadRequest(req);
+        const doc = await payloadReq.payload.update({
+          collection: runtime.filesSlug,
+          id: item.id,
+          data: {},
+          file: { data: file.data, mimetype: file.mimeType, name, size: file.data.byteLength },
+          depth: 0,
+          overrideAccess: false,
+          req: payloadReq,
+        });
+
+        return Response.json({ item, name: (doc as { filename?: unknown }).filename ?? name });
+      } catch (error) {
+        return failure(req, error);
       }
     },
   };

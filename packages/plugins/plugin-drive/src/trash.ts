@@ -224,8 +224,9 @@ export async function restoreItems(
 }
 
 function itemsOf(body: Record<string, unknown>): DriveItem[] {
-  if (body.items === undefined && isDocID(body.folder))
+  if (body.items === undefined && isDocID(body.folder)) {
     return [{ kind: 'folder', id: body.folder }];
+  }
 
   const items = asItems(body.items);
 

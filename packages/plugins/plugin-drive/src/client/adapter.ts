@@ -1,0 +1,302 @@
+import type {
+  DriveBrowseResult,
+  DriveClientConfig,
+  DriveEntry,
+  DriveGrant,
+  DriveItem,
+  DriveMovePreview,
+  DriveView,
+} from '../types.js';
+
+/** What the Drive page lists: a folder (the root when `folder` is unset), a view, or a search. */
+export type DriveLocation = {
+  folder?: string;
+  view?: DriveView;
+  q?: string;
+  sort?: 'name' | '-name' | 'updatedAt' | '-updatedAt';
+};
+
+/** A file or folder with the details the panel shows. */
+export type DriveDetails = DriveEntry & {
+  url?: string | null;
+  /** Its grants, each person's `user` with their `name` or `email` when the person may see them. */
+  grants: DriveGrant[];
+  /** The owner's name or email, when the person may see it. */
+  ownerLabel?: string;
+  createdAt?: string;
+};
+
+/** A person a grant can name. */
+export type DrivePerson = { id: string | number; label: string };
+
+/** What an upload answers: the new file, and the file it duplicates, if any. */
+export type DriveUploaded = {
+  entry: DriveEntry;
+  duplicateOf?: { id: string | number; filename: string };
+};
+
+/** Everything the Drive page does, so it runs against any FrogBot server, in any frontend. */
+export type DriveAdapter = {
+  config: () => Promise<DriveClientConfig>;
+  browse: (
+    location: DriveLocation & { cursor?: string },
+    signal?: AbortSignal,
+  ) => Promise<DriveBrowseResult>;
+  details: (item: DriveItem, signal?: AbortSignal) => Promise<DriveDetails>;
+  download: (item: DriveItem, signal?: AbortSignal) => Promise<Blob>;
+  createFolder: (name: string, parent: string | undefined) => Promise<DriveEntry>;
+  upload: (
+    file: File,
+    parent: string | undefined,
+    onProgress?: (loaded: number, total: number) => void,
+  ) => Promise<DriveUploaded>;
+  rename: (item: DriveItem, name: string) => Promise<void>;
+  move: (items: DriveItem[], to: string | null) => Promise<void>;
+  movePreview: (items: DriveItem[], to: string | null) => Promise<DriveMovePreview>;
+  trash: (items: DriveItem[]) => Promise<void>;
+  remove: (items: DriveItem[]) => Promise<void>;
+  restore: (items: DriveItem[]) => Promise<void>;
+  share: (item: DriveItem, grants: DriveGrant[]) => Promise<DriveGrant[]>;
+  mark: (item: DriveItem, mark: { starred?: boolean; opened?: true }) => Promise<void>;
+  people: (query: string, signal?: AbortSignal) => Promise<DrivePerson[]>;
+};
+
+/** A failed Drive request, with the server's Problem title. */
+export class DriveRequestError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.name = 'DriveRequestError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+type Json = Record<string, unknown>;
+
+function isJson(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+async function problem(response: Response): Promise<DriveRequestError> {
+  const body: unknown = await response.json().catch(() => undefined);
+  const json = isJson(body) ? body : {};
+  const errors = Array.isArray(json.errors) ? json.errors : [];
+  const first = isJson(errors[0]) ? errors[0] : {};
+  const title =
+    (typeof json.title === 'string' && json.title) ||
+    (typeof first.message === 'string' && first.message) ||
+    `Request failed (${response.status})`;
+
+  return new DriveRequestError(
+    response.status,
+    title,
+    typeof json.code === 'string' ? json.code : undefined,
+  );
+}
+
+function toEntry(kind: DriveItem['kind'], doc: Json, folderField: string): DriveEntry {
+  const parent = doc[folderField];
+
+  return {
+    kind,
+    id: doc.id as string | number,
+    name: String((kind === 'folder' ? doc.name : doc.filename) ?? ''),
+    mimeType: typeof doc.mimeType === 'string' ? doc.mimeType : null,
+    filesize: typeof doc.filesize === 'number' ? doc.filesize : null,
+    owner: (isJson(doc.owner) ? doc.owner.id : doc.owner) as string | number | null,
+    parent: (isJson(parent) ? parent.id : (parent ?? null)) as string | number | null,
+    updatedAt: String(doc.updatedAt ?? ''),
+    deletedAt: typeof doc.deletedAt === 'string' ? doc.deletedAt : null,
+  };
+}
+
+/**
+ * The `DriveAdapter` over FrogBot's REST API at `apiRoute` (default `/api`), signed in with the
+ * browser's session cookie unless `fetch` adds credentials of its own.
+ */
+export function createRestDriveAdapter({
+  apiRoute = '/api',
+  fetch: fetcher = (input, init) => globalThis.fetch(input, { credentials: 'include', ...init }),
+}: {
+  apiRoute?: string;
+  fetch?: typeof fetch;
+} = {}): DriveAdapter {
+  const base = apiRoute.replace(/\/$/, '');
+  let configured: Promise<DriveClientConfig> | undefined;
+
+  const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+    const response = await fetcher(`${base}${path}`, {
+      ...init,
+      headers: {
+        ...(init?.body && !(init.body instanceof FormData)
+          ? { 'Content-Type': 'application/json' }
+          : {}),
+        ...init?.headers,
+      },
+    });
+
+    if (!response.ok) throw await problem(response);
+
+    return (await response.json()) as T;
+  };
+
+  const post = <T>(path: string, body: unknown) =>
+    request<T>(path, { method: 'POST', body: JSON.stringify(body) });
+
+  const config = () => {
+    configured ??= request<DriveClientConfig>('/drive/config').catch((error: unknown) => {
+      configured = undefined;
+      throw error;
+    });
+
+    return configured;
+  };
+
+  const collection = async (kind: DriveItem['kind']) => {
+    const { filesSlug, foldersSlug } = await config();
+
+    return encodeURIComponent(kind === 'folder' ? foldersSlug : filesSlug);
+  };
+
+  const doc = async (item: DriveItem, signal?: AbortSignal, depth = 0) =>
+    request<Json>(
+      `/${await collection(item.kind)}/${encodeURIComponent(String(item.id))}?depth=${depth}`,
+      { signal },
+    );
+
+  return {
+    config,
+    browse: ({ cursor, folder, q, sort, view }, signal) => {
+      const params = new URLSearchParams();
+
+      if (folder) params.set('folder', folder);
+      if (view) params.set('view', view);
+      if (q) params.set('q', q);
+      if (sort) params.set('sort', sort);
+      if (cursor) params.set('cursor', cursor);
+
+      return request<DriveBrowseResult>(`/drive/browse?${params}`, { signal });
+    },
+    details: async (item, signal) => {
+      const [{ folderField }, found] = await Promise.all([config(), doc(item, signal, 1)]);
+      const owner = isJson(found.owner) ? found.owner : undefined;
+      const ownerLabel = owner ? (owner.name ?? owner.email) : undefined;
+
+      return {
+        ...toEntry(item.kind, found, folderField),
+        ...(typeof ownerLabel === 'string' ? { ownerLabel } : {}),
+        url: typeof found.url === 'string' ? found.url : null,
+        grants: Array.isArray(found.grants) ? (found.grants as DriveGrant[]) : [],
+        ...(typeof found.createdAt === 'string' ? { createdAt: found.createdAt } : {}),
+      };
+    },
+    download: async (item, signal) => {
+      const found = await doc(item, signal);
+
+      if (typeof found.url !== 'string') {
+        throw new DriveRequestError(404, 'This file has no stored copy.');
+      }
+
+      const response = await fetcher(found.url, { signal });
+
+      if (!response.ok) throw await problem(response);
+
+      return response.blob();
+    },
+    createFolder: async (name, parent) => {
+      const { folderField } = await config();
+      const { doc: created } = await post<{ doc: Json }>(`/${await collection('folder')}`, {
+        name,
+        ...(parent ? { [folderField]: parent } : {}),
+      });
+
+      return toEntry('folder', created, folderField);
+    },
+    upload: async (file, parent, onProgress) => {
+      const { folderField } = await config();
+      const url = `${base}/${await collection('file')}`;
+      const body = new FormData();
+
+      body.append('file', file);
+      body.append('_payload', JSON.stringify(parent ? { [folderField]: parent } : {}));
+
+      const json = await new Promise<Json>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+
+        xhr.open('POST', url);
+        xhr.withCredentials = true;
+        xhr.responseType = 'json';
+        xhr.upload.onprogress = (event) => onProgress?.(event.loaded, event.total || file.size);
+        xhr.onerror = () => reject(new DriveRequestError(0, 'The upload was interrupted.'));
+
+        xhr.onload = () => {
+          const response = isJson(xhr.response) ? xhr.response : {};
+
+          if (xhr.status >= 200 && xhr.status < 300) resolve(response);
+          else {
+            void problem(new Response(JSON.stringify(response), { status: xhr.status })).then(
+              reject,
+            );
+          }
+        };
+
+        xhr.send(body);
+      });
+
+      const created = isJson(json.doc) ? json.doc : {};
+      const duplicate = isJson(created.duplicateOf) ? created.duplicateOf : undefined;
+
+      return {
+        entry: toEntry('file', created, folderField),
+        ...(duplicate
+          ? {
+              duplicateOf: {
+                id: duplicate.id as string | number,
+                filename: String(duplicate.filename ?? ''),
+              },
+            }
+          : {}),
+      };
+    },
+    rename: async (item, name) => {
+      await post('/drive/rename', { item, name });
+    },
+    move: async (items, to) => {
+      await post('/drive/move', { items, to });
+    },
+    movePreview: (items, to) => post<DriveMovePreview>('/drive/move-preview', { items, to }),
+    trash: async (items) => {
+      await post('/drive/purge', { items, mode: 'trash' });
+    },
+    remove: async (items) => {
+      await post('/drive/purge', { items, mode: 'delete' });
+    },
+    restore: async (items) => {
+      await post('/drive/restore', { items });
+    },
+    share: async (item, grants) =>
+      (await post<{ grants: DriveGrant[] }>('/drive/share', { item, grants })).grants,
+    mark: async (item, mark) => {
+      await post('/drive/mark', { item, ...mark });
+    },
+    people: async (query, signal) => {
+      const { usersSlug } = await config();
+      const params = new URLSearchParams({ limit: '8', depth: '0' });
+
+      if (query) params.set('where[email][like]', query);
+
+      const { docs } = await request<{ docs: Json[] }>(
+        `/${encodeURIComponent(usersSlug)}?${params}`,
+        { signal },
+      );
+
+      return docs.map((person) => ({
+        id: person.id as string | number,
+        label: String(person.name ?? person.email ?? person.id),
+      }));
+    },
+  };
+}

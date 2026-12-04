@@ -81,3 +81,16 @@ export type DriveMovePreview = {
   gains: string[];
   loses: string[];
 };
+
+/** `GET /api/drive/config`'s answer. */
+export type DriveClientConfig = {
+  filesSlug: string;
+  foldersSlug: string;
+  /** The field that files an item into its parent folder, such as `_h_folders`. */
+  folderField: string;
+  usersSlug: string;
+  /** The signed-in person. */
+  user: DocID;
+  /** Their roles, as Drive grants name them. */
+  roles: string[];
+};

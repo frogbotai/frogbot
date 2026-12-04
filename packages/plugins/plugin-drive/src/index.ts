@@ -3,7 +3,8 @@ import { definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
 import { pendingCollection, withDrive } from './collections.js';
 import { browseEndpoint } from './endpoints/browse.js';
-import { restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
+import { configEndpoint } from './endpoints/config.js';
+import { renameEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
 import { moveEndpoint, movePreviewEndpoint } from './endpoints/move.js';
 import { markEndpoint, marksCollection } from './marks.js';
 import { runBackfill, runRecompute } from './recompute.js';
@@ -28,6 +29,7 @@ export { TRASH_DAYS } from './trash.js';
 export type {
   DriveBrowseResult,
   DriveCanShare,
+  DriveClientConfig,
   DriveEntry,
   DriveGrant,
   DriveGrantTarget,
@@ -226,7 +228,10 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
                   adminPath(adminRoute, DRIVE_PATH),
                   'Drive',
                 ),
-                providers: [...(admin.components?.providers ?? []), CHAT_PROVIDER],
+                providers: [
+                  ...(admin.components?.providers ?? []),
+                  { path: CHAT_PROVIDER, clientProps: { apiRoute: config.routes?.api ?? '/api' } },
+                ],
                 views: {
                   ...admin.components?.views,
                   drive: {
@@ -243,11 +248,13 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       tools: [...(config.tools ?? []), ...(options.tools === false ? [] : driveTools(runtime))],
       endpoints: [
         ...(config.endpoints ?? []),
+        configEndpoint(runtime),
         browseEndpoint(runtime),
         markEndpoint(runtime),
         moveEndpoint(runtime),
         movePreviewEndpoint(runtime),
         purgeEndpoint(runtime),
+        renameEndpoint(runtime),
         restoreEndpoint(runtime),
         shareEndpoint(runtime),
         restoreVersionEndpoint(runtime),
