@@ -57,7 +57,7 @@ export function sqliteAdapter({ writeLockTimeout = 5000, ...args }: SQLiteAdapte
     prodMigrations,
     init(initArgs: Parameters<typeof adapter.init>[0]) {
       const signIn = initArgs.payload.config?.collections.some(
-        (collection) => collection.custom?.frogbot?.signIn?.length,
+        (collection) => collection.custom?.frogbot?.signInCollection,
       );
 
       const database =

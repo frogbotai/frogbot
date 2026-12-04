@@ -15,6 +15,8 @@ const result = z
     title: z.string(),
     url: z.string(),
     description: z.string().optional(),
+    meta_url: z.object({ favicon: z.string().nullish() }).passthrough().optional(),
+    profile: z.object({ img: z.string().nullish() }).passthrough().optional(),
   })
   .passthrough();
 
@@ -35,6 +37,7 @@ export const searchWeb = defineAction({
   input,
   output,
   idempotent: true,
+  component: '@frogbotai/ui/chat#WebSearchToolRender',
   async run({ client, input: values, req }) {
     const response = await client.request({
       path: '/web/search',

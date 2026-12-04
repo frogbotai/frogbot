@@ -1,6 +1,6 @@
 import { buildConfig as payloadBuildConfig } from 'payload';
 
-import { sanitizeSettings, validateAppIcon } from '../admin/config/sanitize.js';
+import { sanitizeSettings, validateAppIcon, validateFaviconUrl } from '../admin/config/sanitize.js';
 import { validateAdminIcon } from '../admin/icons.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
 import { AGENT_SCHEDULE_TASK_SLUG, resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
@@ -209,6 +209,7 @@ export function sanitize(
   }
 
   validateAppIcon(config.admin?.meta?.appIcon);
+  validateFaviconUrl(config.admin?.chat?.faviconUrl);
 
   validateInternalPathReservations(config);
   validateCLICommands(config.cli?.commands);
@@ -457,6 +458,7 @@ export function sanitize(
     return {
       slug: c.slug,
       auth: c.auth !== undefined && c.auth !== false,
+      ...(c.hooks?.beforeSignIn?.length ? { beforeSignIn: c.hooks.beforeSignIn } : {}),
       ...(search ? { search } : {}),
     };
   });
@@ -519,7 +521,7 @@ export function sanitize(
   const payloadSanitizedPromise = payloadBuildConfig(payloadConfig)
     .then((built) => {
       for (const collection of built.collections) {
-        if (collection.custom?.frogbot?.signIn?.length) validateSignInFields(collection);
+        if (collection.custom?.frogbot?.signInCollection) validateSignInFields(collection);
         wrapCollectionAccess(collection, attachFrogBot);
         coordinateAuthEndpoints({ collection, attachFrogBot });
       }

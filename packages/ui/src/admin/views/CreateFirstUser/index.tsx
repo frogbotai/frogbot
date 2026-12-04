@@ -11,7 +11,7 @@ import { CreateFirstUserClient } from './index.client.js';
 const baseClass = 'create-first-user';
 
 /** Payload's create-first-user view with FrogBot's short form, then the sign-in buttons. */
-export async function CreateFirstUserView({ initPageResult }: AdminViewServerProps) {
+export async function CreateFirstUserView({ initPageResult, searchParams }: AdminViewServerProps) {
   const { locale, req } = initPageResult;
   const { payload } = req;
   const userSlug = payload.config.admin.user;
@@ -64,7 +64,7 @@ export async function CreateFirstUserView({ initPageResult }: AdminViewServerPro
         />
       </div>
       <div className="fb-create-first-user__sign-in">
-        <SignInButtons payload={payload} />
+        <SignInButtons i18n={req.i18n} payload={payload} searchParams={searchParams} />
       </div>
     </>
   );

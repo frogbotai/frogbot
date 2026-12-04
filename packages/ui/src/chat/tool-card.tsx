@@ -7,6 +7,8 @@ import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import { type IconName, iconRegistry } from '../icons/registry.js';
 import { LinkList, type LinkListItem } from './link-list.js';
+import { useToolActions } from './tool-actions.js';
+import { ToolApproval } from './tool-approval.js';
 import type { ToolPartValue, ToolRenderer, ToolRendererProps } from './tool-registry.js';
 
 /** Where a tool call is: running, waiting for approval, finished, failed, or refused. */
@@ -94,6 +96,29 @@ export function toolCardStatus(part: ToolPartValue): ToolCardStatus {
   return 'running';
 }
 
+/** The approve-or-deny footer for a call waiting on a person, or `undefined` when none is due. */
+export function useToolApprovalFooter(part: ToolPartValue): ReactNode {
+  const actions = useToolActions();
+  const answerApproval = actions?.answerApproval;
+
+  if (
+    part.state !== 'approval-requested' ||
+    part.approval.isAutomatic === true ||
+    !answerApproval ||
+    actions?.isReadonly
+  ) {
+    return undefined;
+  }
+
+  return (
+    <ToolApproval
+      reason={part.approval.requestReason}
+      reasonRequired={!actions.denyWithoutReason}
+      onAnswer={(answer) => answerApproval(part.toolCallId, answer)}
+    />
+  );
+}
+
 /** What a tool's card shows for one call. */
 export type ToolCardDescription = {
   icon: IconName;
@@ -111,6 +136,7 @@ export function toolCard(
 ): ToolRenderer {
   function ToolCardRenderer({ part }: ToolRendererProps) {
     const { body, icon, links, subtitle, title } = describe(part);
+    const footer = useToolApprovalFooter(part);
 
     return (
       <ToolCard
@@ -119,6 +145,7 @@ export function toolCard(
         status={toolCardStatus(part)}
         title={title}
         subtitle={subtitle}
+        footer={footer}
       >
         {links && links.length > 0 && <LinkList items={links} />}
         {body}

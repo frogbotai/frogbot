@@ -769,6 +769,25 @@ describe('frogbot sanitize', () => {
     );
   });
 
+  it.each(['https://icons.duckduckgo.com/ip3/{host}.ico', false as const])(
+    'accepts %s as admin.chat.faviconUrl and passes it to the admin config',
+    async (faviconUrl) => {
+      const config = sanitize(makeConfig({ admin: { chat: { faviconUrl } } }));
+      const payloadConfig = await config._internal.payloadConfig;
+
+      expect(payloadConfig.admin).toMatchObject({ chat: { faviconUrl } });
+    },
+  );
+
+  it.each(['http://icons.example.com/{host}.ico', 'https://icons.example.com/x.ico', '{host}', 42])(
+    'rejects %s as admin.chat.faviconUrl',
+    (faviconUrl) => {
+      expect(() =>
+        sanitize(makeConfig({ admin: { chat: { faviconUrl: faviconUrl as string } } })),
+      ).toThrowError('[frogbot] admin.chat.faviconUrl must be an https URL containing {host}');
+    },
+  );
+
   it('accepts built-in names and component icons on nav items and settings', () => {
     const config = makeConfig({
       collections: [
@@ -2843,9 +2862,8 @@ describe('frogbot sanitize', () => {
       dashboard: 'Home',
       payloadSettings: 'FrogBot Settings',
     });
-    expect(payloadConfig.i18n.translations.es).toEqual({
-      general: { dashboard: 'Inicio' },
-    });
+    expect(payloadConfig.i18n.translations.es.general).toEqual({ dashboard: 'Inicio' });
+    expect(Object.keys(payloadConfig.i18n.translations.es)).toEqual(['general', 'frogbot']);
   });
 
   it('does not mutate the caller\u2019s input config or collection objects', () => {
@@ -4764,6 +4782,62 @@ describe('frogbot sanitize', () => {
       expect((payloadConfig.admin?.components as any).chat.toolComponents).toEqual({
         sales: { shared: '/SharedTool' },
         support: { agent: '/AgentTool', shared: '/SharedTool' },
+      });
+    });
+
+    it("projects a piece action's card, and an app tool with its slug replaces it", async () => {
+      const createSearch = definePiece({
+        slug: 'search',
+        label: 'Search',
+        actions: [
+          {
+            slug: 'web',
+            description: 'Search the web',
+            input: z.object({}),
+            component: '/PieceCard',
+            async run() {},
+          },
+          { slug: 'news', description: 'Search news', input: z.object({}), async run() {} },
+        ],
+      });
+
+      const result = sanitize(
+        makeConfig({
+          ai,
+          agents: [
+            { ...agent, tools: [createSearch()] },
+            {
+              ...agent,
+              slug: 'sales',
+              tools: [createSearch(), makeTool('search_web', { component: '/AppCard' })],
+            },
+          ],
+        }),
+      );
+
+      const payloadConfig = await result._internal.payloadConfig;
+
+      expect((payloadConfig.admin?.components as any).chat.toolComponents).toEqual({
+        sales: { search_web: '/AppCard' },
+        support: { search_web: '/PieceCard' },
+      });
+    });
+
+    it('projects the skill card for an agent with skills', async () => {
+      const result = sanitize(
+        makeConfig({
+          ai,
+          agents: [{ ...agent, skills: [{ slug: 'docs', instructions: 'Use it' }] }],
+        }),
+      );
+
+      const payloadConfig = await result._internal.payloadConfig;
+
+      expect((payloadConfig.admin?.components as any).chat.toolComponents).toEqual({
+        support: {
+          load_skill: '@frogbotai/ui/chat#SkillToolRender',
+          load_skill_resource: '@frogbotai/ui/chat#SkillToolRender',
+        },
       });
     });
 

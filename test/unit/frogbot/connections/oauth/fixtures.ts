@@ -38,6 +38,13 @@ export function memoryKV() {
   const adapter = {
     [kvAtomic]: true,
     get: (key: string) => Promise.resolve(has(key) ? values.get(key) : undefined),
+    set: vi.fn((key: string, value: unknown, { ttl }: { ttl?: number } = {}) => {
+      values.set(key, value);
+      if (ttl === undefined) expirations.delete(key);
+      else expirations.set(key, Date.now() + ttl);
+
+      return Promise.resolve();
+    }),
     setIfAbsent: vi.fn((key: string, value: unknown, { ttl }: { ttl: number }) => {
       if (has(key)) return Promise.resolve(false);
       values.set(key, value);

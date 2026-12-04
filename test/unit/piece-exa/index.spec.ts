@@ -15,12 +15,34 @@ const req = (auth = { apiKey: 'exa-test' }) =>
 
 afterEach(() => vi.unstubAllGlobals());
 
+const respond = (body: unknown) =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    ),
+  );
+
 describe('exa', () => {
   it('exposes only the supported semantic actions', () => {
     const exa = createExa({ auth: { apiKey: 'exa-test' } });
 
     expect(pieceInstanceTools(exa)?.map(({ slug }) => slug)).toEqual(
       exaActions.map((slug) => `exa_${slug}`),
+    );
+  });
+
+  it('names the web search card for search only', () => {
+    const tools = pieceInstanceTools(createExa({ auth: { apiKey: 'exa-test' } })) ?? [];
+
+    expect(tools.filter(({ component }) => component).map(({ slug }) => slug)).toEqual([
+      'exa_search',
+    ]);
+    expect(tools.find(({ slug }) => slug === 'exa_search')?.component).toBe(
+      '@frogbotai/ui/chat#WebSearchToolRender',
     );
   });
 
@@ -100,5 +122,15 @@ describe('exa', () => {
       status: 400,
       body: { error: 'Invalid request' },
     });
+  });
+});
+
+describe('exa result icons', () => {
+  it('keeps a result whose favicon is null', async () => {
+    respond({ results: [{ url: 'https://example.com', title: 'x', favicon: null }] });
+
+    await expect(
+      createExa({ auth: { apiKey: 'exa-test' } }).search({ input: { query: 'q' }, req: req() }),
+    ).resolves.toEqual([{ url: 'https://example.com', title: 'x', favicon: null }]);
   });
 });

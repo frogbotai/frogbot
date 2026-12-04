@@ -448,6 +448,7 @@ export function definePiece<const T extends PieceDefinition>(
         execute: (input, context) =>
           invoke({ input, req: context.req, overrideAccess: context.overrideAccess }),
         ...(action.approval === undefined ? {} : { approval: action.approval }),
+        ...(action.component === undefined ? {} : { component: action.component }),
         ...actionAnnotations(action),
       };
 
