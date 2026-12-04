@@ -41,14 +41,33 @@ function withoutAnyCacheControl(message: ModelMessage): ModelMessage {
   return { ...stripped, content: stripped.content.map(withoutCacheControl) } as ModelMessage;
 }
 
-function hasHourTtl(item: object): boolean {
-  const options = 'providerOptions' in item ? (item.providerOptions as ProviderOptions) : undefined;
+function providerOptionsOf(item: unknown): ProviderOptions | undefined {
+  return item && typeof item === 'object' && 'providerOptions' in item
+    ? (item.providerOptions as ProviderOptions)
+    : undefined;
+}
 
-  return [
-    options?.anthropic?.cacheControl,
-    options?.unknown?.cache_control,
-    options?.bedrock?.cachePoint,
-  ].some((marker) => (marker as { ttl?: unknown } | undefined)?.ttl === '1h');
+function toolOutputOptions(item: object): (ProviderOptions | undefined)[] {
+  const output = 'output' in item ? item.output : undefined;
+
+  if (!output || typeof output !== 'object') return [];
+
+  const parts =
+    'type' in output && output.type === 'content' && 'value' in output ? output.value : [];
+
+  return [output, ...(Array.isArray(parts) ? parts : [])].map(providerOptionsOf);
+}
+
+function hasHourTtl(item: object): boolean {
+  return [providerOptionsOf(item), ...toolOutputOptions(item)].some((options) =>
+    [
+      options?.anthropic?.cacheControl,
+      options?.anthropic?.cache_control,
+      options?.unknown?.cache_control,
+      options?.amazonBedrock?.cachePoint,
+      options?.bedrock?.cachePoint,
+    ].some((marker) => (marker as { ttl?: unknown } | undefined)?.ttl === '1h'),
+  );
 }
 
 function carriesHourTtl(message: ModelMessage): boolean {
