@@ -122,15 +122,15 @@ To start sign-in from the Okta dashboard, set the app's **Initiate login URI** t
 | `oauth` | `{ clientId: string; clientSecret: string }` | Required | Your Okta app integration's client credentials. |
 | `slug` | `string` | `'okta'` | Instance slug used in the sign-in routes. |
 | `label` | `string` | `'Okta'` | Button text after "Continue with". |
-| `claims` | `string[]` | `[]` | Userinfo claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`. On the org authorization server, `groups` also requests the `groups` scope. See [Pass groups to beforeSignIn](#pass-groups-to-beforesignin). |
+| `claims` | `string[]` | `[]` | Claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`, from the ID token or userinfo. On the org authorization server, `groups` also requests the `groups` scope. See [Pass groups to beforeSignIn](#pass-groups-to-beforesignin). |
 | `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, such as `['groups']` on a custom authorization server that has a `groups` scope. |
 
 #### Pass groups to beforeSignIn
 
-`claims: ['groups']` passes the person's Okta groups to the collection's `beforeSignIn` hooks as `claims.groups`. Okta must put a `groups` claim in userinfo:
+`claims: ['groups']` passes the person's Okta groups to the collection's `beforeSignIn` hooks as `claims.groups`. Okta must put a `groups` claim in the ID token or userinfo:
 
 - **Org authorization server**: in the app integration's **Sign On** tab, set the **Groups claim** filter, for example *Matches regex* `.*` or *Starts with* `app-`. `createOkta()` requests the `groups` scope that this claim needs.
-- **Custom authorization server**: it has no `groups` scope, and requesting one fails every sign-in with `invalid_scope`. Under **Security → API → Authorization Servers → Claims**, add a claim named `groups` with token type **ID Token**, value type **Groups** and a filter, included in **Any scope**. Okta returns ID token claims from userinfo too. FrogBot then needs no extra scope. If you create a `groups` scope instead, request it with `scopes: ['groups']`.
+- **Custom authorization server**: it has no `groups` scope, and requesting one fails every sign-in with `invalid_scope`. Under **Security → API → Authorization Servers → Claims**, add a claim named `groups` with token type **ID Token**, value type **Groups** and a filter, included in **Any scope**. FrogBot then needs no extra scope. If you create a `groups` scope instead, request it with `scopes: ['groups']`.
 
 ```ts
 createOkta({
@@ -140,7 +140,7 @@ createOkta({
 })
 ```
 
-A sign-in is refused when userinfo has no `groups` claim, or one that isn't a list of names, or more than 1,000 groups, or a group name over 256 characters. Okta leaves the claim out when no group matches the filter, so assign the app through a group everyone who signs in belongs to, such as `app-users`, and include it in the filter. A browser refused this way lands on the [failure page](#when-sign-in-fails) with the generic "Sign-in failed" message; the reason and the fix go to the server log.
+A sign-in is refused when neither the ID token nor userinfo has a `groups` claim, or when it isn't a list of names, has more than 1,000 groups, or has a group name over 256 characters. Okta leaves the claim out when no group matches the filter, so someone in no matching group can't sign in. Assign the app through a group everyone who signs in belongs to, such as `app-users`, and include it in the filter. A browser refused this way lands on the [failure page](#when-sign-in-fails) with the generic "Sign-in failed" message; the reason and the fix go to the server log.
 
 ### Other OpenID Connect providers
 
@@ -165,7 +165,7 @@ createOidc({
 | `slug` | `string` | `'oidc'` | Instance slug used in the sign-in routes. Set one per provider to add several. |
 | `label` | `string` | `'SSO'` | Button text after "Continue with". |
 | `trustEmail` | `boolean` | `false` | Accept an email when the provider sends no `email_verified` claim. An email marked unverified is still refused. |
-| `claims` | `string[]` | `[]` | Userinfo claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`. A sign-in whose userinfo lacks a listed claim is refused, naming it. No scope is added on its own. |
+| `claims` | `string[]` | `[]` | Claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`, from the ID token or userinfo. A sign-in that lacks a listed claim is refused, naming it. No scope is added on its own. |
 | `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, for a provider whose claim needs one. Many providers have no `groups` scope and fail the sign-in with `invalid_scope` when asked for it. |
 
 ### How OpenID Connect sign-in works
@@ -175,7 +175,9 @@ Both request `openid email profile` plus `scopes` (and `groups` on the Okta org 
 - The discovery document names a different issuer, doesn't list `S256` in `code_challenge_methods_supported`, or, for an `https` issuer, has an endpoint that isn't `https`.
 - The token response has no Bearer access token, or no ID token that the issuer gave to your client ID (`aud`, and `azp` when present), that is unexpired, carries the sign-in's `nonce`, and names the same `sub` as userinfo.
 - Userinfo redirects, isn't JSON, or its email isn't a plain ASCII address without surrounding spaces. Signed (`application/jwt`) userinfo isn't supported.
-- Userinfo lacks a claim listed in `claims`, or sends a `groups` claim that isn't a list of at most 1,000 names of up to 256 characters. Claims come from userinfo only, never from the ID token.
+- Neither the ID token nor userinfo has a claim listed in `claims`, or the `groups` claim isn't a list of at most 1,000 names of up to 256 characters. Each claim is read from the checked ID token first, then from userinfo; when both carry it, the ID token's value is used. A provider leaves out a `groups` claim with no groups in it, so give everyone who signs in a group, such as `app-users`, that the claim includes.
+
+Microsoft Entra ID sends groups only in the ID token: add them under **Token configuration → Add groups claim**. Entra sends group object IDs, not names, so match on IDs. Someone in more than 200 groups gets no `groups` claim and is refused, so choose **Groups assigned to the application**.
 
 `claims` and `scopes` must be lists of distinct, non-empty names without spaces; anything else fails at startup. A browser refused for a claim sees the generic `failed` message, as [When sign-in fails](#when-sign-in-fails) describes; the server log names the claim, with a warning that says how to fix the provider's setup.
 

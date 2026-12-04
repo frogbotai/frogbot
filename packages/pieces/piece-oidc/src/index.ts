@@ -24,8 +24,9 @@ export type OidcOptions = {
    */
   trustEmail?: boolean;
   /**
-   * Userinfo claims to pass to the collection's `beforeSignIn` hooks, such as `['groups']`. A
-   * sign-in whose userinfo lacks one, or sends `groups` that isn't a list of names, is refused.
+   * Claims to pass to the collection's `beforeSignIn` hooks, such as `['groups']`, read from the
+   * checked ID token, else from userinfo. A sign-in that has neither, or sends `groups` that isn't
+   * a list of names, is refused.
    */
   claims?: string[];
   /**
@@ -73,22 +74,29 @@ const idTokenSchema = z.object({
   nonce: z.string().optional(),
 });
 
+const claimSet = z.record(z.string(), z.unknown());
+
 function idTokenClaims(idToken: unknown) {
   if (typeof idToken !== 'string') return undefined;
   const [, payload] = idToken.split('.');
   try {
-    return idTokenSchema.parse(JSON.parse(Buffer.from(payload ?? '', 'base64url').toString()));
+    const sent = claimSet.parse(JSON.parse(Buffer.from(payload ?? '', 'base64url').toString()));
+
+    return { ...idTokenSchema.parse(sent), sent };
   } catch {
     return undefined;
   }
 }
 
+const present = (sent: Record<string, unknown>, claim: string) =>
+  Object.hasOwn(sent, claim) && sent[claim] !== null && sent[claim] !== undefined;
+
 /**
  * Reads the signed-in person from the issuer's userinfo endpoint, after checking the token
  * response's ID token was issued by `issuer` to `clientId`, is unexpired, and names the same
  * person. The ID token came straight from the token endpoint over TLS, so its signature isn't
- * checked (OpenID Connect Core 3.1.3.7). Requested `claims` come from userinfo only, and the
- * fix for a refused one goes to `logger`, not the error.
+ * checked (OpenID Connect Core 3.1.3.7). Each requested claim comes from that checked ID token,
+ * else from userinfo, and the fix for a refused one goes to `logger`, not the error.
  */
 export async function oidcAccount({
   issuer,
@@ -107,7 +115,7 @@ export async function oidcAccount({
   /** The `nonce` the sign-in sent; the ID token must carry it. */
   nonce: string | undefined;
   trustEmail?: boolean;
-  /** Userinfo claims to return; a missing one refuses the sign-in. */
+  /** Claims to return, from the ID token or else userinfo; a missing one refuses the sign-in. */
   claims?: readonly string[];
   /** The provider's name in the error for a refused claim. Defaults to `issuer`. */
   label?: string;
@@ -152,11 +160,19 @@ export async function oidcAccount({
   const { sub, email, name } = account.data;
   if (sub !== id.sub) throw new Error(`${issuer} userinfo names another person than its ID token.`);
 
-  const sent = z.record(z.string(), z.unknown()).parse(body);
-  const missing = claims.find((claim) => !Object.hasOwn(sent, claim) || sent[claim] === null);
+  const fromUserinfo = claimSet.parse(body);
+  const sent = Object.fromEntries(
+    claims.flatMap((claim) => {
+      const from = [id.sent, fromUserinfo].find((source) => present(source, claim));
+
+      return from ? [[claim, from[claim]]] : [];
+    }),
+  );
+
+  const missing = claims.find((claim) => !Object.hasOwn(sent, claim));
   if (missing) {
     logger?.warn(
-      `[frogbot] ${label} sign-in refused: add the \`${missing}\` claim to the provider's userinfo for this app.`,
+      `[frogbot] ${label} sign-in refused: add the \`${missing}\` claim to the provider's ID token or userinfo for this app.`,
     );
 
     throw frogbotError('oauth.account', {
@@ -178,9 +194,7 @@ export async function oidcAccount({
     id: sub,
     label: name?.trim() || email,
     email,
-    ...(claims.length
-      ? { claims: Object.fromEntries(claims.map((claim) => [claim, sent[claim]])) }
-      : {}),
+    ...(claims.length ? { claims: sent } : {}),
   };
 }
 
