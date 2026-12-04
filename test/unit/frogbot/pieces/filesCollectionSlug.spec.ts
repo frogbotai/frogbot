@@ -218,7 +218,7 @@ describe('piece files and pointers', () => {
     const { req, handler } = storageRequest(findByID, {});
     const controller = new AbortController();
 
-    handler.mockImplementation(() => new Promise<never>(() => {}));
+    handler.mockImplementation(() => new Response(new ReadableStream({ start() {} })));
     Object.assign(req, { signal: controller.signal });
     setTimeout(() => controller.abort(new Error('stopped')), 10);
 
