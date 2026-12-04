@@ -41,7 +41,7 @@ describe('asks config', () => {
     expect(tool.description).toContain('- finance (True Finance): Answers money questions.');
     expect(tool.description).toContain('exactly as they wrote them');
     expect(tool.inputSchema.safeParse({ agent: 'finance', message: 'Hi' }).success).toBe(true);
-    expect(tool.inputSchema.safeParse({ agent: 'other', message: 'Hi' }).success).toBe(false);
+    expect(tool.inputSchema.safeParse({ agent: 'other', message: 'Hi' }).success).toBe(true);
     expect(finance.tools?.some(({ slug }) => slug === 'ask_agent')).toBeFalsy();
   });
 
@@ -76,14 +76,18 @@ describe('asks config', () => {
   });
 });
 
-type Chat = { id: string; agent: string; parentChat?: string; kind?: string };
+type Chat = { id: string; agent: string; parentChat?: string; kind?: string; trashed?: boolean };
 
 function fakeRequest(
   chats: Chat[],
   { depth, agents = {} }: { depth?: number; agents?: Record<string, AgentInstance> } = {},
 ) {
   const byId = new Map(chats.map((chat) => [chat.id, chat]));
-  const findByID = vi.fn(({ id }: { id: string }) => Promise.resolve(byId.get(id) ?? null));
+  const findByID = vi.fn(({ id, trash }: { id: string; trash?: boolean }) => {
+    const chat = byId.get(id);
+
+    return Promise.resolve(chat && (trash || !chat.trashed) ? chat : null);
+  });
 
   const req = {
     user: { id: 'user-1' },
@@ -124,6 +128,16 @@ describe('consultChain', () => {
       depth: 2,
       agents: new Set(['a', 'b', 'c']),
       agent: 'c',
+    });
+  });
+
+  it('walks through a trashed parent chat', async () => {
+    const { req } = fakeRequest([{ ...chats[0], trashed: true }, ...chats.slice(1)]);
+
+    await expect(consultChain({ req, chatId: 'c1' })).resolves.toEqual({
+      depth: 1,
+      agents: new Set(['a', 'b']),
+      agent: 'b',
     });
   });
 

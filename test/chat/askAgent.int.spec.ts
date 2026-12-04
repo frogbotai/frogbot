@@ -289,6 +289,41 @@ describe('ask_agent: an agent consults another in a linked chat', () => {
     );
   });
 
+  it('denies an approval tool in a consult whose chat a person set to auto-approve', async () => {
+    const chat = await createChat();
+
+    model.respond(
+      { toolCalls: ask('call-1', { agent: readerAgentSlug, message: 'First question.' }) },
+      { text: 'First answer.' },
+      { text: 'Done.' },
+    );
+
+    await turn(chat);
+
+    const [first] = await askResults(chat);
+    const chatId = (first as { chatId: number | string }).chatId;
+
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: chatId,
+      data: { autoApprove: true },
+      overrideAccess: true,
+    });
+
+    model.respond(
+      { toolCalls: ask('call-2', { agent: readerAgentSlug, message: QUESTION, chatId }) },
+      { toolCalls: [{ id: 'call-approved', name: 'read_notes_approved', input: {} }] },
+      { text: 'I need approval to read the notes.' },
+      { text: 'Done.' },
+    );
+
+    await turn(chat);
+
+    expect((await messages(chatId)).at(-1)!.parts).toContainEqual(
+      expect.objectContaining({ type: 'tool-read_notes_approved', state: 'output-denied' }),
+    );
+  });
+
   it('returns { error } when the asked agent fails, and the turn completes', async () => {
     const chat = await createChat();
 
