@@ -86,7 +86,7 @@ export async function TwoFactorFieldServer({ id, data, field, req }: TwoFactorFi
   const collection = req.payload.collections[ctx.slug]?.config;
   const signIn = {
     password: !collection?.auth?.disableLocalStrategy,
-    provider: Boolean(collection?.custom?.frogbot?.signIn?.length),
+    provider: collection?.custom?.frogbot?.signInCollection === true,
   };
 
   return (

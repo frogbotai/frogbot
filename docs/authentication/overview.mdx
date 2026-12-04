@@ -80,6 +80,7 @@ The following options are available:
 | `removeTokenFromResponses` | `true` | — | Leaves the token out of the bodies of auth responses such as login, refresh, and reset password. The auth cookie is still set. |
 | `strategies` | `AuthStrategy[]` | `[]` | Advanced - custom authentication strategies for this collection. [More details](/authentication/custom-strategies). |
 | `signIn` | `SignInMethod[]` | — | OAuth piece instances that provide interactive login for this collection. [More details](/authentication/sign-in). |
+| `signInErrorURL` | `string` | — | A page on this site where a browser lands after a failed [sign-in](/authentication/sign-in#use-your-own-error-page), with `?error=<code>` added. It must open without a signed-in user. |
 | `tokenExpiration` | `number` | `7200` | How long, in seconds, a login lasts. JWTs and HTTP-only cookies expire at the same time. |
 | `useSessions` | `boolean` | `true` | Stores a session for each login, so logging out or resetting a password ends it. Set to `false` to use stateless JWTs instead. |
 | `verify` | `boolean \| { generateEmailHTML?: AuthEmailTemplate; generateEmailSubject?: AuthEmailTemplate }` | `false` | Requires users to verify their email before they can log in. [More details](/authentication/email#email-verification). |

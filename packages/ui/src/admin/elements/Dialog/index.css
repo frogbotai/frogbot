@@ -24,6 +24,7 @@
   }
 
   .dialog__footer {
+    flex-wrap: wrap;
     padding-block: var(--spacer-3);
     padding-inline: var(--spacer-4);
   }

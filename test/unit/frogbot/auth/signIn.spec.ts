@@ -246,7 +246,7 @@ describe('sign-in identity matching', () => {
     const { resolve, find, create } = setup();
     find.mockResolvedValue({ docs: [{ id: 1, email: 'person@example.com', _verified: true }] });
 
-    expect(await resolve(' Person@Example.com ')).toBe(1);
+    expect(await resolve(' Person@Example.com ')).toEqual({ id: 1, created: false });
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({
         collection: 'users',
@@ -298,7 +298,7 @@ describe('sign-in identity matching', () => {
       new ValidationError({ errors: [{ path: 'email', message: 'Value must be unique' }] }),
     );
 
-    expect(await resolve()).toBe(2);
+    expect(await resolve()).toEqual({ id: 2, created: false });
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         disableVerificationEmail: true,

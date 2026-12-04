@@ -218,13 +218,52 @@ access: { create: ({ data }) => data?.email?.endsWith('@trend.com') === true }
 access: {}
 ```
 
-The rule also governs `POST /api/users`, so an open rule lets anyone create an account there too. An [`allow()`](/plugins/roles) rule needs a signed-in user, so it refuses every new person; open sign-up with a plain function. Refused people get a `403` with "This app doesn't let new people sign up. Ask an admin to add you." and nothing is created.
+The rule also governs `POST /api/users`, so an open rule lets anyone create an account there too. An [`allow()`](/plugins/roles) rule needs a signed-in user, so it refuses every new person; open sign-up with a plain function. Nothing is created for a refused person: in a browser they return to the login page with "This app doesn't let new people sign up. Ask an admin to add you.", and an API caller gets a `403` with the `oauth.sign-up` code. See [When sign-in fails](#when-sign-in-fails).
 
 The first user is the exception, as with the create-first-user screen: while the collection has no users at all, counting trashed ones, the first person to sign in gets an account whatever `access.create` says. Sign-ins to a collection run one at a time, so two people signing in at once can't both become the first user.
 
 From a terminal, [`frogbot users create <email>`](/getting-started/cli#create-the-first-user) makes that first user with a random password, under the same rule: it refuses once the collection has any user. [`frogbot users reset-password <email>`](/getting-started/cli#reset-a-lost-password) gives an existing user a new one.
 
 On Dojo, the [Dojo plugin](/plugins/dojo#sign-in-with-dojo) adds "Continue with Dojo" to the user collection, and it follows these same rules.
+
+## When sign-in fails
+
+When the provider refuses someone, or FrogBot does, a person who clicked a sign-in button goes back to a page with a short, translated message. By default:
+
+- On the admin's user collection, the admin login page, with the reason in `?error=`, for example `/admin/login?error=sign_up_closed`. The message shows above the sign-in buttons. While the collection has no users yet, it goes to `/admin/create-first-user` instead, which shows the message the same way.
+- On any other collection, which has no login page, a small page with the message and a "Back" link to `/`.
+
+| `error`            | When                                                                  | Message                                                            |
+| ------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `access_denied`    | The provider answered `access_denied`, as Okta does for a person not assigned to the app | "Your account isn't allowed to use this app. Ask an admin."        |
+| `sign_up_closed`   | The person has no account and `access.create` refused them            | "This app doesn't let new people sign up. Ask an admin to add you." |
+| `unverified_email` | The account's email isn't verified                                    | "Verify your email with the provider, then try again."             |
+| `expired`          | The sign-in's `state` is missing, used or expired, or `returnTo` or `errorTo` is off this site       | "That sign-in took too long. Try again."                           |
+| `failed`           | Anything else, including a setup error                                | "Sign-in failed. Try again, or ask an admin."                      |
+
+The code only picks one of these messages, so an edited URL can't show other text. The full reason goes to the server log with the request id, which the response's `X-Request-Id` header carries.
+
+A request is from a browser when it sends `Sec-Fetch-Mode: navigate` or an `Accept` header that lists `text/html`. Anything else, such as a script calling the endpoint, gets a [Problem](/rest-api/overview#errors) (`application/problem+json`) with the error's status and code.
+
+### Use your own error page
+
+To show the message on a page of your own, give the collection a `signInErrorURL`. FrogBot sends the browser there with `error=<code>` added to the URL's own query, replacing any `error` already in it, and your page turns the code into a message.
+
+```ts
+{
+  slug: 'customers',
+  auth: {
+    signIn: [google],
+    signInErrorURL: '/sign-in-error', // → /sign-in-error?error=sign_up_closed
+  },
+}
+```
+
+One sign-in can choose its own page with `errorTo` next to `returnTo`, for example `/api/customers/sign-in/google?returnTo=/account&errorTo=/checkout`. FrogBot keeps it with the sign-in, so it still applies when the provider sends the person back.
+
+The first of these that works is used: the sign-in's `errorTo`, then the collection's `signInErrorURL`, then the default above. An `errorTo` that isn't a path on this site refuses the sign-in before it reaches the provider, as an unsafe `returnTo` does. A destination under the API route, or inside the admin other than its login page, is skipped, because those can't be opened without signing in and could send the person round in a loop. While the admin user collection has no users, a login destination goes to create-first-user instead, keeping its query, and create-first-user itself is used only then. At startup, `signInErrorURL` must pass the same path check as `errorTo`; FrogBot doesn't check it against those routes, so a value there is skipped too. The page you choose must also open without a signed-in user. Only the five codes are ever added to the URL, never the provider's own text.
+
+Change a message by setting its key under `frogbot` in your config's `i18n.translations`, for example `frogbot.signInSignUpClosed`. The keys are `signInAccessDenied`, `signInSignUpClosed`, `signInUnverifiedEmail`, `signInExpired` and `signInFailed`.
 
 ## Two-factor sign-in
 
@@ -266,6 +305,50 @@ GraphQL and Local API login fail for users who need a code. See [Limits](/plugin
   ```
 
 - `auth.strategies` authenticates later requests. `auth.signIn` configures interactive login methods.
+
+## Add a sign-in method from a plugin
+
+A plugin can add a sign-in method that isn't OAuth, such as [SAML](/plugins/saml), with two exports. `enableSignIn` marks the collection at config time: it checks the requirements above, and FrogBot then treats the collection as it treats one with `auth.signIn`, including the session cookie strategy when `disableLocalStrategy` is set. `completeSignIn` ends the method's own callback once the identity provider has vouched for an email. It matches or creates the user under `access.create`, runs `verifyUser`, then the collection's `beforeSignIn` hooks (so two-factor still asks for its code), and issues the session.
+
+```ts
+import { completeSignIn, definePlugin, enableSignIn } from 'frogbot'
+
+export const myMethod = definePlugin({
+  slug: 'my-method',
+  plugin: ({ config }) => ({
+    ...config,
+    collections: config.collections.map((collection) =>
+      collection.slug === 'users'
+        ? {
+            ...enableSignIn(collection),
+            endpoints: [
+              ...(collection.endpoints ?? []),
+              {
+                path: '/my-method/finish',
+                method: 'get',
+                handler: async (req) => {
+                  const { email, returnTo } = await verifiedIdentity(req) // your method's checks
+                  return completeSignIn({
+                    req,
+                    collectionSlug: 'users',
+                    method: 'my-method',
+                    email,
+                    returnTo,
+                    verifyUser: ({ user }) => {
+                      // throw to refuse this user
+                    },
+                  })
+                },
+              },
+            ],
+          }
+        : collection,
+    ),
+  }),
+})
+```
+
+`returnTo` must be a path on the server's origin; anything else is refused before a user is touched. When `verifyUser` or a `beforeSignIn` hook throws, sign-in is refused, and a user that `completeSignIn` created for this sign-in is deleted, unless another sign-in found it in the meantime. Pass `headers` to add a `set-cookie` that clears the method's own cookie, whether a hook pauses or the session is issued.
 
 ## Share an app with Gmail connections
 

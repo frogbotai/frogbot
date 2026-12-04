@@ -19,7 +19,9 @@ describe('ReasoningPart', () => {
     expect(details?.className).toBe('fb-reasoning-part');
     expect(details?.open).toBe(false);
     expect(screen.getByText('Thinking').className).toBe('fb-thinking');
-    expect(screen.getByText('Work').parentElement?.className).toBe('fb-reasoning-part__content');
+    expect(screen.getByText('Work').closest('.fb-markdown')?.parentElement?.className).toBe(
+      'fb-reasoning-part__content',
+    );
 
     rerender(<ReasoningPart part={part('done')} />);
 

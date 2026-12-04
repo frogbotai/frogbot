@@ -410,7 +410,7 @@ export const checkSessionLease: CollectionAfterOperationHook = ({ req, result })
 };
 
 export function coordinatesSessions(collection: SanitizedCollectionConfig | undefined): boolean {
-  return Boolean(collection?.custom?.frogbot?.signIn?.length);
+  return collection?.custom?.frogbot?.signInCollection === true;
 }
 
 export async function withAuthOperation<T>({

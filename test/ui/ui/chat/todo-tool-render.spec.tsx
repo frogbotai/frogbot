@@ -32,7 +32,7 @@ describe('TodoToolRender', () => {
     expect(screen.getByLabelText('in progress')).toBeTruthy();
   });
 
-  it('renders the list as a tool card with the glowing spinner on the current task', () => {
+  it('renders the list as a tool card with a check on done tasks and the glowing spinner on the current task', () => {
     const { container } = render(
       <TodoToolRender
         part={{
@@ -55,6 +55,12 @@ describe('TodoToolRender', () => {
       screen.getByLabelText('in progress').querySelector('.fb-glow-spinner__ring'),
     ).toBeTruthy();
     expect(screen.getByLabelText('pending').childElementCount).toBe(0);
+
+    const check = screen.getByLabelText('completed').querySelector('svg');
+
+    expect(check?.getAttribute('class')).toContain('fb-todo-tool__check');
+    expect(check?.getAttribute('stroke-width')).toBe('2');
+    expect(container.querySelectorAll('.fb-todo-tool__check')).toHaveLength(1);
   });
 
   it('keeps each task row when the list reorders', () => {

@@ -13,7 +13,7 @@ import {
 } from '@payloadcms/ui';
 import type { AgentReasoningOption, UIMessage } from 'frogbot';
 import { formatAdminURL } from 'payload/shared';
-import { type ComponentType, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import { AgentSelector } from '../../../chat/agent-selector.js';
@@ -33,6 +33,20 @@ import { shallowRouteState } from '../../utilities/shallowRoute.js';
 const adapter = createRestChatAdapter({ fetch: cookieFetch() });
 const chatPicksPreference = 'frogbot-chat-picks';
 const DATA_RENDERERS: readonly DataRenderer[] = [{ kind: 'compaction', render: CompactionPart }];
+
+function templateFaviconUrl(template: string | undefined) {
+  if (template === undefined) return undefined;
+
+  return (pageUrl: string) => {
+    try {
+      const host = new URL(pageUrl).hostname.replace(/^www\./, '');
+
+      return host ? template.replaceAll('{host}', encodeURIComponent(host)) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+}
 
 type ChatPicks = {
   agent: string;
@@ -58,6 +72,8 @@ export type ChatViewClientProps = {
   chatId?: string | number;
   chatsSlug: string;
   documentPath: string;
+  /** An `https` URL with `{host}` that link rows load a site's icon from, or none for letters. */
+  faviconTemplate?: string;
   initialChat?: ChatDocument;
   initialMessages: UIMessage[];
   icon?: ReactNode;
@@ -80,6 +96,7 @@ export function ChatViewClient({
   chatId,
   chatsSlug,
   documentPath,
+  faviconTemplate,
   initialChat,
   initialMessages,
   initialSelection,
@@ -98,6 +115,7 @@ export function ChatViewClient({
   const [threadPath, setThreadPath] = useState<string>();
   const [viewedPathname, setViewedPathname] = useState(pathname);
   const [session, setSession] = useState(0);
+  const faviconUrl = useMemo(() => templateFaviconUrl(faviconTemplate), [faviconTemplate]);
 
   if (routeChatId !== chatId) {
     setRouteChatId(chatId);
@@ -151,6 +169,7 @@ export function ChatViewClient({
       <ChatProvider
         adapter={adapter}
         dataRenderers={DATA_RENDERERS}
+        faviconUrl={faviconUrl}
         sourceHref={({ collection, id }) =>
           formatAdminURL({
             adminRoute: config.routes.admin,
@@ -274,7 +293,10 @@ function ChatViewInner({
   selectedAgent,
   setSelectedAgent,
   userName,
-}: Omit<ChatViewClientProps, 'chatsSlug' | 'documentPath' | 'toolRenderersByAgent'> & {
+}: Omit<
+  ChatViewClientProps,
+  'chatsSlug' | 'documentPath' | 'faviconTemplate' | 'toolRenderersByAgent'
+> & {
   onChatIdChange: (chatId: string | number | undefined) => void;
   selectedAgent: string;
   setSelectedAgent: (agent: string) => void;

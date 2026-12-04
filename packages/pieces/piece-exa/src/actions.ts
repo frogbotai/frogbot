@@ -10,6 +10,7 @@ const result = z
     publishedDate: z.string().optional(),
     author: z.string().optional(),
     text: z.string().optional(),
+    favicon: z.string().nullish(),
   })
   .passthrough();
 
@@ -55,6 +56,7 @@ export const search = defineAction({
   label: 'Search',
   description: 'Search the web using semantic or keyword-based search.',
   idempotent: true,
+  component: '@frogbotai/ui/chat#WebSearchToolRender',
   input: searchInput,
   output: results,
   async run({ input, client, req }) {

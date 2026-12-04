@@ -1,6 +1,7 @@
 export type { LinkListItem, LinkListProps } from '../chat/link-list.js';
 export { LinkList } from '../chat/link-list.js';
 export { QuestionToolRender } from '../chat/question-tool-render.js';
+export { SkillToolRender } from '../chat/skill-tool-render.js';
 export { TodoToolRender } from '../chat/todo-tool-render.js';
 export type { ToolActions } from '../chat/tool-actions.js';
 export { ToolActionsContext } from '../chat/tool-actions.js';
@@ -11,3 +12,4 @@ export { ToolCard, toolCard, toolCardStatus } from '../chat/tool-card.js';
 export { ToolPart } from '../chat/tool-part.js';
 export type { ToolPartValue, ToolRenderer, ToolRendererProps } from '../chat/tool-registry.js';
 export { resolveToolRenderer } from '../chat/tool-registry.js';
+export { FetchPageToolRender, WebSearchToolRender } from '../chat/web-tool-cards.js';

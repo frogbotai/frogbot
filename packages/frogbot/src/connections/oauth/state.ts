@@ -25,6 +25,7 @@ const stateSchema = z.object({
   collection: z.string().min(1),
   callbackUrl: z.string(),
   returnTo: z.string(),
+  errorTo: z.string().optional(),
   app: z.string().min(1).optional(),
   owner: z
     .object({
@@ -111,11 +112,14 @@ export async function createOAuthState({
   callbackUrl,
   cookiePrefix,
   returnTo,
+  errorTo,
   reconnect,
   req,
 }: OAuthStateStorage &
   OAuthStateBinding & {
     returnTo: string;
+    /** Where a failed sign-in sends the browser instead of the collection's default; a path on the callback's origin. */
+    errorTo?: string;
     /** The linked row a link flow saves onto; the provider must return that row's account. */
     reconnect?: number | string;
     req: Pick<FrogBotRequest, 'user'>;
@@ -139,6 +143,7 @@ export async function createOAuthState({
     collection,
     callbackUrl: callback,
     returnTo: safeReturnTo(returnTo, callback),
+    errorTo: errorTo === undefined ? undefined : safeReturnTo(errorTo, callback),
     app,
     owner:
       flow === 'link' && req.user
@@ -239,6 +244,8 @@ export async function consumeOAuthState({
       intent.collection !== collection ||
       intent.callbackUrl !== callbackURL(callbackUrl).href ||
       intent.returnTo !== safeReturnTo(intent.returnTo, intent.callbackUrl) ||
+      (intent.errorTo !== undefined &&
+        intent.errorTo !== safeReturnTo(intent.errorTo, intent.callbackUrl)) ||
       intent.issuedAt > now ||
       intent.expiresAt <= now ||
       intent.expiresAt <= intent.issuedAt ||

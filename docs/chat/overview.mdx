@@ -360,6 +360,23 @@ export default buildConfig({
 
 Each entry can also use a component definition with `clientProps`. Use the role slots for small additions or replacements. Use `Chat` when you need to replace the conversation shell while retaining FrogBot's default route loading and navigation.
 
+## Site icons in link rows
+
+Link rows in tool cards, such as search results, show each site's icon. A row tries the icon its tool result carries, then an icon from `admin.chat.faviconUrl`, then the host's first letter. Icons show as they are in both themes.
+
+By default the admin chat loads icons from Google's favicon service, so the admin's browser sends each shown host to Google. Point it at another service with a URL template, where `{host}` becomes the link's host without `www.`, or turn the service off with `false`. Rows still show an icon their tool result carries, and show the letter otherwise:
+
+```ts
+export default buildConfig({
+  // required options omitted
+  admin: {
+    chat: { faviconUrl: 'https://icons.duckduckgo.com/ip3/{host}.ico' }
+  }
+})
+```
+
+Startup stops with an error when the template isn't an `https` URL or has no `{host}`. Outside the admin, pass [`faviconUrl`](/chat/ui-provider#provider-props) to your own `ChatProvider`. The [search and fetch-page cards](/pieces/web-search#chat-cards) show the icon each result carries first.
+
 ## Greeting an empty chat
 
 A chat with no messages shows a greeting above the composer. It renders the active agent's avatar when the agent profile sets one, and otherwise falls back to the logo from `admin.components.graphics.Logo`, so a custom logo appears without extra configuration. The greeting line varies by time of day and includes the signed-in user's name when the user record has one.

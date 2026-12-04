@@ -21,6 +21,12 @@ export type AuthEmail = {
 
 export interface AuthConfig {
   signIn?: SignInMethod[];
+  /**
+   * A page on this site where a browser lands after a failed sign-in, with `?error=<code>` added.
+   * It must not need a signed-in user. Without it, the admin collection returns to the admin login
+   * page and other collections get FrogBot's own page. A sign-in's `errorTo` wins over it.
+   */
+  signInErrorURL?: string;
   depth?: number;
   tokenExpiration?: number;
   verify?: boolean | AuthEmail;

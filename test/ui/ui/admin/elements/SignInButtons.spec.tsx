@@ -11,7 +11,19 @@ vi.mock('@payloadcms/ui', () => ({
 }));
 
 const methods = [{ slug: 'work', piece: 'google', label: 'Google' }];
-const props = (disableLocalStrategy = false) => ({
+const messages: Record<string, string> = {
+  'frogbot:continueWith': 'Continue with {{label}}',
+  'frogbot:or': 'or',
+  'frogbot:signInSignUpClosed': "This app doesn't let new people sign up. Ask an admin to add you.",
+};
+
+const i18n = {
+  t: (key: string, vars: Record<string, string> = {}) =>
+    (messages[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => vars[name] ?? ''),
+};
+
+const props = (disableLocalStrategy = false, searchParams: Record<string, unknown> = {}) => ({
+  i18n,
   payload: {
     config: {
       admin: { user: 'staff' },
@@ -37,14 +49,14 @@ const props = (disableLocalStrategy = false) => ({
       ],
     },
   },
-  searchParams: { redirect: '/control/settings' },
+  searchParams: { redirect: '/control/settings', ...searchParams },
 });
 
 describe('admin sign-in buttons', () => {
   it('renders only the admin collection methods using configured paths and safe metadata', () => {
     const view = SignInButtons(props() as never)!;
 
-    expect(view.props.methods).toEqual(methods);
+    expect(view.props.methods).toEqual([{ ...methods[0], label: 'Continue with Google' }]);
     expect(JSON.stringify(view.props)).not.toContain('private-secret');
 
     render(view);
@@ -73,6 +85,35 @@ describe('admin sign-in buttons', () => {
     );
 
     expect(container.innerHTML).toBe('');
+  });
+
+  it('shows the translated message for a known sign-in failure code', () => {
+    render(SignInButtons(props(false, { error: 'sign_up_closed' }) as never));
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      "This app doesn't let new people sign up. Ask an admin to add you.",
+    );
+  });
+
+  it('shows the message when the local strategy is disabled', () => {
+    render(SignInButtons(props(true, { error: 'sign_up_closed' }) as never));
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it.each([
+    ['an unknown code', 'nope'],
+    ['a script', '<script>alert(1)</script>'],
+    ['an inherited key', 'constructor'],
+    ['a repeated code', ['sign_up_closed', 'expired']],
+    ['no code', undefined],
+  ])('shows nothing for %s', (_, error) => {
+    const view = SignInButtons(props(false, { error }) as never)!;
+    const { container } = render(view);
+
+    expect(view.props.error).toBeUndefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(container.innerHTML).not.toContain('script');
   });
 
   it('falls back to the configured admin prefix for an unsafe redirect', () => {
