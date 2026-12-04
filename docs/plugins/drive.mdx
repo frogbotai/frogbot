@@ -51,7 +51,7 @@ Drive adopts the collection marked `file: true` and the collection with `folders
 Drive adds a page at `/drive` in the admin, with a **Drive** link in the sidebar.
 
 - **New** uploads files or a whole folder (its subfolders are created first), creates a folder, or creates an empty markdown document and opens it.
-- **My Drive** lists what you own, folder by folder. **Shared with me** lists files and folders someone shared with you, a role you have, or everyone. **Recent** lists what you opened last, **Starred** what you starred, and **Trash** what you trashed.
+- **My Drive** lists what you own, folder by folder. **Shared with me** lists files and folders someone shared with you, a role you have, or everyone. **Recent** lists what you opened last, **Starred** what you starred, and **Trash** what you own that's in the trash.
 - The breadcrumb shows the folders above the one you're in, and collapses the middle ones into a ••• menu.
 - Switch between a list and a grid, sort by name or date, and search names across Drive.
 - Click a file to open it in the side panel, with a preview from the [chat's file viewers](/chat/overview), its details, and who it's shared with. Click a folder to open it; its ••• menu shares it.
@@ -101,7 +101,7 @@ Drive adds three tools to every agent. Each runs with the person's access, even 
 
 ## Trash
 
-Trashing a folder trashes everything inside it that isn't in the trash yet, and Trash lists only the folder. Restoring the folder brings back exactly what went with it. Restoring a file whose folder is still in the trash also restores that folder and the folders above it, only the folders, so the file lands where it was.
+Trashing a folder trashes everything inside it that isn't in the trash yet, and Trash lists only the folder. Trash lists what you own; an item someone else owns stays in their Trash. Trashing an item that is already in the trash leaves it as it was, so its 30 days don't restart. Restoring the folder brings back exactly what went with it. Restoring a file whose folder is still in the trash also restores that folder and the folders above it, only the folders, so the file lands where it was.
 
 The daily `drive-purge` job deletes everything trashed more than 30 days ago for good, stored files included.
 

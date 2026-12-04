@@ -16,6 +16,8 @@ import { failure, isDocID, isRecord, requireUser } from './shared.js';
 
 export const BROWSE_PAGE = 50;
 
+const TRASH_BATCH = 200;
+
 type SortKey = 'name' | 'updatedAt';
 
 type Cursor = { kind: DriveItemKind; value: string; id: DocID };
@@ -242,7 +244,8 @@ async function breadcrumb(
  * 50, with the breadcrumb of the folders above it the person can open. At the root it lists what
  * the person owns. `q` matches names across Drive, and `cursor` continues from the last page.
  * `view` lists `shared` (shared with the person directly), `recent` (opened, newest first, up to
- * 50), `starred`, or `trash` (each trashed folder stands for what went with it).
+ * 50), `starred`, or `trash` (what the person owns in the trash, each trashed folder standing for
+ * what went with it).
  */
 export function browseEndpoint(runtime: DriveRuntime): Endpoint {
   return {
@@ -317,7 +320,7 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
         ];
 
         const scope = (kind: DriveItemKind): Where[] => {
-          if (trash) return [{ deletedAt: { exists: true } }];
+          if (trash) return [{ deletedAt: { exists: true } }, { owner: { equals: me } }];
 
           const named: Where[] = q ? [{ [nameField(kind)]: { like: q } }] : [];
 
@@ -333,54 +336,91 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
           ];
         };
 
-        const rows: Row[] = [];
+        const fetchRows = async (from: Cursor | undefined, count: number): Promise<Row[]> => {
+          const rows: Row[] = [];
 
-        if (!cursor || cursor.kind === 'folder') {
-          const folders = await page({
-            runtime,
-            req,
-            kind: 'folder',
-            base: scope('folder'),
-            order,
-            cursor,
-            limit: limit + 1,
-            trash,
-          });
+          if (!from || from.kind === 'folder') {
+            const folders = await page({
+              runtime,
+              req,
+              kind: 'folder',
+              base: scope('folder'),
+              order,
+              cursor: from,
+              limit: count,
+              trash,
+            });
 
-          rows.push(...folders.map((doc) => ({ kind: 'folder' as const, doc })));
+            rows.push(...folders.map((doc) => ({ kind: 'folder' as const, doc })));
+          }
+
+          if (rows.length < count) {
+            const files = await page({
+              runtime,
+              req,
+              kind: 'file',
+              base: scope('file'),
+              order,
+              cursor: from?.kind === 'file' ? from : undefined,
+              limit: count - rows.length,
+              trash,
+            });
+
+            rows.push(...files.map((doc) => ({ kind: 'file' as const, doc })));
+          }
+
+          return rows;
+        };
+
+        const cursorOf = ({ kind, doc }: Row): Cursor => ({
+          kind,
+          value: String(doc[order.key === 'name' ? nameField(kind) : 'updatedAt'] ?? ''),
+          id: doc.id as DocID,
+        });
+
+        let shown: Row[] = [];
+        let next: Cursor | undefined;
+
+        if (trash) {
+          let from = cursor;
+          let consumed: Row | undefined;
+
+          scan: for (;;) {
+            const batch = await fetchRows(from, TRASH_BATCH);
+            const tops = new Set((await trashTops(runtime, req, batch)).map(({ doc }) => doc));
+
+            for (const row of batch) {
+              if (tops.has(row.doc)) {
+                if (shown.length === limit) {
+                  next = consumed && cursorOf(consumed);
+                  break scan;
+                }
+
+                shown.push(row);
+              }
+
+              consumed = row;
+            }
+
+            const last = batch.at(-1);
+
+            if (batch.length < TRASH_BATCH || !last) break;
+
+            from = cursorOf(last);
+          }
+        } else {
+          const rows = await fetchRows(cursor, limit + 1);
+          const last = rows.length > limit ? rows[limit - 1] : undefined;
+
+          shown = rows.slice(0, limit);
+          next = last && cursorOf(last);
         }
 
-        if (rows.length <= limit) {
-          const files = await page({
-            runtime,
-            req,
-            kind: 'file',
-            base: scope('file'),
-            order,
-            cursor: cursor?.kind === 'file' ? cursor : undefined,
-            limit: limit + 1 - rows.length,
-            trash,
-          });
-
-          rows.push(...files.map((doc) => ({ kind: 'file' as const, doc })));
-        }
-
-        const shown = rows.slice(0, limit);
-        const last = shown.at(-1);
-        const nextCursor =
-          rows.length > limit && last
-            ? encodeCursor({
-                kind: last.kind,
-                value: String(
-                  last.doc[order.key === 'name' ? nameField(last.kind) : 'updatedAt'] ?? '',
-                ),
-                id: last.doc.id as DocID,
-              })
-            : null;
+        const nextCursor = next ? encodeCursor(next) : null;
 
         const result: DriveBrowseResult = {
           breadcrumb: folder === undefined ? [] : await breadcrumb(runtime, req, folder),
-          items: await entries(runtime, req, trash ? await trashTops(runtime, req, shown) : shown),
+          items: await entries(runtime, req, shown),
           nextCursor,
         };
 

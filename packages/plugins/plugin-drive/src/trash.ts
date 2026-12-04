@@ -39,6 +39,14 @@ async function editable(
   return doc;
 }
 
+function keyOf(item: DriveItem): string {
+  return `${item.kind}:${String(item.id)}`;
+}
+
+function unique(items: readonly DriveItem[]): DriveItem[] {
+  return [...new Map(items.map((item) => [keyOf(item), item])).values()];
+}
+
 function byKind(items: readonly DriveItem[], kind: DriveItem['kind']): DocID[] {
   return items.filter((item) => item.kind === kind).map(({ id }) => id);
 }
@@ -84,11 +92,15 @@ export async function trashItems(
   req: FrogBotRequest,
   items: readonly DriveItem[],
 ): Promise<number> {
-  for (const item of items) await editable(runtime, req, item);
+  const live: DriveItem[] = [];
+
+  for (const item of items) {
+    if (!(await editable(runtime, req, item)).deletedAt) live.push(item);
+  }
 
   const deletedAt = new Date().toISOString();
-  const inside = await liveInside(runtime, req, byKind(items, 'folder'));
-  const all = [...items, ...inside];
+  const inside = await liveInside(runtime, req, byKind(live, 'folder'));
+  const all = unique([...live, ...inside]);
 
   for (const kind of ['folder', 'file'] as const) {
     await assertAllowed(runtime, req, kind, 'update', byKind(all, kind));
@@ -109,13 +121,15 @@ export async function deleteItems(
 ): Promise<number> {
   for (const item of items) await editable(runtime, req, item);
 
-  const trees = await Promise.all(
-    items.map(async (item) => ({
+  const selected = await Promise.all(
+    unique(items).map(async (item) => ({
       item,
       levels: item.kind === 'folder' ? await subtree(runtime, req, item.id) : [],
     })),
   );
 
+  const nested = new Set(selected.flatMap(({ levels }) => levels.flat().map(keyOf)));
+  const trees = selected.filter(({ item }) => !nested.has(keyOf(item)));
   const all = trees.flatMap(({ item, levels }) => [item, ...levels.flat()]);
 
   for (const kind of ['folder', 'file'] as const) {
@@ -210,17 +224,17 @@ export async function restoreItems(
     }
   }
 
-  const unique = [...new Map(restored.map((item) => [`${item.kind}:${item.id}`, item])).values()];
+  const all = unique(restored);
 
   for (const kind of ['folder', 'file'] as const) {
-    await assertAllowed(runtime, req, kind, 'update', byKind(unique, kind));
+    await assertAllowed(runtime, req, kind, 'update', byKind(all, kind));
   }
 
   for (const kind of ['folder', 'file'] as const) {
-    await writeEach(req, collectionOf(runtime, kind), byKind(unique, kind), { deletedAt: null });
+    await writeEach(req, collectionOf(runtime, kind), byKind(all, kind), { deletedAt: null });
   }
 
-  return unique.length;
+  return all.length;
 }
 
 function itemsOf(body: Record<string, unknown>): DriveItem[] {
