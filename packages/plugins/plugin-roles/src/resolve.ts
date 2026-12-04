@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { FrogBotConfig, FrogBotRequest } from 'frogbot';
 
 import type { RoleResolver, RoleSlug } from './types.js';
@@ -11,12 +13,15 @@ type CustomWithResolver = {
 };
 
 type Entry = {
-  promise: Promise<RoleSlug[]>;
-  settled?: RoleSlug[];
+  promise: Promise<readonly RoleSlug[]>;
+  settled?: readonly RoleSlug[];
   failed?: { error: unknown };
+  async?: true;
 };
 
 const cache = new WeakMap<object, Map<RoleResolver, Entry>>();
+
+const resolving = new AsyncLocalStorage<ReadonlySet<Entry>>();
 
 export const defaultRoleResolver: RoleResolver = (req) => {
   const roles = (req.user as { roles?: unknown } | null)?.roles;
@@ -47,43 +52,63 @@ export function listedRolesForRequest(req: FrogBotRequest): ReadonlySet<string> 
   return configuredForRequest(req)?.roles;
 }
 
-function run(req: FrogBotRequest, resolver: RoleResolver): Entry {
+function normalize(roles: unknown, listed: ReadonlySet<string> | undefined): readonly RoleSlug[] {
+  if (!Array.isArray(roles)) return Object.freeze([]);
+
+  return Object.freeze(
+    roles.filter(
+      (role): role is RoleSlug => typeof role === 'string' && (!listed || listed.has(role)),
+    ),
+  );
+}
+
+function run(req: FrogBotRequest, resolver: RoleResolver, entry: Entry, drop: () => void): void {
+  const listed = listedRolesForRequest(req);
   let result: RoleSlug[] | Promise<RoleSlug[]>;
   try {
     result = resolver(req);
   } catch (error) {
-    const promise = Promise.reject<RoleSlug[]>(
-      error instanceof Error ? error : new Error(String(error)),
-    );
+    entry.failed = { error };
+    entry.promise = Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    entry.promise.catch(() => undefined);
+    drop();
 
-    promise.catch(() => undefined);
-
-    return { promise, failed: { error } };
+    return;
   }
 
   if (typeof (result as { then?: unknown } | undefined)?.then !== 'function') {
-    const settled = Array.isArray(result) ? result : [];
+    entry.settled = normalize(result, listed);
+    entry.promise = Promise.resolve(entry.settled);
 
-    return { promise: Promise.resolve(settled), settled };
+    return;
   }
 
-  const entry: Entry = { promise: Promise.resolve(result) };
+  entry.async = true;
 
-  entry.promise = entry.promise.then(
+  entry.promise = Promise.resolve(result).then(
     (roles) => {
-      entry.settled = Array.isArray(roles) ? roles : [];
+      entry.settled = normalize(roles, listed);
 
       return entry.settled;
     },
     (error: unknown) => {
       entry.failed = { error };
+      drop();
       throw error;
     },
   );
 
   entry.promise.catch(() => undefined);
+}
 
-  return entry;
+function reentered(req: FrogBotRequest): Error {
+  const error = new Error(
+    'plugin-roles: resolveRoles waited on its own result. Read with overrideAccess: true, and keep getRoles() out of hooks on the collections it reads.',
+  );
+
+  req.frogbot?.logger?.error({ err: error }, error.message);
+
+  return error;
 }
 
 function entryFor(req: FrogBotRequest, resolver: RoleResolver): Entry | undefined {
@@ -96,29 +121,43 @@ function entryFor(req: FrogBotRequest, resolver: RoleResolver): Entry | undefine
   }
 
   const cached = entries.get(resolver);
-  if (cached) return cached;
+  if (cached) {
+    if (!cached.settled && !cached.failed && resolving.getStore()?.has(cached)) {
+      throw reentered(req);
+    }
 
-  const entry = run(req, resolver);
-  entries.set(resolver, entry);
+    return cached;
+  }
+
+  const owner = entries;
+  const entry: Entry = { promise: Promise.resolve([]) };
+  const drop = () => {
+    if (owner.get(resolver) === entry) owner.delete(resolver);
+  };
+
+  owner.set(resolver, entry);
+  resolving.run(new Set(resolving.getStore()).add(entry), () => run(req, resolver, entry, drop));
 
   return entry;
 }
 
+/** The user's roles, filtered to the listed slugs and frozen. Rejects when the resolver fails. */
 export async function resolveRequestRoles(
   req: FrogBotRequest,
   resolver = resolverForRequest(req),
-): Promise<RoleSlug[]> {
-  return (await entryFor(req, resolver)?.promise) ?? [];
+): Promise<readonly RoleSlug[]> {
+  return (await entryFor(req, resolver)?.promise) ?? Object.freeze([]);
 }
 
+/** The roles of a sync resolver. Throws for an async resolver, whatever has settled. */
 export function settledRequestRoles(
   req: FrogBotRequest,
   resolver = resolverForRequest(req),
-): RoleSlug[] {
+): readonly RoleSlug[] {
   const entry = entryFor(req, resolver);
-  if (!entry) return [];
+  if (!entry) return Object.freeze([]);
+  if (entry.async) throw new Error('plugin-roles: this resolver is async; use getRoles()');
   if (entry.failed) throw entry.failed.error;
-  if (!entry.settled) throw new Error('plugin-roles: this resolver is async; use getRoles()');
 
-  return entry.settled;
+  return entry.settled ?? Object.freeze([]);
 }

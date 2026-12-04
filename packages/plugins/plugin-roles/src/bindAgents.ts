@@ -36,16 +36,28 @@ function bindTool<T extends ConfiguredTool>(
   listed: ReadonlySet<string>,
   resolver: RoleResolver,
 ): T {
-  if (typeof tool !== 'object' || !('access' in tool) || !isCompiledAccess(tool.access)) {
-    return tool;
+  if (typeof tool !== 'object') return tool;
+
+  const where = `tool '${'slug' in tool ? String(tool.slug) : 'a tool'}'`;
+
+  if ('access' in tool && isCompiledAccess(tool.access)) {
+    return { ...tool, access: bindRunAccess(tool.access, where, listed, resolver) };
   }
 
-  const slug = 'slug' in tool ? String(tool.slug) : 'a tool';
+  if ('client' in tool && typeof tool.client === 'object' && isCompiledAccess(tool.client.access)) {
+    return {
+      ...tool,
+      client: {
+        ...tool.client,
+        access: bindRunAccess(tool.client.access, where, listed, resolver),
+      },
+    };
+  }
 
-  return { ...tool, access: bindRunAccess(tool.access, `tool '${slug}'`, listed, resolver) };
+  return tool;
 }
 
-/** Validates and binds `allow()` on agent access and on server tool access, root and per agent. */
+/** Validates and binds `allow()` on agent access and on server and client tool access, root and per agent. */
 export function bindAgents(
   config: FrogBotConfig,
   listed: ReadonlySet<string>,

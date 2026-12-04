@@ -6,6 +6,7 @@ import {
   allow,
   getRoles,
   type RoleResolver,
+  type RoleSlug,
 } from '../../../packages/plugins/plugin-roles/src/index.js';
 
 const booleanAccess = allow('member', ({ data, id, req }) => Boolean(data || id || req.user));
@@ -26,7 +27,7 @@ expectTypeOf(agentAccess).toEqualTypeOf<AgentAccess>();
 expectTypeOf(toolAccess).toEqualTypeOf<ToolAccess>();
 expectTypeOf(asyncResolver).toEqualTypeOf<RoleResolver>();
 expectTypeOf(syncResolver).toEqualTypeOf<RoleResolver>();
-expectTypeOf(getRoles).returns.resolves.toBeArray();
+expectTypeOf(getRoles).returns.resolves.toEqualTypeOf<readonly RoleSlug[]>();
 expectTypeOf(ownAccess).toMatchTypeOf<Access>();
 expectTypeOf(whereAccess).toMatchTypeOf<Access>();
 

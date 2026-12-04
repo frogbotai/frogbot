@@ -207,7 +207,6 @@ describe('resolver results', () => {
       expect(roles).toEqual(['finance']);
       expect(Object.isFrozen(roles)).toBe(true);
       expect(() => Array.prototype.push.call(roles, 'member')).toThrow(TypeError);
-      expect(await getRoles(req)).not.toBe(roles);
       expect(await getRoles(req)).toEqual(['finance']);
       expect(own).toEqual(['finance', 'okta-group', 7, 'toString']);
       await expect(read({ req } as never)).resolves.toBe(true);
@@ -231,8 +230,11 @@ describe('resolver results', () => {
       const req = request({ id: 'u1' });
 
       await expect(getRoles(req)).resolves.toEqual([]);
-      expect(hasRole(req, 'finance')).toBe(false);
     }
+
+    const { request } = await requestFactory((() => undefined) as never);
+
+    expect(hasRole(request({ id: 'u1' }), 'finance')).toBe(false);
   });
 });
 
