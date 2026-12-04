@@ -22,6 +22,21 @@ type PieceFileArgs = {
 
 const pieceTool = new AsyncLocalStorage<ToolCtx>();
 
+const READ_TIMEOUT_MS = 30_000;
+
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error ? signal.reason : new Error('The file read was stopped.');
+}
+
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(abortReason(signal));
+
+    signal.addEventListener('abort', abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
 /** Runs a piece action with its tool context, so a file it saves can land in the current chat. */
 export function runPieceTool<T>(ctx: ToolCtx, run: () => T): T {
   return pieceTool.run(ctx, run);
@@ -72,13 +87,47 @@ async function findStoredFile(
 
   const pointer = parsePointer(args.id);
   const collection = pointerCollection(req, pointer);
-  const doc: PieceFile = await req.frogbot.findByID({ ...args, id: pointer.id, collection });
+  const doc: PieceFile =
+    pointer.role === 'asset'
+      ? await findAsset(req, collection, pointer.id, args)
+      : await req.frogbot.findByID({ ...args, id: pointer.id, collection });
 
   return {
     collection,
     doc,
     ...(pointer.role === 'asset' ? { pointerId: formatPointer(pointer) } : {}),
   };
+}
+
+async function findAsset(
+  req: FrogBotRequest,
+  collection: string,
+  id: string,
+  args: PieceFileArgs & { depth?: number },
+): Promise<PieceFile> {
+  if (!args.overrideAccess) {
+    return req.frogbot.findByID({ ...args, id, collection, overrideAccess: false });
+  }
+
+  const chatId = chatTarget(req)?.agent.chatId;
+  const { docs } =
+    chatId === undefined
+      ? { docs: [] }
+      : await req.frogbot.find({
+          collection,
+          where: { and: [{ id: { equals: id } }, { chat: { equals: chatId } }] },
+          depth: args.depth ?? 0,
+          limit: 1,
+          pagination: false,
+          req,
+          overrideAccess: true,
+        });
+
+  const [doc] = docs;
+
+  if (!doc) throw new Error(`[frogbot] File 'asset:${id}' not found in this chat.`);
+
+  return doc;
 }
 
 /** Reads a file by pointer (`asset:12`, `file:7`) or by bare ID, which names the files collection. */
@@ -108,31 +157,45 @@ export type PieceFileContent = {
 export async function readPieceFile(
   req: FrogBotRequest,
   piece: string,
-  args: PieceFileArgs & { id: DocID },
+  args: PieceFileArgs & { id: DocID; maxBytes?: number; timeoutMs?: number },
 ): Promise<PieceFileContent> {
-  const { collection, doc, pointerId } = await findStoredFile(req, piece, { ...args, depth: 0 });
-  const { filename, mimeType, prefix } = doc;
+  const { maxBytes, timeoutMs = READ_TIMEOUT_MS, ...findArgs } = args;
+  const { collection, doc, pointerId } = await findStoredFile(req, piece, {
+    ...findArgs,
+    depth: 0,
+  });
+
+  const { filename, mimeType, prefix, filesize } = doc;
 
   if (typeof filename !== 'string') throw new Error(`File '${args.id}' is unavailable.`);
 
-  req.signal?.throwIfAborted();
+  if (maxBytes !== undefined && typeof filesize === 'number' && filesize > maxBytes) {
+    throw new Error(`File '${args.id}' is larger than ${maxBytes} bytes.`);
+  }
+
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+
+  signal.throwIfAborted();
 
   const read = storedFileReader({
     req,
     collection: await storedCollection({ req, slug: collection }),
+    signal,
   });
 
-  const data = await read({
-    id: doc.id,
-    filename,
-    ...(typeof prefix === 'string' ? { prefix } : {}),
-  }).catch(() => {
-    throw new Error(`File '${args.id}' is unavailable.`);
+  const data = await abortable(
+    read({ id: doc.id, filename, ...(typeof prefix === 'string' ? { prefix } : {}) }),
+    signal,
+  ).catch((error: unknown) => {
+    if (signal.aborted) throw abortReason(signal);
+
+    throw new Error(`File '${args.id}' is unavailable.`, { cause: error });
   });
 
   return {
     doc: pointerId ? { ...doc, id: pointerId } : doc,
-    data: Buffer.from(data),
+    data: Buffer.from(data.buffer, data.byteOffset, data.byteLength),
     filename,
     mimeType: typeof mimeType === 'string' ? mimeType : 'application/octet-stream',
   };

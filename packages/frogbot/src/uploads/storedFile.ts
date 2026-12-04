@@ -40,9 +40,11 @@ export async function storedCollection({
 export function storedFileReader({
   req,
   collection,
+  signal,
 }: {
   req: FrogBotRequest;
   collection: StoredCollection;
+  signal?: AbortSignal;
 }): StoredFileReader {
   const reads = new Map<string | number, Promise<Uint8Array>>();
   let handlerReq: Promise<FrogBotRequest> | undefined;
@@ -55,7 +57,7 @@ export function storedFileReader({
 
       const response = await handlerResponse({ handlers, req: await handlerReq, doc, collection });
 
-      if (response) return responseBytes({ response, filename: doc.filename });
+      if (response) return responseBytes({ response, filename: doc.filename, signal });
     }
 
     return localFile({ upload: collection.upload, slug: collection.slug, filename: doc.filename });
@@ -99,13 +101,15 @@ async function handlerResponse({
 async function responseBytes({
   response,
   filename,
+  signal,
 }: {
   response: Response;
   filename: string;
+  signal?: AbortSignal;
 }): Promise<Uint8Array> {
   const location = response.headers.get('location');
   const redirected = response.status >= 300 && response.status < 400 && location;
-  const file = redirected ? await fetch(location) : response;
+  const file = redirected ? await fetch(location, ...(signal ? [{ signal }] : [])) : response;
 
   if (!file.ok) throw frogbotError('chat.file-unavailable', `File '${filename}' is unavailable.`);
 

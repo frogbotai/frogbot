@@ -41,7 +41,7 @@ function withAssetCleanup(
     ...collection,
     hooks: {
       ...collection.hooks,
-      beforeDelete: [...(collection.hooks?.beforeDelete ?? []), deleteChatAssets(slugs)],
+      beforeDelete: [deleteChatAssets(slugs), ...(collection.hooks?.beforeDelete ?? [])],
     },
   };
 }

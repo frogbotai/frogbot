@@ -601,6 +601,78 @@ describe('chat assets', () => {
     expect(await exists(await storedPath(used.filename))).toBe(true);
   });
 
+  it('deletes a shared asset when a chat and its branch are deleted together', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const shared = await savedAsset(chatId);
+
+    await sendIn({
+      chat: branch,
+      id: `branch-${++sequence}-0`,
+      parts: [{ type: 'file-reference', id: shared.id, filename: shared.filename }],
+    });
+
+    const result = await booted.frogbot.delete({
+      collection: chatsSlug,
+      where: { id: { in: [chatId, branch] } },
+      overrideAccess: true,
+    });
+
+    expect(result.errors).toEqual([]);
+
+    const left = await booted.frogbot.find({
+      collection: CHAT_ASSETS_SLUG,
+      where: { id: { equals: shared.id } },
+      overrideAccess: true,
+    });
+
+    expect(left.docs).toEqual([]);
+    expect(await exists(await storedPath(shared.filename))).toBe(false);
+  });
+
+  it('keeps an asset another chat names in plain text', async () => {
+    const chatId = await createChat(owner);
+    const other = await createChat(owner);
+    const named = await savedAsset(chatId);
+
+    await sendIn({
+      chat: other,
+      id: `text-${++sequence}-0`,
+      parts: [{ type: 'text', text: `Use asset:${named.id} again` }],
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect((await readAsset(named.id)).chat).toBe(other);
+    expect(await exists(await storedPath(named.filename))).toBe(true);
+  });
+
+  it('keeps an asset a trashed message of another chat still uses', async () => {
+    const chatId = await createChat(owner);
+    const other = await createChat(owner);
+    const used = await savedAsset(chatId);
+    const messageId = `trashed-${++sequence}-0`;
+
+    await sendIn({
+      chat: other,
+      id: messageId,
+      parts: [{ type: 'file-reference', id: used.id, filename: used.filename }],
+    });
+
+    await booted.frogbot.update({
+      collection: messagesSlug,
+      id: messageId,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+      trash: true,
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect((await readAsset(used.id)).chat).toBe(other);
+    expect(await exists(await storedPath(used.filename))).toBe(true);
+  });
+
   it('keeps an asset that another chat re-sent in a message of its own', async () => {
     const chatId = await createChat(owner);
     const branch = await createChat(owner);
