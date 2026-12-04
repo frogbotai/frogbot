@@ -44,7 +44,7 @@ Merge `pieceConfig` into your root config alongside your database, collections, 
 Pieces expose actions directly.
 
 - **As agent tools.** Pass only the actions your agent needs in `tools`, or pass the piece to expose all of its actions.
-- **On the server.** Call an action with `{ input, req }` to use the caller's credentials. Add `overrideAccess: true` for a trusted call with no user. From a custom tool, pass its context as `ctx` (`{ input, ctx }`), so a file the action saves lands in that tool's chat, as it does when the model calls the action.
+- **On the server.** Call an action with `{ input, req }` to use the caller's credentials. Add `overrideAccess: true` for a trusted call with no user. From a custom tool, pass its context as `ctx` (`{ input, req: ctx.req, ctx }`), so a file the action saves lands in that tool's chat, as it does when the model calls the action.
 
 An action's `run` receives the agent run's `overrideAccess` (or the call's, default `false`) and forwards it to the files it reads and writes.
 

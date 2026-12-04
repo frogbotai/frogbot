@@ -432,7 +432,7 @@ describe('piece files and pointers', () => {
 
     const maker = piece();
 
-    await expect(maker.make({ input: {}, ctx: toolCtx(req, 9) })).resolves.toEqual({
+    await expect(maker.make({ input: {}, req, ctx: toolCtx(req, 9) })).resolves.toEqual({
       id: 'asset:41',
     });
     await expect(maker.make({ input: {}, req })).rejects.toThrow(
