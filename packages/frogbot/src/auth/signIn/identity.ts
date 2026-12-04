@@ -8,6 +8,12 @@ import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { withSessionOperation } from '../operation.js';
 
+const REUSED_TTL = 5 * 60_000;
+
+/** The KV key that marks a user a sign-in reused, so a concurrent sign-in that created and then refused it keeps it. */
+export const reusedKey = (collectionSlug: string, id: string | number) =>
+  `auth:sign-in-reused:${JSON.stringify([collectionSlug, id])}`;
+
 type SignInIdentity = {
   id: string | number;
   email: string;
@@ -23,7 +29,7 @@ export async function resolveSignInIdentity({
   req: FrogBotRequest;
   collectionSlug: string;
   email: unknown;
-}): Promise<string | number> {
+}): Promise<{ id: string | number; created: boolean }> {
   const parsed = z
     .string()
     .trim()
@@ -71,8 +77,14 @@ export async function resolveSignInIdentity({
         return user;
       };
 
+      const reused = async (id: string | number) => {
+        await req.frogbot.kv.set(reusedKey(collectionSlug, id), true, { ttl: REUSED_TTL });
+
+        return { id, created: false };
+      };
+
       const existing = await find();
-      if (existing) return existing.id;
+      if (existing) return reused(existing.id);
 
       signal.throwIfAborted();
       const payloadReq = toPayloadRequest(req);
@@ -118,6 +130,7 @@ export async function resolveSignInIdentity({
         });
 
         createdId = created.id;
+        await req.frogbot.kv.delete(reusedKey(collectionSlug, created.id));
       } catch (error) {
         if (
           !(error instanceof ValidationError) ||
@@ -140,7 +153,7 @@ export async function resolveSignInIdentity({
         throw frogbotError('oauth.account');
       }
 
-      return user.id;
+      return user.id === createdId ? { id: user.id, created: true } : reused(user.id);
     },
   });
 }

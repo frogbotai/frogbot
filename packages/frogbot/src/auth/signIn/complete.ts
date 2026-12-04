@@ -2,9 +2,9 @@ import type { TypeWithID } from 'payload';
 
 import { safeReturnTo } from '../../connections/oauth/state.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { coordinatesSessions } from '../operation.js';
+import { coordinatesSessions, withSessionOperation } from '../operation.js';
 import { finishSignIn } from './finish.js';
-import { resolveSignInIdentity } from './identity.js';
+import { resolveSignInIdentity, reusedKey } from './identity.js';
 
 /** Arguments for `completeSignIn`. The collection must have `auth.signIn` or be marked with `enableSignIn`. */
 export type CompleteSignInArgs = {
@@ -18,7 +18,7 @@ export type CompleteSignInArgs = {
   returnTo: string;
   /** Headers added to the response, whether a `beforeSignIn` hook pauses or sign-in finishes, such as a `set-cookie` that clears the method's own cookie. */
   headers?: Headers;
-  /** Runs on the resolved user, read with `overrideAccess`, before `beforeSignIn` hooks. Throw to refuse sign-in. */
+  /** Runs on the resolved user, read with `overrideAccess`, before `beforeSignIn` hooks. Throw to refuse sign-in; a user this call created is then deleted. */
   verifyUser?: (args: { req: FrogBotRequest; user: TypeWithID }) => void | Promise<void>;
 };
 
@@ -36,6 +36,38 @@ function withHeaders(response: Response, headers: Headers): Response {
     statusText: response.statusText,
     headers: answer,
   });
+}
+
+async function discardUser({
+  req,
+  collectionSlug,
+  userId,
+}: {
+  req: FrogBotRequest;
+  collectionSlug: string;
+  userId: string | number;
+}): Promise<void> {
+  try {
+    await withSessionOperation({
+      req,
+      collectionSlug,
+      fn: async () => {
+        if (await req.frogbot.kv.get(reusedKey(collectionSlug, userId))) return;
+
+        await req.frogbot.delete({
+          collection: collectionSlug,
+          id: userId,
+          overrideAccess: true,
+          req,
+        });
+      },
+    });
+  } catch (error) {
+    req.frogbot.logger.error({
+      err: error,
+      msg: `[frogbot] Could not delete refused user ${userId}.`,
+    });
+  }
 }
 
 /**
@@ -62,33 +94,39 @@ export async function completeSignIn({
   }
 
   const returnTo = safeReturnTo(requested, config.serverURL || new URL(req.url!).origin);
-  const userId = await resolveSignInIdentity({ req, collectionSlug, email });
+  const { id: userId, created } = await resolveSignInIdentity({ req, collectionSlug, email });
   const hooks =
     req.frogbot.config.collections.find(({ slug }) => slug === collectionSlug)?.beforeSignIn ?? [];
 
   if (verifyUser || hooks.length) {
-    const user = await req.frogbot.findByID({
-      collection: collectionSlug,
-      id: userId,
-      overrideAccess: true,
-      showHiddenFields: true,
-      depth: 0,
-      req,
-    });
-
-    await verifyUser?.({ req, user });
-
-    for (const hook of hooks) {
-      const response = await hook({
-        collection,
-        context: req.context,
+    try {
+      const user = await req.frogbot.findByID({
+        collection: collectionSlug,
+        id: userId,
+        overrideAccess: true,
+        showHiddenFields: true,
+        depth: 0,
         req,
-        user,
-        method,
-        returnTo,
       });
 
-      if (response) return withHeaders(response, headers);
+      await verifyUser?.({ req, user });
+
+      for (const hook of hooks) {
+        const response = await hook({
+          collection,
+          context: req.context,
+          req,
+          user,
+          method,
+          returnTo,
+        });
+
+        if (response) return withHeaders(response, headers);
+      }
+    } catch (error) {
+      if (created) await discardUser({ req, collectionSlug, userId });
+
+      throw error;
     }
   }
 

@@ -9,6 +9,7 @@ import {
   completeSignIn,
   definePlugin,
   enableSignIn,
+  finishSignIn,
 } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import type { TypeWithID } from 'payload';
@@ -16,7 +17,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAdapter.js';
 
-type Vouched = { email: string; returnTo?: string; refuse?: boolean };
+type Vouched = { email: string; returnTo?: string; refuse?: boolean; gate?: string };
+
+type Gate = {
+  entered: Promise<void>;
+  enter: () => void;
+  released: Promise<void>;
+  release: () => void;
+};
 
 const baseURL = 'http://app.test';
 
@@ -26,6 +34,21 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
   let hookCalls: Parameters<CollectionBeforeSignInHook>[0][] = [];
   let verified: TypeWithID[] = [];
   let loginContexts: unknown[] = [];
+  let gates = new Map<string, Gate>();
+  let paused = new Map<string, string | number>();
+
+  const gate = (name: string) => {
+    let enter = () => {};
+
+    let release = () => {};
+
+    const entered = new Promise<void>((resolve) => (enter = resolve));
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const created = { entered, enter, released, release };
+    gates.set(name, created);
+
+    return created;
+  };
 
   const request = (path: string, init: RequestInit = {}) =>
     frogbot.handleRequest(new Request(new URL(path, baseURL), { ...init, redirect: 'manual' }));
@@ -73,10 +96,31 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
                 email: body.email,
                 returnTo: body.returnTo ?? '/',
                 headers: new Headers({ 'set-cookie': 'flow=; Path=/; Max-Age=0' }),
-                verifyUser: ({ user }) => {
+                verifyUser: async ({ user }) => {
                   verified.push(user);
+                  const held = body.gate && gates.get(body.gate);
+                  if (held) {
+                    held.enter();
+                    await held.released;
+                  }
+
                   if (body.refuse) throw new Error('refused by the method');
                 },
+              });
+            },
+          },
+          {
+            path: '/resume',
+            method: 'post' as const,
+            handler: async (req) => {
+              const { email } = (await req.json!()) as { email: string };
+
+              return finishSignIn({
+                req,
+                collectionSlug: collection.slug,
+                userId: paused.get(email)!,
+                method: 'vouched',
+                returnTo: '/',
               });
             },
           },
@@ -100,7 +144,10 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
                   ...(collection.hooks?.beforeSignIn ?? []),
                   (args) => {
                     hookCalls.push(args);
+                    if (args.user.email.startsWith('throw')) throw new Error('refused by a hook');
                     if (args.user.email.startsWith('pause')) {
+                      paused.set(args.user.email, args.user.id);
+
                       return Response.redirect(new URL('/two-step', baseURL), 303);
                     }
                   },
@@ -137,6 +184,12 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
             ],
           },
         },
+        {
+          slug: 'stateless',
+          access: { create: () => true },
+          auth: { useSessions: false },
+          fields: [],
+        },
         { slug: 'guests', access: { create: () => true }, auth: true, fields: [] },
         {
           slug: 'members',
@@ -163,6 +216,8 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     hookCalls = [];
     verified = [];
     loginContexts = [];
+    gates = new Map();
+    paused = new Map();
   });
 
   it('creates the user, runs verifyUser, and finishes with a session and the method headers', async () => {
@@ -203,6 +258,136 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect(sessionCookie(response)).toBeUndefined();
     expect(hookCalls).toEqual([]);
     expect(loginContexts).toEqual([]);
+  });
+
+  it('leaves no new user behind when verifyUser refuses a first sign-in', async () => {
+    const response = await vouch('users', { email: 'refused-new@example.com', refuse: true });
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(sessionCookie(response)).toBeUndefined();
+    expect(verified).toEqual([expect.objectContaining({ email: 'refused-new@example.com' })]);
+    expect(await users('users', 'refused-new@example.com')).toEqual([]);
+  });
+
+  it('leaves no new user behind when a beforeSignIn hook throws on a first sign-in', async () => {
+    const response = await vouch('users', { email: 'throw-new@example.com' });
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(sessionCookie(response)).toBeUndefined();
+    expect(hookCalls).toHaveLength(1);
+    expect(await users('users', 'throw-new@example.com')).toEqual([]);
+  });
+
+  it('keeps an existing user when verifyUser refuses their sign-in', async () => {
+    expect((await vouch('users', { email: 'kept@example.com' })).status).toBe(200);
+
+    const response = await vouch('users', { email: 'kept@example.com', refuse: true });
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(sessionCookie(response)).toBeUndefined();
+    expect(await users('users', 'kept@example.com')).toHaveLength(1);
+  });
+
+  it('keeps a user that a concurrent sign-in signed into while another refused its creation', async () => {
+    const a = gate('race-a');
+    const refusing = vouch('users', { email: 'race@example.com', refuse: true, gate: 'race-a' });
+    await a.entered;
+    const accepted = await vouch('users', { email: 'race@example.com' });
+    a.release();
+    const refused = await refusing;
+    const cookie = sessionCookie(accepted);
+
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(accepted.status).toBe(200);
+    expect(await users('users', 'race@example.com')).toHaveLength(1);
+
+    const me = await request('/api/users/me', { headers: { cookie: cookie!, origin: baseURL } });
+
+    expect(((await me.json()) as { user?: { email?: string } }).user?.email).toBe(
+      'race@example.com',
+    );
+  });
+
+  it('keeps a user a concurrent sign-in paused on while another refused its creation', async () => {
+    const a = gate('paused-a');
+    const refusing = vouch('users', {
+      email: 'pause-race@example.com',
+      refuse: true,
+      gate: 'paused-a',
+    });
+
+    await a.entered;
+    const pausedResponse = await vouch('users', { email: 'pause-race@example.com' });
+    a.release();
+    const refused = await refusing;
+
+    expect(pausedResponse.status).toBe(303);
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+
+    const resumed = await request('/api/users/resume', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'pause-race@example.com' }),
+    });
+
+    expect(resumed.status).toBe(200);
+    expect(sessionCookie(resumed)).toBeDefined();
+    expect(await users('users', 'pause-race@example.com')).toHaveLength(1);
+  });
+
+  it('keeps a user a concurrent sign-in is still completing while another refused its creation', async () => {
+    const a = gate('inflight-a');
+    const b = gate('inflight-b');
+    const refusing = vouch('users', {
+      email: 'inflight@example.com',
+      refuse: true,
+      gate: 'inflight-a',
+    });
+
+    await a.entered;
+    const accepting = vouch('users', { email: 'inflight@example.com', gate: 'inflight-b' });
+    await b.entered;
+    a.release();
+    const refused = await refusing;
+    b.release();
+    const accepted = await accepting;
+
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(accepted.status).toBe(200);
+    expect(sessionCookie(accepted)).toBeDefined();
+    expect(await users('users', 'inflight@example.com')).toHaveLength(1);
+  });
+
+  it('keeps a useSessions: false user a concurrent sign-in finished into while another refused its creation', async () => {
+    const a = gate('stateless-a');
+    const refusing = vouch('stateless', {
+      email: 'race-stateless@example.com',
+      refuse: true,
+      gate: 'stateless-a',
+    });
+
+    await a.entered;
+    const accepted = await vouch('stateless', { email: 'race-stateless@example.com' });
+    a.release();
+    const refused = await refusing;
+
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(accepted.status).toBe(200);
+    expect(sessionCookie(accepted)).toBeDefined();
+    expect(await users('stateless', 'race-stateless@example.com')).toHaveLength(1);
+  });
+
+  it('deletes a refused new user whose id a deleted user, found by another sign-in, held before', async () => {
+    expect((await vouch('stateless', { email: 'old-id@example.com' })).status).toBe(200);
+    expect((await vouch('stateless', { email: 'old-id@example.com' })).status).toBe(200);
+
+    const [old] = await users('stateless', 'old-id@example.com');
+    await frogbot.delete({ collection: 'stateless', id: old.id, overrideAccess: true });
+
+    const refused = await vouch('stateless', { email: 'new-id@example.com', refuse: true });
+
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(await users('stateless', 'new-id@example.com')).toEqual([]);
   });
 
   it('refuses a returnTo on another origin before resolving or creating a user', async () => {
