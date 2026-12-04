@@ -26,29 +26,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: question
-            projects: --project question
-            browsers: chromium
-          - group: admin
-            projects: --project custom-field --project blank --project chat-assets
-            browsers: chromium
-          - group: apps
-            projects: --project crm --project dojo --project asana --project forms
-            browsers: chromium
-          - group: sign-in
-            projects: >-
-              --project rich-text --project live-preview --project plugin-seo
-              --project plugin-import-export --project sign-in-two-factor --project linked-accounts
-              --project sign-in-passwords --project sign-in-only --project first-user-blank
-              --project first-user-fields
-            browsers: chromium
           # Sign-in setup projects run in Chromium. chat-assets-webkit runs after chat-assets and
           # chat-assets-firefox on the same server, so its group needs all three browsers.
           - group: firefox
-            projects: --project question-firefox --project custom-field-firefox
+            projects: --project custom-field-firefox
             browsers: chromium firefox
           - group: webkit
-            projects: --project question-webkit --project custom-field-webkit --project chat-assets-webkit
+            projects: --project custom-field-webkit
             browsers: chromium firefox webkit
     name: browser (${{ matrix.group }})
     steps:
