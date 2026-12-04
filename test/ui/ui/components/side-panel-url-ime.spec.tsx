@@ -38,7 +38,10 @@ describe('side panel host: IME and URL', () => {
     window.history.replaceState(null, '', '/admin/chats/1');
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('leaves an Esc that cancels an IME composition to the IME', () => {
     renderHost();
@@ -63,4 +66,33 @@ describe('side panel host: IME and URL', () => {
       expect(panel.entry).toMatchObject({ id, kind: 'record' });
     },
   );
+
+  it('hands Next a state without its own keys, so its router takes the new ?panel=', () => {
+    const original = window.history.replaceState.bind(window.history);
+    const applied: string[] = [];
+
+    original({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: 'tree', scroll: 4 }, '');
+
+    vi.spyOn(window.history, 'replaceState').mockImplementation((data, unused, url) => {
+      const state = data as Record<string, unknown> | null;
+
+      if (!state?.__NA && url) applied.push(String(url));
+
+      original(
+        state?.__NA ? state : { ...state, __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: 'tree' },
+        unused,
+        url,
+      );
+    });
+
+    renderHost();
+    act(() => void panel.open({ id: '12', kind: 'file', label: 'report.pdf' }));
+
+    expect(applied).toEqual(['/admin/chats/1?panel=file%3A12']);
+    expect(window.history.state).toEqual({
+      __NA: true,
+      __PRIVATE_NEXTJS_INTERNALS_TREE: 'tree',
+      scroll: 4,
+    });
+  });
 });

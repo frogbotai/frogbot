@@ -109,7 +109,14 @@ function writeParam(param: string, entry: SidePanelEntry | undefined) {
   if (value === undefined) url.searchParams.delete(param);
   else url.searchParams.set(param, value);
 
-  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  const {
+    __NA: _app,
+    __PRIVATE_NEXTJS_INTERNALS_TREE: _tree,
+    _N: _pages,
+    ...state
+  } = (window.history.state ?? {}) as Record<string, unknown>;
+
+  window.history.replaceState(state, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
 /**
