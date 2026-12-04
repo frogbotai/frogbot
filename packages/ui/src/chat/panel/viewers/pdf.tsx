@@ -113,7 +113,7 @@ export default function PdfViewer({ caps, file }: FileViewerProps) {
       .then((data) => {
         if (!active) return undefined;
 
-        task = getDocument({ data: new Uint8Array(data), isEvalSupported: false });
+        task = getDocument({ data: new Uint8Array(data) });
 
         return task.promise;
       })
