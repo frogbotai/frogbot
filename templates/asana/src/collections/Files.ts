@@ -1,10 +1,8 @@
 import type { CollectionConfig } from 'frogbot';
 
-import { sharedAccess } from '../roles';
-
+/** Drive's file store. Who reads or edits each file comes from its owner and Drive's sharing. */
 export const Files: CollectionConfig = {
   slug: 'files',
-  access: sharedAccess,
   admin: { icon: 'file' },
   file: true,
   fields: [],

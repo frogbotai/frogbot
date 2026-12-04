@@ -1,10 +1,12 @@
 ---
 title: Drive
-description: Folders, sharing that flows down from folders, file versions, duplicate checks and full-text search for FrogBot files.
-keywords: ["drive", "files", "folders", "sharing", "versions", "search"]
+description: A Drive page, folders, sharing that flows down from folders, Starred, Recent and Trash, file versions, duplicate checks, full-text search and agent tools for FrogBot files.
+keywords: ["drive", "files", "folders", "sharing", "versions", "search", "trash", "starred"]
 ---
 
 The Drive plugin turns the app's [files collection](/upload/files) into a drive. Every file and folder gets an owner, people and roles it is shared with, and a version history, and Drive keeps the text of Word, Excel, PowerPoint, PDF and text files so [search](/search/overview) finds a file by its words. Drive's rules are joined with the collections' own `access`: a person needs both to read or change a file.
+
+It adds a **Drive** page to the admin, Save to Drive and `@` Drive files to the admin chat, and three agent tools.
 
 ## Installation
 
@@ -40,6 +42,68 @@ Drive adopts the collection marked `file: true` and the collection with `folders
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `canShare`       | Decides whether the request's user may change an item's grants, from `{ req, item }`. Defaults to anyone who can edit the item.                                                                       |
 | `recomputeLimit` | How many items a move or grant change recomputes within the request. A bigger subtree is recomputed by the `drive-recompute` job, and is hidden from everyone the changed folder no longer shares with until the job ends. Defaults to `200`. |
+| `admin`          | `false` leaves out the Drive page, its sidebar link, and Save to Drive and `@` files in the admin chat.                                                                                                |
+| `tools`          | `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools.                                                                                                                    |
+| `purgeCron`      | When the `drive-purge` job empties the trash, as a cron expression. Defaults to `'17 3 * * *'`, daily at 03:17.                                                                                       |
+
+## The Drive page
+
+Drive adds a page at `/drive` in the admin, with a **Drive** link in the sidebar.
+
+- **New** uploads files or a whole folder (its subfolders are created first), creates a folder, or creates an empty markdown document and opens it.
+- **My Drive** lists what you own, folder by folder. **Shared with me** lists files and folders someone shared with you, a role you have, or everyone. **Recent** lists what you opened last, **Starred** what you starred, and **Trash** what you trashed.
+- The breadcrumb shows the folders above the one you're in, and collapses the middle ones into a ••• menu.
+- Switch between a list and a grid, sort by name or date, and search names across Drive.
+- Click a file to open it in the side panel, with a preview from the [chat's file viewers](/chat/overview), its details, and who it's shared with. Click a folder to open it; its ••• menu shares it.
+- Select several with the checkboxes, Ctrl or Cmd, or Shift. **Enter** opens, **Delete** moves to the trash, **F2** renames, Ctrl or Cmd+A selects all.
+- Drag files in from your computer to upload them into the folder you're in, with progress. Drag rows onto a folder to move them, or use **Move to…**.
+
+Starred and last opened are kept per person in the hidden `drive-marks` collection.
+
+The page talks to the server only through a `DriveAdapter`, and is built only from `@frogbotai/ui`, so it runs in any React app, not only the admin:
+
+```tsx
+import { createRestDriveAdapter, DrivePage } from '@frogbotai/plugin-drive/client'
+import '@frogbotai/ui/styles.css'
+
+const adapter = createRestDriveAdapter({ apiRoute: 'https://app.example.com/api' })
+
+export function Files() {
+  return <DrivePage adapter={adapter} />
+}
+```
+
+Uploads go through the server.
+
+## Chat
+
+In the admin chat, **Save to Drive** replaces Save to Files. A document's ••• menu and an open attachment's ••• menu ask for a folder, then save a copy the person owns there. Typing `@` lists Drive files by name, or the person's recent files, and the agent gets the file's pointer, such as `file:12`, to read with `drive_read`.
+
+Drive adds the chat features through `ChatExtensionsProvider` from `@frogbotai/ui/chat`. Use it to add the same to a chat outside the admin:
+
+```tsx
+import { DriveChatProvider } from '@frogbotai/plugin-drive/client'
+
+<DriveChatProvider apiRoute="/api">
+  <Chat />
+</DriveChatProvider>
+```
+
+## Agent tools
+
+Drive adds three tools to every agent. Each runs with the person's access, even on a run that skips access, so an agent never reaches a file the person can't.
+
+| Tool           | Input                         | Does                                                                                                                                                       |
+| -------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drive_search` | `query`                       | Finds up to 20 files by the words inside, with the files collection's first search index, then by name. Returns each file's `pointer`.                     |
+| `drive_read`   | `pointer`, `offset`           | Reads a Drive file (`file:12`) or chat attachment (`asset:3`) as text, 40,000 characters at a time. Word, Excel, PowerPoint, PDF and text files are read. |
+| `drive_save`   | `name`, `content`, `folder`   | Saves text as a new file the person owns, at the root or in a folder they can edit, and returns its pointer.                                               |
+
+## Trash
+
+Trashing a folder trashes everything inside it that isn't in the trash yet, and Trash lists only the folder. Restoring the folder brings back exactly what went with it. Restoring a file whose folder is still in the trash also restores that folder and the folders above it, only the folders, so the file lands where it was.
+
+The daily `drive-purge` job deletes everything trashed more than 30 days ago for good, stored files included.
 
 ## Sharing
 
@@ -98,11 +162,14 @@ Every endpoint needs a signed-in user, and acts with that user's access.
 
 | Endpoint                          | Body or query                                      | Does                                                                                                                                                                                    |
 | --------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/drive/browse`           | `folder`, `sort`, `q`, `view=trash`, `cursor`, `limit` | A folder's child folders, then its files, in one page of up to 50, with the `breadcrumb` of folders above it the person can open. `sort` is `name`, `-name`, `updatedAt` or `-updatedAt`. `q` matches names across Drive. Pass `nextCursor` back as `cursor` for the next page. |
+| `GET /api/drive/browse`           | `folder`, `view`, `sort`, `q`, `cursor`, `limit` | A folder's child folders, then its files, in one page of up to 50, with the `breadcrumb` of folders above it the person can open. At the root it lists what the person owns. `view` is `shared`, `recent` (up to 50, newest first), `starred` or `trash`. `sort` is `name`, `-name`, `updatedAt` or `-updatedAt`. `q` matches names across Drive. Each row has `starred` and `openedAt` for the person. Pass `nextCursor` back as `cursor` for the next page. |
+| `GET /api/drive/config`           |                                                    | The files and folders slugs, the parent folder field, the users slug, and the signed-in person's `user` id and `roles`.                                                                  |
+| `POST /api/drive/mark`            | `{ item, starred }` or `{ item, opened: true }`    | Stars or unstars an item for the person, or records that they opened it.                                                                                                                |
 | `POST /api/drive/move`            | `{ items: [{ kind, id }], to }`                    | Moves up to 500 files and folders into the folder `to`, or the root when `to` is `null`, in one transaction.                                                                            |
 | `POST /api/drive/move-preview`    | `{ items, to }`                                    | Lists the subjects who would gain and lose access, as `{ gains, loses }`. A subject is `user:<id>`, `role:<slug>` or `everyone`. Needs edit access to `to`, like the move.                                                         |
 | `POST /api/drive/share`           | `{ item: { kind, id }, grants }`                   | Replaces the item's grants.                                                                                                                                                             |
-| `POST /api/drive/purge`           | `{ folder, mode }`                                 | `mode: 'trash'` moves the folder and everything inside it to the trash. `mode: 'delete'` deletes them for good, stored files included. If your access refuses any item inside, nothing changes.                                                    |
+| `POST /api/drive/purge`           | `{ items, mode }` or `{ folder, mode }`            | `mode: 'trash'` moves the items to the trash, each folder with everything inside it. `mode: 'delete'` deletes them for good, stored files included. If your access refuses any item inside, nothing changes.                                      |
+| `POST /api/drive/restore`         | `{ items }`                                        | Restores items from the trash, as [Trash](#trash) describes.                                                                                                                             |
 | `POST /api/drive/restore-version` | `{ id, version, expectedVersion }`                 | Restores file version `version` while `expectedVersion` is the file's latest version. Otherwise it answers `409` with `drive.version-conflict` and the `latestVersion`.                    |
 
 `kind` is `file` or `folder`. Failures are [Problems](/rest-api/overview#errors) with a `drive.*` code; Drive answers `drive.not-found` for an item the person can't read, so it never reveals that the item exists.

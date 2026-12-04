@@ -73,13 +73,17 @@ Every user has a role, set in the **Roles** field of their user record. The firs
 you create on an empty app, is an admin. Users an admin adds are members unless the admin picks
 another role.
 
-| Role    | Can                                                                                                                                                                                |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Admin   | Everything, and the only role that adds, removes or changes the role of users                                                                                                      |
-| Manager | Create, edit and delete projects, tasks and files, and read the audit log                                                                                                          |
-| Member  | Read everything, create tasks, which are assigned to them, and edit only tasks assigned to them. Only admins and managers reassign a task. Members upload files and delete nothing |
+| Role    | Can                                                                                                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin   | Everything, and the only role that adds, removes or changes the role of users                                                                                             |
+| Manager | Create, edit and delete projects and tasks, and read the audit log                                                                                                        |
+| Member  | Read projects and tasks, create tasks, which are assigned to them, and edit only tasks assigned to them. Only admins and managers reassign a task. Members delete nothing |
 
 Everyone can edit their own name, email and password.
+
+Files follow [Drive](https://docs.frogbot.ai/plugins/drive): each person owns what they upload, and
+shares a file or folder from the Drive page with a person, a role such as `manager`, or everyone.
+The sample tasks' attachments are shared with everyone.
 
 <!-- ai -->
 

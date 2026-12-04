@@ -2,12 +2,15 @@ import { allow, rolesPlugin } from '@frogbotai/plugin-roles';
 import type { CollectionBeforeChangeHook, CollectionConfig } from 'frogbot';
 
 /**
- * Who can do what. Everyone signed in reads everything.
+ * Who can do what. Everyone signed in reads projects and tasks.
  *
  * - `admin`: everything, and the only role that adds, removes or re-roles users.
- * - `manager`: creates, edits and deletes projects, tasks and files, and reads the audit log.
- * - `member`: creates tasks, which are assigned to them, edits only tasks assigned to them, and
- *   uploads files. Only admins and managers reassign a task. Deletes nothing.
+ * - `manager`: creates, edits and deletes projects and tasks, and reads the audit log.
+ * - `member`: creates tasks, which are assigned to them, edits only tasks assigned to them.
+ *   Only admins and managers reassign a task. Deletes nothing.
+ *
+ * Files follow Drive: each person owns what they upload and shares it, or a folder, with a
+ * person, a role such as `manager`, or everyone.
  *
  * New users are members. The first user, who signs up on an empty app, is an admin.
  */
@@ -37,14 +40,6 @@ export const managedAccess: CollectionConfig['access'] = {
 
 /** Field access for `owner` and `assignee`: only admins and managers hand a record to someone else. */
 export const reassignAccess = { update: allow('admin', 'manager') };
-
-/** Access for shared records nobody owns, such as uploads: members add them, managers change them. */
-export const sharedAccess: CollectionConfig['access'] = {
-  read: allow('admin', 'manager', 'member'),
-  create: allow('admin', 'manager', 'member'),
-  update: allow('admin', 'manager'),
-  delete: allow('admin', 'manager'),
-};
 
 /** Only admins and managers read the audit log. Nobody edits it. */
 export const auditLogAccess: CollectionConfig['access'] = {

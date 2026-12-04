@@ -9,7 +9,8 @@ is required.
 The `src/collections/Users.ts` file is an example you can customize, not a framework requirement.
 Configuring the agent automatically adds `chats` and `messages`, where your chats are saved.
 `src/collections/Files.ts` defines `files`, the upload collection marked `file: true` that pieces
-save files to; see [Files](https://docs.frogbot.ai/upload/files).
+save files to. The [Drive plugin](https://docs.frogbot.ai/plugins/drive) turns it into a Drive page
+with folders, sharing, Starred, Recent and Trash; see [Files](https://docs.frogbot.ai/upload/files).
 
 <!-- /ai -->
 <!-- no-ai -->
@@ -19,7 +20,8 @@ storage, and the admin panel served by Next.js. No Docker is required.
 
 The `src/collections/Users.ts` file is an example you can customize, not a framework requirement.
 `src/collections/Files.ts` defines `files`, the upload collection marked `file: true` that pieces
-save files to; see [Files](https://docs.frogbot.ai/upload/files).
+save files to. The [Drive plugin](https://docs.frogbot.ai/plugins/drive) turns it into a Drive page
+with folders, sharing, Starred, Recent and Trash; see [Files](https://docs.frogbot.ai/upload/files).
 
 <!-- /no-ai -->
 

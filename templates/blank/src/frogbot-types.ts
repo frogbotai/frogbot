@@ -159,6 +159,9 @@ export interface Config {
     users: User;
     files: File;
     'plugin-ai-policy-spend': PluginAiPolicySpend;
+    folders: Folder;
+    'drive-pending': DrivePending;
+    'drive-marks': DriveMark;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
@@ -166,13 +169,15 @@ export interface Config {
     'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
-    folders: Folder;
   };
   collectionsJoins: {};
   collectionsSelect: {
     users: UsersSelect;
     files: FilesSelect;
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
+    folders: FoldersSelect;
+    'drive-pending': DrivePendingSelect;
+    'drive-marks': DriveMarksSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
@@ -180,7 +185,6 @@ export interface Config {
     'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
-    folders: FoldersSelect;
   };
   db: {
     defaultIDType: number;
@@ -200,6 +204,9 @@ export interface Config {
   jobs: {
     tasks: {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
+      'drive-recompute': TaskDriveRecompute;
+      'drive-text': TaskDriveText;
+      'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
       inline: {
@@ -339,6 +346,21 @@ export interface PluginAiPolicySpend {
  */
 export interface File {
   id: number;
+  owner?: (number | null) | User;
+  grants?:
+    | {
+        to: 'user' | 'role' | 'everyone';
+        user?: (number | null) | User;
+        role?: string | null;
+        level: 'view' | 'edit';
+        id?: string | null;
+      }[]
+    | null;
+  readers?: string[] | null;
+  editors?: string[] | null;
+  drivePending?: string | null;
+  sha256?: string | null;
+  text?: string | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -382,6 +404,19 @@ export interface Folder {
   id: number;
   _h_folders?: (number | null) | Folder;
   name: string;
+  owner?: (number | null) | User;
+  grants?:
+    | {
+        to: 'user' | 'role' | 'everyone';
+        user?: (number | null) | User;
+        role?: string | null;
+        level: 'view' | 'edit';
+        id?: string | null;
+      }[]
+    | null;
+  readers?: string[] | null;
+  editors?: string[] | null;
+  drivePending?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -392,8 +427,50 @@ export interface Folder {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "drive-pending".
+ */
+export interface DrivePending {
+  id: number;
+  folder: string;
+  readers?: string[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "drive-marks".
+ */
+export interface DriveMark {
+  id: number;
+  user: number | User;
+  kind: 'file' | 'folder';
+  item: string;
+  starred?: boolean | null;
+  openedAt?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -633,6 +710,21 @@ export interface UsersSelect {
  * via the `definition` "files_select".
  */
 export interface FilesSelect {
+  owner?: boolean;
+  grants?:
+    | boolean
+    | {
+        to?: boolean;
+        user?: boolean;
+        role?: boolean;
+        level?: boolean;
+        id?: boolean;
+      };
+  readers?: boolean;
+  editors?: boolean;
+  drivePending?: boolean;
+  sha256?: boolean;
+  text?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -673,6 +765,61 @@ export interface PluginAiPolicySpendSelect {
   period?: boolean;
   amount?: boolean;
   user?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "folders_select".
+ */
+export interface FoldersSelect {
+  _h_folders?: boolean;
+  name?: boolean;
+  owner?: boolean;
+  grants?:
+    | boolean
+    | {
+        to?: boolean;
+        user?: boolean;
+        role?: boolean;
+        level?: boolean;
+        id?: boolean;
+      };
+  readers?: boolean;
+  editors?: boolean;
+  drivePending?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  deletedAt?: boolean;
+  _h_slugPath?: boolean;
+  _h_titlePath?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "drive-pending_select".
+ */
+export interface DrivePendingSelect {
+  folder?: boolean;
+  readers?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "drive-marks_select".
+ */
+export interface DriveMarksSelect {
+  user?: boolean;
+  kind?: boolean;
+  item?: boolean;
+  starred?: boolean;
+  openedAt?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -838,20 +985,6 @@ export interface FrogBotWaitpointsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folders_select".
- */
-export interface FoldersSelect {
-  _h_folders?: boolean;
-  name?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
-  _h_slugPath?: boolean;
-  _h_titlePath?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "welcome_widget".
  */
 export interface WelcomeWidget {
@@ -877,7 +1010,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'files' | 'chats' | 'usage-logs' | 'folders';
+    relatedCollection: 'users' | 'files' | 'folders' | 'chats' | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -900,7 +1033,7 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      ('users' | 'files' | 'chats' | 'usage-logs' | 'folders')[] | null;
+      ('users' | 'files' | 'folders' | 'chats' | 'usage-logs')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -919,6 +1052,42 @@ export interface UploadDropzoneWidget {
  * via the `definition` "TaskPluginAiPolicyResetSpend".
  */
 export interface TaskPluginAiPolicyResetSpend {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-recompute".
+ */
+export interface TaskDriveRecompute {
+  input: {
+    folder: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-text".
+ */
+export interface TaskDriveText {
+  input: {
+    id:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-purge".
+ */
+export interface TaskDrivePurge {
   input?: unknown;
   output?: unknown;
 }
