@@ -11,6 +11,7 @@ import {
 } from '../../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import { ArtifactPanel } from '../artifacts/artifact-panel.js';
+import { saveFileLabel, useChatExtensions } from '../extensions.js';
 import { useChatProvider } from '../provider.js';
 import { coreFileViewers } from './core-viewers.js';
 import {
@@ -131,6 +132,7 @@ export function ChatPanel() {
   const entry = panel?.entry;
   const nav = useChatPanelNav();
   const sheet = useSidePanelSheet();
+  const saveLabel = saveFileLabel(useChatExtensions());
   const loaded = usePanelFile(entry, provider?.adapter, (named, label) =>
     panel?.open({ ...named, label }),
   );
@@ -152,12 +154,24 @@ export function ChatPanel() {
 
   const file = loaded?.file;
   const viewers = [...(provider?.fileViewers ?? []), ...coreFileViewers];
+  const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
 
   const menu =
     nav.opened || file ? (
       <>
         {file ? (
           <SidePanelMenuItem onSelect={() => downloadFile(file)}>Download</SidePanelMenuItem>
+        ) : null}
+        {file && saveFile ? (
+          <SidePanelMenuItem
+            onSelect={() => {
+              void saveFile(new File([file.blob], file.name, { type: file.mediaType })).catch(
+                () => undefined,
+              );
+            }}
+          >
+            {saveLabel}
+          </SidePanelMenuItem>
         ) : null}
         {file && nav.opened ? <DropdownMenuSeparator /> : null}
         {nav.opened}

@@ -1,0 +1,29 @@
+@layer frogbot {
+  .fb-dropzone {
+    position: relative;
+  }
+
+  .fb-dropzone__overlay {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 2px dashed var(--color-border-brand);
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-bg-brand-tertiary) 85%, transparent);
+    border-radius: var(--fb-radius-lg);
+    font-size: var(--fb-text-sm);
+    font-weight: 600;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .fb-dropzone__overlay svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    color: var(--color-icon-brand);
+  }
+}

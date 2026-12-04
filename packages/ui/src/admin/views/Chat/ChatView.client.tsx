@@ -22,6 +22,7 @@ import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import { Chat } from '../../../chat/chat.js';
 import { CompactionPart } from '../../../chat/compaction-part.js';
 import type { DataRenderer } from '../../../chat/data-part.js';
+import { useChatExtensions } from '../../../chat/extensions.js';
 import type { GreetingProps } from '../../../chat/greeting.js';
 import { ModelSelector } from '../../../chat/model-selector.js';
 import type { FileViewer } from '../../../chat/panel/file-viewers.js';
@@ -127,6 +128,11 @@ export function ChatViewClient({
   const [viewedPathname, setViewedPathname] = useState(pathname);
   const [session, setSession] = useState(0);
   const faviconUrl = useMemo(() => templateFaviconUrl(faviconTemplate), [faviconTemplate]);
+  const extensions = useChatExtensions();
+  const chatAdapter = useMemo(
+    () => (extensions.saveFile ? { ...adapter, saveFile: extensions.saveFile } : adapter),
+    [extensions.saveFile],
+  );
 
   if (routeChatId !== chatId) {
     setRouteChatId(chatId);
@@ -183,11 +189,14 @@ export function ChatViewClient({
   return (
     <div className="frogbot-chat-view">
       <ChatProvider
-        adapter={adapter}
+        adapter={chatAdapter}
         dataRenderers={DATA_RENDERERS}
         faviconUrl={faviconUrl}
         artifactKinds={artifactKinds}
         fileViewers={fileViewers}
+        {...(extensions.mentionSources?.length
+          ? { mentionSources: extensions.mentionSources }
+          : {})}
         recordFromHref={(href) =>
           recordFromAdminHref({
             href,
