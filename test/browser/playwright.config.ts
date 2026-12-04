@@ -105,6 +105,11 @@ const fixtures = {
     cli: 'next',
     env: { FROGBOT_SECRET: 'browser-sign-in-secret' },
   },
+  'roles-synced': {
+    dir: path.join(dirname, 'fixtures', 'roles-synced'),
+    cli: 'frogbot',
+    env: { FROGBOT_SECRET: 'browser-roles-synced-secret' },
+  },
   forms: {
     dir: path.join(dirname, 'fixtures', 'forms'),
     cli: 'frogbot',
@@ -239,6 +244,11 @@ const servers: Record<string, Server> = {
     database: 'frogbot.linked-accounts.db',
   },
   forms: { fixture: 'forms', port: testPort(3143), database: 'frogbot.forms.db' },
+  'roles-synced': {
+    fixture: 'roles-synced',
+    port: testPort(3149),
+    database: 'frogbot.roles-synced.db',
+  },
   crm: {
     fixture: 'crm',
     port: testPort(3144),
@@ -446,6 +456,7 @@ const testProjects = [
   project({ name: 'plugin-import-export', testMatch: 'importMapping.browser.spec.ts' }),
   project({ name: 'sign-in-two-factor', testMatch: 'twoFactor.browser.spec.ts', signedOut: true }),
   project({ name: 'linked-accounts', testMatch: 'linkedAccounts.browser.spec.ts' }),
+  project({ name: 'roles-synced', testMatch: 'rolesSynced.browser.spec.ts' }),
   project({
     name: 'forms',
     testMatch: [
