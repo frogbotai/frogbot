@@ -259,8 +259,13 @@ export type PieceOAuthAccount = {
   claims?: SignInClaims;
 };
 
-/** Provider claims a sign-in method passes to `beforeSignIn`; `groups` is always a list of strings. */
-export type SignInClaims = { groups?: string[] } & Record<string, unknown>;
+/**
+ * Provider claims a sign-in method passes to `beforeSignIn`, frozen. `groups` is always a list of
+ * at most 1,000 names of up to 256 characters.
+ */
+export type SignInClaims = { readonly groups?: readonly string[] } & Readonly<
+  Record<string, unknown>
+>;
 
 /**
  * A recipe's scopes: short names mapped to provider strings, the names requested by default,

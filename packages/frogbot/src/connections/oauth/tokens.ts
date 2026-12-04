@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { parseSignInClaims } from '../../pieces/claims.js';
 import { pieceInstanceRuntime } from '../../pieces/definePiece.js';
 import { urlRecipe } from '../../pieces/oauth.js';
 import type { OAuthTokens, PieceInstance, PieceOAuthAccount } from '../../pieces/types.js';
@@ -239,15 +240,12 @@ const accountSchema = z.object({
     .pipe(z.email())
     .transform((value) => value.toLowerCase())
     .optional(),
-  claims: z
-    .object({ groups: z.array(z.string()).optional() })
-    .catchall(z.unknown())
-    .optional(),
+  claims: z.unknown().transform(parseSignInClaims).optional(),
 });
 
 /**
- * Checks an account a recipe returned: a non-empty `id` and `label`, a valid `email`, and a
- * `groups` claim, when sent, that is a list of strings.
+ * Checks an account a recipe returned: a non-empty `id` and `label`, a valid `email`, and claims
+ * that `parseSignInClaims` accepts.
  */
 export function parseOAuthAccount(account: unknown): PieceOAuthAccount {
   return accountSchema.parse(account);

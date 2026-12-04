@@ -1,6 +1,7 @@
 import type { TypeWithID } from 'payload';
 
 import { safeReturnTo } from '../../connections/oauth/state.js';
+import { parseSignInClaims } from '../../pieces/claims.js';
 import type { SignInClaims } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { coordinatesSessions, withSessionOperation } from '../operation.js';
@@ -15,7 +16,10 @@ export type CompleteSignInArgs = {
   method: string;
   /** The email the identity provider vouched for. It is normalized, then matched or used to create the user under the collection's `access.create`. */
   email: unknown;
-  /** Provider claims for `beforeSignIn` hooks, such as `groups`. Never stored. Defaults to `{}`. */
+  /**
+   * Provider claims for `beforeSignIn` hooks, such as `groups`. Checked before a user is resolved,
+   * frozen, and never stored. Defaults to `{}`.
+   */
   claims?: SignInClaims;
   /** A path on the server's origin; anything else throws before a user is resolved. */
   returnTo: string;
@@ -84,7 +88,7 @@ export async function completeSignIn({
   collectionSlug,
   method,
   email,
-  claims = {},
+  claims: sent,
   returnTo: requested,
   headers = new Headers(),
   verifyUser,
@@ -97,6 +101,7 @@ export async function completeSignIn({
     );
   }
 
+  const claims = parseSignInClaims(sent);
   const returnTo = safeReturnTo(requested, config.serverURL || new URL(req.url!).origin);
   const { id: userId, created } = await resolveSignInIdentity({ req, collectionSlug, email });
   const hooks =

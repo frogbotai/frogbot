@@ -24,18 +24,33 @@ export type OidcOptions = {
    */
   trustEmail?: boolean;
   /**
-   * Userinfo claims to pass to the collection's `beforeSignIn` hooks, such as `['groups']`.
-   * `groups` also requests the `groups` scope. A sign-in whose userinfo lacks one is refused.
+   * Userinfo claims to pass to the collection's `beforeSignIn` hooks, such as `['groups']`. A
+   * sign-in whose userinfo lacks one, or sends `groups` that isn't a list of names, is refused.
    */
   claims?: string[];
+  /**
+   * Scopes to request besides `openid email profile`, such as `['groups']` for a provider whose
+   * groups claim needs a scope. None are added on their own.
+   */
+  scopes?: string[];
 };
 
-export const oidcScopes = {
-  openid: 'openid',
-  email: 'email',
-  profile: 'profile',
-  groups: 'groups',
-} as const;
+export const oidcScopes = { openid: 'openid', email: 'email', profile: 'profile' } as const;
+
+type OidcLogger = { warn: (message: string) => void };
+
+function names(option: 'claims' | 'scopes', value: unknown): string[] {
+  if (value === undefined) return [];
+  if (
+    !Array.isArray(value) ||
+    !value.every((name) => typeof name === 'string' && name.length > 0) ||
+    new Set(value).size !== value.length
+  ) {
+    throw new Error(`\`${option}\` must be a list of distinct, non-empty names.`);
+  }
+
+  return value;
+}
 
 const oidcAuth = z.object({ accessToken: z.string().min(1).meta({ secret: true }) });
 
@@ -72,7 +87,8 @@ function idTokenClaims(idToken: unknown) {
  * Reads the signed-in person from the issuer's userinfo endpoint, after checking the token
  * response's ID token was issued by `issuer` to `clientId`, is unexpired, and names the same
  * person. The ID token came straight from the token endpoint over TLS, so its signature isn't
- * checked (OpenID Connect Core 3.1.3.7). Requested `claims` come from userinfo only.
+ * checked (OpenID Connect Core 3.1.3.7). Requested `claims` come from userinfo only, and the
+ * fix for a refused one goes to `logger`, not the error.
  */
 export async function oidcAccount({
   issuer,
@@ -82,6 +98,7 @@ export async function oidcAccount({
   trustEmail = false,
   claims = [],
   label = issuer,
+  logger,
   signal,
 }: {
   issuer: string;
@@ -92,8 +109,9 @@ export async function oidcAccount({
   trustEmail?: boolean;
   /** Userinfo claims to return; a missing one refuses the sign-in. */
   claims?: readonly string[];
-  /** The provider's name in the error for a missing claim. Defaults to `issuer`. */
+  /** The provider's name in the error for a refused claim. Defaults to `issuer`. */
   label?: string;
+  logger?: OidcLogger;
   signal?: AbortSignal;
 }): Promise<PieceOAuthAccount & { email: string }> {
   const { userinfo_endpoint: userinfo } = await discoverOidc(issuer);
@@ -137,9 +155,22 @@ export async function oidcAccount({
   const sent = z.record(z.string(), z.unknown()).parse(body);
   const missing = claims.find((claim) => !Object.hasOwn(sent, claim) || sent[claim] === null);
   if (missing) {
+    logger?.warn(
+      `[frogbot] ${label} sign-in refused: add the \`${missing}\` claim to the provider's userinfo for this app.`,
+    );
+
     throw frogbotError('oauth.account', {
       detail: `${label} sent no \`${missing}\` claim, so the sign-in was refused.`,
-      hint: `Add the \`${missing}\` claim to the provider's userinfo for this app.`,
+    });
+  }
+
+  if (claims.includes('groups') && !z.array(z.string()).safeParse(sent.groups).success) {
+    logger?.warn(
+      `[frogbot] ${label} sign-in refused: make the provider send \`groups\` as a list of group names.`,
+    );
+
+    throw frogbotError('oauth.account', {
+      detail: `${label} sent a \`groups\` claim that isn't a list of names, so the sign-in was refused.`,
     });
   }
 
@@ -153,7 +184,10 @@ export async function oidcAccount({
   };
 }
 
-/** Builds the sign-in method for a piece slug; `createOidc` and provider presets share it. */
+/**
+ * Builds the sign-in method for a piece slug; `createOidc` and provider presets share it.
+ * `groupsScope` lets a preset request the `groups` scope when `claims` lists `groups`.
+ */
 export function defineOidc({
   piece,
   issuer,
@@ -161,16 +195,29 @@ export function defineOidc({
   slug,
   label,
   trustEmail,
-  claims = [],
-}: Omit<OidcOptions, 'label'> & { piece: string; label: string }) {
-  const required: (keyof typeof oidcScopes)[] = ['openid', 'email', 'profile'];
-  if (claims.includes('groups')) required.push('groups');
+  claims: claimOption,
+  scopes: scopeOption,
+  groupsScope = false,
+}: Omit<OidcOptions, 'label'> & { piece: string; label: string; groupsScope?: boolean }) {
+  const claims = names('claims', claimOption);
+  const extra = names('scopes', scopeOption);
+  const required = [
+    ...new Set([
+      ...Object.keys(oidcScopes),
+      ...(groupsScope && claims.includes('groups') ? ['groups'] : []),
+      ...extra,
+    ]),
+  ];
 
   const recipe = {
     issuer,
     tokenEndpointAuthMethod: 'client_secret_basic',
     pkce: true,
-    scopes: { catalog: oidcScopes, defaults: [], required },
+    scopes: {
+      catalog: { ...oidcScopes, ...Object.fromEntries(required.map((scope) => [scope, scope])) },
+      defaults: [],
+      required,
+    },
     account: ({ tokens, nonce, req }) =>
       oidcAccount({
         issuer,
@@ -180,9 +227,10 @@ export function defineOidc({
         trustEmail,
         claims,
         label,
+        logger: req.frogbot.logger,
         signal: req.signal,
       }),
-  } satisfies PieceOAuthRecipe<unknown, unknown, PieceOAuthAccount, keyof typeof oidcScopes>;
+  } satisfies PieceOAuthRecipe<unknown, unknown, PieceOAuthAccount, string>;
 
   const create = definePiece({
     slug: piece,
