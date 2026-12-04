@@ -1,9 +1,12 @@
+import { isolateObjectProperty } from 'payload';
 import { z } from 'zod';
 
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { FrogBotError } from '../errors/FrogBotError.js';
+import { asAttachedRequest, toPayloadRequest } from '../seams/request.js';
 import type { AnyTool, ToolCtx } from '../tools/types.js';
+import type { FrogBotRequest } from '../types/request.js';
 import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from './collection.js';
 import { artifactIdOf } from './pointer.js';
 import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument } from './types.js';
@@ -70,6 +73,14 @@ async function findArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocum
   return doc;
 }
 
+function ownTransaction(req: FrogBotRequest): FrogBotRequest {
+  const own = isolateObjectProperty(toPayloadRequest(req), 'transactionID');
+
+  delete own.transactionID;
+
+  return asAttachedRequest(own);
+}
+
 function toModelConflict(kind: AnyArtifactKind, conflict: ArtifactConflict): ArtifactConflict {
   return kind.toModel
     ? { ...conflict, latestContent: kind.toModel(conflict.latestContent) }
@@ -92,7 +103,7 @@ async function saveArtifact(
       id,
       data: { content, revision: baseRevision, ...(title === undefined ? {} : { title }) },
       depth: 0,
-      req: ctx.req,
+      req: ownTransaction(ctx.req),
       overrideAccess: ctx.overrideAccess,
       context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
     })) as ArtifactDocument;
@@ -175,7 +186,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
           collection: CHAT_ARTIFACTS_SLUG,
           data: { kind, title, content: checked, chat: chatOf(ctx) },
           depth: 0,
-          req: ctx.req,
+          req: ownTransaction(ctx.req),
           overrideAccess: ctx.overrideAccess,
           context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
         })) as ArtifactDocument;
