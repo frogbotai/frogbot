@@ -40,11 +40,10 @@ export const PAGE_TOKENS = [
   'radius',
 ] as const;
 
-const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,500)},'*')}addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(a&&a.getAttribute('href').charAt(0)!=='#')e.preventDefault()},true)})()`;
+const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,500)},'*')}addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a,area');var h=a&&(a.getAttribute('href')||a.getAttribute('xlink:href'));if(h&&h.charAt(0)!=='#')e.preventDefault()},true)})()`;
 
 const REFRESH = /<meta\b[^>]*http-equiv\s*=\s*["']?refresh[^>]*>/gi;
 const BASE = /<base\b[^>]*>/gi;
-const TARGET = /\starget\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi;
 
 function escapeValue(value: string): string {
   return value.replace(/[<>]/g, '').replace(/[;{}]/g, '');
@@ -67,8 +66,8 @@ export function readPageTokens(element: Element): Record<string, string> {
 /**
  * The `srcdoc` for a page: a zero-network CSP first, so nothing after it can loosen it, then the
  * theme's tokens and an error reporter, then the agent's HTML with refreshes and `<base>` removed.
- * The reporter stops link clicks; the scriptless `preview` can't run it, so there links open in a
- * new window, which the sandbox refuses, and their own `target`s are dropped.
+ * The reporter stops link clicks. The scriptless `preview` can't run it, so its body is `inert`:
+ * nothing in it takes a click, focus or key.
  */
 export function pageSrcdoc({
   dark,
@@ -94,11 +93,10 @@ export function pageSrcdoc({
     '<!doctype html><html><head><meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    preview ? '<base target="_blank">' : '',
     `<style>${style}</style>`,
     `<script>${REPORTER}</script>`,
-    '</head><body>',
-    preview ? body.replace(TARGET, '') : body,
+    preview ? '</head><body inert>' : '</head><body>',
+    body,
     '</body></html>',
   ].join('');
 }

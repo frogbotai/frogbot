@@ -77,7 +77,7 @@ function fixRequest(title: string | null, errors: readonly string[]): string {
 }
 
 /**
- * The built-in `page` kind: the agent's HTML in an opaque-origin sandbox that loads nothing from the network, with the
+ * The built-in `page` kind: the agent's HTML in an opaque-origin sandbox whose CSP blocks `fetch` and external resources, with the
  * theme's tokens. While the agent streams it, the page is an inert preview with scripts off; once
  * it's done, scripts run and uncaught errors show a bar that asks the agent to fix them.
  */
