@@ -430,12 +430,12 @@ const testProjects = [
   project({
     name: 'custom-field-firefox',
     browser: 'firefox',
-    testMatch: 'cssLayers.browser.spec.ts',
+    testMatch: ['cssLayers.browser.spec.ts', 'slideMotion.browser.spec.ts'],
   }),
   project({
     name: 'custom-field-webkit',
     browser: 'webkit',
-    testMatch: 'cssLayers.browser.spec.ts',
+    testMatch: ['cssLayers.browser.spec.ts', 'slideMotion.browser.spec.ts'],
   }),
   project({
     name: 'live-preview',

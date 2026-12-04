@@ -215,4 +215,33 @@ for (const { name, markup, point } of [
       'the control still owns the point it slid away from',
     ).toBe('c');
   });
+
+  test(`hover holds: ${name} and stays slid under a still pointer`, async ({ page }) => {
+    await load(page, markup);
+
+    const box = await page.locator('#c').evaluate((element) => element.getBoundingClientRect());
+    const { x, y } = point(box);
+
+    await page.mouse.move(x, y);
+
+    await expect
+      .poll(() => page.locator('#c').evaluate((element) => getComputedStyle(element).transform))
+      .not.toBe('none');
+
+    await settle(page, '#c');
+
+    const samples = await page.locator('#c').evaluate(async (element) => {
+      const values: string[] = [];
+
+      for (let frame = 0; frame < 60; frame += 1) {
+        values.push(getComputedStyle(element).transform);
+        await new Promise(requestAnimationFrame);
+      }
+
+      return values;
+    });
+
+    expect(samples[0], 'slid once the pointer rests in the band').not.toBe('none');
+    expect(new Set(samples), 'transform over 60 frames').toEqual(new Set([samples[0]]));
+  });
 }
