@@ -16,7 +16,7 @@ import { formatAdminURL } from 'payload/shared';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { isInOpenMenu, useSidePanelEscape } from '../../../components/side-panel-bar.js';
-import { useResizeHandle } from '../../../components/side-panel-host.js';
+import { useResizeHandle } from '../../../components/side-panel-resize.js';
 import { clampPanelWidth, getPanelPreferenceKey, PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
 import { PanelTargets } from './PanelSlots.client.js';

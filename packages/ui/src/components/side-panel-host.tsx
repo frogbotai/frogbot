@@ -3,8 +3,6 @@
 import {
   createContext,
   type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
   use,
@@ -17,6 +15,7 @@ import {
 } from 'react';
 
 import { useSidePanelEscape } from './side-panel-bar.js';
+import { clampSidePanelWidth, SIDE_PANEL_WIDTH, useResizeHandle } from './side-panel-resize.js';
 
 /** Something the side panel shows: a file, a record, an artifact or a tool's live screen. */
 export type SidePanelEntry = {
@@ -75,9 +74,6 @@ export type SidePanelContextValue = {
 
 /** Runs or holds off a change to what the panel shows. */
 export type SidePanelGuard = (proceed: () => void) => void;
-
-/** The side panel's width bounds and default, in px. */
-export const SIDE_PANEL_WIDTH = { default: 480, max: 960, min: 320 } as const;
 
 /** Below this width the panel covers the page as a sheet. */
 export const SIDE_PANEL_SHEET_QUERY = '(max-width: 63.99rem)';
@@ -295,76 +291,6 @@ export function useSidePanelSheet(): boolean {
   );
 }
 
-export function clampSidePanelWidth(
-  width: number,
-  bounds: { max: number; min: number } = SIDE_PANEL_WIDTH,
-): number {
-  return Math.round(Math.min(bounds.max, Math.max(bounds.min, width)));
-}
-
-/**
- * The handlers for a panel's resize handle on its left edge: drag with the pointer, or press
- * ← and → (with Shift for bigger steps). `onResize` gets every width; `onCommit` the final one,
- * to save it.
- */
-export function useResizeHandle({
-  clamp,
-  onCommit,
-  onResize,
-  panelRef,
-  width,
-}: {
-  clamp: (width: number) => number;
-  onCommit: (width: number) => void;
-  onResize: (width: number) => void;
-  panelRef: RefObject<HTMLElement | null>;
-  width: number;
-}) {
-  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
-
-    event.preventDefault();
-
-    const handle = event.currentTarget;
-    const right = panelRef.current?.getBoundingClientRect().right ?? window.innerWidth;
-    let next = width;
-
-    handle.setPointerCapture(event.pointerId);
-
-    const move = (moveEvent: PointerEvent) => {
-      next = clamp(right - moveEvent.clientX);
-      onResize(next);
-    };
-
-    const end = () => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', end);
-      handle.removeEventListener('pointercancel', end);
-      onCommit(next);
-    };
-
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', end);
-    handle.addEventListener('pointercancel', end);
-  };
-
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    const step = event.shiftKey ? 48 : 16;
-    const delta = event.key === 'ArrowLeft' ? step : event.key === 'ArrowRight' ? -step : 0;
-
-    if (!delta) return;
-
-    event.preventDefault();
-
-    const next = clamp(width + delta);
-
-    onResize(next);
-    onCommit(next);
-  };
-
-  return { onKeyDown, onPointerDown };
-}
-
 function readWidth(key: string): number {
   try {
     const saved = Number(window.localStorage.getItem(key));
@@ -404,6 +330,52 @@ export function SidePanelHost(props: SidePanelHostProps) {
   return <SidePanelHostInner {...props} entry={panel.entry} panel={panel} />;
 }
 
+function maxWidth(panel: HTMLElement | null): number {
+  const shell = panel?.parentElement?.clientWidth;
+
+  if (!shell) return SIDE_PANEL_WIDTH.max;
+
+  return Math.max(SIDE_PANEL_WIDTH.min, Math.min(SIDE_PANEL_WIDTH.max, Math.floor(shell * 0.7)));
+}
+
+function useSheetFocus(ref: RefObject<HTMLElement | null>, sheet: boolean) {
+  useEffect(() => {
+    const opener = document.activeElement;
+    const panel = ref.current;
+
+    return () => {
+      const active = document.activeElement;
+
+      if (!active || active === document.body || panel?.contains(active)) {
+        if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      }
+    };
+  }, [ref]);
+
+  useEffect(() => {
+    const panel = ref.current;
+
+    if (!sheet || !panel) return;
+
+    const others = [...(panel.parentElement?.children ?? [])].filter(
+      (element) => element !== panel && !element.hasAttribute('inert'),
+    );
+
+    for (const element of others) element.setAttribute('inert', '');
+
+    if (!panel.contains(document.activeElement)) {
+      (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
+    }
+
+    return () => {
+      for (const element of others) element.removeAttribute('inert');
+    };
+  }, [ref, sheet]);
+}
+
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
 function SidePanelHostInner({
   children,
   className,
@@ -415,15 +387,26 @@ function SidePanelHostInner({
   const sheet = useSidePanelSheet();
   const ref = useRef<HTMLElement>(null);
   const [width, setWidth] = useState<number>(SIDE_PANEL_WIDTH.default);
+  const clamp = (next: number) =>
+    clampSidePanelWidth(next, { max: maxWidth(ref.current), min: SIDE_PANEL_WIDTH.min });
 
-  useEffect(() => setWidth(readWidth(storageKey)), [storageKey]);
+  useEffect(() => {
+    setWidth(
+      clampSidePanelWidth(readWidth(storageKey), {
+        max: maxWidth(ref.current),
+        min: SIDE_PANEL_WIDTH.min,
+      }),
+    );
+  }, [storageKey]);
+
+  useSheetFocus(ref, sheet);
 
   const escapeHeld = use(EscapeContext);
 
   useSidePanelEscape(panel.close, escapeHeld);
 
   const resize = useResizeHandle({
-    clamp: clampSidePanelWidth,
+    clamp,
     onCommit: (next) => saveWidth(storageKey, next),
     onResize: setWidth,
     panelRef: ref,
@@ -446,12 +429,19 @@ function SidePanelHostInner({
       data-panel-kind={entry.kind}
       ref={ref}
       style={{ '--fb-side-panel-width': `${width}px` } as CSSProperties}
+      tabIndex={-1}
     >
       {sheet || panel.expanded ? null : (
-        <button
-          aria-label={`Resize panel, ${width} px`}
+        <div
+          aria-label="Resize panel"
+          aria-orientation="vertical"
+          aria-valuemax={maxWidth(ref.current)}
+          aria-valuemin={SIDE_PANEL_WIDTH.min}
+          aria-valuenow={width}
           className={`${baseClass}__resize`}
-          type="button"
+          role="separator"
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a focusable separator is the WAI-ARIA window splitter widget
+          tabIndex={0}
           {...resize}
         />
       )}

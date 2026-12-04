@@ -101,26 +101,30 @@ describe('SidePanelHost', () => {
 
     act(() => void panel.open(file));
 
-    const handle = screen.getByRole('button', { name: 'Resize panel, 480 px' });
+    const handle = screen.getByRole('separator', { name: 'Resize panel' });
+
+    expect(handle.getAttribute('aria-valuenow')).toBe('480');
 
     fireEvent.keyDown(handle, { key: 'ArrowLeft' });
     fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true });
 
-    expect(screen.getByRole('button', { name: 'Resize panel, 544 px' })).toBeTruthy();
+    expect(handle.getAttribute('aria-valuenow')).toBe('544');
     expect(window.localStorage.getItem('fb-side-panel-width')).toBe('544');
 
     unmount();
     renderHost();
     act(() => void panel.open(file));
 
-    expect(screen.getByRole('button', { name: 'Resize panel, 544 px' })).toBeTruthy();
+    expect(
+      screen.getByRole('separator', { name: 'Resize panel' }).getAttribute('aria-valuenow'),
+    ).toBe('544');
   });
 
   it('resizes by dragging its edge, within bounds', () => {
     renderHost();
     act(() => void panel.open(file));
 
-    const handle = screen.getByRole('button', { name: /Resize panel/ });
+    const handle = screen.getByRole('separator', { name: 'Resize panel' });
     const aside = screen.getByRole('complementary');
 
     aside.getBoundingClientRect = () => ({ right: 1200 }) as DOMRect;
@@ -147,7 +151,7 @@ describe('SidePanelHost', () => {
     const aside = screen.getByRole('complementary', { name: 'Chat panel' });
 
     expect(aside.className).toContain('fb-side-panel-host--sheet');
-    expect(screen.queryByRole('button', { name: /Resize panel/ })).toBeNull();
+    expect(screen.queryByRole('separator', { name: 'Resize panel' })).toBeNull();
   });
 
   it('expands over the page', () => {

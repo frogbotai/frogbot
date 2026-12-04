@@ -28,12 +28,9 @@
   }
 
   .fb-side-panel-host__resize {
-    background: none;
-    border: 0;
     bottom: 0;
     cursor: col-resize;
     left: -4px;
-    padding: 0;
     position: absolute;
     top: 0;
     touch-action: none;
