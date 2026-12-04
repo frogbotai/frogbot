@@ -44,7 +44,7 @@ import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 import type { ToolCtx } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { stepReasoning } from '../uploads/foreignReasoning.js';
+import { stepReasoning, tagReasoning } from '../uploads/foreignReasoning.js';
 import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
@@ -265,7 +265,7 @@ export function createAgentInstance(
           const stepMessages = withRecalled(
             stepReasoning({
               messages: compacted,
-              writers: [run.promptModel, ...run.models.slice(0, stepNumber)],
+              promptModel: run.promptModel,
               model,
               resolve: (name) => resolveModel(name, config),
             }),
@@ -602,7 +602,7 @@ export function createAgentInstance(
                   await finishOperation({ error: part.error });
                 }
 
-                controller.enqueue(part);
+                controller.enqueue(tagReasoning(part, run.models.at(-1) ?? model));
               },
             }),
         ],

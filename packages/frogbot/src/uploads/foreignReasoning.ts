@@ -1,4 +1,4 @@
-import type { ModelMessage, UIMessage } from 'ai';
+import type { ModelMessage, ProviderMetadata, UIMessage } from 'ai';
 
 type UIPart = UIMessage['parts'][number];
 
@@ -7,7 +7,8 @@ type ModelRef = { provider: string; id: string; claude: boolean };
 /**
  * Leaves out the reasoning parts another model family wrote, because a provider rejects reasoning
  * signed by a model it can't verify. Claude keeps reasoning from any Claude on the same provider,
- * and every other model keeps only its own. The input messages are not changed.
+ * and every other model keeps only its own. A part's author is the model recorded on the part by
+ * {@link tagReasoning}, else the model that wrote its message. The input messages are not changed.
  */
 export function dropForeignReasoning({
   messages,
@@ -23,9 +24,9 @@ export function dropForeignReasoning({
   return messages.flatMap((message) => {
     if (message.role !== 'assistant' || !message.parts.some(isReasoning)) return [message];
 
-    const author = authorOf(message, resolve);
+    const writer = authorOf(message);
     const parts = message.parts.filter(
-      (part) => !isReasoning(part) || keeps({ author, part, target }),
+      (part) => !isReasoning(part) || keeps({ part, writer, target, resolve }),
     );
 
     if (parts.length === message.parts.length) return [message];
@@ -35,19 +36,26 @@ export function dropForeignReasoning({
 }
 
 function keeps({
-  author,
   part,
+  writer,
   target,
+  resolve,
 }: {
-  author: ModelRef | undefined;
   part: UIPart;
+  writer: string | undefined;
   target: ModelRef | undefined;
+  resolve: (model: string) => string;
 }): boolean {
   if (!target) return true;
 
-  if (!author) return target.claude && namespaceOf(part) === target.provider;
+  const name =
+    taggedModel('providerMetadata' in part ? part.providerMetadata : undefined) ?? writer;
 
-  return sameFamily(author, target);
+  if (name === undefined) return target.claude && namespaceOf(part) === target.provider;
+
+  const author = parseModel(resolve(name));
+
+  return author !== undefined && sameFamily(author, target);
 }
 
 function sameFamily(author: ModelRef, target: ModelRef): boolean {
@@ -58,43 +66,75 @@ function sameFamily(author: ModelRef, target: ModelRef): boolean {
 }
 
 /**
- * The messages for one step of a turn: without reasoning when a model of another family wrote part
- * of them, as a steer that switches the model mid-turn does. `writers` are the turn's earlier models.
+ * The messages for one step of a turn, without the reasoning another model family wrote, as a steer
+ * that switches the model mid-turn leaves behind. A part's author is the model recorded on it by
+ * {@link tagReasoning}; the chat history before the turn is `promptModel`'s. An assistant message
+ * left with no parts is omitted.
  */
 export function stepReasoning({
   messages,
-  writers,
+  promptModel,
   model,
   resolve,
 }: {
   messages: ModelMessage[];
-  writers: Array<string | undefined>;
+  promptModel: string;
   model: string;
   resolve: (model: string) => string;
 }): ModelMessage[] {
   const target = parseModel(resolve(model));
-  const foreign = writers.some((writer) => {
-    if (!writer || writer === model) return false;
 
-    const author = parseModel(resolve(writer));
+  if (!target) return messages;
 
-    return !author || !target || !sameFamily(author, target);
+  const foreign = (author: string) => {
+    if (author === model) return false;
+
+    const ref = parseModel(resolve(author));
+
+    return !ref || !sameFamily(ref, target);
+  };
+
+  return messages.flatMap((message) => {
+    if (message.role !== 'assistant' || !Array.isArray(message.content)) return [message];
+
+    const content = message.content.filter(
+      (part) =>
+        part.type !== 'reasoning' || !foreign(taggedModel(part.providerOptions) ?? promptModel),
+    );
+
+    if (content.length === message.content.length) return [message];
+
+    return content.length === 0 ? [] : [{ ...message, content }];
   });
-
-  if (!foreign) return messages;
-
-  return messages.map((message) =>
-    message.role === 'assistant' && Array.isArray(message.content)
-      ? { ...message, content: message.content.filter(({ type }) => type !== 'reasoning') }
-      : message,
-  );
 }
 
-function authorOf(message: UIMessage, resolve: (model: string) => string): ModelRef | undefined {
+/**
+ * Records `model` as the author of a streamed reasoning part, in its `frogbot` provider metadata,
+ * so a turn that a steer switched between models keeps track of who wrote each part. A chunk
+ * without provider metadata keeps the one already recorded, so only the start is always tagged.
+ */
+export function tagReasoning<T extends { type: string; providerMetadata?: ProviderMetadata }>(
+  part: T,
+  model: string,
+): T {
+  if (!part.type.startsWith('reasoning-')) return part;
+
+  if (part.type !== 'reasoning-start' && !part.providerMetadata) return part;
+
+  return { ...part, providerMetadata: { ...part.providerMetadata, frogbot: { model } } };
+}
+
+function taggedModel(metadata: ProviderMetadata | undefined): string | undefined {
+  const model = metadata?.frogbot?.model;
+
+  return typeof model === 'string' ? model : undefined;
+}
+
+function authorOf(message: UIMessage): string | undefined {
   const metadata = message.metadata as { usage?: { model?: unknown } } | null | undefined;
   const model = metadata?.usage?.model;
 
-  return typeof model === 'string' ? parseModel(resolve(model)) : undefined;
+  return typeof model === 'string' ? model : undefined;
 }
 
 function parseModel(model: string): ModelRef | undefined {
@@ -110,7 +150,7 @@ function parseModel(model: string): ModelRef | undefined {
 function namespaceOf(part: UIPart): string | undefined {
   const metadata = 'providerMetadata' in part ? part.providerMetadata : undefined;
 
-  return metadata ? Object.keys(metadata)[0] : undefined;
+  return metadata ? Object.keys(metadata).find((key) => key !== 'frogbot') : undefined;
 }
 
 function isReasoning(part: UIPart): boolean {
