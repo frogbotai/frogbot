@@ -248,7 +248,7 @@ describe('asana template roles', () => {
     expect(await assignee()).toBe(other.id);
   });
 
-  it('lets a member upload files but only a manager change or delete them', async () => {
+  it('lets a member upload a file only they can change, until they share it through Drive', async () => {
     const { manager, member } = await team();
     const data = Buffer.from('brief');
     const file = (await frogbot.create({
@@ -259,8 +259,14 @@ describe('asana template roles', () => {
       overrideAccess: false,
     })) as unknown as Doc;
 
-    await expect(as(member).update('files', file.id, {})).rejects.toThrow();
-    await expect(as(member).delete('files', file.id)).rejects.toThrow();
+    expect(await as(manager).count('files')).toBe(0);
+    await expect(as(manager).delete('files', file.id)).rejects.toThrow();
+
+    await as(member).update('files', file.id, {
+      grants: [{ to: 'role', role: 'manager', level: 'edit' }],
+    });
+
+    expect(await as(manager).count('files')).toBe(1);
     await expect(as(manager).delete('files', file.id)).resolves.toMatchObject({ id: file.id });
   });
 

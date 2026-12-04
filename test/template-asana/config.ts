@@ -1,6 +1,7 @@
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { commentsPlugin } from '@frogbotai/plugin-comments';
+import { drivePlugin } from '@frogbotai/plugin-drive';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 
 import { Files } from '../../templates/asana/src/collections/Files.js';
@@ -28,6 +29,7 @@ export default await buildTestConfig({
     roles,
     auditLogPlugin({ overrides: { access: auditLogAccess } }),
     commentsPlugin(),
+    drivePlugin(),
     importExportPlugin({
       ...importExport,
       overrideImportCollection: async ({ collection }) => ({
