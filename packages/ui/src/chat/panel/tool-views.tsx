@@ -14,8 +14,22 @@ export type ToolView = {
 
 type Listener = () => void;
 
+function sameView(current: ToolView, view: ToolView): boolean {
+  return (
+    current.render === view.render &&
+    current.label === view.label &&
+    current.props.part === view.props.part &&
+    current.props.isReadonly === view.props.isReadonly &&
+    current.props.channelLabel === view.props.channelLabel &&
+    Boolean(current.props.addToolOutput) === Boolean(view.props.addToolOutput) &&
+    Boolean(current.props.dismiss) === Boolean(view.props.dismiss)
+  );
+}
+
 function createToolViewStore() {
   const views = new Map<string, ToolView>();
+  const latest = new Map<string, ToolView['props']>();
+  const opened = new Set<string>();
   const listeners = new Set<Listener>();
 
   return {
@@ -30,19 +44,31 @@ function createToolViewStore() {
     set(id: string, view: ToolView) {
       const current = views.get(id);
 
-      if (
-        current &&
-        current.render === view.render &&
-        current.label === view.label &&
-        current.props.part === view.props.part &&
-        current.props.isReadonly === view.props.isReadonly &&
-        Boolean(current.props.addToolOutput) === Boolean(view.props.addToolOutput)
-      ) {
-        return;
-      }
+      latest.set(id, view.props);
 
-      views.set(id, view);
+      if (current && sameView(current, view)) return;
+
+      const { addToolOutput, dismiss } = view.props;
+
+      views.set(id, {
+        ...view,
+        props: {
+          ...view.props,
+          addToolOutput: addToolOutput
+            ? (output) => latest.get(id)?.addToolOutput?.(output) ?? Promise.resolve()
+            : undefined,
+          dismiss: dismiss ? () => latest.get(id)?.dismiss?.() ?? Promise.resolve() : undefined,
+        },
+      });
+
       listeners.forEach((listener) => listener());
+    },
+    claimAutoOpen(id: string): boolean {
+      if (opened.has(id)) return false;
+
+      opened.add(id);
+
+      return true;
     },
   };
 }

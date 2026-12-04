@@ -40,10 +40,34 @@ export const PAGE_TOKENS = [
   'radius',
 ] as const;
 
-const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,500)},'*')}addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a,area');var h=a&&(a.getAttribute('href')||a.getAttribute('xlink:href'));if(h&&h.charAt(0)!=='#')e.preventDefault()},true)})()`;
+const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,500)},'*')}addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});document.addEventListener('click',function(e){var p=e.composedPath();for(var i=0;i<p.length;i++){var a=p[i];if(a.localName==='a'||a.localName==='area'){var h=a.getAttribute('href')||a.getAttribute('xlink:href');if(h&&h.charAt(0)!=='#')e.preventDefault();return}}},true)})()`;
 
-const REFRESH = /<meta\b[^>]*http-equiv\s*=\s*["']?refresh[^>]*>/gi;
-const BASE = /<base\b[^>]*>/gi;
+function isTemplate(element: Element): element is HTMLTemplateElement {
+  return element.localName === 'template';
+}
+
+function stripNavigation(root: ParentNode) {
+  for (const element of Array.from(root.querySelectorAll('meta, base, template'))) {
+    if (isTemplate(element)) {
+      if (element.hasAttribute('shadowrootmode')) element.setAttribute('shadowrootmode', 'open');
+
+      stripNavigation(element.content);
+    } else if (
+      element.localName === 'base' ||
+      element.getAttribute('http-equiv')?.trim().toLowerCase() === 'refresh'
+    ) {
+      element.remove();
+    }
+  }
+}
+
+function withoutNavigation(html: string): string {
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+
+  stripNavigation(parsed);
+
+  return parsed.documentElement.outerHTML;
+}
 
 function escapeValue(value: string): string {
   return value.replace(/[<>]/g, '').replace(/[;{}]/g, '');
@@ -80,7 +104,7 @@ export function pageSrcdoc({
   preview?: boolean;
   tokens: Readonly<Record<string, string>>;
 }): string {
-  const body = html.replace(REFRESH, '').replace(BASE, '');
+  const body = withoutNavigation(html);
   const roles = Object.entries(tokens)
     .map(([name, value]) => `--${name}:${escapeValue(value)};`)
     .join('');

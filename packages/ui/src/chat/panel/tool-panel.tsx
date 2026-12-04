@@ -11,8 +11,8 @@ import { ViewerNotice } from './viewers/notice.js';
 
 /**
  * A tool call whose tool has `panel`: its component drawn as the card, with `openPanel` while the
- * panel shows something else. An `'auto'` tool opens the panel when a call starts, only if it's
- * closed.
+ * panel shows something else. An `'auto'` tool opens the panel once when a call starts, only if
+ * it's closed, so a call the person closed stays closed when its card mounts again.
  */
 export function PanelToolCard({
   label,
@@ -27,7 +27,6 @@ export function PanelToolCard({
   const views = useToolViews();
   const id = props.part.toolCallId;
   const live = props.part.state === 'input-streaming' || props.part.state === 'input-available';
-  const opened = useRef(false);
   const latest = useRef({ label, panel });
 
   useEffect(() => {
@@ -38,11 +37,10 @@ export function PanelToolCard({
   useEffect(() => {
     const current = latest.current;
 
-    if (renderer.panel !== 'auto' || !live || opened.current || !current.panel) return;
+    if (renderer.panel !== 'auto' || !live || !current.panel || !views?.claimAutoOpen(id)) return;
 
-    opened.current = true;
     current.panel.open(toolEntry({ id, label: current.label }), { agent: true });
-  }, [id, live, renderer.panel]);
+  }, [id, live, renderer.panel, views]);
 
   const isOpen = panel?.entry?.kind === 'tool' && panel.entry.id === id;
 
