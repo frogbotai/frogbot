@@ -20,6 +20,11 @@ exports[`defaultChatsCollection > produces the base config shape 1`] = `
           "channel",
           "lastMessageAt",
         ],
+        "filter": {
+          "kind": {
+            "not_equals": "consult",
+          },
+        },
         "type": "list",
       },
     ],

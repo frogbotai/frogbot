@@ -84,6 +84,7 @@ export function defaultChatsCollection({
         {
           type: 'list',
           defaultFields: ['title', 'user', 'agent', 'channel', 'lastMessageAt'],
+          filter: { kind: { not_equals: 'consult' } },
         },
       ],
     },
