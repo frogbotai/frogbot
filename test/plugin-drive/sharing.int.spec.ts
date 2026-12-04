@@ -247,4 +247,137 @@ describe('Drive sharing', () => {
       (await booted.frogbot.count({ collection: 'drive-pending', overrideAccess: true })).totalDocs,
     ).toBe(0);
   });
+
+  it('refuses duplicating an item into a folder the caller can only view', async () => {
+    const theirs = await folder(booted, ana, 'Theirs');
+    const sub = await folder(booted, ana, 'Sub', theirs.id);
+    const inside = await file(booted, ana, { name: 'plan.txt', parent: theirs.id });
+
+    await share(booted, ana, { kind: 'folder', id: theirs.id }, [
+      { to: 'user', user: sam.id, level: 'view' },
+    ]);
+
+    const rest = await booted.restClient.post(
+      `/api/files/${inside.id}/duplicate`,
+      {},
+      { headers: sam.headers },
+    );
+
+    const local = await booted.frogbot
+      .duplicate({ collection: 'folders', id: sub.id, user: sam.doc, overrideAccess: false })
+      .catch(() => undefined);
+
+    const count = async (collection: 'files' | 'folders') =>
+      (
+        await booted.frogbot.count({
+          collection,
+          where: { _h_folders: { equals: theirs.id } },
+          overrideAccess: true,
+        })
+      ).totalDocs;
+
+    expect(rest.status).toBe(403);
+    expect(await count('files')).toBe(1);
+    expect(local).toBeUndefined();
+    expect(await count('folders')).toBe(1);
+
+    await share(booted, ana, { kind: 'folder', id: theirs.id }, [
+      { to: 'user', user: sam.id, level: 'edit' },
+    ]);
+
+    const allowed = await booted.restClient.post(
+      `/api/files/${inside.id}/duplicate`,
+      {},
+      { headers: sam.headers },
+    );
+
+    expect(allowed.status).toBe(201);
+    expect(await count('files')).toBe(2);
+  });
+
+  it("doesn't preview a move into a folder the caller can't read or edit", async () => {
+    const hidden = await folder(booted, ana, 'Board');
+    const viewOnly = await folder(booted, ana, 'Viewed');
+    const mine = await file(booted, sam, { name: 'mine.txt' });
+
+    await share(booted, ana, { kind: 'folder', id: viewOnly.id }, [
+      { to: 'user', user: sam.id, level: 'view' },
+    ]);
+
+    const preview = (to: unknown) =>
+      booted.restClient.post<{ gains?: string[]; code?: string }>(
+        '/api/drive/move-preview',
+        { items: [{ kind: 'file', id: mine.id }], to },
+        { headers: sam.headers },
+      );
+
+    const unreadable = await preview(hidden.id);
+    const missing = await preview(999_999);
+    const notEditable = await preview(viewOnly.id);
+
+    expect(unreadable.body.gains).toBeUndefined();
+    expect(unreadable.status).toBe(404);
+    expect(missing.status).toBe(404);
+    expect(notEditable.status).toBe(403);
+  });
+
+  it('hides an item added or moved inside a pending subtree from people who lost access', async () => {
+    const big = await folder(booted, ana, 'Big');
+    const children = [];
+
+    for (let index = 0; index < 201; index += 1) {
+      children.push(await folder(booted, ana, `Child ${index}`, big.id));
+    }
+
+    const outside = await file(booted, ana, { name: 'outside.txt' });
+
+    await share(booted, ana, { kind: 'folder', id: big.id }, [
+      { to: 'role', role: 'sales', level: 'view' },
+    ]);
+
+    await share(booted, ana, { kind: 'file', id: outside.id }, [
+      { to: 'role', role: 'sales', level: 'view' },
+    ]);
+
+    await runJobs(booted);
+
+    await share(booted, ana, { kind: 'folder', id: big.id }, [
+      { to: 'user', user: blocked.id, level: 'view' },
+    ]);
+
+    const added = await file(booted, ana, { name: 'after-revoke.txt', parent: children[0].id });
+
+    await booted.restClient.post(
+      '/api/drive/move',
+      { items: [{ kind: 'file', id: outside.id }], to: children[1].id },
+      { headers: ana.headers },
+    );
+
+    expect(await canRead(booted, sam, 'files', added.id)).toBe(false);
+    expect(await canRead(booted, ana, 'files', added.id)).toBe(true);
+    expect(await canRead(booted, sam, 'files', outside.id)).toBe(true);
+
+    await share(booted, ana, { kind: 'file', id: outside.id }, []);
+
+    expect(await canRead(booted, sam, 'files', outside.id)).toBe(false);
+
+    await runJobs(booted);
+
+    expect(await canRead(booted, sam, 'files', added.id)).toBe(false);
+    expect(await canRead(booted, blocked, 'files', added.id)).toBe(true);
+    expect(await canRead(booted, blocked, 'files', outside.id)).toBe(true);
+  });
+
+  it('saves a file created with overrideAccess and no signed-in user', async () => {
+    const data = Buffer.from('seeded');
+
+    await expect(
+      booted.frogbot.create({
+        collection: 'files',
+        data: {},
+        file: { data, mimetype: 'text/plain', name: 'seed.txt', size: data.byteLength },
+        overrideAccess: true,
+      }),
+    ).resolves.toMatchObject({ filename: expect.stringContaining('seed') });
+  });
 });
