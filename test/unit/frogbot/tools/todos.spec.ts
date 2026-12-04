@@ -125,4 +125,11 @@ describe('todo tools', () => {
       '@frogbotai/ui/chat#TodoToolRender',
     ]);
   });
+
+  it('keeps only the write card out of folded lines, so a read folds with its run', async () => {
+    const { write_todos, read_todos } = await loadTools();
+
+    expect(write_todos.ownRow).toBe(true);
+    expect(read_todos.ownRow).toBeUndefined();
+  });
 });
