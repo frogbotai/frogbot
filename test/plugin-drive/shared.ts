@@ -1,7 +1,14 @@
+import { randomUUID } from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+
 import type { DocID, FrogBotRequest } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
+
+/** Where this suite stores uploads, so names never collide with another suite's or run's. */
+export const staticDir = path.join(os.tmpdir(), `frogbot-drive-int-${randomUUID()}`);
 
 export type DriveUser = {
   id: DocID;

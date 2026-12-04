@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { canRead, type DriveUser, file, folder, share, signUp } from './shared.js';
+import { canRead, type DriveUser, file, folder, share, signUp, staticDir } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -153,9 +152,7 @@ describe('Drive endpoints', () => {
     expect(trashed.body.count).toBe(3);
     expect(await canRead(booted, ana, 'files', deep.id)).toBe(false);
 
-    expect(existsSync(path.join(os.tmpdir(), 'frogbot-drive-int', String(deep.filename)))).toBe(
-      true,
-    );
+    expect(existsSync(path.join(staticDir, String(deep.filename)))).toBe(true);
 
     const deleted = await booted.restClient.post(
       '/api/drive/purge',
@@ -173,9 +170,7 @@ describe('Drive endpoints', () => {
     });
 
     expect(left.totalDocs).toBe(0);
-    expect(existsSync(path.join(os.tmpdir(), 'frogbot-drive-int', String(deep.filename)))).toBe(
-      false,
-    );
+    expect(existsSync(path.join(staticDir, String(deep.filename)))).toBe(false);
   });
 
   it('refuses a signed-out caller and a malformed body', async () => {

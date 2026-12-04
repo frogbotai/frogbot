@@ -72,6 +72,31 @@ describe('Drive sharing', () => {
     expect(await canRead(booted, sam, 'files', inside.id)).toBe(false);
   });
 
+  it("ignores the hidden pending mark in a write, so an editor can't hide a file", async () => {
+    const doc = await file(booted, ana);
+
+    await share(booted, ana, { kind: 'file', id: doc.id }, [
+      { to: 'user', user: sam.id, level: 'edit' },
+    ]);
+
+    const patched = await booted.restClient.patch(
+      `/api/files/${doc.id}`,
+      { drivePending: 'nowhere' },
+      { headers: sam.headers },
+    );
+
+    const stored = await booted.frogbot.findByID({
+      collection: 'files',
+      id: doc.id,
+      depth: 0,
+      showHiddenFields: true,
+      overrideAccess: true,
+    });
+
+    expect(patched.status).toBe(200);
+    expect(stored.drivePending ?? null).toBeNull();
+  });
+
   it("joins Drive's rule with the app's own access", async () => {
     const doc = await file(booted, ana);
 

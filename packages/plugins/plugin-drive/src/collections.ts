@@ -210,6 +210,8 @@ export function withDrive(
             ...lists,
           };
 
+          delete next.drivePending;
+
           if (kind === 'file' && req.file) next.sha256 = await hashUpload(req.file);
 
           return next;

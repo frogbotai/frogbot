@@ -1,12 +1,10 @@
-import os from 'node:os';
-import path from 'node:path';
-
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { drivePlugin } from '@frogbotai/plugin-drive';
 import type { CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
+import { staticDir } from './shared.js';
 
 const Users: CollectionConfig = {
   slug: 'users',
@@ -19,7 +17,7 @@ const Users: CollectionConfig = {
 const Files: CollectionConfig = {
   slug: 'files',
   file: true,
-  upload: { staticDir: path.join(os.tmpdir(), 'frogbot-drive-int') },
+  upload: { staticDir },
   access: {
     read: ({ req }) => Boolean(req.user && req.user.email !== 'blocked@frogbot.local'),
   },

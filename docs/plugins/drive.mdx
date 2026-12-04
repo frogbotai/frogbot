@@ -4,7 +4,7 @@ description: Folders, sharing that flows down from folders, file versions, dupli
 keywords: ["drive", "files", "folders", "sharing", "versions", "search"]
 ---
 
-The Drive plugin turns the app's [files collection](/upload/files) into a drive. Every file and folder gets an owner, people and roles it is shared with, and a version history, and Drive keeps the text of Word, Excel, PDF and text files so [search](/search/overview) finds a file by its words. Drive's rules are joined with the collections' own `access`: a person needs both to read or change a file.
+The Drive plugin turns the app's [files collection](/upload/files) into a drive. Every file and folder gets an owner, people and roles it is shared with, and a version history, and Drive keeps the text of Word, Excel, PowerPoint, PDF and text files so [search](/search/overview) finds a file by its words. Drive's rules are joined with the collections' own `access`: a person needs both to read or change a file.
 
 ## Installation
 
@@ -66,7 +66,7 @@ Every save of a file keeps a [version](/versions/overview). Upload a new version
 
 Drive stores each upload's sha256 in `sha256`. When the person can already read a file with the same bytes, the upload's response names it in `duplicateOf: { id, filename }`.
 
-After each upload, the `drive-text` job extracts the file's text into its `text` field, up to 200,000 characters: Word and Excel with FrogBot's `officeText`, then PDF, then any `text/*`, JSON, XML, YAML or CSV file. Add `text` to a [search index](/search/overview) or an [`embedFrom`](/fields/vector#embed-on-save) on the files collection to search it. Search returns only files the person can read.
+After each upload, the `drive-text` job extracts the file's text into its `text` field, up to 200,000 characters: Word and Excel with FrogBot's `officeText`, then PowerPoint slides, PDF, and any `text/*`, JSON, XML, YAML or CSV file. Add `text` to a [search index](/search/overview) or an [`embedFrom`](/fields/vector#embed-on-save) on the files collection to search it. Search returns only files the person can read.
 
 ## Endpoints
 
