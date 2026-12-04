@@ -2,6 +2,7 @@ import type { DocID } from '../collections/config/types.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { CHAT_ARTIFACTS_SLUG } from './collection.js';
+import { artifactIdOf } from './pointer.js';
 import type { ArtifactDocument } from './types.js';
 
 type Part = Record<string, unknown>;
@@ -73,12 +74,32 @@ export async function copyArtifactsToBranch({
     ids.set(String(doc.id), copy.id);
   }
 
-  const swap = (value: unknown) => {
+  const copyOf = (id: unknown): DocID | undefined => {
+    if (typeof id !== 'string' && typeof id !== 'number') return undefined;
+
+    try {
+      return ids.get(String(artifactIdOf(id)));
+    } catch {
+      return undefined;
+    }
+  };
+
+  const swap = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(swap);
+
     if (typeof value !== 'object' || value === null || !('id' in value)) return value;
 
-    const next = ids.get(String(value.id));
+    const next = copyOf(value.id);
 
-    return next === undefined ? value : { ...value, id: next };
+    if (next === undefined) return value;
+
+    return {
+      ...value,
+      id:
+        typeof value.id === 'string' && value.id.startsWith('artifact:')
+          ? `artifact:${next}`
+          : next,
+    };
   };
 
   return (part) =>

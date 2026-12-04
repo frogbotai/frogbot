@@ -49,7 +49,11 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 function idOf(value: unknown): string | undefined {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
+  if (typeof value === 'number') return String(value);
+
+  if (typeof value !== 'string') return undefined;
+
+  return value.startsWith('artifact:') ? value.slice('artifact:'.length) || undefined : value;
 }
 
 function text(value: unknown): string | undefined {
