@@ -167,8 +167,17 @@ export function withDrive(
       ...hooks,
       beforeChange: [
         ...(hooks.beforeChange ?? []),
-        async ({ data, originalDoc, operation, req }) => {
+        async ({ data: incoming, originalDoc, operation, req }) => {
           const original = originalDoc as DriveItemDoc | undefined;
+          const data =
+            original && req.context.isRestoringVersion === true
+              ? {
+                  ...incoming,
+                  grants: original.grants ?? [],
+                  [runtime.folderField]: original[runtime.folderField] ?? null,
+                }
+              : incoming;
+
           const parent =
             runtime.folderField in data
               ? relationId(data[runtime.folderField])

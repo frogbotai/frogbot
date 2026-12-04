@@ -4,7 +4,7 @@ import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
 import { driveError } from '../errors.js';
 import { subtree, writeEach } from '../recompute.js';
-import { collectionOf, type DriveRuntime, requestSubjects } from '../runtime.js';
+import { collectionOf, type DriveRuntime, loadItem, requestSubjects } from '../runtime.js';
 import type { DriveGrant, DriveItem } from '../types.js';
 import { asItem, failure, isDocID, isRecord, readBody, requireUser } from './shared.js';
 
@@ -180,17 +180,13 @@ async function assertEditor(
   item: DriveItem,
 ): Promise<void> {
   const subjects = requestSubjects(runtime, req);
-  const { docs } = await req.frogbot.find({
-    collection: collectionOf(runtime, item.kind),
-    where: { and: [{ id: { equals: item.id } }, { editors: { in: subjects } }] },
-    depth: 0,
-    limit: 1,
-    trash: true,
-    overrideAccess: false,
-    req,
-  });
+  const doc = await loadItem(runtime, req, item);
 
-  if (docs.length === 0) throw driveError('drive.forbidden');
+  if (!doc) throw driveError('drive.not-found');
+
+  if (!(doc.editors ?? []).some((editor) => subjects.includes(editor))) {
+    throw driveError('drive.forbidden');
+  }
 }
 
 async function deleteLevel(
