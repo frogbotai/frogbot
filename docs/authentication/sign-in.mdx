@@ -122,7 +122,25 @@ To start sign-in from the Okta dashboard, set the app's **Initiate login URI** t
 | `oauth` | `{ clientId: string; clientSecret: string }` | Required | Your Okta app integration's client credentials. |
 | `slug` | `string` | `'okta'` | Instance slug used in the sign-in routes. |
 | `label` | `string` | `'Okta'` | Button text after "Continue with". |
-| `claims` | `string[]` | `[]` | Userinfo claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`. `groups` also requests the `groups` scope. A sign-in whose userinfo lacks a listed claim is refused, naming it. |
+| `claims` | `string[]` | `[]` | Userinfo claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`. On the org authorization server, `groups` also requests the `groups` scope. See [Pass groups to beforeSignIn](#pass-groups-to-beforesignin). |
+| `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, such as `['groups']` on a custom authorization server that has a `groups` scope. |
+
+#### Pass groups to beforeSignIn
+
+`claims: ['groups']` passes the person's Okta groups to the collection's `beforeSignIn` hooks as `claims.groups`. Okta must put a `groups` claim in userinfo:
+
+- **Org authorization server**: in the app integration's **Sign On** tab, set the **Groups claim** filter, for example *Matches regex* `.*` or *Starts with* `app-`. `createOkta()` requests the `groups` scope that this claim needs.
+- **Custom authorization server**: it has no `groups` scope, and requesting one fails every sign-in with `invalid_scope`. Under **Security → API → Authorization Servers → Claims**, add a claim named `groups` with token type **ID Token**, value type **Groups** and a filter, included in **Any scope**. Okta returns ID token claims from userinfo too. FrogBot then needs no extra scope. If you create a `groups` scope instead, request it with `scopes: ['groups']`.
+
+```ts
+createOkta({
+  issuer: 'https://acme.okta.com/oauth2/default',
+  oauth: { clientId: process.env.OKTA_CLIENT_ID!, clientSecret: process.env.OKTA_CLIENT_SECRET! },
+  claims: ['groups'],
+})
+```
+
+A sign-in is refused when userinfo has no `groups` claim, or one that isn't a list of names, or more than 1,000 groups, or a group name over 256 characters. Okta leaves the claim out when no group matches the filter, so assign the app through a group everyone who signs in belongs to, such as `app-users`, and include it in the filter. A browser refused this way lands on the [failure page](#when-sign-in-fails) with the generic "Sign-in failed" message; the reason and the fix go to the server log.
 
 ### Other OpenID Connect providers
 
@@ -147,16 +165,19 @@ createOidc({
 | `slug` | `string` | `'oidc'` | Instance slug used in the sign-in routes. Set one per provider to add several. |
 | `label` | `string` | `'SSO'` | Button text after "Continue with". |
 | `trustEmail` | `boolean` | `false` | Accept an email when the provider sends no `email_verified` claim. An email marked unverified is still refused. |
-| `claims` | `string[]` | `[]` | Userinfo claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`. `groups` also requests the `groups` scope. A sign-in whose userinfo lacks a listed claim is refused, naming it. |
+| `claims` | `string[]` | `[]` | Userinfo claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`. A sign-in whose userinfo lacks a listed claim is refused, naming it. No scope is added on its own. |
+| `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, for a provider whose claim needs one. Many providers have no `groups` scope and fail the sign-in with `invalid_scope` when asked for it. |
 
 ### How OpenID Connect sign-in works
 
-Both request `openid email profile` (plus `groups` when `claims` lists it), use PKCE, send the client secret with HTTP Basic auth, and read the person from the provider's userinfo endpoint. FrogBot refuses a sign-in when:
+Both request `openid email profile` plus `scopes` (and `groups` on the Okta org server when `claims` lists it), use PKCE, send the client secret with HTTP Basic auth, and read the person from the provider's userinfo endpoint. FrogBot refuses a sign-in when:
 
 - The discovery document names a different issuer, doesn't list `S256` in `code_challenge_methods_supported`, or, for an `https` issuer, has an endpoint that isn't `https`.
 - The token response has no Bearer access token, or no ID token that the issuer gave to your client ID (`aud`, and `azp` when present), that is unexpired, carries the sign-in's `nonce`, and names the same `sub` as userinfo.
-- Userinfo redirects, or its email isn't a plain ASCII address without surrounding spaces.
-- Userinfo lacks a claim listed in `claims`, or sends a `groups` claim that isn't a list of strings. Claims come from userinfo only, never from the ID token.
+- Userinfo redirects, isn't JSON, or its email isn't a plain ASCII address without surrounding spaces. Signed (`application/jwt`) userinfo isn't supported.
+- Userinfo lacks a claim listed in `claims`, or sends a `groups` claim that isn't a list of at most 1,000 names of up to 256 characters. Claims come from userinfo only, never from the ID token.
+
+`claims` and `scopes` must be lists of distinct, non-empty names; anything else fails at startup. A browser refused for a claim sees the generic `failed` message, as [When sign-in fails](#when-sign-in-fails) describes; the server log names the claim, with a warning that says how to fix the provider's setup.
 
 The issuer must be `https`, except on `localhost`. FrogBot keeps the discovery document for an hour.
 
@@ -172,7 +193,7 @@ Every login matches by email within the target collection. Provider account IDs 
 
 A piece recipe for an OpenID Connect provider can set `issuer` in place of `authorizationUrl` and `tokenUrl`; FrogBot reads both from the discovery document. `discoverOidc(issuer)` from `frogbot/pieces` returns that document, for example to find its `userinfo_endpoint`.
 
-For piece authors, `oauth.account({ tokens, client, req })` returns `{ id, label, email?, claims? }`. `claims` reaches the collection's `beforeSignIn` hooks and is never stored with a linked account. **Only return `email` when the provider has verified that identity.** Omit it or reject the lookup when verification cannot be established. Core validates the email's format; the recipe is responsible for proving provider verification. A missing email cannot sign a user in.
+For piece authors, `oauth.account({ tokens, client, req })` returns `{ id, label, email?, claims? }`. `claims` reaches the collection's `beforeSignIn` hooks, checked as [`completeSignIn`](#add-a-sign-in-method-from-a-plugin) checks it, and is never stored with a linked account. **Only return `email` when the provider has verified that identity.** Omit it or reject the lookup when verification cannot be established. Core validates the email's format; the recipe is responsible for proving provider verification. A missing email cannot sign a user in.
 
 | Local user state | Behavior |
 | --- | --- |
@@ -352,6 +373,8 @@ export const myMethod = definePlugin({
 ```
 
 `returnTo` must be a path on the server's origin; anything else is refused before a user is touched. When `verifyUser` or a `beforeSignIn` hook throws, sign-in is refused, and a user that `completeSignIn` created for this sign-in is deleted, unless another sign-in found it in the meantime. Pass `headers` to add a `set-cookie` that clears the method's own cookie, whether a hook pauses or the session is issued.
+
+Pass `claims`, such as `{ groups: ['app-admins'] }` from the identity provider's assertion, to hand them to `beforeSignIn` hooks; hooks get `{}` without it. They are checked before a user is touched: `claims` must be an object, and `groups`, when present, a list of at most 1,000 names of up to 256 characters. Hooks get a frozen copy, so one hook can't change what a later one sees, and claims are never stored.
 
 ## Share an app with Gmail connections
 
