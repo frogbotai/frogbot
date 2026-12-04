@@ -4,7 +4,7 @@ import { contentBytes } from '../../../packages/pieces/piece-google-drive/src/fi
 import { folderMimeType } from '../../../packages/pieces/piece-google-drive/src/schemas.js';
 import { fixture, json, metadata } from './fixtures.js';
 
-type FindByID = Awaited<ReturnType<typeof fixture>>['findByID'];
+type Arrange = Awaited<ReturnType<typeof fixture>>;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -49,9 +49,10 @@ describe('Google Drive files through the SDK', () => {
 
   it('uploads an access-checked FrogBot file without altering bytes', async () => {
     const data = new Uint8Array([0, 255, 13, 10, 128, 42]);
-    const fetchFile = vi.fn().mockResolvedValue(new Response(data));
+    const fetchFile = vi.fn();
     vi.stubGlobal('fetch', fetchFile);
-    const { drive, req, requests, findByID } = await fixture();
+    const { drive, req, requests, findByID, stored } = await fixture();
+    stored.set('source', data);
 
     await drive.uploadFile({
       req,
@@ -69,50 +70,36 @@ describe('Google Drive files through the SDK', () => {
       req,
       overrideAccess: false,
     });
-
-    const fetchOptions = fetchFile.mock.calls[0][1];
-
-    expect(fetchOptions.headers.get('authorization')).toBe('Bearer app-token');
-    expect(fetchOptions.headers.get('cookie')).toBe('session=private');
-    expect(fetchOptions.redirect).toBe('error');
+    expect(fetchFile).not.toHaveBeenCalled();
     expect(requests[0]?.body.includes(Buffer.from(data))).toBe(true);
     expect(requests[0]?.body.toString()).toContain('renamed.bin');
     expect(requests[0]?.body.toString()).toContain('"parents":["parent"]');
   });
 
-  it('does not forward app credentials to external storage', async () => {
-    const fetchFile = vi.fn().mockResolvedValue(new Response('bytes'));
-    vi.stubGlobal('fetch', fetchFile);
-    const { drive, req, findByID } = await fixture();
-    findByID.mockResolvedValue({ url: 'https://storage.test/signed', filename: 'file' });
-    await drive.uploadFile({ req, input: { file: { fileId: 'source' } } });
-
-    expect([...fetchFile.mock.calls[0][1].headers]).toEqual([]);
-  });
-
   it.each([
     {
       failure: 'missing',
-      arrange: (findByID: FindByID) => findByID.mockResolvedValue({}),
-      fetches: 0,
+      arrange: ({ findByID }: Arrange) => findByID.mockResolvedValue({}),
     },
     {
       failure: 'denied',
-      arrange: (findByID: FindByID) => findByID.mockRejectedValue(new Error('Access denied')),
-      fetches: 0,
+      arrange: ({ findByID }: Arrange) => findByID.mockRejectedValue(new Error('Access denied')),
     },
-    { failure: 'fetch', arrange: () => undefined, fetches: 1 },
-  ])('fails closed on $failure file access', async ({ arrange, fetches }) => {
-    const fetchFile = vi.fn().mockResolvedValue(new Response('denied', { status: 403 }));
+    {
+      failure: 'unstored',
+      arrange: ({ stored }: Arrange) => stored.clear(),
+    },
+  ])('fails closed on $failure file access', async ({ arrange }) => {
+    const fetchFile = vi.fn();
     vi.stubGlobal('fetch', fetchFile);
-    const { drive, req, findByID, requests } = await fixture();
-    arrange(findByID);
+    const context = await fixture();
+    arrange(context);
 
     await expect(
-      drive.uploadFile({ req, input: { file: { fileId: 'source' } } }),
+      context.drive.uploadFile({ req: context.req, input: { file: { fileId: 'source' } } }),
     ).rejects.toThrow();
-    expect(requests).toEqual([]);
-    expect(fetchFile).toHaveBeenCalledTimes(fetches);
+    expect(context.requests).toEqual([]);
+    expect(fetchFile).not.toHaveBeenCalled();
   });
 
   it('downloads arbitrary bytes to an access-checked FrogBot file', async () => {

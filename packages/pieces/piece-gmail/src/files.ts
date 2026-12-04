@@ -1,9 +1,9 @@
 import type { FrogBotRequest } from 'frogbot';
-import { findPieceFile } from 'frogbot/pieces';
+import { pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 export const attachment = z.object({
-  fileId: z.union([z.string(), z.number()]),
+  fileId: pieceFileId,
   name: z.string().optional(),
 });
 
@@ -12,37 +12,7 @@ export async function loadFileAttachment(
   value: z.output<typeof attachment>,
   overrideAccess: boolean,
 ) {
-  const doc = await findPieceFile(req, 'Gmail', {
-    id: value.fileId,
-    depth: 0,
-    req,
-    overrideAccess,
-  });
+  const file = await readPieceFile(req, 'Gmail', { id: value.fileId, overrideAccess });
 
-  if (typeof doc.url !== 'string') {
-    throw new Error(`[frogbot] File '${value.fileId}' is unavailable.`);
-  }
-
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const headers = new Headers();
-
-  for (const name of ['authorization', 'cookie']) {
-    const value = req.headers.get(name);
-    if (value) headers.set(name, value);
-  }
-
-  const response = await fetch(new URL(doc.url, config.serverURL || req.url), {
-    headers,
-    signal: req.signal ?? undefined,
-  });
-
-  if (!response.ok) {
-    throw new Error(`[frogbot] File '${value.fileId}' is unavailable (${response.status}).`);
-  }
-
-  return {
-    name: value.name ?? doc.filename ?? doc.name ?? 'attachment',
-    type: doc.mimeType ?? 'application/octet-stream',
-    data: Buffer.from(await response.arrayBuffer()),
-  };
+  return { name: value.name ?? file.filename, type: file.mimeType, data: file.data };
 }

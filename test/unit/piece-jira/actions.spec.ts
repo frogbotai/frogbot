@@ -234,7 +234,7 @@ describe('Jira actions', () => {
   });
 
   it('addAttachment uploads a FrogBot file as multipart with the no-check header', async () => {
-    const { req: request, findByID } = filesReq();
+    const { req: request, findByID, stored } = filesReq();
 
     findByID.mockResolvedValue({
       id: 'f1',
@@ -243,11 +243,8 @@ describe('Jira actions', () => {
       mimeType: 'text/plain',
     });
 
-    stubJira((call) =>
-      call.url.startsWith('https://app.test/')
-        ? new Response('log body')
-        : json([{ id: '30', filename: 'log.txt' }]),
-    );
+    stored.set('f1', 'log body');
+    stubJira(() => json([{ id: '30', filename: 'log.txt' }]));
 
     const result = await jira.addAttachment({
       input: { issueKey: 'OPS-1', file: { fileId: 'f1' } },
@@ -262,9 +259,9 @@ describe('Jira actions', () => {
         req: request,
       }),
     );
-    expect(calls[0]?.headers.get('cookie')).toBe('session=1');
+    expect(calls).toHaveLength(1);
 
-    const upload = calls[1];
+    const upload = calls[0];
     const form = upload.raw as FormData;
     const file = form.get('file') as File;
 
@@ -273,6 +270,7 @@ describe('Jira actions', () => {
     expect(upload.headers.get('x-atlassian-token')).toBe('no-check');
     expect(upload.headers.get('content-type')).toBeNull();
     expect(file.name).toBe('log.txt');
+    expect(file.type).toBe('text/plain');
     expect(await file.text()).toBe('log body');
     expect(result).toEqual([{ id: '30', filename: 'log.txt' }]);
   });

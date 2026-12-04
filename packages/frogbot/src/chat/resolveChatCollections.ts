@@ -6,6 +6,7 @@ import { CHAT_ASSETS_SLUG, defaultChatAssetsCollection } from './collections/ass
 import { defaultChatsCollection } from './collections/chats.js';
 import { defaultMessagesCollection } from './collections/messages.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
+import { deleteChatAssets } from './deleteChatAssets.js';
 import { resolveUserSlug } from './resolveUserSlug.js';
 import type { SanitizedChatConfig } from './types.js';
 
@@ -30,6 +31,19 @@ function findChatCollection(
   }
 
   return marked[0];
+}
+
+function withAssetCleanup(
+  collection: CollectionConfig,
+  slugs: Parameters<typeof deleteChatAssets>[0],
+): CollectionConfig {
+  return {
+    ...collection,
+    hooks: {
+      ...collection.hooks,
+      beforeDelete: [deleteChatAssets(slugs), ...(collection.hooks?.beforeDelete ?? [])],
+    },
+  };
 }
 
 export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
@@ -76,7 +90,11 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     collectionLabel: 'chat message',
     collections: withChats.map((collection) =>
       collection.slug === chatsSlug
-        ? cascadeDelete(collection, { collection: messagesSlug, field: 'chat' })
+        ? withAssetCleanup(cascadeDelete(collection, { collection: messagesSlug, field: 'chat' }), {
+            chatsSlug,
+            messagesSlug,
+            assetsSlug: CHAT_ASSETS_SLUG,
+          })
         : collection,
     ),
     existing: messageCollection,

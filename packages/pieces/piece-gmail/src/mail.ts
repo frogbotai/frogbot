@@ -108,7 +108,6 @@ export async function saveAttachments(
           name,
           size: data.length,
         },
-        req,
         overrideAccess,
       });
 

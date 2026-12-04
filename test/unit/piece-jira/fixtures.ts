@@ -70,26 +70,38 @@ export function req(credential: unknown = token, extra: Record<string, unknown> 
   } as unknown as FrogBotRequest;
 }
 
-/** A request whose app has a `files` collection, with `create` and `findByID` spies. */
+/** A request whose app has a `files` collection, with `create` and `findByID` spies and stored file bytes. */
 export function filesReq(credential: unknown = token) {
   const create = vi.fn(({ file }: { file: { name: string } }) =>
     Promise.resolve({ id: `file-${file.name}`, url: `/api/files/file/${file.name}` }),
   );
 
   const findByID = vi.fn();
-  const request = req(credential, {
-    headers: new Headers({ cookie: 'session=1' }),
-    url: 'https://app.test/api',
-  }) as unknown as { frogbot: Record<string, unknown> };
+  const stored = new Map<string, string>();
+  const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) => {
+    const data = stored.get(String(doc.id));
+
+    return data === undefined ? undefined : new Response(data);
+  };
+
+  const request = req(credential, { url: 'https://app.test/api' }) as unknown as {
+    frogbot: Record<string, unknown>;
+  };
 
   Object.assign(request.frogbot, {
     config: {
       files: { slug: 'files' },
-      _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+      _internal: {
+        payloadConfig: Promise.resolve({
+          serverURL: 'https://app.test',
+          collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+        }),
+      },
     },
     create,
     findByID,
+    createRequest: () => Promise.resolve(request),
   });
 
-  return { req: request as unknown as FrogBotRequest, create, findByID };
+  return { req: request as unknown as FrogBotRequest, create, findByID, stored };
 }

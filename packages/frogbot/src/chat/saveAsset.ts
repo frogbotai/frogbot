@@ -1,4 +1,5 @@
 import type { ToolCtx } from '../tools/types.js';
+import { formatPointer } from '../uploads/pointer.js';
 import { SKIP_ASSET_TEXT_CONTEXT_KEY } from './collections/assets.js';
 
 export type SaveChatAssetProps = {
@@ -14,9 +15,13 @@ export type ChatAsset = {
   mimeType: string;
   filesize: number;
   url: string;
+  /** The asset's file pointer, `asset:<id>`, which the model and pieces use to name it. */
+  pointer: string;
 };
 
-function isChatAsset<T extends { id: string | number }>(doc: T): doc is T & ChatAsset {
+function isChatAsset<T extends { id: string | number }>(
+  doc: T,
+): doc is T & Omit<ChatAsset, 'pointer'> {
   return (
     'filename' in doc &&
     typeof doc.filename === 'string' &&
@@ -63,7 +68,7 @@ export async function saveChatAsset({
       );
     }
 
-    return doc;
+    return { ...doc, pointer: formatPointer({ role: 'asset', id: String(doc.id) }) };
   } finally {
     if (skipText === undefined) delete ctx.req.context[SKIP_ASSET_TEXT_CONTEXT_KEY];
     else ctx.req.context[SKIP_ASSET_TEXT_CONTEXT_KEY] = skipText;

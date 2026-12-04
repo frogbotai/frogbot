@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import type { ProviderName } from '../ai/providerNames.js';
 import type { PieceChannelQuestions } from '../channels/questions/types.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
-import type { Tool, ToolAnnotations } from '../tools/types.js';
+import type { Tool, ToolAnnotations, ToolCtx } from '../tools/types.js';
 import type { TriggerEvent } from '../triggers/types.js';
 import type { TypedUser } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -38,6 +38,11 @@ export type PieceCallArgs<TInput, TRequireRequest extends boolean> = {
   connection?: number | string;
   /** The app slot whose shared account the call uses, by its `app` name in `connections`. */
   as?: string;
+  /**
+   * The calling tool's context, from a custom tool's `execute`. A file the action saves then lands
+   * in that tool's chat, as it does when the model calls the action.
+   */
+  ctx?: ToolCtx;
 } & (TRequireRequest extends true ? { req: FrogBotRequest } : { req?: FrogBotRequest });
 
 export type PieceRunArgs<TInput, TOptions, TClient> = {

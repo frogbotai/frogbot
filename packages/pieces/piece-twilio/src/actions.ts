@@ -147,7 +147,6 @@ export const downloadRecording = defineAction({
     const bytes = Buffer.from(data as Uint8Array);
     const doc = await createPieceFile(req, 'Twilio', {
       file: { data: bytes, name, mimetype: mimeType, size: bytes.length },
-      req,
       overrideAccess,
     });
 

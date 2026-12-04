@@ -187,50 +187,68 @@ describe('trello', () => {
   it('uploads an attachment from the configured files collection', async () => {
     const fetch = vi
       .fn()
-      .mockImplementation((value: URL | string) =>
+      .mockImplementation(() =>
         Promise.resolve(
-          String(value).includes('/files/report.pdf')
-            ? new Response('report data', { headers: { 'Content-Type': 'application/pdf' } })
-            : json({ id: 'attachment', name: 'Report', url: 'https://trello.com/report' }),
+          json({ id: 'attachment', name: 'Report', url: 'https://trello.com/report' }),
         ),
       );
 
-    const request = {
+    const request: Record<string, unknown> = {
       frogbot: {
         config: {
           files: { slug: 'files' },
-          _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.example.com' }) },
+          _internal: {
+            payloadConfig: Promise.resolve({
+              serverURL: 'https://app.example.com',
+              collections: [
+                {
+                  slug: 'files',
+                  upload: {
+                    handlers: [
+                      (_req: unknown, { doc }: { doc: { id: string } }) =>
+                        doc.id === 'file' ? new Response('report data') : undefined,
+                    ],
+                  },
+                },
+              ],
+            }),
+          },
         },
         connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key: auth }) },
         findByID: vi.fn().mockResolvedValue({
+          id: 'file',
           url: '/files/report.pdf',
           filename: 'report.pdf',
           mimeType: 'application/pdf',
         }),
+        createRequest: () => Promise.resolve(request),
       },
       headers: new Headers({ cookie: 'session=test' }),
       signal: undefined,
       url: 'https://app.example.com/actions',
       user: null,
-    } as never;
+    };
 
     vi.stubGlobal('fetch', fetch);
 
     await createTrello({ auth }).addCardAttachment({
       input: { cardId: 'card', attachment: { fileId: 'file' }, setCover: true },
-      req: request,
+      req: request as never,
     });
 
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(fetch.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
-    expect((fetch.mock.calls[0][1].headers as Headers).get('cookie')).toBe('session=test');
+    expect(fetch).toHaveBeenCalledTimes(1);
 
-    const trelloUrl = new URL(String(fetch.mock.calls[1][0]));
+    const form = fetch.mock.calls[0][1].body as FormData;
+
+    expect(form).toBeInstanceOf(FormData);
+    expect((form.get('file') as File).name).toBe('report.pdf');
+    expect(await (form.get('file') as File).text()).toBe('report data');
+
+    const trelloUrl = new URL(String(fetch.mock.calls[0][0]));
 
     expect(trelloUrl.pathname).toBe('/1/cards/card/attachments');
     expect(trelloUrl.searchParams.get('mimeType')).toBe('application/pdf');
     expect(trelloUrl.searchParams.get('setCover')).toBe('true');
-    expect(fetch.mock.calls[1][1].body).toBeInstanceOf(FormData);
   });
 
   it('passes custom API calls through without allowing another origin', async () => {
@@ -520,30 +538,50 @@ describe('trello', () => {
     vi.useRealTimers();
   });
 
-  it('rejects file records that point outside the FrogBot origin', async () => {
+  it('rejects files storage cannot read before calling Trello', async () => {
     const fetch = vi.fn();
-    const request = {
+    const request: Record<string, unknown> = {
       frogbot: {
         config: {
           files: { slug: 'files' },
-          _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.example.com' }) },
+          _internal: {
+            payloadConfig: Promise.resolve({
+              serverURL: 'https://app.example.com',
+              collections: [
+                {
+                  slug: 'files',
+                  upload: {
+                    handlers: [
+                      (_req: unknown, { doc }: { doc: { id: string } }) =>
+                        doc.id === 'other' ? new Response('other') : undefined,
+                    ],
+                  },
+                },
+              ],
+            }),
+          },
         },
         connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key: auth }) },
-        findByID: vi.fn().mockResolvedValue({ url: 'https://attacker.example/file' }),
+        findByID: vi.fn().mockResolvedValue({
+          id: 'file',
+          url: 'https://attacker.example/file',
+          filename: 'missing-trello-file.pdf',
+        }),
+        createRequest: () => Promise.resolve(request),
       },
       headers: new Headers({ authorization: 'Bearer secret' }),
       url: 'https://app.example.com/actions',
       user: null,
-    } as never;
+    };
 
     vi.stubGlobal('fetch', fetch);
 
     await expect(
       createTrello({ auth }).addCardAttachment({
         input: { cardId: 'card', attachment: { fileId: 'file' } },
-        req: request,
+        req: request as never,
       }),
-    ).rejects.toThrow("File 'file' has an invalid URL");
+    ).rejects.toThrow("File 'file:file' is unavailable.");
     expect(fetch).not.toHaveBeenCalled();
   });
 });

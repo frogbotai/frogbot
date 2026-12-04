@@ -23,7 +23,10 @@ const auth = { accessToken: 'google-test', refreshToken: 'refresh-test' };
 const key = {};
 const findByID = vi.fn();
 const create = vi.fn();
-const req = {
+const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+  doc.id === 'file' ? new Response('attachment data') : undefined;
+
+const mockReq: Record<string, unknown> = {
   headers: new Headers(),
   signal: undefined,
   url: 'https://app.test/api',
@@ -31,18 +34,26 @@ const req = {
   frogbot: {
     config: {
       files: { slug: 'files' },
-      _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+      _internal: {
+        payloadConfig: Promise.resolve({
+          serverURL: 'https://app.test',
+          collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+        }),
+      },
     },
     create,
     findByID,
+    createRequest: () => Promise.resolve(mockReq),
     connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key }) },
   },
-} as never;
+};
+
+const req = mockReq as never;
 
 const reqWithoutFiles = {
-  ...(req as object),
+  ...mockReq,
   frogbot: {
-    ...(req as { frogbot: object }).frogbot,
+    ...(mockReq.frogbot as object),
     config: { _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) } },
   },
 } as never;
@@ -117,7 +128,11 @@ async function fixture(request = req) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('attachment data')));
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response(null, { status: 403 }))),
+  );
 
   findByID.mockResolvedValue({
     id: 'file',

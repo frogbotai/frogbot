@@ -117,7 +117,15 @@ function summary(part: SentPart): string {
   return part.type;
 }
 
+const POINTER_LINE = /^Attached file: .* \(asset:[^)]+\)$/;
+
 function userContent(request: StubChatRequest): string[][] {
+  return userContentWithPointers(request).map((parts) =>
+    parts.filter((part) => !POINTER_LINE.test(part)),
+  );
+}
+
+function userContentWithPointers(request: StubChatRequest): string[][] {
   return request.messages
     .filter(({ role }) => role === 'user')
     .map(({ content }) =>
@@ -376,6 +384,33 @@ describe('chat attachments reach the agent model', () => {
         'Attached file "notes.md":\n# Notes',
         'Attached file "app.js":\nconsole.log(1);',
         'Pasted text:\nLong paste.',
+      ],
+    ]);
+  });
+
+  it('names each attachment to the model by its pointer', async () => {
+    const notes = await upload({ name: 'notes.md', type: 'text/markdown', data: '# Notes' });
+    const photo = await upload({ name: 'photo.png', type: 'image/png', data: PNG });
+
+    const response = await post({
+      model: 'test/media',
+      messages: [
+        userMessage(
+          { type: 'text', text: 'Email these.' },
+          reference(notes, { filename: 'notes.md' }),
+          reference(photo, { filename: 'photo.png', mediaType: 'image/png' }),
+        ),
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    expect(userContentWithPointers(model.requests[0])).toEqual([
+      [
+        'Email these.',
+        'Attached file "notes.md":\n# Notes',
+        `Attached file: "notes.md" (asset:${notes.id})`,
+        'image',
+        `Attached file: "photo.png" (asset:${photo.id})`,
       ],
     ]);
   });

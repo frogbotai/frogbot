@@ -25,6 +25,7 @@ function fixture({
   mimeType?: string;
 } = {}) {
   const findByID = vi.fn().mockResolvedValue({
+    id: 'source',
     url: '/api/files/source',
     filename,
     mimeType,
@@ -37,26 +38,34 @@ function fixture({
     }),
   );
 
-  const req = {
+  const storage = vi.fn((_req: unknown, _args: { doc: { id: string } }) =>
+    Promise.resolve<Response | undefined>(new Response(new Uint8Array(bytes))),
+  );
+
+  const request: Record<string, unknown> = {
     url: 'https://app.test/actions',
     headers: new Headers({ authorization: 'Bearer token', cookie: 'session=private' }),
     frogbot: {
       config: {
         files: { slug: 'files' },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [{ slug: 'files', upload: { handlers: [storage] } }],
+          }),
+        },
       },
       findByID,
       create,
+      createRequest: () => Promise.resolve(request),
     },
-  } as never;
+  };
 
-  const fetch = vi
-    .fn()
-    .mockImplementation(() => Promise.resolve(new Response(new Uint8Array(bytes))));
+  const fetch = vi.fn();
 
   vi.stubGlobal('fetch', fetch);
 
-  return { create, fetch, findByID, req };
+  return { create, fetch, findByID, req: request as never, storage };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -90,7 +99,7 @@ describe('file-helper', () => {
   });
 
   it('reads text, Base64, names, and MIME matches from an access-checked file', async () => {
-    const { fetch, findByID, req } = fixture();
+    const { fetch, findByID, req, storage } = fixture();
     const piece = createFileHelper();
 
     await expect(
@@ -115,26 +124,11 @@ describe('file-helper', () => {
       req,
       overrideAccess: false,
     });
-    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ redirect: 'error' });
-    expect(fetch.mock.calls[0]?.[1]?.headers.get('authorization')).toBe('Bearer token');
-  });
-
-  it('does not forward request credentials to external file storage', async () => {
-    const { fetch, findByID, req } = fixture();
-
-    findByID.mockResolvedValue({
-      url: 'https://storage.test/signed',
-      filename: 'source.txt',
-      mimeType: 'text/plain',
-    });
-
-    await createFileHelper().readFile({ req, input: { file: 'source', format: 'text' } });
-
-    expect(fetch).toHaveBeenCalledOnce();
-
-    const headers = fetch.mock.calls[0][1]!.headers;
-
-    expect([...headers]).toEqual([]);
+    expect(storage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ doc: expect.objectContaining({ id: 'source' }) }),
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('changes file encoding before saving the result', async () => {
@@ -220,7 +214,7 @@ describe('file-helper', () => {
     ).rejects.toThrow('more entries than allowed: 2');
   });
 
-  it('fails closed when the files collection or file response is unavailable', async () => {
+  it('fails closed when the files collection or stored file is unavailable', async () => {
     const missing = fixture();
 
     const config = (missing.req as { frogbot: { config: { files?: { slug: string } } } }).frogbot
@@ -237,13 +231,13 @@ describe('file-helper', () => {
 
     const denied = fixture();
 
-    denied.fetch.mockResolvedValue(new Response('denied', { status: 403 }));
+    denied.storage.mockResolvedValue(new Response('denied', { status: 403 }));
 
     await expect(
       createFileHelper().readFile({
         req: denied.req,
         input: { file: 'source', format: 'text' },
       }),
-    ).rejects.toThrow('403');
+    ).rejects.toThrow("File 'file:source' is unavailable.");
   });
 });
