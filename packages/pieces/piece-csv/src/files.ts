@@ -6,7 +6,7 @@ export async function loadFile(
   fileId: string | number,
   overrideAccess: boolean,
 ) {
-  const file = await readPieceFile(req, 'CSV', { id: fileId, req, overrideAccess });
+  const file = await readPieceFile(req, 'CSV', { id: fileId, overrideAccess });
 
   return file.data;
 }

@@ -35,7 +35,6 @@ const createQrCodeAction = defineAction({
 
     const file = await createPieceFile(req, 'QR Code', {
       file: { data, name, mimetype: mimeType, size: data.length },
-      req,
       overrideAccess,
     });
 

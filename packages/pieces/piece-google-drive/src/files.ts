@@ -23,7 +23,6 @@ export async function loadFile({
 }): Promise<FileContent> {
   const content = await readPieceFile(req, 'Google Drive', {
     id: file.fileId,
-    req,
     overrideAccess,
   });
 
@@ -40,7 +39,6 @@ async function saveFile({
   req.signal?.throwIfAborted();
   const doc = await createPieceFile(req, 'Google Drive', {
     file: { data, name, mimetype: mimeType, size: data.length },
-    req,
     overrideAccess,
   });
 

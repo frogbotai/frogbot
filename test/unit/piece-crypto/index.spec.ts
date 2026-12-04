@@ -193,7 +193,7 @@ describe('crypto', () => {
           create,
         ),
       }),
-    ).resolves.toEqual({ success: false, error: "File 'missing-file' is unavailable." });
+    ).resolves.toEqual({ success: false, error: "File 'file:missing-file' is unavailable." });
     expect(create).not.toHaveBeenCalled();
   });
 

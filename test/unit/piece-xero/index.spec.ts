@@ -364,7 +364,7 @@ describe('xero transport and actions', () => {
         overrideAccess: false,
         req,
       }),
-    ).rejects.toThrow("File 'file-1' is unavailable.");
+    ).rejects.toThrow("File 'file:file-1' is unavailable.");
     expect(client.request).not.toHaveBeenCalled();
   });
 

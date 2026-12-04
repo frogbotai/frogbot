@@ -1,5 +1,5 @@
 import type { FrogBotRequest } from 'frogbot';
-import { type PieceRunArgs, readPieceFile } from 'frogbot/pieces';
+import { pieceFileId, type PieceRunArgs, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { AirtableClient } from '../client.js';
@@ -189,13 +189,13 @@ const uploadInput = z.object({
   ...selectionSchema,
   recordId: z.string().min(1).meta({ label: 'Record ID' }),
   attachmentFieldId: z.string().min(1).meta({ label: 'Attachment field' }),
-  fileId: z.union([z.string(), z.number()]).meta({ label: 'File' }),
+  fileId: pieceFileId.meta({ label: 'File' }),
   contentType: z.string().min(1).meta({ label: 'File content type' }),
   filename: z.string().optional().meta({ label: 'File name' }),
 });
 
 async function loadFile(req: FrogBotRequest, fileId: string | number, overrideAccess: boolean) {
-  const file = await readPieceFile(req, 'Airtable', { id: fileId, req, overrideAccess });
+  const file = await readPieceFile(req, 'Airtable', { id: fileId, overrideAccess });
 
   return { base64: file.data.toString('base64'), filename: file.filename };
 }

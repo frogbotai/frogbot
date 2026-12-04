@@ -1,21 +1,23 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, filesCollectionSlug, readPieceFile } from 'frogbot/pieces';
-import { z } from 'zod';
+import {
+  createPieceFile,
+  filesCollectionSlug,
+  pieceFileId,
+  readPieceFile,
+  savedPieceFile,
+} from 'frogbot/pieces';
+import type { z } from 'zod';
 
-export const fileId = z.union([z.string(), z.number()]);
+export const fileId = pieceFileId;
 
-export const savedFile = z.object({
-  id: z.union([z.string(), z.number()]),
-  filename: z.string(),
-  url: z.string().optional(),
-});
+export const savedFile = savedPieceFile;
 
 export async function loadFile(
   req: FrogBotRequest,
   id: z.output<typeof fileId>,
   overrideAccess: boolean,
 ) {
-  const file = await readPieceFile(req, 'PDF', { id, req, overrideAccess });
+  const file = await readPieceFile(req, 'PDF', { id, overrideAccess });
 
   return { data: file.data, name: file.filename, mimeType: file.mimeType };
 }
@@ -39,7 +41,6 @@ export async function saveFile({
 
   const buffer = Buffer.from(data);
   const doc = await createPieceFile(req, 'PDF', {
-    req,
     overrideAccess,
     file: { data: buffer, name, mimetype: mimeType, size: buffer.length },
   });

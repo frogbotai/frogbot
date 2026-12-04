@@ -14,6 +14,7 @@ export const approvedCalls: Array<{ tool: string; input: unknown }> = [];
 export const refunderName = 'Refunder';
 export const unavailableTopic = 'unavailable';
 export const notesSlug = 'notes';
+export const boardsSlug = 'boards';
 /** The only user name the `notes` collection's read rule allows. */
 export const memberName = 'Member';
 export const readerAgentSlug = 'reader';

@@ -1,11 +1,11 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, filesCollectionSlug, readPieceFile } from 'frogbot/pieces';
+import { createPieceFile, filesCollectionSlug, pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { createMessage, encrypt, readKey } from 'openpgp';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
 
-const fileId = z.union([z.string(), z.number()]);
+const fileId = pieceFileId;
 const inputSchema = z.object({
   file: fileId.meta({ label: 'File' }),
   publicKey: z.string().meta({ label: 'Public Key' }),
@@ -17,7 +17,7 @@ const output = z.discriminatedUnion('success', [
 ]);
 
 async function loadFile(req: FrogBotRequest, id: string | number, overrideAccess: boolean) {
-  const file = await readPieceFile(req, 'Crypto', { id, req, overrideAccess });
+  const file = await readPieceFile(req, 'Crypto', { id, overrideAccess });
 
   return { data: new Uint8Array(file.data), name: file.filename };
 }
@@ -45,7 +45,6 @@ export const encryptFile = defineAction({
       req.signal?.throwIfAborted();
 
       const doc = await createPieceFile(req, 'Crypto', {
-        req,
         file: { data, mimetype: 'application/pgp-encrypted', name: filename, size: data.length },
         overrideAccess,
       });

@@ -1,9 +1,9 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, readPieceFile } from 'frogbot/pieces';
+import { createPieceFile, pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { lookup } from 'mime-types';
 import { z } from 'zod';
 
-export const imageFile = z.union([z.string(), z.number()]);
+export const imageFile = pieceFileId;
 
 export const savedImage = z.object({
   id: z.union([z.string().min(1), z.number()]),
@@ -25,7 +25,7 @@ export async function loadImage(
   id: string | number,
   overrideAccess: boolean,
 ): Promise<LoadedImage> {
-  const file = await readPieceFile(req, 'Image Helper', { id, req, overrideAccess });
+  const file = await readPieceFile(req, 'Image Helper', { id, overrideAccess });
   const name = file.filename;
   const extension = name.includes('.') ? name.split('.').pop()?.toLowerCase() : undefined;
   const mimeType =
@@ -53,7 +53,6 @@ export async function saveImage({
 
   const doc = await createPieceFile(req, 'Image Helper', {
     file: { data, name, mimetype: mimeType, size: data.length },
-    req,
     overrideAccess,
   });
 

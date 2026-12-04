@@ -1,9 +1,9 @@
 import type { FrogBotRequest } from 'frogbot';
-import { readPieceFile } from 'frogbot/pieces';
+import { pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 export const attachment = z.object({
-  fileId: z.union([z.string(), z.number()]),
+  fileId: pieceFileId,
   name: z.string().optional(),
 });
 
@@ -12,7 +12,7 @@ export async function loadFileAttachment(
   value: z.output<typeof attachment>,
   overrideAccess: boolean,
 ) {
-  const file = await readPieceFile(req, 'Gmail', { id: value.fileId, req, overrideAccess });
+  const file = await readPieceFile(req, 'Gmail', { id: value.fileId, overrideAccess });
 
   return { name: value.name ?? file.filename, type: file.mimeType, data: file.data };
 }
