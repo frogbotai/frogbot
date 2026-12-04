@@ -64,7 +64,7 @@ function normalize(roles: unknown, listed: ReadonlySet<string> | undefined): rea
 
 function run(req: FrogBotRequest, resolver: RoleResolver, entry: Entry, drop: () => void): void {
   const listed = listedRolesForRequest(req);
-  let result: RoleSlug[] | Promise<RoleSlug[]>;
+  let result: ReturnType<RoleResolver>;
   try {
     result = resolver(req);
   } catch (error) {

@@ -12,7 +12,9 @@ export type RoleEntry =
     };
 
 /** Returns the request user's roles; may be async, and runs at most once per user object. */
-export type RoleResolver = (req: FrogBotRequest) => RoleSlug[] | Promise<RoleSlug[]>;
+export type RoleResolver = (
+  req: FrogBotRequest,
+) => readonly RoleSlug[] | Promise<readonly RoleSlug[]>;
 
 export type RolesFieldAccess = {
   create?: FieldAccess;
