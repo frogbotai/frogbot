@@ -92,6 +92,41 @@
     max-width: none;
   }
 
+  /* Payload rounds collapsibles (array and blocks rows, collapsible fields) with --button-radius, a pill here; a tall row drew an arc. */
+  .collapsible,
+  .collapsible__toggle-wrap,
+  .collapsible__toggle {
+    border-radius: var(--radius-large);
+  }
+
+  .collapsible:not(.collapsible--collapsed) > .collapsible__toggle-wrap,
+  .collapsible:not(.collapsible--collapsed)
+    > .collapsible__toggle-wrap
+    .collapsible__toggle:focus-visible {
+    border-radius: var(--radius-large) var(--radius-large) 0 0;
+  }
+
+  .collapsible--collapsed > .collapsible__toggle-wrap,
+  .collapsible--collapsed > .collapsible__toggle-wrap .collapsible__toggle:focus-visible {
+    animation-name: fb-collapsible-round-corners;
+  }
+
+  .collapsible__content {
+    border-radius: 0 0 var(--radius-large) var(--radius-large);
+  }
+
+  @keyframes fb-collapsible-round-corners {
+    from {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    to {
+      border-bottom-left-radius: var(--radius-large);
+      border-bottom-right-radius: var(--radius-large);
+    }
+  }
+
   /* Payload pads its pill buttons 8px, inside the 16px end curve; pad text sides by the radius. Breadcrumbs keep Payload's padding so they line up with the title. */
   .btn:where(.btn--size-medium, .btn--size-large):where(:not(.btn--icon-only, .step-nav__item)) {
     padding-inline: var(--spacer-3);

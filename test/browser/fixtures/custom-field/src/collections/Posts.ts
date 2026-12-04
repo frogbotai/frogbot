@@ -23,5 +23,13 @@ export const Posts: CollectionConfig = {
       },
     },
     { name: 'relatedPost', type: 'relationship', relationTo: 'posts' },
+    {
+      name: 'links',
+      type: 'array',
+      fields: [
+        { name: 'label', type: 'text' },
+        { name: 'url', type: 'text' },
+      ],
+    },
   ],
 };
