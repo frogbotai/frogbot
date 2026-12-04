@@ -157,6 +157,16 @@ describe('tool views in the chat panel', () => {
     expect(screen.getAllByRole('button', { name: 'Open browser' })).toHaveLength(2);
   });
 
+  it("titles a call reopened from the URL with the tool's label, not its call id", () => {
+    window.history.replaceState(null, '', '/admin/chats/1?panel=tool%3Acall_abc123');
+
+    renderChat(<ToolPart part={call('call_abc123', 'output-available')} />, true);
+
+    expect(panel.entry).toMatchObject({ kind: 'tool', id: 'call_abc123' });
+    expect(within(chatPanel()).queryByText('call_abc123')).toBeNull();
+    expect(within(chatPanel()).getByText('browser')).toBeTruthy();
+  });
+
   it('shows a notice for a tool call the chat no longer has', () => {
     renderChat(null, true);
 

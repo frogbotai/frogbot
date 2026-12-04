@@ -10,6 +10,7 @@ import {
   type FileViewer,
 } from '../../../../packages/ui/src/chat/panel/file-viewers';
 import { sanitizeOfficeHtml } from '../../../../packages/ui/src/chat/panel/viewers/office-html';
+import { readZip } from '../../../../packages/ui/src/chat/panel/viewers/office-zip';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -248,6 +249,21 @@ describe('Office file viewers', () => {
     );
 
     expect(await screen.findByText(/over 10 bytes, too large to preview/)).toBeTruthy();
+  });
+
+  it('refuses a zip that expands past 100 MB even when it declares small sizes', () => {
+    const bomb = zip({ 'word/document.xml': new Uint8Array(110 * 1024 * 1024) });
+    const view = new DataView(bomb.buffer);
+
+    for (let offset = 0; offset < bomb.length - 4; offset += 1) {
+      const signature = view.getUint32(offset, true);
+
+      if (signature === 0x04034b50) view.setUint32(offset + 22, 1000, true);
+      if (signature === 0x02014b50) view.setUint32(offset + 24, 1000, true);
+    }
+
+    expect(bomb.length).toBeLessThan(1_000_000);
+    expect(() => readZip(bomb, () => false)).toThrow('too-large');
   });
 
   it('picks the Office viewers by extension when the stored type is generic', () => {
