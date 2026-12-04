@@ -1,0 +1,266 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { strToU8, unzipSync, zipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+
+import { coreFileViewers } from '../../../../packages/ui/src/chat/panel/core-viewers';
+import { FileView } from '../../../../packages/ui/src/chat/panel/file-view';
+import {
+  fileMediaType,
+  type FileViewer,
+} from '../../../../packages/ui/src/chat/panel/file-viewers';
+import { sanitizeOfficeHtml } from '../../../../packages/ui/src/chat/panel/viewers/office-html';
+
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1,
+  0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78,
+  0x9c, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0d, 0x0a, 0x2d, 0xb4, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae,
+  0x42, 0x60, 0x82,
+]);
+
+function zip(files: Record<string, string | Uint8Array>): Uint8Array<ArrayBuffer> {
+  const zipped = zipSync(
+    Object.fromEntries(
+      Object.entries(files).map(([name, data]) => [
+        name,
+        typeof data === 'string' ? strToU8(data) : data,
+      ]),
+    ),
+  );
+
+  return new Uint8Array(zipped);
+}
+
+function docx(body: string) {
+  return zip({
+    '[Content_Types].xml': `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+    '_rels/.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+    'word/document.xml': `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`,
+  });
+}
+
+function cell(ref: string, value: string | number) {
+  return typeof value === 'number'
+    ? `<c r="${ref}"><v>${value}</v></c>`
+    : `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`;
+}
+
+function sheetXml(rows: (string | number)[][]) {
+  const body = rows
+    .map(
+      (row, index) =>
+        `<row r="${index + 1}">${row
+          .map((value, column) => cell(`${String.fromCharCode(65 + column)}${index + 1}`, value))
+          .join('')}</row>`,
+    )
+    .join('');
+
+  return `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
+}
+
+function xlsx(sheets: Record<string, (string | number)[][]>) {
+  const names = Object.keys(sheets);
+
+  return zip({
+    '[Content_Types].xml': `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${names
+      .map(
+        (_, index) =>
+          `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+      )
+      .join('')}</Types>`,
+    '_rels/.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names
+      .map((name, index) => `<sheet name="${name}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`)
+      .join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names
+      .map(
+        (_, index) =>
+          `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`,
+      )
+      .join('')}</Relationships>`,
+    ...Object.fromEntries(
+      Object.values(sheets).map((rows, index) => [
+        `xl/worksheets/sheet${index + 1}.xml`,
+        sheetXml(rows),
+      ]),
+    ),
+  });
+}
+
+const P_NS =
+  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
+function slideXml(paragraphs: string[], image = false) {
+  const text = paragraphs.map((value) => `<a:p><a:r><a:t>${value}</a:t></a:r></a:p>`).join('');
+  const picture = image ? '<p:pic><p:blipFill><a:blip r:embed="rId2"/></p:blipFill></p:pic>' : '';
+
+  return `<?xml version="1.0"?><p:sld ${P_NS}><p:cSld><p:spTree><p:sp><p:txBody>${text}</p:txBody></p:sp>${picture}</p:spTree></p:cSld></p:sld>`;
+}
+
+function pptx(slides: string[][], { image = false } = {}) {
+  const order = slides.map((_, index) => index + 1).reverse();
+
+  return zip({
+    'ppt/presentation.xml': `<?xml version="1.0"?><p:presentation ${P_NS}><p:sldIdLst>${order
+      .map((number) => `<p:sldId id="${255 + number}" r:id="rId${number}"/>`)
+      .join('')}</p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${slides
+      .map(
+        (_, index) =>
+          `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${index + 1}.xml"/>`,
+      )
+      .join('')}</Relationships>`,
+    ...Object.fromEntries(
+      slides.map((paragraphs, index) => [
+        `ppt/slides/slide${index + 1}.xml`,
+        slideXml(paragraphs, image && index === 0),
+      ]),
+    ),
+    ...(image
+      ? {
+          'ppt/slides/_rels/slide1.xml.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>`,
+          'ppt/media/image1.png': PNG,
+        }
+      : {}),
+  });
+}
+
+function show(
+  bytes: Uint8Array<ArrayBuffer>,
+  name: string,
+  mediaType: string,
+  viewers?: FileViewer[],
+) {
+  const blob = new Blob([bytes], { type: mediaType });
+  const file = { blob, mediaType: fileMediaType({ mediaType, name }), name, url: `blob:${name}` };
+
+  return render(<FileView file={file} viewers={viewers ?? coreFileViewers} />);
+}
+
+function withCaps(type: string, caps: FileViewer['caps']): FileViewer[] {
+  return coreFileViewers.map((viewer) => (viewer.mime === type ? { ...viewer, caps } : viewer));
+}
+
+describe('Office file viewers', () => {
+  it('shows a Word document as safe HTML', async () => {
+    show(
+      docx(
+        '<w:p><w:r><w:t>Quarterly plan</w:t></w:r></w:p><w:p><w:r><w:t>Ship the panel.</w:t></w:r></w:p>',
+      ),
+      'plan.docx',
+      DOCX,
+    );
+
+    expect(await screen.findByText('Quarterly plan')).toBeTruthy();
+    expect(screen.getByText('Ship the panel.')).toBeTruthy();
+  });
+
+  it('strips scripts, handlers and unsafe links from converted HTML', () => {
+    const html = sanitizeOfficeHtml(
+      '<p onclick="x()">Hi <a href="javascript:alert(1)">bad</a> <a href="https://frogbot.ai">ok</a></p><script>alert(1)</script><img src="https://evil.test/x.png"><img src="data:image/png;base64,AAAA" alt="pic"><iframe src="https://x"></iframe><div><b>kept</b></div>',
+    );
+
+    expect(html).not.toMatch(/script|onclick|javascript|iframe|evil|<div/);
+    expect(html).toContain('<b>kept</b>');
+    expect(html).toContain('href="https://frogbot.ai"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain('src="data:image/png;base64,AAAA"');
+  });
+
+  it('shows each Excel sheet with a picker and caps the rows', async () => {
+    const rows = [
+      ['Name', 'Score'],
+      ...Array.from({ length: 30 }, (_, index) => [`p${index}`, index]),
+    ];
+
+    show(
+      xlsx({ People: rows, Totals: [['Sum'], [435]] }),
+      'scores.xlsx',
+      XLSX,
+      withCaps(XLSX, { rows: 10 }),
+    );
+
+    const table = await screen.findByRole('table');
+
+    expect(within(table).getByText('Name')).toBeTruthy();
+    expect(within(table).getByText('p8')).toBeTruthy();
+    expect(within(table).queryByText('p9')).toBeNull();
+    expect(screen.getByText('Showing the first 10 of 31 rows.')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Totals' }));
+
+    expect(await screen.findByText('435')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Totals' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('refuses a sheet whose cell references would expand past the cell cap', async () => {
+    show(hugeSheet(), 'huge.xlsx', XLSX);
+
+    expect(await screen.findByText(/too large to preview/)).toBeTruthy();
+  });
+
+  it('shows PowerPoint slides in presentation order with their images, and caps the slides', async () => {
+    show(
+      pptx([['First title', 'First body'], ['Second title'], ['Third title']], { image: true }),
+      'deck.pptx',
+      PPTX,
+      withCaps(PPTX, { pages: 2 }),
+    );
+
+    const slides = await screen.findAllByRole('region');
+
+    expect(slides).toHaveLength(2);
+    expect(within(slides[0]).getByText('Third title')).toBeTruthy();
+    expect(within(slides[1]).getByText('Second title')).toBeTruthy();
+    expect(screen.getByText('Showing the first 2 of 3 slides.')).toBeTruthy();
+  });
+
+  it('shows a slide image as an object URL', async () => {
+    show(pptx([['Only title', 'Body line']], { image: true }), 'one.pptx', PPTX);
+
+    const slide = await screen.findByRole('region', { name: 'Slide 1' });
+
+    expect(within(slide).getByText('Body line')).toBeTruthy();
+    expect(within(slide).getByRole('img').getAttribute('src')).toMatch(/^blob:/);
+  });
+
+  it.each([
+    ['fake.docx', DOCX, 'Word'],
+    ['fake.xlsx', XLSX, 'Excel'],
+    ['fake.pptx', PPTX, 'PowerPoint'],
+  ])('refuses %s when it is not a zip', async (name, type, label) => {
+    show(new Uint8Array(strToU8('not a zip at all')), name, type);
+
+    expect(await screen.findByText(`This file isn't a readable ${label} file.`)).toBeTruthy();
+  });
+
+  it('says a file over the byte cap is too large', async () => {
+    show(
+      docx('<w:p><w:r><w:t>x</w:t></w:r></w:p>'),
+      'big.docx',
+      DOCX,
+      withCaps(DOCX, { bytes: 10 }),
+    );
+
+    expect(await screen.findByText(/over 10 bytes, too large to preview/)).toBeTruthy();
+  });
+
+  it('picks the Office viewers by extension when the stored type is generic', () => {
+    expect(fileMediaType({ mediaType: 'application/octet-stream', name: 'a.docx' })).toBe(DOCX);
+    expect(fileMediaType({ mediaType: '', name: 'b.XLSX' })).toBe(XLSX);
+    expect(fileMediaType({ mediaType: 'application/octet-stream', name: 'c.pptx' })).toBe(PPTX);
+    expect(fileMediaType({ mediaType: 'text/plain', name: 'extracted.docx' })).toBe('text/plain');
+  });
+});
+
+function hugeSheet() {
+  return zip({
+    ...unzipSync(xlsx({ Huge: [['a']] })),
+    'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1048576"><c r="XFD1048576" t="inlineStr"><is><t>far</t></is></c></row></sheetData></worksheet>`,
+  });
+}

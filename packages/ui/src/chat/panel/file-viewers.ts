@@ -39,6 +39,7 @@ export type FileViewer = {
 const EXTENSION_TYPES: Record<string, string> = {
   avif: 'image/avif',
   csv: 'text/csv',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   gif: 'image/gif',
   jpeg: 'image/jpeg',
   jpg: 'image/jpeg',
@@ -52,12 +53,16 @@ const EXTENSION_TYPES: Record<string, string> = {
   ogg: 'audio/ogg',
   pdf: 'application/pdf',
   png: 'image/png',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   svg: 'image/svg+xml',
   tsv: 'text/tab-separated-values',
   wav: 'audio/wav',
   webm: 'video/webm',
   webp: 'image/webp',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
+
+const OFFICE_EXTENSIONS = new Set(['docx', 'pptx', 'xlsx']);
 
 const GENERIC_TYPES = new Set([
   '',
@@ -74,7 +79,8 @@ export function fileExtension(name: string): string {
 
 /**
  * The media type the panel picks a viewer by: the stored type, unless it's generic, then the
- * file extension's, then `text/plain` when the first bytes read as text.
+ * file extension's, then `text/plain` when the first bytes read as text. Text stored for an Office
+ * file, such as a Word file's extracted text, stays text.
  */
 export function fileMediaType({
   head,
@@ -89,9 +95,12 @@ export function fileMediaType({
 
   if (!GENERIC_TYPES.has(stored)) return stored;
 
-  const byExtension = EXTENSION_TYPES[fileExtension(name)];
+  const extension = fileExtension(name);
+  const byExtension = EXTENSION_TYPES[extension];
 
-  if (byExtension) return byExtension;
+  if (byExtension && !(stored === 'text/plain' && OFFICE_EXTENSIONS.has(extension))) {
+    return byExtension;
+  }
 
   if (stored === 'text/plain') return stored;
 

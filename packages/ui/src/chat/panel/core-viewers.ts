@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 
 import type { FileViewer } from './file-viewers.js';
+import { zipProblem } from './viewers/office-zip.js';
 
 const MIB = 1024 * 1024;
 
@@ -42,6 +43,24 @@ export const coreFileViewers: readonly FileViewer[] = [
     mime: ['text/csv', 'text/tab-separated-values'],
   },
   { component: lazy(() => import('./viewers/media.js')), mime: ['audio/*', 'video/*'] },
+  {
+    caps: { bytes: 20_000_000 },
+    component: lazy(() => import('./viewers/word.js')),
+    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    problem: zipProblem('Word'),
+  },
+  {
+    caps: { bytes: 10_000_000, rows: 1000 },
+    component: lazy(() => import('./viewers/excel.js')),
+    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    problem: zipProblem('Excel'),
+  },
+  {
+    caps: { bytes: 50_000_000, pages: 100 },
+    component: lazy(() => import('./viewers/powerpoint.js')),
+    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    problem: zipProblem('PowerPoint'),
+  },
   {
     caps: { bytes: 2 * MIB },
     component: lazy(() => import('./viewers/code.js')),
