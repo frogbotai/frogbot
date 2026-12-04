@@ -22,6 +22,7 @@ import {
 import { FileView } from './file-view.js';
 import { fileMediaType, type PanelFile } from './file-viewers.js';
 import { useChatPanelNav } from './panel-nav.js';
+import { ToolPanel } from './tool-panel.js';
 import { downloadFile, ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
 async function loadFile(
@@ -127,6 +128,8 @@ export function ChatPanel() {
   if (!panel || !entry) return null;
 
   if (entry.kind === 'artifact') return <ArtifactPanel key={entry.id} entry={entry} />;
+
+  if (entry.kind === 'tool') return <ToolPanel key={entry.id} entry={entry} />;
 
   if (entry.kind !== 'file' && entry.kind !== 'record') return <CloseUnknown close={panel.close} />;
 

@@ -1,0 +1,178 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
+import { ChatShell } from '../../../../packages/ui/src/chat/chat-shell';
+import { ChatPanel } from '../../../../packages/ui/src/chat/panel/chat-panel';
+import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
+import { ToolPart } from '../../../../packages/ui/src/chat/tool-part';
+import type {
+  ToolPartValue,
+  ToolRenderer,
+  ToolRendererProps,
+} from '../../../../packages/ui/src/chat/tool-registry';
+import {
+  type SidePanelContextValue,
+  useSidePanel,
+} from '../../../../packages/ui/src/components/side-panel-host';
+
+const adapter: ChatPlatformAdapter = {
+  loadManifest: () => Promise.resolve({ agents: [], defaultAgent: 'support', transcribe: false }),
+} as ChatPlatformAdapter;
+
+function Browser({ part, placement, openPanel }: ToolRendererProps) {
+  const url = (part.input as { url?: string } | undefined)?.url ?? '';
+
+  return (
+    <div data-placement={placement}>
+      <p>{`${placement} ${url} ${part.state}`}</p>
+      {openPanel ? (
+        <button onClick={openPanel} type="button">
+          Open browser
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+let panel: SidePanelContextValue;
+
+function Capture() {
+  panel = useSidePanel()!;
+
+  return null;
+}
+
+function call(
+  id: string,
+  state: ToolPartValue['state'],
+  url = 'https://frogbot.ai',
+): ToolPartValue {
+  return {
+    type: 'tool-browser',
+    toolCallId: id,
+    state,
+    input: { url },
+    ...(state === 'output-available' ? { output: 'done' } : {}),
+  } as ToolPartValue;
+}
+
+function renderChat(children: ReactNode, panelMode: ToolRenderer['panel']) {
+  const renderers: ToolRenderer[] = [{ kind: 'browser', render: Browser, panel: panelMode }];
+
+  return render(
+    <ChatProvider adapter={adapter} toolRenderers={renderers}>
+      <ChatShell panel={<ChatPanel />}>
+        <Capture />
+        {children}
+      </ChatShell>
+    </ChatProvider>,
+  );
+}
+
+function chatPanel() {
+  return screen.getByRole('complementary', { name: 'Chat panel' });
+}
+
+describe('tool views in the chat panel', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })),
+    );
+
+    window.history.replaceState(null, '', '/admin/chats/1');
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('draws a panel tool as a card with Open, then live in the panel', async () => {
+    const { rerender } = renderChat(<ToolPart part={call('c1', 'input-available')} />, true);
+
+    expect(screen.getByText('card https://frogbot.ai input-available')).toBeTruthy();
+    expect(panel.entry).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open browser' }));
+
+    expect(window.location.search).toBe('?panel=tool%3Ac1');
+    expect(within(chatPanel()).getByText('panel https://frogbot.ai input-available')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open browser' })).toBeNull();
+
+    rerender(
+      <ChatProvider
+        adapter={adapter}
+        toolRenderers={[{ kind: 'browser', render: Browser, panel: true }]}
+      >
+        <ChatShell panel={<ChatPanel />}>
+          <Capture />
+          <ToolPart part={call('c1', 'output-available', 'https://frogbot.ai/docs')} />
+        </ChatShell>
+      </ChatProvider>,
+    );
+
+    await act(() => Promise.resolve());
+
+    expect(
+      within(chatPanel()).getByText('panel https://frogbot.ai/docs output-available'),
+    ).toBeTruthy();
+  });
+
+  it("opens an 'auto' tool when a call starts, only while the panel is closed", () => {
+    renderChat(<ToolPart part={call('c2', 'input-streaming')} />, 'auto');
+
+    expect(panel.entry).toMatchObject({ kind: 'tool', id: 'c2' });
+    expect(within(chatPanel()).getByText(/^panel /)).toBeTruthy();
+  });
+
+  it("doesn't take the panel from what the person has open", () => {
+    const tree = (children: ReactNode) => (
+      <ChatProvider
+        adapter={adapter}
+        toolRenderers={[{ kind: 'browser', render: Browser, panel: 'auto' }]}
+      >
+        <ChatShell panel={<ChatPanel />}>
+          <Capture />
+          {children}
+        </ChatShell>
+      </ChatProvider>
+    );
+
+    const { rerender } = render(tree(<ToolPart part={call('c3', 'output-available')} />));
+
+    expect(panel.entry).toBeUndefined();
+
+    act(() => void panel.open({ id: 'notes', kind: 'file', label: 'notes.md' }));
+
+    rerender(
+      tree(
+        <>
+          <ToolPart part={call('c3', 'output-available')} />
+          <ToolPart part={call('c4', 'input-streaming')} />
+        </>,
+      ),
+    );
+
+    expect(panel.entry).toMatchObject({ kind: 'file', id: 'notes' });
+    expect(screen.getAllByRole('button', { name: 'Open browser' })).toHaveLength(2);
+  });
+
+  it('shows a notice for a tool call the chat no longer has', () => {
+    renderChat(null, true);
+
+    act(() => void panel.open({ id: 'gone', kind: 'tool', label: 'browser' }));
+
+    expect(within(chatPanel()).getByText("This tool call isn't in this chat.")).toBeTruthy();
+  });
+
+  it('keeps tools without panel as plain cards', () => {
+    render(
+      <ChatProvider adapter={adapter} toolRenderers={[{ kind: 'browser', render: Browser }]}>
+        <ToolPart part={call('c5', 'input-available')} />
+      </ChatProvider>,
+    );
+
+    expect(screen.getByText('undefined https://frogbot.ai input-available')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open browser' })).toBeNull();
+  });
+});

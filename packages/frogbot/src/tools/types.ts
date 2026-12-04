@@ -16,8 +16,15 @@ export type ToolCtx = {
   overrideAccess: boolean;
 };
 
-type BaseTool<TSchema extends z.ZodType> = {
+/** What every tool has, server or client. */
+export type BaseTool<TSchema extends z.ZodType> = {
+  /** A client component path that draws the call. It gets `placement: 'card' | 'panel'`. */
   component?: FrogBotComponent;
+  /**
+   * Lets the call's `component` open in the chat's side panel: `true` adds Open to its card, and
+   * `'auto'` also opens the panel when a call starts, if the panel is closed.
+   */
+  panel?: true | 'auto';
   slug: string;
   description: string;
   inputSchema: TSchema;
