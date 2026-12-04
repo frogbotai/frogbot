@@ -17,9 +17,9 @@ import {
   useSidePanel,
 } from '../../../../packages/ui/src/components/side-panel-host';
 
-const adapter: ChatPlatformAdapter = {
+const adapter = {
   loadManifest: () => Promise.resolve({ agents: [], defaultAgent: 'support', transcribe: false }),
-} as ChatPlatformAdapter;
+} as unknown as ChatPlatformAdapter;
 
 function Browser({ part, placement, openPanel }: ToolRendererProps) {
   const url = (part.input as { url?: string } | undefined)?.url ?? '';

@@ -23,7 +23,7 @@
 .slides__rail button {
   background: none;
   border: 1px solid transparent;
-  border-radius: var(--radius, 0.5rem);
+  border-radius: var(--fb-radius, 0.5rem);
   color: var(--foreground);
   cursor: pointer;
   display: flex;
@@ -55,7 +55,7 @@
   aspect-ratio: 16 / 9;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius, 0.5rem);
+  border-radius: var(--fb-radius, 0.5rem);
   color: var(--card-foreground);
   overflow: hidden;
   padding: 6% 7%;
@@ -84,7 +84,7 @@
 .slides__stage textarea {
   background: var(--background);
   border: 1px solid var(--input);
-  border-radius: var(--radius, 0.5rem);
+  border-radius: var(--fb-radius, 0.5rem);
   color: var(--foreground);
   font: inherit;
   padding: 0.5rem;
