@@ -25,21 +25,25 @@ export type RolesFromClaim = (args: {
 export type RolesFromClaims = Record<string, RolesFromClaim>;
 
 export const syncedByField = 'rolesSyncedBy';
+export const managedByField = 'rolesManagedBy';
 
 function methodLabels(collection: CollectionConfig, fromClaims: RolesFromClaims) {
   const methods =
     typeof collection.auth === 'object' && collection.auth ? (collection.auth.signIn ?? []) : [];
 
-  return Object.keys(fromClaims).map((slug) => {
-    const method = methods.find((candidate) => candidate.slug === slug);
-    if (!method) {
+  const labels = new Map(
+    methods.map((method) => [method.slug, pieceInstanceDefinition(method).label]),
+  );
+
+  for (const slug of Object.keys(fromClaims)) {
+    if (!labels.has(slug)) {
       throw new Error(
         `[plugin-roles] fromClaims method '${slug}' is not a sign-in method of '${collection.slug}'.`,
       );
     }
+  }
 
-    return { value: slug, label: pieceInstanceDefinition(method).label };
-  });
+  return labels;
 }
 
 function syncHook(
@@ -108,22 +112,38 @@ export function withRolesFromClaims({
   roleSlugs: readonly string[];
   rolesField: string;
 }): CollectionConfig {
-  if (collection.fields.some((field) => 'name' in field && field.name === syncedByField)) {
-    throw new Error(`[plugin-roles] Auth field '${syncedByField}' is already in use.`);
+  for (const name of [syncedByField, managedByField]) {
+    if (collection.fields.some((field) => 'name' in field && field.name === name)) {
+      throw new Error(`[plugin-roles] Auth field '${name}' is already in use.`);
+    }
   }
 
-  const syncedBy: Field = {
-    name: syncedByField,
-    type: 'select',
-    label: 'Roles managed by',
-    options: methodLabels(collection, fromClaims),
-    access: { create: () => false, update: () => false },
-    admin: {
-      position: 'sidebar',
-      readOnly: true,
-      condition: (data) => typeof data?.[syncedByField] === 'string',
+  const labels = methodLabels(collection, fromClaims);
+  const readOnly = { create: () => false, update: () => false };
+  const syncedBy: Field[] = [
+    { name: syncedByField, type: 'text', access: readOnly, admin: { hidden: true } },
+    {
+      name: managedByField,
+      type: 'text',
+      label: 'Roles managed by',
+      virtual: true,
+      access: readOnly,
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        condition: (data) => typeof data?.[syncedByField] === 'string',
+      },
+      hooks: {
+        afterRead: [
+          ({ siblingData }) => {
+            const slug: unknown = siblingData?.[syncedByField];
+
+            return typeof slug === 'string' ? (labels.get(slug) ?? slug) : undefined;
+          },
+        ],
+      },
     },
-  };
+  ];
 
   const fields = collection.fields.flatMap((field) =>
     'name' in field && field.name === rolesField
@@ -138,7 +158,7 @@ export function withRolesFromClaims({
               ),
             },
           } as Field,
-          syncedBy,
+          ...syncedBy,
         ]
       : [field],
   );
