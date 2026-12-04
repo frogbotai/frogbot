@@ -296,10 +296,15 @@ describe('Drive page endpoints', () => {
     expect(await names(ana, '?view=trash')).toEqual(['file:memo.txt']);
   });
 
-  it("answers drive.not-found when renaming a file the person can't read", async () => {
+  it("answers drive.not-found when renaming a file or folder the person can't read", async () => {
     const memo = await file(booted, ana, { name: 'memo.txt' });
     const res = await post(sam, 'rename', { item: item('file', memo), name: 'x.txt' });
 
     expect([res.status, res.body.code]).toEqual([404, 'drive.not-found']);
+
+    const plans = await folder(booted, ana, 'Plans');
+    const renamed = await post(sam, 'rename', { item: item('folder', plans), name: 'X' });
+
+    expect([renamed.status, renamed.body.code]).toEqual([404, 'drive.not-found']);
   });
 });
