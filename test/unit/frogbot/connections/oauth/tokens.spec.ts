@@ -400,8 +400,26 @@ describe('OAuth token and account transport', () => {
     ).toEqual({ id: 'a', label: 'A', claims: { groups: ['admins'], dept: 'ops' } });
 
     for (const groups of ['admins', [1], { admins: true }]) {
-      expect(() => parseOAuthAccount({ id: 'a', label: 'A', claims: { groups } })).toThrow();
+      expect(() => parseOAuthAccount({ id: 'a', label: 'A', claims: { groups } })).toThrow(
+        expect.objectContaining({
+          code: 'oauth.account',
+          message: expect.stringContaining('`groups`'),
+        }),
+      );
     }
+  });
+
+  it('refuses more than 1,000 groups, or a group name over 256 characters', () => {
+    const many = Array.from({ length: 1001 }, (_, index) => `group-${index}`);
+
+    expect(() => parseOAuthAccount({ id: 'a', label: 'A', claims: { groups: many } })).toThrow(
+      expect.objectContaining({ code: 'oauth.account', message: expect.stringContaining('1,000') }),
+    );
+    expect(() =>
+      parseOAuthAccount({ id: 'a', label: 'A', claims: { groups: ['x'.repeat(257)] } }),
+    ).toThrow(
+      expect.objectContaining({ code: 'oauth.account', message: expect.stringContaining('256') }),
+    );
   });
 
   it("passes a recipe's own oauth.account error through with its detail", async () => {

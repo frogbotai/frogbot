@@ -10,6 +10,7 @@ import {
   definePlugin,
   enableSignIn,
   finishSignIn,
+  type SignInClaims,
 } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import type { TypeWithID } from 'payload';
@@ -17,7 +18,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAdapter.js';
 
-type Vouched = { email: string; returnTo?: string; refuse?: boolean; gate?: string };
+type Vouched = {
+  email: string;
+  returnTo?: string;
+  refuse?: boolean;
+  gate?: string;
+  claims?: unknown;
+};
 
 type Gate = {
   entered: Promise<void>;
@@ -94,6 +101,7 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
                 collectionSlug: collection.slug,
                 method: 'vouched',
                 email: body.email,
+                claims: body.claims as SignInClaims | undefined,
                 returnTo: body.returnTo ?? '/',
                 headers: new Headers({ 'set-cookie': 'flow=; Path=/; Max-Age=0' }),
                 verifyUser: async ({ user }) => {
@@ -249,6 +257,63 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
       }),
     ]);
     expect(loginContexts).toEqual([]);
+  });
+
+  it('passes beforeSignIn hooks `{}` when the method sends no claims', async () => {
+    expect((await vouch('users', { email: 'claims-none@example.com' })).status).toBe(200);
+
+    expect(hookCalls.map(({ claims }) => claims)).toEqual([{}]);
+  });
+
+  it('passes the method claims to beforeSignIn hooks, frozen so no hook changes what a later one sees', async () => {
+    const response = await vouch('users', {
+      email: 'claims@example.com',
+      claims: { groups: ['app-admins'], dept: 'ops' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(hookCalls).toHaveLength(1);
+
+    const { claims } = hookCalls[0];
+
+    expect(claims).toEqual({ groups: ['app-admins'], dept: 'ops' });
+    expect(Object.isFrozen(claims)).toBe(true);
+    expect(Object.isFrozen(claims.groups)).toBe(true);
+  });
+
+  it('refuses claims that are not an object, or groups that are not a bounded list of names, before any user exists', async () => {
+    const cases: [unknown, string][] = [
+      [['groups'], 'claims'],
+      [{ groups: 'app-admins' }, '`groups`'],
+      [{ groups: ['app-admins', 7] }, '`groups`'],
+      [{ groups: null }, '`groups`'],
+      [{ groups: Array.from({ length: 1001 }, (_, index) => `group-${index}`) }, '1,000'],
+      [{ groups: ['x'.repeat(257)] }, '256'],
+    ];
+
+    for (const [index, [claims, named]] of cases.entries()) {
+      const email = `bad-claims-${index}@example.com`;
+      const response = await vouch('users', { email, claims });
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { detail?: string }).detail).toContain(named);
+      expect(await users('users', email)).toEqual([]);
+    }
+
+    expect(verified).toEqual([]);
+    expect(hookCalls).toEqual([]);
+  });
+
+  it('accepts 1,000 groups of 256 characters, and an empty groups list', async () => {
+    const groups = Array.from({ length: 1000 }, (_, index) => `${index}`.padEnd(256, 'g'));
+
+    expect((await vouch('users', { email: 'many@example.com', claims: { groups } })).status).toBe(
+      200,
+    );
+    expect(
+      (await vouch('users', { email: 'none@example.com', claims: { groups: [] } })).status,
+    ).toBe(200);
+    expect(hookCalls.map(({ claims }) => claims.groups?.length)).toEqual([1000, 0]);
   });
 
   it('issues no session when verifyUser throws, and runs no beforeSignIn hook', async () => {

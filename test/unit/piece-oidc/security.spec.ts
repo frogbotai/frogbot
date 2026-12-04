@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { pieceCapabilities } from '../../../packages/frogbot/src/pieces/types.js';
 import { createOidc, oidcAccount } from '../../../packages/pieces/piece-oidc/src/index.js';
 import { createOkta } from '../../../packages/pieces/piece-okta/src/index.js';
 
@@ -39,10 +40,12 @@ describe('requested userinfo claims', () => {
     userinfo,
     claims,
     token = idToken(),
+    logger,
   }: {
     userinfo: Record<string, unknown>;
     claims?: string[];
     token?: string;
+    logger?: { warn: (message: string) => void };
   }) => {
     vi.stubGlobal(
       'fetch',
@@ -78,6 +81,7 @@ describe('requested userinfo claims', () => {
       nonce,
       claims,
       label: 'Okta',
+      logger,
     });
   };
 
@@ -124,9 +128,95 @@ describe('requested userinfo claims', () => {
     ).rejects.toMatchObject({ code: 'oauth.account' });
   });
 
-  it('passes a non-array groups claim on, for core to refuse', async () => {
-    await expect(
-      lookup({ userinfo: { groups: 'app-admins' }, claims: ['groups'] }),
-    ).resolves.toMatchObject({ claims: { groups: 'app-admins' } });
+  it('passes an empty groups list on, not as missing', async () => {
+    await expect(lookup({ userinfo: { groups: [] }, claims: ['groups'] })).resolves.toMatchObject({
+      claims: { groups: [] },
+    });
+  });
+
+  it('refuses a groups claim that is not a list of names, naming it', async () => {
+    for (const groups of ['app-admins', ['app-admins', 7], { admins: true }]) {
+      await expect(lookup({ userinfo: { groups }, claims: ['groups'] })).rejects.toMatchObject({
+        code: 'oauth.account',
+        message:
+          "Okta sent a `groups` claim that isn't a list of names, so the sign-in was refused.",
+      });
+    }
+  });
+
+  it('logs the fix for the operator and keeps it out of the error', async () => {
+    const warn = vi.fn();
+    const refused = lookup({ userinfo: {}, claims: ['groups'], logger: { warn } });
+
+    await expect(refused).rejects.toMatchObject({
+      code: 'oauth.account',
+      hint: 'Sign in with another account, or check `detail`.',
+    });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`groups`'));
+  });
+});
+
+describe('scopes for requested claims', () => {
+  const required = (method: ReturnType<typeof createOidc>) =>
+    method[pieceCapabilities].oauth?.scopes?.required;
+
+  it('asks for the groups scope only on the Okta org authorization server', () => {
+    const org = createOkta({ issuer: 'https://acme.okta.com', oauth, claims: ['groups'] });
+    const custom = createOkta({
+      issuer: 'https://acme.okta.com/oauth2/default',
+      oauth,
+      claims: ['groups'],
+    });
+
+    expect(required(org)).toEqual(['openid', 'email', 'profile', 'groups']);
+    expect(required(custom)).toEqual(['openid', 'email', 'profile']);
+    expect(required(createOkta({ issuer: 'https://acme.okta.com', oauth }))).toEqual([
+      'openid',
+      'email',
+      'profile',
+    ]);
+  });
+
+  it('never adds a scope on its own for other OpenID Connect providers', () => {
+    expect(
+      required(createOidc({ issuer: 'https://login.example.com', oauth, claims: ['groups'] })),
+    ).toEqual(['openid', 'email', 'profile']);
+  });
+
+  it('requests the scopes listed in `scopes`, once each', () => {
+    const custom = createOkta({
+      issuer: 'https://acme.okta.com/oauth2/default',
+      oauth,
+      claims: ['groups'],
+      scopes: ['groups'],
+    });
+
+    const org = createOkta({
+      issuer: 'https://acme.okta.com',
+      oauth,
+      claims: ['groups'],
+      scopes: ['groups'],
+    });
+
+    const oidc = createOidc({ issuer: 'https://login.example.com', oauth, scopes: ['app:read'] });
+
+    expect(required(custom)).toEqual(['openid', 'email', 'profile', 'groups']);
+    expect(required(org)).toEqual(['openid', 'email', 'profile', 'groups']);
+    expect(required(oidc)).toEqual(['openid', 'email', 'profile', 'app:read']);
+    expect(oidc[pieceCapabilities].oauth?.scopes?.catalog).toMatchObject({
+      'app:read': 'app:read',
+    });
+  });
+
+  it('refuses claims or scopes that are not distinct, non-empty names at boot', () => {
+    for (const claims of ['groups', [''], ['groups', 'groups'], [7]]) {
+      expect(() =>
+        createOidc({ issuer: 'https://login.example.com', oauth, claims: claims as string[] }),
+      ).toThrow('`claims` must be a list of distinct, non-empty names.');
+    }
+
+    expect(() =>
+      createOkta({ issuer: 'https://acme.okta.com', oauth, scopes: ['groups', 'groups'] }),
+    ).toThrow('`scopes` must be a list of distinct, non-empty names.');
   });
 });
