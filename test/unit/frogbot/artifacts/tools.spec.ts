@@ -55,4 +55,11 @@ describe('artifact tool conflicts', () => {
       await tool('artifact_edit')({ id: 7, baseRevision: 2, find: 'raw', replace: 'x' }, ctx),
     ).toMatchObject({ code: 'version_conflict', latestContent: 'compact:17' });
   });
+
+  it('takes an artifact pointer as the id, and refuses another kind of pointer', async () => {
+    const ctx = ctxWith(() => Promise.reject(new Error('unreachable')));
+
+    expect(await tool('artifact_read')({ id: 'artifact:7' }, ctx)).toMatchObject({ id: 7 });
+    await expect(tool('artifact_read')({ id: 'asset:7' }, ctx)).rejects.toThrow();
+  });
 });
