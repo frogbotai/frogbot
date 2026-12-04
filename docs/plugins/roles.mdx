@@ -158,6 +158,34 @@ rolesPlugin({
 
 The resolver must return listed slugs. Its result is cached once per request and shared by predicates and `allow()` clauses.
 
+## Roles from sign-in claims
+
+Use `fromClaims` to take roles from an identity provider, such as Okta groups. Key it by sign-in method slug. Each sign-in through a listed method replaces the user's roles with what the function returns:
+
+```ts
+auth: {
+  maxSessionAge: 8 * 60 * 60,
+  signIn: [createOkta({ issuer, oauth, claims: ['groups'] }), google],
+}
+
+rolesPlugin({
+  roles: ['admin', 'member'],
+  fromClaims: {
+    okta: ({ claims }) => (claims.groups?.includes('app-admins') ? ['admin', 'member'] : ['member']),
+  },
+})
+```
+
+The method must list the claim in its `claims` option, as [Pass groups to beforeSignIn](/authentication/sign-in#pass-groups-to-beforesignin) shows. The function gets `{ claims, user, req }` and may be async.
+
+- **Every sign-in rewrites.** Removing someone from `app-admins` in Okta removes `admin` at their next Okta sign-in. `[]` means no roles. `defaultRole` still applies only when a user is created.
+- **Other methods leave roles alone.** A Google or password sign-in by the same person changes nothing, because only listed methods sync.
+- **Synced roles are read-only.** The plugin adds a read-only `rolesSyncedBy` field naming the method that last wrote the roles, shown in the admin as **Roles managed by: Okta**. While that method is in `fromClaims`, the `roles` field is read-only for that user, and an update without `overrideAccess` leaves the roles as they are. Accounts that never signed in through a listed method, such as contractors added by hand, stay editable. Remove the method from `fromClaims` to make its users editable again.
+- **Mistakes refuse the sign-in.** A role the function returns that isn't in `roles` refuses the sign-in, and nothing is written. A requested claim the provider doesn't send refuses it too, so a broken groups setup can't demote every admin.
+- **A removed role lasts until the session ends.** Roles are read at sign-in, and refreshing a session doesn't sign in again. Set [`auth.maxSessionAge`](/authentication/overview#config-options) to make people sign in again after a set time. Removing access at once needs SCIM, which FrogBot doesn't support yet.
+
+Keep one admin who signs in with a password, so a bad `fromClaims` deploy can still be fixed in the app. `fromClaims` writes the `roles` field, which the default resolver reads; a custom [`resolveRoles`](#custom-role-sources) must read `user.roles` for synced roles to count. It throws at startup without `roles`, when a key isn't a sign-in method of the `users` collection, or when `users` already has a `rolesSyncedBy` field.
+
 ## Bootstrap access
 
 The plugin does not promote the first user. Bootstrap privileged assignments explicitly with FrogBot's Local API from a seed or migration, with `overrideAccess: true`:
@@ -191,6 +219,7 @@ For application-managed onboarding, add a userland collection hook that derives 
 | `defaultRole` | `string` | — | Role assigned to new users through the injected field's `defaultValue`. Must be listed in `roles`. |
 | `resolveRoles` | `(req: FrogBotRequest) => RoleSlug[]` | Reads `req.user.roles` | Synchronous resolver for a request's roles. See [Custom role sources](#custom-role-sources). |
 | `rolesFieldAccess` | `{ create?: FieldAccess; read?: FieldAccess; update?: FieldAccess }` | Default field access | Access for the injected `roles` field. See [Role field access](#role-field-access). |
+| `fromClaims` | `Record<string, ({ claims, user, req }) => RoleSlug[] \| Promise<RoleSlug[]>>` | — | Role mappings keyed by sign-in method slug. Each sign-in through a listed method replaces the user's roles, which turn read-only. See [Roles from sign-in claims](#roles-from-sign-in-claims). |
 
 The plugin injects the `roles` field into the `users` collection only, and only when that collection has auth enabled.
 
