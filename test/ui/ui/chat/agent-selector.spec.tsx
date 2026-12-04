@@ -98,4 +98,36 @@ describe('AgentSelector', () => {
     expect(trigger.querySelector('img')?.getAttribute('src')).toBe('/ada.png');
     expect(trigger.querySelector('svg.fb-composer-select__icon')).toBeNull();
   });
+
+  it('leaves hidden agents out, unless the chat is already on one', async () => {
+    const user = userEvent.setup();
+    const hidden = { ...agentManifest.agents[1], slug: 'drafts', label: 'Drafts', hidden: true };
+    const fetchHidden = vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        Response.json(
+          String(input).endsWith('/agents')
+            ? { ...agentManifest, agents: [...agentManifest.agents, hidden] }
+            : manifest,
+        ),
+      ),
+    );
+
+    const view = (selectedAgent: string) => (
+      <ChatProvider adapter={createRestChatAdapter({ fetch: fetchHidden })}>
+        <AgentSelector selectedAgent={selectedAgent} onAgentChange={vi.fn()} />
+      </ChatProvider>
+    );
+
+    const { unmount } = render(view('support'));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Ada/ })).toBeTruthy());
+    await user.click(screen.getByRole('button', { name: /Ada/ }));
+
+    expect(screen.queryByRole('menuitem', { name: /Drafts/ })).toBeNull();
+
+    unmount();
+    render(view('drafts'));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Drafts/ })).toBeTruthy());
+  });
 });

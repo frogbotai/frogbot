@@ -1126,6 +1126,37 @@ describe('ChatViewClient', () => {
       expect(lastChatProps()).toHaveProperty('readonlyNotice');
     });
 
+    it('opens an existing chat of a hidden agent with its composer, and keeps the agent out of the picker', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [coordinator, agentEntry('drafts', { hidden: true }), agentEntry('writer')],
+      };
+
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'drafts', chatId: 'chat-1' });
+
+      await waitFor(() =>
+        expect(lastChatProps()).toMatchObject({ agent: 'drafts', chatId: 'chat-1' }),
+      );
+
+      expect(lastChatProps()).not.toHaveProperty('readonlyNotice');
+      expect(lastChatProps()).toHaveProperty('composerStartSlot');
+    });
+
+    it('never opens New chat on a hidden agent, even from a saved pick', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [agentEntry('drafts', { hidden: true }), coordinator],
+      };
+
+      mocks.getPreference.mockResolvedValue({ agent: 'drafts', model: 'openai/test' });
+
+      renderChatView({ agent: 'drafts' });
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'coordinator' }));
+    });
+
     it('opens an existing chat on its own agent with pickers: false', async () => {
       mocks.manifest = {
         defaultAgent: 'coordinator',

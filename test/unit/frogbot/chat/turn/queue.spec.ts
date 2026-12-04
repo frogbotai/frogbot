@@ -38,7 +38,13 @@ const message = {
   author: { user: { collection: 'users', id: 'user-1' } },
 };
 
-function makeFrogBot({ mode }: { mode?: AgentConfig['mode'] }): FrogBot {
+function makeFrogBot({
+  mode,
+  queued = message,
+}: {
+  mode?: AgentConfig['mode'];
+  queued?: typeof message & { author: { via?: 'code' } };
+}): FrogBot {
   const chat = { id: 'chat-1', agent: 'helper', user: 'user-1' };
   const user = { id: 'user-1' };
   const frogbot = {
@@ -56,7 +62,7 @@ function makeFrogBot({ mode }: { mode?: AgentConfig['mode'] }): FrogBot {
     createRequest: vi.fn(({ user: actor }: { user?: unknown } = {}) =>
       Promise.resolve({ frogbot, user: actor ?? null, context: {} }),
     ),
-    find: vi.fn(() => Promise.resolve({ docs: [message] })),
+    find: vi.fn(() => Promise.resolve({ docs: [queued] })),
     findByID: vi.fn(({ collection }: { collection: string }) =>
       Promise.resolve(collection === 'chats' ? chat : user),
     ),
@@ -81,6 +87,18 @@ describe('runQueuedTurn and agent modes', () => {
     expect(mocks.updateIfVersion).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'message-1', data: { deletedAt: expect.any(String) } }),
     );
+  });
+
+  it('runs a message that code queued on a subagent chat', async () => {
+    await runQueuedTurn({
+      frogbot: makeFrogBot({
+        mode: 'subagent',
+        queued: { ...message, author: { ...message.author, via: 'code' } },
+      }),
+      chatId: 'chat-1',
+    });
+
+    expect(mocks.streamTurn).toHaveBeenCalledOnce();
   });
 
   it('runs a queued message to an agent people can chat with', async () => {

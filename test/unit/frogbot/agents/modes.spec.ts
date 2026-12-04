@@ -59,8 +59,11 @@ function makeRequest({
     user: { id: 'user-1' },
     frogbot: {
       agents: Object.fromEntries(agents.map((agent) => [agent.slug, agent])),
-      config: { ai: { ...ai, ...(chat ? { chat } : {}) } },
-      findByID: vi.fn(() => Promise.resolve({ id: 'chat-1', agent: slug })),
+      config: {
+        ai: { ...ai, ...(chat ? { chat } : {}) },
+        chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' },
+      },
+      findByID: vi.fn(() => Promise.resolve({ id: 'chat-1', agent: slug, user: 'user-1' })),
       logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
     },
   }) as unknown as FrogBotRequest;
@@ -70,7 +73,7 @@ const slugs = async (req: FrogBotRequest) =>
   (await getAgentManifest({ req })).agents.map(({ slug }) => slug);
 
 describe('agent modes in the chat manifest', () => {
-  it('lists primary and all agents, and leaves out subagent and hidden ones', async () => {
+  it('lists primary, all and hidden agents, flags the hidden one, and leaves out subagents', async () => {
     const req = makeRequest({
       agents: [
         makeAgent('coordinator', { mode: 'primary' }),
@@ -82,14 +85,32 @@ describe('agent modes in the chat manifest', () => {
 
     const manifest = await getAgentManifest({ req });
 
-    expect(manifest.agents.map(({ slug, mode }) => [slug, mode])).toEqual([
-      ['coordinator', 'primary'],
-      ['writer', 'all'],
+    expect(manifest.agents.map(({ slug, mode, hidden }) => [slug, mode, hidden])).toEqual([
+      ['coordinator', 'primary', undefined],
+      ['secret', 'all', true],
+      ['writer', 'all', undefined],
     ]);
     expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual(['coordinator', 'writer']);
   });
 
-  it('the root manifest leaves out the same agents as GET /api/agents', async () => {
+  it('never opens New chat on a hidden agent', async () => {
+    const req = makeRequest({
+      agents: [makeAgent('secret', { hidden: true }), makeAgent('writer')],
+    });
+
+    await expect(getAgentManifest({ req })).resolves.toMatchObject({ defaultAgent: 'writer' });
+  });
+
+  it('does not run access rules for subagent agents', async () => {
+    const access = vi.fn(() => true);
+    const req = makeRequest({ agents: [makeAgent('helper', { mode: 'subagent', access })] });
+
+    await getAgentManifest({ req });
+
+    expect(access).not.toHaveBeenCalled();
+  });
+
+  it('the root manifest leaves out the same agents as GET /api/agents, and hidden ones', async () => {
     const blocked = 'openai/blocked' as AgentModelId;
     const locked = makeAgent('locked');
 
@@ -109,8 +130,8 @@ describe('agent modes in the chat manifest', () => {
       generate: ({ model }) => model !== blocked,
     };
 
-    expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual(await slugs(req));
-    expect(await slugs(req)).toEqual(['writer']);
+    expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual(['writer']);
+    expect(await slugs(req)).toEqual(['drafts', 'writer']);
   });
 
   it('opens the configured default agent', async () => {
@@ -140,12 +161,15 @@ describe('agent modes in the chat manifest', () => {
     expect(JSON.stringify(manifest)).not.toContain('coordinator');
   });
 
-  it('returns no default rather than a subagent when nothing is listed', async () => {
+  it('returns no default rather than a subagent or hidden agent when nothing else is listed', async () => {
     const req = makeRequest({
       agents: [makeAgent('helper', { mode: 'subagent' }), makeAgent('secret', { hidden: true })],
     });
 
-    await expect(getAgentManifest({ req })).resolves.toEqual({ defaultAgent: '', agents: [] });
+    await expect(getAgentManifest({ req })).resolves.toMatchObject({
+      defaultAgent: '',
+      agents: [{ slug: 'secret', hidden: true }],
+    });
   });
 
   it('sends pickers: false only when ai.chat turns the pickers off', async () => {
@@ -180,7 +204,8 @@ describe('a direct chat turn to a subagent', () => {
 
   it.each([
     ['/agents/:slug', 'post', { prompt: 'Hello' }],
-    ['/agents/:slug/chats/:chatId/settle', 'post', { toolCallId: 'call-1', dismissed: true }],
+    ['/agents/:slug/chats/:chatId/settle', 'post', { toolCallId: 'call-1', output: 'Blue' }],
+    ['/agents/:slug/chats/:chatId/settle', 'post', { toolCallId: 'call-1', approved: true }],
     ['/agents/:slug/chats/:chatId/messages/:messageId', 'patch', { delivery: 'steer' }],
   ])('is refused with agent.subagent-only on %s %s', async (path, method, body) => {
     const helper = makeAgent('helper', { mode: 'subagent' });
