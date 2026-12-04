@@ -10,6 +10,7 @@ import { branchChat, resolveChatContext } from 'frogbot/test';
 import { saveChatAsset } from 'frogbot/tools';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { deleteChatAssets } from '../../packages/frogbot/dist/chat/deleteChatAssets.js';
 import type { AgentModelMessagesProps } from '../../packages/frogbot/dist/uploads/toAgentModelMessages.js';
 import { toAgentModelMessages } from '../../packages/frogbot/dist/uploads/toAgentModelMessages.js';
 import { CHAT_ASSETS_SLUG } from '../../packages/frogbot/src/chat/collections/assets.js';
@@ -33,7 +34,7 @@ import {
   zipBomb,
 } from '../__helpers/shared/office.js';
 import type { Chat, Config } from './frogbot-types.js';
-import { agentSlug, chatsSlug, messagesSlug, usersSlug } from './shared.js';
+import { agentSlug, boardsSlug, chatsSlug, messagesSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -630,6 +631,38 @@ describe('chat assets', () => {
 
     expect(left.docs).toEqual([]);
     expect(await exists(await storedPath(shared.filename))).toBe(false);
+  });
+
+  it('keeps assets a registered source of another chat names, by relationship or text', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const related = await savedAsset(chatId);
+    const named = await savedAsset(chatId);
+    const unused = await savedAsset(chatId);
+
+    await booted.frogbot.create({
+      collection: boardsSlug,
+      data: {
+        chat: branch,
+        assets: [related.id],
+        content: { image: `asset:${named.id}` },
+      } as never,
+      overrideAccess: true,
+    });
+
+    const cleanup = deleteChatAssets({
+      chatsSlug,
+      messagesSlug,
+      assetsSlug: CHAT_ASSETS_SLUG,
+      sources: [{ collection: boardsSlug, relationships: ['assets'], fields: ['content'] }],
+    });
+
+    await cleanup({ id: chatId, req: await requestFor(owner) } as never);
+
+    expect((await readAsset(related.id)).chat).toBe(branch);
+    expect((await readAsset(named.id)).chat).toBe(branch);
+    expect(await exists(await storedPath(related.filename))).toBe(true);
+    expect(await exists(await storedPath(unused.filename))).toBe(false);
   });
 
   it('keeps an asset another chat names in plain text', async () => {

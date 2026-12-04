@@ -1,8 +1,8 @@
-import { type FrogBotRequest, readPieceFile } from 'frogbot/pieces';
+import { type FrogBotRequest, pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 export const fileInput = z.object({
-  fileId: z.union([z.string(), z.number()]).meta({ description: 'A FrogBot files document id.' }),
+  fileId: pieceFileId,
   name: z.string().optional().meta({ description: 'The file name; defaults to the stored one.' }),
 });
 
@@ -12,7 +12,7 @@ export async function loadFile(
   value: z.output<typeof fileInput>,
   overrideAccess: boolean,
 ) {
-  const file = await readPieceFile(req, 'HubSpot', { id: value.fileId, req, overrideAccess });
+  const file = await readPieceFile(req, 'HubSpot', { id: value.fileId, overrideAccess });
 
   return {
     data: new Uint8Array(file.data),

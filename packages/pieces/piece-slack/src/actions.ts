@@ -296,7 +296,6 @@ export const getFile = defineAction({
 
     const saved = await createPieceFile(req, 'Slack', {
       file: { data, name, mimetype: mimeType, size: data.length },
-      req,
       overrideAccess,
     });
 

@@ -1,4 +1,4 @@
-import { readPieceFile } from 'frogbot/pieces';
+import { pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { XeroClient, XeroJSON } from './client.js';
@@ -455,7 +455,7 @@ const uploadAttachmentInput = z.object({
     'RepeatingInvoices',
   ]),
   resourceId: z.string().min(1),
-  file: z.union([z.string(), z.number()]),
+  file: pieceFileId,
   fileName: z.string().min(1),
   contentType: z.string().min(1).default('application/octet-stream'),
   includeOnline: z.boolean().default(false),
@@ -472,7 +472,6 @@ const uploadAttachment = defineAction({
   async run({ input, client, req, overrideAccess }) {
     const { data } = await readPieceFile(req, 'Xero', {
       id: input.file,
-      req,
       overrideAccess,
       maxBytes: XERO_ATTACHMENT_LIMIT,
     }).catch((error: unknown) => {

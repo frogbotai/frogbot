@@ -132,6 +132,28 @@ describe('readPointer', () => {
     expect(Buffer.from(file.data).toString()).toBe('%PDF');
   });
 
+  it('refuses a file over maxBytes before reading it', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 12, filename: 'big.pdf', filesize: 50 });
+    const req = request({ findByID });
+
+    await expect(readPointer({ req, pointer: 'asset:12', maxBytes: 10 })).rejects.toMatchObject({
+      code: 'chat.file-too-large',
+      message: "File 'asset:12' is larger than 10 bytes.",
+    });
+    expect(getFileByPath).not.toHaveBeenCalled();
+  });
+
+  it('returns a Buffer and a generic type for a file stored without one', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 12, filename: 'blob' });
+
+    getFileByPath.mockResolvedValue({ data: Buffer.from('x') });
+
+    const file = await readPointer({ req: request({ findByID }), pointer: 'asset:12' });
+
+    expect(Buffer.isBuffer(file.data)).toBe(true);
+    expect(file.mimeType).toBe('application/octet-stream');
+  });
+
   it('reads a file pointer from the files collection', async () => {
     const findByID = vi
       .fn()

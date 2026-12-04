@@ -2,11 +2,25 @@ import { pagedDelete } from '../collections/bulkDelete.js';
 import type { CollectionBeforeDeleteHook, DocID } from '../collections/config/types.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { POINTER_ID_SOURCE } from '../uploads/pointer.js';
 
-type DeleteChatAssetsProps = {
+/** A per-chat collection whose documents can name a chat asset. */
+export type AssetReferenceSource = {
+  collection: string;
+  /** The relationship to the chats collection. Defaults to `chat`. */
+  chatField?: string;
+  /** Fields scanned for `asset:<id>` text and `file-reference` parts. */
+  fields?: string[];
+  /** Relationship fields to the assets collection, read as asset ids. */
+  relationships?: string[];
+};
+
+export type DeleteChatAssetsProps = {
   chatsSlug: string;
   messagesSlug: string;
   assetsSlug: string;
+  /** Collections other than messages whose documents can name an asset, such as artifacts. */
+  sources?: AssetReferenceSource[];
 };
 
 const PAGE = 200;
@@ -26,14 +40,21 @@ function deletingChats(req: FrogBotRequest): Set<string> {
 
 /**
  * Deletes a chat's assets and their stored files when the chat is deleted for good. An asset that
- * another chat of the same person still references, such as a branch, moves to that chat instead,
- * so it keeps its files.
+ * another chat of the same person still references, in a message or in a document of `sources`,
+ * moves to that chat instead, so it keeps its files. It must run first in the chats collection's
+ * `beforeDelete`, before any hook that deletes the chat's messages, or a bulk delete strands assets.
  */
 export function deleteChatAssets({
   chatsSlug,
   messagesSlug,
   assetsSlug,
+  sources = [],
 }: DeleteChatAssetsProps): CollectionBeforeDeleteHook {
+  const scanned: AssetReferenceSource[] = [
+    { collection: messagesSlug, fields: ['parts'] },
+    ...sources,
+  ];
+
   return async ({ id, req }) => {
     const deleting = deletingChats(req);
     deleting.add(String(id));
@@ -53,7 +74,7 @@ export function deleteChatAssets({
     const kept = await otherChatReferences({
       req,
       chatsSlug,
-      messagesSlug,
+      sources: scanned,
       chatId: id,
       deleting,
       assets: new Map(docs.map((doc) => [String(doc.id), doc.id])),
@@ -95,7 +116,7 @@ export function deleteChatAssets({
 async function otherChatReferences({
   req,
   chatsSlug,
-  messagesSlug,
+  sources,
   chatId,
   deleting,
   assets,
@@ -103,7 +124,7 @@ async function otherChatReferences({
 }: {
   req: FrogBotRequest;
   chatsSlug: string;
-  messagesSlug: string;
+  sources: AssetReferenceSource[];
   chatId: DocID;
   deleting: Set<string>;
   assets: Map<string, DocID>;
@@ -125,18 +146,54 @@ async function otherChatReferences({
 
   if (user === undefined) return kept;
 
+  for (const source of sources) {
+    await scanSource({ req, source, user, chatId, since }, (target, ids) => {
+      if (deleting.has(String(target))) return;
+
+      for (const id of ids) {
+        const asset = assets.get(id);
+
+        if (asset !== undefined && !kept.has(asset)) kept.set(asset, target);
+      }
+    });
+  }
+
+  return kept;
+}
+
+async function scanSource(
+  {
+    req,
+    source,
+    user,
+    chatId,
+    since,
+  }: {
+    req: FrogBotRequest;
+    source: AssetReferenceSource;
+    user: DocID;
+    chatId: DocID;
+    since?: string;
+  },
+  found: (chat: DocID, ids: string[]) => void,
+): Promise<void> {
+  const { collection, chatField = 'chat', fields = [], relationships = [] } = source;
+  const select = Object.fromEntries(
+    [chatField, ...fields, ...relationships].map((field) => [field, true as const]),
+  );
+
   for (let after: DocID | undefined; ;) {
     const result = await req.frogbot.find({
-      collection: messagesSlug,
+      collection,
       where: {
         and: [
-          { chat: { not_equals: chatId } },
-          { 'chat.user': { equals: user } },
-          ...(since ? [{ createdAt: { greater_than_equal: since } }] : []),
+          { [chatField]: { not_equals: chatId } },
+          { [`${chatField}.user`]: { equals: user } },
+          ...(since ? [{ updatedAt: { greater_than_equal: since } }] : []),
           ...(after !== undefined ? [{ id: { greater_than: after } }] : []),
         ],
       },
-      select: { chat: true, parts: true },
+      select,
       depth: 0,
       limit: PAGE,
       page: 1,
@@ -146,34 +203,46 @@ async function otherChatReferences({
       trash: true,
     });
 
-    for (const message of result.docs) {
-      const target = docID(message.chat);
+    for (const doc of result.docs) {
+      const target = docID(doc[chatField]);
 
-      if (target === undefined || deleting.has(String(target))) continue;
+      if (target === undefined) continue;
 
-      for (const part of Array.isArray(message.parts) ? message.parts : []) {
-        for (const id of referencedAssets(part)) {
-          const asset = assets.get(id);
+      found(target, [
+        ...fields.flatMap((field) => listOf(doc[field]).flatMap(referencedAssets)),
+        ...relationships.flatMap((field) =>
+          listOf(doc[field]).flatMap((value) => {
+            const id = docID(value);
 
-          if (asset !== undefined && !kept.has(asset)) kept.set(asset, target);
-        }
-      }
+            return id === undefined ? [] : [String(id)];
+          }),
+        ),
+      ]);
     }
 
     const last = result.docs.at(-1);
 
-    if (!result.hasNextPage || !last) return kept;
+    if (!result.hasNextPage || !last) return;
 
     after = last.id;
   }
 }
 
-const ASSET_POINTERS = /(?<![A-Za-z0-9_-])asset:([A-Za-z0-9_-]{1,64})(?![A-Za-z0-9_-])/g;
+function listOf(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+
+  return value === undefined || value === null ? [] : [value];
+}
+
+const ASSET_POINTERS = new RegExp(
+  `(?<![A-Za-z0-9_-])asset:(${POINTER_ID_SOURCE})(?![A-Za-z0-9_-])`,
+  'g',
+);
 
 function referencedAssets(part: unknown): string[] {
-  if (typeof part !== 'object' || part === null) return [];
+  const { type, id } =
+    typeof part === 'object' && part !== null ? (part as { type?: unknown; id?: unknown }) : {};
 
-  const { type, id } = part as { type?: unknown; id?: unknown };
   const ids =
     type === 'file-reference' && (typeof id === 'string' || typeof id === 'number')
       ? [String(id)]

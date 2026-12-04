@@ -238,6 +238,6 @@ describe('file-helper', () => {
         req: denied.req,
         input: { file: 'source', format: 'text' },
       }),
-    ).rejects.toThrow("File 'source' is unavailable.");
+    ).rejects.toThrow("File 'file:source' is unavailable.");
   });
 });
