@@ -150,3 +150,69 @@ test('a hovered side panel back button stays inside the bar start that clips it'
   expect((await rect(page, '#b')).left).toBeGreaterThanOrEqual(clipLeft);
   expect((await rect(page, '#b')).left).toBe(restLeft - 4);
 });
+
+test('in RTL a hovered integration row slides left and stays inside the picker', async ({
+  page,
+}) => {
+  await load(
+    page,
+    `<div dir="rtl">
+      <div class="frogbot-connections__picker" id="p" style="width: 320px">
+        <button class="frogbot-connections__piece fb-slide-right-1" id="row" type="button"><span><strong>Slack</strong></span></button>
+      </div>
+    </div>`,
+  );
+
+  const rest = await rect(page, '#row');
+
+  await page.locator('#row').hover();
+  await settle(page, '#row');
+
+  const clipLeft = await page
+    .locator('#p')
+    .evaluate((element) => element.getBoundingClientRect().left + element.clientLeft);
+
+  const moved = await rect(page, '#row');
+
+  expect(moved.left - rest.left, 'px moved on hover, negative is left').toBe(-4);
+  expect(moved.left).toBeGreaterThanOrEqual(clipLeft);
+});
+
+for (const { name, markup, point } of [
+  {
+    name: 'a lifted button keeps the 4px band under it',
+    markup:
+      '<button class="fb-button fb-button--default fb-button--size-default fb-slide-up-1" id="c" type="button">Save</button>',
+    point: (box: DOMRect) => ({ x: box.left + box.width / 2, y: box.bottom - 2 }),
+  },
+  {
+    name: 'a row slid right keeps the 4px band it left',
+    markup:
+      '<div style="width: 240px"><button class="frogbot-settings-nav__item fb-slide-right-1" id="c" style="display: block; width: 100%" type="button">Account</button></div>',
+    point: (box: DOMRect) => ({ x: box.left + 2, y: box.top + box.height / 2 }),
+  },
+  {
+    name: 'a Payload dialog button keeps the 4px band under it',
+    markup:
+      '<div class="dialog__footer"><button class="btn btn--style-secondary" id="c" type="button">Cancel</button></div>',
+    point: (box: DOMRect) => ({ x: box.left + box.width / 2, y: box.bottom - 2 }),
+  },
+]) {
+  test(`hit testing: ${name}`, async ({ page }) => {
+    await load(page, markup);
+
+    const box = await page.locator('#c').evaluate((element) => element.getBoundingClientRect());
+    const { x, y } = point(box);
+
+    await page.mouse.move(x, y);
+    await settle(page, '#c');
+
+    expect(
+      await page.locator('#c').evaluate((element) => getComputedStyle(element).transform),
+    ).not.toBe('none');
+    expect(
+      await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, { x, y }),
+      'the control still owns the point it slid away from',
+    ).toBe('c');
+  });
+}

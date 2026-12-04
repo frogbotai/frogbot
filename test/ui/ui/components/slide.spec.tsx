@@ -186,16 +186,33 @@ describe('slide defaults', () => {
 describe('Payload button selectors', () => {
   const root = resolve('packages/ui/src');
   const utilities = readFileSync(join(root, 'utilities.css'), 'utf8');
-  const lists = [...utilities.matchAll(/:where\(([^()]*)\)/g)].map(([, list]) =>
-    list
-      .split(',')
-      .map((selector) => selector.trim())
-      .filter((selector) => selector.startsWith('.')),
+  const reducedAt = utilities.indexOf('prefers-reduced-motion');
+  const rules = [...utilities.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+    ({ 1: prelude, 2: body, index }) => ({ at: index, body, prelude }),
   );
 
-  const [transition, ...rest] = lists.filter((list) => list.length > 0);
-  const reducedMotion = rest.pop() ?? [];
-  const hover = rest.flat();
+  const payload = (rule: { prelude: string }) =>
+    [...rule.prelude.matchAll(/:where\(([^()]*)\)/g)].flatMap(([, list]) =>
+      list
+        .split(',')
+        .map((selector) => selector.trim())
+        .filter((selector) => selector.startsWith('.') && !selector.startsWith('.fb-slide-')),
+    );
+
+  const where = (test: (rule: { at: number; body: string; prelude: string }) => boolean) =>
+    rules.filter(test).flatMap(payload);
+
+  const transition = where(({ body }) => /\btransition:/.test(body));
+  const hover = where(({ at, body }) => at < reducedAt && /transform: translate/.test(body));
+  const reducedMotion = where(({ at }) => at > reducedAt);
+  const anchored = where(({ body }) => /position: relative/.test(body));
+  const hitArea = where(
+    ({ body, prelude }) => prelude.includes('::after') && /content:/.test(body),
+  );
+
+  const reach = where(
+    ({ body, prelude }) => prelude.includes('::after') && /inset-(?:block|inline)-/.test(body),
+  );
 
   const stillOnPurpose: string[] = [];
 
@@ -204,6 +221,12 @@ describe('Payload button selectors', () => {
     expect([...hover].sort()).toEqual([...transition].sort());
     expect(new Set(hover).size).toBe(hover.length);
     expect([...reducedMotion].sort()).toEqual([...transition].sort());
+  });
+
+  it('keeps the hit area of every listed control where it was while it slides', () => {
+    expect([...anchored].sort()).toEqual([...transition].sort());
+    expect([...hitArea].sort()).toEqual([...transition].sort());
+    expect([...reach].sort()).toEqual([...transition].sort());
   });
 
   it('lists every .btn that FrogBot styles, or marks it as staying still', () => {

@@ -135,4 +135,22 @@ describe('unslidButtons', () => {
       ),
     ).toEqual([2]);
   });
+
+  it('checks Radix triggers and close buttons that render their own button, not asChild ones', () => {
+    expect(
+      lines(
+        'export function A() {',
+        '  return (',
+        '    <>',
+        '      <DropdownMenuTrigger className="fb-x">a</DropdownMenuTrigger>',
+        '      <Primitive.Close className="fb-x">b</Primitive.Close>',
+        '      <PopoverTrigger asChild><Button>c</Button></PopoverTrigger>',
+        '      <DialogClose className="fb-x fb-slide-up-1">d</DialogClose>',
+        '      <TabsTrigger value="a">e</TabsTrigger>',
+        '    </>',
+        '  );',
+        '}',
+      ),
+    ).toEqual([4, 5]);
+  });
 });
