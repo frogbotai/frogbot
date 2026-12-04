@@ -7,6 +7,7 @@ import type { ToolRenderer, ToolRendererProps } from '../tool-registry.js';
 
 /** A tool call the panel can show: its renderer and the props its card got. */
 export type ToolView = {
+  label: string;
   render: ToolRenderer['render'];
   props: Omit<ToolRendererProps, 'placement' | 'openPanel'>;
 };
@@ -32,6 +33,7 @@ function createToolViewStore() {
       if (
         current &&
         current.render === view.render &&
+        current.label === view.label &&
         current.props.part === view.props.part &&
         current.props.isReadonly === view.props.isReadonly &&
         Boolean(current.props.addToolOutput) === Boolean(view.props.addToolOutput)

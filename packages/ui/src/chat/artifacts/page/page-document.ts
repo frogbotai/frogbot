@@ -44,6 +44,7 @@ const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT}
 
 const REFRESH = /<meta\b[^>]*http-equiv\s*=\s*["']?refresh[^>]*>/gi;
 const BASE = /<base\b[^>]*>/gi;
+const TARGET = /\starget\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi;
 
 function escapeValue(value: string): string {
   return value.replace(/[<>]/g, '').replace(/[;{}]/g, '');
@@ -66,16 +67,21 @@ export function readPageTokens(element: Element): Record<string, string> {
 /**
  * The `srcdoc` for a page: a zero-network CSP first, so nothing after it can loosen it, then the
  * theme's tokens and an error reporter, then the agent's HTML with refreshes and `<base>` removed.
+ * The reporter stops link clicks; the scriptless `preview` can't run it, so there links open in a
+ * new window, which the sandbox refuses, and their own `target`s are dropped.
  */
 export function pageSrcdoc({
   dark,
   html,
+  preview = false,
   tokens,
 }: {
   dark: boolean;
   html: string;
+  preview?: boolean;
   tokens: Readonly<Record<string, string>>;
 }): string {
+  const body = html.replace(REFRESH, '').replace(BASE, '');
   const roles = Object.entries(tokens)
     .map(([name, value]) => `--${name}:${escapeValue(value)};`)
     .join('');
@@ -88,10 +94,11 @@ export function pageSrcdoc({
     '<!doctype html><html><head><meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    preview ? '<base target="_blank">' : '',
     `<style>${style}</style>`,
     `<script>${REPORTER}</script>`,
     '</head><body>',
-    html.replace(REFRESH, '').replace(BASE, ''),
+    preview ? body.replace(TARGET, '') : body,
     '</body></html>',
   ].join('');
 }

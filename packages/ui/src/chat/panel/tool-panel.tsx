@@ -32,7 +32,7 @@ export function PanelToolCard({
 
   useEffect(() => {
     latest.current = { label, panel };
-    views?.set(id, { render: renderer.render, props });
+    views?.set(id, { label, render: renderer.render, props });
   });
 
   useEffect(() => {
@@ -69,7 +69,7 @@ export function ToolPanel({ entry }: { entry: SidePanelEntry }) {
         menu={nav.opened}
         onClose={() => panel?.close()}
         onExpand={() => panel?.setExpanded(!panel.expanded)}
-        title={entry.label}
+        title={view?.label ?? entry.label}
       />
       <div className="fb-chat-panel__body">
         {view ? (

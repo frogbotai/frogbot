@@ -77,7 +77,7 @@ function fixRequest(title: string | null, errors: readonly string[]): string {
 }
 
 /**
- * The built-in `page` kind: the agent's HTML in an opaque-origin sandbox with no network and the
+ * The built-in `page` kind: the agent's HTML in an opaque-origin sandbox that loads nothing from the network, with the
  * theme's tokens. While the agent streams it, the page is an inert preview with scripts off; once
  * it's done, scripts run and uncaught errors show a bar that asks the agent to fix them.
  */
@@ -92,7 +92,9 @@ export function PageArtifact({
   const theme = useTheme(root);
   const html = useThrottled(typeof content === 'string' ? content : '', streaming);
   const [errors, setErrors] = useState<readonly string[]>([]);
-  const srcdoc = theme ? pageSrcdoc({ dark: theme.dark, html, tokens: theme.tokens }) : undefined;
+  const srcdoc = theme
+    ? pageSrcdoc({ dark: theme.dark, html, preview: streaming, tokens: theme.tokens })
+    : undefined;
 
   useEffect(() => setErrors([]), [srcdoc, streaming]);
 

@@ -1,4 +1,4 @@
-import { unzipSync } from 'fflate';
+import { Unzip, UnzipInflate } from 'fflate';
 
 const MAX_ENTRIES = 10_000;
 const MAX_EXPANDED_BYTES = 100 * 1024 * 1024;
@@ -20,35 +20,83 @@ export function zipProblem(label: string) {
 }
 
 /**
- * Unzips the entries `wanted` picks. It refuses an archive with more than 10,000 entries or one
- * whose entries declare more than 100 MB expanded, before inflating anything past that point.
+ * Unzips the entries `wanted` picks. Every entry is inflated as a stream and counted, whatever
+ * sizes the archive declares, so it refuses one with more than 10,000 entries or more than 100 MB
+ * expanded as soon as it gets there.
  */
 export function readZip(
   bytes: Uint8Array,
   wanted: (name: string) => boolean,
 ): Record<string, Uint8Array> {
+  const chunks = new Map<string, Uint8Array[]>();
   let entries = 0;
   let expanded = 0;
-  let tooLarge = false;
-  let files: Record<string, Uint8Array>;
+  let failure: OfficeZipError | undefined;
+
+  const unzip = new Unzip((file) => {
+    entries += 1;
+
+    if (failure || entries > MAX_ENTRIES) {
+      failure ??= new OfficeZipError('too-large');
+
+      return;
+    }
+
+    const keep = wanted(file.name) ? [] : undefined;
+
+    if (keep) chunks.set(file.name, keep);
+
+    file.ondata = (error, chunk) => {
+      if (failure) return;
+
+      if (error) {
+        failure = new OfficeZipError('invalid');
+
+        return;
+      }
+
+      expanded += chunk.length;
+
+      if (expanded > MAX_EXPANDED_BYTES) {
+        failure = new OfficeZipError('too-large');
+        file.terminate();
+
+        return;
+      }
+
+      keep?.push(chunk);
+    };
+
+    file.start();
+  });
+
+  unzip.register(UnzipInflate);
 
   try {
-    files = unzipSync(bytes, {
-      filter: (file) => {
-        entries += 1;
-        expanded += file.originalSize;
-        if (entries > MAX_ENTRIES || expanded > MAX_EXPANDED_BYTES) tooLarge = true;
-
-        return !tooLarge && wanted(file.name);
-      },
-    });
+    unzip.push(bytes, true);
   } catch {
-    throw new OfficeZipError('invalid');
+    failure ??= new OfficeZipError('invalid');
   }
 
-  if (tooLarge) throw new OfficeZipError('too-large');
+  if (failure) throw failure;
 
-  return files;
+  if (entries === 0) throw new OfficeZipError('invalid');
+
+  return Object.fromEntries([...chunks].map(([name, parts]) => [name, join(parts)]));
+}
+
+function join(parts: Uint8Array[]): Uint8Array {
+  if (parts.length === 1) return parts[0];
+
+  const out = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let offset = 0;
+
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+
+  return out;
 }
 
 /** What a viewer says when an Office file can't be read. */
