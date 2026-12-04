@@ -39,7 +39,7 @@ describe('ReasoningPart', () => {
 
       const { rerender } = render(<ReasoningPart part={part('streaming')} />);
 
-      vi.setSystemTime(8_700);
+      vi.setSystemTime(8_400);
       rerender(<ReasoningPart part={part('done')} />);
 
       expect(screen.getByText('Thought for 8s')).toBeTruthy();
@@ -48,6 +48,23 @@ describe('ReasoningPart', () => {
       rerender(<ReasoningPart part={{ ...part('done'), text: 'Work, revised' }} />);
 
       expect(screen.getByText('Thought for 8s')).toBeTruthy();
+    });
+
+    it.each([
+      [2_960, 'Thought for 3s'],
+      [4_990, 'Thought for 5s'],
+      [5_499, 'Thought for 5s'],
+      [300, 'Thought for 1s'],
+    ])('rounds a %i ms burst to the nearest second: %s', (ms, label) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+
+      const { rerender } = render(<ReasoningPart part={part('streaming')} />);
+
+      vi.setSystemTime(ms);
+      rerender(<ReasoningPart part={part('done')} />);
+
+      expect(screen.getByText(label)).toBeTruthy();
     });
 
     it('reads Thought for a part loaded already finished', () => {
