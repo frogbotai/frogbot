@@ -38,7 +38,7 @@ export function AgentUnavailableNotice() {
   return (
     <div className="fb-channel-notice">
       <div className="fb-channel-notice__text">
-        <p className="fb-channel-notice__title">This agent isn&apos;t available for chat.</p>
+        <p className="fb-channel-notice__title">This agent is no longer offered in chat.</p>
         <p className="fb-channel-notice__description">Start a new chat to continue.</p>
       </div>
     </div>

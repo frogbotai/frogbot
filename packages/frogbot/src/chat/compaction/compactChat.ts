@@ -1,7 +1,7 @@
 import type { UIMessage } from 'ai';
 import { generateId } from 'ai';
 
-import { assertAgentAccess, getAgent } from '../../agents/service.js';
+import { assertAgentAccess, assertChattable, getAgent } from '../../agents/service.js';
 import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -30,6 +30,7 @@ export async function compactChat({
   const agent = getAgent({ req, slug: chat.agent ?? undefined });
 
   await assertAgentAccess({ req, agent });
+  assertChattable({ agent });
 
   const claim = await claimTurn({ req, chatId: chat.id, from: 'idle' });
 

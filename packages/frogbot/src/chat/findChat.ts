@@ -2,6 +2,7 @@ import { NotFound } from 'payload';
 
 import type { ChannelThreadReference } from '../channels/types.js';
 import type { DocID } from '../collections/config/types.js';
+import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { assertCanWriteChat, chatOwnerId } from './access/canWriteChat.js';
 import type { ChannelChatAccess } from './channelAccess.js';
@@ -51,6 +52,10 @@ export async function findChat({
     : ownerId === (req.user?.id ?? null) && !(chat.channelKey && ownerId == null);
 
   if (!allowed) throw new NotFound(req.t);
+
+  if (agentSlug !== undefined && chat.agent !== agentSlug) {
+    throw frogbotError('turn.not-found', `Chat '${chat.id}' does not belong to this agent.`);
+  }
 
   return chat;
 }

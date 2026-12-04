@@ -11,6 +11,8 @@ export type TurnClaim = {
 
 export type TurnActor = {
   user: { collection: string; id: DocID } | null;
+  /** Set when server code, such as another agent, sent the message rather than a person. */
+  via?: 'code';
   channel?: {
     piece: string;
     account?: string;

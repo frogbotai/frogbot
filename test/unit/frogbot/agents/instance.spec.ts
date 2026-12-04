@@ -714,6 +714,7 @@ describe('agent generate turns', () => {
       ],
       tools: agent.aiAgent.tools,
       queue: false,
+      via: 'code',
     });
     expect(turn.persistAssistantMessage).toHaveBeenCalledWith({
       req,

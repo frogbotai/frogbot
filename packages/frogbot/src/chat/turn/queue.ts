@@ -103,7 +103,7 @@ export async function runQueuedTurn({
     if (
       !canWriteChat({ req, chat }) ||
       !(await hasAgentAccess({ req, agent })) ||
-      (agent.config.mode === 'subagent' && !chat.channelKey)
+      (agent.config.mode === 'subagent' && !chat.channelKey && message.author?.via !== 'code')
     ) {
       promoteNext = await discardQueuedMessage({ req: baseReq, message });
 

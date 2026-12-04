@@ -669,6 +669,7 @@ export function createAgentInstance(
       incoming,
       tools,
       queue: false,
+      via: 'code',
     });
 
     if (context.status !== 'ready') {
@@ -782,6 +783,7 @@ export function createAgentInstance(
       tools,
       channelAccess,
       delivery,
+      via: 'code',
     });
 
     if (context.status === 'queued') return context;
