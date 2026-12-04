@@ -51,7 +51,13 @@ describe('artifact kinds on an agent', () => {
           tools: undefined,
         }),
       ),
-    ).toEqual(['artifact_create', 'artifact_read', 'artifact_write', 'artifact_edit']);
+    ).toEqual([
+      'artifact_create',
+      'artifact_list',
+      'artifact_read',
+      'artifact_write',
+      'artifact_edit',
+    ]);
 
     expect(pageArtifact.content.safeParse('<p>Hi</p>').success).toBe(true);
     expect(pageArtifact.content.safeParse('x'.repeat(200_001)).success).toBe(false);
