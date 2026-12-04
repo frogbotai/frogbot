@@ -43,7 +43,7 @@ const users = (): CollectionConfig => ({
 
 const fromClaims: NonNullable<RolesPluginOptions['fromClaims']> = {
   okta: ({ claims }) => {
-    if (claims.groups?.includes('broken')) return ['ghost'];
+    if (claims.groups?.includes('broken')) return ['ghost'] as never[];
 
     return claims.groups?.includes('app-admins') ? ['member', 'admin'] : ['member'];
   },
@@ -153,7 +153,7 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
         vouchedMethod(),
         pauseAfter(),
         rolesPlugin({
-          roles: ['admin', 'member', 'finance'],
+          roles: ['admin', 'member', 'owner'],
           rolesFieldAccess: { update: allow('admin') },
           fromClaims,
         }),
@@ -240,27 +240,39 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
       await frogbot.update({
         collection: 'users',
         id,
-        data: { roles: ['finance'] },
+        data: { roles: ['owner'] },
         req,
         overrideAccess: false,
       });
     }
 
     expect((await find('synced@example.com'))?.roles).toEqual(['member']);
-    expect((await find('contractor@example.com'))?.roles).toEqual(['finance']);
+    expect((await find('contractor@example.com'))?.roles).toEqual(['owner']);
   });
 
   it('keeps the method that synced roles out of reach of API writes', async () => {
     await signIn('okta', 'unlock@example.com', { groups: ['app-users'] });
     const user = await find('unlock@example.com');
 
-    await frogbot.update({
+    const email = `rest-admin-${Date.now()}@example.com`;
+
+    await frogbot.create({
       collection: 'users',
-      id: user!.id,
-      data: { rolesSyncedBy: null, roles: ['finance'] },
-      req: await asAdmin(),
-      overrideAccess: false,
+      data: { email, password, roles: ['admin'] },
+      overrideAccess: true,
     });
+
+    const { token } = await frogbot.login({ collection: 'users', data: { email, password } });
+
+    const response = await frogbot.handleRequest(
+      new Request(new URL(`/api/users/${user!.id}`, baseURL), {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', authorization: `JWT ${token}` },
+        body: JSON.stringify({ rolesSyncedBy: null, roles: ['owner'] }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
 
     expect(await find('unlock@example.com')).toMatchObject({
       roles: ['member'],
@@ -279,19 +291,18 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
       collection: 'users',
       id: user.id,
       data: { rolesSyncedBy: 'retired-method' },
-      req: await frogbot.createRequest({}),
     });
 
     await frogbot.update({
       collection: 'users',
       id: user.id,
-      data: { roles: ['finance'] },
+      data: { roles: ['owner'] },
       req: await asAdmin(),
       overrideAccess: false,
     });
 
     expect(await find('retired@example.com')).toMatchObject({
-      roles: ['finance'],
+      roles: ['owner'],
       rolesSyncedBy: 'retired-method',
     });
   });
