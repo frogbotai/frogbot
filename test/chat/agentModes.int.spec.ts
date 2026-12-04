@@ -36,7 +36,7 @@ type Chat = { id: number | string };
 describe('agent modes: a chat stays with an agent the person may chat with', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
-  let owner: { id: number | string; headers: Record<string, string> };
+  let owner: Awaited<ReturnType<typeof signUp>>;
   let saved: Pick<AgentConfig, 'mode' | 'hidden' | 'access'>;
 
   const questioner = () => booted.frogbot.agents[questionAgentSlug].config;

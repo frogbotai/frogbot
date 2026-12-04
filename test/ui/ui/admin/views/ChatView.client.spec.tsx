@@ -11,6 +11,7 @@ type ManifestEntry = {
   models: string[];
   names?: Partial<Record<string, string>>;
   reasoning?: Record<string, { key: string; label: string }[]>;
+  hidden?: true;
 };
 
 const gptLevels = [
