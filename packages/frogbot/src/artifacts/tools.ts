@@ -61,7 +61,7 @@ async function findArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocum
       collection: CHAT_ARTIFACTS_SLUG,
       id,
       depth: 0,
-      req: ctx.req,
+      req: outsideRunTransaction(ctx.req),
       overrideAccess: true,
     })
     .catch(() => undefined)) as ArtifactDocument | undefined;
@@ -73,7 +73,7 @@ async function findArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocum
   return doc;
 }
 
-function ownTransaction(req: FrogBotRequest): FrogBotRequest {
+function outsideRunTransaction(req: FrogBotRequest): FrogBotRequest {
   const own = isolateObjectProperty(toPayloadRequest(req), 'transactionID');
 
   delete own.transactionID;
@@ -103,7 +103,7 @@ async function saveArtifact(
       id,
       data: { content, revision: baseRevision, ...(title === undefined ? {} : { title }) },
       depth: 0,
-      req: ownTransaction(ctx.req),
+      req: outsideRunTransaction(ctx.req),
       overrideAccess: ctx.overrideAccess,
       context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
     })) as ArtifactDocument;
@@ -186,7 +186,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
           collection: CHAT_ARTIFACTS_SLUG,
           data: { kind, title, content: checked, chat: chatOf(ctx) },
           depth: 0,
-          req: ownTransaction(ctx.req),
+          req: outsideRunTransaction(ctx.req),
           overrideAccess: ctx.overrideAccess,
           context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
         })) as ArtifactDocument;
@@ -209,7 +209,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
           sort: '-updatedAt',
           limit: 50,
           depth: 0,
-          req: ctx.req,
+          req: outsideRunTransaction(ctx.req),
           overrideAccess: true,
         });
 

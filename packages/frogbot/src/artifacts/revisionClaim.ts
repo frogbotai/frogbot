@@ -1,3 +1,5 @@
+import { setTimeout } from 'node:timers/promises';
+
 import type { Config as PayloadConfig, UpdateOneArgs } from 'payload';
 
 import {
@@ -9,6 +11,9 @@ import {
 import type { ArtifactDocument } from './types.js';
 
 type DatabaseAdapterResult = PayloadConfig['db'];
+
+const SETTLE_TRIES = 10;
+const SETTLE_STEP_MS = 20;
 
 function takeClaim(args: UpdateOneArgs): ArtifactClaim | undefined {
   if (args.collection !== CHAT_ARTIFACTS_SLUG || args.id === undefined) return undefined;
@@ -39,7 +44,9 @@ function isWriteConflict(error: unknown): boolean {
  * The claim raises `revision` only where it still equals the base; a lost race throws
  * `artifact.version-conflict`. The claim writes the content too, so a reader never sees the new
  * revision with the old content. If the full write then fails outside a transaction, the claim is
- * put back; inside one, the rollback undoes it.
+ * put back; inside one, the rollback undoes it. On MongoDB a lost race is a write conflict with
+ * another transaction that hasn't committed yet, so the conflict waits up to about a second for
+ * that write to commit and reports it.
  */
 export function withArtifactRevisionClaims(adapter: DatabaseAdapterResult): DatabaseAdapterResult {
   return {
@@ -57,14 +64,29 @@ export function withArtifactRevisionClaims(adapter: DatabaseAdapterResult): Data
         const req = updateArgs.req;
         const { content, title, updatedBy, updatedAt } = updateArgs.data;
 
-        const conflict = async ({ inTransaction = true } = {}) => {
+        const conflict = async () => {
           const latest = (await this.findOne({
             collection: CHAT_ARTIFACTS_SLUG,
             where: { id: { equals: id } },
-            ...(inTransaction ? { req } : {}),
+            req,
           })) as ArtifactDocument | null;
 
           return versionConflict(latest ?? undefined);
+        };
+
+        const settledConflict = async () => {
+          for (let attempt = 1; ; attempt++) {
+            const latest = (await this.findOne({
+              collection: CHAT_ARTIFACTS_SLUG,
+              where: { id: { equals: id } },
+            })) as ArtifactDocument | null;
+
+            if (latest?.revision !== base || attempt === SETTLE_TRIES) {
+              return versionConflict(latest ?? undefined);
+            }
+
+            await setTimeout(SETTLE_STEP_MS * attempt);
+          }
         };
 
         const claimed: unknown = await updateOne
@@ -76,7 +98,7 @@ export function withArtifactRevisionClaims(adapter: DatabaseAdapterResult): Data
             req,
           })
           .catch(async (error: unknown) => {
-            if (isWriteConflict(error)) throw await conflict({ inTransaction: false });
+            if (isWriteConflict(error)) throw await settledConflict();
 
             throw error;
           });
