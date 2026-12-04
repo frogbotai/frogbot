@@ -209,10 +209,21 @@ const MAX_LINE_NAME = 200;
 function isLineBreaking(char: string): boolean {
   const code = char.codePointAt(0)!;
 
-  return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
+  return (
+    code < 0x20 ||
+    (code >= 0x7f && code <= 0x9f) ||
+    (code >= 0x200b && code <= 0x200f) ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2066 && code <= 0x2069) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0xfeff
+  );
 }
 
-/** The line after each attachment that names its pointer, since a file part carries no ID. The name is quoted, so it can't add a pointer of its own. */
+const NAMED_POINTER = /\b(asset|file):(?=[A-Za-z0-9_-])/gi;
+
+/** The line after each attachment that names its pointer, since a file part carries no ID. The name is quoted and loses any pointer of its own. */
 export function attachmentLine({
   filename,
   pointer,
@@ -220,7 +231,10 @@ export function attachmentLine({
   filename: string;
   pointer: string;
 }): string {
-  const chars = Array.from(filename.trim(), (char) => (isLineBreaking(char) ? ' ' : char));
+  const chars = Array.from(filename.trim().replace(NAMED_POINTER, '$1 '), (char) =>
+    isLineBreaking(char) ? ' ' : char,
+  );
+
   const name =
     chars.length > MAX_LINE_NAME ? `${chars.slice(0, MAX_LINE_NAME).join('')}…` : chars.join('');
 

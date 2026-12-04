@@ -11,6 +11,19 @@ type DeleteChatAssetsProps = {
 
 const PAGE = 200;
 
+const DELETING = 'frogbotDeletingChats';
+
+function deletingChats(req: FrogBotRequest): Set<string> {
+  const current = req.context[DELETING];
+
+  if (current instanceof Set) return current as Set<string>;
+
+  const created = new Set<string>();
+  req.context[DELETING] = created;
+
+  return created;
+}
+
 /**
  * Deletes a chat's assets and their stored files when the chat is deleted for good. An asset that
  * another chat of the same person still references, such as a branch, moves to that chat instead,
@@ -22,6 +35,9 @@ export function deleteChatAssets({
   assetsSlug,
 }: DeleteChatAssetsProps): CollectionBeforeDeleteHook {
   return async ({ id, req }) => {
+    const deleting = deletingChats(req);
+    deleting.add(String(id));
+
     const { docs } = await req.frogbot.find({
       collection: assetsSlug,
       where: { chat: { equals: id } },
@@ -39,6 +55,7 @@ export function deleteChatAssets({
       chatsSlug,
       messagesSlug,
       chatId: id,
+      deleting,
       assets: new Map(docs.map((doc) => [String(doc.id), doc.id])),
       since: earliest(docs.map((doc) => doc.createdAt)),
     });
@@ -80,6 +97,7 @@ async function otherChatReferences({
   chatsSlug,
   messagesSlug,
   chatId,
+  deleting,
   assets,
   since,
 }: {
@@ -87,6 +105,7 @@ async function otherChatReferences({
   chatsSlug: string;
   messagesSlug: string;
   chatId: DocID;
+  deleting: Set<string>;
   assets: Map<string, DocID>;
   since?: string;
 }): Promise<Map<DocID, DocID>> {
@@ -106,7 +125,7 @@ async function otherChatReferences({
 
   if (user === undefined) return kept;
 
-  for (let page = 1; ; page += 1) {
+  for (let after: DocID | undefined; ;) {
     const result = await req.frogbot.find({
       collection: messagesSlug,
       where: {
@@ -114,28 +133,38 @@ async function otherChatReferences({
           { chat: { not_equals: chatId } },
           { 'chat.user': { equals: user } },
           ...(since ? [{ createdAt: { greater_than_equal: since } }] : []),
+          ...(after !== undefined ? [{ id: { greater_than: after } }] : []),
         ],
       },
       select: { chat: true, parts: true },
       depth: 0,
       limit: PAGE,
-      page,
+      page: 1,
       sort: 'id',
       req,
       overrideAccess: true,
+      trash: true,
     });
 
     for (const message of result.docs) {
+      const target = docID(message.chat);
+
+      if (target === undefined || deleting.has(String(target))) continue;
+
       for (const part of Array.isArray(message.parts) ? message.parts : []) {
         for (const id of referencedAssets(part)) {
           const asset = assets.get(id);
 
-          if (asset !== undefined && !kept.has(asset)) kept.set(asset, message.chat as DocID);
+          if (asset !== undefined && !kept.has(asset)) kept.set(asset, target);
         }
       }
     }
 
-    if (!result.hasNextPage) return kept;
+    const last = result.docs.at(-1);
+
+    if (!result.hasNextPage || !last) return kept;
+
+    after = last.id;
   }
 }
 
@@ -145,18 +174,14 @@ function referencedAssets(part: unknown): string[] {
   if (typeof part !== 'object' || part === null) return [];
 
   const { type, id } = part as { type?: unknown; id?: unknown };
+  const ids =
+    type === 'file-reference' && (typeof id === 'string' || typeof id === 'number')
+      ? [String(id)]
+      : [];
 
-  if (type === 'file-reference') {
-    return typeof id === 'string' || typeof id === 'number' ? [String(id)] : [];
-  }
+  for (const [, asset] of (JSON.stringify(part) ?? '').matchAll(ASSET_POINTERS)) ids.push(asset);
 
-  if (typeof type !== 'string' || !(type.startsWith('tool-') || type === 'dynamic-tool')) return [];
-
-  const { input, output } = part as { input?: unknown; output?: unknown };
-
-  return [...(JSON.stringify([input, output]) ?? '').matchAll(ASSET_POINTERS)].map(
-    ([, asset]) => asset,
-  );
+  return ids;
 }
 
 function earliest(values: unknown[]): string | undefined {
