@@ -76,14 +76,18 @@ function syncHook(
       return;
     }
 
+    const data = { roles, [syncedByField]: method };
+
     await req.frogbot.update({
       collection: collectionSlug,
       id: user.id,
-      data: { roles, [syncedByField]: method },
+      data,
       overrideAccess: true,
       depth: 0,
       req,
     });
+
+    Object.assign(user, data);
   };
 }
 
@@ -119,6 +123,9 @@ export function withRolesFromClaims({
   }
 
   const labels = methodLabels(collection, fromClaims);
+  const managedBy = (slug: unknown) =>
+    typeof slug === 'string' && Object.hasOwn(fromClaims, slug) ? labels.get(slug) : undefined;
+
   const readOnly = { create: () => false, update: () => false };
   const syncedBy: Field[] = [
     { name: syncedByField, type: 'text', access: readOnly, admin: { hidden: true } },
@@ -131,16 +138,10 @@ export function withRolesFromClaims({
       admin: {
         position: 'sidebar',
         readOnly: true,
-        condition: (data) => typeof data?.[syncedByField] === 'string',
+        condition: (data) => managedBy(data?.[syncedByField]) !== undefined,
       },
       hooks: {
-        afterRead: [
-          ({ siblingData }) => {
-            const slug: unknown = siblingData?.[syncedByField];
-
-            return typeof slug === 'string' ? (labels.get(slug) ?? slug) : undefined;
-          },
-        ],
+        afterRead: [({ siblingData }) => managedBy(siblingData?.[syncedByField])],
       },
     },
   ];
