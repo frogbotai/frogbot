@@ -47,6 +47,7 @@
     "list-grouping",
     "localized-rows",
     "plugin-comments",
+    "drive",
     "plugin-dojo",
     "plugin-ai-evals",
     "plugin-forms",

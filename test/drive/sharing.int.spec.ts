@@ -1,0 +1,225 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { canRead, type DriveUser, file, folder, runJobs, share, signUp } from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+describe('Drive sharing', () => {
+  let booted: BootedFrogBot;
+  let ana: DriveUser;
+  let sam: DriveUser;
+  let blocked: DriveUser;
+
+  beforeAll(async () => {
+    booted = await bootFrogBot(dirname);
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(booted.frogbot, 'empty');
+    ana = await signUp(booted, 'ana');
+    sam = await signUp(booted, 'sam', ['sales']);
+    blocked = await signUp(booted, 'blocked', ['sales']);
+  });
+
+  it('keeps a new file to its owner, and never shows or takes the access lists', async () => {
+    const forged = (await booted.frogbot.create({
+      collection: 'folders',
+      data: { name: 'Mine', owner: sam.id, readers: ['everyone'], editors: ['everyone'] },
+      depth: 0,
+      user: ana.doc,
+      overrideAccess: false,
+    })) as Record<string, unknown>;
+
+    expect(forged.owner).toBe(ana.id);
+    expect(forged).not.toHaveProperty('readers');
+    expect(await canRead(booted, sam, 'folders', forged.id as number)).toBe(false);
+
+    const doc = await file(booted, ana);
+
+    expect(await canRead(booted, ana, 'files', doc.id)).toBe(true);
+    expect(await canRead(booted, sam, 'files', doc.id)).toBe(false);
+  });
+
+  it("shares a folder's files with a role, and moving a file out takes that access away", async () => {
+    const reports = await folder(booted, ana, 'Reports');
+    const inside = await file(booted, ana, { name: 'q3.txt', parent: reports.id });
+
+    const shared = await share(booted, ana, { kind: 'folder', id: reports.id }, [
+      { to: 'role', role: 'sales', level: 'view' },
+    ]);
+
+    expect(shared.status).toBe(200);
+    expect(await canRead(booted, sam, 'files', inside.id)).toBe(true);
+    expect(await canRead(booted, sam, 'folders', reports.id)).toBe(true);
+
+    const moved = await booted.restClient.post(
+      '/api/drive/move',
+      { items: [{ kind: 'file', id: inside.id }], to: null },
+      { headers: ana.headers },
+    );
+
+    expect(moved.status).toBe(200);
+    expect(await canRead(booted, sam, 'files', inside.id)).toBe(false);
+  });
+
+  it("joins Drive's rule with the app's own access", async () => {
+    const doc = await file(booted, ana);
+
+    await share(booted, ana, { kind: 'file', id: doc.id }, [{ to: 'everyone', level: 'view' }]);
+
+    expect(await canRead(booted, sam, 'files', doc.id)).toBe(true);
+    expect(await canRead(booted, blocked, 'files', doc.id)).toBe(false);
+  });
+
+  it('lets a viewer read but not rename, share or move, and an editor do all three', async () => {
+    const team = await folder(booted, ana, 'Team');
+    const inside = await folder(booted, ana, 'Plans', team.id);
+
+    await share(booted, ana, { kind: 'folder', id: team.id }, [
+      { to: 'user', user: sam.id, level: 'view' },
+    ]);
+
+    const rename = () =>
+      booted.restClient.patch(
+        `/api/folders/${inside.id}`,
+        { name: 'Renamed' },
+        {
+          headers: sam.headers,
+        },
+      );
+
+    expect((await rename()).status).toBe(403);
+    expect(
+      (
+        await share(booted, sam, { kind: 'folder', id: inside.id }, [
+          { to: 'everyone', level: 'edit' },
+        ])
+      ).status,
+    ).toBe(403);
+
+    await share(booted, ana, { kind: 'folder', id: team.id }, [
+      { to: 'user', user: sam.id, level: 'edit' },
+    ]);
+
+    expect((await rename()).status).toBe(200);
+  });
+
+  it('refuses moving a folder into itself or a folder inside it', async () => {
+    const top = await folder(booted, ana, 'Top');
+    const child = await folder(booted, ana, 'Child', top.id);
+
+    for (const to of [top.id, child.id]) {
+      const moved = await booted.restClient.post<{ code?: string }>(
+        '/api/drive/move',
+        { items: [{ kind: 'folder', id: top.id }], to },
+        { headers: ana.headers },
+      );
+
+      expect(moved.status).toBe(400);
+      expect(moved.body.code).toBe('drive.cycle');
+    }
+
+    await expect(
+      booted.frogbot.update({
+        collection: 'folders',
+        id: top.id,
+        data: { _h_folders: child.id },
+        overrideAccess: true,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('refuses moving into a folder the person can only view', async () => {
+    const theirs = await folder(booted, ana, 'Theirs');
+    const mine = await file(booted, sam);
+
+    await share(booted, ana, { kind: 'folder', id: theirs.id }, [
+      { to: 'user', user: sam.id, level: 'view' },
+    ]);
+
+    const moved = await booted.restClient.post(
+      '/api/drive/move',
+      { items: [{ kind: 'file', id: mine.id }], to: theirs.id },
+      { headers: sam.headers },
+    );
+
+    expect(moved.status).toBe(403);
+  });
+
+  it('previews who gains and who loses access before a move', async () => {
+    const open = await folder(booted, ana, 'Open');
+    const closed = await folder(booted, ana, 'Closed');
+    const doc = await file(booted, ana, { parent: open.id });
+
+    await share(booted, ana, { kind: 'folder', id: open.id }, [
+      { to: 'role', role: 'sales', level: 'view' },
+    ]);
+
+    await share(booted, ana, { kind: 'folder', id: closed.id }, [
+      { to: 'user', user: sam.id, level: 'edit' },
+    ]);
+
+    const preview = await booted.restClient.post<{ gains: string[]; loses: string[] }>(
+      '/api/drive/move-preview',
+      { items: [{ kind: 'file', id: doc.id }], to: closed.id },
+      { headers: ana.headers },
+    );
+
+    expect(preview.body).toEqual({ gains: [`user:${sam.id}`], loses: ['role:sales'] });
+  });
+
+  it('recomputes a 250-item subtree in a job, hiding it from people who lost access until then', async () => {
+    const big = await folder(booted, ana, 'Big');
+    const children = [];
+
+    for (let index = 0; index < 250; index += 1) {
+      children.push(
+        await booted.frogbot.create({
+          collection: 'folders',
+          data: { name: `Child ${index}`, _h_folders: big.id },
+          user: ana.doc,
+          overrideAccess: false,
+        }),
+      );
+    }
+
+    const last = children.at(-1) as { id: number };
+
+    await share(booted, ana, { kind: 'folder', id: big.id }, [
+      { to: 'role', role: 'sales', level: 'view' },
+    ]);
+
+    await runJobs(booted);
+
+    expect(await canRead(booted, sam, 'folders', last.id)).toBe(true);
+
+    const revoked = await share(booted, ana, { kind: 'folder', id: big.id }, [
+      { to: 'user', user: blocked.id, level: 'view' },
+    ]);
+
+    expect(revoked.status).toBe(200);
+    expect(await canRead(booted, sam, 'folders', last.id)).toBe(false);
+    expect(await canRead(booted, ana, 'folders', last.id)).toBe(true);
+    expect(
+      (await booted.frogbot.count({ collection: 'drive-pending', overrideAccess: true })).totalDocs,
+    ).toBe(1);
+
+    await runJobs(booted);
+
+    expect(await canRead(booted, sam, 'folders', last.id)).toBe(false);
+    expect(await canRead(booted, blocked, 'folders', last.id)).toBe(true);
+    expect(
+      (await booted.frogbot.count({ collection: 'drive-pending', overrideAccess: true })).totalDocs,
+    ).toBe(0);
+  });
+});
