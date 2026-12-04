@@ -23,6 +23,7 @@ import { createHttp } from '../../../../packages/pieces/piece-http/src/index.js'
 import { createHubSpot } from '../../../../packages/pieces/piece-hubspot/src/index.js';
 import { createJira } from '../../../../packages/pieces/piece-jira/src/index.js';
 import { createLinear } from '../../../../packages/pieces/piece-linear/src/index.js';
+import { createMicrosoftOutlook } from '../../../../packages/pieces/piece-microsoft-outlook/src/index.js';
 import { createStripe } from '../../../../packages/pieces/piece-stripe/src/index.js';
 import { createSlack } from '../../../../packages/pieces/piece-slack/src/index.js';
 
@@ -247,6 +248,22 @@ describe('piece summary edge cases', () => {
   ])('github %s names the repository', (slug, input, line) => {
     expect(
       say(createGithub, slug, [{ repository: { owner: 'acme', repo: 'web' }, ...input }]),
+    ).toBe(line);
+  });
+
+
+  it.each([
+    [[true, true], 'drafted 2 Outlook replies'],
+    [[false, false], 'replied to 2 Outlook emails'],
+    [[false, true, false], 'replied to 2 Outlook emails and drafted 1 reply'],
+    [[true, false, true], 'replied to 1 Outlook email and drafted 2 replies'],
+  ])('outlook replyToEmail counts drafts as drafted: %j', (drafts, line) => {
+    expect(
+      say(
+        createMicrosoftOutlook,
+        'replyToEmail',
+        drafts.map((draft) => ({ messageId: 'm', body: 'Hi', draft })),
+      ),
     ).toBe(line);
   });
 });

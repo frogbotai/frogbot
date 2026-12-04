@@ -138,9 +138,12 @@ export async function pieceConformance<T extends PieceDefinition>(
   );
 
   const unworded = definition.actions.flatMap(({ slug, label, summary }) => {
-    if (label === undefined) return [`'${slug}' (no label)`];
+    const missing = [
+      ...(label === undefined ? ['no label'] : []),
+      ...(summary === undefined ? ['no summary'] : []),
+    ];
 
-    return summary === undefined ? [`'${slug}' (no summary)`] : [];
+    return missing.length ? [`'${slug}' (${missing.join(', ')})`] : [];
   });
 
   if (unworded.length) fail(`actions need a label and a summary: ${unworded.join(', ')}.`);

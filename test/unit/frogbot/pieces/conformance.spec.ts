@@ -209,6 +209,7 @@ describe('pieceConformance', () => {
       actions: [
         { slug: 'labeled', label: 'Labeled', description: 'Run', input: empty, run: vi.fn() },
         { slug: 'summarized', summary: 'ran', description: 'Run', input: empty, run: vi.fn() },
+        { slug: 'bare', description: 'Run', input: empty, run: vi.fn() },
         {
           slug: 'worded',
           label: 'Worded',
@@ -222,14 +223,14 @@ describe('pieceConformance', () => {
 
     await expect(
       pieceConformance(createUnworded, {
-        actions: ['labeled', 'summarized', 'worded'].map((slug) => ({
+        actions: ['labeled', 'summarized', 'bare', 'worded'].map((slug) => ({
           slug,
           input: {},
           expect: { result: undefined },
         })),
       }),
     ).rejects.toThrow(
-      "actions need a label and a summary: 'labeled' (no summary), 'summarized' (no label).",
+      "actions need a label and a summary: 'labeled' (no summary), 'summarized' (no label), 'bare' (no label, no summary).",
     );
   });
 
