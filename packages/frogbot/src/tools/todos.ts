@@ -49,7 +49,6 @@ export const write_todos: Tool<typeof writeTodosInput, void> = {
 
 export const read_todos: Tool<typeof readTodosInput, TodoItem[]> = {
   component: '@frogbotai/ui/chat#TodoToolRender',
-  ownRow: true,
   slug: 'read_todos',
   label: { en: 'Read to-dos' },
   summary: { en: 'read the to-dos' },
