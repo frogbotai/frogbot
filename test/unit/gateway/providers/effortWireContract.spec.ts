@@ -42,6 +42,23 @@ const NOVA_HIGH_REASONING_DROPS_MAX_TOKENS = (warning: unknown, model: string) =
   model.includes('amazon.nova-') &&
   (warning as { feature?: unknown }).feature === 'maxOutputTokens';
 
+function wireFamily(id: string): string {
+  if (id.includes('gpt-oss')) return 'gpt-oss';
+  if (/[/.]openai\./.test(id)) return 'openai';
+  if (id.includes('gemma')) return 'gemma';
+  if (id.includes('amazon.nova-')) return 'nova';
+
+  return '';
+}
+
+const sendsNothing = (testCase: Case) =>
+  testCase.provider === 'bedrock' &&
+  !isMantle(testCase.model) &&
+  wireFamily(testCase.model) === '' &&
+  (DEFAULT_MODEL_CATALOG.get(testCase.model)?.capabilities.reasoningOptions ?? []).every(
+    (option) => option.type === 'toggle',
+  );
+
 function newest(entries: ModelCatalogEntry[]): ModelCatalogEntry | undefined {
   return [...entries].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''))[0];
 }
@@ -63,6 +80,7 @@ function modelsFor(provider: Provider): string[] {
     (entry) =>
       [
         entry.sdk?.npm ?? '',
+        wireFamily(entry.id),
         ...(entry.capabilities.reasoningOptions ?? []).map((option) => option.type).sort(),
       ].join(' '),
   );
@@ -149,6 +167,8 @@ function reasoningField(testCase: Case): string[] {
   if (provider === 'bedrock' && isMantle(model)) return ['reasoning', 'effort'];
 
   if (provider === 'bedrock') {
+    if (model.includes('gpt-oss')) return ['additionalModelRequestFields', 'reasoning_effort'];
+
     return model.includes('.openai.')
       ? ['additionalModelRequestFields', 'reasoning', 'effort']
       : ['additionalModelRequestFields', 'reasoningConfig'];
@@ -212,10 +232,14 @@ describe('reasoning effort wire contract', () => {
       const upstream = wire.requests[0]?.body;
       const field = reasoningField(testCase);
 
+      const nothing = sendsNothing(testCase);
+      const sent = at(upstream, nothing ? ['additionalModelRequestFields'] : field);
+
       expect(
-        at(upstream, field),
-        `${field.join('.')} in ${JSON.stringify(upstream)}`,
-      ).toBeDefined();
+        sent === undefined,
+        `${nothing ? 'no request fields' : field.join('.')} in ${JSON.stringify(upstream)}`,
+      ).toBe(nothing);
+
       expect(
         unsupportedWarnings(wire.warnings[0]).filter(
           (warning) => !NOVA_HIGH_REASONING_DROPS_MAX_TOKENS(warning, testCase.model),

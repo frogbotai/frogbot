@@ -101,11 +101,13 @@ curl https://app.frogbot.ai/api/v1/chat/completions \
 
 Options: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`
 
-| Model                                                        | What the effort does                                       |
-| ------------------------------------------------------------ | ---------------------------------------------------------- |
-| Has effort levels                                            | Sends the level, or the nearest level above it the model has |
-| Has only an on/off switch (for example DeepSeek, Kimi, Qwen and GLM on Bedrock, Gemma) | `none` turns thinking off; any other effort turns it on    |
-| No reasoning                                                 | Ignored                                                    |
+| Model | What the effort does |
+| --- | --- |
+| Has effort levels (Gemini 3 and later, GPT, Nova 2, Kimi K3.1, for example) | Sends the level, or the nearest level above it that the model has. `none` turns thinking off only on models with an Off level; on others it's ignored. |
+| Has a thinking budget (Gemini 2.5, for example) | Sends a budget sized to the effort, leaving room for the answer. |
+| Has only an on/off switch (Gemma, for example) | `none` turns thinking off; any other effort turns it on. |
+| DeepSeek V3.2, Kimi K2.5, Qwen3 32B and GLM 5 on Bedrock | Ignored until Bedrock's request format for them is confirmed. |
+| No reasoning | Ignored. |
 
 A reasoning setting you pass yourself, such as `reasoning_config`, wins over `reasoning_effort`.
 

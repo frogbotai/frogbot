@@ -420,51 +420,46 @@ describe('bedrockReasoningEffort', () => {
     expect(args.providerOptions).toEqual({ unknown: {}, bedrock: { reasoningConfig } });
   });
 
-  it('turns thinking on for a catalog toggle model, and off for none', async () => {
+  it('sends nothing to on/off models whose wire shape is unmeasured, and consumes the effort', async () => {
     for (const model of [
       'bedrock/deepseek.v3.2',
       'bedrock/moonshotai.kimi-k2.5',
       'qwen.qwen3-32b-v1:0',
       'bedrock/zai.glm-5',
     ]) {
-      for (const [effort, type] of [
-        ['high', 'enabled'],
-        ['minimal', 'enabled'],
-        ['none', 'disabled'],
-      ] as const) {
+      for (const effort of ['high', 'none']) {
         const args = makeArgs(model, {
           providerOptions: { unknown: { reasoning_effort: effort } },
         });
 
         await bedrockReasoningEffort(args);
 
-        expect(args.providerOptions, `${model} ${effort}`).toEqual({
-          unknown: {},
-          bedrock: { additionalModelRequestFields: { reasoningConfig: { type } } },
-        });
+        expect(args.providerOptions, `${model} ${effort}`).toEqual({ unknown: {} });
       }
     }
   });
 
-  it('keeps the caller’s other request fields and an explicit toggle', async () => {
-    const kept = effortArgs('bedrock/deepseek.v3.2', {
-      additionalModelRequestFields: { top_k: 5 },
-    });
+  it('keeps the caller’s other request fields and an explicit reasoningConfig', async () => {
+    const nova = 'bedrock/us.amazon.nova-2-lite-v1:0';
+    const none = (bedrock: Record<string, unknown>) =>
+      makeArgs(nova, { providerOptions: { unknown: { reasoning_effort: 'none' }, bedrock } });
+
+    const kept = none({ additionalModelRequestFields: { top_k: 5 } });
 
     await bedrockReasoningEffort(kept);
 
     expect(kept.providerOptions['bedrock']).toEqual({
-      additionalModelRequestFields: { top_k: 5, reasoningConfig: { type: 'enabled' } },
+      additionalModelRequestFields: { top_k: 5, reasoningConfig: { type: 'disabled' } },
     });
 
-    const explicit = effortArgs('bedrock/deepseek.v3.2', {
-      additionalModelRequestFields: { reasoningConfig: { type: 'disabled' } },
+    const explicit = none({
+      additionalModelRequestFields: { reasoningConfig: { type: 'enabled' } },
     });
 
     await bedrockReasoningEffort(explicit);
 
     expect(explicit.providerOptions['bedrock']).toEqual({
-      additionalModelRequestFields: { reasoningConfig: { type: 'disabled' } },
+      additionalModelRequestFields: { reasoningConfig: { type: 'enabled' } },
     });
   });
 

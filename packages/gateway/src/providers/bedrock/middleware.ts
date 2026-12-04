@@ -5,6 +5,7 @@ import type {
 
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
+import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import { claudeAdaptiveEffort, claudeInfo, reasoningForEffort } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
 
@@ -110,6 +111,10 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
   delete unknown.dimensions;
 };
 
+function converseNamespace(providerOptions: Record<string, unknown>): 'amazonBedrock' | 'bedrock' {
+  return providerOptions['amazonBedrock'] ? 'amazonBedrock' : 'bedrock';
+}
+
 /**
  * Translates the cross-provider `reasoning_effort` param, and the `/v1/messages`
  * `thinking` param re-homed under `anthropic`, into Bedrock's native
@@ -122,6 +127,7 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
 export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   if (!args.model.includes('claude') && !args.model.includes('anthropic.')) return;
 
+  const namespace = converseNamespace(args.providerOptions);
   const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
   const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
     { reasoningConfig?: unknown } | undefined;
@@ -145,8 +151,8 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   ) {
     const { budgetTokens, display } = anthropicThinking;
 
-    args.providerOptions['bedrock'] = {
-      ...(args.providerOptions['bedrock'] ?? {}),
+    args.providerOptions[namespace] = {
+      ...(args.providerOptions[namespace] ?? {}),
       ...({
         reasoningConfig: {
           type: anthropicThinking.type,
@@ -169,8 +175,8 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   if (!manual) {
     if (!maxReasoningEffort) return;
 
-    args.providerOptions['bedrock'] = {
-      ...(args.providerOptions['bedrock'] ?? {}),
+    args.providerOptions[namespace] = {
+      ...(args.providerOptions[namespace] ?? {}),
       ...({
         reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort },
       } satisfies BedrockProviderOptions),
@@ -182,14 +188,24 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   const budgetTokens = calculateReasoningBudgetFromEffort(effort, args.params?.maxOutputTokens);
   if (budgetTokens <= 0) return;
 
-  args.providerOptions['bedrock'] = {
-    ...(args.providerOptions['bedrock'] ?? {}),
+  args.providerOptions[namespace] = {
+    ...(args.providerOptions[namespace] ?? {}),
     ...({ reasoningConfig: { type: 'enabled', budgetTokens } } satisfies BedrockProviderOptions),
   };
 };
 
+const REGION_PREFIX = /^(?:us|eu|jp|apac|au|ca|global|in|us-gov)\./;
+const REGIONS = ['us', 'eu', 'global', 'jp', 'apac'];
+
 function catalogId(model: string): string {
-  return model.startsWith('bedrock/') ? model : `bedrock/${model}`;
+  const id = model.startsWith('bedrock/') ? model : `bedrock/${model}`;
+  const base = id.slice('bedrock/'.length).replace(REGION_PREFIX, '');
+
+  return (
+    [id, `bedrock/${base}`, ...REGIONS.map((region) => `bedrock/${region}.${base}`)].find(
+      (candidate) => DEFAULT_MODEL_CATALOG.get(candidate)?.capabilities.reasoningOptions?.length,
+    ) ?? id
+  );
 }
 
 type Options = Record<string, unknown>;
@@ -198,10 +214,6 @@ function record(value: unknown): Options | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Options)
     : undefined;
-}
-
-function converseNamespace(providerOptions: Record<string, Options>): 'amazonBedrock' | 'bedrock' {
-  return providerOptions['amazonBedrock'] ? 'amazonBedrock' : 'bedrock';
 }
 
 const PASSTHROUGH_FIELDS = ['additional_model_request_fields', 'additionalModelRequestFields'];
@@ -223,6 +235,7 @@ function hasExplicitReasoning(providerOptions: Record<string, Options>, fields: 
     record(providerOptions['bedrock'])?.['reasoningConfig'] ??
     record(providerOptions['amazonBedrock'])?.['reasoningConfig'] ??
     fields['reasoningConfig'] ??
+    fields['reasoning_effort'] ??
     record(fields['reasoning'])?.['effort'],
   );
 }

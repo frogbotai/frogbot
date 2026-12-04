@@ -216,6 +216,15 @@ const anthropicMessages: ReasoningProtocol = (model, option) => {
 };
 
 const gemini: ReasoningProtocol = (model, option) => {
+  if (option.type === 'toggle' && model.id.includes('gemma-')) {
+    return togglePresets(
+      { thinkingConfig: { thinkingLevel: 'minimal' } } satisfies GoogleLanguageModelOptions,
+      {
+        thinkingConfig: { includeThoughts: true, thinkingLevel: 'high' },
+      } satisfies GoogleLanguageModelOptions,
+    );
+  }
+
   if (option.type === 'toggle') {
     return togglePresets(
       {
@@ -253,15 +262,19 @@ const bedrockConverse: ReasoningProtocol = (model, option) => {
   const fields = (additionalModelRequestFields: JSONObject) => ({ additionalModelRequestFields });
 
   if (option.type === 'toggle') {
-    return claude
+    if (claude) {
+      return togglePresets(
+        fields({ thinking: { type: 'disabled' } }),
+        fields({ thinking: ADAPTIVE_THINKING }),
+      );
+    }
+
+    return model.id.includes('amazon.nova-')
       ? togglePresets(
-          fields({ thinking: { type: 'disabled' } }),
-          fields({ thinking: ADAPTIVE_THINKING }),
-        )
-      : togglePresets(
           fields({ reasoningConfig: { type: 'disabled' } }),
           fields({ reasoningConfig: { type: 'enabled' } }),
-        );
+        )
+      : [];
   }
 
   if (option.type === 'budget_tokens') {

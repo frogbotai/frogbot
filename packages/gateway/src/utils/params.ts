@@ -90,7 +90,9 @@ export function providerOptionsNamespace(providerName: string): string {
  *
  * This is the generic mechanism for passing through provider-agnostic params
  * (like `cache_control`) to the correct AI SDK provider namespace without
- * per-provider code paths.
+ * per-provider code paths. On Bedrock the target is `amazonBedrock` when the
+ * caller used it, because the SDK reads only the first of `amazonBedrock` and
+ * `bedrock`.
  *
  * @param providerOptions - The mutable providerOptions record.
  * @param providerName - The resolved provider name (e.g. `anthropic`).
@@ -108,7 +110,11 @@ export function forwardLanguageParams(
     delete unknown['prompt_cache_retention'];
   }
 
-  const namespace = providerOptionsNamespace(providerName);
+  const namespace =
+    providerName === 'bedrock' && providerOptions['amazonBedrock']
+      ? 'amazonBedrock'
+      : providerOptionsNamespace(providerName);
+
   const existing = providerOptions[namespace] ?? {};
   const merged = { ...existing };
 

@@ -516,6 +516,106 @@ exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 respons
 }
 `;
 
+exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.2-astra chat 1`] = `
+{
+  "additionalModelRequestFields": {
+    "reasoning": {
+      "effort": "high",
+    },
+  },
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.2-astra responses 1`] = `
+{
+  "additionalModelRequestFields": {
+    "reasoning": {
+      "effort": "high",
+    },
+  },
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/google.gemma-4-26b-a4b chat 1`] = `
+{
+  "include": [
+    "reasoning.encrypted_content",
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "max_output_tokens": 16000,
+  "model": "google.gemma-4-26b-a4b",
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto",
+  },
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/google.gemma-4-26b-a4b responses 1`] = `
+{
+  "include": [
+    "reasoning.encrypted_content",
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "max_output_tokens": 16000,
+  "model": "google.gemma-4-26b-a4b",
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto",
+  },
+  "stream": true,
+}
+`;
+
 exports[`reasoning effort wire contract > bedrock/openai.gpt-6.2-astra chat 1`] = `
 {
   "include": [
@@ -568,13 +668,156 @@ exports[`reasoning effort wire contract > bedrock/openai.gpt-6.2-astra responses
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/zai.glm-5 chat 1`] = `
+exports[`reasoning effort wire contract > bedrock/openai.gpt-oss-120b chat 1`] = `
+{
+  "include": [
+    "reasoning.encrypted_content",
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "max_output_tokens": 16000,
+  "model": "openai.gpt-oss-120b",
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto",
+  },
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/openai.gpt-oss-120b responses 1`] = `
+{
+  "include": [
+    "reasoning.encrypted_content",
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "max_output_tokens": 16000,
+  "model": "openai.gpt-oss-120b",
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto",
+  },
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/openai.gpt-oss-safeguard-120b chat 1`] = `
 {
   "additionalModelRequestFields": {
-    "reasoningConfig": {
-      "type": "enabled",
-    },
+    "reasoning_effort": "high",
   },
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/openai.gpt-oss-safeguard-120b responses 1`] = `
+{
+  "additionalModelRequestFields": {
+    "reasoning_effort": "high",
+  },
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/xai.grok-4.6 chat 1`] = `
+{
+  "include": [
+    "reasoning.encrypted_content",
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "max_output_tokens": 16000,
+  "model": "xai.grok-4.6",
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto",
+  },
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/xai.grok-4.6 responses 1`] = `
+{
+  "include": [
+    "reasoning.encrypted_content",
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "max_output_tokens": 16000,
+  "model": "xai.grok-4.6",
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto",
+  },
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/zai.glm-5 chat 1`] = `
+{
   "inferenceConfig": {
     "maxTokens": 16000,
   },
@@ -594,11 +837,6 @@ exports[`reasoning effort wire contract > bedrock/zai.glm-5 chat 1`] = `
 
 exports[`reasoning effort wire contract > bedrock/zai.glm-5 responses 1`] = `
 {
-  "additionalModelRequestFields": {
-    "reasoningConfig": {
-      "type": "enabled",
-    },
-  },
   "inferenceConfig": {
     "maxTokens": 16000,
   },
@@ -613,6 +851,36 @@ exports[`reasoning effort wire contract > bedrock/zai.glm-5 responses 1`] = `
     },
   ],
   "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > cerebras/gpt-oss-120b chat 1`] = `
+{
+  "max_completion_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "gpt-oss-120b",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > cerebras/gpt-oss-120b responses 1`] = `
+{
+  "max_completion_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "gpt-oss-120b",
+  "reasoning_effort": "high",
+  "stream": true,
 }
 `;
 
@@ -744,6 +1012,36 @@ exports[`reasoning effort wire contract > deepinfra/RadixArk/DaisyRose-27B respo
 }
 `;
 
+exports[`reasoning effort wire contract > deepinfra/google/gemma-4-26B-A4B-it chat 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "google/gemma-4-26B-A4B-it",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > deepinfra/google/gemma-4-26B-A4B-it responses 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "google/gemma-4-26B-A4B-it",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
 exports[`reasoning effort wire contract > deepinfra/inclusionAI/LingSante-3.1-air-VL chat 1`] = `
 {
   "max_tokens": 16000,
@@ -769,6 +1067,36 @@ exports[`reasoning effort wire contract > deepinfra/inclusionAI/LingSante-3.1-ai
     },
   ],
   "model": "inclusionAI/LingSante-3.1-air-VL",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > deepinfra/openai/gpt-oss-120b chat 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "openai/gpt-oss-120b",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > deepinfra/openai/gpt-oss-120b responses 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "openai/gpt-oss-120b",
   "reasoning_effort": "high",
   "stream": true,
 }
@@ -1000,7 +1328,7 @@ exports[`reasoning effort wire contract > google/gemini-2.5-flash-lite chat 1`] 
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": 12800,
+      "thinkingBudget": 12288,
     },
   },
 }
@@ -1022,7 +1350,7 @@ exports[`reasoning effort wire contract > google/gemini-2.5-flash-lite responses
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": 12800,
+      "thinkingBudget": 12288,
     },
   },
 }
@@ -1044,7 +1372,7 @@ exports[`reasoning effort wire contract > google/gemini-4-neon chat 1`] = `
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": 12800,
+      "thinkingLevel": "high",
     },
   },
 }
@@ -1066,7 +1394,7 @@ exports[`reasoning effort wire contract > google/gemini-4-neon responses 1`] = `
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": 12800,
+      "thinkingLevel": "high",
     },
   },
 }
@@ -1088,7 +1416,7 @@ exports[`reasoning effort wire contract > google/gemma-4-26b-a4b-it chat 1`] = `
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": -1,
+      "thinkingLevel": "high",
     },
   },
 }
@@ -1110,9 +1438,39 @@ exports[`reasoning effort wire contract > google/gemma-4-26b-a4b-it responses 1`
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": -1,
+      "thinkingLevel": "high",
     },
   },
+}
+`;
+
+exports[`reasoning effort wire contract > groq/openai/gpt-oss-safeguard-20b chat 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "openai/gpt-oss-safeguard-20b",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > groq/openai/gpt-oss-safeguard-20b responses 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "openai/gpt-oss-safeguard-20b",
+  "reasoning_effort": "high",
+  "stream": true,
 }
 `;
 
@@ -1547,7 +1905,7 @@ exports[`reasoning effort wire contract > vertex/gemini-4-neon chat 1`] = `
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": 12800,
+      "thinkingLevel": "high",
     },
   },
 }
@@ -1569,7 +1927,7 @@ exports[`reasoning effort wire contract > vertex/gemini-4-neon responses 1`] = `
     "maxOutputTokens": 16000,
     "thinkingConfig": {
       "includeThoughts": true,
-      "thinkingBudget": 12800,
+      "thinkingLevel": "high",
     },
   },
 }

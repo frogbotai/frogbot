@@ -2,7 +2,11 @@ import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { BeforeUpstreamHookArgs } from '../../../../../packages/gateway/src/hooks.js';
-import { bedrockReasoningEffort } from '../../../../../packages/gateway/src/providers/bedrock/middleware.js';
+import {
+  bedrockReasoningEffort,
+  bedrockThinkingEffort,
+} from '../../../../../packages/gateway/src/providers/bedrock/middleware.js';
+import { forwardLanguageParams } from '../../../../../packages/gateway/src/utils/params.js';
 import { createWireApp } from '../wireApp.js';
 
 function args(
@@ -40,34 +44,33 @@ async function chat(body: Record<string, unknown>) {
 }
 
 describe('bedrockReasoningEffort: caller options win', () => {
-  it('chat: keeps a passthrough additional_model_request_fields on a toggle model', async () => {
+  it('chat: keeps a passthrough additional_model_request_fields beside the preset', async () => {
     const upstream = await chat({
-      model: 'bedrock/deepseek.v3.2',
-      reasoning_effort: 'high',
+      model: 'bedrock/us.amazon.nova-2-lite-v1:0',
+      reasoning_effort: 'none',
       additional_model_request_fields: { top_k: 5 },
     });
 
     expect(upstream['additionalModelRequestFields']).toEqual({
       top_k: 5,
-      reasoningConfig: { type: 'enabled' },
-    });
-  });
-
-  it('chat: an explicit passthrough reasoningConfig wins on a toggle model', async () => {
-    const upstream = await chat({
-      model: 'bedrock/deepseek.v3.2',
-      reasoning_effort: 'high',
-      additional_model_request_fields: { reasoningConfig: { type: 'disabled' } },
-    });
-
-    expect(upstream['additionalModelRequestFields']).toEqual({
       reasoningConfig: { type: 'disabled' },
     });
   });
 
-  it('amazonBedrock caller options: the toggle still reaches the wire', async () => {
-    const a = args('bedrock/deepseek.v3.2', {
-      unknown: { reasoning_effort: 'high' },
+  it('chat: an explicit passthrough reasoningConfig wins over the off preset', async () => {
+    const reasoningConfig = { type: 'enabled', maxReasoningEffort: 'low' };
+    const upstream = await chat({
+      model: 'bedrock/us.amazon.nova-2-lite-v1:0',
+      reasoning_effort: 'none',
+      additional_model_request_fields: { reasoningConfig },
+    });
+
+    expect(upstream['additionalModelRequestFields']).toEqual({ reasoningConfig });
+  });
+
+  it('amazonBedrock caller options: the preset still reaches the wire', async () => {
+    const a = args('bedrock/us.amazon.nova-2-lite-v1:0', {
+      unknown: { reasoning_effort: 'none' },
       amazonBedrock: { additionalModelRequestFields: { top_k: 5 } },
     });
 
@@ -84,7 +87,7 @@ describe('bedrockReasoningEffort: caller options win', () => {
     const model = createAmazonBedrock({
       region: 'us-east-1',
       credentialProvider: () => Promise.resolve({ accessKeyId: 't', secretAccessKey: 't' }),
-    })('deepseek.v3.2');
+    })('us.amazon.nova-2-lite-v1:0');
 
     await model
       .doGenerate({
@@ -95,7 +98,7 @@ describe('bedrockReasoningEffort: caller options win', () => {
 
     expect(body?.['additionalModelRequestFields']).toEqual({
       top_k: 5,
-      reasoningConfig: { type: 'enabled' },
+      reasoningConfig: { type: 'disabled' },
     });
   });
 
@@ -147,16 +150,16 @@ describe('bedrockReasoningEffort: caller options win', () => {
     expect(a.providerOptions['bedrock']).toBeUndefined();
   });
 
-  it('chat: a camelCase passthrough additionalModelRequestFields survives on a toggle model', async () => {
+  it('chat: a camelCase passthrough additionalModelRequestFields survives beside the preset', async () => {
     const upstream = await chat({
-      model: 'bedrock/deepseek.v3.2',
-      reasoning_effort: 'high',
+      model: 'bedrock/us.amazon.nova-2-lite-v1:0',
+      reasoning_effort: 'none',
       additionalModelRequestFields: { top_k: 5 },
     });
 
     expect(upstream['additionalModelRequestFields']).toEqual({
       top_k: 5,
-      reasoningConfig: { type: 'enabled' },
+      reasoningConfig: { type: 'disabled' },
     });
   });
 
@@ -262,5 +265,58 @@ describe('bedrockReasoningEffort: caller options win', () => {
       reasoningConfig: { type: 'enabled', maxReasoningEffort: 'high' },
       additionalModelRequestFields: { top_k: 5 },
     });
+  });
+
+  it('chat: a flat reasoning_effort in gpt-oss request fields wins', async () => {
+    const upstream = await chat({
+      model: 'bedrock/openai.gpt-oss-120b-1:0',
+      reasoning_effort: 'high',
+      additional_model_request_fields: { reasoning_effort: 'low' },
+    });
+
+    expect(upstream['additionalModelRequestFields']).toEqual({ reasoning_effort: 'low' });
+  });
+
+  it('chat: a passthrough reasoning_config reaches amazonBedrock when the caller uses it', () => {
+    const providerOptions: Record<string, Record<string, unknown>> = {
+      unknown: { reasoning_config: { type: 'disabled' } },
+      amazonBedrock: { serviceTier: 'priority' },
+    };
+
+    forwardLanguageParams(providerOptions, 'bedrock');
+
+    expect(providerOptions).toEqual({
+      amazonBedrock: { serviceTier: 'priority', reasoningConfig: { type: 'disabled' } },
+    });
+  });
+
+  it('Claude: the effort goes to amazonBedrock when the caller uses it', async () => {
+    const a = args('bedrock/us.anthropic.claude-opus-4-7', {
+      unknown: { reasoning_effort: 'high' },
+      amazonBedrock: { serviceTier: 'priority' },
+    });
+
+    await bedrockThinkingEffort(a);
+
+    expect(a.providerOptions['bedrock']).toBeUndefined();
+    expect(a.providerOptions['amazonBedrock']).toMatchObject({
+      serviceTier: 'priority',
+      reasoningConfig: { maxReasoningEffort: 'high' },
+    });
+  });
+
+  it('regional and in-region Nova IDs the catalog lacks still get the effort', async () => {
+    for (const model of [
+      'bedrock/amazon.nova-2-lite-v1:0',
+      'bedrock/apac.amazon.nova-2-lite-v1:0',
+    ]) {
+      const a = args(model, { unknown: { reasoning_effort: 'high' } });
+
+      await bedrockReasoningEffort(a);
+
+      expect(a.providerOptions['bedrock'], model).toEqual({
+        reasoningConfig: { type: 'enabled', maxReasoningEffort: 'high' },
+      });
+    }
   });
 });

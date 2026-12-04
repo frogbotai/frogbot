@@ -63,8 +63,8 @@ describe('geminiThinkingBudget', () => {
 
   it('turns thinking on or off for a Gemma model with only a switch, as the picker does', async () => {
     for (const [effort, thinkingConfig] of [
-      ['high', { includeThoughts: true, thinkingBudget: -1 }],
-      ['none', { includeThoughts: false, thinkingBudget: 0 }],
+      ['high', { includeThoughts: true, thinkingLevel: 'high' }],
+      ['none', { thinkingLevel: 'minimal' }],
     ] as const) {
       const args = makeArgs('google/gemma-4-26b-a4b-it', {
         provider: 'google',
@@ -75,6 +75,19 @@ describe('geminiThinkingBudget', () => {
 
       expect(args.providerOptions['google'], effort).toEqual({ thinkingConfig });
     }
+  });
+
+  it('leaves room for the answer when a budget would use the whole output limit', async () => {
+    const args = makeArgs('vercel/google/gemini-2.5-pro', {
+      providerOptions: { unknown: { reasoning_effort: 'max' } },
+      params: { maxOutputTokens: 8192 },
+    });
+
+    await geminiThinkingBudget('google')(args);
+
+    expect(args.providerOptions['google']).toEqual({
+      thinkingConfig: { thinkingBudget: 7168, includeThoughts: true },
+    });
   });
 
   it('skips non-Gemini models', async () => {
@@ -125,7 +138,7 @@ describe('geminiThinkingBudget', () => {
 });
 
 describe('vertexBeforeUpstream', () => {
-  it('sends a Gemini thinking budget under vertex and leaves passthrough options for the route', async () => {
+  it('sends Gemini 3 its thinking level under vertex and leaves passthrough options for the route', async () => {
     const args = makeArgs('vertex/gemini-3.5-flash', {
       providerOptions: { unknown: { reasoning_effort: 'high', safety_settings: [] } },
       params: { maxOutputTokens: 10_000 },
@@ -134,7 +147,7 @@ describe('vertexBeforeUpstream', () => {
     await runVertexHooks(args);
 
     expect(args.providerOptions['vertex']).toEqual({
-      thinkingConfig: { thinkingBudget: 8000, includeThoughts: true },
+      thinkingConfig: { thinkingLevel: 'high', includeThoughts: true },
     });
     expect(args.providerOptions['unknown']).toEqual({
       reasoning_effort: 'high',
