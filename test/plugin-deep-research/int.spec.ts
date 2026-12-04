@@ -184,7 +184,7 @@ describe('deep research plugin', () => {
     const markdown = String(run.markdown);
 
     expect(markdown).toMatch(/^# How far frogs jump\n/);
-    expect(markdown).toContain('[1]');
+    expect(markdown).toContain(`[\\[1\\]](<http://127.0.0.1:${pagePort}/frogs>)`);
     expect(markdown).toContain(`1. [All about frogs](<http://127.0.0.1:${pagePort}/frogs>)`);
     expect(markdown).not.toContain('[Gone]');
     expect(run.cited).toEqual([
@@ -493,5 +493,87 @@ describe('deep research plugin', () => {
       error: expect.stringContaining('found nothing to learn from'),
     });
     expect(run.report).toBeFalsy();
+  });
+
+  it('says every search failed when the search provider is down', async () => {
+    model.respondTitle({
+      text: JSON.stringify({ queries: [{ query: 'down', goal: 'None.' }] }),
+    });
+
+    searchHooks.before = () => Promise.reject(new Error('search 500'));
+
+    const run = await finished(await start({ question: 'Down?', title: 'Down' }));
+
+    expect(run).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('Every search failed (1)'),
+    });
+  });
+
+  it('writes the report from what it has when its person presses Write report now', async () => {
+    model.respondTitle(
+      { text: JSON.stringify({ queries: [{ query: 'how far frogs jump', goal: 'Find.' }] }) },
+      {
+        text: JSON.stringify({
+          learnings: [`Frogs jump 20 times their length [http://127.0.0.1:${pagePort}/frogs]`],
+          followUps: [],
+        }),
+      },
+      { text: 'Frogs jump about 20 times their body length [1].' },
+    );
+
+    let runId = '';
+    const statuses: number[] = [];
+
+    searchHooks.before = async () => {
+      delete searchHooks.before;
+
+      for (const as of ['sam', 'ana'] as const) {
+        const response = await booted.restClient.post(
+          `/api/deep-research-runs/${runId}/finish`,
+          {},
+          { headers: users[as].headers },
+        );
+
+        statuses.push(response.status);
+      }
+    };
+
+    runId = await start({ question: 'Frogs?', title: 'Early' });
+    const run = await finished(runId);
+
+    expect(statuses).toEqual([404, 200]);
+    expect(searched).toEqual(['how far frogs jump']);
+    expect(run).toMatchObject({ status: 'done', phase: 'writing', finishNow: true });
+    expect(String(run.markdown)).toContain('Frogs jump about 20 times');
+  });
+
+  it('tries a failed run again for its person only', async () => {
+    model.respondTitle(
+      { text: JSON.stringify({ queries: [{ query: 'nothing', goal: 'None.' }] }) },
+      { text: JSON.stringify({ learnings: [], followUps: [] }) },
+    );
+
+    const runId = await start({ question: 'Frogs?', title: 'Again' });
+
+    expect(await finished(runId)).toMatchObject({ status: 'failed' });
+
+    const retry = (as: 'ana' | 'sam') =>
+      booted.restClient.post(
+        `/api/deep-research-runs/${runId}/retry`,
+        {},
+        {
+          headers: users[as].headers,
+        },
+      );
+
+    const other = await retry('sam');
+    scriptResearch();
+    const own = await retry('ana');
+    const run = await finished(runId);
+    const twice = await retry('ana');
+
+    expect([other.status, own.status, twice.status]).toEqual([404, 200, 400]);
+    expect(run).toMatchObject({ status: 'done', error: null });
   });
 });

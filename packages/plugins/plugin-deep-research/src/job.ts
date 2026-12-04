@@ -18,6 +18,7 @@ import {
 } from './research.js';
 import { RUNS_SLUG, TASK_SLUG } from './runs.js';
 import { type SearchResult, searchResults } from './search.js';
+import type { DeepResearchSearch } from './types.js';
 
 export type ResearchSettings = {
   allowPrivateNetwork: boolean;
@@ -26,7 +27,7 @@ export type ResearchSettings = {
   folder: string;
   maxSearches: number;
   model: ModelId;
-  search: PieceAction;
+  search: PieceAction | DeepResearchSearch;
   store: FileStore;
   timeoutMinutes: number;
   users: string;
@@ -35,16 +36,10 @@ export type ResearchSettings = {
 const RESULTS_PER_QUERY = 5;
 const RETRY_MS = 1500;
 
-type CallAction = (args: {
-  input: Record<string, unknown>;
-  req: FrogBotRequest;
-  overrideAccess: boolean;
-}) => Promise<unknown>;
-
 /** Searches with the configured action, retrying a rate-limited search once, and reads each result page. */
 export function searcher(settings: ResearchSettings, req: FrogBotRequest) {
   const http = createHttp({ allowPrivateNetwork: settings.allowPrivateNetwork });
-  const search = settings.search as CallAction;
+  const search = settings.search as DeepResearchSearch;
 
   const call = (query: string) =>
     search({
@@ -152,7 +147,9 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
         req,
       });
 
-      if (run.status === 'done' || run.status === 'cancelled') return { output: {} };
+      if (run.status !== 'queued' && run.status !== 'running') return { output: {} };
+
+      const finishNow = new AbortController();
 
       const stillWanted = async () => {
         const current = await req.frogbot.find({
@@ -164,7 +161,9 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
           req,
         });
 
-        if (current.docs[0]?.status !== 'running') throw new RunStopped();
+        const doc = current.docs[0];
+        if (doc?.status !== 'running') throw new RunStopped();
+        if (doc.finishNow === true) finishNow.abort();
       };
 
       try {
@@ -182,7 +181,7 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
           user: { ...user, collection: settings.users },
         });
 
-        await update({ status: 'running', error: null, failedSearches: 0 });
+        await update({ status: 'running', phase: 'searching', error: null, failedSearches: 0 });
         const search = searcher(settings, asUser);
         const loop = {
           req: asUser,
@@ -190,15 +189,18 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
           breadth: settings.breadth,
           depth: settings.depth,
           maxSearches: settings.maxSearches,
-          signal: AbortSignal.timeout(settings.timeoutMinutes * 60_000),
+          signal: AbortSignal.any([
+            AbortSignal.timeout(settings.timeoutMinutes * 60_000),
+            finishNow.signal,
+          ]),
           search: async (query: string) => {
             await stillWanted();
 
             return search(query);
           },
-          onProgress: async ({ failed, sources, topics }: ResearchProgress) => {
+          onProgress: async ({ failed, recent, sources, topics }: ResearchProgress) => {
             await stillWanted();
-            await update({ topics, sources, failedSearches: failed });
+            await update({ topics, sources, failedSearches: failed, recent });
           },
         };
 
@@ -207,12 +209,14 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
         const found = await research(loop, question);
         if (found.learnings.length === 0) {
           throw new Error(
-            'The searches found nothing to learn from. Try a broader or different question.',
+            found.failed > 0 && found.sources.length === 0
+              ? `Every search failed (${found.failed}). Check the search provider, then try again.`
+              : 'The searches found nothing to learn from. Try a broader or different question.',
           );
         }
 
         await stillWanted();
-        await update({ topics: ['Writing the report'], sources: found.sources.length });
+        await update({ phase: 'writing', topics: [], sources: found.sources.length });
         const { markdown, sources } = await writeReport(loop, question, title, found);
         await stillWanted();
         const saved = await saveRun({ run, markdown, req: asUser, settings, title });

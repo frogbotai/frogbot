@@ -1,9 +1,19 @@
-import type { ModelId, PieceAction } from 'frogbot';
+import type { FrogBotRequest, ModelId, PieceAction } from 'frogbot';
+
+/**
+ * Your own search: any async function called with the query that returns `[{ url, title, text }]`, `{ results: [...] }`
+ * or Brave's `{ web: { results } }`. Results without an http(s) URL are skipped.
+ */
+export type DeepResearchSearch = (args: {
+  input: { query: string; count: number; numResults: number };
+  req: FrogBotRequest;
+  overrideAccess: boolean;
+}) => Promise<unknown>;
 
 /** Options for `deepResearchPlugin`. */
 export type DeepResearchPluginOptions = {
-  /** The piece action that searches the web, such as Brave Search's `searchWeb` or Exa's `search`. */
-  search: PieceAction;
+  /** Searches the web: Brave Search's `searchWeb`, Exa's `search`, or your own function. */
+  search: PieceAction | DeepResearchSearch;
   /** The model that writes queries, learnings and the report. Defaults to `ai.defaultModel`. */
   model?: ModelId;
   /** Search queries per round. The next round uses half. @default 3 */

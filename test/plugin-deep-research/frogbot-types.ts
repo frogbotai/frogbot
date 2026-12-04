@@ -336,6 +336,7 @@ export interface DeepResearchRun {
   user: number | User;
   chat?: string | null;
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  phase?: ('searching' | 'writing') | null;
   topics?:
     | {
         [k: string]: unknown;
@@ -345,6 +346,16 @@ export interface DeepResearchRun {
     | number
     | boolean
     | null;
+  recent?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  finishNow?: boolean | null;
   sources?: number | null;
   failedSearches?: number | null;
   cited?:
@@ -637,7 +648,10 @@ export interface DeepResearchRunsSelect {
   user?: boolean;
   chat?: boolean;
   status?: boolean;
+  phase?: boolean;
   topics?: boolean;
+  recent?: boolean;
+  finishNow?: boolean;
   sources?: boolean;
   failedSearches?: boolean;
   cited?: boolean;

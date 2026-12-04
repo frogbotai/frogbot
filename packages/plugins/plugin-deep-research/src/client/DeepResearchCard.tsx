@@ -4,27 +4,15 @@ import './DeepResearchCard.css';
 
 import { Button } from '@frogbotai/ui';
 import { useConfig } from '@frogbotai/ui/admin';
-import { Markdown } from '@frogbotai/ui/chat';
+import { copyMarkdown, Markdown } from '@frogbotai/ui/chat';
 import { ToolCard, type ToolCardStatus, type ToolRendererProps } from '@frogbotai/ui/chat/tools';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useState } from 'react';
+
+import { type Run, useRun } from './runStore.js';
 
 type Started = { runId: string; title: string; filesCollection?: string };
 
-type Run = {
-  title: string;
-  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
-  topics?: unknown;
-  sources?: number | null;
-  failedSearches?: number | null;
-  error?: string | null;
-  markdown?: string | null;
-  report?: { id: number | string } | number | string | null;
-};
-
-const POLL_MS = 3000;
-const MAX_POLL_MS = 60_000;
-
-const ENDED = new Set(['done', 'failed', 'cancelled']);
+type Source = { url: string; title: string };
 
 function started(output: unknown): Started | undefined {
   const value = output as Partial<Started> | undefined;
@@ -34,164 +22,54 @@ function started(output: unknown): Started | undefined {
     : undefined;
 }
 
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+}
+
+function isSource(item: unknown): item is Source {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    'url' in item &&
+    typeof item.url === 'string' &&
+    'title' in item &&
+    typeof item.title === 'string'
+  );
+}
+
+function sourceList(value: unknown): Source[] {
+  return Array.isArray(value) ? value.filter(isSource) : [];
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+function host(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
 function reportID(run: Run | undefined): number | string | undefined {
   const report = run?.report;
 
   return report && typeof report === 'object' ? report.id : (report ?? undefined);
 }
 
-type Store = { run?: Run; listeners: Set<() => void> };
-
-const stores = new Map<string, Store>();
-
-function store(runId: string): Store {
-  const found = stores.get(runId);
-  if (found) return found;
-  const created: Store = { listeners: new Set() };
-  stores.set(runId, created);
-
-  return created;
+function downloadName(title: string): string {
+  return `${title.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Research report'}.md`;
 }
 
-function subscribe(runId: string, listener: () => void) {
-  const entry = store(runId);
-  entry.listeners.add(listener);
+function searching(run: Run): string | undefined {
+  const topics = strings(run.topics);
+  const failed = run.failedSearches ? `${plural(run.failedSearches, 'search')} failed` : '';
+  if (topics.length === 0) return failed || undefined;
+  const more = topics.length > 2 ? ` +${topics.length - 2} more` : '';
 
-  return () => {
-    entry.listeners.delete(listener);
-    if (entry.listeners.size === 0) stores.delete(runId);
-  };
-}
-
-function share(runId: string, update: (current: Run | undefined) => Run | undefined) {
-  const entry = store(runId);
-  const next = update(entry.run);
-  if (!next) return;
-  entry.run = next;
-
-  for (const listener of entry.listeners) listener();
-}
-
-function useRun(runId: string | undefined): {
-  run?: Run;
-  failed?: string;
-  saving: boolean;
-  stop: () => Promise<void>;
-  save: () => Promise<void>;
-} {
-  const { config } = useConfig();
-  const id = runId ?? '';
-  const run = useSyncExternalStore(
-    useCallback((listener: () => void) => subscribe(id, listener), [id]),
-    () => stores.get(id)?.run,
-  );
-
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string>();
-  const [ended, setEnded] = useState(false);
-  const finished = ended || (run !== undefined && ENDED.has(run.status));
-  const base = `${config.serverURL}${config.routes.api}/deep-research-runs/${encodeURIComponent(runId ?? '')}`;
-
-  useEffect(() => {
-    if (!runId || finished) return;
-    let stopped = false;
-    let delay = POLL_MS;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const load = async () => {
-      try {
-        const response = await fetch(`${base}?depth=1`, { credentials: 'include' });
-
-        if (response.status === 404 || response.status === 401 || response.status === 403) {
-          if (stopped) return;
-
-          setFailed(
-            response.status === 404 ? 'This run is gone.' : 'Sign in again to see this run.',
-          );
-
-          setEnded(true);
-
-          return;
-        }
-
-        if (!response.ok) throw new Error(`Error ${response.status}`);
-
-        const next = (await response.json()) as Run;
-        if (stopped) return;
-        share(id, () => next);
-        setFailed(undefined);
-        delay = POLL_MS;
-        if (ENDED.has(next.status)) return;
-      } catch (error) {
-        if (stopped) return;
-        setFailed(error instanceof Error ? error.message : String(error));
-        delay = Math.min(delay * 2, MAX_POLL_MS);
-      }
-
-      timer = setTimeout(() => void load(), delay);
-    };
-
-    void load();
-
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [base, finished, id, runId]);
-
-  const stop = async () => {
-    const response = await fetch(`${base}/cancel`, { method: 'POST', credentials: 'include' });
-    if (!response.ok) {
-      setFailed(`Could not stop the run (error ${response.status}).`);
-
-      return;
-    }
-
-    share(id, (current) => (current ? { ...current, status: 'cancelled', topics: [] } : current));
-  };
-
-  const save = async () => {
-    setSaving(true);
-    setFailed(undefined);
-
-    try {
-      const response = await fetch(`${base}/save`, { method: 'POST', credentials: 'include' });
-      if (!response.ok) {
-        setFailed(`Could not save the report to Files (error ${response.status}).`);
-
-        return;
-      }
-
-      const saved = (await response.json()) as { report: number | string };
-      share(id, (current) => (current ? { ...current, report: saved.report } : current));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return { run, failed, saving, stop, save };
-}
-
-function progress(run: Run | undefined): string {
-  if (!run || run.status === 'queued') return 'Starting';
-  const topics = Array.isArray(run.topics)
-    ? run.topics.filter((topic) => typeof topic === 'string')
-    : [];
-
-  const shown = topics
-    .slice(0, 2)
-    .map((topic) => (topic.length > 40 ? `${topic.slice(0, 40)}…` : topic));
-
-  const searching =
-    shown.length > 0
-      ? `Searching: ${shown.join(' • ')}${topics.length > 2 ? ` +${topics.length - 2} more` : ''}`
-      : 'Researching';
-
-  const sources = run.sources ? ` · ${run.sources} source${run.sources === 1 ? '' : 's'}` : '';
-  const dropped = run.failedSearches
-    ? ` · ${run.failedSearches} search${run.failedSearches === 1 ? '' : 'es'} failed`
-    : '';
-
-  return `${searching}${sources}${dropped}`;
+  return `Searching: ${topics.slice(0, 2).join(' • ')}${more}${failed ? ` · ${failed}` : ''}`;
 }
 
 /** The chat card for `deep_research`: live progress while the run works, then the report beside the chat. */
@@ -199,7 +77,12 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
   const { config } = useConfig();
   const output = part.state === 'output-available' ? started(part.output) : undefined;
   const input = part.input as { title?: string } | undefined;
-  const { failed, run, save, saving, stop } = useRun(output?.runId);
+  const base = `${config.serverURL}${config.routes.api}/deep-research-runs/${encodeURIComponent(output?.runId ?? '')}`;
+  const view = useRun(output?.runId, base);
+  const [confirming, setConfirming] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [, rerender] = useState(0);
+  const { run } = view;
   const title = run?.title ?? output?.title ?? input?.title ?? 'Deep research';
 
   if (part.state === 'output-error' || part.state === 'output-denied') {
@@ -214,75 +97,170 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
     );
   }
 
-  const report = reportID(run);
   const going =
-    !failed && (run === undefined || run.status === 'queued' || run.status === 'running');
+    !view.ended && (run === undefined || run.status === 'queued' || run.status === 'running');
 
-  const status: ToolCardStatus =
-    run?.status === 'done'
+  const writing = run?.phase === 'writing';
+  const done = run?.status === 'done';
+  const cited = sourceList(run?.cited).length || (run?.sources ?? 0);
+  const status: ToolCardStatus = view.ended
+    ? 'error'
+    : done
       ? 'done'
       : run?.status === 'failed'
         ? 'error'
         : run?.status === 'cancelled'
-          ? 'denied'
+          ? 'stopped'
           : 'running';
 
   const subtitle =
-    run?.status === 'done'
-      ? (failed ?? `Report ready · ${run.sources ?? 0} sources`)
-      : run?.status === 'failed'
-        ? (run.error ?? 'The run failed.')
-        : run?.status === 'cancelled'
-          ? 'Stopped'
-          : (failed ?? progress(run));
+    view.ended || run?.status === 'failed' || run?.status === 'cancelled'
+      ? undefined
+      : done
+        ? plural(cited, 'source')
+        : writing
+          ? 'Writing the report'
+          : run?.sources
+            ? plural(run.sources, 'source')
+            : 'Starting';
 
+  const detail =
+    view.notice ??
+    view.ended ??
+    view.reconnecting ??
+    (run?.status === 'failed'
+      ? (run.error ?? 'The run failed.')
+      : run && going && !writing
+        ? run.finishNow
+          ? 'Wrapping up: writing the report from what it found.'
+          : searching(run)
+        : undefined);
+
+  const report = reportID(run);
   const filePath =
     report !== undefined && output?.filesCollection
       ? `${config.routes.admin}/collections/${output.filesCollection}/${report}`
       : undefined;
 
   const files =
-    run?.status !== 'done' || !output?.filesCollection ? null : filePath ? (
+    !done || !output?.filesCollection ? null : filePath ? (
       <Button asChild size="sm" variant="outline">
         <a href={filePath}>Open in Files</a>
       </Button>
     ) : (
-      <Button disabled={saving} size="sm" variant="outline" onClick={() => void save()}>
-        {saving ? 'Saving…' : 'Save to Files'}
+      <Button
+        disabled={view.busy === 'save'}
+        size="sm"
+        title="Copies the report to Files, where anyone the files collection lets read it can"
+        variant="outline"
+        onClick={() => void view.save()}
+      >
+        {view.busy === 'save' ? 'Saving…' : 'Save to Files'}
       </Button>
     );
 
-  const stopButton =
-    going && output ? (
-      <Button size="sm" variant="outline" onClick={() => void stop()}>
-        Stop
+  const notify =
+    going &&
+    !confirming &&
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'default' ? (
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => void Notification.requestPermission().then(() => rerender((n) => n + 1))}
+      >
+        Notify me when it's done
       </Button>
     ) : null;
 
+  const confirm = (action: () => Promise<void>) => () => {
+    setConfirming(false);
+    void action();
+  };
+
+  const stopping =
+    !going || !output ? null : confirming ? (
+      <>
+        <span className="fb-deep-research__confirm">Stop this research?</span>
+        {writing || run?.finishNow ? null : (
+          <Button size="sm" onClick={confirm(view.finish)}>
+            Write report now
+          </Button>
+        )}
+        <Button size="sm" variant="outline" onClick={confirm(view.stop)}>
+          Stop and discard
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+          Keep researching
+        </Button>
+      </>
+    ) : (
+      <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
+        Stop
+      </Button>
+    );
+
+  const again =
+    !view.ended && (run?.status === 'failed' || run?.status === 'cancelled') ? (
+      <Button
+        disabled={view.busy === 'retry'}
+        size="sm"
+        variant="outline"
+        onClick={() => void view.retry()}
+      >
+        Try again
+      </Button>
+    ) : null;
+
+  const actions = (...items: ReactNode[]) =>
+    items.some(Boolean) ? <div className="fb-deep-research__actions">{items}</div> : null;
+
   if (placement === 'panel') {
+    const markdown = done ? run.markdown : undefined;
+    const exports = markdown ? (
+      <>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            void copyMarkdown(markdown).then((ok) => {
+              setCopied(ok);
+              if (ok) setTimeout(() => setCopied(false), 2000);
+            })
+          }
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <a
+            download={downloadName(title)}
+            href={`data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`}
+          >
+            Download .md
+          </a>
+        </Button>
+      </>
+    ) : null;
+
     return (
       <div className="fb-deep-research__panel">
-        {files || stopButton ? (
-          <div className="fb-deep-research__actions">
-            {files}
-            {stopButton}
-          </div>
-        ) : null}
-        {run?.status === 'done' && run.markdown ? (
-          <div className="fb-deep-research__report">
-            <Markdown>{run.markdown}</Markdown>
-          </div>
+        {actions(exports, files, again, notify, stopping)}
+        {markdown ? (
+          <>
+            {view.notice ? <p className="fb-deep-research__detail">{view.notice}</p> : null}
+            <div className="fb-deep-research__report">
+              <Markdown>{markdown}</Markdown>
+            </div>
+          </>
         ) : (
-          <p className="fb-deep-research__status" role="status">
-            {subtitle}
-          </p>
+          <Progress run={run} status={detail ?? subtitle ?? 'Starting'} />
         )}
       </div>
     );
   }
 
   const open =
-    openPanel && run?.status === 'done' ? (
+    openPanel && done ? (
       <Button size="sm" onClick={openPanel}>
         Open report
       </Button>
@@ -292,6 +270,8 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
       </Button>
     ) : null;
 
+  const buttons = actions(open, files, again, notify, stopping);
+
   return (
     <ToolCard
       data-part="tool"
@@ -300,14 +280,54 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
       title={title}
       subtitle={subtitle}
       footer={
-        open || files || stopButton ? (
-          <div className="fb-deep-research__actions">
-            {open}
-            {files}
-            {stopButton}
-          </div>
+        detail || buttons ? (
+          <>
+            {detail ? <p className="fb-deep-research__detail">{detail}</p> : null}
+            {buttons}
+          </>
         ) : undefined
       }
     />
+  );
+}
+
+function Progress({ run, status }: { run: Run | undefined; status: string }) {
+  const going = run?.status === 'queued' || run?.status === 'running';
+  const topics = going ? strings(run.topics) : [];
+  const recent = going ? sourceList(run.recent) : [];
+
+  return (
+    <>
+      <p className="fb-deep-research__status" role="status">
+        {going && run.phase === 'writing'
+          ? `Writing the report from ${plural(run.sources ?? 0, 'source')}`
+          : status}
+      </p>
+      {topics.length > 0 ? (
+        <section className="fb-deep-research__section">
+          <h3>Searching</h3>
+          <ul className="fb-deep-research__queries">
+            {topics.map((topic) => (
+              <li key={topic}>{topic}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {recent.length > 0 ? (
+        <section className="fb-deep-research__section">
+          <h3>Latest sources</h3>
+          <ul className="fb-deep-research__feed">
+            {[...recent].reverse().map((source) => (
+              <li key={source.url}>
+                <a href={source.url} rel="noreferrer" target="_blank">
+                  {source.title || source.url}
+                </a>
+                <span>{host(source.url)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
   );
 }

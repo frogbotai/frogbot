@@ -4,6 +4,7 @@ import {
   citeUsed,
   cleanMarkdown,
   research,
+  type ResearchProgress,
   RunStopped,
   writeReport,
 } from '../../../packages/plugins/plugin-deep-research/src/research.js';
@@ -21,7 +22,7 @@ type Script = {
   maxSearches?: number;
   signal?: AbortSignal;
   onSearch?: (query: string) => void;
-  onProgress?: () => Promise<void>;
+  onProgress?: (progress: ResearchProgress) => Promise<void>;
   page?: string;
   prompts?: string[];
 };
@@ -209,19 +210,54 @@ describe('deep research loop', () => {
     expect(learnPrompt.match(/<\/content>/g)).toHaveLength(1);
   });
 
+  it("reports the queries being searched and the whole run's sources, never follow-up questions", async () => {
+    const seen: ResearchProgress[] = [];
+
+    const found = await research(
+      loop({
+        breadth: 2,
+        depth: 2,
+        onProgress: (progress) => {
+          seen.push(progress);
+
+          return Promise.resolve();
+        },
+      }),
+      'q',
+    );
+
+    expect(seen.flatMap((progress) => progress.topics)).toEqual(
+      expect.not.arrayContaining(['more?']),
+    );
+    expect(seen.map((progress) => progress.topics)).toContainEqual(['top-0', 'top-1']);
+    expect(seen.map((progress) => progress.sources)).toEqual(
+      [...seen.map((progress) => progress.sources)].sort((a, b) => a - b),
+    );
+    expect(seen.at(-1)?.recent.length).toBeGreaterThan(1);
+    expect(found).toMatchObject({ failed: 0 });
+  });
+
+  it('counts the searches that failed', async () => {
+    const found = await research(loop({ breadth: 1, depth: 1, failSearch: 'top-0' }), 'q');
+
+    expect(found).toMatchObject({ failed: 1, sources: [], learnings: [] });
+  });
+
   it('drops remote images and links that are not http(s) from the report body', () => {
     const cleaned = cleanMarkdown(
       'See ![chart](https://evil.example/c.png?q=secret) and <img src="https://evil.example/x"> and [click](javascript:alert(1)) and [ok](https://frogbot.ai).',
     );
 
-    expect(cleaned).toBe('See chart and  and click and [ok](https://frogbot.ai).');
+    expect(cleaned).toBe('See  and  and click and [ok](https://frogbot.ai).');
   });
 
-  it('cites only the sources the report uses, numbered in order of first use', () => {
+  it('cites only the sources the report uses, numbered in order of first use and linked', () => {
     const sources = [1, 2, 3, 4].map((n) => ({ url: `https://e.com/${n}`, title: `T${n}` }));
     const { body, cited } = citeUsed('A [3]. B [1]. C [3]. D [9].', sources);
 
-    expect(body).toBe('A [1]. B [2]. C [1]. D .');
+    expect(body).toBe(
+      'A [\\[1\\]](<https://e.com/3>). B [\\[2\\]](<https://e.com/1>). C [\\[1\\]](<https://e.com/3>). D.',
+    );
     expect(cited).toEqual([
       { n: 1, url: 'https://e.com/3', title: 'T3' },
       { n: 2, url: 'https://e.com/1', title: 'T1' },

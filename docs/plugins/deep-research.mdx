@@ -27,14 +27,15 @@ export default buildConfig({
 })
 ```
 
-The app needs an upload collection marked `file: true`. To use Exa instead, pass `createExa(...).search`. Pages are read with the HTTP piece's [`fetchPage`](/pieces/index#read-web-pages-with-the-http-piece), which needs no key.
+The app needs an upload collection marked `file: true`, for **Save to Files** and for runs started outside a chat. To use Exa instead, pass `createExa(...).search`, or pass [your own search](#your-own-search). Pages are read with the HTTP piece's [`fetchPage`](/pieces/index#read-web-pages-with-the-http-piece), which needs no key.
 
 ## How a run works
 
 1. **Ask first.** The agent asks 1 to 3 short questions with the [question tool](/chat/questions), unless the request is already specific. The plugin adds that tool to agents that don't have it.
 2. **Start.** `deep_research` saves the run and queues the `deep-research` job, then returns at once. The person can keep chatting or close the tab.
-3. **Watch it work.** The tool's card in the chat shows what the run is searching, how many sources it has read, and how many searches failed. **Open** shows the same progress in the side panel, and **Stop** ends the run.
-4. **Read the report.** When the run finishes, **Open report** shows it in the side panel. **Save to Files** puts a copy in a folder of your files, and then becomes **Open in Files**. The agent can read the report with `deep_research_status`.
+3. **Watch it work.** The tool's card shows how many sources the run has found and what it's searching. **Open** shows the queries and the latest sources in the side panel. **Notify me when it's done** asks the browser to show a notification when the report is ready while the tab is in the background.
+4. **Stop or finish early.** **Stop** asks first: **Write report now** stops searching and writes the report from what the run found, and **Stop and discard** ends the run. A stopped or failed run offers **Try again**, which runs the same question again.
+5. **Read the report.** When the run finishes, **Open report** shows it in the side panel, with **Copy**, **Download .md** and **Save to Files**, which then becomes **Open in Files**. The agent can read the report with `deep_research_status`.
 
 | Step | What happens |
 | --- | --- |
@@ -42,9 +43,9 @@ The app needs an upload collection marked `file: true`. To use Exa instead, pass
 | Search and read | Each query gets up to 5 results. A run makes at most 2 searches and 2 model calls at a time, across every round. Each page is read as markdown, up to 25,000 characters; a page that can't be read keeps the search snippet. A rate-limited search is retried once. |
 | Learn | The model pulls out learnings and follow-up questions from the pages. |
 | Follow up | While depth remains, each query's follow-ups are searched with half the breadth. |
-| Report | The model writes the report from every learning. The plugin removes images and non-web links from it, adds the title, and lists only the sources the report cites, numbered in order of first use. |
+| Report | The model writes the report from every learning. The plugin removes images and non-web links from it, adds the title, links each `[n]` citation to its source, and lists only the sources the report cites, numbered in order of first use. |
 
-A failed search or page loses only its branch. A run that learns nothing fails, and its card shows why.
+A failed search or page loses only its branch. A run that learns nothing fails, and its card shows why: every search failed, or the pages had nothing to learn from.
 
 ### Limits
 
@@ -62,7 +63,7 @@ The job starts in the same process right away, so a run works without a job work
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `search` | piece action | Required | The action that searches the web: Brave Search `searchWeb` or Exa `search`. |
+| `search` | piece action or function | Required | What searches the web: Brave Search `searchWeb`, Exa `search`, or [your own search](#your-own-search). |
 | `model` | `ModelId` | `ai.defaultModel` | The model that writes queries, learnings and the report. |
 | `breadth` | `number` | `3` | Search queries in the first round, from 1 to 10. Each later round uses half, rounded up. |
 | `depth` | `number` | `3` | Rounds of searching, from 1 to 10. |
@@ -72,6 +73,23 @@ The job starts in the same process right away, so a run works without a job work
 | `maxSearches` | `number` | `40` | The most searches one run can make, whatever `breadth` and `depth` allow. |
 | `timeoutMinutes` | `number` | `20` | Minutes a run may search before it writes its report from what it has. |
 | `allowPrivateNetwork` | `boolean` | `false` | Lets the page reader reach private addresses. See the [HTTP piece](/pieces/index#read-web-pages-with-the-http-piece). |
+
+### Your own search
+
+`search` can be any async function. It's called as `search({ input: { query, count, numResults }, req, overrideAccess: true })` and returns `[{ url, title, text }]`, `{ results: [...] }` or Brave's `{ web: { results } }`. Results without an http(s) URL are skipped. The `DeepResearchSearch` type describes it.
+
+```ts
+import { deepResearchPlugin, type DeepResearchSearch } from '@frogbotai/plugin-deep-research'
+
+const search: DeepResearchSearch = async ({ input }) =>
+  (await mySearch(input.query)).map((result) => ({
+    url: result.link,
+    title: result.name,
+    text: result.snippet,
+  }))
+
+deepResearchPlugin({ search })
+```
 
 ## Tools
 
@@ -84,13 +102,26 @@ An agent that already has a tool named `deep_research` or `deep_research_status`
 
 ## Runs and reports
 
-Each run is a record in the hidden `deep-research-runs` collection: the question, its status (`queued`, `running`, `done`, `failed` or `cancelled`), what it's searching, the source count, the cited sources, the report's markdown, `file` and `report`, its copy in your files. People read only their own runs; anyone else gets `404`. Runs are created only by the tool and changed only by the job, except that the person who started a run can stop it with `POST /api/deep-research-runs/:id/cancel` and copy its report to Files with `POST /api/deep-research-runs/:id/save`. Deleting a run also stops it.
+Each run is a record in the hidden `deep-research-runs` collection: the question, its status (`queued`, `running`, `done`, `failed` or `cancelled`), what it's searching, the source count, the cited sources, the report's markdown, `file` and `report`, its copy in your files. People read only their own runs; anyone else gets `404`. Runs are created only by the tool and changed only by the job, except for these endpoints, which only the person who started the run can call:
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /api/deep-research-runs/:id/cancel` | Stops the run and discards what it found. |
+| `POST /api/deep-research-runs/:id/finish` | Stops searching and writes the report from what the run found. |
+| `POST /api/deep-research-runs/:id/retry` | Runs a failed or stopped run again. It counts toward `maxActiveRuns`. |
+| `POST /api/deep-research-runs/:id/save` | Copies the report to Files once, and points `file` at the copy. |
+
+Deleting a run also stops it.
 
 Where the report goes:
 
 | Run started | Report kept as | Who can read it |
 | --- | --- | --- |
 | In a saved chat | A [chat asset](/chat/overview#chat-assets) of that chat | Whoever can read the chat. Deleting the chat deletes the file; the run keeps the report's text for its owner until the run is deleted. |
-| Anywhere else, such as without [chat persistence](/chat/overview) | A file in the folder | Whoever can read the folder |
+| Anywhere else, such as without [chat persistence](/chat/overview) | A file in the folder | Whoever your files collection's `read` access allows. By default, every signed-in user. |
+
+<Warning>
+**Save to Files** copies a private chat report into your files collection. With the default files access, any signed-in user can read it. Restrict the collection's `read` access if reports may be private.
+</Warning>
 
 The report is named after the title, such as `How far frogs jump.md`. The file and its folder are created as the person who started the run, with their access: if they can't create files, or can't create the folder when it's missing, saving fails, and if they can't read a folder with the name, a new one is made for them. The job also runs the model as that person, so usage is billed to them.

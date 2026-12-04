@@ -8,7 +8,7 @@ import type { DeepResearchPluginOptions } from './types.js';
 
 export { type SearchResult, searchResults } from './search.js';
 export type { DeepResearchStarted } from './tools.js';
-export type { DeepResearchPluginOptions, DeepResearchStatus } from './types.js';
+export type { DeepResearchPluginOptions, DeepResearchSearch, DeepResearchStatus } from './types.js';
 
 declare module 'frogbot' {
   interface RegisteredPlugins {
@@ -54,7 +54,9 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
 
     const files = config.collections.find((collection) => collection.file === true)?.slug;
     if (!files) {
-      fail('saves reports to the files collection; mark an upload collection with `file: true`.');
+      fail(
+        'needs a files collection for Save to Files and for runs started outside a chat; mark an upload collection with `file: true`.',
+      );
     }
 
     const model = options.model ?? config.ai?.defaultModel;
@@ -74,12 +76,9 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
 
     const users = userSlug(config);
     const store = { files, folders, folderField: FOLDER_FIELD };
+    const maxActiveRuns = whole('maxActiveRuns', options.maxActiveRuns, 2, 100);
     const tools = [
-      deepResearchTool({
-        defaultFolder: folder,
-        maxActiveRuns: whole('maxActiveRuns', options.maxActiveRuns, 2, 100),
-        users,
-      }),
+      deepResearchTool({ defaultFolder: folder, maxActiveRuns, users }),
       deepResearchStatusTool,
     ];
 
@@ -96,7 +95,7 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
 
     return {
       ...config,
-      collections: [...config.collections, runsCollection({ folder, store, users })],
+      collections: [...config.collections, runsCollection({ folder, maxActiveRuns, store, users })],
       agents: (config.agents ?? []).map((agent) => {
         if (!agentSlugs.has(agent.slug)) return agent;
         const own = agent.tools ?? [];
@@ -127,8 +126,9 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
 });
 
 /**
- * Deep research for agents. Adds `deep_research`, which researches a question on the web in a background job and saves
- * a cited markdown report to the files collection, and `deep_research_status`, which reads a run and its report.
+ * Deep research for agents. Adds `deep_research`, which researches a question on the web in a background job and writes
+ * a cited markdown report, kept as a file of the chat it started from, and `deep_research_status`, which reads a run and
+ * its report.
  */
 export function deepResearchPlugin(options: DeepResearchPluginOptions): Plugin {
   return deepResearch(options);

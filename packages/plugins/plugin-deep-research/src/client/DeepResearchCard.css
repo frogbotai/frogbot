@@ -19,3 +19,46 @@
 .fb-deep-research__report h2 {
   margin-top: 1.5em;
 }
+
+.fb-deep-research__detail {
+  margin: 0 0 var(--fb-space-2, 8px);
+  color: var(--fb-muted-foreground, inherit);
+  font-size: var(--fb-text-sm, 13px);
+  overflow-wrap: anywhere;
+}
+
+.fb-deep-research__confirm {
+  align-self: center;
+  font-size: var(--fb-text-sm, 13px);
+}
+
+.fb-deep-research__report {
+  max-width: 72ch;
+}
+
+.fb-deep-research__section h3 {
+  margin: 0 0 var(--fb-space-2, 8px);
+  font-size: var(--fb-text-sm, 13px);
+  font-weight: 600;
+}
+
+.fb-deep-research__queries,
+.fb-deep-research__feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-space-2, 8px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.fb-deep-research__feed li {
+  display: flex;
+  flex-direction: column;
+}
+
+.fb-deep-research__feed span {
+  color: var(--fb-muted-foreground, inherit);
+  font-size: var(--fb-text-xs, 12px);
+}

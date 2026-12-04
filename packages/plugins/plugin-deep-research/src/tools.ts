@@ -1,7 +1,8 @@
-import type { FrogBotRequest, Tool } from 'frogbot';
+import type { Tool } from 'frogbot';
 import { z } from 'zod';
 
-import { RUNS_SLUG, TASK_SLUG } from './runs.js';
+import { RUNS_SLUG } from './runs.js';
+import { checkActiveRuns, startRun } from './start.js';
 
 export const CARD = '@frogbotai/plugin-deep-research/client#DeepResearchCard';
 
@@ -28,33 +29,6 @@ export type DeepResearchStarted = {
   filesCollection?: string;
 };
 
-async function start(req: FrogBotRequest, run: number | string) {
-  const job = await req.frogbot.jobs.queue({
-    task: TASK_SLUG,
-    input: { run: String(run) },
-    overrideAccess: true,
-    req,
-  });
-
-  void req.frogbot.jobs
-    .runByID({ id: job.id, overrideAccess: true })
-    .catch(async (error: unknown) => {
-      req.frogbot.logger.error(
-        { err: error, run },
-        '[plugin-deep-research] The run did not start.',
-      );
-
-      await req.frogbot
-        .update({
-          collection: RUNS_SLUG,
-          id: run,
-          data: { status: 'failed', error: 'The run could not start. Try again.' },
-          overrideAccess: true,
-        })
-        .catch(() => undefined);
-    });
-}
-
 /** Starts a run as a background job and returns its ID at once. */
 export function deepResearchTool({
   defaultFolder,
@@ -78,18 +52,7 @@ export function deepResearchTool({
         throw new Error(`Sign in as a ${users} user to start deep research.`);
       }
 
-      const active = await ctx.req.frogbot.count({
-        collection: RUNS_SLUG,
-        where: { and: [{ user: { equals: user.id } }, { status: { in: ['queued', 'running'] } }] },
-        overrideAccess: true,
-        req: ctx.req,
-      });
-
-      if (active.totalDocs >= maxActiveRuns) {
-        throw new Error(
-          `You already have ${active.totalDocs} deep research run${active.totalDocs === 1 ? '' : 's'} going, the most at once. Wait for one to finish, or stop it from its card, then try again.`,
-        );
-      }
+      await checkActiveRuns(ctx.req, user.id, maxActiveRuns);
 
       const target = folder?.trim();
       const run = await ctx.req.frogbot.create({
@@ -106,7 +69,7 @@ export function deepResearchTool({
         req: ctx.req,
       });
 
-      await start(ctx.req, run.id);
+      await startRun(ctx.req, run.id);
 
       const files = ctx.req.frogbot.config.files?.slug;
 

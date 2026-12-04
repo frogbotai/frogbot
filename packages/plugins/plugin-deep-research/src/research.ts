@@ -7,10 +7,12 @@ import type { SearchResult } from './search.js';
 export type ResearchProgress = {
   /** The queries being searched now. */
   topics: string[];
-  /** Pages read so far. */
+  /** Sources found so far, across the whole run. */
   sources: number;
   /** Searches that failed, so their branch was dropped. */
   failed: number;
+  /** The latest sources found, newest last. */
+  recent: Array<{ url: string; title: string }>;
 };
 
 export type ResearchLoop = {
@@ -32,6 +34,11 @@ export type ResearchLoop = {
 export type CitedSource = { n: number; url: string; title: string };
 
 type Learnings = { learnings: string[]; sources: SearchResult[] };
+
+/** What a run found: its learnings, its sources, and how many searches failed. */
+export type Findings = Learnings & { failed: number };
+
+const RECENT = 8;
 
 /** Thrown when the person stops or deletes a run, so the whole run ends at once. */
 export class RunStopped extends Error {
@@ -156,7 +163,7 @@ async function learn(
 type Running = ResearchLoop & {
   think: <R>(task: () => Promise<R>) => Promise<R>;
   failed: () => void;
-  failures: () => number;
+  progress: (topics: string[]) => Promise<void> | void;
 };
 
 async function explore(
@@ -175,11 +182,7 @@ async function explore(
     throw error;
   }
 
-  await loop.onProgress({
-    topics: queries.map((query) => query.query),
-    sources: found.sources.length,
-    failed: loop.failures(),
-  });
+  await loop.progress(queries.map((query) => query.query));
 
   const branches = await Promise.all(
     queries.map(async ({ query, goal }) => {
@@ -215,12 +218,6 @@ async function explore(
       if (depth <= 1 || followUps.length === 0) return branch;
 
       try {
-        await loop.onProgress({
-          topics: followUps,
-          sources: branch.sources.length,
-          failed: loop.failures(),
-        });
-
         return await explore(
           loop,
           `Earlier research goal: ${goal}\nFollow-up directions:\n${followUps.join('\n')}`,
@@ -259,36 +256,54 @@ async function explore(
  * Searches, reads and follows up `depth` rounds deep, at most 2 searches and 2 model calls at a time and `maxSearches`
  * searches in all, then returns every learning and source. When time runs out it returns what it has.
  */
-export function research(loop: ResearchLoop, question: string): Promise<Learnings> {
+export async function research(loop: ResearchLoop, question: string): Promise<Findings> {
   const searchSlot = limiter(CONCURRENCY);
   const modelSlot = limiter(CONCURRENCY);
+  const seen = new Map<string, { url: string; title: string }>();
   let used = 0;
   let failed = 0;
   const running: Running = {
     ...loop,
-    search: (query: string) => {
+    search: async (query: string) => {
       loop.signal.throwIfAborted();
       used += 1;
-      if (used > loop.maxSearches) return Promise.reject(new OutOfBudget());
+      if (used > loop.maxSearches) throw new OutOfBudget();
+      const results = await searchSlot(() => loop.search(query));
 
-      return searchSlot(() => loop.search(query));
+      for (const { title, url } of results) {
+        seen.delete(url);
+        seen.set(url, { url, title });
+      }
+
+      return results;
     },
     think: (task) => modelSlot(task),
     failed: () => {
       failed += 1;
     },
-    failures: () => failed,
+    progress: (topics) =>
+      loop.onProgress({
+        topics,
+        sources: seen.size,
+        failed,
+        recent: [...seen.values()].slice(-RECENT),
+      }),
   };
 
-  return explore(running, question, loop.breadth, loop.depth, { learnings: [], sources: [] });
+  const found = await explore(running, question, loop.breadth, loop.depth, {
+    learnings: [],
+    sources: [],
+  });
+
+  return { ...found, failed };
 }
 
 /** Removes remote images and every link that isn't http(s), so an opened report can't call out on its own. */
 export function cleanMarkdown(markdown: string): string {
   return markdown
     .replace(/<img\b[^>]*>/gi, '')
-    .replace(/!\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
-    .replace(/!\[([^\]]*)\]\[[^\]]*\]/g, '$1')
+    .replace(/!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g, '')
+    .replace(/!\[[^\]]*\]\[[^\]]*\]/g, '')
     .replace(/\[([^\]]*)\]\((?!https?:\/\/)(?:[^()]|\([^()]*\))*\)/g, '$1');
 }
 
@@ -303,7 +318,10 @@ function escapeTitle(title: string): string {
     .trim();
 }
 
-/** Renumbers `[n]` citations in order of first use, drops unknown ones, and returns the sources cited. */
+/**
+ * Renumbers `[n]` citations in order of first use and links each to its source, drops unknown ones with the space before
+ * them, and returns the sources cited.
+ */
 export function citeUsed(
   body: string,
   sources: Array<{ url: string; title: string }>,
@@ -315,10 +333,11 @@ export function citeUsed(
     if (n >= 1 && n <= sources.length && !order.has(n)) order.set(n, order.size + 1);
   }
 
-  const renumbered = body.replace(/\[(\d+)\](?!\()/g, (_, digits: string) => {
-    const next = order.get(Number(digits));
+  const renumbered = body.replace(/(\s?)\[(\d+)\](?!\()/g, (_, space: string, digits: string) => {
+    const old = Number(digits);
+    const next = order.get(old);
 
-    return next ? `[${next}]` : '';
+    return next ? `${space}[\\[${next}\\]](<${safeUrl(sources[old - 1].url)}>)` : '';
   });
 
   const cited = [...order.entries()].map(([old, n]) => ({

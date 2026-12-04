@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/plugin-deep-research",
-  "version": "0.43.0",
+  "version": "0.44.0",
   "description": "Deep research for FrogBot agents: background web research that saves a cited markdown report to your files.",
   "license": "MIT",
   "author": "Colby Gilbert",

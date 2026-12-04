@@ -9,6 +9,7 @@ import {
 } from 'frogbot';
 
 import { type FileStore, saveReport } from './report.js';
+import { checkActiveRuns, startRun } from './start.js';
 
 export const RUNS_SLUG = 'deep-research-runs';
 export const TASK_SLUG = 'deep-research';
@@ -119,7 +120,7 @@ function saveToFiles(settings: { folder: string; store: FileStore }): Endpoint {
     method: 'post',
     path: '/:id/save',
     handler: async (req) => {
-      const key = String(req.routeParams?.id);
+      const key = String((await ownRun(req, 'save')).id);
       const previous = saving.get(key) ?? Promise.resolve();
       const pending = previous
         .catch(() => undefined)
@@ -160,16 +161,87 @@ const cancel: Endpoint = {
   },
 };
 
+const finish: Endpoint = {
+  method: 'post',
+  path: '/:id/finish',
+  handler: async (req) => {
+    const run = await ownRun(req, 'finish');
+    if (run.status !== 'queued' && run.status !== 'running') {
+      return Response.json({ id: run.id, status: run.status });
+    }
+
+    await req.frogbot.update({
+      collection: RUNS_SLUG,
+      id: run.id,
+      data: { finishNow: true },
+      overrideAccess: true,
+      req,
+    });
+
+    return Response.json({ id: run.id, status: run.status });
+  },
+};
+
+const FRESH = {
+  status: 'queued',
+  phase: null,
+  topics: [],
+  recent: [],
+  sources: 0,
+  failedSearches: 0,
+  finishNow: false,
+  error: null,
+};
+
+function retry(maxActiveRuns: number): Endpoint {
+  return {
+    method: 'post',
+    path: '/:id/retry',
+    handler: async (req) => {
+      const run = await ownRun(req, 'retry');
+      if (run.status !== 'failed' && run.status !== 'cancelled') {
+        throw frogbotError('request.invalid', 'Only a failed or stopped run can be tried again.');
+      }
+
+      const user = relationID(run.user);
+      if (user === undefined) throw frogbotError('request.invalid', 'The run has no owner.');
+
+      try {
+        await checkActiveRuns(req, user, maxActiveRuns);
+      } catch (error) {
+        throw frogbotError(
+          'request.invalid',
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+
+      await req.frogbot.update({
+        collection: RUNS_SLUG,
+        id: run.id,
+        data: FRESH,
+        overrideAccess: true,
+        req,
+      });
+
+      await startRun(req, run.id);
+
+      return Response.json({ id: run.id, status: 'queued' });
+    },
+  };
+}
+
 /**
  * One deep research run: what was asked, where it is, and the report once it's written: `file` is its pointer
  * (`asset:<id>` in the chat it started from, `file:<id>` once it's in Files), and `report` is its copy in the files collection.
  */
 export function runsCollection({
   folder,
+  maxActiveRuns,
   store,
   users,
 }: {
   folder: string;
+  maxActiveRuns: number;
   store: FileStore;
   users: string;
 }): CollectionConfig {
@@ -177,7 +249,7 @@ export function runsCollection({
     slug: RUNS_SLUG,
     admin: { hidden: true, useAsTitle: 'title' },
     access: { create: () => false, read: own(users), update: () => false, delete: own(users) },
-    endpoints: [cancel, saveToFiles({ folder, store })],
+    endpoints: [cancel, finish, retry(maxActiveRuns), saveToFiles({ folder, store })],
     hooks: { afterRead: [failStale] },
     fields: [
       { name: 'title', type: 'text', required: true },
@@ -193,7 +265,10 @@ export function runsCollection({
         index: true,
         options: ['queued', 'running', 'done', 'failed', 'cancelled'],
       },
+      { name: 'phase', type: 'select', options: ['searching', 'writing'] },
       { name: 'topics', type: 'json' },
+      { name: 'recent', type: 'json' },
+      { name: 'finishNow', type: 'checkbox', defaultValue: false },
       { name: 'sources', type: 'number', defaultValue: 0 },
       { name: 'failedSearches', type: 'number', defaultValue: 0 },
       { name: 'cited', type: 'json' },

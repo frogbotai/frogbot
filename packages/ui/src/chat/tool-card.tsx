@@ -9,11 +9,11 @@ import { type IconName, iconRegistry } from '../icons/registry.js';
 import { LinkList, type LinkListItem } from './link-list.js';
 import type { ToolPartValue, ToolRenderer, ToolRendererProps } from './tool-registry.js';
 
-/** Where a tool call is: running, waiting for approval, finished, failed, or refused. */
-export type ToolCardStatus = 'running' | 'awaiting' | 'done' | 'error' | 'denied';
+/** Where a tool call is: running, waiting for approval, finished, failed, refused, or stopped by the person. */
+export type ToolCardStatus = 'running' | 'awaiting' | 'done' | 'error' | 'denied' | 'stopped';
 
 export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | 'children'> & {
-  /** The tool's icon, by its registry name; green when done, red when failed or denied. */
+  /** The tool's icon, by its registry name; green when done, red when failed or denied, muted when stopped. */
   icon: IconName;
   status: ToolCardStatus;
   title: ReactNode;
@@ -27,6 +27,7 @@ export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | '
 const PREFIX: Partial<Record<ToolCardStatus, string>> = {
   error: 'Failed: ',
   denied: 'Denied: ',
+  stopped: 'Stopped: ',
 };
 
 /** A tool call as a rounded card: status icon, title, optional subtitle and a collapsible body. */
