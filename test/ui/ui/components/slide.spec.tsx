@@ -229,7 +229,7 @@ describe('Payload button selectors', () => {
     expect([...reach].sort()).toEqual([...transition].sort());
   });
 
-  it('lists every .btn that FrogBot styles, or marks it as staying still', () => {
+  it('lists every placed .btn that FrogBot styles, or marks it as staying still', () => {
     const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(
       (file) => file.endsWith('.css') && file !== 'utilities.css',
     );
@@ -240,9 +240,11 @@ describe('Payload button selectors', () => {
           .replace(/\/\*[\s\S]*?\*\//g, '')
           .matchAll(/([^{};]+)\{/g),
       ]
-        .flatMap(([, prelude]) => prelude.split(','))
+        .flatMap(([, prelude]) => prelude.split(/,(?![^()]*\))/))
         .map((selector) => selector.trim())
-        .filter((selector) => /\.btn(?![\w-])/.test(selector) && !selector.startsWith('@')),
+        .filter(
+          (selector) => /\.btn(?![\w-])/.test(selector) && !/^(?:@|\.btn(?![\w-]))/.test(selector),
+        ),
     );
 
     expect(selectors.length).toBeGreaterThan(0);
