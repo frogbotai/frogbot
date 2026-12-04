@@ -35,7 +35,10 @@ export function useChatDetail({ adapter, saved, agentDefault, loaded }: UseChatD
   const pick = (next: ChatDetail) => {
     picks.set(adapter, next);
     setPicked(next);
-    void adapter.saveDetail?.(next).catch(() => picks.delete(adapter));
+
+    void adapter.saveDetail?.(next).catch(() => {
+      if (picks.get(adapter) === next) picks.delete(adapter);
+    });
   };
 
   const receive = (part: { type: string; data?: unknown }) => {
