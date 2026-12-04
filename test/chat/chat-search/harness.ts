@@ -157,7 +157,34 @@ export function createChatSearchHarness() {
     }
   }
 
+  async function insertMessages(chat: number | string, count: number): Promise<string> {
+    const db = frogbot?.db as unknown as {
+      drizzle: { insert: (table: unknown) => { values: (rows: unknown[]) => Promise<unknown> } };
+      tables: Record<string, unknown>;
+    };
+
+    const now = new Date('2026-06-01T10:00:00.000Z').toISOString();
+    const width = String(count - 1).length;
+    const id = (index: number) => `bulk-${String(chat)}-${String(index).padStart(width, '0')}`;
+
+    for (let start = 0; start < count; start += 500) {
+      const rows = Array.from({ length: Math.min(500, count - start) }, (_, offset) => ({
+        id: id(start + offset),
+        chat,
+        role: 'user',
+        parts: [{ type: 'text', text: `Bulk note ${start + offset}` }],
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+      }));
+
+      await db.drizzle.insert(db.tables.messages).values(rows);
+    }
+
+    return id(count - 1);
+  }
+
   const pastBindLimit = database === 'postgres' ? 66_000 : 33_000;
 
-  return { boot, clearText, close, insertChats, pastBindLimit };
+  return { boot, clearText, close, insertChats, insertMessages, pastBindLimit };
 }

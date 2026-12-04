@@ -85,6 +85,30 @@ describe('agent chat search limits', () => {
     );
   });
 
+  it('fills more older messages than one backfill job takes', async () => {
+    const chat = await createChat(alice, 'Bulk', '2026-06-01T10:00:00.000Z');
+    const last = await harness.insertMessages(chat, 10_001);
+
+    await frogbot.jobs.queue({
+      task: BACKFILL_TASK as never,
+      queue: 'frogbot',
+      input: {},
+      overrideAccess: true,
+    });
+
+    await runJobs();
+    await runJobs();
+
+    const failed = await find({
+      collection: 'payload-jobs',
+      where: { and: [{ taskSlug: { equals: BACKFILL_TASK } }, { hasError: { equals: true } }] },
+      overrideAccess: true,
+    });
+
+    expect(failed.docs).toHaveLength(0);
+    expect((await storedMessage(last)).text).toBe('Bulk note 10000');
+  }, 300_000);
+
   it('searches a person with more chats than the database binds in one statement', async () => {
     await harness.insertChats(carol.id, harness.pastBindLimit);
 
@@ -135,6 +159,21 @@ describe('agent chat search limits', () => {
     expect(result).toContain(`chat ${chat} `);
   });
 
+  it('keeps a hyphenated question when it falls back to any word', async () => {
+    const chat = await createChat(alice, 'Pelican', '2026-11-03T11:00:00.000Z');
+
+    await addMessage(
+      chat,
+      'user',
+      text('The pelican follow-up is booked.'),
+      '2026-11-03T11:00:00.000Z',
+    );
+
+    const result = await run('chat_search', { query: 'when is the pelican follow-up call' }, alice);
+
+    expect(result).toContain(`chat ${chat} `);
+  });
+
   it('leaves queued drafts out of search and read', async () => {
     const chat = await createChat(alice, 'Drafts', '2026-11-04T10:00:00.000Z');
     const sent = await addMessage(
@@ -179,6 +218,25 @@ describe('agent chat search limits', () => {
 
     expect(result.match(/^- chat /gm)).toHaveLength(1);
     expect(result).toContain(`chat ${chat} `);
+  });
+
+  it('shows two chats with the same message text as two hits', async () => {
+    const first = await createChat(alice, 'Plans one', '2026-11-05T11:00:00.000Z');
+    const second = await createChat(alice, 'Plans two', '2026-11-05T12:00:00.000Z');
+
+    await addMessage(first, 'user', text('The narwhal plan is ready.'), '2026-11-05T11:00:00.000Z');
+    await addMessage(
+      second,
+      'user',
+      text('The narwhal plan is ready.'),
+      '2026-11-05T12:00:00.000Z',
+    );
+
+    const result = await run('chat_search', { query: 'narwhal' }, alice);
+
+    expect(result.match(/^- chat /gm)).toHaveLength(2);
+    expect(result).toContain(`chat ${first} `);
+    expect(result).toContain(`chat ${second} `);
   });
 
   it('frames returned chat text as data', async () => {
