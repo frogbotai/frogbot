@@ -83,8 +83,18 @@ describe('parsePointer', () => {
     expect(looksLikePointer(12)).toBe(false);
   });
 
+  it('treats a padded or capitalized pointer as a pointer, so it is refused, not read as a bare ID', () => {
+    expect(looksLikePointer(' asset:12')).toBe(true);
+    expect(looksLikePointer('Asset:12')).toBe(true);
+    expect(looksLikePointer('FILE:7')).toBe(true);
+  });
+
   it('formats a pointer', () => {
     expect(formatPointer({ role: 'asset', id: 12 })).toBe('asset:12');
+  });
+
+  it('refuses to format an ID that would not parse back', () => {
+    expect(() => formatPointer({ role: 'asset', id: 'a b' })).toThrow('is not a file pointer');
   });
 });
 

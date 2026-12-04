@@ -461,6 +461,8 @@ const uploadAttachmentInput = z.object({
   includeOnline: z.boolean().default(false),
 });
 
+const XERO_ATTACHMENT_LIMIT = 10_000_000;
+
 const uploadAttachment = defineAction({
   ...apiDefaults,
   slug: 'uploadAttachment',
@@ -468,9 +470,24 @@ const uploadAttachment = defineAction({
   description: 'Upload an attachment to a Xero resource.',
   input: uploadAttachmentInput,
   async run({ input, client, req, overrideAccess }) {
-    const { data } = await readPieceFile(req, 'Xero', { id: input.file, req, overrideAccess });
+    const { data } = await readPieceFile(req, 'Xero', {
+      id: input.file,
+      req,
+      overrideAccess,
+      maxBytes: XERO_ATTACHMENT_LIMIT,
+    }).catch((error: unknown) => {
+      if (error instanceof Error && error.message.includes('is larger than')) {
+        throw new Error('Xero attachments cannot exceed 10 MB.');
+      }
+
+      throw error;
+    });
+
     const bytes = new Uint8Array(data);
-    if (bytes.byteLength > 10_000_000) throw new Error('Xero attachments cannot exceed 10 MB.');
+    if (bytes.byteLength > XERO_ATTACHMENT_LIMIT) {
+      throw new Error('Xero attachments cannot exceed 10 MB.');
+    }
+
     const suffix =
       input.includeOnline && ['Invoices', 'CreditNotes'].includes(input.resourceType)
         ? '?IncludeOnline=true'

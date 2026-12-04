@@ -182,6 +182,61 @@ describe('piece files and pointers', () => {
     ).rejects.toThrow("File 'asset:12' is unavailable.");
   });
 
+  it('refuses a trusted run outside a chat any asset pointer, since no person was checked', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 5, filename: 'private.pdf' });
+    const find = vi.fn().mockResolvedValue({ docs: [{ id: 5, filename: 'private.pdf' }] });
+    const req = pieceRequest({ files: { slug: 'files' }, findByID });
+    Object.assign(req.frogbot, { find });
+
+    await expect(
+      findPieceFile(req, 'Gmail', { id: 'asset:5', req, overrideAccess: true }),
+    ).rejects.toThrow("File 'asset:5' not found in this chat.");
+    expect(findByID).not.toHaveBeenCalled();
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  it('limits a trusted run in a chat to that chat’s assets', async () => {
+    const find = vi.fn().mockResolvedValue({ docs: [] });
+    const req = pieceRequest({});
+    Object.assign(req.frogbot, { find });
+
+    await expect(
+      runPieceTool(toolCtx(req, 3), () =>
+        findPieceFile(req, 'Gmail', { id: 'asset:5', req, overrideAccess: true }),
+      ),
+    ).rejects.toThrow("File 'asset:5' not found in this chat.");
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'assets',
+        where: { and: [{ id: { equals: '5' } }, { chat: { equals: 3 } }] },
+      }),
+    );
+  });
+
+  it('stops reading stored bytes when the turn is stopped', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 12, filename: 'slow.txt' });
+    const { req, handler } = storageRequest(findByID, {});
+    const controller = new AbortController();
+
+    handler.mockImplementation(() => new Promise<never>(() => {}));
+    Object.assign(req, { signal: controller.signal });
+    setTimeout(() => controller.abort(new Error('stopped')), 10);
+
+    await expect(
+      readPieceFile(req, 'PDF', { id: 'asset:12', req, overrideAccess: false }),
+    ).rejects.toThrow('stopped');
+  }, 2_000);
+
+  it('refuses a file over maxBytes before reading its bytes', async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: 12, filename: 'big.txt', filesize: 11 });
+    const { req, handler } = storageRequest(findByID, { 'big.txt': 'hello world' });
+
+    await expect(
+      readPieceFile(req, 'Xero', { id: 'asset:12', req, overrideAccess: false, maxBytes: 10 }),
+    ).rejects.toThrow("File 'asset:12' is larger than 10 bytes.");
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('refuses a malformed pointer instead of reading it as a bare ID', async () => {
     const findByID = vi.fn();
     const req = pieceRequest({ files: { slug: 'files' }, findByID });
