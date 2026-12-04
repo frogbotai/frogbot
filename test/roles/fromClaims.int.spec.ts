@@ -82,6 +82,8 @@ const vouchedMethod = definePlugin({
   }),
 });
 
+const seenByLaterHook = new Map<string, unknown>();
+
 const pauseAfter = definePlugin({
   slug: 'pause-after',
   order: 200,
@@ -93,10 +95,13 @@ const pauseAfter = definePlugin({
         ...collection.hooks,
         beforeSignIn: [
           ...(collection.hooks?.beforeSignIn ?? []),
-          ({ user }) =>
-            String(user.email).startsWith('pause')
+          ({ user }) => {
+            seenByLaterHook.set(String(user.email), user.roles);
+
+            return String(user.email).startsWith('pause')
               ? Response.redirect(new URL('/two-step', baseURL), 303)
-              : undefined,
+              : undefined;
+          },
         ],
       },
     })),
@@ -218,6 +223,16 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
     expect((await find('pause@example.com'))?.roles).toEqual(['admin', 'member']);
   });
 
+  it('hands later beforeSignIn hooks the roles it just wrote', async () => {
+    await signIn('okta', 'later@example.com', { groups: ['app-admins'] });
+
+    expect(seenByLaterHook.get('later@example.com')).toEqual(['admin', 'member']);
+
+    await signIn('okta', 'later@example.com', { groups: ['app-users'] });
+
+    expect(seenByLaterHook.get('later@example.com')).toEqual(['member']);
+  });
+
   it('refuses the sign-in and writes nothing when the mapping returns an unlisted role', async () => {
     const response = await signIn('okta', 'broken@example.com', { groups: ['broken'] });
 
@@ -305,6 +320,14 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
       roles: ['owner'],
       rolesSyncedBy: 'retired-method',
     });
+
+    const read = (await frogbot.findByID({
+      collection: 'users',
+      id: user.id,
+      overrideAccess: true,
+    })) as User & { rolesManagedBy?: string | null };
+
+    expect(read.rolesManagedBy ?? null).toBeNull();
   });
 
   it('shows the label of the method that synced the roles, read-only', async () => {
