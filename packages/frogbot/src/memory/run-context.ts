@@ -26,9 +26,9 @@ export type MemoryRun = {
   resolved: () => Promise<MemoryResolvedScope[]>;
   /** `me` for a signed-in person, otherwise `agent`. */
   defaultScope: () => string;
-  /** In a `memory: true` agent's run, whether `memory.access.read` lets the chat's person read a shared scope. Always `true` elsewhere. */
+  /** Whether `memory.access.read` lets the person read a shared scope. Agent runs check only a rule the app set; other callers check it unless they override access, and a shared scope without a rule is refused. */
   mayRead: (scope: string) => Promise<boolean>;
-  /** In a `memory: true` agent's run, whether `memory.access.write` lets the chat's person change a shared scope. Always `true` elsewhere. */
+  /** Whether `memory.access.write` lets the person change a shared scope, checked the same way as `mayRead`. */
   mayWrite: (scope: string) => Promise<boolean>;
 };
 
@@ -107,9 +107,13 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
   };
 
   const allows = async (kind: MemoryOperationKind, scope: string): Promise<boolean> => {
+    if (scope === 'me') return true;
+
     const rule = memory.access?.[kind];
 
-    if (!own || scope === 'me' || !rule) return true;
+    if (own ? !rule : overrideAccess) return true;
+
+    if (!rule) return false;
 
     const scopeId = await resolveMemoryScope({ options: memory, scope, req, agent, chat });
 
