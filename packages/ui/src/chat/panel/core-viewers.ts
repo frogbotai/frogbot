@@ -31,7 +31,7 @@ export const coreFileViewers: readonly FileViewer[] = [
     mime: 'text/markdown',
   },
   {
-    caps: { bytes: 10_000_000, rows: 1000 },
+    caps: { bytes: 10_000_000, columns: 200, rows: 1000 },
     component: lazy(() => import('./viewers/csv.js')),
     mime: ['text/csv', 'text/tab-separated-values'],
   },

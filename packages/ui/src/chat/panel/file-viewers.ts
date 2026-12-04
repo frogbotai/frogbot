@@ -13,6 +13,7 @@ export type PanelFile = {
 /** The most a viewer shows before it says what it left out. */
 export type FileViewerCaps = {
   bytes?: number;
+  columns?: number;
   pages?: number;
   rows?: number;
 };

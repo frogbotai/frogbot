@@ -10,37 +10,55 @@ const FIRST_ROWS = 100;
 
 type Parse = (rows: CsvRows) => void;
 
-function parseInWorker(text: string, delimiter: string, limit: number, onRows: Parse) {
+type CsvParseProps = { columns: number; delimiter: string; limit: number; text: string };
+
+function parseHere({ columns, delimiter, limit, text }: CsvParseProps, onRows: Parse) {
+  onRows(parseCsv(text, delimiter, FIRST_ROWS, false, columns));
+  onRows(parseCsv(text, delimiter, limit, true, columns));
+}
+
+function parseInWorker(props: CsvParseProps, onRows: Parse) {
   if (typeof Worker === 'undefined' || typeof URL.createObjectURL !== 'function') {
-    onRows(parseCsv(text, delimiter, FIRST_ROWS, false));
-    onRows(parseCsv(text, delimiter, limit, true));
+    parseHere(props, onRows);
 
     return () => undefined;
   }
 
   const source = `const parse = ${parseCsv.toString()};
 self.onmessage = (event) => {
-  const { text, delimiter, first, limit } = event.data;
-  self.postMessage(parse(text, delimiter, first, false));
-  self.postMessage(parse(text, delimiter, limit, true));
+  const { text, delimiter, first, limit, columns } = event.data;
+  self.postMessage(parse(text, delimiter, first, false, columns));
+  self.postMessage(parse(text, delimiter, limit, true, columns));
 };`;
 
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   const worker = new Worker(url);
 
-  worker.onmessage = (event: MessageEvent<CsvRows>) => onRows(event.data);
-  worker.postMessage({ delimiter, first: FIRST_ROWS, limit, text });
-
-  return () => {
+  const stop = () => {
     worker.terminate();
     URL.revokeObjectURL(url);
   };
+
+  worker.onmessage = (event: MessageEvent<CsvRows>) => {
+    onRows(event.data);
+    if (event.data.total !== undefined) stop();
+  };
+
+  worker.onerror = worker.onmessageerror = () => {
+    stop();
+    parseHere(props, onRows);
+  };
+
+  worker.postMessage({ ...props, first: FIRST_ROWS });
+
+  return stop;
 }
 
 export default function CsvViewer({ caps, file }: FileViewerProps) {
   const loaded = useFileText(file.blob, caps.bytes);
   const [parsed, setParsed] = useState<{ text: string; rows: CsvRows }>();
   const limit = caps.rows ?? 1000;
+  const columns = caps.columns ?? 200;
   const delimiter = file.mediaType === 'text/tab-separated-values' ? '\t' : ',';
 
   useEffect(() => {
@@ -48,8 +66,8 @@ export default function CsvViewer({ caps, file }: FileViewerProps) {
 
     const { text } = loaded;
 
-    return parseInWorker(text, delimiter, limit, (rows) => setParsed({ rows, text }));
-  }, [delimiter, limit, loaded]);
+    return parseInWorker({ columns, delimiter, limit, text }, (rows) => setParsed({ rows, text }));
+  }, [columns, delimiter, limit, loaded]);
 
   const rows = parsed && parsed.text === loaded?.text ? parsed.rows : undefined;
 
@@ -89,6 +107,9 @@ export default function CsvViewer({ caps, file }: FileViewerProps) {
         <ViewerNotice>
           Showing the rows in the first {formatCount(caps.bytes ?? 0)} bytes.
         </ViewerNotice>
+      ) : null}
+      {rows.wide ? (
+        <ViewerNotice>Showing the first {formatCount(columns)} columns.</ViewerNotice>
       ) : null}
     </div>
   );
