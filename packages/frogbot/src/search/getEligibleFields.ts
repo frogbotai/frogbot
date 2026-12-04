@@ -8,6 +8,10 @@ export type SearchFieldNode = {
   localized: boolean;
   repeated: boolean;
   stored: boolean;
+  /** Has a column, hidden or not. */
+  persisted: boolean;
+  /** Hidden from API output: only access rules may filter on it, never a caller's `where`. */
+  hidden: boolean;
   readGuarded: boolean;
 };
 
@@ -36,6 +40,8 @@ export function getFieldNodes(fields: readonly Field[]): Map<string, SearchField
           parent.stored &&
           !('virtual' in field && Boolean(field.virtual)) &&
           !('hidden' in field && field.hidden === true),
+        persisted: parent.persisted && !('virtual' in field && Boolean(field.virtual)),
+        hidden: parent.hidden || ('hidden' in field && field.hidden === true),
         readGuarded: parent.readGuarded || ('access' in field && Boolean(field.access?.read)),
       };
 
@@ -53,6 +59,8 @@ export function getFieldNodes(fields: readonly Field[]): Map<string, SearchField
               node.stored &&
               !('virtual' in tab && Boolean(tab.virtual)) &&
               !('hidden' in tab && tab.hidden === true),
+            persisted: node.persisted && !('virtual' in tab && Boolean(tab.virtual)),
+            hidden: node.hidden || ('hidden' in tab && tab.hidden === true),
             readGuarded: node.readGuarded || ('access' in tab && Boolean(tab.access?.read)),
           });
         }
@@ -68,7 +76,15 @@ export function getFieldNodes(fields: readonly Field[]): Map<string, SearchField
     }
   }
 
-  visit(fields, { path: '', localized: false, repeated: false, stored: true, readGuarded: false });
+  visit(fields, {
+    path: '',
+    localized: false,
+    repeated: false,
+    stored: true,
+    persisted: true,
+    hidden: false,
+    readGuarded: false,
+  });
 
   return nodes;
 }
@@ -138,14 +154,14 @@ export function getEligibleFields({
       continue;
     }
 
-    const [{ field, localized, repeated, stored, readGuarded }] = matches;
+    const [{ field, localized, repeated, persisted, hidden, readGuarded }] = matches;
     const type = getFilterType(field);
 
-    if (!type || repeated || !stored || readGuarded) continue;
+    if (!type || repeated || !persisted || readGuarded) continue;
 
     const many = 'hasMany' in field && field.hasMany === true;
 
-    candidates.push({ path, type, localized, many });
+    candidates.push({ path, type, localized, many, ...(hidden ? { hidden } : {}) });
   }
 
   return [...new Map(candidates.map((field) => [field.path, field])).values()];

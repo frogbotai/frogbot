@@ -199,6 +199,8 @@ describe('collection search configuration', () => {
           { name: 'blob', type: 'json' },
           { name: 'content', type: 'richText' },
           { name: 'computed', type: 'text', virtual: true },
+          { name: 'readers', type: 'text', hasMany: true, hidden: true },
+          { name: 'hiddenComputed', type: 'text', virtual: true, hidden: true },
           { name: 'secret', type: 'text' },
           { name: 'password', type: 'text' },
           { name: 'hash', type: 'text' },
@@ -219,12 +221,15 @@ describe('collection search configuration', () => {
     expect(filters?.publishedAt).toMatchObject({ type: 'date', many: false });
     expect(filters?.asset).toMatchObject({ type: 'id', many: false });
     expect(filters?.authors).toMatchObject({ type: 'id', many: true });
+    expect(filters?.readers).toMatchObject({ type: 'string', many: true, hidden: true });
+    expect(filters?.title).not.toHaveProperty('hidden');
 
     for (const path of [
       'mixed',
       'blob',
       'content',
       'computed',
+      'hiddenComputed',
       'secret',
       'password',
       'hash',
