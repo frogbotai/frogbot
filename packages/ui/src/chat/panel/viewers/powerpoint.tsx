@@ -10,7 +10,9 @@ import { useOffice } from './use-office.js';
 
 type Shown = { number: number; paragraphs: string[]; images: string[] };
 
-function show(files: Record<string, Uint8Array>, limit: number) {
+type Deck = { slides: Shown[]; total: number } | { error: string };
+
+function show(files: Record<string, Uint8Array>, limit: number): Deck {
   try {
     const { slides, total } = readPresentation(files, limit);
 
@@ -32,7 +34,7 @@ export default function PowerPointViewer({ caps, file }: FileViewerProps) {
   const byteLimit = caps.bytes ?? Infinity;
   const tooLarge = file.blob.size > byteLimit;
   const result = useOffice({ blob: file.blob, kind: 'powerpoint', skip: tooLarge });
-  const [shown, setShown] = useState<{ from: typeof result; view: ReturnType<typeof show> }>();
+  const [shown, setShown] = useState<{ from: typeof result; view: Deck }>();
 
   useEffect(() => {
     if (!result || !('files' in result)) return;
@@ -42,8 +44,9 @@ export default function PowerPointViewer({ caps, file }: FileViewerProps) {
     setShown({ from: result, view });
 
     return () => {
-      if ('slides' in view)
+      if ('slides' in view) {
         view.slides.forEach(({ images }) => images.forEach((url) => URL.revokeObjectURL(url)));
+      }
     };
   }, [limit, result]);
 
@@ -71,7 +74,7 @@ export default function PowerPointViewer({ caps, file }: FileViewerProps) {
     return <ViewerNotice>This presentation has no slides.</ViewerNotice>;
   }
 
-  const total = current.total ?? current.slides.length;
+  const { total } = current;
 
   return (
     <div className="fb-file-view__pages">

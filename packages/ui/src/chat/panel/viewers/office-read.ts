@@ -25,10 +25,11 @@ function failure(error: unknown): OfficeFailure {
 async function convertWord(buffer: ArrayBuffer): Promise<{ html: string }> {
   const canonical = canonicalZip(new Uint8Array(buffer)).buffer;
   const { default: mammoth } = await import('mammoth');
-  const result = await mammoth.convertToHtml(
-    { arrayBuffer: canonical, buffer: canonical },
-    { idPrefix: 'docx-', includeEmbeddedStyleMap: false },
-  );
+  const input = { arrayBuffer: canonical, buffer: canonical };
+  const result = await mammoth.convertToHtml(input, {
+    idPrefix: 'docx-',
+    includeEmbeddedStyleMap: false,
+  });
 
   return { html: result.value };
 }
