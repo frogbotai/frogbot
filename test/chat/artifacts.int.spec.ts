@@ -232,6 +232,43 @@ describe('chat artifacts', () => {
     });
   });
 
+  it.each(['2026', 'true', 'null', '"quoted"', '[1, 2]', '{"a": 1}'])(
+    'keeps a document whose whole text is %s as text, editable by the agent and the person',
+    async (text) => {
+      const { user, token } = await signIn('owner@frogbot.local');
+      const { ctx } = await chatFor(user);
+      const created = (await tool('artifact_create')(
+        { kind: 'document', title: 'Year', content: text },
+        ctx,
+      )) as Written;
+
+      expect(await tool('artifact_read')({ id: created.id }, ctx)).toMatchObject({
+        content: text,
+      });
+
+      const edited = (await tool('artifact_edit')(
+        { id: created.id, baseRevision: 1, find: text, replace: `${text} ` },
+        ctx,
+      )) as Written;
+
+      expect(edited.revision).toBe(2);
+      expect((await patch(created.id, token, { content: text, revision: 2 })).status).toBe(200);
+
+      const response = await booted.frogbot.handleRequest(
+        new Request(`http://localhost/api/${CHAT_ARTIFACTS_SLUG}/${created.id}`, {
+          headers: { authorization: `JWT ${token}` },
+        }),
+      );
+
+      expect(((await response.json()) as { content: unknown }).content).toBe(text);
+      expect((await versions(created.id)).map(({ version }) => version.content)).toEqual([
+        text,
+        `${text} `,
+        text,
+      ]);
+    },
+  );
+
   it('keeps artifacts to their chat and its owner', async () => {
     const owner = await signIn('owner@frogbot.local');
     const stranger = await signIn('stranger@frogbot.local');
