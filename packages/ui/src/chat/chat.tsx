@@ -22,6 +22,7 @@ import {
   type ChatMessages,
   type ChatPlatformAdapter,
 } from './adapter.js';
+import { useArtifacts } from './artifacts/context.js';
 import type { ComposerAttachment, ComposerModelInput } from './attachments.js';
 import { ChannelConversationNotice } from './channel-conversation-notice.js';
 import { deriveChatTitle } from './chat-history.js';
@@ -272,6 +273,7 @@ function ChatInner({
   const renderedAt = useRef(new Map<string, string>());
   const composerRef = useRef<HTMLDivElement>(null);
   const history = useChatMessages({ adapter, chatId: activeChatId });
+  const artifactStore = useArtifacts()?.store;
   const chats = useChats({ adapter, agent });
   const activeChat = useChatDocument({
     adapter,
@@ -361,6 +363,8 @@ function ChatInner({
       }
     },
     onFinish: ({ isAbort, isError }) => {
+      if (isAbort || isError) artifactStore?.endStreams();
+
       endTurn(isError || (isAbort && !stopped.current));
 
       if (flushChatId()) window.setTimeout(emitChatMutation, 2_500);
@@ -455,6 +459,7 @@ function ChatInner({
 
     try {
       if (next.kind === 'message') {
+        await artifactStore?.flushAll();
         await submit(next.prompt, next.attachments);
         composerHandle.current?.discard(next);
       } else {

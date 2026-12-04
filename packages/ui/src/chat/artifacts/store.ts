@@ -7,6 +7,9 @@ export const ARTIFACT_AUTOSAVE_MS = 1000;
 export const ARTIFACT_CONFLICT_NOTICE =
   "The agent saved a newer version, so your last edit wasn't saved.";
 
+export const ARTIFACT_PERSON_CONFLICT_NOTICE =
+  "Someone saved a newer version, so your last edit wasn't saved.";
+
 /** One artifact in the panel: the server's copy, the content shown, and whether it is saving or streaming. */
 export type ArtifactState = {
   record?: StoredArtifact;
@@ -17,6 +20,8 @@ export type ArtifactState = {
   dirty: boolean;
   failed: boolean;
   notice?: string;
+  /** The person's edit a conflict replaced, so they can copy it back. */
+  lostEdit?: unknown;
   context?: ArtifactPanelContext;
 };
 
@@ -36,8 +41,9 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
   const listeners = new Set<Listener>();
   const loading = new Set<string>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  const saving = new Set<string>();
+  const saving = new Map<string, Promise<void>>();
   const aliases = new Map<string, string>();
+  const edits = new Map<string, number>();
 
   const resolve = (key: string) => aliases.get(key) ?? key;
 
@@ -65,7 +71,7 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
         const current = get(id);
 
         set(id, {
-          record,
+          record: newer(record, current.record),
           failed: false,
           ...(current.dirty || (current.streaming && current.content !== undefined)
             ? {}
@@ -76,55 +82,74 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
       .finally(() => loading.delete(id));
   };
 
-  const save = async (key: string) => {
+  const save = (key: string): Promise<void> => {
     const id = resolve(key);
     const state = get(id);
 
+    clearTimeout(timers.get(id));
     timers.delete(id);
 
-    if (
-      !adapter.saveArtifact ||
-      !state.record ||
-      !state.dirty ||
-      state.streaming ||
-      saving.has(id)
-    ) {
-      return;
+    const pending = saving.get(id);
+
+    if (pending) return pending;
+
+    if (!adapter.saveArtifact || !state.record || !state.dirty || state.streaming) {
+      return Promise.resolve();
     }
 
-    saving.add(id);
+    const run = send(id, state.record, state.content).finally(() => saving.delete(id));
 
-    const sent = state.content;
+    saving.set(id, run);
+
+    return run;
+  };
+
+  const send = async (id: string, base: StoredArtifact, sent: unknown) => {
+    const sentEdit = edits.get(id) ?? 0;
 
     try {
-      const result = await adapter.saveArtifact(state.record.id, {
+      const result = await adapter.saveArtifact!(base.id, {
         content: sent,
-        revision: state.record.revision,
+        revision: base.revision,
       });
 
+      const latest = get(id);
+
       if ('saved' in result) {
-        const latest = get(id);
+        const record = newer(result.saved, latest.record);
+        const dirty = !latest.streaming && (edits.get(id) ?? 0) !== sentEdit;
 
         set(id, {
-          record: result.saved,
-          dirty: !latest.streaming && latest.content !== sent,
+          record,
+          dirty,
           notice: undefined,
+          ...(dirty || latest.streaming ? {} : { content: record.content }),
         });
       } else {
         const { currentRevision, latestContent, updatedBy } = result.conflict;
-        const record = {
-          ...state.record,
-          revision: currentRevision,
-          updatedBy,
-          content: latestContent,
-        };
+        const record = newer(
+          { ...base, revision: currentRevision, updatedBy, content: latestContent },
+          latest.record,
+        );
 
-        set(id, { record, content: latestContent, dirty: false, notice: ARTIFACT_CONFLICT_NOTICE });
+        set(
+          id,
+          latest.streaming
+            ? { record }
+            : {
+                record,
+                content: record.content,
+                dirty: false,
+                notice:
+                  updatedBy === 'agent'
+                    ? ARTIFACT_CONFLICT_NOTICE
+                    : ARTIFACT_PERSON_CONFLICT_NOTICE,
+                lostEdit: latest.dirty ? latest.content : sent,
+              },
+        );
       }
     } catch {
       set(id, { notice: "Your edit couldn't be saved. It will retry on your next change." });
-    } finally {
-      saving.delete(id);
     }
 
     if (get(id).dirty && !timers.has(id)) schedule(id);
@@ -137,6 +162,13 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
       id,
       setTimeout(() => void save(id), ARTIFACT_AUTOSAVE_MS),
     );
+  };
+
+  const refresh = (key: string) => {
+    const { record } = get(key);
+
+    set(key, { streaming: false, dirty: false, ...(record ? { content: record.content } : {}) });
+    load(key, { force: true });
   };
 
   return {
@@ -154,6 +186,7 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
 
       if (get(id).streaming) return;
 
+      edits.set(id, (edits.get(id) ?? 0) + 1);
       set(id, { content, dirty: true });
       schedule(id);
     },
@@ -191,9 +224,11 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
 
       set(id, { record, content, streaming: false, dirty: false, notice: undefined });
     },
-    refresh(key: string) {
-      set(key, { streaming: false });
-      load(key, { force: true });
+    refresh,
+    endStreams() {
+      for (const [id, state] of states) {
+        if (state.streaming) refresh(id);
+      }
     },
     setContext(key: string, context: ArtifactPanelContext | undefined) {
       const current = get(key).context;
@@ -203,15 +238,22 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
       set(key, { context });
     },
     dismissNotice(key: string) {
-      set(key, { notice: undefined });
+      set(key, { notice: undefined, lostEdit: undefined });
     },
     flush(key: string) {
       if (timers.has(resolve(key))) void save(key);
+    },
+    async flushAll() {
+      await Promise.all([...timers.keys(), ...saving.keys()].map((id) => save(id)));
     },
   };
 }
 
 export type ArtifactStore = ReturnType<typeof createArtifactStore>;
+
+function newer(next: StoredArtifact, current: StoredArtifact | undefined): StoredArtifact {
+  return current && current.revision > next.revision ? current : next;
+}
 
 function placeholder({
   id,

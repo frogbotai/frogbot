@@ -11,7 +11,12 @@ import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
-import { $getSelection, $isRangeSelection, type EditorThemeClasses } from 'lexical';
+import {
+  $getSelection,
+  $isRangeSelection,
+  CLEAR_HISTORY_COMMAND,
+  type EditorThemeClasses,
+} from 'lexical';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import {
@@ -77,7 +82,8 @@ function MarkdownSync({
     if (markdown === last.current) return;
 
     last.current = markdown;
-    editor.update(() => $importDocument(markdown), { tag: HYDRATE });
+    editor.update(() => $importDocument(markdown), { discrete: true, tag: HYDRATE });
+    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
   }, [editor, markdown]);
 
   useLayoutEffect(

@@ -2,6 +2,7 @@
 
 import { type ComponentType, useCallback, useEffect, useState } from 'react';
 
+import { Button } from '../../components/button.js';
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
 import { useChatPanelNav } from '../panel/panel-nav.js';
@@ -34,7 +35,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   const key = entry.id;
 
   useEffect(() => {
-    store?.load(key);
+    store?.load(key, { force: true });
 
     return () => store?.flush(key);
   }, [key, store]);
@@ -83,9 +84,19 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
       {state.notice ? (
         <p className="fb-artifact-panel__notice" role="alert">
           {state.notice}
-          <button onClick={() => store?.dismissNotice(key)} type="button">
+          {state.lostEdit !== undefined && navigator.clipboard ? (
+            <Button
+              onClick={() => void navigator.clipboard.writeText(serialize(state.lostEdit))}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Copy my edit
+            </Button>
+          ) : null}
+          <Button onClick={() => store?.dismissNotice(key)} size="sm" type="button" variant="ghost">
             Dismiss
-          </button>
+          </Button>
         </p>
       ) : null}
       <div className="fb-chat-panel__body">

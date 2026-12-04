@@ -91,6 +91,31 @@ function useArtifactCall(part: ToolPartValue) {
     latest.current = { panel, label };
   });
 
+  useEffect(
+    () => () => {
+      const keys = watched.current;
+
+      watched.current = [];
+      keys.forEach((streamedKey) => store?.refresh(streamedKey));
+    },
+    [store],
+  );
+
+  const seenRevision =
+    output && !conflict && typeof output.revision === 'number' ? output.revision : undefined;
+
+  const seenId = output && !conflict ? idOf(output.id) : undefined;
+
+  useEffect(() => {
+    if (!store || !changes || live || !seenId || seenRevision === undefined) return;
+
+    const known = store.get(seenId).record;
+
+    if (known && !store.get(seenId).streaming && known.revision < seenRevision) {
+      store.refresh(seenId);
+    }
+  }, [changes, live, seenId, seenRevision, store]);
+
   useEffect(() => {
     if (!store || !changes) return;
 

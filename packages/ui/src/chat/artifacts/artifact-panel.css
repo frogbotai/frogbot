@@ -20,16 +20,6 @@
     color: var(--color-text);
   }
 
-  .fb-artifact-panel__notice button {
-    background: none;
-    border: 0;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    font: inherit;
-    padding: 0;
-    text-decoration: underline;
-  }
-
   .fb-artifact-panel__raw {
     font-size: var(--fb-text-xs);
     line-height: var(--fb-text-xs--line-height);
