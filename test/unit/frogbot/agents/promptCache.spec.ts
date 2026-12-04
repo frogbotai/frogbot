@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import { cacheTtl } from '../../../../packages/frogbot/src/agents/promptCache.js';
 
+type ProviderOptions = NonNullable<ModelMessage['providerOptions']>;
+
 const hour = { type: 'ephemeral', ttl: '1h' };
 
-const text = (providerOptions: Record<string, Record<string, unknown>>): ModelMessage => ({
+const text = (providerOptions: ProviderOptions): ModelMessage => ({
   role: 'user',
   content: [{ type: 'text', text: 'A long reference document.', providerOptions }],
 });
