@@ -102,7 +102,7 @@ function TextPreview({
     <button
       type="button"
       aria-label={`Open ${name}`}
-      className="fb-attachment-card__body fb-attachment-card__open"
+      className="fb-attachment-card__body fb-attachment-card__open fb-slide-up-1"
       onClick={onOpen}
     >
       {snippet}
@@ -136,7 +136,7 @@ function MediaPreview({
       <button
         type="button"
         aria-label={`Open ${name}`}
-        className="fb-attachment-card__preview fb-attachment-card__open"
+        className="fb-attachment-card__preview fb-attachment-card__open fb-slide-up-1"
         onClick={onOpen}
       >
         {body}
@@ -157,7 +157,7 @@ function MediaPreview({
     <button
       type="button"
       aria-label={`Open ${name}`}
-      className="fb-attachment-card__body fb-attachment-card__file fb-attachment-card__open"
+      className="fb-attachment-card__body fb-attachment-card__file fb-attachment-card__open fb-slide-up-1"
       onClick={onOpen}
     >
       {body}

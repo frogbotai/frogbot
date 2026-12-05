@@ -1,11 +1,9 @@
 'use client';
 
-import { type ComponentType, useMemo } from 'react';
+import type { ComponentType } from 'react';
 
 import type { ChatProps } from '../../../chat/chat.js';
-import type { ChatContextPart } from '../../../chat/context-chips.js';
-import { isNamedPanelEntry } from '../../../chat/panel/entries.js';
-import { useSidePanel } from '../../../components/side-panel-host.js';
+import { usePanelContextParts } from '../../../chat/panel/entries.js';
 
 /**
  * The chat with what its side panel shows sent as context, a removable chip in the composer: only
@@ -15,22 +13,7 @@ export function ChatWithPanelContext({
   ChatComponent,
   ...props
 }: ChatProps & { ChatComponent: ComponentType<ChatProps> }) {
-  const entry = useSidePanel()?.entry;
-
-  const contextParts = useMemo<ChatContextPart[]>(
-    () =>
-      entry && entry.data === undefined && isNamedPanelEntry(entry)
-        ? [
-            {
-              type: 'data-panel-context',
-              data: { kind: entry.kind, id: entry.id, label: entry.label },
-            },
-          ]
-        : [],
-    [entry],
-  );
-
-  return <ChatComponent {...props} contextParts={contextParts} />;
+  return <ChatComponent {...props} contextParts={usePanelContextParts()} />;
 }
 
 /** The record an admin edit page link points at, when `known` has its collection. */

@@ -28,7 +28,7 @@
     white-space: nowrap;
   }
 
-  .fb-context-chips__remove {
+  .fb-context-chips .fb-context-chips__remove {
     align-items: center;
     background: none;
     border: 0;
@@ -43,7 +43,7 @@
     width: 1.25rem;
   }
 
-  .fb-context-chips__remove:hover {
+  .fb-context-chips .fb-context-chips__remove:hover {
     background: var(--color-bg-hover);
   }
 

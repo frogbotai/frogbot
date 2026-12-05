@@ -50,4 +50,24 @@
     outline-offset: 2px;
     border-radius: var(--fb-radius-lg);
   }
+
+  .fb-file-part--download.fb-file-part__open {
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .fb-file-part__icon {
+    color: var(--color-icon-secondary);
+    flex: none;
+  }
+
+  .fb-file-part__tag {
+    border: 1px solid var(--color-border);
+    border-radius: var(--fb-radius-sm);
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-xs);
+    font-weight: 600;
+    line-height: var(--fb-text-xs--line-height);
+    padding: 0 0.25rem;
+  }
 }

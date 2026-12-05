@@ -2,7 +2,13 @@
 
 import { CodeBlock } from '../../code-block.js';
 import { fileExtension, type FileViewerProps } from '../file-viewers.js';
-import { formatCount, useFileText, ViewerNotice } from './notice.js';
+import {
+  formatCount,
+  useFileText,
+  ViewerLoading,
+  ViewerNotice,
+  ViewerReadFailed,
+} from './notice.js';
 
 /** Files larger than this show as plain text, since highlighting them would stall the page. */
 export const HIGHLIGHT_BYTES = 100_000;
@@ -10,7 +16,9 @@ export const HIGHLIGHT_BYTES = 100_000;
 export default function CodeViewer({ caps, file }: FileViewerProps) {
   const loaded = useFileText(file.blob, caps.bytes);
 
-  if (!loaded) return null;
+  if (!loaded) return <ViewerLoading />;
+
+  if (loaded.failed) return <ViewerReadFailed />;
 
   const highlight = file.blob.size <= HIGHLIGHT_BYTES;
 

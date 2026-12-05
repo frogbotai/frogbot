@@ -8,9 +8,9 @@ import type {
   StoredAttachment,
 } from '../../../../packages/ui/src/chat/adapter';
 import { ChatShell } from '../../../../packages/ui/src/chat/chat-shell';
-import { MessagePart } from '../../../../packages/ui/src/chat/message-part';
 import { ChatPanel } from '../../../../packages/ui/src/chat/panel/chat-panel';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
+import { SourceList } from '../../../../packages/ui/src/chat/source-list';
 import {
   type SidePanelContextValue,
   useSidePanel,
@@ -171,7 +171,7 @@ describe('chat panel, round 2', () => {
         <ChatProvider adapter={adapter} mentionSources={[]}>
           <ChatShell panel={<ChatPanel />}>
             <Capture />
-            <MessagePart part={source} />
+            <SourceList parts={[source]} />
           </ChatShell>
         </ChatProvider>
       </ChatProvider>,

@@ -5,11 +5,12 @@ import {
   GlobalWorkerOptions,
   type PDFDocumentProxy,
   type PDFPageProxy,
+  TextLayer,
 } from 'pdfjs-dist';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
 import type { FileViewerProps } from '../file-viewers.js';
-import { formatCount, ViewerNotice } from './notice.js';
+import { formatCount, ViewerLoading, ViewerNotice } from './notice.js';
 
 function startWorker() {
   if (GlobalWorkerOptions.workerPort) return;
@@ -44,9 +45,32 @@ function useNear(ref: RefObject<Element | null>) {
   return near;
 }
 
+function useWidth(ref: RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    const element = ref.current;
+
+    if (!element) return;
+
+    const measure = () => setWidth(Math.round((element.clientWidth || 800) / 16) * 16);
+    const observer = new ResizeObserver(measure);
+
+    measure();
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return width;
+}
+
 function PdfPage({ document, number }: { document: PDFDocumentProxy; number: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
   const near = useNear(ref);
+  const width = useWidth(ref);
   const [page, setPage] = useState<PDFPageProxy>();
 
   useEffect(() => {
@@ -62,13 +86,14 @@ function PdfPage({ document, number }: { document: PDFDocumentProxy; number: num
   }, [document, number]);
 
   useEffect(() => {
-    const canvas = ref.current;
+    const canvas = canvasRef.current;
+    const layer = textRef.current;
 
-    if (!canvas || !page || !near) return;
+    if (!canvas || !layer || !page || !near || !width) return;
 
     const base = page.getViewport({ scale: 1 });
-    const width = canvas.parentElement?.clientWidth || 800;
-    const wanted = (width / base.width) * (window.devicePixelRatio || 1);
+    const css = page.getViewport({ scale: width / base.width });
+    const wanted = css.scale * (window.devicePixelRatio || 1);
     const fit = Math.sqrt(MAX_CANVAS_PIXELS / (base.width * base.height));
     const side = MAX_CANVAS_SIDE / Math.max(base.width, base.height);
     const viewport = page.getViewport({ scale: Math.min(wanted, fit, side) });
@@ -80,22 +105,38 @@ function PdfPage({ document, number }: { document: PDFDocumentProxy; number: num
 
     task.promise.catch(() => undefined);
 
+    layer.replaceChildren();
+    layer.style.setProperty('--total-scale-factor', String(css.scale));
+
+    const text = new TextLayer({
+      container: layer,
+      textContentSource: page.streamTextContent(),
+      viewport: css,
+    });
+
+    text.render().catch(() => undefined);
+
     return () => {
       task.cancel();
+      text.cancel();
       canvas.width = 0;
       canvas.height = 0;
     };
-  }, [near, page]);
+  }, [near, page, width]);
 
   const base = page?.getViewport({ scale: 1 });
 
   return (
-    <canvas
+    <div
       aria-label={`Page ${number}`}
       className="fb-file-view__page"
       ref={ref}
+      role="group"
       style={base ? { aspectRatio: `${base.width} / ${base.height}` } : undefined}
-    />
+    >
+      <canvas aria-hidden ref={canvasRef} />
+      <div className="textLayer" ref={textRef} />
+    </div>
   );
 }
 
@@ -134,7 +175,7 @@ export default function PdfViewer({ caps, file }: FileViewerProps) {
 
   if (current?.failed) return <ViewerNotice>This PDF can&apos;t be shown.</ViewerNotice>;
 
-  if (!current?.document) return null;
+  if (!current?.document) return <ViewerLoading />;
 
   const total = current.document.numPages;
   const shown = Math.min(total, caps.pages ?? total);

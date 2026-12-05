@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '../components/button.js';
 import CloseIcon from '../icons/icons/CloseIcon.js';
 
 /** A part `Chat` sends with every message, shown as a removable chip named by `data.label`. */
@@ -29,14 +30,16 @@ export function ContextChips({
           <span className="fb-context-chips__label" title={part.data.label}>
             {part.data.label}
           </span>
-          <button
+          <Button
             aria-label={`Remove ${part.data.label}`}
             className="fb-context-chips__remove"
             onClick={() => onRemove(part)}
+            size="icon"
             type="button"
+            variant="ghost"
           >
             <CloseIcon aria-hidden />
-          </button>
+          </Button>
         </li>
       ))}
     </ul>

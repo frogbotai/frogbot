@@ -2,12 +2,20 @@
 
 import { Markdown } from '../../markdown.js';
 import type { FileViewerProps } from '../file-viewers.js';
-import { formatCount, useFileText, ViewerNotice } from './notice.js';
+import {
+  formatCount,
+  useFileText,
+  ViewerLoading,
+  ViewerNotice,
+  ViewerReadFailed,
+} from './notice.js';
 
 export default function MarkdownViewer({ caps, file }: FileViewerProps) {
   const loaded = useFileText(file.blob, caps.bytes);
 
-  if (!loaded) return null;
+  if (!loaded) return <ViewerLoading />;
+
+  if (loaded.failed) return <ViewerReadFailed />;
 
   return (
     <div className="fb-file-view__document">

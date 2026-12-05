@@ -4,7 +4,13 @@ import { useEffect, useState } from 'react';
 
 import type { FileViewerProps } from '../file-viewers.js';
 import { type CsvRows, parseCsv } from './csv-parse.js';
-import { formatCount, useFileText, ViewerNotice } from './notice.js';
+import {
+  formatCount,
+  useFileText,
+  ViewerLoading,
+  ViewerNotice,
+  ViewerReadFailed,
+} from './notice.js';
 
 const FIRST_ROWS = 100;
 
@@ -62,7 +68,7 @@ export default function CsvViewer({ caps, file }: FileViewerProps) {
   const delimiter = file.mediaType === 'text/tab-separated-values' ? '\t' : ',';
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || loaded.failed) return;
 
     const { text } = loaded;
 
@@ -71,33 +77,15 @@ export default function CsvViewer({ caps, file }: FileViewerProps) {
 
   const rows = parsed && parsed.text === loaded?.text ? parsed.rows : undefined;
 
-  if (!rows) return null;
+  if (loaded?.failed) return <ViewerReadFailed />;
+
+  if (!rows) return <ViewerLoading />;
 
   const [header = [], ...body] = rows.rows;
   const total = rows.total;
 
   return (
-    <div className="fb-file-view__table">
-      <table>
-        <thead>
-          <tr>
-            {header.map((cell, index) => (
-              <th key={index} scope="col">
-                {cell}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {body.map((row, rowIndex) => (
-            <tr key={rowIndex}>
-              {row.map((cell, index) => (
-                <td key={index}>{cell}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="fb-file-view--csv">
       {total !== undefined && total > rows.rows.length ? (
         <ViewerNotice>
           Showing the first {formatCount(rows.rows.length)} of {formatCount(total)} rows
@@ -111,6 +99,28 @@ export default function CsvViewer({ caps, file }: FileViewerProps) {
       {rows.wide ? (
         <ViewerNotice>Showing the first {formatCount(columns)} columns.</ViewerNotice>
       ) : null}
+      <div className="fb-file-view__table">
+        <table>
+          <thead>
+            <tr>
+              {header.map((cell, index) => (
+                <th key={index} scope="col">
+                  {cell}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {body.map((row, rowIndex) => (
+              <tr key={rowIndex}>
+                {row.map((cell, index) => (
+                  <td key={index}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

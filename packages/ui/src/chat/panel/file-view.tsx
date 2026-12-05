@@ -3,7 +3,7 @@
 import { Component, type ReactNode, Suspense, useEffect, useState } from 'react';
 
 import { type FileViewer, matchFileViewer, type PanelFile } from './file-viewers.js';
-import { ViewerNotice } from './viewers/notice.js';
+import { ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
 const HEAD_BYTES = 4096;
 
@@ -66,7 +66,7 @@ export function FileView({ file, viewers }: { file: PanelFile; viewers: readonly
     );
   }
 
-  if (!checked) return null;
+  if (!checked) return <ViewerLoading />;
 
   if (problem) return <ViewerNotice>{problem}</ViewerNotice>;
 
@@ -74,7 +74,7 @@ export function FileView({ file, viewers }: { file: PanelFile; viewers: readonly
 
   return (
     <ViewerBoundary key={file.url}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<ViewerLoading />}>
         <View caps={viewer.caps ?? {}} file={file} />
       </Suspense>
     </ViewerBoundary>

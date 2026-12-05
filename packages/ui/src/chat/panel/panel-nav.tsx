@@ -2,10 +2,15 @@
 
 import type { ReactNode } from 'react';
 
+import { DropdownMenuLabel } from '../../components/dropdown-menu.js';
 import { type SidePanelBarBack, SidePanelMenuItem } from '../../components/side-panel-bar.js';
 import { useSidePanel } from '../../components/side-panel-host.js';
+import FileIcon from '../../icons/icons/FileIcon.js';
 
-/** The chat panel's back link and the ••• menu items for everything else opened in the chat. */
+/**
+ * The chat panel's back link and the ••• menu items for everything else opened in the chat, under
+ * an "Opened in this chat" label. Put a separator before them when the menu has actions too.
+ */
 export type ChatPanelNav = { back?: SidePanelBarBack; opened?: ReactNode };
 
 /**
@@ -22,12 +27,16 @@ export function useChatPanelNav(): ChatPanelNav {
 
   return {
     back: panel.parent ? { label: panel.parent.label, onBack: panel.back } : undefined,
-    opened: others.length
-      ? others.map((item) => (
+    opened: others.length ? (
+      <>
+        <DropdownMenuLabel>Opened in this chat</DropdownMenuLabel>
+        {others.map((item) => (
           <SidePanelMenuItem key={`${item.kind}:${item.id}`} onSelect={() => panel.open(item)}>
+            {item.kind === 'file' ? <FileIcon aria-hidden size={16} /> : null}
             {item.label}
           </SidePanelMenuItem>
-        ))
-      : undefined,
+        ))}
+      </>
+    ) : undefined,
   };
 }

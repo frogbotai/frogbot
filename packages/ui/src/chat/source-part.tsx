@@ -83,7 +83,7 @@ export function SourcePart({ part }: { part: SourceDocumentUIPart | SourceUrlUIP
     return (
       <button
         data-part="source-document"
-        className="fb-source-part fb-source-part--document fb-source-part--record"
+        className="fb-source-part fb-source-part--document fb-source-part--record fb-slide-up-1"
         onClick={openInPanel}
         type="button"
       >

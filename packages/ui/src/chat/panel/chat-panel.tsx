@@ -2,8 +2,13 @@
 
 import { type ComponentType, useEffect, useRef, useState } from 'react';
 
+import { DropdownMenuSeparator } from '../../components/dropdown-menu.js';
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
-import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
+import {
+  type SidePanelEntry,
+  useSidePanel,
+  useSidePanelSheet,
+} from '../../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import { useChatProvider } from '../provider.js';
 import { coreFileViewers } from './core-viewers.js';
@@ -16,7 +21,7 @@ import {
 import { FileView } from './file-view.js';
 import { fileMediaType, type PanelFile } from './file-viewers.js';
 import { useChatPanelNav } from './panel-nav.js';
-import { ViewerNotice } from './viewers/notice.js';
+import { ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
 async function loadFile(
   entry: SidePanelEntry,
@@ -96,6 +101,12 @@ function usePanelFile(
   return state && state.key === key ? state : undefined;
 }
 
+function CloseUnknown({ close }: { close: () => void }) {
+  useEffect(() => close(), [close]);
+
+  return null;
+}
+
 function download(file: PanelFile) {
   const link = document.createElement('a');
 
@@ -115,11 +126,14 @@ export function ChatPanel() {
   const provider = useChatProvider();
   const entry = panel?.entry;
   const nav = useChatPanelNav();
+  const sheet = useSidePanelSheet();
   const loaded = usePanelFile(entry, provider?.adapter, (named, label) =>
     panel?.open({ ...named, label }),
   );
 
   if (!panel || !entry) return null;
+
+  if (entry.kind !== 'file' && entry.kind !== 'record') return <CloseUnknown close={panel.close} />;
 
   const record = recordFromEntry(entry);
   const RecordPanel: ComponentType<ChatRecordPanelProps> | undefined = provider?.recordPanel;
@@ -135,6 +149,7 @@ export function ChatPanel() {
         {file ? (
           <SidePanelMenuItem onSelect={() => download(file)}>Download</SidePanelMenuItem>
         ) : null}
+        {file && nav.opened ? <DropdownMenuSeparator /> : null}
         {nav.opened}
       </>
     ) : undefined;
@@ -146,7 +161,7 @@ export function ChatPanel() {
         labels={{ expand: panel.expanded ? 'Collapse' : 'Expand' }}
         menu={menu}
         onClose={panel.close}
-        onExpand={() => panel.setExpanded(!panel.expanded)}
+        onExpand={sheet ? undefined : () => panel.setExpanded(!panel.expanded)}
         title={file?.name ?? entry.label}
       />
       <div className="fb-chat-panel__body">
@@ -156,7 +171,9 @@ export function ChatPanel() {
           <ViewerNotice>This file couldn&apos;t be loaded.</ViewerNotice>
         ) : file ? (
           <FileView file={file} viewers={viewers} />
-        ) : null}
+        ) : (
+          <ViewerLoading />
+        )}
       </div>
     </div>
   );

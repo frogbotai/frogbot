@@ -35,6 +35,12 @@ export type ChatProviderValue = {
 
 const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
 
+/**
+ * Gives the chat its adapter, manifest and renderers. A provider inside another inherits the
+ * side panel's props it doesn't set (`fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref`
+ * and `faviconUrl`), so a custom admin `Chat` that wraps its own provider to add mention sources
+ * keeps the admin's record panel, record links and file viewers.
+ */
 export function ChatProvider({
   adapter,
   artifactKinds = [],
@@ -73,6 +79,7 @@ export function ChatProvider({
   sourceHref?: (source: SourceRecord) => string | undefined;
   toolRenderers?: readonly ToolRenderer[];
 }) {
+  const parent = use(ChatContext);
   const [state, setState] = useState<Pick<ChatProviderValue, 'manifest' | 'error' | 'loading'>>({
     loading: true,
   });
@@ -132,11 +139,11 @@ export function ChatProvider({
         mentionSources,
         composerFeatures,
         composerHistory,
-        faviconUrl,
-        fileViewers,
-        recordFromHref,
-        recordPanel,
-        sourceHref,
+        faviconUrl: faviconUrl ?? parent?.faviconUrl,
+        fileViewers: fileViewers ?? parent?.fileViewers,
+        recordFromHref: recordFromHref ?? parent?.recordFromHref,
+        recordPanel: recordPanel ?? parent?.recordPanel,
+        sourceHref: sourceHref ?? parent?.sourceHref,
       }}
     >
       <ArtifactProvider persistence={artifactPersistence} registry={artifactKinds}>

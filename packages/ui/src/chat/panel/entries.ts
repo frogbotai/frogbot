@@ -1,4 +1,7 @@
-import type { SidePanelEntry } from '../../components/side-panel-host.js';
+import { useMemo } from 'react';
+
+import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
+import type { ChatContextPart } from '../context-chips.js';
 
 /** The entry kinds the chat panel has a view for. */
 export const chatPanelKinds: readonly string[] = ['file', 'record'];
@@ -10,6 +13,27 @@ export const chatPanelKinds: readonly string[] = ['file', 'record'];
  */
 export function isNamedPanelEntry(entry: SidePanelEntry): boolean {
   return chatPanelKinds.includes(entry.kind) && entry.label !== entry.id;
+}
+
+/**
+ * What the side panel shows, as the `contextParts` to pass a custom shell's `Chat`: only an entry
+ * the chat panel has a view for, once its content named it, and never one held in memory.
+ */
+export function usePanelContextParts(): ChatContextPart[] {
+  const entry = useSidePanel()?.entry;
+
+  return useMemo(
+    () =>
+      entry && entry.data === undefined && isNamedPanelEntry(entry)
+        ? [
+            {
+              type: 'data-panel-context',
+              data: { kind: entry.kind, id: entry.id, label: entry.label },
+            },
+          ]
+        : [],
+    [entry],
+  );
 }
 
 /** A record the chat panel shows with the app's `recordPanel`. */
