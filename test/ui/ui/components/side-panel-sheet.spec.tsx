@@ -165,6 +165,7 @@ describe('side panel host: sheet focus and resize bounds', () => {
         <div className="template">
           <main>
             <button type="button">Open report</button>
+            <section aria-label="Notifications settings" />
           </main>
           <SidePanelHost label="Chat panel">
             <button type="button">Close</button>
