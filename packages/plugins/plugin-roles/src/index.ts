@@ -12,6 +12,7 @@ import { formatLabels } from 'payload';
 import { bindCompiledAccess, compiledAccess, isCompiledAccess } from './allow.js';
 import { bindAgents } from './bindAgents.js';
 import { assertListed, nearest } from './errors.js';
+import { withRolesFromClaims } from './fromClaims.js';
 import { defaultRoleResolver, resolveRequestRoles, withRoleResolver } from './resolve.js';
 import type { NormalizedRole, RoleResolver, RolesPluginOptions } from './types.js';
 import { normalizeRoles } from './types.js';
@@ -19,6 +20,7 @@ import { normalizeRoles } from './types.js';
 type RolesTypeTransform = NonNullable<NonNullable<FrogBotConfig['typescript']>['schema']>[number];
 
 export { allow } from './allow.js';
+export type { RolesFromClaim, RolesFromClaims } from './fromClaims.js';
 export { getRoles, hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from './predicates.js';
 export type {
   Clause,
@@ -321,12 +323,20 @@ const rolesPluginDefinition = definePlugin<RolesResolvedOptions>({
     const { roles } = options;
     const resolver = options.resolveRoles ?? defaultRoleResolver;
     const roleSlugs = roles.map(({ slug }) => slug);
+    if (options.fromClaims && roles.length === 0) {
+      throw new Error('[plugin-roles] fromClaims needs roles listed in rolesPlugin().');
+    }
+
     if (roles.length === 0) return withRolesType(config, roleSlugs);
 
     const authSlug = 'users';
     const fieldName = 'roles';
     const authCollection = config.collections.find(({ slug }) => slug === authSlug);
     if (!authCollection || authCollection.auth === undefined || authCollection.auth === false) {
+      if (options.fromClaims) {
+        throw new Error('[plugin-roles] fromClaims needs an auth-enabled users collection.');
+      }
+
       return withRolesType(
         {
           ...config,
@@ -377,7 +387,22 @@ const rolesPluginDefinition = definePlugin<RolesResolvedOptions>({
 
     validateCompiledAccess(result, roleSlugs);
 
-    return withRolesType(bindAccess(result, roleSlugs, resolver), roleSlugs);
+    const bound = bindAccess(result, roleSlugs, resolver);
+    const { fromClaims } = options;
+
+    return withRolesType(
+      fromClaims
+        ? {
+            ...bound,
+            collections: bound.collections.map((collection) =>
+              collection.slug === authSlug
+                ? withRolesFromClaims({ collection, fromClaims, roleSlugs, rolesField: fieldName })
+                : collection,
+            ),
+          }
+        : bound,
+      roleSlugs,
+    );
   },
 });
 

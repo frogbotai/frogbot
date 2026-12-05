@@ -32,6 +32,7 @@ export {
 } from '../database/guards.js';
 export { installMigrateRefresh } from '../database/migrateRefresh.js';
 export { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
+export { pieceInstanceDefinition } from '../pieces/definePiece.js';
 export {
   flattenTopLevelFields,
   fromPayloadConfig,
