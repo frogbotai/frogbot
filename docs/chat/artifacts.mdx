@@ -41,8 +41,11 @@ export default buildConfig({
 - It runs in a sandboxed frame with an opaque origin (`sandbox="allow-scripts"`, never `allow-same-origin`), so it can't read the app's cookies, storage or pages.
 - A content security policy goes in first, before the agent's HTML, so nothing in the page can loosen it: no `fetch`, no external scripts, styles, fonts or images. Images, fonts and media load only from `data:` and `blob:` URLs. Clicking a link does nothing, also in the preview while the agent writes, and `<meta http-equiv="refresh">`, `<base>` and `<link>` are removed, because no CSP directive covers resource hints such as `<link rel="preconnect">`. CSP can't stop a script from navigating its own frame, as `location.href = …` does, from reaching the network over WebRTC (`RTCPeerConnection`), or from adding a resource hint at runtime, which WebKit then follows, so treat a page like any page the agent wrote: it holds only what the agent put in it, and it can't read the app.
 - The page gets the theme's roles as CSS variables, such as `var(--background)`, `var(--foreground)`, `var(--primary)` and `var(--border)`, plus `var(--font-sans)` and `var(--font-mono)`, for the current light or dark theme. Switching the theme updates them in place, without reloading the page.
-- While the agent writes, the page is an inert preview with scripts off. Scripts run once the write finishes.
-- An uncaught error or rejected promise shows a bar with the error. **Ask agent to fix** sends the errors to the agent as your message, fenced as text from the page, and the bar lists every error it will send. The frame reports at most 10 errors per load, each cut to 500 characters, and the panel accepts messages only from that frame.
+- While the agent writes, the panel shows an inert preview that updates in place as the HTML arrives, keeping its scroll position. The preview runs none of the agent's scripts or inline handlers: its CSP admits only the panel's own script, by a fresh nonce. Scripts run once the write finishes.
+- The bar has **Copy HTML**, and its ••• menu has **View source** (and **Preview** to go back), **Reload**, **Download .html**, and **Save to Files** when the app has a [files collection](/upload/files).
+- An uncaught error or rejected promise shows a bar with the error, and the bar lists every error. **Ask agent to fix** sends the agent a short message as you: one line saying what's wrong, then at most three errors, each cut to 200 characters, fenced as text from the page. The frame reports at most 10 errors per load, each cut to 500 characters, and the panel accepts messages only from that frame.
+- A page that loads and shows nothing, or doesn't finish loading within 10 seconds, shows a bar that says so, with **Reload** and **Ask agent to fix**. A page with no HTML says it's empty.
+- A custom kind can reuse the sandbox: `pageSrcdoc`, `pagePreview`, `previewNonce` and `PAGE_CSP` are exported from `@frogbotai/ui/chat/artifacts`.
 
 ## Tools
 
@@ -152,7 +155,7 @@ export function ChartArtifact(props: ArtifactViewProps<Chart>) {
 | `status` | `'idle' \| 'unsaved' \| 'saving' \| 'saved' \| 'error'` | Where the person's edits stand. `error` means the last save failed and is being retried. The panel bar already shows it. |
 | `setPanelContext` | `(context?: { label?, selection? }) => void` | Sets what the composer chip sends with the next message, such as the text the person selected. `Chat` sends it in any `ChatShell`, not only the admin's. A selection is sent once. |
 | `setActions` | `(actions: ArtifactAction[]) => void` | Sets the kind's actions. Set them once: `onSelect` gets `{ content, title }` when picked. |
-| `askAgent` | `(text: string) => void` | Sends `text` to the agent as the person's message, such as the page kind's **Ask agent to fix**. Unset while the agent is busy or the chat is read-only. |
+| `askAgent` | `(text: string) => void` | Sends `text` to the agent as the person's message, such as the page kind's **Ask agent to fix**. Unset while the agent is busy or the chat is read-only. The text goes out as the person's words, so fence anything the person didn't write, as the page kind fences page errors. |
 
 An `ArtifactAction` is `{ label, onSelect, icon?, primary?, disabled? }`. A `primary` action is a button in the bar, showing its `icon` when it has one; the others go in the ••• menu. A kind with no primary action gets a **Copy** button that copies its content, as text for a string and as JSON otherwise.
 
