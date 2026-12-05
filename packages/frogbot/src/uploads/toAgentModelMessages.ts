@@ -100,10 +100,29 @@ export async function toAgentModelMessages({
     resolve: (name) => (ai ? resolveModel(name, ai) : name),
   });
 
-  return convertToModelMessages(uiMessages, {
-    tools: { ...mcpReplayTools(uiMessages), ...tools },
-    convertDataPart,
-  });
+  return (
+    await convertToModelMessages(uiMessages, {
+      tools: { ...mcpReplayTools(uiMessages), ...tools },
+      convertDataPart,
+    })
+  ).map(escapeNoticeTags);
+}
+
+const NOTICE_TAG = /<(\/?instructions-updated)/gi;
+
+function escapeNoticeTags(message: ModelMessage): ModelMessage {
+  if (message.role !== 'user') return message;
+
+  const escape = (text: string) => text.replace(NOTICE_TAG, '&lt;$1');
+
+  return typeof message.content === 'string'
+    ? { ...message, content: escape(message.content) }
+    : {
+        ...message,
+        content: message.content.map((part) =>
+          part.type === 'text' ? { ...part, text: escape(part.text) } : part,
+        ),
+      };
 }
 
 function convertDataPart(part: { type: string; data: unknown }): TextPart | undefined {

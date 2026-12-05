@@ -95,6 +95,8 @@ export type {
   WidgetServerProps,
   WidgetWidth,
 } from './admin/views/types.js';
+export type { PromptSections } from './agents/context/sections.js';
+export type { ChatBaseline, TurnContext } from './agents/context/store.js';
 export type {
   AgentAccess,
   AgentConfig,

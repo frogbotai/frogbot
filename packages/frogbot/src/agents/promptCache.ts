@@ -150,9 +150,27 @@ function carriesHourTtl(message: ModelMessage): boolean {
   );
 }
 
-/** The agent's system prompt as one message with a cache breakpoint after it. */
-export function cachedInstructions(content: string, ttl: CacheTtl = '5m'): SystemModelMessage {
-  return { role: 'system', content, providerOptions: withCacheControl(undefined, ttl) };
+/**
+ * The agent's system prompt as a message with a cache breakpoint after it, then any per-chat `tail` messages without
+ * one, so the cached part stays the same across chats.
+ */
+export function cachedInstructions(
+  content: string,
+  ttl: CacheTtl = '5m',
+  tail: readonly string[] = [],
+): SystemModelMessage[] {
+  return [
+    { role: 'system', content, providerOptions: withCacheControl(undefined, ttl) },
+    ...tail.map((text): SystemModelMessage => ({ role: 'system', content: text })),
+  ];
+}
+
+/** The same system messages as `cachedInstructions`, with no breakpoint, for when the caller's breakpoints fill all four. */
+export function plainInstructions(
+  content: string,
+  tail: readonly string[] = [],
+): SystemModelMessage[] {
+  return [content, ...tail].map((text): SystemModelMessage => ({ role: 'system', content: text }));
 }
 
 /** The system prompt's TTL: 1 hour when the run's base or any breakpoint that stays in the prompt uses it, since Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. */

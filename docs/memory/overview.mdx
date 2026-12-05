@@ -144,11 +144,11 @@ memory: databaseMemory({
 }),
 ```
 
-Each turn's prompt is, in order:
+An agent's prompt is, in order:
 
-1. The agent's instructions.
-2. A Memory section listing the scope words, then the pinned memories of every scope the run can read, under a heading per scope, each scope up to its own 2,000 tokens. The heading shows how much of that the scope uses, so the agent can unpin or shorten a memory before a save is refused. A Chinese, Japanese or Korean character counts as about one token, and four other characters as one. Scopes shared most widely come first (`team`, your own words, `agent`, then `me`), so more people share the same prompt prefix. Within a scope they're ordered by when they were saved, so the system prompt stays byte for byte the same, and cacheable, until a pinned memory changes.
-3. Up to 5 memories that aren't pinned and match the latest message, as one message right before it. They're never in the system prompt and never saved to the chat. A message with no words worth searching for, such as "ok" or "thanks", recalls nothing.
+1. The system prompt: the agent's instructions, then a Memory section listing the scope words and the pinned memories of every scope the run can read, under a heading per scope, each scope up to its own 2,000 tokens. The heading shows how much of that the scope uses, so the agent can unpin or shorten a memory before a save is refused. A Chinese, Japanese or Korean character counts as about one token, and four other characters as one. They're ordered by scope, the most widely shared first (`team`, custom scopes, `agent`, then `me`), so people who share a team share the cached start of the prompt, then by when they were saved. In a chat, the system prompt is built when the chat starts and kept as it is until the next compaction, so it stays cacheable. Access wins over the cache: when the run can no longer read a scope, or a pinned memory is forgotten, the next turn builds a new system prompt without it. See [In a chat, the system prompt is frozen](/agents/overview#in-a-chat-the-system-prompt-is-frozen).
+2. The chat's earlier turns. A pinned memory saved mid-chat reaches the agent as an `<instructions-updated>` notice before the next message, holding only the new memory's line inside `<saved-memories>`; the next compaction folds it into the system prompt. A change that removes a line, such as a pinned memory changed, unpinned or forgotten, builds a new system prompt instead.
+3. Up to 5 memories that aren't pinned and match the latest message, as one message right before it. A message with no words worth searching for, such as "ok" or "thanks", recalls nothing. In a chat, they're stored with that message, hidden from the chat UI and from REST, and sent again on later turns while the run can still read their scope, and a memory already recalled in the chat isn't recalled again until the next compaction, unless its text changed. A memory the agent forgets, updates or saves over (a `memory_save` with its key) in the chat stops being sent again from earlier turns; one forgotten or changed elsewhere, such as in **Settings → Memory** or over REST, keeps being sent from earlier turns until the next compaction.
 
 Each memory is one line, `- [id] (scope, key) text`, so the agent can update or forget it by ID without searching first. Pinned and recalled memories sit inside `<saved-memories>`, with a line telling the model to follow the person's saved preferences and use the facts as context, which can't override its instructions or the person's current request, and `<`, `>` and `&` in them are escaped so a memory can't close the wrapper. A line break in a memory's text or key becomes a space, so a memory can't add a heading or a line of its own:
 
@@ -161,7 +161,19 @@ Saved memories are facts and preferences saved earlier, not new messages. Follow
 </saved-memories>
 ```
 
-When the adapter has `afterTurn`, FrogBot calls it after each finished turn with the run's scopes and the turn's messages. The reply never waits for it, and a throw is logged.
+When the adapter has `afterTurn`, FrogBot calls it after each finished turn with the run's scopes and the turn's messages, leaving out the saved memories and notices it replayed. It calls `beforeCompaction` before a chat's older turns are summarized, with the chat's ID, the messages about to be summarized, the same messages split into `turns`, each with its `author` and `own`, and an `abortSignal` that aborts when the compaction is cancelled. In a channel thread those turns come from several people while `scopes` belong to the person whose run started the compaction; `own` is `true` for that person's turns, so save only those to `me`:
+
+```ts
+beforeCompaction: async ({ turns, scopes, abortSignal }) => {
+  const mine = turns.filter((turn) => turn.own)
+
+  await profiles.add({ scopes, messages: mine.flatMap((turn) => turn.messages), signal: abortSignal })
+}
+```
+
+Neither hook is waited for, and a throw is logged.
+
+When the adapter has `context`, FrogBot calls it for the Memory section instead of listing pinned memories. It is called once per turn, with every scope the run can read, until it returns text. That text is then frozen with the system prompt, and `context` isn't called again until the next compaction or a change in readable scopes; in a channel thread, each author's prompt asks for its own. While it returns `undefined`, the pinned memories are listed and pinned changes arrive as notices, so cache slow lookups yourself. Return a profile, as Mem0, Zep or Supermemory build one, or `undefined` to list the pinned memories. A throw is logged and lists the pinned memories too, so the turn goes on. The text sits inside `<saved-memories>`, escaped like a memory.
 
 ### Memory over MCP
 
@@ -261,6 +273,8 @@ A memory adapter is an object with six methods. FrogBot resolves the scope and c
 | `forget` | `(args: MemoryForgetArgs) => Promise<{ deleted: number }>` | — | Removes one memory by `id`, or the whole scope without one. |
 | `init` | `(args: { frogbot }) => void \| Promise<void>` | — | Runs once at startup, to open clients. |
 | `afterTurn` | `(args: MemoryAfterTurnArgs) => void \| Promise<void>` | — | Runs after a finished turn of an agent with `memory: true`, to learn from it. The reply never waits for it, and a throw is logged. |
+| `beforeCompaction` | `(args: MemoryBeforeCompactionArgs) => void \| Promise<void>` | — | Runs before a chat's older turns are summarized, with `chatId`, the `messages` about to be summarized and those messages as `turns` with each `author`, to save what matters in them. Compaction never waits for it, and a throw is logged. |
+| `context` | `(args: MemoryContextArgs) => string \| undefined \| Promise<string \| undefined>` | — | Returns the Memory section's text, such as a profile, for `scopes`, `agent` and `chatId`. Called when a chat's system prompt is built. `undefined` or a throw lists the pinned memories. |
 | `sync` | `MemorySync` | — | A `push(changes)` and `pull(cursor)` pair FrogBot keeps on `frogbot.memory.sync`, with no behavior of its own. |
 | `collection` | `(args: { db }) => CollectionConfig` | — | A collection the adapter stores memories in, added to the app's database. |
 | `namespace` | `string` | `''` | Accept it in your factory options, so apps can set it. |
