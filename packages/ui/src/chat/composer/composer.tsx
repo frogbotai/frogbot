@@ -395,7 +395,7 @@ export function Composer({
                     key="queue"
                     type="button"
                     onClick={() => submit()}
-                    className="fb-composer__action fb-composer__queue"
+                    className="fb-composer__action fb-composer__queue fb-slide-up-1"
                     aria-label="Queue message"
                   >
                     <ArrowUpIcon className="fb-composer__action-icon" />
@@ -410,7 +410,7 @@ export function Composer({
                         event.preventDefault();
                         onStop?.();
                       }}
-                      className="fb-composer__action fb-composer__stop"
+                      className="fb-composer__action fb-composer__stop fb-slide-up-1"
                       aria-label={typeof stopContent === 'string' ? stopContent : 'Stop response'}
                     >
                       <StopSquareIcon className="fb-composer__action-icon fb-composer__stop-icon" />
@@ -423,7 +423,7 @@ export function Composer({
                       <button
                         key="submit"
                         type="submit"
-                        className="fb-composer__action fb-composer__submit"
+                        className="fb-composer__action fb-composer__submit fb-slide-up-1"
                         aria-label={typeof submitContent === 'string' ? submitContent : 'Submit'}
                       >
                         <ArrowUpIcon className="fb-composer__action-icon" />

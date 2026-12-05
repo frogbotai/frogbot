@@ -23,7 +23,7 @@ export function MonthMore<T extends CalendarEvent>({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="frog-calendar__more" type="button">
+        <button className="frog-calendar__more fb-slide-right-1" type="button">
           +{hidden} more
         </button>
       </PopoverTrigger>

@@ -81,11 +81,19 @@ export function InlineAddCard({
           <span>{error}</span>
           <span className="frog-board__inline-actions">
             {onOpenForm ? (
-              <button className="frog-board__inline-action" onClick={onOpenForm} type="button">
+              <button
+                className="frog-board__inline-action fb-slide-up-1"
+                onClick={onOpenForm}
+                type="button"
+              >
                 Open form
               </button>
             ) : null}
-            <button className="frog-board__inline-action" onClick={onCancel} type="button">
+            <button
+              className="frog-board__inline-action fb-slide-up-1"
+              onClick={onCancel}
+              type="button"
+            >
               Discard
             </button>
           </span>
@@ -100,7 +108,7 @@ export function BoardAddButton({ label, onClick }: { label: string; onClick: () 
   return (
     <button
       aria-label={`Add a card to ${label}`}
-      className="frog-board__add"
+      className="frog-board__add fb-slide-up-1"
       onClick={onClick}
       type="button"
     >

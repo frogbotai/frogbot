@@ -100,7 +100,7 @@ export function CommentEditor({
         {editor}
         <button
           aria-label={submitLabel}
-          className="fb-comments__send"
+          className="fb-comments__send fb-slide-up-1"
           disabled={saving || !hasContent(value)}
           onClick={() => void submit()}
           title={submitLabel}

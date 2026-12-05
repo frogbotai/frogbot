@@ -10,7 +10,7 @@
   @media (prefers-reduced-motion: no-preference) {
     .fb-chat-row-actions__row:hover .fb-chat-row-actions__label,
     .fb-chat-row-actions__row--open .fb-chat-row-actions__label {
-      transform: translateX(4px);
+      transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
     }
   }
 
@@ -23,13 +23,13 @@
     cursor: pointer;
     display: flex;
     height: 1.5rem;
+    inset-block: 0;
     inset-inline-end: 0.375rem;
     justify-content: center;
+    margin-block: auto;
     opacity: 0;
     padding: 0;
     position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
     width: 1.5rem;
   }
 

@@ -323,7 +323,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     >
       <button
         aria-label={`Resize panel, ${width} px`}
-        className={`${baseClass}__resize`}
+        className={`${baseClass}__resize fb-slide-none`}
         onKeyDown={resizeWithKeys}
         onPointerDown={startResize}
         type="button"

@@ -121,7 +121,7 @@ export function PageContextButton({
                 type="button"
                 aria-label="Close tab menu"
                 onClick={closeMenu}
-                className="fb-page-context-button__close"
+                className="fb-page-context-button__close fb-slide-up-1"
               >
                 <XIcon className="fb-page-context-button__close-icon" />
               </button>

@@ -462,9 +462,13 @@
     flex: 1;
     font: inherit;
     min-width: 0;
-    overflow: hidden;
     padding: var(--spacer-2) 0;
     text-align: left;
+  }
+
+  .fb-panel-join__text {
+    display: block;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

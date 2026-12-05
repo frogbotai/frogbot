@@ -86,7 +86,7 @@ function Preview({ children }: { children: string }) {
       {(cut || open) && (
         <button
           aria-expanded={open}
-          className="fb-skill-tool__toggle"
+          className="fb-skill-tool__toggle fb-slide-right-1"
           onClick={() => setOpen(!open)}
           type="button"
         >

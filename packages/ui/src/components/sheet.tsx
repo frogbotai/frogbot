@@ -26,7 +26,7 @@ export function SheetContent({
           {...props}
         >
           <Slottable>{children}</Slottable>
-          <Primitive.Close className="fb-sheet__close">
+          <Primitive.Close className="fb-sheet__close fb-slide-up-1">
             <XIcon className="fb-sheet__close-icon" />
             <span className="fb-sheet__close-label">Close</span>
           </Primitive.Close>

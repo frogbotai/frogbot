@@ -145,7 +145,7 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
             return (
               <li key={item.id}>
                 <button
-                  className={`fb-inbox__item${isUnread ? ' fb-inbox__item--unread' : ''}`}
+                  className={`fb-inbox__item fb-slide-right-1${isUnread ? ' fb-inbox__item--unread' : ''}`}
                   onClick={() => void open(item)}
                   type="button"
                 >

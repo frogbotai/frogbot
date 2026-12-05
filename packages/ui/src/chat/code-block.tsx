@@ -135,7 +135,7 @@ export function CodeBlock({
       <Tooltip label={copied ? 'Copied' : 'Copy code'} side="top">
         <button
           aria-label={copied ? 'Copied' : 'Copy code'}
-          className="fb-code-block__copy"
+          className="fb-code-block__copy fb-slide-up-1"
           data-copied={copied || undefined}
           onClick={copy}
           type="button"

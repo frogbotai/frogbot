@@ -107,7 +107,7 @@ export function GroupSection({
             aria-controls={contentId}
             aria-expanded={!collapsed}
             aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${label}`}
-            className={`${baseClass}__toggle`}
+            className={`${baseClass}__toggle fb-slide-right-1`}
             onClick={() => void toggle()}
             type="button"
           >

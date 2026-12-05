@@ -466,6 +466,8 @@
     gap: 2px;
     max-height: 100%;
     min-height: 0;
+    margin-inline-end: -4px;
+    padding-inline-end: 4px;
     overflow-y: auto;
     scrollbar-width: none;
   }

@@ -58,7 +58,7 @@ export function CommandBlock({ className, code, label, onCopy, ...props }: Comma
         <Tooltip label={action} side="top">
           <button
             aria-label={label ? `${action} ${label}` : action}
-            className="fb-command-block__copy"
+            className="fb-command-block__copy fb-slide-up-1"
             data-copied={copied || undefined}
             onClick={copy}
             type="button"

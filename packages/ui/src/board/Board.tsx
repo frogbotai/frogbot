@@ -102,7 +102,7 @@ export function Board<T>(props: BoardProps<T>) {
           })}
         {hidden.length ? (
           <DropdownMenu>
-            <DropdownMenuTrigger className="frog-board__hidden">
+            <DropdownMenuTrigger className="frog-board__hidden fb-slide-up-1">
               Hidden · {hidden.length}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">

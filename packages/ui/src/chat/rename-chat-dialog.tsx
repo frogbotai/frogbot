@@ -95,7 +95,7 @@ export function RenameChatDialog({
         />
         {suggestion && (
           <button
-            className="fb-rename-chat-dialog__suggestion"
+            className="fb-rename-chat-dialog__suggestion fb-slide-up-1"
             onClick={() => setValue(suggestion)}
             type="button"
           >

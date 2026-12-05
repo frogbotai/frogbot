@@ -47,6 +47,7 @@
   }
 
   .fb-attachment-card__open {
+    overflow: visible;
     margin: 0;
     border: 0;
     color: inherit;

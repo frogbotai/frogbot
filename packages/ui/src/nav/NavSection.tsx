@@ -80,7 +80,7 @@ export function NavSection({ children, id, title }: NavSectionProps) {
       <button
         aria-controls={contentId}
         aria-expanded={!collapsed}
-        className={`${baseClass}__toggle`}
+        className={`${baseClass}__toggle fb-slide-right-1`}
         disabled={!hydrated}
         onClick={toggle}
         type="button"
