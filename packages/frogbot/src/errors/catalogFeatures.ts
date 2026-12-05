@@ -133,7 +133,7 @@ export const memoryErrors = {
   'memory.pinned-budget': {
     status: 409,
     title: 'Pinned memories in this scope would exceed their budget.',
-    hint: 'Unpin a memory in this scope, or save this one without `pinned`.',
+    hint: 'Shorten or merge pinned memories in this scope with `memory_update`, unpin one with `pinned: false`, or save this one without `pinned`.',
     docs: '/memory/overview#errors',
   },
   'memory.not-found': {

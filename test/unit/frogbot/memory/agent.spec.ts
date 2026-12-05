@@ -27,7 +27,7 @@ const agent = {
   instructions: 'Help the user',
 } satisfies AgentConfig;
 
-const memorySlugs = ['memory_search', 'memory_save', 'memory_forget'];
+const memorySlugs = ['memory_search', 'memory_save', 'memory_update', 'memory_forget'];
 
 function makeConfig(overrides?: Partial<FrogBotConfig>): FrogBotConfig {
   return {
