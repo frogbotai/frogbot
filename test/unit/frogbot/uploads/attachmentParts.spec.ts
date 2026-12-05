@@ -111,8 +111,8 @@ describe('markers', () => {
   });
 
   it('names each marker after the file', () => {
-    expect(unsupportedMarker({ filename: 'report.pptx' })).toBe(
-      "[Can't read report.pptx: this file type isn't supported]",
+    expect(unsupportedMarker({ filename: 'report.odp' })).toBe(
+      "[Can't read report.odp: this file type isn't supported]",
     );
     expect(unavailableMarker({ kind: 'pdf', filename: 'report.pdf' })).toBe(
       "[Can't read report.pdf: the file couldn't be loaded]",

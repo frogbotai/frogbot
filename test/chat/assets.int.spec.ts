@@ -20,6 +20,7 @@ import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
 import {
   budgetText,
   budgetXlsx,
+  docxFile,
   encryptedOfficeFile,
   farCellXlsx,
   manyEntries,
@@ -27,6 +28,7 @@ import {
   reportDocx,
   reportText,
   sharedDataEntries,
+  wordParagraph,
   xlsxFile,
   zipBomb,
 } from '../__helpers/shared/office.js';
@@ -529,6 +531,35 @@ describe('chat assets', () => {
     expect((await readAsset(doc.id)).sha256).toBe(sha256(bytes));
   });
 
+  it('stores the text of an Office file past 40,000 characters, up to the 60,000 it keeps', async () => {
+    const line = 'Regional ARR grew in every quarter of the fiscal year, led by EMEA. ';
+    const paragraphs = (count: number) =>
+      Array.from({ length: count }, (_, index) => wordParagraph(`${index + 1}. ${line}`)).join('');
+
+    const fifty = await uploadOffice({
+      bytes: docxFile({ body: paragraphs(700) }),
+      filename: 'long-memo.docx',
+    });
+
+    const fiftyDoc = ((await fifty.json()) as { doc: Asset }).doc;
+
+    expect(fifty.status).toBe(201);
+    expect(fiftyDoc.text!.length).toBeGreaterThan(45_000);
+    expect(fiftyDoc.text!.length).toBeLessThanOrEqual(60_000);
+
+    const cut = await uploadOffice({
+      bytes: docxFile({ body: paragraphs(1_000) }),
+      filename: 'longer-memo.docx',
+    });
+
+    const cutDoc = ((await cut.json()) as { doc: Asset }).doc;
+
+    expect(cut.status).toBe(201);
+    expect(cutDoc.text).toMatch(
+      /\n\[longer-memo\.docx: showing the first [\d,]+ of [\d,]+ characters\]$/,
+    );
+  });
+
   it('reads a Word document created through the Local API', async () => {
     const data = Buffer.from(reportDocx());
 
@@ -657,7 +688,7 @@ describe('chat assets', () => {
       problem: 'a corrupt file',
       filename: 'broken.docx',
       bytes: () => reportDocx().subarray(0, -10),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a password-protected file',
@@ -669,13 +700,13 @@ describe('chat assets', () => {
       problem: 'a renamed Excel 97-2003 workbook',
       filename: 'legacy.xlsx',
       bytes: () => oleFile({ streams: ['Workbook'] }),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a renamed PDF',
       filename: 'scan.docx',
       bytes: () => pdf,
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a zip bomb',
@@ -838,13 +869,13 @@ describe('chat assets', () => {
       problem: 'a workbook named .docx',
       filename: 'budget.docx',
       bytes: budgetXlsx,
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a text file named .xlsx',
       filename: 'notes.xlsx',
       bytes: () => strToU8('Region,Total\nNorth,1200\n'),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a zip bomb under an image name',

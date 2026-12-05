@@ -21,6 +21,7 @@ import type { ComposerHistoryStorage } from './composer/history.js';
 import type { DataRenderer } from './data-part.js';
 import type { ChatRecordPanelProps } from './panel/entries.js';
 import type { FileViewer } from './panel/file-viewers.js';
+import { ToolViewsProvider } from './panel/tool-views.js';
 import type { SourceRecord } from './source-part.js';
 import type { ToolRenderer } from './tool-registry.js';
 
@@ -168,7 +169,7 @@ export function ChatProvider({
       }}
     >
       <ArtifactsProvider adapter={adapter} kinds={kinds}>
-        {children}
+        <ToolViewsProvider>{children}</ToolViewsProvider>
       </ArtifactsProvider>
     </ChatContext>
   );

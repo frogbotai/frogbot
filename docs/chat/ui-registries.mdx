@@ -117,6 +117,7 @@ A row shows `favicon`, then the icon from `ChatProvider`'s [`faviconUrl`](/chat/
 | --- | --- | --- | --- |
 | `kind` | `string` | Required | Tool name to render, matched exactly against the call's tool name, such as `question`. |
 | `render` | `ComponentType<ToolRendererProps>` | Required | Component that renders the call. |
+| `panel` | `true \| 'auto'` | — | The call can open in the [side panel](/chat/side-panel#tool-views). The admin chat sets it from the tool's `panel`. |
 
 The component receives:
 
@@ -127,6 +128,8 @@ The component receives:
 | `dismiss` | `() => Promise<void>` | Set only while a client tool call waits for an answer. Declines the call. |
 | `isReadonly` | `boolean` | `true` in a [read-only conversation](#read-only-conversations). |
 | `channelLabel` | `string` | The channel's name in a read-only conversation, such as `Slack`. |
+| `placement` | `'card' \| 'panel'` | Set for a renderer with `panel`: `'card'` in the message, `'panel'` in the side panel. |
+| `openPanel` | `() => void` | Set on the card of a renderer with `panel` while the panel shows something else. Opens the call there. |
 
 ## Data renderer options
 

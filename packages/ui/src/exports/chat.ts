@@ -120,6 +120,7 @@ export type {
 } from '../chat/panel/file-viewers.js';
 export { fileMediaType, matchFileViewer } from '../chat/panel/file-viewers.js';
 export { type ChatPanelNav, useChatPanelNav } from '../chat/panel/panel-nav.js';
+export { toolEntry } from '../chat/panel/tool-views.js';
 export type { ChatProviderValue } from '../chat/provider.js';
 export { ChatProvider, useChatProvider } from '../chat/provider.js';
 export type { ProviderLogoProps } from '../chat/provider-logo.js';

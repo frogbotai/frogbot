@@ -1082,7 +1082,11 @@ function ChatInner({
     toolLabels: agentEntry?.toolLabels,
   };
 
-  const toolActions: ToolActions = { ...dockActions, dockedToolCallIds };
+  const toolActions: ToolActions = {
+    ...dockActions,
+    dockedToolCallIds,
+    ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
+  };
 
   const displayedChats = (chats.docs ?? []).map((chatDocument) =>
     String(chatDocument.id) === String(activeChatId) && !chatDocument.title

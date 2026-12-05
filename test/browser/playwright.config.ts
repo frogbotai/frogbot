@@ -413,7 +413,13 @@ const testProjects = [
   }),
   project({
     name: 'chat-assets',
-    testMatch: ['chatAssets.browser.spec.ts', 'chatPin.browser.spec.ts', ...composerSpecs],
+    testMatch: [
+      'chatAssets.browser.spec.ts',
+      'chatPin.browser.spec.ts',
+      'pageSandbox.browser.spec.ts',
+      'pageResourceHints.browser.spec.ts',
+      ...composerSpecs,
+    ],
   }),
   afterProject('chat-assets', {
     name: 'chat-assets-firefox',
@@ -423,7 +429,7 @@ const testProjects = [
   afterProject('chat-assets-firefox', {
     name: 'chat-assets-webkit',
     browser: 'webkit',
-    testMatch: composerSpecs,
+    testMatch: [...composerSpecs, 'pageResourceHints.browser.spec.ts'],
   }),
   project({
     name: 'custom-field-firefox',

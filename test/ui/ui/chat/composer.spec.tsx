@@ -114,12 +114,6 @@ function CapturePanel() {
   return null;
 }
 
-async function openedText() {
-  const data = sidePanel?.entry?.data as { blob: Blob } | undefined;
-
-  return data?.blob.text();
-}
-
 function renderComposer(props: Partial<ComposerProps> = {}) {
   const server = uploadServer();
   const onSubmit = vi.fn();
@@ -498,21 +492,50 @@ describe('Composer', () => {
     ]);
   });
 
-  it('opens the text the server read from a workbook, with its note about rows left out', async () => {
+  it('uploads a PowerPoint deck as itself and previews the slide text the server read', async () => {
+    const { drop, onSubmit, server } = renderComposer({ modelInputs: ['text'] });
+    const type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    const upload = deferred<Response>();
+
+    server.fetch.mockImplementationOnce(() => upload.promise);
+
+    drop(binary('deck.pptx', type));
+
+    const card = await screen.findByRole('group', { name: 'deck.pptx, PPTX, uploading' });
+
+    await settle(() => {
+      upload.resolve(
+        Response.json({
+          doc: { id: 'asset-2', filename: 'deck.pptx', mimeType: type, text: '## Slide 1\nHi' },
+        }),
+      );
+    });
+
+    expect(card.dataset.state).toBe('text');
+    expect(status()).toBe('deck.pptx attached as text');
+    expect(screen.queryByText(/isn't supported/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(emptyPrompt, [
+      { id: 'asset-2', filename: 'deck.pptx', mediaType: type },
+    ]);
+  });
+
+  it('opens a workbook card on the picked file, for the Excel viewer, not the text the server read', async () => {
     const user = userEvent.setup();
     const { drop, server } = renderComposer();
-    const text =
-      'Sheet "Export":\nid\n1\n[export.xlsx: showing the first 1,000 of 1,001 rows of sheet Export]';
+    const file = binary('export.xlsx', XLSX_TYPE);
 
-    server.texts.set('export.xlsx', text);
+    server.texts.set('export.xlsx', 'Sheet "Export":\nid\n1');
 
-    drop(binary('export.xlsx', XLSX_TYPE));
+    drop(file);
 
     await screen.findByRole('group', { name: 'export.xlsx, XLSX, ready' });
     await user.click(screen.getByRole('button', { name: 'Open export.xlsx' }));
 
     expect(sidePanel?.entry?.label).toBe('export.xlsx');
-    expect(await openedText()).toBe(text);
+    expect((sidePanel?.entry?.data as { blob?: Blob } | undefined)?.blob).toBe(file);
   });
 
   it.each([
@@ -596,10 +619,6 @@ describe('Composer', () => {
   });
 
   it.each([
-    {
-      name: 'slides.pptx',
-      type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    },
     { name: 'old.doc', type: 'application/msword' },
     { name: 'old.xls', type: 'application/vnd.ms-excel' },
     { name: 'notes.odt', type: 'application/vnd.oasis.opendocument.text' },

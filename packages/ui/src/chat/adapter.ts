@@ -96,7 +96,17 @@ export type ChatPlatformAdapter = {
   ) => Promise<ToolCallSettlement>;
   setAutoApprove?: (chatId: ChatId, autoApprove: boolean) => Promise<ChatDocument>;
   uploadAttachment?: (file: File) => Promise<UploadedAttachment>;
-  readAttachment?: (id: ChatId, options: { signal: AbortSignal }) => Promise<StoredAttachment>;
+  readAttachment?: (
+    id: ChatId,
+    options: {
+      signal: AbortSignal;
+      /**
+       * `'blob'` asks for the stored bytes even when the asset also has extracted `text`, as Word,
+       * Excel and PowerPoint files do: the side panel's viewers and Download need the real file.
+       */
+      as?: 'blob';
+    },
+  ) => Promise<StoredAttachment>;
   /** Loads an artifact for the side panel. Without it and `saveArtifact`, artifacts don't open. */
   readArtifact?: (id: ChatId, options: { signal: AbortSignal }) => Promise<StoredArtifact>;
   /** Saves a person's edit on top of `revision`, the one it was made from. */

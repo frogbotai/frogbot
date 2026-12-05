@@ -2,7 +2,7 @@ export type AttachmentKind = 'image' | 'audio' | 'video' | 'pdf' | 'text' | 'bin
 
 export type AttachmentMediaKind = Extract<AttachmentKind, 'image' | 'audio' | 'video' | 'pdf'>;
 
-export type OfficeKind = 'docx' | 'xlsx';
+export type OfficeKind = 'docx' | 'pptx' | 'xlsx';
 
 export type AttachmentFile = {
   mediaType?: string;
@@ -35,6 +35,7 @@ const TEXT_TYPES = new Set([
 const OFFICE_TYPES = new Map<string, OfficeKind>([
   ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
   ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'],
+  ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx'],
 ]);
 
 const OTHER_OFFICE_EXTENSIONS = new Set([
@@ -48,7 +49,6 @@ const OTHER_OFFICE_EXTENSIONS = new Set([
   'odt',
   'ppt',
   'pptm',
-  'pptx',
   'xls',
   'xlsb',
   'xlsm',
@@ -270,7 +270,7 @@ export function kindFrom({
 export function officeKind({ mediaType, filename }: AttachmentFile): OfficeKind | undefined {
   const extension = fileExtension(filename);
 
-  if (extension === 'docx' || extension === 'xlsx') return extension;
+  if (extension === 'docx' || extension === 'pptx' || extension === 'xlsx') return extension;
 
   if (OTHER_OFFICE_EXTENSIONS.has(extension)) return undefined;
 

@@ -46,10 +46,13 @@ const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sh
 
 const brokenZip = Buffer.concat([Buffer.from('PK\u0003\u0004', 'latin1'), Buffer.alloc(64)]);
 
-const pptx = {
-  name: 'report.pptx',
-  mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  buffer: brokenZip,
+const legacyPpt = {
+  name: 'report.ppt',
+  mimeType: 'application/vnd.ms-powerpoint',
+  buffer: Buffer.concat([
+    Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+    Buffer.alloc(64),
+  ]),
 };
 
 const brokenDocx = { name: 'report.docx', mimeType: docxType, buffer: brokenZip };
@@ -175,12 +178,12 @@ async function selectModel({ page, id, name }: { page: Page; id: string; name: s
   );
 }
 
-function composerCard(page: Page) {
-  return page.locator('.fb-composer').getByTestId('attachment-card');
+function chatPanel(page: Page) {
+  return page.getByRole('complementary', { name: 'Chat panel' });
 }
 
-function chatPanel(page: Page) {
-  return page.getByRole('complementary', { name: 'Chat panel', exact: true });
+function composerCard(page: Page) {
+  return page.locator('.fb-composer').getByTestId('attachment-card');
 }
 
 function composerStatus(page: Page) {
@@ -405,15 +408,15 @@ test('an unsupported file shows a red card, is never uploaded, and the message s
 }) => {
   const uploads = trackUploads(page);
 
-  await pickFiles({ page, files: [pptx] });
+  await pickFiles({ page, files: [legacyPpt] });
 
   const card = composerCard(page);
 
   await expect(card).toHaveAttribute('data-state', 'refused');
-  await expect(card).toHaveAccessibleName("report.pptx, PPTX, won't be sent");
+  await expect(card).toHaveAccessibleName("report.ppt, PPT, won't be sent");
   await expect(card).toHaveAccessibleDescription("Won't be sent. This file type isn't supported.");
   await expect(composerStatus(page)).toHaveText(
-    "report.pptx won't be sent: this file type isn't supported",
+    "report.ppt won't be sent: this file type isn't supported",
   );
 
   const parts = await send({ page, prompt: 'Summarise the report.' });
@@ -426,7 +429,7 @@ test('an unsupported file shows a red card, is never uploaded, and the message s
   const texts = await providerUserTexts(request);
 
   expect(texts).toContain('Summarise the report.');
-  expect(texts.join('\n')).not.toContain('report.pptx');
+  expect(texts.join('\n')).not.toContain('report.ppt');
 });
 
 test('a Word document becomes a DOCX text card that opens, and the agent receives its text', async ({
@@ -462,9 +465,10 @@ test('a Word document becomes a DOCX text card that opens, and the agent receive
   await card.getByRole('button', { name: 'Open report.docx', exact: true }).click();
 
   const viewer = chatPanel(page);
+  const document = viewer.getByRole('article', { name: 'report.docx' });
 
-  await expect(viewer).toContainText('report.docx');
-  await expect(viewer.locator('pre')).toHaveText(reportText);
+  await expect(document.getByRole('heading', { level: 1 })).toHaveText('Quarterly report');
+  await expect(document.getByRole('row', { name: 'North 1,200' })).toBeVisible();
 
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
 
@@ -516,7 +520,7 @@ test("a Word document that can't be read shows a red card without Retry, and the
       errors: [
         {
           path: 'file',
-          message: "report.docx couldn't be read: it isn't a valid Word or Excel file.",
+          message: "report.docx couldn't be read: it isn't a valid Word, Excel or PowerPoint file.",
         },
       ],
     },
@@ -620,7 +624,7 @@ test('a password-protected workbook shows a red card without Retry', async ({ pa
   await expect(card.getByRole('button', { name: /Retry/ })).toHaveCount(0);
 });
 
-test('a spreadsheet over 1,000 rows opens with the note the agent also receives', async ({
+test('a spreadsheet over 1,000 rows opens in the Excel viewer, and the agent gets the first 1,000 with a note', async ({
   page,
   request,
 }) => {
@@ -649,8 +653,8 @@ test('a spreadsheet over 1,000 rows opens with the note the agent also receives'
 
   const viewer = chatPanel(page);
 
-  await expect(viewer).toContainText('export.xlsx');
-  await expect.poll(() => viewer.locator('pre').textContent()).toBe(asset.text);
+  await expect(viewer.getByRole('note')).toHaveText('1,001 rows · 1 column');
+  await expect(viewer.getByRole('cell', { name: '1', exact: true })).toBeVisible();
 
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
 
@@ -690,7 +694,7 @@ test('a code file becomes a JS text card that opens, and the agent receives it u
 
   const viewer = chatPanel(page);
 
-  await expect(viewer).toContainText('app.js');
+  await expect(viewer).toBeVisible();
   await expect(viewer.locator('pre')).toHaveText(contents);
 
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
@@ -822,6 +826,8 @@ test('a text card and its viewer work with the keyboard alone', async ({ page })
   const contents = '# Notes\n\nShip the attachment card.\n';
   const uploadResponse = waitForUpload(page);
 
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+
   await pickFiles({
     page,
     files: [{ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from(contents) }],
@@ -848,9 +854,8 @@ test('a text card and its viewer work with the keyboard alone', async ({ page })
 
   const viewer = chatPanel(page);
 
-  await expect(viewer).toContainText('notes.md');
-  await expect(viewer).toContainText('Ship the attachment card.');
-  await expect(open).toBeFocused();
+  await expect(viewer.getByRole('heading', { name: 'Notes', level: 1 })).toBeVisible();
+  await expect(viewer.getByText('Ship the attachment card.')).toBeVisible();
 
   await page.keyboard.press('Escape');
 
@@ -879,7 +884,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-    await pickFiles({ page, files: [pptx] });
+    await pickFiles({ page, files: [legacyPpt] });
 
     const card = composerCard(page);
 
