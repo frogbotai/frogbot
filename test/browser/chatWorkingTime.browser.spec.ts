@@ -99,6 +99,7 @@ async function expectLongTurn(page: Page, shoot?: (name: string) => Promise<void
   await send(page, 'Summarize the launch plan.');
 
   await expect(time(page)).toHaveText(/^[0-5]s$/);
+  await expect(time(page)).toHaveCSS('user-select', 'none');
   await shoot?.('tool');
 
   await expect(content(page).getByText('Thinking')).toBeVisible({ timeout: 10_000 });

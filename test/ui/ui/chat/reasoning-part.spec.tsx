@@ -27,7 +27,7 @@ describe('ReasoningPart', () => {
 
     expect(details?.open).toBe(false);
     expect(screen.queryByText('Thinking')).toBeNull();
-    expect(screen.getByText('Thought for 1s').className).toBe('fb-reasoning-part__summary');
+    expect(screen.getByText('Thought').className).toBe('fb-reasoning-part__summary');
   });
 
   describe('duration', () => {
@@ -54,8 +54,14 @@ describe('ReasoningPart', () => {
       [2_960, 'Thought for 3s'],
       [4_990, 'Thought for 5s'],
       [5_499, 'Thought for 5s'],
-      [300, 'Thought for 1s'],
-    ])('rounds a %i ms burst to the nearest second: %s', (ms, label) => {
+      [300, 'Thought'],
+      [499, 'Thought'],
+      [500, 'Thought for 1s'],
+      [60_000, 'Thought for 1m'],
+      [79_400, 'Thought for 1m 19s'],
+      [3_600_000, 'Thought for 1h'],
+      [3_905_000, 'Thought for 1h 5m'],
+    ])('reads a %i ms burst as %s', (ms, label) => {
       vi.useFakeTimers();
       vi.setSystemTime(0);
 

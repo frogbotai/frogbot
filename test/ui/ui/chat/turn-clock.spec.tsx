@@ -6,6 +6,7 @@ import { formatElapsed } from '../../../../packages/ui/src/chat/format-elapsed';
 import {
   nextTurnClock,
   turnClockHidden,
+  turnWaitsOnUser,
   useTurnClock,
 } from '../../../../packages/ui/src/chat/use-turn-clock';
 
@@ -54,7 +55,9 @@ describe('formatElapsed', () => {
     [79_000, '1m 19s'],
     [3_605_000, '1h 0m 5s'],
     [-5, '0s'],
-  ])('%i ms reads %s', (ms, label) => expect(formatElapsed(ms)).toBe(label));
+    [Number.NaN, '0s'],
+    [Infinity, '0s'],
+  ])('%s ms reads %s', (ms, label) => expect(formatElapsed(ms)).toBe(label));
 });
 
 describe('nextTurnClock', () => {
@@ -136,7 +139,15 @@ describe('turnClockHidden', () => {
     ['a running tool', reply(reasoning('done'), tool('input-available')), false],
     ['a finished tool', reply(tool('output-available'), { type: 'step-start' }), false],
     ['reasoning streaming', reply(tool('output-available'), reasoning('streaming')), true],
-    ['finished reasoning', reply(reasoning('done')), false],
+    ['finished reasoning', reply(reasoning('done')), true],
+    ['finished reasoning after a tool', reply(tool('output-available'), reasoning('done')), true],
+    ['an empty text part', reply({ type: 'text', text: '', state: 'streaming' }), false],
+    ['a blank text part', reply({ type: 'text', text: '\n\n', state: 'streaming' }), false],
+    [
+      'a blank text part after a tool',
+      reply(tool('output-available'), { type: 'text', text: ' \n', state: 'done' }),
+      false,
+    ],
     ['answer text', reply(tool('output-available'), text), true],
     ['finished text', reply({ type: 'text', text: 'Done', state: 'done' }), true],
     ['a tool step after text', reply(text, tool('input-available')), false],
@@ -146,6 +157,35 @@ describe('turnClockHidden', () => {
       true,
     ],
   ])('%s → hidden %s', (_, message, hidden) => expect(turnClockHidden(message)).toBe(hidden));
+});
+
+describe('turnWaitsOnUser', () => {
+  it.each<[string, UIMessage[], boolean, boolean]>([
+    ['a pending turn', [user(), reply(approval('approval-requested'))], true, false],
+    ['an approval to answer', [user(), reply(approval('approval-requested'))], false, true],
+    ['a client tool waiting for input', [user(), reply(tool('input-available'))], false, true],
+    ['an answered approval', [user(), reply(approval('approval-responded'))], false, false],
+    ['a finished tool', [user(), reply(tool('output-available'))], false, false],
+    ['no reply', [user()], false, false],
+    [
+      'an automatic approval',
+      [
+        user(),
+        reply({
+          type: 'dynamic-tool',
+          toolName: 'close',
+          toolCallId: 'c1',
+          state: 'approval-requested',
+          input: {},
+          approval: { id: 'ap1', isAutomatic: true },
+        }),
+      ],
+      false,
+      false,
+    ],
+  ])('%s → %s', (_, messages, pending, waiting) =>
+    expect(turnWaitsOnUser(messages, pending)).toBe(waiting),
+  );
 });
 
 describe('useTurnClock', () => {
@@ -236,6 +276,20 @@ describe('useTurnClock', () => {
     rerender(props([user(), reply(approval('approval-responded'))], true));
 
     expect(result.current).toEqual({ startedAt: 0, pausedMs: 11_000, hidden: false });
+  });
+
+  it('works out the approval pause itself when no waiting flag is passed', () => {
+    const { result, rerender } = renderHook(useTurnClock, {
+      initialProps: { messages: [user()], pending: true },
+    });
+
+    vi.setSystemTime(4000);
+    rerender({ messages: [user(), reply(approval('approval-requested'))], pending: false });
+    vi.setSystemTime(17_000);
+    rerender({ messages: [user(), reply(approval('approval-responded'))], pending: false });
+    rerender({ messages: [user(), reply(approval('approval-responded'))], pending: true });
+
+    expect(result.current).toEqual({ startedAt: 0, pausedMs: 13_000, hidden: false });
   });
 
   it('starts from 0 when the user edits their message while an approval waits', () => {
