@@ -87,4 +87,72 @@ describe('side panel host: sheet focus and resize bounds', () => {
 
     expect(handle.getAttribute('aria-valuenow')).toBe('754');
   });
+
+  it('gives focus back only once the page is out of inert, and keeps the app around the shell inert too', () => {
+    stubSheet(true);
+
+    render(
+      <SidePanelProvider param={false}>
+        <Capture />
+        <header>
+          <a href="#main">Skip to content</a>
+        </header>
+        <div className="shell">
+          <main>
+            <button type="button">Open report</button>
+          </main>
+          <SidePanelHost label="Chat panel">
+            <button type="button">Close</button>
+          </SidePanelHost>
+        </div>
+      </SidePanelProvider>,
+    );
+
+    const opener = screen.getByRole('button', { name: 'Open report' });
+    const main = screen.getByRole('main');
+    const header = screen.getByRole('banner');
+    let inertAtFocus: boolean | undefined;
+
+    opener.focus();
+    act(() => void panel.open(file));
+
+    expect(header.hasAttribute('inert')).toBe(true);
+    expect(main.hasAttribute('inert')).toBe(true);
+
+    const focus = vi.spyOn(opener, 'focus').mockImplementation(() => {
+      inertAtFocus = main.hasAttribute('inert');
+    });
+
+    act(() => panel.close());
+
+    expect(focus).toHaveBeenCalled();
+    expect(inertAtFocus).toBe(false);
+    expect(header.hasAttribute('inert')).toBe(false);
+  });
+
+  it('writes a readable panel link, with its colons and slashes as they are', () => {
+    stubSheet(false);
+    window.history.replaceState(null, '', '/admin/chats/1?tab=a');
+
+    render(
+      <SidePanelProvider>
+        <Capture />
+      </SidePanelProvider>,
+    );
+
+    act(() => void panel.open({ id: 'posts/1', kind: 'record', label: 'Launch plan' }));
+
+    expect(window.location.search).toBe('?tab=a&panel=record:posts/1');
+    expect(new URL(window.location.href).searchParams.get('panel')).toBe('record:posts/1');
+
+    act(() => void panel.open({ id: 'asset:5', kind: 'file', label: 'a b.ts' }));
+
+    expect(window.location.search).toBe('?tab=a&panel=file:asset:5');
+
+    act(() => panel.close());
+
+    expect(window.location.search).toBe('?tab=a');
+
+    window.history.replaceState(null, '', '/');
+  });
 });

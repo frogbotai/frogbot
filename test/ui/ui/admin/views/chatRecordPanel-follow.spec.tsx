@@ -84,4 +84,26 @@ describe('embedded record panel moving to another record', () => {
       { type: 'data-panel-context', data: expect.objectContaining({ id: 'posts/9' }) },
     ]);
   });
+
+  it('keeps the saved title in the entry while the form has unsaved edits', () => {
+    render(
+      <SidePanelProvider>
+        <CaptureSide />
+        <EmbeddedRecord />
+      </SidePanelProvider>,
+    );
+
+    act(() => void side.open({ id: 'posts/3', kind: 'record', label: 'posts/3' }));
+    act(() => record.setForm({ modified: false, title: 'Launch plan' }));
+
+    expect(side.entry?.label).toBe('Launch plan');
+
+    act(() => record.setForm({ modified: true, title: 'Launch plan EDITED' }));
+
+    expect(side.entry?.label).toBe('Launch plan');
+
+    act(() => record.setForm({ modified: false, title: 'Launch plan EDITED' }));
+
+    expect(side.entry?.label).toBe('Launch plan EDITED');
+  });
 });

@@ -46,4 +46,30 @@ describe('CSV viewer', () => {
 
     expect(await screen.findByRole('cell', { name: 'London' })).toBeTruthy();
   });
+
+  it('puts its notices above the table, which scrolls on its own so the header sticks', async () => {
+    const rows = Array.from({ length: 20 }, (_, index) => `n${index},x`).join('\n');
+    const { container } = render(
+      <CsvViewer caps={{ rows: 5 }} file={csvFile(`name,city\n${rows}`)} />,
+    );
+
+    const notice = await screen.findByRole('note');
+    const scroller = container.querySelector('.fb-file-view__table')!;
+
+    expect(container.firstElementChild?.className).toBe('fb-file-view--csv');
+    expect(scroller.contains(notice)).toBe(false);
+    expect(
+      notice.compareDocumentPosition(scroller) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("says the file can't be read when reading its text fails", async () => {
+    const blob = new Blob(['a,b']);
+
+    blob.slice = () => ({ text: () => Promise.reject(new Error('gone')) }) as unknown as Blob;
+
+    render(<CsvViewer caps={{}} file={{ ...csvFile(''), blob }} />);
+
+    expect(await screen.findByText("This file couldn't be read.")).toBeTruthy();
+  });
 });
