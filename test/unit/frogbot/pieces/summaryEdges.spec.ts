@@ -7,16 +7,20 @@ vi.mock(
   () => import('../../../../packages/pieces/piece-google/src/index.js'),
 );
 
-import { host, quoted } from '../../../../packages/frogbot/src/exports/pieces.js';
+import { bare, host, quoted } from '../../../../packages/frogbot/src/exports/pieces.js';
 import { pieceFactoryDefinition } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { PieceActionDefinition } from '../../../../packages/frogbot/src/pieces/types.js';
+import { createAirtable } from '../../../../packages/pieces/piece-airtable/src/index.js';
 import { createBraveSearch } from '../../../../packages/pieces/piece-brave-search/src/index.js';
+import { createDateHelper } from '../../../../packages/pieces/piece-date-helper/src/index.js';
 import { createDropbox } from '../../../../packages/pieces/piece-dropbox/src/index.js';
 import { createExa } from '../../../../packages/pieces/piece-exa/src/index.js';
 import { createGithub } from '../../../../packages/pieces/piece-github/src/index.js';
+import { createGmail } from '../../../../packages/pieces/piece-gmail/src/index.js';
 import { createGoogleSheets } from '../../../../packages/pieces/piece-google-sheets/src/index.js';
 import { createGraphql } from '../../../../packages/pieces/piece-graphql/src/index.js';
 import { createHttp } from '../../../../packages/pieces/piece-http/src/index.js';
+import { createHubSpot } from '../../../../packages/pieces/piece-hubspot/src/index.js';
 import { createJira } from '../../../../packages/pieces/piece-jira/src/index.js';
 import { createLinear } from '../../../../packages/pieces/piece-linear/src/index.js';
 
@@ -46,8 +50,8 @@ describe('piece summary edge cases', () => {
     },
   );
 
-  it('jira quotes an issue key', () => {
-    expect(say(createJira, 'getIssue', [{ issueKey: 'OPS-12' }])).toBe("got Jira issue 'OPS-12'");
+  it('jira names an issue key bare', () => {
+    expect(say(createJira, 'getIssue', [{ issueKey: 'OPS-12' }])).toBe('got Jira issue OPS-12');
     expect(say(createJira, 'getIssue', [{ issueKey: '10042' }])).toBe('got a Jira issue');
   });
 
@@ -92,10 +96,96 @@ describe('piece summary edge cases', () => {
   it('collapses whitespace and cuts a long subject to 40 characters', () => {
     const line = quoted(`  a\n\tb   ${'c'.repeat(80)}  `, (subject) => subject, 'none');
 
-    expect(line).toBe(`'a b ${'c'.repeat(35)}…'`);
+    expect(line).toBe(`“a b ${'c'.repeat(35)}…”`);
     expect(Array.from(line.slice(1, -1))).toHaveLength(40);
-    expect(quoted('😀'.repeat(50), (subject) => subject, 'none')).toBe(`'${'😀'.repeat(39)}…'`);
+    expect(quoted('😀'.repeat(50), (subject) => subject, 'none')).toBe(`“${'😀'.repeat(39)}…”`);
+  });
+
+  it('quotes in curly quotes, so an apostrophe inside reads clearly', () => {
+    expect(quoted("can't log in", (subject) => `searched for ${subject}`, 'none')).toBe(
+      "searched for “can't log in”",
+    );
+  });
+
+  it('names an identifier bare, cut at 80 characters', () => {
+    expect(bare('  OPS-12 ', (key) => `got ${key}`, 'none')).toBe('got OPS-12');
+    expect(bare('  ', (key) => key, 'none')).toBe('none');
+    expect(Array.from(bare('a'.repeat(100), (key) => key, 'none'))).toHaveLength(80);
+  });
+
+  it('gives a URL’s host without www., and nothing for a URL with no host', () => {
+    expect(host('https://www.example.com/a')).toBe('example.com');
+    expect(host('mailto:a@b.example')).toBeUndefined();
     expect(host('not a url')).toBeUndefined();
+  });
+
+  it.each([
+    [createHttp, 'fetchPage', { url: longHostUrl }, `read ${longHost}`],
+    [createHttp, 'fetchPage', { url: 'https://www.example.com/a' }, 'read example.com'],
+    [
+      createHttp,
+      'sendRequest',
+      { url: longHostUrl, method: 'POST' },
+      `sent a POST request to ${longHost}`,
+    ],
+    [createExa, 'findSimilarPages', { url: longHostUrl }, `searched for pages like ${longHost}`],
+    [
+      createGraphql,
+      'sendRequest',
+      { url: longHostUrl, query: '{ a }' },
+      `sent a GraphQL request to ${longHost}`,
+    ],
+  ] as const)('names a host bare and whole: %#', (factory, slug, input, line) => {
+    expect(say(factory, slug, [input])).toBe(line);
+  });
+
+  it('jira searchIssues never quotes JQL', () => {
+    const jql = 'project = OPS AND status = "In Progress" ORDER BY created DESC';
+
+    expect(say(createJira, 'searchIssues', [{ jql }])).toBe('searched Jira issues');
+    expect(say(createJira, 'searchIssues', [{ jql }, { jql }])).toBe(
+      'searched Jira issues 2 times',
+    );
+  });
+
+  it.each([
+    [[{ subject: 'Q3', draft: false }], 'sent email “Q3” with Gmail'],
+    [[{ subject: '', draft: true }], 'drafted an email with Gmail'],
+    [[{ draft: false }, { draft: false }], 'sent 2 emails with Gmail'],
+    [[{ draft: true }, { draft: true }], 'drafted 2 emails in Gmail'],
+    [[{ draft: false }, { draft: true }], 'sent 1 and drafted 1 emails in Gmail'],
+  ])('gmail send names the product once: %#', (inputs, line) => {
+    expect(say(createGmail, 'send', inputs)).toBe(line);
+  });
+
+  it('hubspot counts unsubscribed contacts', () => {
+    const email = 'a@b.example';
+
+    expect(say(createHubSpot, 'removeEmailSubscription', [{ email }, { email }, { email }])).toBe(
+      'unsubscribed 3 contacts from HubSpot emails',
+    );
+  });
+
+  it('google sheets updateRows makes no "0 rows" claim', () => {
+    expect(say(createGoogleSheets, 'updateRows', [{ rows: [{ values: ['a'] }] }])).toBe(
+      'updated rows in Google Sheets',
+    );
+  });
+
+  it('date helper labels are in sentence case', () => {
+    const labels = (
+      pieceFactoryDefinition(createDateHelper as never).actions as PieceActionDefinition[]
+    ).map(({ label }) => (typeof label === 'object' ? (label as { en: string }).en : label));
+
+    for (const label of labels) expect(label).toMatch(/^[A-Z][^A-Z]*$/);
+  });
+
+  it('customApiCall leaves the query string out', () => {
+    expect(
+      say(createAirtable, 'customApiCall', [
+        { method: 'GET', path: '/meta/bases?offset=abc&token=secret' },
+      ]),
+    ).toBe('called the Airtable API (GET /meta/bases)');
   });
 
   it.each([
@@ -114,3 +204,5 @@ describe('piece summary edge cases', () => {
 });
 
 const secretUrl = 'https://u:p@h.example/x?token=secret#f';
+const longHost = 'my-bucket-name.s3.us-west-2.amazonaws.com';
+const longHostUrl = `https://${longHost}/report.pdf?X-Amz-Signature=abc`;
