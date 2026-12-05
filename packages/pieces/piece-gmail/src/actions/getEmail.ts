@@ -12,7 +12,7 @@ export const getEmail = defineAction({
   slug: 'getEmail',
   label: { en: 'Get email' },
   summary: ({ calls }) =>
-    calls.length === 1 ? 'got a Gmail email' : `got ${calls.length} Gmail emails`,
+    calls.length === 1 ? 'got an email from Gmail' : `got ${calls.length} emails from Gmail`,
   description: 'Get an email by ID.',
   input: inputSchema,
   output: emailOutput,

@@ -61,7 +61,9 @@ export const replyToEmail = defineAction({
   slug: 'replyToEmail',
   label: { en: 'Reply to email' },
   summary: ({ calls }) =>
-    calls.length === 1 ? 'replied to a Gmail email' : `replied to ${calls.length} Gmail emails`,
+    calls.length === 1
+      ? 'replied to an email in Gmail'
+      : `replied to ${calls.length} emails in Gmail`,
   description: 'Reply to an existing email.',
   input: inputSchema,
   output: messageOutput,

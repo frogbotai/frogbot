@@ -26,10 +26,13 @@ describe('piece action summaries', () => {
       for (const text of [row.one, row.three, row.required]) {
         expect(text, name).toMatch(/^[a-z]/);
         expect(text, name).not.toMatch(broken);
+        expect(text, `${name} shows a URL's credentials, query or fragment`).not.toMatch(
+          /u:pw|token=|secret|#frag/,
+        );
       }
 
       expect(row.blank, name).not.toMatch(broken);
-      expect(row.blank, name).not.toMatch(/'\s*'/);
+      expect(row.blank, name).not.toMatch(/['“]\s*['”]/);
     }
   });
 });

@@ -1,35 +1,54 @@
 const MAX_SUBJECT = 40;
 
+const MAX_IDENTIFIER = 80;
+
+function clean(value: unknown, max: number): string | undefined {
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+
+  if (!text) return undefined;
+
+  const characters = Array.from(text);
+
+  return characters.length > max
+    ? `${characters
+        .slice(0, max - 1)
+        .join('')
+        .trimEnd()}…`
+    : text;
+}
+
 /**
- * A summary line about one subject: `named` with the subject quoted, its whitespace collapsed and
- * cut to 40 characters with an ellipsis, or `generic` when the subject is not text or is blank, so a
- * line never reads `created issue ''`.
+ * A summary line about free text the user or model wrote, such as a title or a query: `named` with
+ * the subject in curly quotes, its whitespace collapsed and cut to 40 characters with an ellipsis,
+ * or `generic` when the subject is not text or is blank, so a line never reads `created issue “”`.
  */
 export function quoted(
   value: unknown,
   named: (subject: string) => string,
   generic: string,
 ): string {
-  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  const subject = clean(value, MAX_SUBJECT);
 
-  if (!text) return generic;
-
-  const characters = Array.from(text);
-  const subject =
-    characters.length > MAX_SUBJECT
-      ? `${characters
-          .slice(0, MAX_SUBJECT - 1)
-          .join('')
-          .trimEnd()}…`
-      : text;
-
-  return named(`'${subject}'`);
+  return subject ? named(`“${subject}”`) : generic;
 }
 
 /**
- * A URL's host for a summary line, never its credentials, path, query or fragment; `undefined` when
- * the value isn't an absolute URL.
+ * A summary line about an identifier or a host, such as `OPS-12`, `acme/web#12` or `example.com`:
+ * `named` with it unquoted, its whitespace collapsed and cut to 80 characters, or `generic` when it
+ * is not text or is blank.
+ */
+export function bare(value: unknown, named: (subject: string) => string, generic: string): string {
+  const subject = clean(value, MAX_IDENTIFIER);
+
+  return subject ? named(subject) : generic;
+}
+
+/**
+ * A URL's host for a summary line, without `www.` and never its credentials, path, query or
+ * fragment; `undefined` when the value isn't an absolute URL with a host.
  */
 export function host(value: unknown): string | undefined {
-  return typeof value === 'string' && URL.canParse(value) ? new URL(value).hostname : undefined;
+  if (typeof value !== 'string' || !URL.canParse(value)) return undefined;
+
+  return new URL(value).hostname.replace(/^www\./, '') || undefined;
 }

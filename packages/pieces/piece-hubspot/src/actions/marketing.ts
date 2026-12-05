@@ -56,7 +56,7 @@ export const removeEmailSubscription = defineAction({
           (email) => `unsubscribed ${email} from HubSpot emails`,
           'unsubscribed a contact from HubSpot emails',
         )
-      : `unsubscribed ${calls.length} emails from HubSpot`,
+      : `unsubscribed ${calls.length} contacts from HubSpot emails`,
   description:
     'Unsubscribe an email address from every email subscription type, through the v4 communication preferences API.',
   input: z.object({ email: z.email().meta({ label: 'Email' }) }),

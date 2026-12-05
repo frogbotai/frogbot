@@ -69,7 +69,7 @@ function sample(schema: JsonSchema, key: string, mode: SampleMode): unknown {
 
   switch (type) {
     case 'string':
-      if (schema.format === 'uri') return `https://example.com/${key}`;
+      if (schema.format === 'uri') return `https://u:pw@example.com/${key}?token=secret#frag`;
       if (schema.format === 'email') return 'person@example.com';
       if (schema.format === 'date-time') return '2026-01-02T03:04:05Z';
       if (schema.format === 'date') return '2026-01-02';

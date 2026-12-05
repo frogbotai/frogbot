@@ -36,7 +36,7 @@ const input = z.object({
 
 export const nextDayOfYear = defineAction({
   slug: 'nextDayOfYear',
-  label: 'Next Day of Year',
+  label: 'Next day of year',
   summary: ({ calls }) =>
     calls.length === 1
       ? `got the next ${months[calls[0].input.month - 1] ?? 'month'} ${calls[0].input.day ?? 1}`

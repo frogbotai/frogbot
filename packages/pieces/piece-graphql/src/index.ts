@@ -1,4 +1,4 @@
-import { definePiece, host, quoted } from 'frogbot/pieces';
+import { bare, definePiece, host } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { GraphqlRequestError, sendGraphqlRequest } from './client.js';
@@ -60,7 +60,7 @@ const sendRequest = defineAction({
   summary: ({ calls }) => {
     if (calls.length > 1) return `sent ${calls.length} GraphQL requests`;
 
-    return quoted(
+    return bare(
       host(calls[0].input.url),
       (site) => `sent a GraphQL request to ${site}`,
       'sent a GraphQL request',

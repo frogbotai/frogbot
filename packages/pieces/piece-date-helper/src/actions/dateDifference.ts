@@ -13,7 +13,7 @@ const input = z.object({
 
 export const dateDifference = defineAction({
   slug: 'dateDifference',
-  label: 'Date Difference',
+  label: 'Date difference',
   summary: ({ calls }) =>
     calls.length === 1
       ? 'calculated a date difference'

@@ -22,7 +22,7 @@ const input = z.object({
 
 export const nextDayOfWeek = defineAction({
   slug: 'nextDayOfWeek',
-  label: 'Next Day of Week',
+  label: 'Next day of week',
   summary: ({ calls }) =>
     calls.length === 1
       ? `got the next ${weekdays[calls[0].input.weekday] ?? 'weekday'}`

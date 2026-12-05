@@ -23,7 +23,7 @@ const expressionPattern = /([+-])\s*(\d+)\s*(years?|months?|days?|hours?|minutes
 
 export const addSubtractDate = defineAction({
   slug: 'addSubtractDate',
-  label: 'Add or Subtract Time',
+  label: 'Add or subtract time',
   summary: ({ calls }) =>
     calls.length === 1
       ? quoted(

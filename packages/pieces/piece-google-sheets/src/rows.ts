@@ -156,6 +156,8 @@ export const updateRows = defineAction({
       0,
     );
 
+    if (rows === 0) return 'updated rows in Google Sheets';
+
     return rows === 1 ? 'updated a row in Google Sheets' : `updated ${rows} rows in Google Sheets`;
   },
   description:

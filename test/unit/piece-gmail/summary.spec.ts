@@ -28,6 +28,6 @@ describe('gmail send summary', () => {
   it('counts sent and drafted emails apart', () => {
     const calls = [{ draft: true }, { draft: false }, {}].map((input) => ({ input }));
 
-    expect(summarize({ calls, i18n, t: i18n.t })).toBe('sent 2 and drafted 1 Gmail emails');
+    expect(summarize({ calls, i18n, t: i18n.t })).toBe('sent 2 and drafted 1 emails in Gmail');
   });
 });

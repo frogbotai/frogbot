@@ -5,7 +5,7 @@ import { previousMonthBoundary, previousMonthInput } from './previousMonth.js';
 
 export const lastDayOfPreviousMonth = defineAction({
   slug: 'lastDayOfPreviousMonth',
-  label: 'Last Day of Previous Month',
+  label: 'Last day of previous month',
   summary: ({ calls }) =>
     calls.length === 1
       ? 'got the last day of last month'

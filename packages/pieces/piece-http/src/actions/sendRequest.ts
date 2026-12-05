@@ -1,4 +1,4 @@
-import { host, quoted } from 'frogbot/pieces';
+import { bare, host } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { sendHttpRequest } from '../client.js';
@@ -48,7 +48,7 @@ export const sendRequest = defineAction({
   label: 'Send HTTP request',
   summary: ({ calls }) =>
     calls.length === 1
-      ? quoted(
+      ? bare(
           host(calls[0].input.url),
           (site) => `sent a ${calls[0].input.method} request to ${site}`,
           `sent a ${calls[0].input.method} request`,

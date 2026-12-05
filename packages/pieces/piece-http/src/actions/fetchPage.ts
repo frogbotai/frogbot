@@ -1,5 +1,5 @@
 import { decodeHTML } from 'entities';
-import { host, quoted } from 'frogbot/pieces';
+import { bare, host } from 'frogbot/pieces';
 import TurndownService from 'turndown';
 import { z } from 'zod';
 
@@ -174,7 +174,7 @@ export const fetchPage = defineAction({
   label: 'Fetch page',
   summary: ({ calls }) =>
     calls.length === 1
-      ? quoted(host(calls[0].input.url), (site) => `read a page on ${site}`, 'read a page')
+      ? bare(host(calls[0].input.url), (site) => `read ${site}`, 'read a page')
       : `read ${calls.length} pages`,
   description:
     'Read a web page and return its content as markdown (default), plain text or HTML. Use it to read a URL found by search or given by the user.',

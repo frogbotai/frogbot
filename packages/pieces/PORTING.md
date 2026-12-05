@@ -77,6 +77,7 @@ Omit the options type when the piece has no `options` schema, and call `createPi
 Each action or trigger module wraps its definition. Do not annotate `run` arguments; the helper infers them:
 
 ```ts
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -85,9 +86,11 @@ export const getItem = defineAction({
   slug: 'getItem',
   label: { en: 'Get item' },
   summary: ({ calls }) =>
-    calls.length === 1 ? `got item ${calls[0].input.id}` : `got ${calls.length} items`,
+    calls.length === 1
+      ? quoted(calls[0].input.name, (name) => `got Example item ${name}`, 'got an Example item')
+      : `got ${calls.length} Example items`,
   description: 'Get one item by id.',
-  input: z.object({ id: z.string() }),
+  input: z.object({ id: z.string(), name: z.string().optional() }),
   output: z.object({ id: z.string(), name: z.string() }),
   async run({ client, input }) {
     return client.getItem(input.id);
@@ -95,7 +98,8 @@ export const getItem = defineAction({
 });
 ```
 
-- Every action has a `label` and a `summary`: the words a folded chat line uses for its calls, lowercase and in the past tense, read from only this action's calls in the line. See [Detail levels](../../docs/chat/overview.mdx#detail-levels).
+- Every action has a `label` in sentence case and a `summary`: the words a folded chat line uses for its calls, lowercase and in the past tense, read from only this action's calls in the line, naming the product. One call names its subject only when the input has a readable one, through `quoted` for a title or a search, or `bare` for a key such as `OPS-12` or `owner/repo#12`, both from `frogbot/pieces`. Pass a URL through `host` first. Several calls give a count. Never put an id, a message body, a query in a query language (JQL, SOQL, GraphQL), a phone number, an amount owed, a passcode or a token in a summary. See [Detail levels](../../docs/chat/overview.mdx#detail-levels).
+- `pieceConformance` and `test/unit/frogbot/pieces/summaries.spec.ts` fail an action without both. The summaries check also feeds every `z.url()` input a URL with a password and a token and fails a line that shows either; a URL typed as a plain `z.string()` isn't covered, so type URLs with `z.url()`. Check a piece's words with `pnpm test:unit test/unit/frogbot/pieces/summaries.spec.ts -t piece-example`.
 - With `output`, `run` must return that schema's output type. Without it, the result type comes from `run`'s return.
 - A webhook trigger's `state` is inferred from what `onEnable` returns. Write `onEnable` before `onDisable`, `renew`, and `run`.
 - A factory that builds several similar definitions takes `<const TSlug extends string>` for its slug and returns a helper call. Never type a slug as `string`: the instance then loses its per-action method types.

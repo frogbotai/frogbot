@@ -23,16 +23,20 @@ export const send = defineAction({
       const drafted = calls.filter(({ input }) => input.draft).length;
       const sent = calls.length - drafted;
 
-      if (drafted === 0) return `sent ${sent} Gmail emails`;
-      if (sent === 0) return `drafted ${drafted} Gmail emails`;
+      if (drafted === 0) return `sent ${sent} emails with Gmail`;
+      if (sent === 0) return `drafted ${drafted} emails in Gmail`;
 
-      return `sent ${sent} and drafted ${drafted} Gmail emails`;
+      return `sent ${sent} and drafted ${drafted} emails in Gmail`;
     }
 
     const { draft, subject } = calls[0].input;
     const verb = draft ? 'drafted' : 'sent';
 
-    return quoted(subject, (title) => `${verb} Gmail email ${title}`, `${verb} a Gmail email`);
+    return quoted(
+      subject,
+      (title) => `${verb} email ${title} with Gmail`,
+      `${verb} an email with Gmail`,
+    );
   },
   description: 'Send an email or save it as a draft.',
   input: inputSchema,

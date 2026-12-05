@@ -14,7 +14,7 @@ const input = z.object({
 
 export const formatDate = defineAction({
   slug: 'formatDate',
-  label: 'Format Date',
+  label: 'Format date',
   summary: ({ calls }) =>
     calls.length === 1
       ? quoted(
