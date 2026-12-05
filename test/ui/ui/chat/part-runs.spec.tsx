@@ -136,7 +136,7 @@ describe('MessageParts', () => {
 
     const toggle = screen.getByRole('button', { name: 'Used read page ×3, used run command' });
 
-    expect(toggle.querySelector('.fb-part-run__icon svg')).toBeTruthy();
+    expect(toggle.querySelector('svg.fb-part-run__icon')).toBeTruthy();
 
     fireEvent.click(toggle);
 
@@ -145,13 +145,11 @@ describe('MessageParts', () => {
     expect(steps).toHaveLength(4);
     expect(steps.every((card) => card.classList.contains('fb-tool-card--line'))).toBe(true);
     expect(
-      steps.every(
-        (card) =>
-          card.getAttribute('data-state') === 'closed' ||
-          !card.querySelector('.fb-tool-card__body'),
+      steps.map((card) =>
+        card.querySelector('.fb-tool-card__header')?.getAttribute('aria-expanded'),
       ),
-    ).toBe(true);
-    expect(steps[0].querySelector('.fb-tool-card__title')?.textContent).toBe('Read page');
+    ).toEqual(['false', 'false', 'false', 'false']);
+    expect(steps[0].querySelector('.fb-tool-card__title')?.textContent).toBe('read_page');
     expect(steps[0].querySelector('.fb-tool-card__icon svg')).toBeTruthy();
   });
 
@@ -304,9 +302,20 @@ describe('MessageParts', () => {
     const line = () => document.querySelector('.fb-part-run__title')?.textContent ?? '';
 
     const steps: { parts: Part[]; summaries: Record<string, string> }[] = [
-      { parts: [tool('read_page', 'a'), tool('read_page', 'b')], summaries: {} },
       {
-        parts: [tool('read_page', 'a'), tool('read_page', 'b'), tool('bash', 'c')],
+        parts: [
+          thought,
+          tool('read_page', 'a'),
+          tool('read_page', 'b', { state: 'input-available', output: undefined }),
+        ],
+        summaries: {},
+      },
+      {
+        parts: [
+          tool('read_page', 'a'),
+          tool('read_page', 'b'),
+          tool('bash', 'c', { state: 'input-available', output: undefined }),
+        ],
         summaries: { 'a+2': 'Read 2 pages' },
       },
       {
@@ -328,7 +337,7 @@ describe('MessageParts', () => {
     }
 
     expect(lines.every((value) => value !== '' && !/earlier/i.test(value))).toBe(true);
-    expect(lines).toEqual(['Used read page', 'Read 2 pages', 'Read 2 pages, ran a command']);
+    expect(lines).toEqual(['Used read page ×2', 'Read 2 pages', 'Read 2 pages, ran a command']);
   });
 
   it('keeps a closed line open while the message streams more text', () => {

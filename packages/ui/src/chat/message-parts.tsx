@@ -5,9 +5,11 @@ import { isToolUIPart, type UIMessage } from 'ai';
 import { createContext, type ReactNode, use, useState } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
+import ListIcon from '../icons/icons/ListIcon.js';
 import type { DataPartValue } from './data-part.js';
 import { MessagePart } from './message-part.js';
 import { fallbackSummary, isSkippedPart, type PartRun, partRuns, runKey } from './part-runs.js';
+import { ToolCardLineContext } from './tool-card.js';
 import type { ToolPartValue } from './tool-registry.js';
 import { LiveContext } from './use-paced-text.js';
 
@@ -44,7 +46,6 @@ function Run({
   id,
   live,
   steps,
-  summary,
   title,
 }: {
   bare: boolean;
@@ -52,13 +53,10 @@ function Run({
   id: string;
   live: boolean;
   steps: RunStep[];
-  summary?: string;
   title: string;
 }) {
   const [open, setOpen] = useState(false);
   const older = bare ? 0 : live ? Math.max(steps.length - LIVE_STEPS, 0) : steps.length;
-  const earlier = older === 1 ? '1 earlier step' : `${older} earlier steps`;
-  const label = live ? (open ? 'Hide earlier steps' : (summary ?? earlier)) : title;
 
   return (
     <div
@@ -76,33 +74,50 @@ function Run({
           aria-controls={id}
           onClick={() => setOpen((value) => !value)}
         >
-          <span className="fb-part-run__title" title={open && live ? undefined : label}>
-            {label}
+          <ListIcon className="fb-part-run__icon" aria-hidden />
+          <span className="fb-part-run__title" title={title}>
+            {title}
           </span>
           <ChevronDownIcon className="fb-part-run__chevron" aria-hidden />
         </button>
       )}
       <div id={id} className="fb-part-run__steps" hidden={!live && !open && !bare}>
-        {steps.map(({ key, node }, index) => {
-          const folded = !open && index < older;
+        <ToolCardLineContext value={!bare}>
+          {steps.map(({ key, node }, index) => {
+            const folded = !open && index < older;
 
-          return (
-            <div key={key} className="fb-part-run__step" hidden={folded} inert={folded}>
-              {node}
-            </div>
-          );
-        })}
+            return (
+              <div key={key} className="fb-part-run__step" hidden={folded} inert={folded}>
+                {node}
+              </div>
+            );
+          })}
+        </ToolCardLineContext>
       </div>
     </div>
   );
 }
 
+function serverSummary(
+  summaries: ChatDetailState['summaries'],
+  calls: readonly ToolPartValue[],
+): string | undefined {
+  for (let count = calls.length; count > 0; count--) {
+    const words = summaries[runKey(calls.slice(0, count))!];
+
+    if (words) return words;
+  }
+
+  return undefined;
+}
+
 /**
  * A message's parts at the chat's detail level. `normal` folds each run of tool and thinking parts
- * into one line that opens to the parts, and shows a lone thought as its own line; `focus` hides the runs (kept mounted) when the message has
- * answer text and folds them like `normal` when it has none; `verbose`, or no chat, shows every part. A run still
- * streaming shows its last two steps. Errors, approvals, denied calls and interactive cards always
- * show.
+ * into one worded line that opens to one line per step, each opening to its card, and shows a lone
+ * thought as its own line; `focus` hides the runs (kept mounted) when the message has answer text
+ * and folds them like `normal` when it has none; `verbose`, or no chat, shows every part. A run
+ * still streaming shows its last two steps. Errors, approvals, denied calls and interactive cards
+ * always show.
  */
 export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProps) {
   const detail = use(ChatDetailContext);
@@ -133,12 +148,10 @@ export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProp
       .filter(({ part }) => !isSkippedPart(part))
       .map(({ part, index }) => ({ key: `${id}-${index}`, node: renderPart(part, index) }));
 
-    const key = runKey(run.calls);
-
     const title =
       run.calls.length === 0
         ? 'Thought'
-        : ((key && detail.summaries[key]) ??
+        : (serverSummary(detail.summaries, run.calls) ??
           fallbackSummary({ calls: run.calls, toolLabels: detail.toolLabels }));
 
     return (
@@ -148,7 +161,6 @@ export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProp
         hidden={!runLive && detail.level === 'focus' && hasAnswer}
         id={`${id}-run-${run.start}`}
         live={runLive}
-        summary={key ? detail.summaries[key] : undefined}
         steps={steps}
         title={title}
       />
