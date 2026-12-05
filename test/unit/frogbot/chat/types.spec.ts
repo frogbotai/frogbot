@@ -14,7 +14,6 @@ describe('ManifestResponse', () => {
         | { enabled: true; chatsSlug: string; messagesSlug: string; assetsSlug: string };
       files?: { slug: string };
       agents: { slug: string; profile?: AgentProfile }[];
-      detail?: 'verbose' | 'normal' | 'focus';
     }>();
   });
 });
