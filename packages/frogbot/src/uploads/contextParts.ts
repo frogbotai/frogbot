@@ -92,8 +92,9 @@ function fenceName(text: string): string {
 /**
  * The `data-page-context` part a browser extension sends with the page the person is on: its
  * title and URL as a pointer, then its text, capped and fenced as untrusted, since anyone can write
- * a web page. The fence is named from a hash of the page, so the page can't close it and an
- * earlier turn reads the same on every request. A part without text or a valid URL is dropped.
+ * a web page. The fence is named from a hash of the page, so an earlier turn reads the same on
+ * every request, and a fence-like tag in the text is broken up, so the page can't close the fence.
+ * A part without text or a valid URL is dropped.
  */
 export function pageContextText(data: unknown): string | undefined {
   if (!isFields(data) || typeof data.content !== 'string' || !data.content.trim()) return undefined;
@@ -103,7 +104,11 @@ export function pageContextText(data: unknown): string | undefined {
 
   if (!url || !URL.canParse(url)) return undefined;
 
-  const content = limitText({ text: data.content, filename: title ?? url });
+  const content = limitText({ text: data.content, filename: title ?? url }).replace(
+    /untrusted-page-/gi,
+    'untrusted page-',
+  );
+
   const fence = `untrusted-page-${fenceName(`${url}\n${content}`)}`;
 
   return [

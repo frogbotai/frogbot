@@ -344,7 +344,8 @@ function maxWidth(panel: HTMLElement | null): number {
   return Math.max(SIDE_PANEL_WIDTH.min, Math.min(SIDE_PANEL_WIDTH.max, Math.floor(shell * 0.7)));
 }
 
-const LAYERS = '.payload__modal-container, .payload-toast-container, [data-sonner-toaster]';
+const LAYERS =
+  '.payload__modal-container, .payload-toast-container, [data-sonner-toaster], section[aria-label^="Notifications"]';
 
 function holdsLayer(element: Element) {
   return element.matches(LAYERS) || element.querySelector(LAYERS) !== null;
