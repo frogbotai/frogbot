@@ -108,6 +108,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
   }
 
   const userSlug = resolveUserSlug(config);
+  const kinds = collectArtifactKinds(config.agents);
   const withChats = resolveMarkedCollection({
     collectionLabel: 'chat',
     collections: config.collections,
@@ -136,6 +137,16 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
             chatsSlug,
             messagesSlug,
             assetsSlug: CHAT_ASSETS_SLUG,
+            sources:
+              kinds.length > 0
+                ? [
+                    {
+                      collection: CHAT_ARTIFACTS_SLUG,
+                      relationships: ['assets'],
+                      fields: ['content'],
+                    },
+                  ]
+                : [],
           })
         : collection,
     ),
@@ -159,7 +170,6 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     ],
   });
 
-  const kinds = collectArtifactKinds(config.agents);
   const searched = usesChatSearch(config.agents)
     ? withChatSearchIndexes({ chatsSlug, collections: withMessages, messagesSlug })
     : withMessages;

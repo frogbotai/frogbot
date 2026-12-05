@@ -3,10 +3,13 @@ import { fileURLToPath } from 'node:url';
 
 import type { ToolCtx } from 'frogbot';
 import { resolveChatContext } from 'frogbot/test';
+import { saveChatAsset } from 'frogbot/tools';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CHAT_ARTIFACTS_SLUG } from '../../packages/frogbot/src/artifacts/collection.js';
 import { branchChat } from '../../packages/frogbot/src/chat/branchChat.js';
+import { CHAT_ASSETS_SLUG } from '../../packages/frogbot/src/chat/collections/assets.js';
+import { DEFAULT_CHATS_SLUG } from '../../packages/frogbot/src/chat/resolveChatCollections.js';
 import { toPayloadRequest } from '../../packages/frogbot/src/seams/request.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -147,6 +150,57 @@ describe('chat artifact lifecycle', () => {
     );
 
     expect(await stored(created.id)).toMatchObject({ content: 'v1' });
+  });
+
+  it('deleting a chat keeps an asset that another chat’s artifact still names', async () => {
+    const req = await owner();
+    const source = await chatCtx(req);
+    const other = await chatCtx(req);
+    const asset = await saveChatAsset({
+      ctx: source.ctx,
+      filename: 'chart.png',
+      mimeType: 'image/png',
+      data: Buffer.from('png'),
+    });
+
+    await tool('artifact_create')(
+      { kind: 'document', title: 'Report', content: `![Chart](asset:${asset.id})` },
+      other.ctx,
+    );
+
+    const before = await booted.frogbot.findByID({
+      collection: CHAT_ASSETS_SLUG,
+      id: asset.id,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(String((before as { chat: unknown }).chat)).toBe(String(source.chatId));
+
+    await booted.frogbot.update({
+      collection: DEFAULT_CHATS_SLUG,
+      id: source.chatId,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+      trash: true,
+    });
+
+    await booted.frogbot.delete({
+      collection: DEFAULT_CHATS_SLUG,
+      id: source.chatId,
+      overrideAccess: true,
+      trash: true,
+    });
+
+    const kept = await booted.frogbot.findByID({
+      collection: CHAT_ASSETS_SLUG,
+      id: asset.id,
+      depth: 0,
+      overrideAccess: true,
+      disableErrors: true,
+    });
+
+    expect(kept && String((kept as { chat: unknown }).chat)).toBe(String(other.chatId));
   });
 
   it('a branch’s copied panel context names the copied artifact, not the source', async () => {
