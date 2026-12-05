@@ -8,7 +8,9 @@ import { copyMarkdown, Markdown } from '@frogbotai/ui/chat';
 import { ToolCard, type ToolCardStatus, type ToolRendererProps } from '@frogbotai/ui/chat/tools';
 import { Fragment, type ReactNode, useState } from 'react';
 
+import { adminDocumentPath } from './adminPath.js';
 import { type Run, useRun } from './runStore.js';
+import { useStopConfirm } from './stopConfirm.js';
 
 type Started = { runId: string; title: string; filesCollection?: string };
 
@@ -79,7 +81,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
   const input = part.input as { title?: string } | undefined;
   const base = `${config.serverURL}${config.routes.api}/deep-research-runs/${encodeURIComponent(output?.runId ?? '')}`;
   const view = useRun(output?.runId, base);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useStopConfirm(output?.runId);
   const [copied, setCopied] = useState(false);
   const [, rerender] = useState(0);
   const { run } = view;
@@ -141,7 +143,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
   const report = reportID(run);
   const filePath =
     report !== undefined && output?.filesCollection
-      ? `${config.routes.admin}/collections/${output.filesCollection}/${report}`
+      ? adminDocumentPath(config.routes.admin, output.filesCollection, report)
       : undefined;
 
   const files =
@@ -298,6 +300,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
 
   return (
     <ToolCard
+      className="fb-deep-research__card"
       data-part="tool"
       icon="web"
       status={status}

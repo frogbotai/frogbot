@@ -1,10 +1,16 @@
+import { readFileSync } from 'node:fs';
+
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeepResearchCard } from '../../../packages/plugins/plugin-deep-research/src/client/DeepResearchCard.js';
 
+const adminRoute = vi.hoisted(() => ({ value: '/admin' }));
+
 vi.mock('@frogbotai/ui/admin', () => ({
-  useConfig: () => ({ config: { serverURL: '', routes: { admin: '/admin', api: '/api' } } }),
+  useConfig: () => ({
+    config: { serverURL: '', routes: { admin: adminRoute.value, api: '/api' } },
+  }),
 }));
 
 type Run = Record<string, unknown>;
@@ -39,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  adminRoute.value = '/admin';
   runs.length = 0;
   fetchMock.mockReset();
   fetchMock.mockImplementation(respond);
@@ -219,6 +226,76 @@ describe('DeepResearchCard', () => {
       method: 'POST',
       credentials: 'include',
     });
+  });
+
+  it.each([
+    ['/', '/collections/files/12'],
+    ['/admin', '/admin/collections/files/12'],
+    ['/admin/', '/admin/collections/files/12'],
+  ])(
+    'links Open in Files under the admin route %s without a protocol-relative //',
+    async (route, href) => {
+      adminRoute.value = route;
+
+      runs.push({
+        title: 'How far frogs jump',
+        status: 'done',
+        sources: 2,
+        markdown: '# Frogs',
+        report: { id: 12 },
+      });
+
+      render(
+        <>
+          <DeepResearchCard part={started} />
+          <DeepResearchCard part={started} placement="panel" />
+        </>,
+      );
+
+      await waitFor(() =>
+        expect(screen.getAllByRole('link', { name: 'Open in Files' })).toHaveLength(2),
+      );
+
+      for (const link of screen.getAllByRole('link', { name: 'Open in Files' })) {
+        expect(link.getAttribute('href')).toBe(href);
+      }
+    },
+  );
+
+  it('asks "Stop this research?" on the card and its panel at once', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+
+    render(
+      <>
+        <DeepResearchCard part={started} />
+        <DeepResearchCard part={started} placement="panel" />
+      </>,
+    );
+
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2));
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stop' })[0]);
+
+    expect(screen.getAllByText('Stop this research?')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Keep researching' })[1]);
+
+    expect(screen.queryByText('Stop this research?')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2);
+  });
+
+  it('keeps the source count beside a long title whole, wrapping it under the title instead', () => {
+    const css = readFileSync(
+      'packages/plugins/plugin-deep-research/src/client/DeepResearchCard.css',
+      'utf8',
+    );
+
+    render(<DeepResearchCard part={started} />);
+
+    expect(document.querySelector('.fb-tool-card.fb-deep-research__card')).toBeTruthy();
+    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__text \{\s*flex-wrap: wrap;/);
+    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__subtitle \{\s*flex: 0 0 auto;/);
   });
 
   it('tells the person when Save to Files fails', async () => {

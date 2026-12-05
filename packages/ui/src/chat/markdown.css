@@ -97,6 +97,11 @@
     color: #2563eb;
   }
 
+  /* blue-600 is about 3.7:1 on the dark background; blue-400 is over 7:1. */
+  [data-theme="dark"] .fb-markdown__link {
+    color: #60a5fa;
+  }
+
   .fb-markdown__link:hover {
     text-decoration-line: underline;
   }

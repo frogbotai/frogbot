@@ -62,3 +62,17 @@
   color: var(--fb-muted-foreground, inherit);
   font-size: var(--fb-text-xs, 12px);
 }
+
+/*
+ * The count beside the title, such as `8 sources`, is never cut: on a narrow card it wraps under
+ * a long title instead.
+ */
+.fb-deep-research__card .fb-tool-card__text {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.fb-deep-research__card .fb-tool-card__subtitle {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
