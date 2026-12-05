@@ -36,6 +36,43 @@ describe('Drive endpoints', () => {
     sam = await signUp(booted, 'sam', ['sales']);
   });
 
+  it('uploads a file into a folder whether the multipart body sends its id as text or a number', async () => {
+    const board = await folder(booted, ana, 'Board Materials');
+
+    for (const parent of [String(board.id), board.id]) {
+      const body = new FormData();
+
+      body.set('_payload', JSON.stringify({ _h_folders: parent }));
+      body.set('file', new Blob(['Q4 memo'], { type: 'text/plain' }), `memo-${typeof parent}.txt`);
+
+      const response = await booted.frogbot.handleRequest(
+        new Request('http://localhost/api/files', {
+          method: 'POST',
+          headers: ana.headers,
+          body,
+        }),
+      );
+
+      const json = (await response.json()) as { doc?: { _h_folders?: unknown }; errors?: unknown };
+
+      expect(response.status, JSON.stringify(json.errors)).toBe(201);
+      expect(
+        String(
+          json.doc?._h_folders && typeof json.doc._h_folders === 'object'
+            ? (json.doc._h_folders as { id: unknown }).id
+            : json.doc?._h_folders,
+        ),
+      ).toBe(String(board.id));
+    }
+
+    const listed = await browse(ana, `?folder=${board.id}`);
+
+    expect(listed.body.items.map((item) => item.name).sort()).toEqual([
+      'memo-number.txt',
+      'memo-string.txt',
+    ]);
+  });
+
   it('lists child folders, then files, sorted, with the breadcrumb above the folder', async () => {
     const top = await folder(booted, ana, 'Top');
     const inner = await folder(booted, ana, 'Inner', top.id);

@@ -111,7 +111,11 @@ function ItemMenu({ entry, actions }: { entry: DriveEntry; actions: DriveItemAct
       >
         <MoreHorizontalIcon aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
         {actions.map((action) => (
           <Fragment key={action.label}>
             {action.separated ? <DropdownMenuSeparator /> : null}
@@ -178,6 +182,10 @@ export function DriveItems({
 
     onSelect(new Set([key]));
     onOpen(entry);
+  };
+
+  const mouseDown = (event: MouseEvent) => {
+    if (event.detail > 1 && !(event.target instanceof HTMLInputElement)) event.preventDefault();
   };
 
   const toggle = (entry: DriveEntry, checked: boolean) => {
@@ -317,6 +325,7 @@ export function DriveItems({
         aria-multiselectable
         className="fb-drive__grid"
         onKeyDown={keyDown}
+        onMouseDown={mouseDown}
         role="grid"
         tabIndex={-1}
       >
@@ -349,6 +358,7 @@ export function DriveItems({
       aria-multiselectable
       className="fb-drive__list"
       onKeyDown={keyDown}
+      onMouseDown={mouseDown}
       role="grid"
       tabIndex={-1}
     >

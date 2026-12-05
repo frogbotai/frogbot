@@ -324,6 +324,143 @@ describe('DrivePage', () => {
     pushes.mockRestore();
   });
 
+  it("opens Share on the item's Sharing tab, without opening the folder", async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+
+    await user.click(await screen.findByRole('button', { name: 'More actions for Plans' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Share' }));
+
+    const panel = await screen.findByRole('complementary', { name: 'Drive panel' });
+
+    expect(
+      (await within(panel).findByRole('tab', { name: 'Sharing' })).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(new URL(window.location.href).searchParams.get('folder')).toBeNull();
+    expect(new URL(window.location.href).searchParams.get('panel')).toBe('folder:7');
+    expect(adapter.browse).not.toHaveBeenCalledWith(
+      expect.objectContaining({ folder: '7' }),
+      expect.anything(),
+    );
+  });
+
+  it('lists the grants a file takes from its folders on its Sharing tab', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    adapter.details.mockImplementation((item) =>
+      Promise.resolve({
+        ...entry(item.kind, Number(item.id), 'report.txt', { mimeType: 'text/plain', parent: 7 }),
+        grants: [],
+        inherited: [
+          {
+            folder: { id: 7, name: 'Board Materials' },
+            grants: [
+              { to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'edit' },
+              { to: 'everyone', level: 'view' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    render(<DrivePage adapter={adapter} />);
+
+    await user.click(await screen.findByRole('button', { name: 'More actions for report.txt' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Share' }));
+
+    const inherited = await screen.findByRole('region', { name: 'Inherited from Board Materials' });
+
+    expect(within(inherited).getByText('Jordan Kim')).toBeTruthy();
+    expect(within(inherited).getByText('Edit')).toBeTruthy();
+    expect(within(inherited).getByText('Everyone signed in')).toBeTruthy();
+    expect(within(inherited).queryByRole('button')).toBeNull();
+  });
+
+  it("reads the grants of the folders above an item, stopping at one the person can't open", async () => {
+    const docs: Record<string, unknown> = {
+      '/api/files/12': {
+        id: 12,
+        filename: 'deck.pptx',
+        _h_folders: { id: 3, name: '2025 Archive' },
+        grants: [],
+      },
+      '/api/folders/3': { id: 3, name: '2025 Archive', _h_folders: 7, grants: [] },
+      '/api/folders/7': {
+        id: 7,
+        name: 'Board Materials',
+        _h_folders: 1,
+        grants: [{ to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'view' }],
+      },
+    };
+
+    const adapter = createRestDriveAdapter({
+      fetch: (input) => {
+        const path = String(input).split('?')[0];
+
+        if (path.endsWith('/drive/config')) {
+          return Promise.resolve(
+            Response.json({
+              filesSlug: 'files',
+              foldersSlug: 'folders',
+              folderField: '_h_folders',
+            }),
+          );
+        }
+
+        return Promise.resolve(
+          path in docs
+            ? Response.json(docs[path])
+            : Response.json({ errors: [{ message: 'Forbidden' }] }, { status: 403 }),
+        );
+      },
+    });
+
+    const details = await adapter.details({ kind: 'file', id: 12 });
+
+    expect(details.inherited).toEqual([
+      {
+        folder: { id: 7, name: 'Board Materials' },
+        grants: [{ to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'view' }],
+      },
+    ]);
+  });
+
+  it('shows an older Office file the server sniffed as application/x-cfb as one, with Download', async () => {
+    const adapter = fakeAdapter({
+      'folder:': {
+        breadcrumb: [],
+        items: [
+          entry('file', 21, 'old-deck-2003.ppt', { mimeType: 'application/vnd.ms-powerpoint' }),
+        ],
+        nextCursor: null,
+      },
+    });
+
+    adapter.details.mockImplementation((item) =>
+      Promise.resolve({
+        ...entry(item.kind, Number(item.id), 'old-deck-2003.ppt', {
+          mimeType: 'application/vnd.ms-powerpoint',
+        }),
+        grants: [],
+      }),
+    );
+
+    adapter.download.mockImplementation(() =>
+      Promise.resolve(new Blob([new Uint8Array(512)], { type: 'application/x-cfb' })),
+    );
+
+    render(<DrivePage adapter={adapter} />);
+    fireEvent.click(await screen.findByText('old-deck-2003.ppt'));
+
+    const panel = await screen.findByRole('complementary', { name: 'Drive panel' });
+
+    expect(await within(panel).findByText(/This is an older Office format/)).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Download' })).toBeTruthy();
+  });
+
   it('says it is loading when a listing or a preview takes a moment', async () => {
     let finish: (result: DriveBrowseResult) => void = () => undefined;
     const adapter = fakeAdapter({});

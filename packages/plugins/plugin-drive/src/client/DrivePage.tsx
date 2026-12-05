@@ -41,7 +41,7 @@ import type { DriveEntry, DriveItem, DriveView } from '../types.js';
 import type { DriveAdapter, DriveLocation } from './adapter.js';
 import { type DriveItemAction, DriveItems } from './DriveItems.js';
 import { DriveLoading } from './DriveLoading.js';
-import { DrivePanel } from './DrivePanel.js';
+import { DrivePanel, type DrivePanelTab } from './DrivePanel.js';
 import { FolderPicker } from './FolderPicker.js';
 import { itemKey, toItem } from './format.js';
 import { NameDialog } from './NameDialog.js';
@@ -84,6 +84,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
   const [layout, setLayout] = useState<'list' | 'grid'>('list');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string>();
+  const [panelTab, setPanelTab] = useState<DrivePanelTab>();
   const [notice, setNotice] = useState<{
     text: string;
     tone: 'default' | 'destructive';
@@ -192,7 +193,10 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
       { label: 'Open', onSelect: () => open(entry) },
       {
         label: 'Share',
-        onSelect: () => panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name }),
+        onSelect: () => {
+          setPanelTab({ key: itemKey(entry), tab: 'sharing' });
+          panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
+        },
       },
       { label: 'Rename', onSelect: () => setRenaming(itemKey(entry)) },
       { label: 'Move to…', onSelect: () => setMoving([item]) },
@@ -451,6 +455,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
       <SidePanelHost label="Drive panel" storageKey="fb-drive-panel-width">
         <DrivePanel
           adapter={adapter}
+          tab={panelTab}
           fileViewers={fileViewers}
           onChanged={list.reload}
           onOpenFolder={(folder) => go({ folder })}

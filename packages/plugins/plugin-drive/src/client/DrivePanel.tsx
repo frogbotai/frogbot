@@ -29,7 +29,12 @@ export function panelItem(entry: { kind: string; id: string } | undefined): Driv
   return { kind: entry.kind, id: entry.id };
 }
 
-function usePreview(adapter: DriveAdapter, item: DriveItem | undefined, name: string | undefined) {
+function usePreview(
+  adapter: DriveAdapter,
+  item: DriveItem | undefined,
+  name: string | undefined,
+  stored: string | null | undefined,
+) {
   const [state, setState] = useState<{ key: string; file?: PanelFile; failed?: true }>();
   const key = item?.kind === 'file' && name ? `${item.id}:${name}` : undefined;
 
@@ -52,7 +57,7 @@ function usePreview(adapter: DriveAdapter, item: DriveItem | undefined, name: st
           key,
           file: {
             blob,
-            mediaType: fileMediaType({ head, mediaType: blob.type, name }),
+            mediaType: fileMediaType({ head, mediaType: stored || blob.type, name }),
             name,
             url,
           },
@@ -67,13 +72,21 @@ function usePreview(adapter: DriveAdapter, item: DriveItem | undefined, name: st
 
       if (url) URL.revokeObjectURL(url);
     };
-  }, [adapter, item, key, name]);
+  }, [adapter, item, key, name, stored]);
 
   return state?.key === key ? state : undefined;
 }
 
+/** A tab to show when the panel opens an item: Share opens straight on `sharing`. */
+export type DrivePanelTab = { key: string; tab: 'preview' | 'details' | 'sharing' };
+
 export type DrivePanelProps = {
   adapter: DriveAdapter;
+  /**
+   * The tab to show for the item `key` names, as `file:12`. A new object asks again, so Share on
+   * the item already open still turns to its Sharing tab.
+   */
+  tab?: DrivePanelTab;
   /** Viewers tried before the built-in ones. */
   fileViewers?: readonly FileViewer[];
   /** The signed-in person, to tell what they own. */
@@ -93,6 +106,7 @@ export function DrivePanel({
   fileViewers = [],
   onChanged,
   onOpenFolder,
+  tab: requestedTab,
   user,
 }: DrivePanelProps) {
   const panel = useSidePanel();
@@ -106,8 +120,12 @@ export function DrivePanel({
   const [details, setDetails] = useState<{ key: string; value?: DriveDetails; failed?: string }>();
   const key = item ? `${item.kind}:${item.id}` : undefined;
   const loaded = details?.key === key ? details : undefined;
-  const preview = usePreview(adapter, item, loaded?.value?.name);
-  const [tab, setTab] = useState('preview');
+  const preview = usePreview(adapter, item, loaded?.value?.name, loaded?.value?.mimeType);
+  const [tab, setTab] = useState<string>('preview');
+
+  useEffect(() => {
+    if (requestedTab && requestedTab.key === key) setTab(requestedTab.tab);
+  }, [key, requestedTab]);
 
   useEffect(() => {
     if (!item || !key) return;
@@ -213,6 +231,7 @@ export function DrivePanel({
                 owner={owned ? 'You' : value.ownerLabel}
                 editable={!value.deletedAt}
                 grants={value.grants}
+                inherited={value.inherited}
                 item={item}
                 onSaved={(grants: DriveGrant[]) => {
                   setDetails({ key: key ?? '', value: { ...value, grants } });

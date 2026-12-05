@@ -237,6 +237,25 @@ function assertFree(slug: string, fields: Field[], names: string[]): void {
   }
 }
 
+function numericParent<T extends Record<string, unknown> | undefined>(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  data: T,
+): T {
+  const raw = data?.[runtime.folderField];
+
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return data;
+
+  const { payload } = toPayloadRequest(req);
+  const idType = payload.collections[runtime.foldersSlug]?.customIDType ?? payload.db.defaultIDType;
+
+  if (idType !== 'number') return data;
+
+  const id = Number(raw);
+
+  return Number.isSafeInteger(id) ? { ...data, [runtime.folderField]: id } : data;
+}
+
 /** Adds Drive's fields, access and hooks to the files or folders collection. */
 export function withDrive(
   runtime: DriveRuntime,
@@ -288,6 +307,10 @@ export function withDrive(
               },
             ],
           }),
+      beforeValidate: [
+        ...(hooks.beforeValidate ?? []),
+        ({ data, req }) => numericParent(runtime, req, data),
+      ],
       beforeChange: [
         ...(hooks.beforeChange ?? []),
         async ({ data: incoming, originalDoc, operation, req }) => {

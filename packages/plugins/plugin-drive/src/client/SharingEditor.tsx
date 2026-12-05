@@ -13,7 +13,7 @@ import { CloseIcon } from '@frogbotai/ui/icons';
 import { useEffect, useState } from 'react';
 
 import type { DriveGrant, DriveGrantTarget, DriveItem, DriveLevel } from '../types.js';
-import type { DriveAdapter, DrivePerson } from './adapter.js';
+import type { DriveAdapter, DriveInheritedGrants, DrivePerson } from './adapter.js';
 
 function grantUser(grant: DriveGrant): string | undefined {
   const user = grant.user;
@@ -63,17 +63,21 @@ export type SharingEditorProps = {
   editable: boolean;
   /** The owner's name, shown first. */
   owner?: string;
+  /** The grants it takes from the folders above it, listed read-only under its own. */
+  inherited?: readonly DriveInheritedGrants[];
   onSaved: (grants: DriveGrant[]) => void;
 };
 
 /**
  * Who a file or folder is shared with, and at what level. A folder's grants reach everything
- * inside it. Each change saves at once.
+ * inside it, so the folders above an item list theirs under its own, read-only. Each change saves
+ * at once.
  */
 export function SharingEditor({
   adapter,
   editable,
   grants,
+  inherited = [],
   item,
   onSaved,
   owner,
@@ -176,6 +180,28 @@ export function SharingEditor({
           </li>
         ))}
       </ul>
+      {inherited.map(({ folder, grants: passed }) => (
+        <section
+          aria-label={`Inherited from ${folder.name}`}
+          className="fb-drive-share__inherited"
+          key={String(folder.id)}
+        >
+          <p className="fb-drive-share__note">Inherited from {folder.name}</p>
+          <ul className="fb-drive-share__list">
+            {passed.map((grant, index) => (
+              <li
+                className="fb-drive-share__row"
+                key={`${grant.to}:${grant.role ?? grantUser(grant) ?? index}`}
+              >
+                <span className="fb-drive-share__who">{grantLabel(grant, people)}</span>
+                <span className="fb-drive-share__level">
+                  {grant.level === 'edit' ? 'Edit' : 'View'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {editable ? (
         <div className="fb-drive-share__add">
           <div className="fb-drive-share__controls">

@@ -24,7 +24,20 @@ export type DriveDetails = DriveEntry & {
   /** The owner's name or email, when the person may see it. */
   ownerLabel?: string;
   createdAt?: string;
+  /**
+   * The grants it takes from the folders above it, the nearest first, as far up as the person can
+   * open: a folder's grants reach everything inside it.
+   */
+  inherited?: DriveInheritedGrants[];
 };
+
+/** The grants a folder passes to everything inside it. */
+export type DriveInheritedGrants = {
+  folder: { id: string | number; name: string };
+  grants: DriveGrant[];
+};
+
+const INHERITED_DEPTH = 20;
 
 /** A person a grant can name. */
 export type DrivePerson = { id: string | number; label: string };
@@ -185,13 +198,47 @@ export function createRestDriveAdapter({
       const [{ folderField }, found] = await Promise.all([config(), doc(item, signal, 1)]);
       const owner = isJson(found.owner) ? found.owner : undefined;
       const ownerLabel = owner ? (owner.name ?? owner.email) : undefined;
+      const entry = toEntry(item.kind, found, folderField);
+      const inherited: DriveInheritedGrants[] = [];
+      const seen = new Set<string>(item.kind === 'folder' ? [String(item.id)] : []);
+      let parent = entry.parent;
+
+      for (
+        let depth = 0;
+        parent !== null && parent !== undefined && depth < INHERITED_DEPTH;
+        depth += 1
+      ) {
+        if (seen.has(String(parent))) break;
+
+        seen.add(String(parent));
+
+        const above = await doc({ kind: 'folder', id: parent }, signal, 1).catch(
+          (error: unknown) => {
+            if (error instanceof DriveRequestError) return undefined;
+
+            throw error;
+          },
+        );
+
+        if (!above) break;
+
+        const grants = Array.isArray(above.grants) ? (above.grants as DriveGrant[]) : [];
+        const folder = toEntry('folder', above, folderField);
+
+        if (grants.length > 0) {
+          inherited.push({ folder: { id: folder.id, name: folder.name }, grants });
+        }
+
+        parent = folder.parent;
+      }
 
       return {
-        ...toEntry(item.kind, found, folderField),
+        ...entry,
         ...(typeof ownerLabel === 'string' ? { ownerLabel } : {}),
         url: typeof found.url === 'string' ? found.url : null,
         grants: Array.isArray(found.grants) ? (found.grants as DriveGrant[]) : [],
         ...(typeof found.createdAt === 'string' ? { createdAt: found.createdAt } : {}),
+        ...(inherited.length > 0 ? { inherited } : {}),
       };
     },
     download: async (item, signal) => {

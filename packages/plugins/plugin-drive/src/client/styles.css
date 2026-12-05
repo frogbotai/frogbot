@@ -419,6 +419,14 @@
     color: var(--color-text-secondary);
   }
 
+  .fb-drive-share__inherited {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+
   .fb-drive-share__list,
   .fb-drive-share__matches {
     display: flex;
