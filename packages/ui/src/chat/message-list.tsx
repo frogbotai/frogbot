@@ -16,10 +16,13 @@ import { MessagePart } from './message-part.js';
 import { composerHeight, MessageScrubber } from './message-scrubber.js';
 import { SourceList } from './source-list.js';
 import { LiveContext } from './use-paced-text.js';
+import type { TurnClock } from './use-turn-clock.js';
 import { onUserScroll, prefersReducedMotion } from './user-scroll.js';
 import { WorkingIndicator } from './working.js';
 
 export interface MessageListProps extends HTMLAttributes<HTMLDivElement> {
+  /** The running turn's clock; its age shows after the logo below the thread. */
+  clock?: TurnClock;
   /** The logo that pulses below the thread while the agent works; defaults to the FrogBot favicon. */
   icon?: ReactNode;
   messages: UIMessage[];
@@ -58,6 +61,7 @@ function glide(scroller: HTMLElement, top: number) {
 
 export function MessageList({
   className,
+  clock,
   icon,
   messages,
   pending = false,
@@ -252,7 +256,7 @@ export function MessageList({
               </LiveContext>
             </div>
           ))}
-          <WorkingIndicator active={pending} icon={icon} />
+          <WorkingIndicator active={pending} clock={clock} icon={icon} />
         </div>
       </div>
       <button

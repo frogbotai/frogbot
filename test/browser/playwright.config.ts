@@ -477,6 +477,7 @@ const testProjects = [
       'chatPin.browser.spec.ts',
       'chatScrubber.browser.spec.ts',
       'chatSend.browser.spec.ts',
+      'chatWorkingTime.browser.spec.ts',
       'dojoBadge.browser.spec.ts',
     ],
   }),
