@@ -77,12 +77,12 @@ The following options are available:
 | `lockTime` | `number` | `600000` | Time, in milliseconds, that a user stays locked after failing to log in more times than `maxLoginAttempts` allows. |
 | `loginWithUsername` | `boolean \| LoginWithUsernameOptions` | `false` | Lets users log in with a username. [More details](#login-with-username). |
 | `maxLoginAttempts` | `number` | `5` | Failed logins allowed before the user is locked out for `lockTime`. Set to `0` to disable. |
-| `maxSessionAge` | `number` | — | The longest a session lasts, in seconds from sign-in. Refreshing never extends a session past it: after it, refresh answers 401 and the user signs in again. Needs `useSessions` and must be at least `tokenExpiration`. What a sign-in provider says, such as a role, is read again only at the next sign-in, so a role removed at the provider lasts at most this long. Removing it at once needs SCIM, which FrogBot doesn't support yet. |
+| `maxSessionAge` | `number` | — | The longest a session lasts, in seconds from sign-in. Refreshing never extends a session past it: after it, refresh answers 401 and the user signs in again. Needs `useSessions` and must be at least `tokenExpiration`. A new or lowered cap applies to an existing session at its next refresh, and a session already older than the cap ends there. A token already issued keeps its own expiry, so the change takes effect within `tokenExpiration`. What a sign-in provider says, such as a role, is read again only at the next sign-in, so a role removed at the provider lasts at most this long. Removing it at once needs SCIM, which FrogBot doesn't support yet. |
 | `removeTokenFromResponses` | `true` | — | Leaves the token out of the bodies of auth responses such as login, refresh, and reset password. The auth cookie is still set. |
 | `strategies` | `AuthStrategy[]` | `[]` | Advanced - custom authentication strategies for this collection. [More details](/authentication/custom-strategies). |
 | `signIn` | `SignInMethod[]` | — | OAuth piece instances that provide interactive login for this collection. [More details](/authentication/sign-in). |
 | `signInErrorURL` | `string` | — | A page on this site where a browser lands after a failed [sign-in](/authentication/sign-in#use-your-own-error-page), with `?error=<code>` added. It must open without a signed-in user. |
-| `tokenExpiration` | `number` | `7200` | How long, in seconds, a login lasts. JWTs and HTTP-only cookies expire at the same time. |
+| `tokenExpiration` | `number` | `7200` | How long, in seconds, a login lasts. JWTs and HTTP-only cookies expire at the same time, except near `maxSessionAge`: a refresh then ends the JWT at the cap, and the cookie can outlive it. The JWT's expiry decides access. |
 | `useSessions` | `boolean` | `true` | Stores a session for each login, so logging out or resetting a password ends it. Set to `false` to use stateless JWTs instead. |
 | `verify` | `boolean \| { generateEmailHTML?: AuthEmailTemplate; generateEmailSubject?: AuthEmailTemplate }` | `false` | Requires users to verify their email before they can log in. [More details](/authentication/email#email-verification). |
 
@@ -183,7 +183,7 @@ Without `prefillOnly`, every request that has no valid login token is authentica
 
 ## Auto-Refresh
 
-Turning this property on will allow users to stay logged in indefinitely while their browser is open and on the admin panel, by automatically refreshing their authentication token before it expires.
+Turning this property on will allow users to stay logged in indefinitely, up to `auth.maxSessionAge` if set, while their browser is open and on the admin panel, by automatically refreshing their authentication token before it expires.
 
 To enable auto-refresh for user tokens, set `autoRefresh: true` in the FrogBot Config. It defaults to `false`, which shows a prompt to stay logged in before the token expires:
 

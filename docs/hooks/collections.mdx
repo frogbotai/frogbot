@@ -561,6 +561,8 @@ The following arguments are provided to the `refresh` hook:
 | `args` | `object` | Always set | The arguments passed into the operation, including `req`. |
 | `user` | `object` | Always set | The user whose token is being refreshed. |
 
+On a collection with `auth.maxSessionAge`, a token your hook returns must end by the cap, which is the session's sign-in time plus `maxSessionAge`. FrogBot checks every refreshed token before `afterRefresh` hooks run and refuses one that outlives the cap with a 500. To leave the signing to FrogBot, return nothing.
+
 ### me
 
 For [Auth-enabled Collections](/authentication/overview), this hook allows you to optionally replace the default behavior of the `me` operation with your own. If you optionally return a value from your hook, the operation will not perform its own logic and continue.
