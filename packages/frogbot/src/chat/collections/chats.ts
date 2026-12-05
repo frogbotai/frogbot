@@ -34,7 +34,12 @@ const chattableAgent: FieldHook = async ({
   if (overrideAccess || (operation === 'update' && value === previousValue)) return value;
 
   if (typeof value !== 'string' || !value) {
-    throw frogbotError('request.invalid', '`agent` must be an agent slug.');
+    const message = '`agent` must be an agent slug.';
+
+    throw frogbotError('request.invalid', {
+      detail: message,
+      fields: [{ path: 'agent', message }],
+    });
   }
 
   const agent = getAgent({ req, slug: value });
@@ -43,10 +48,12 @@ const chattableAgent: FieldHook = async ({
   assertChattable({ agent });
 
   if (agent.config.hidden) {
-    throw frogbotError(
-      'request.invalid',
-      `Agent '${value}' is hidden, so a chat can't move to it.`,
-    );
+    const message = `Agent '${value}' is hidden, so a chat can't move to it.`;
+
+    throw frogbotError('request.invalid', {
+      detail: message,
+      fields: [{ path: 'agent', message }],
+    });
   }
 
   return value;

@@ -55,6 +55,7 @@ function makeRequest({
         chat,
         files,
       },
+      logger: { error: vi.fn() },
     },
     user,
   } as unknown as FrogBotRequest;
