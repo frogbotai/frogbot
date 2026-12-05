@@ -159,7 +159,7 @@ A hook that throws refuses the sign-in, and a user created for this sign-in is d
 
 A sign-in is refused when neither the ID token nor userinfo has a `groups` claim, or when it isn't a list of names, has more than 1,000 groups, or has a group name over 256 characters. Okta leaves the claim out when no group matches the filter, so someone in no matching group can't sign in. Assign the app through a group everyone who signs in belongs to, such as `app-users`, and include it in the filter. A browser refused this way lands on the [failure page](#when-sign-in-fails) with `access_denied`: "Your account isn't allowed to use this app. Ask an admin." The reason goes to the server log, with a warning that names the person's `sub`, the request id and how to fix the provider's setup.
 
-Okta puts at most 100 groups in the claim and leaves out the rest without telling FrogBot. Use a filter, such as *Starts with* `app-`, that matches fewer than 100 groups for anyone who signs in.
+Okta puts at most 100 groups in the claim, and fails the sign-in when the filter matches more. Use a filter, such as *Starts with* `app-`, that matches fewer than 100 groups for anyone who signs in.
 
 ### Other OpenID Connect providers
 
