@@ -79,10 +79,18 @@ function callerMarkers(options: ProviderOptions | undefined): number {
   return markers({ ...options, unknown: {} }).filter(Boolean).length > 0 ? 1 : 0;
 }
 
-function hasHourTtl(item: object): boolean {
-  return [providerOptionsOf(item), ...toolOutputOptions(item)].some((options) =>
-    markers(options).some((marker) => (marker as { ttl?: unknown } | undefined)?.ttl === '1h'),
+function markerTtls(item: object): unknown[] {
+  return [providerOptionsOf(item), ...toolOutputOptions(item)].flatMap((options) =>
+    markers(options).flatMap((marker) => (marker ? [(marker as { ttl?: unknown }).ttl] : [])),
   );
+}
+
+function hasHourTtl(item: object): boolean {
+  return markerTtls(item).includes('1h');
+}
+
+function hasShortTtl(item: object): boolean {
+  return markerTtls(item).some((ttl) => ttl !== '1h');
 }
 
 function partBreakpoints(part: object): number {
@@ -93,17 +101,17 @@ function partBreakpoints(part: object): number {
 }
 
 function messageBreakpoints(message: ModelMessage): number {
-  if (typeof message.content === 'string') return callerMarkers(message.providerOptions);
+  const onMessage = callerMarkers(message.providerOptions);
 
-  const last = message.content.at(-1);
-  const onParts = message.content.reduce((count, part) => count + partBreakpoints(part), 0);
-  const onMessage =
-    last && callerMarkers(providerOptionsOf(last)) > 0 ? 0 : callerMarkers(message.providerOptions);
+  if (typeof message.content === 'string') return onMessage;
 
-  return onParts + onMessage;
+  return onMessage + message.content.reduce((count, part) => count + partBreakpoints(part), 0);
 }
 
-/** Breakpoints the caller set under provider keys, which core never moves or strips. */
+/**
+ * Breakpoints the caller set under provider keys, which core never moves or strips. A marker on a message and one on its
+ * last part count as two, since Bedrock sends a cachePoint for each.
+ */
 export function callerBreakpoints(messages: readonly ModelMessage[]): number {
   return messages.reduce((count, message) => count + messageBreakpoints(message), 0);
 }
@@ -126,6 +134,13 @@ export function runCacheTtl(setting: PromptCacheTtl | undefined, humanPaced: boo
   if (setting === '5m' || setting === '1h') return setting;
 
   return humanPaced ? '1h' : '5m';
+}
+
+function carriesShortTtl(message: ModelMessage): boolean {
+  return (
+    hasShortTtl(message) ||
+    (typeof message.content !== 'string' && message.content.some((part) => hasShortTtl(part)))
+  );
 }
 
 function carriesHourTtl(message: ModelMessage): boolean {
@@ -158,9 +173,11 @@ export function plainInstructions(
   return [content, ...tail].map((text): SystemModelMessage => ({ role: 'system', content: text }));
 }
 
-/** The TTL a step's markers use: the run's base, or 1 hour when a breakpoint that stays in the prompt already uses it, since Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. */
+/** The TTL the newest message's marker uses: the run's base, 5 minutes after a caller's 5-minute breakpoint, or 1 hour when a breakpoint that stays in the prompt already uses it, since Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. */
 export function cacheTtl(messages: ModelMessage[], base: CacheTtl = '5m'): CacheTtl {
-  if (base === '1h') return base;
+  if (base === '1h') {
+    return messages.map(withoutAnyCacheControl).some(carriesShortTtl) ? '5m' : '1h';
+  }
 
   const last = messages.at(-1);
   const earlier = messages.slice(0, -1).map(withoutAnyCacheControl);

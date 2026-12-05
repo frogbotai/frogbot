@@ -78,8 +78,14 @@ describe('runCacheTtl', () => {
     expect(runCacheTtl(setting, humanPaced)).toBe(ttl);
   });
 
-  it("lets the run's 1-hour base win over a 5-minute history", () => {
+  it("lets the run's 1-hour base win over a history with no breakpoint", () => {
     expect(cacheTtl([ask], '1h')).toBe('1h');
+  });
+
+  it("keeps the tail at 5 minutes after the caller's 5-minute breakpoint", () => {
+    expect(
+      cacheTtl([text({ anthropic: { cacheControl: { type: 'ephemeral' } } }), ask], '1h'),
+    ).toBe('5m');
   });
 });
 
@@ -100,6 +106,20 @@ describe('callerBreakpoints', () => {
         ask,
       ]),
     ).toBe(3);
+  });
+
+  it('counts a message marker and a marker on its last part as two, as Bedrock sends both', () => {
+    expect(
+      callerBreakpoints([
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'One.', providerOptions: { bedrock: { cachePoint: {} } } },
+          ],
+          providerOptions: { bedrock: { cachePoint: {} } },
+        },
+      ]),
+    ).toBe(2);
   });
 
   it('counts a message marker and a marker on an earlier part as two', () => {

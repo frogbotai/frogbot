@@ -375,7 +375,11 @@ export function createAgentInstance(
                 : stepModel,
             providerOptions,
             instructions: fit.system
-              ? cachedInstructions(run.instructions!, ttl, run.instructionsTail)
+              ? cachedInstructions(
+                  run.instructions!,
+                  ttl === '1h' ? ttl : run.cacheTtl,
+                  run.instructionsTail,
+                )
               : plainInstructions(run.instructions!, run.instructionsTail),
             messages: fit.tail ? markLastMessage(shaped, ttl) : shaped.map(withoutAnyCacheControl),
           };
