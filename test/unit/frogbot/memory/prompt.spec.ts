@@ -250,6 +250,11 @@ describe('pinned memory prompt', () => {
     ).toContain('Scopes: team, constructor, agent, me.');
   });
 
+  it('strips Mongolian, shorthand and musical format controls, and unassigned tag-block code points', () => {
+    expect(stripHidden('a\u180B\u200D\u180C\u200C\u180D\u180F\u200Db')).toBe('ab');
+    expect(stripHidden('a\u{1BCA0}\u{1BCA3}\u{1D173}\u{1D17A}\u{E0080}\u{E0FFF}b')).toBe('ab');
+  });
+
   it('strips common invisible fillers', () => {
     expect(stripHidden('a\u00ADb\u034Fc\u115Fd\u1160e\u17B4f\u17B5g\u3164h\uFFA0i\u{E01EF}j')).toBe(
       'abcdefghij',
