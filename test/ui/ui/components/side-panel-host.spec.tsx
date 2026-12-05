@@ -69,7 +69,7 @@ describe('SidePanelHost', () => {
     expect(screen.getByRole('complementary', { name: 'Chat panel' }).textContent).toContain(
       'Shown',
     );
-    expect(window.location.search).toBe('?panel=file%3A12');
+    expect(window.location.search).toBe('?panel=file:12');
 
     act(() => panel.close());
 

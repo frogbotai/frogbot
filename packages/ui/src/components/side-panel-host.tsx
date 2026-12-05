@@ -105,8 +105,14 @@ function writeParam(param: string, entry: SidePanelEntry | undefined) {
 
   if ((url.searchParams.get(param) ?? undefined) === value) return;
 
-  if (value === undefined) url.searchParams.delete(param);
-  else url.searchParams.set(param, value);
+  url.searchParams.delete(param);
+
+  const raw =
+    value === undefined
+      ? ''
+      : `${param}=${encodeURIComponent(value).replace(/%3A/gi, ':').replace(/%2F/gi, '/')}`;
+
+  const search = [url.search.slice(1), raw].filter(Boolean).join('&');
 
   const {
     __NA: _app,
@@ -115,7 +121,7 @@ function writeParam(param: string, entry: SidePanelEntry | undefined) {
     ...state
   } = (window.history.state ?? {}) as Record<string, unknown>;
 
-  window.history.replaceState(state, '', `${url.pathname}${url.search}${url.hash}`);
+  window.history.replaceState(state, '', `${url.pathname}${search ? `?${search}` : ''}${url.hash}`);
 }
 
 /**
@@ -342,33 +348,32 @@ function useSheetFocus(ref: RefObject<HTMLElement | null>, sheet: boolean) {
   useEffect(() => {
     const opener = document.activeElement;
     const panel = ref.current;
+    const others: Element[] = [];
+
+    if (sheet && panel) {
+      for (let node: Element = panel; node.parentElement && node !== document.body;) {
+        for (const sibling of node.parentElement.children) {
+          if (sibling !== node && !sibling.hasAttribute('inert')) others.push(sibling);
+        }
+
+        node = node.parentElement;
+      }
+
+      for (const element of others) element.setAttribute('inert', '');
+
+      if (!panel.contains(document.activeElement)) {
+        (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
+      }
+    }
 
     return () => {
+      for (const element of others) element.removeAttribute('inert');
+
       const active = document.activeElement;
 
       if (!active || active === document.body || panel?.contains(active)) {
         if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
       }
-    };
-  }, [ref]);
-
-  useEffect(() => {
-    const panel = ref.current;
-
-    if (!sheet || !panel) return;
-
-    const others = [...(panel.parentElement?.children ?? [])].filter(
-      (element) => element !== panel && !element.hasAttribute('inert'),
-    );
-
-    for (const element of others) element.setAttribute('inert', '');
-
-    if (!panel.contains(document.activeElement)) {
-      (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
-    }
-
-    return () => {
-      for (const element of others) element.removeAttribute('inert');
     };
   }, [ref, sheet]);
 }

@@ -133,7 +133,7 @@ describe('opening things in the chat panel', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Open notes.md' }));
 
-    expect(window.location.search).toBe('?panel=file%3Aasset%3Anotes');
+    expect(window.location.search).toBe('?panel=file:asset:notes');
     expect(await within(chatPanel()).findByRole('heading', { name: 'Launch notes' })).toBeTruthy();
   });
 
@@ -178,7 +178,7 @@ describe('opening things in the chat panel', () => {
     await user.click(link);
 
     expect(window.location.pathname).toBe('/admin/chats/1');
-    expect(window.location.search).toBe('?panel=record%3Aarticles%2F12');
+    expect(window.location.search).toBe('?panel=record:articles/12');
     expect(within(chatPanel()).getByText('Record articles 12')).toBeTruthy();
   });
 

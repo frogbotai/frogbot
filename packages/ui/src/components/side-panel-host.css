@@ -27,6 +27,11 @@
     z-index: 40;
   }
 
+  .fb-side-panel-host--sheet .fb-side-panel-bar__button {
+    height: 2.75rem;
+    width: 2.75rem;
+  }
+
   .fb-side-panel-host__resize {
     bottom: 0;
     cursor: col-resize;

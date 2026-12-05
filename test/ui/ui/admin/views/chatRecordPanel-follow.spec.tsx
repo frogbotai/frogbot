@@ -78,7 +78,7 @@ describe('embedded record panel moving to another record', () => {
     act(() => record.switchTo(9));
 
     expect(record.state).toMatchObject({ id: '9', mode: 'edit' });
-    expect(window.location.search).toBe('?panel=record%3Aposts%2F9');
+    expect(window.location.search).toBe('?panel=record:posts/9');
     expect(side.entry?.id).toBe('posts/9');
     expect(sentContext).toEqual([
       { type: 'data-panel-context', data: expect.objectContaining({ id: 'posts/9' }) },

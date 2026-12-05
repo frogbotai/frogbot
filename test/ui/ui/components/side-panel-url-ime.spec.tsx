@@ -88,7 +88,7 @@ describe('side panel host: IME and URL', () => {
     renderHost();
     act(() => void panel.open({ id: '12', kind: 'file', label: 'report.pdf' }));
 
-    expect(applied).toEqual(['/admin/chats/1?panel=file%3A12']);
+    expect(applied).toEqual(['/admin/chats/1?panel=file:12']);
     expect(window.history.state).toEqual({
       __NA: true,
       __PRIVATE_NEXTJS_INTERNALS_TREE: 'tree',
