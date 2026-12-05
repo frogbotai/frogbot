@@ -5490,6 +5490,17 @@ describe('frogbot sanitize', () => {
       ).toThrow("[frogbot] Agent 'support' tools must be an array when configured.");
     });
 
+    it('rejects an unknown promptCache.ttl', () => {
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, promptCache: { ttl: '10m' as never } }],
+          }),
+        ),
+      ).toThrow("[frogbot] Agent 'support' promptCache.ttl must be 'auto', '5m' or '1h'.");
+    });
+
     it('rejects an empty stopWhen array', () => {
       expect(() =>
         sanitize(

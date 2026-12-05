@@ -49,6 +49,16 @@ import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
 import { resolveAgentInstructions } from './instructions.js';
+import type { CacheTtl } from './promptCache.js';
+import {
+  cachedInstructions,
+  cacheTtl,
+  coreBreakpoints,
+  markLastMessage,
+  runCacheTtl,
+  systemCacheTtl,
+  withoutAnyCacheControl,
+} from './promptCache.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
   assertAgentAccess,
@@ -90,6 +100,8 @@ type AgentRun = {
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
+  instructions?: string;
+  cacheTtl: CacheTtl;
 };
 
 export function createAgentInstance(
@@ -157,9 +169,11 @@ export function createAgentInstance(
       const base = await resolveAgentInstructions(agentConfig, req);
       const instructions = memory ? `${base}\n\n${await pinnedMemoryPrompt(memory)}` : base;
 
+      run.instructions = instructions;
+
       return {
         ...call,
-        instructions,
+        instructions: cachedInstructions(instructions, run.cacheTtl),
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
         ...(mcpToolNames.length === 0 ? {} : { tools: { ...tools, ...run.mcpTools } }),
@@ -226,8 +240,16 @@ export function createAgentInstance(
           run.models[stepNumber] = run.selection.model;
 
           const { model, variant } = run.selection;
-          const providerOptions =
+          const reasoning =
             variant?.providerOptions ?? resolveModelDefaultReasoning({ config, model });
+
+          const providerOptions = {
+            ...reasoning,
+            openai: {
+              ...reasoning?.openai,
+              promptCacheKey: chatId === undefined ? `agent:${agentConfig.slug}` : `chat:${chatId}`,
+            },
+          };
 
           const steeredMessages =
             steered.length === 0
@@ -278,10 +300,17 @@ export function createAgentInstance(
             ...(run.compaction && config.compaction.auto ? [overflowRetry(run.compaction)] : []),
           ];
 
+          const shaped = shape(stepMessages);
+          const ttl = cacheTtl(shaped, run.cacheTtl);
+          const fit = coreBreakpoints(shaped);
+
           return {
             model: wrapLanguageModel({ model: run.op.chatModel(model), middleware }),
-            ...(providerOptions ? { providerOptions } : {}),
-            messages: shape(stepMessages),
+            providerOptions,
+            instructions: fit.system
+              ? cachedInstructions(run.instructions!, systemCacheTtl(shaped, run.cacheTtl))
+              : { role: 'system', content: run.instructions! },
+            messages: fit.tail ? markLastMessage(shaped, ttl) : shaped.map(withoutAnyCacheControl),
           };
         },
       };
@@ -403,6 +432,7 @@ export function createAgentInstance(
         ? await readAutoApprove({ req, chatId: options.chatId })
         : false);
 
+    const cacheTtl = runCacheTtl(agentConfig.promptCache?.ttl, options.humanPaced === true);
     const run: AgentRun = {
       op,
       selection,
@@ -413,6 +443,7 @@ export function createAgentInstance(
       mcpApprovals: mcp.approvals,
       autoApprove,
       denied,
+      cacheTtl,
       ...(options.chatId !== undefined && options.compaction
         ? {
             compaction: createCompactionRun({
@@ -422,6 +453,7 @@ export function createAgentInstance(
               tools,
               options: options.compaction,
               abortSignal: call.abortSignal,
+              cacheTtl,
             }),
           }
         : {}),
