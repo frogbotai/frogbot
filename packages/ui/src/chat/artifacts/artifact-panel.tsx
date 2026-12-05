@@ -201,16 +201,19 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
           ref={body}
         >
           {state.failed && !record ? (
-            <ViewerNotice>
-              This artifact couldn&apos;t be loaded.{' '}
-              <Button
-                onClick={() => store?.load(key, { force: true })}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                Retry
-              </Button>
+            <ViewerNotice
+              action={
+                <Button
+                  onClick={() => store?.load(key, { force: true })}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              }
+            >
+              This artifact couldn&apos;t be loaded.
             </ViewerNotice>
           ) : !record ? (
             <ViewerLoading label="Loading artifact" />
