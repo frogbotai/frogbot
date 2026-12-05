@@ -378,6 +378,53 @@ describe('artifact round 2', () => {
       expect(status('artifact_write', 0)).toBe('error');
     });
 
+    it('leaves a parallel call running when another call on the artifact finishes first', async () => {
+      const { adapter } = makeServer({ a1: { content: 'Old', revision: 2 } });
+      const view = (parts: DynamicToolUIPart[]) => (
+        <ChatProvider adapter={adapter} artifactKinds={kinds}>
+          <ChatShell panel={<ChatPanel />}>
+            <Capture />
+            {parts.map((part) => (
+              <ToolPart key={part.toolCallId} part={part} />
+            ))}
+          </ChatShell>
+        </ChatProvider>
+      );
+
+      const write = (call: string, state: DynamicToolUIPart['state'], output?: unknown) =>
+        toolPart(
+          'artifact_write',
+          call,
+          state,
+          { id: 'a1', baseRevision: 2, content: call },
+          output,
+        );
+
+      const second = write('w2', 'input-available');
+      const read = toolPart('artifact_read', 'r1', 'input-available', { id: 'a1' });
+      const { rerender } = render(view([write('w1', 'input-available'), second, read]));
+
+      await tick();
+
+      rerender(
+        view([
+          write('w1', 'output-available', { id: 'a1', revision: 3, kind: 'probe' }),
+          second,
+          read,
+        ]),
+      );
+
+      await tick();
+
+      const cards = document.querySelectorAll('[data-artifact-call]');
+
+      expect([...cards].map((card) => card.getAttribute('data-status'))).toEqual([
+        'done',
+        'running',
+        'running',
+      ]);
+    });
+
     it('names a refused write as not written', async () => {
       const { adapter } = makeServer({ a1: { content: 'Old', revision: 2 } });
       const part = toolPart(
