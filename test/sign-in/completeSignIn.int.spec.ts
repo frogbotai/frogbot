@@ -268,17 +268,26 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
   it('passes the method claims to beforeSignIn hooks, frozen so no hook changes what a later one sees', async () => {
     const response = await vouch('users', {
       email: 'claims@example.com',
-      claims: { groups: ['app-admins'], dept: 'ops' },
+      claims: { groups: ['app-admins'], dept: 'ops', roles: ['App.Reader'], org: { units: ['a'] } },
     });
 
     expect(response.status).toBe(200);
     expect(hookCalls).toHaveLength(1);
 
     const { claims } = hookCalls[0];
+    const roles = claims.roles as string[];
+    const org = claims.org as { units: string[] };
 
-    expect(claims).toEqual({ groups: ['app-admins'], dept: 'ops' });
+    expect(claims).toEqual({
+      groups: ['app-admins'],
+      dept: 'ops',
+      roles: ['App.Reader'],
+      org: { units: ['a'] },
+    });
     expect(Object.isFrozen(claims)).toBe(true);
     expect(Object.isFrozen(claims.groups)).toBe(true);
+    expect(() => roles.push('App.Admin')).toThrow(TypeError);
+    expect(() => org.units.push('b')).toThrow(TypeError);
   });
 
   it('refuses claims that are not an object, or groups that are not a bounded list of names, before any user exists', async () => {
@@ -287,7 +296,10 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
       [{ groups: 'app-admins' }, '`groups`'],
       [{ groups: ['app-admins', 7] }, '`groups`'],
       [{ groups: null }, '`groups`'],
-      [{ groups: Array.from({ length: 1001 }, (_, index) => `group-${index}`) }, '1,000'],
+      [
+        { groups: Array.from({ length: 1001 }, (_, index) => `group-${index}`) },
+        '`vouched` sent a `groups` claim with more than 1,000 groups',
+      ],
       [{ groups: ['x'.repeat(257)] }, '256'],
     ];
 
@@ -295,8 +307,11 @@ describe(`completeSignIn [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
       const email = `bad-claims-${index}@example.com`;
       const response = await vouch('users', { email, claims });
 
-      expect(response.status).toBe(400);
-      expect(((await response.json()) as { detail?: string }).detail).toContain(named);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        code: 'oauth.claims',
+        detail: expect.stringContaining(named),
+      });
       expect(await users('users', email)).toEqual([]);
     }
 

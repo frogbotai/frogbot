@@ -402,7 +402,7 @@ describe('OAuth token and account transport', () => {
     for (const groups of ['admins', [1], { admins: true }]) {
       expect(() => parseOAuthAccount({ id: 'a', label: 'A', claims: { groups } })).toThrow(
         expect.objectContaining({
-          code: 'oauth.account',
+          code: 'oauth.claims',
           message: expect.stringContaining('`groups`'),
         }),
       );
@@ -413,28 +413,61 @@ describe('OAuth token and account transport', () => {
     const many = Array.from({ length: 1001 }, (_, index) => `group-${index}`);
 
     expect(() => parseOAuthAccount({ id: 'a', label: 'A', claims: { groups: many } })).toThrow(
-      expect.objectContaining({ code: 'oauth.account', message: expect.stringContaining('1,000') }),
+      expect.objectContaining({ code: 'oauth.claims', message: expect.stringContaining('1,000') }),
     );
     expect(() =>
       parseOAuthAccount({ id: 'a', label: 'A', claims: { groups: ['x'.repeat(257)] } }),
     ).toThrow(
-      expect.objectContaining({ code: 'oauth.account', message: expect.stringContaining('256') }),
+      expect.objectContaining({ code: 'oauth.claims', message: expect.stringContaining('256') }),
     );
   });
 
-  it("passes a recipe's own oauth.account error through with its detail", async () => {
+  it('names the method in a refused claim and warns the operator with the request id', async () => {
+    const many = Array.from({ length: 1001 }, (_, index) => `group-${index}`);
     const { piece, req } = setup({
       ...definition,
       oauth: {
         ...definition.oauth,
-        account: () =>
-          Promise.reject(frogbotError('oauth.account', { detail: 'Okta sent no `groups` claim.' })),
+        account: () => Promise.resolve({ id: 'a', label: 'A', claims: { groups: many } }),
       },
     });
 
+    const warn = vi.fn();
+    const request = {
+      ...req,
+      headers: new Headers({ 'x-request-id': 'req-claims' }),
+      frogbot: { logger: { warn } },
+    } as unknown as FrogBotRequest;
+
     await expect(
-      lookupOAuthAccount({ piece, req, tokens: { access_token: 'fresh' } }),
-    ).rejects.toMatchObject({ code: 'oauth.account', message: 'Okta sent no `groups` claim.' });
+      lookupOAuthAccount({ piece, req: request, tokens: { access_token: 'fresh' } }),
+    ).rejects.toMatchObject({
+      code: 'oauth.claims',
+      status: 403,
+      message:
+        '`configured` sent a `groups` claim with more than 1,000 groups, so the sign-in was refused.',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      { requestId: 'req-claims', method: 'configured', claim: 'groups' },
+      expect.stringContaining('`configured` sign-in refused'),
+    );
+  });
+
+  it("passes a recipe's own oauth.account or oauth.claims error through with its detail", async () => {
+    for (const code of ['oauth.account', 'oauth.claims'] as const) {
+      const { piece, req } = setup({
+        ...definition,
+        oauth: {
+          ...definition.oauth,
+          account: () =>
+            Promise.reject(frogbotError(code, { detail: 'Okta sent no `groups` claim.' })),
+        },
+      });
+
+      await expect(
+        lookupOAuthAccount({ piece, req, tokens: { access_token: 'fresh' } }),
+      ).rejects.toMatchObject({ code, message: 'Okta sent no `groups` claim.' });
+    }
   });
 
   it('stores no claims with a linked account', async () => {

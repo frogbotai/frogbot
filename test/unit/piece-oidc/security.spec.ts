@@ -41,11 +41,13 @@ describe('requested claims', () => {
     claims,
     token = idToken(),
     logger,
+    groupsClaim,
   }: {
     userinfo: Record<string, unknown>;
     claims?: string[];
     token?: string;
-    logger?: { warn: (message: string) => void };
+    logger?: { warn: (fields: Record<string, unknown>, message: string) => void };
+    groupsClaim?: string;
   }) => {
     vi.stubGlobal(
       'fetch',
@@ -82,6 +84,7 @@ describe('requested claims', () => {
       claims,
       label: 'Okta',
       logger,
+      groupsClaim,
     });
   };
 
@@ -109,7 +112,7 @@ describe('requested claims', () => {
   it('refuses the sign-in when a requested claim is missing, naming it', async () => {
     for (const groups of [undefined, null]) {
       await expect(lookup({ userinfo: { groups }, claims: ['groups'] })).rejects.toMatchObject({
-        code: 'oauth.account',
+        code: 'oauth.claims',
         message: 'Okta sent no `groups` claim, so the sign-in was refused.',
       });
     }
@@ -117,7 +120,7 @@ describe('requested claims', () => {
 
   it('refuses a missing claim named like an Object.prototype key', async () => {
     await expect(lookup({ userinfo: {}, claims: ['constructor'] })).rejects.toMatchObject({
-      code: 'oauth.account',
+      code: 'oauth.claims',
       message: 'Okta sent no `constructor` claim, so the sign-in was refused.',
     });
   });
@@ -165,7 +168,7 @@ describe('requested claims', () => {
         claims: ['groups'],
         token: idToken({ groups: 'app-admins' }),
       }),
-    ).rejects.toMatchObject({ code: 'oauth.account' });
+    ).rejects.toMatchObject({ code: 'oauth.claims' });
   });
 
   it('passes an empty groups list on, not as missing', async () => {
@@ -177,22 +180,113 @@ describe('requested claims', () => {
   it('refuses a groups claim that is not a list of names, naming it', async () => {
     for (const groups of ['app-admins', ['app-admins', 7], { admins: true }]) {
       await expect(lookup({ userinfo: { groups }, claims: ['groups'] })).rejects.toMatchObject({
-        code: 'oauth.account',
+        code: 'oauth.claims',
         message:
           "Okta sent a `groups` claim that isn't a list of names, so the sign-in was refused.",
       });
     }
   });
 
-  it('logs the fix for the operator and keeps it out of the error', async () => {
+  it('logs the fix for the operator with the person, and keeps it out of the error', async () => {
     const warn = vi.fn();
     const refused = lookup({ userinfo: {}, claims: ['groups'], logger: { warn } });
 
     await expect(refused).rejects.toMatchObject({
-      code: 'oauth.account',
-      hint: 'Sign in with another account, or check `detail`.',
+      code: 'oauth.claims',
+      status: 403,
+      hint: 'Ask an admin to give your account access to this app.',
     });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`groups`'));
+    expect(warn).toHaveBeenCalledWith(
+      { issuer, sub: 'u1', claim: 'groups', overage: false },
+      expect.stringMatching(/Okta sign-in refused for sub u1: add the `groups` claim/),
+    );
+  });
+
+  it('logs a wrong-type groups claim with the person', async () => {
+    const warn = vi.fn();
+
+    await expect(
+      lookup({ userinfo: { groups: 'app-admins' }, claims: ['groups'], logger: { warn } }),
+    ).rejects.toMatchObject({ code: 'oauth.claims' });
+    expect(warn).toHaveBeenCalledWith(
+      { issuer, sub: 'u1', claim: 'groups' },
+      expect.stringContaining('sub u1'),
+    );
+  });
+
+  it('names Entra groups overage, with its own fix, and never passes the Graph pointer on', async () => {
+    const warn = vi.fn();
+    const token = idToken({
+      _claim_names: { groups: 'src1' },
+      _claim_sources: {
+        src1: { endpoint: 'https://graph.microsoft.com/v1.0/users/u1/getMemberObjects' },
+      },
+    });
+
+    await expect(
+      lookup({ userinfo: {}, claims: ['groups'], token, logger: { warn } }),
+    ).rejects.toMatchObject({
+      code: 'oauth.claims',
+      message: 'Okta sent too many `groups` to fit in the token, so the sign-in was refused.',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      { issuer, sub: 'u1', claim: 'groups', overage: true },
+      expect.stringContaining('Send only groups assigned to the application, or use app roles.'),
+    );
+
+    const account = await lookup({
+      userinfo: {},
+      claims: ['groups'],
+      token: idToken({ groups: ['g1'], _claim_sources: { src1: {} } }),
+    });
+
+    expect(account.claims).toEqual({ groups: ['g1'] });
+  });
+
+  it('reads `groupsClaim` as `groups`, such as Entra app roles or an Auth0 namespaced claim', async () => {
+    await expect(
+      lookup({
+        userinfo: {},
+        claims: ['groups'],
+        groupsClaim: 'roles',
+        token: idToken({ roles: ['App.Admin'], groups: ['guid-1'] }),
+      }),
+    ).resolves.toMatchObject({ claims: { groups: ['App.Admin'] } });
+
+    const account = await lookup({
+      userinfo: { 'https://acme.com/groups': ['app-admins'] },
+      claims: ['groups'],
+      groupsClaim: 'https://acme.com/groups',
+    });
+
+    expect(account.claims).toEqual({ groups: ['app-admins'] });
+  });
+
+  it('names the provider claim when `groupsClaim` is missing or the wrong type', async () => {
+    const warn = vi.fn();
+
+    await expect(
+      lookup({
+        userinfo: { groups: ['g'] },
+        claims: ['groups'],
+        groupsClaim: 'roles',
+        logger: { warn },
+      }),
+    ).rejects.toMatchObject({
+      code: 'oauth.claims',
+      message: 'Okta sent no `roles` claim (read as `groups`), so the sign-in was refused.',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ claim: 'roles' }),
+      expect.stringContaining('add the `roles` claim'),
+    );
+
+    await expect(
+      lookup({ userinfo: { roles: 'App.Admin' }, claims: ['groups'], groupsClaim: 'roles' }),
+    ).rejects.toMatchObject({
+      message:
+        "Okta sent a `roles` claim (read as `groups`) that isn't a list of names, so the sign-in was refused.",
+    });
   });
 });
 
@@ -258,5 +352,16 @@ describe('scopes for requested claims', () => {
     expect(() =>
       createOkta({ issuer: 'https://acme.okta.com', oauth, scopes: ['groups', 'groups'] }),
     ).toThrow('`scopes` must be a list of distinct, non-empty names without spaces.');
+
+    for (const groupsClaim of ['', 'a b', 7]) {
+      expect(() =>
+        createOidc({
+          issuer: 'https://login.example.com',
+          oauth,
+          claims: ['groups'],
+          groupsClaim: groupsClaim as string,
+        }),
+      ).toThrow('`groupsClaim` must be a non-empty name without spaces.');
+    }
   });
 });

@@ -57,6 +57,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
     issuer: string,
     person: Person,
     scope = 'openid email profile',
+    headers: Record<string, string> = {},
   ) => {
     const started = await start(method);
 
@@ -87,7 +88,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
     callback.searchParams.set('state', authorize.searchParams.get('state')!);
 
     return request(callback, {
-      headers: { cookie: started.headers.get('set-cookie')!.split(';')[0] },
+      headers: { cookie: started.headers.get('set-cookie')!.split(';')[0], ...headers },
     });
   };
 
@@ -386,13 +387,26 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
         ...(groups === 'missing' ? {} : { groups }),
       });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(403);
       expect(session(response)).toBeUndefined();
-      expect(((await response.json()) as { detail: string }).detail).toBe(detail);
+      expect(await response.json()).toMatchObject({ code: 'oauth.claims', detail });
     }
 
     expect(hookCalls).toEqual([]);
     expect(await users('cy@example.com')).toEqual([]);
+  });
+
+  it('tells a browser refused for a missing claim that the account is not allowed', async () => {
+    const response = await signIn(
+      'okta-groups',
+      `${idpURL}/oauth2/groups`,
+      { sub: '00u3', email: 'cy@example.com' },
+      'openid email profile',
+      { accept: 'text/html' },
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toMatch(/\?error=access_denied$/);
   });
 
   it('refuses to start when the discovery document names another issuer', async () => {

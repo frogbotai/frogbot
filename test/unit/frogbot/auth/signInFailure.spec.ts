@@ -25,6 +25,7 @@ describe('sign-in failure codes', () => {
     ['oauth.tokens', frogbotError('oauth.tokens'), 'failed'],
     ['oauth.configuration', frogbotError('oauth.configuration'), 'failed'],
     ['oauth.account', frogbotError('oauth.account'), 'failed'],
+    ['oauth.claims', frogbotError('oauth.claims'), 'access_denied'],
     ['route.not-found', frogbotError('route.not-found'), 'failed'],
     ['a locked account', new LockedAuth(), 'failed'],
     ['an unknown error', new Error('private detail'), 'failed'],
