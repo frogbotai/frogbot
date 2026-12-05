@@ -31,7 +31,9 @@ const chattableAgent: FieldHook = async ({
   operation,
   overrideAccess,
 }) => {
-  if (overrideAccess || (operation === 'update' && value === previousValue)) return value;
+  if (overrideAccess || value == null || (operation === 'update' && value === previousValue)) {
+    return value;
+  }
 
   if (typeof value !== 'string' || !value) {
     const message = '`agent` must be an agent slug.';
