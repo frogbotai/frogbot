@@ -395,9 +395,19 @@ describe('agent memory with a write rule', () => {
 });
 
 describe('agent memory with a read rule', () => {
+  const ruleAgents: (string | undefined)[] = [];
   const harness = createMemoryHarness({
     agents,
-    memory: () => databaseMemory({ access: { read: ({ scope }) => scope !== 'team' } }),
+    memory: () =>
+      databaseMemory({
+        access: {
+          read: ({ agent, scope }) => {
+            ruleAgents.push(agent);
+
+            return scope !== 'team';
+          },
+        },
+      }),
   });
 
   let frogbot: FrogBotInstance;
@@ -461,6 +471,23 @@ describe('agent memory with a read rule', () => {
     expect(all).not.toContain('40k');
     expect(team).toContain('Memory forbidden');
     expect(team).not.toContain('40k');
+  });
+
+  it('tells the rule which agent is calling, in a run and in a call that names the agent', async () => {
+    const user = await harness.createUser('rule-agent@frogbot.local');
+
+    ruleAgents.length = 0;
+    model.reset();
+    model.respond({ text: 'Hi.' });
+    await chat('Hello there, what is new?', user);
+
+    expect(ruleAgents.length).toBeGreaterThan(0);
+    expect(new Set(ruleAgents)).toEqual(new Set([agentSlug]));
+
+    ruleAgents.length = 0;
+    await frogbot.memory.list({ scope: 'agent', agent: agentSlug, user, overrideAccess: false });
+
+    expect(ruleAgents).toEqual([agentSlug]);
   });
 
   it('refuses memory_update on a scope the rule refuses, without showing its text', async () => {
