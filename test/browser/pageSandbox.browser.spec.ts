@@ -31,6 +31,14 @@ test('a page artifact has no network and reports its errors', async ({ page }) =
     if (request.failure()?.errorText === 'csp') blocked.push(request.url());
   });
 
+  page.on('console', (message) => {
+    const refused = /'(https:\/\/img\.page-sandbox\.test\/[^']*)'.*Content Security Policy/.exec(
+      message.text(),
+    );
+
+    if (refused?.[1]) blocked.push(refused[1]);
+  });
+
   await page.setContent(
     `<script>window.received = []; addEventListener('message', (event) => received.push(event.data));</script>` +
       `<iframe sandbox="allow-scripts" srcdoc="${attribute(pageSrcdoc({ dark: false, html, tokens: {} }))}"></iframe>`,
@@ -46,7 +54,7 @@ test('a page artifact has no network and reports its errors', async ({ page }) =
     );
 
   expect(reached).toEqual([]);
-  expect(blocked).toEqual(['https://img.page-sandbox.test/x.png']);
+  await expect.poll(() => [...new Set(blocked)]).toEqual(['https://img.page-sandbox.test/x.png']);
 });
 
 const links = {
