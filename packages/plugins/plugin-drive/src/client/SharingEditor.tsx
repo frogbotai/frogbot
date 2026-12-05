@@ -236,7 +236,7 @@ export function SharingEditor({
               {matches.map((person) => (
                 <li key={String(person.id)}>
                   <button
-                    className="fb-drive-share__match"
+                    className="fb-drive-share__match fb-slide-right-1"
                     onClick={() => {
                       setPeople((known) => new Map(known).set(String(person.id), person.label));
                       add({ to: 'user', user: person.id, level });

@@ -12,7 +12,7 @@ import {
   useSidePanel,
 } from '@frogbotai/ui';
 import { coreFileViewers, fileMediaType, FileView, type FileViewer } from '@frogbotai/ui/chat';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { DriveGrant, DriveItem } from '../types.js';
 import type { DriveAdapter, DriveDetails } from './adapter.js';
@@ -95,7 +95,13 @@ export function DrivePanel({
   user,
 }: DrivePanelProps) {
   const panel = useSidePanel();
-  const item = panelItem(panel?.entry);
+  const entryKind = panel?.entry?.kind;
+  const entryId = panel?.entry?.id;
+  const item = useMemo(
+    () => panelItem(entryKind && entryId ? { kind: entryKind, id: entryId } : undefined),
+    [entryKind, entryId],
+  );
+
   const [details, setDetails] = useState<{ key: string; value?: DriveDetails; failed?: string }>();
   const key = item ? `${item.kind}:${item.id}` : undefined;
   const loaded = details?.key === key ? details : undefined;
@@ -120,8 +126,7 @@ export function DrivePanel({
     );
 
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `item` is rebuilt every render; `key` names it
-  }, [adapter, key]);
+  }, [adapter, item, key]);
 
   if (!panel || !item) return null;
 

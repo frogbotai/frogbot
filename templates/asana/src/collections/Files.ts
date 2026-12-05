@@ -1,9 +1,20 @@
 import type { CollectionConfig } from 'frogbot';
 
-/** Drive's file store. Who reads or edits each file comes from its owner and Drive's sharing. */
+/**
+ * Drive's file store. A new upload is shared with everyone signed in to view, so teammates can open
+ * task attachments; the owner changes that in Drive's sharing.
+ */
 export const Files: CollectionConfig = {
   slug: 'files',
   admin: { icon: 'file' },
   file: true,
+  hooks: {
+    beforeChange: [
+      ({ data, operation }) =>
+        operation === 'create' && data.grants === undefined
+          ? { ...data, grants: [{ to: 'everyone', level: 'view' }] }
+          : data,
+    ],
+  },
   fields: [],
 };

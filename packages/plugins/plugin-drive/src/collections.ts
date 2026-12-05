@@ -42,7 +42,7 @@ export const RESTORE_CONTEXT_KEY = 'driveRestore';
 
 const RESERVED = ['owner', 'grants', 'readers', 'editors', 'drivePending'];
 
-const FILE_RESERVED = ['sha256', 'text'];
+const FILE_RESERVED = ['name', 'sha256', 'text'];
 
 function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
   return async ({ req, id, data }) => {
@@ -147,9 +147,14 @@ function refuseUneditableParent(runtime: DriveRuntime): FieldHook {
 
 function fileFields(): Field[] {
   return [
+    { name: 'name', type: 'text', index: true, admin: { position: 'sidebar' } },
     { name: 'sha256', type: 'text', index: true, admin: { readOnly: true, hidden: true } },
     { name: 'text', type: 'textarea', admin: { hidden: true, readOnly: true } },
   ];
+}
+
+function nameOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 function changedFolders(req: FrogBotRequest): Set<string> {
@@ -356,6 +361,10 @@ export function withDrive(
                 : (source?.sha256 ?? null);
 
             next.text = restoring ? (data.text ?? null) : (source?.text ?? null);
+
+            next.name = restoring
+              ? (original.name ?? data.filename)
+              : (nameOf(data.name) ?? nameOf(original?.name) ?? nameOf(data.filename) ?? null);
           }
 
           return next;

@@ -105,7 +105,7 @@ function ItemMenu({ entry, actions }: { entry: DriveEntry; actions: DriveItemAct
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`More actions for ${entry.name}`}
-        className="fb-drive__more"
+        className="fb-drive__more fb-slide-up-1"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}
       >
@@ -202,7 +202,10 @@ export function DriveItems({
     } else if (event.key === 'Enter' && chosen.length === 1 && chosen[0]) {
       event.preventDefault();
       onOpen(chosen[0]);
-    } else if ((event.key === 'Delete' || event.key === 'Backspace') && chosen.length > 0) {
+    } else if (
+      (event.key === 'Delete' || (event.key === 'Backspace' && (event.metaKey || event.ctrlKey))) &&
+      chosen.length > 0
+    ) {
       event.preventDefault();
       onTrash(chosen);
     } else if (event.key === 'F2' && chosen.length === 1 && chosen[0]) {

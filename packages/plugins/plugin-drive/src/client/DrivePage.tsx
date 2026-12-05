@@ -83,7 +83,12 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
   const [layout, setLayout] = useState<'list' | 'grid'>('list');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string>();
-  const [notice, setNotice] = useState<{ text: string; tone: 'default' | 'destructive' }>();
+  const [notice, setNotice] = useState<{
+    text: string;
+    tone: 'default' | 'destructive';
+    undo?: () => Promise<unknown>;
+  }>();
+
   const [moving, setMoving] = useState<DriveItem[]>();
   const [deleting, setDeleting] = useState<DriveItem[]>();
   const [user, setUser] = useState<string | number>();
@@ -114,18 +119,18 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
     return () => window.removeEventListener('popstate', pop);
   }, [adapter]);
 
-  const go = useCallback((next: DriveLocation) => {
-    writeLocation(next);
+  const go = useCallback((next: DriveLocation, options?: { replace?: boolean }) => {
+    writeLocation(next, options);
     setLocation(next);
     setSelected(new Set());
   }, []);
 
   const run = useCallback(
-    async (task: () => Promise<unknown>, done?: string) => {
+    async (task: () => Promise<unknown>, done?: string, undo?: () => Promise<unknown>) => {
       try {
         await task();
 
-        if (done) setNotice({ text: done, tone: 'default' });
+        if (done) setNotice({ text: done, tone: 'default', ...(undo ? { undo } : {}) });
       } catch (failed) {
         setNotice({
           text: failed instanceof Error ? failed.message : 'Something went wrong.',
@@ -151,13 +156,17 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
     if (!inTrash) void adapter.mark(toItem(entry), { opened: true }).catch(() => undefined);
   };
 
-  const trash = (entries: DriveEntry[]) =>
+  const trash = (entries: DriveEntry[]) => {
+    const items = entries.map(toItem);
+
     void run(
-      () => adapter.trash(entries.map(toItem)),
+      () => adapter.trash(items),
       entries.length === 1
         ? `Moved “${entries[0]?.name}” to the trash.`
         : `Moved ${entries.length} items to the trash.`,
+      () => adapter.restore(items),
     );
+  };
 
   const actions = (entry: DriveEntry): DriveItemAction[] => {
     const item = toItem(entry);
@@ -256,7 +265,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
             <li key={label}>
               <button
                 aria-current={view === target && !location.q ? 'page' : undefined}
-                className="fb-drive__view"
+                className="fb-drive__view fb-slide-right-1"
                 onClick={() => go({ view: target, sort: location.sort })}
                 type="button"
               >
@@ -278,7 +287,10 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
               aria-label="Search Drive"
               className="fb-drive__search"
               onChange={(q) =>
-                go({ ...location, q: q || undefined, folder: q ? undefined : location.folder })
+                go(
+                  { ...location, q: q || undefined, folder: q ? undefined : location.folder },
+                  { replace: Boolean(location.q) && Boolean(q) },
+                )
               }
               placeholder="Search Drive"
               value={location.q ?? ''}
@@ -353,6 +365,21 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
         {notice ? (
           <Alert className="fb-drive__notice" variant={notice.tone}>
             <span>{notice.text}</span>
+            {notice.undo ? (
+              <Button
+                onClick={() => {
+                  const undo = notice.undo;
+
+                  setNotice(undefined);
+
+                  if (undo) void run(undo, 'Restored.');
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                Undo
+              </Button>
+            ) : null}
             <Button onClick={() => setNotice(undefined)} size="sm" variant="ghost">
               Dismiss
             </Button>

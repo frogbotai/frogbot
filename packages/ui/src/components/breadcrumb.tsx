@@ -41,7 +41,7 @@ function Crumb({ item, current }: { item: BreadcrumbItem; current: boolean }) {
 
   return (
     <button
-      className="fb-breadcrumb__link"
+      className="fb-breadcrumb__link fb-slide-up-1"
       onClick={item.onSelect}
       title={item.title}
       type="button"
@@ -79,7 +79,7 @@ export function Breadcrumb({ className, items, max = 3, ...props }: BreadcrumbPr
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       aria-label="Show hidden folders"
-                      className="fb-breadcrumb__more"
+                      className="fb-breadcrumb__more fb-slide-up-1"
                     >
                       <MoreHorizontalIcon aria-hidden />
                     </DropdownMenuTrigger>

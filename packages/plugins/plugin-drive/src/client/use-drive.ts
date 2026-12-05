@@ -30,7 +30,7 @@ export function readLocation(
 }
 
 /** Writes the page's place to the URL as a new history entry, keeping other params. */
-export function writeLocation(location: DriveLocation): void {
+export function writeLocation(location: DriveLocation, { replace = false } = {}): void {
   const url = new URL(window.location.href);
 
   for (const key of ['folder', 'view', 'q', 'sort', 'panel'] as const) url.searchParams.delete(key);
@@ -39,7 +39,10 @@ export function writeLocation(location: DriveLocation): void {
     if (value) url.searchParams.set(key, String(value));
   }
 
-  window.history.pushState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  const next = `${url.pathname}${url.search}${url.hash}`;
+
+  if (replace) window.history.replaceState(window.history.state, '', next);
+  else window.history.pushState(window.history.state, '', next);
 }
 
 /** The listing at `location`, a page at a time, reloaded when it changes. */

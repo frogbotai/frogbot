@@ -48,18 +48,15 @@ export function UploadProgress({ className, onDismiss, uploads, ...props }: Uplo
   const busy = uploads.some(({ status }) => status === 'uploading');
 
   return (
-    <div
-      aria-live="polite"
-      className={`fb-upload-progress${className ? ` ${className}` : ''}`}
-      role="status"
-      {...props}
-    >
+    <div className={`fb-upload-progress${className ? ` ${className}` : ''}`} {...props}>
       <div className="fb-upload-progress__header">
-        <span className="fb-upload-progress__title">{heading(uploads)}</span>
+        <span aria-live="polite" className="fb-upload-progress__title" role="status">
+          {heading(uploads)}
+        </span>
         {onDismiss && !busy ? (
           <button
             aria-label="Close uploads"
-            className="fb-upload-progress__close"
+            className="fb-upload-progress__close fb-slide-up-1"
             onClick={onDismiss}
             type="button"
           >

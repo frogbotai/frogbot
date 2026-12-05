@@ -15,7 +15,8 @@ export type DriveMark = {
   updatedAt?: string;
 };
 
-const MARK_LIMIT = 50;
+/** How many marks Recent and Starred read, before dropping items the person can't open. */
+export const MARK_SCAN = 200;
 
 function toMark(doc: Record<string, unknown>): DriveMark {
   return {
@@ -47,6 +48,7 @@ export function marksCollection(runtime: DriveRuntime): CollectionConfig {
     access: { create: () => false, read: own, update: () => false, delete: own },
     custom: { frogbot: { internal: true } },
     graphQL: false,
+    indexes: [{ fields: ['user', 'kind', 'item'], unique: true }],
     fields: [
       {
         name: 'user',
@@ -87,7 +89,7 @@ export async function marksFor(
   return new Map(docs.map(toMark).map((mark) => [`${mark.kind}:${mark.item}`, mark]));
 }
 
-/** The person's most recently opened, or starred, items, newest first, up to 50. */
+/** The person's most recently opened, or starred, items, newest first, up to `MARK_SCAN`. */
 export async function markedItems(
   req: FrogBotRequest,
   view: 'recent' | 'starred',
@@ -101,7 +103,7 @@ export async function markedItems(
       ],
     },
     sort: view === 'recent' ? ['-openedAt', '-id'] : ['-updatedAt', '-id'],
-    limit: MARK_LIMIT,
+    limit: MARK_SCAN,
     depth: 0,
     overrideAccess: true,
     req,
@@ -124,6 +126,38 @@ export async function forgetMarks(req: FrogBotRequest, items: readonly DriveItem
       overrideAccess: true,
       req,
     });
+  }
+}
+
+async function saveMark(
+  req: FrogBotRequest,
+  item: DriveItem,
+  key: Record<string, unknown>,
+  data: Record<string, unknown>,
+): Promise<DriveMark> {
+  const update = (id: DocID) =>
+    req.frogbot.update({ collection: MARKS_SLUG, id, data, depth: 0, overrideAccess: true, req });
+
+  const existing = (await marksFor(req, [item])).get(`${item.kind}:${item.id}`);
+
+  if (existing) return toMark(await update(existing.id));
+
+  try {
+    return toMark(
+      await req.frogbot.create({
+        collection: MARKS_SLUG,
+        data: { ...key, ...data },
+        depth: 0,
+        overrideAccess: true,
+        req,
+      }),
+    );
+  } catch (error) {
+    const raced = (await marksFor(req, [item])).get(`${item.kind}:${item.id}`);
+
+    if (!raced) throw error;
+
+    return toMark(await update(raced.id));
   }
 }
 
@@ -169,24 +203,11 @@ export function markEndpoint(runtime: DriveRuntime): Endpoint {
           ...(opened ? { openedAt: new Date().toISOString() } : {}),
         };
 
-        const existing = (await marksFor(req, [item])).get(`${item.kind}:${item.id}`);
-        const mark = toMark(
-          existing
-            ? await req.frogbot.update({
-                collection: MARKS_SLUG,
-                id: existing.id,
-                data,
-                depth: 0,
-                overrideAccess: true,
-                req,
-              })
-            : await req.frogbot.create({
-                collection: MARKS_SLUG,
-                data: { user, kind: item.kind, item: String(item.id), ...data },
-                depth: 0,
-                overrideAccess: true,
-                req,
-              }),
+        const mark = await saveMark(
+          req,
+          item,
+          { user, kind: item.kind, item: String(item.id) },
+          data,
         );
 
         return Response.json({

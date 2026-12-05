@@ -12,7 +12,8 @@ import type { CollectionBeforeChangeHook, CollectionConfig } from 'frogbot';
  *
  * Files follow Drive for everyone, admins included: each person owns what they upload, can
  * delete it, and shares it, or a folder, with a person, a role such as `manager`, or everyone.
- * Nobody reads or deletes another person's file unless it was shared with them.
+ * A new upload is shared with everyone signed in to view; nobody changes or deletes another
+ * person's file unless it was shared with them to edit.
  *
  * New users are members. The first user, who signs up on an empty app, is an admin.
  */

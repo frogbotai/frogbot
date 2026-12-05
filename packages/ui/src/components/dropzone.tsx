@@ -38,6 +38,7 @@ export function Dropzone({
 
   return (
     <div
+      {...props}
       className={`fb-dropzone${over ? ' fb-dropzone--over' : ''}${className ? ` ${className}` : ''}`}
       onDragEnter={(event) => {
         if (disabled || !carriesFiles(event)) return;
@@ -69,7 +70,6 @@ export function Dropzone({
 
         if (files.length > 0) onFiles(files);
       }}
-      {...props}
     >
       {children}
       {over ? (

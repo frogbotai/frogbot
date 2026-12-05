@@ -11,7 +11,7 @@ import {
 } from '../../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import { ArtifactPanel } from '../artifacts/artifact-panel.js';
-import { saveFileLabel, useChatExtensions } from '../extensions.js';
+import { isAbort, saveFileLabel, useChatExtensions } from '../extensions.js';
 import { useChatProvider } from '../provider.js';
 import { coreFileViewers } from './core-viewers.js';
 import {
@@ -133,6 +133,7 @@ export function ChatPanel() {
   const nav = useChatPanelNav();
   const sheet = useSidePanelSheet();
   const saveLabel = saveFileLabel(useChatExtensions());
+  const [saving, setSaving] = useState<{ id: string; state: 'saving' | 'saved' | 'failed' }>();
   const loaded = usePanelFile(entry, provider?.adapter, (named, label) =>
     panel?.open({ ...named, label }),
   );
@@ -165,8 +166,13 @@ export function ChatPanel() {
         {file && saveFile ? (
           <SidePanelMenuItem
             onSelect={() => {
-              void saveFile(new File([file.blob], file.name, { type: file.mediaType })).catch(
-                () => undefined,
+              const id = entry.id;
+
+              setSaving({ id, state: 'saving' });
+
+              saveFile(new File([file.blob], file.name, { type: file.mediaType })).then(
+                () => setSaving({ id, state: 'saved' }),
+                (error: unknown) => setSaving(isAbort(error) ? undefined : { id, state: 'failed' }),
               );
             }}
           >
@@ -188,6 +194,15 @@ export function ChatPanel() {
         onExpand={sheet ? undefined : () => panel.setExpanded(!panel.expanded)}
         title={file?.name ?? entry.label}
       />
+      {file && saving?.id === entry.id ? (
+        <p className="fb-chat-panel__saved" role="status">
+          {saving.state === 'saving'
+            ? `Saving ${file.name}…`
+            : saving.state === 'saved'
+              ? `Saved ${file.name}.`
+              : `Couldn't save ${file.name}.`}
+        </p>
+      ) : null}
       <div className="fb-chat-panel__body">
         {entry.kind !== 'asset' ? (
           <ViewerNotice>This can&apos;t be shown here.</ViewerNotice>

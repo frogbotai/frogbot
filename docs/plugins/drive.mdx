@@ -55,7 +55,7 @@ Drive adds a page at `/drive` in the admin, with a **Drive** link in the sidebar
 - The breadcrumb shows the folders above the one you're in, and collapses the middle ones into a ••• menu.
 - Switch between a list and a grid, sort by name or date, and search names across Drive.
 - Click a file to open it in the side panel, with a preview from the [chat's file viewers](/chat/overview), its details, and who it's shared with. Click a folder to open it; its ••• menu shares it.
-- Select several with the checkboxes, Ctrl or Cmd, or Shift. **Enter** opens, **Delete** moves to the trash, **F2** renames, Ctrl or Cmd+A selects all.
+- Select several with the checkboxes, Ctrl or Cmd, or Shift. **Enter** opens, **Delete** or Cmd+Backspace moves to the trash, with Undo on the notice, **F2** renames, Ctrl or Cmd+A selects all.
 - Drag files in from your computer to upload them into the folder you're in, with progress. Drag rows onto a folder to move them, or use **Move to…**.
 
 Starred and last opened are kept per person in the hidden `drive-marks` collection.
@@ -96,14 +96,16 @@ Drive adds three tools to every agent. Each runs with the person's access, even 
 | Tool           | Input                         | Does                                                                                                                                                       |
 | -------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `drive_search` | `query`                       | Finds up to 20 files by the words inside, with the files collection's first search index, then by name. Returns each file's `pointer`.                     |
-| `drive_read`   | `pointer`, `offset`           | Reads a Drive file (`file:12`) or chat attachment (`asset:3`) as text, 40,000 characters at a time. Word, Excel, PowerPoint, PDF and text files are read. |
+| `drive_read`   | `pointer`, `offset`           | Reads a Drive file (`file:12`) or chat attachment (`asset:3`) as text, 40,000 characters at a time, marked as untrusted content. It uses the file's stored text when there is some, and otherwise reads Word, Excel, PowerPoint, PDF and text files up to 50 MB. |
 | `drive_save`   | `name`, `content`, `folder`   | Saves text as a new file the person owns, at the root or in a folder they can edit, and returns its pointer.                                               |
 
 ## Trash
 
 Trashing a folder trashes everything inside it that isn't in the trash yet, and Trash lists only the folder. Trash lists what you own; an item someone else owns stays in their Trash. Trashing an item that is already in the trash leaves it as it was, so its 30 days don't restart. Restoring the folder brings back exactly what went with it. Restoring a file whose folder is still in the trash also restores that folder and the folders above it, only the folders, so the file lands where it was.
 
-The daily `drive-purge` job deletes everything trashed more than 30 days ago for good, stored files included.
+**Delete forever** works only on items in the trash. The daily `drive-purge` job deletes everything trashed more than 30 days ago for good, stored files included.
+
+Trash and restore write straight to the database, so collection hooks, such as an audit log's, don't see them.
 
 ## Sharing
 
@@ -148,6 +150,8 @@ Every save of a file keeps a [version](/versions/overview). Anyone who can read 
 
 ## Duplicates and text
 
+Each file has a `name`, set from its filename on upload. Renaming a file changes only `name`: its stored bytes and filename stay as they are.
+
 Drive stores each upload's sha256 in `sha256`. When the person can already read a file with the same bytes, the upload's response names it in `duplicateOf: { id, filename }`.
 
 After each upload, the `drive-text` job extracts the file's text into its `text` field: Word and Excel with FrogBot's `officeText`, up to 60,000 characters, then PowerPoint slides, PDF, and any `text/*`, JSON, XML, YAML or CSV file, up to 200,000 characters. A PowerPoint deck whose slides inflate past 50 MB gets no text. Add `text` to a [search index](/search/overview) or an [`embedFrom`](/fields/vector#embed-on-save) on the files collection to search it. Search returns only files the person can read. A write can't set `sha256`, `text` or `owner`.
@@ -162,13 +166,13 @@ Every endpoint needs a signed-in user, and acts with that user's access.
 
 | Endpoint                          | Body or query                                      | Does                                                                                                                                                                                    |
 | --------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/drive/browse`           | `folder`, `view`, `sort`, `q`, `cursor`, `limit` | A folder's child folders, then its files, in one page of up to 50, with the `breadcrumb` of folders above it the person can open. At the root it lists what the person owns. `view` is `shared`, `recent` (up to 50, newest first), `starred` or `trash`. `sort` is `name`, `-name`, `updatedAt` or `-updatedAt`. `q` matches names across Drive. Each row has `starred` and `openedAt` for the person. Pass `nextCursor` back as `cursor` for the next page. |
+| `GET /api/drive/browse`           | `folder`, `view`, `kind`, `sort`, `q`, `cursor`, `limit` | A folder's child folders, then its files, in one page of up to 50, with the `breadcrumb` of folders above it the person can open. At the root it lists what the person owns. `view` is `shared`, `recent` (up to 50, newest first), `starred` or `trash`. `sort` is `name`, `-name`, `updatedAt` or `-updatedAt`. `q` matches names across Drive, and within Recent, Starred and Trash. `kind=file` or `kind=folder` lists only that kind. Each row has `starred` and `openedAt` for the person. Pass `nextCursor` back as `cursor` for the next page. |
 | `GET /api/drive/config`           |                                                    | The files and folders slugs, the parent folder field, the users slug, and the signed-in person's `user` id and `roles`.                                                                  |
 | `POST /api/drive/mark`            | `{ item, starred }` or `{ item, opened: true }`    | Stars or unstars an item for the person, or records that they opened it.                                                                                                                |
 | `POST /api/drive/move`            | `{ items: [{ kind, id }], to }`                    | Moves up to 500 files and folders into the folder `to`, or the root when `to` is `null`, in one transaction.                                                                            |
 | `POST /api/drive/move-preview`    | `{ items, to }`                                    | Lists the subjects who would gain and lose access, as `{ gains, loses }`. A subject is `user:<id>`, `role:<slug>` or `everyone`. Needs edit access to `to`, like the move.                                                         |
 | `POST /api/drive/share`           | `{ item: { kind, id }, grants }`                   | Replaces the item's grants.                                                                                                                                                             |
-| `POST /api/drive/purge`           | `{ items, mode }` or `{ folder, mode }`            | `mode: 'trash'` moves the items to the trash, each folder with everything inside it. `mode: 'delete'` deletes them for good, stored files included. If your access refuses any item inside, nothing changes.                                      |
+| `POST /api/drive/purge`           | `{ items, mode }` or `{ folder, mode }`            | `mode: 'trash'` moves the items to the trash, each folder with everything inside it. `mode: 'delete'` deletes items already in the trash for good, stored files included, and answers `drive.invalid` for one that isn't. If your access refuses any item inside, nothing changes.                                      |
 | `POST /api/drive/restore`         | `{ items }`                                        | Restores items from the trash, as [Trash](#trash) describes.                                                                                                                             |
 | `POST /api/drive/restore-version` | `{ id, version, expectedVersion }`                 | Restores file version `version` while `expectedVersion` is the file's latest version. Otherwise it answers `409` with `drive.version-conflict` and the `latestVersion`.                    |
 

@@ -14,7 +14,10 @@ export function driveMentionSource(adapter: DriveAdapter): MentionSource {
   return {
     id: 'drive',
     search: async (query, { signal }) => {
-      const { items } = await adapter.browse(query ? { q: query } : { view: 'recent' }, signal);
+      const { items } = await adapter.browse(
+        query ? { q: query, kind: 'file' } : { view: 'recent' },
+        signal,
+      );
 
       return items
         .filter((item) => item.kind === 'file')

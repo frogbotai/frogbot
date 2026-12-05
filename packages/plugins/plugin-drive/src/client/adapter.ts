@@ -39,7 +39,7 @@ export type DriveUploaded = {
 export type DriveAdapter = {
   config: () => Promise<DriveClientConfig>;
   browse: (
-    location: DriveLocation & { cursor?: string },
+    location: DriveLocation & { cursor?: string; kind?: DriveItem['kind'] },
     signal?: AbortSignal,
   ) => Promise<DriveBrowseResult>;
   details: (item: DriveItem, signal?: AbortSignal) => Promise<DriveDetails>;
@@ -103,7 +103,7 @@ function toEntry(kind: DriveItem['kind'], doc: Json, folderField: string): Drive
   return {
     kind,
     id: doc.id as string | number,
-    name: String((kind === 'folder' ? doc.name : doc.filename) ?? ''),
+    name: String(doc.name ?? doc.filename ?? ''),
     mimeType: typeof doc.mimeType === 'string' ? doc.mimeType : null,
     filesize: typeof doc.filesize === 'number' ? doc.filesize : null,
     owner: (isJson(doc.owner) ? doc.owner.id : doc.owner) as string | number | null,
@@ -163,15 +163,16 @@ export function createRestDriveAdapter({
 
   const doc = async (item: DriveItem, signal?: AbortSignal, depth = 0) =>
     request<Json>(
-      `/${await collection(item.kind)}/${encodeURIComponent(String(item.id))}?depth=${depth}`,
+      `/${await collection(item.kind)}/${encodeURIComponent(String(item.id))}?depth=${depth}&trash=true`,
       { signal },
     );
 
   return {
     config,
-    browse: ({ cursor, folder, q, sort, view }, signal) => {
+    browse: ({ cursor, folder, kind, q, sort, view }, signal) => {
       const params = new URLSearchParams();
 
+      if (kind) params.set('kind', kind);
       if (folder) params.set('folder', folder);
       if (view) params.set('view', view);
       if (q) params.set('q', q);

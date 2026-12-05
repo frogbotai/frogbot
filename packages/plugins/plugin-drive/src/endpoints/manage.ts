@@ -1,7 +1,5 @@
 import type { DocID, Endpoint } from 'frogbot';
-import { formatPointer } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
-import { readPieceFile } from 'frogbot/pieces';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
 import { RESTORE_CONTEXT_KEY } from '../collections.js';
@@ -180,11 +178,9 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
 
 const MAX_NAME = 200;
 
-const MAX_RENAME_BYTES = 200 * 1024 * 1024;
-
 /**
- * `POST /api/drive/rename`: renames a file or folder to `name`. Needs edit access. A file is
- * stored again under the new name as a new version, because Payload keeps a stored file's name.
+ * `POST /api/drive/rename`: renames a file or folder to `name`. Needs edit access. A file's
+ * stored bytes and filename stay as they are; only its Drive `name` changes.
  */
 export function renameEndpoint(runtime: DriveRuntime): Endpoint {
   return {
@@ -213,39 +209,16 @@ export function renameEndpoint(runtime: DriveRuntime): Endpoint {
           req,
         });
 
-        if (item.kind === 'folder') {
-          await req.frogbot.update({
-            collection: runtime.foldersSlug,
-            id: item.id,
-            data: { name },
-            depth: 0,
-            overrideAccess: false,
-            req,
-          });
-
-          return Response.json({ item, name });
-        }
-
-        const file = await readPieceFile(req, 'plugin-drive', {
-          id: formatPointer({ role: 'file', id: item.id }),
-          overrideAccess: false,
-          maxBytes: MAX_RENAME_BYTES,
-        });
-
-        if (file.filename === name) return Response.json({ item, name });
-
-        const payloadReq = toPayloadRequest(req);
-        const doc = await payloadReq.payload.update({
-          collection: runtime.filesSlug,
+        await req.frogbot.update({
+          collection: collectionOf(runtime, item.kind),
           id: item.id,
-          data: {},
-          file: { data: file.data, mimetype: file.mimeType, name, size: file.data.byteLength },
+          data: { name },
           depth: 0,
           overrideAccess: false,
-          req: payloadReq,
+          req,
         });
 
-        return Response.json({ item, name: (doc as { filename?: unknown }).filename ?? name });
+        return Response.json({ item, name });
       } catch (error) {
         return failure(req, error);
       }

@@ -58,6 +58,7 @@ export { sanitizeToolList } from '../tools/config/sanitize.js';
 export type { AnyTool } from '../tools/types.js';
 export { isClientTool } from '../tools/types.js';
 export { checkOfficeZip } from '../uploads/office/zipGuard.js';
+export { fileReadError, pointerCollection } from '../uploads/readPointer.js';
 export type { StorageAdapterOptions, StorageAdapterProps } from '../uploads/storage.js';
 export { storageAdapter } from '../uploads/storage.js';
 export { isId } from '../utilities/isId.js';

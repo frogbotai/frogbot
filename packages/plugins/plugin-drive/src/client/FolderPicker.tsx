@@ -109,7 +109,7 @@ export function FolderPicker({
           {folders.map((item) => (
             <li key={String(item.id)}>
               <button
-                className="fb-drive-picker__folder"
+                className="fb-drive-picker__folder fb-slide-right-1"
                 onClick={() => setFolder(String(item.id))}
                 type="button"
               >

@@ -3,14 +3,7 @@ import type { Where } from 'payload';
 
 import { driveError } from '../errors.js';
 import { markedItems, marksFor } from '../marks.js';
-import {
-  collectionOf,
-  type DriveRuntime,
-  loadItem,
-  parentOf,
-  relationId,
-  requestSubjects,
-} from '../runtime.js';
+import { collectionOf, type DriveRuntime, parentOf, relationId } from '../runtime.js';
 import type { DriveBrowseResult, DriveEntry, DriveItemKind, DriveView } from '../types.js';
 import { failure, isDocID, isRecord, requireUser } from './shared.js';
 
@@ -53,10 +46,6 @@ function decodeCursor(value: string | null): Cursor | undefined {
   throw driveError('drive.invalid', 'The cursor is not one this endpoint gave.');
 }
 
-function nameField(kind: DriveItemKind): string {
-  return kind === 'folder' ? 'name' : 'filename';
-}
-
 function after(field: string, { descending }: Order, cursor: Cursor): Where {
   const past = descending ? 'less_than' : 'greater_than';
 
@@ -76,7 +65,7 @@ function toEntry(
   return {
     kind,
     id: doc.id as DocID,
-    name: String(doc[nameField(kind)] ?? ''),
+    name: String(doc['name'] ?? ''),
     ...(kind === 'file'
       ? {
           mimeType: (doc.mimeType as string | null | undefined) ?? null,
@@ -109,7 +98,7 @@ async function page({
   limit: number;
   trash: boolean;
 }): Promise<Record<string, unknown>[]> {
-  const field = order.key === 'name' ? nameField(kind) : 'updatedAt';
+  const field = order.key === 'name' ? 'name' : 'updatedAt';
   const sign = order.descending ? '-' : '';
   const { docs } = await req.frogbot.find({
     collection: kind === 'folder' ? runtime.foldersSlug : runtime.filesSlug,
@@ -150,6 +139,7 @@ async function markedRows(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   view: 'recent' | 'starred',
+  q: string,
 ): Promise<Row[]> {
   const marks = await markedItems(req, view);
   const found = new Map<string, Record<string, unknown>>();
@@ -161,7 +151,7 @@ async function markedRows(
 
     const { docs } = await req.frogbot.find({
       collection: collectionOf(runtime, kind),
-      where: { id: { in: ids } },
+      where: q ? { and: [{ id: { in: ids } }, { name: { like: q } }] } : { id: { in: ids } },
       depth: 0,
       pagination: false,
       overrideAccess: false,
@@ -171,11 +161,13 @@ async function markedRows(
     for (const doc of docs) found.set(`${kind}:${String(doc.id)}`, doc);
   }
 
-  return marks.flatMap(({ kind, item }) => {
-    const doc = found.get(`${kind}:${item}`);
+  return marks
+    .flatMap(({ kind, item }) => {
+      const doc = found.get(`${kind}:${item}`);
 
-    return doc ? [{ kind, doc }] : [];
-  });
+      return doc ? [{ kind, doc }] : [];
+    })
+    .slice(0, BROWSE_PAGE);
 }
 
 async function trashTops(runtime: DriveRuntime, req: FrogBotRequest, rows: Row[]): Promise<Row[]> {
@@ -261,6 +253,11 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
         const sort = params.get('sort') ?? 'name';
         const q = params.get('q')?.trim().slice(0, 200) ?? '';
         const viewParam = params.get('view');
+        const only = params.get('kind');
+
+        if (only !== null && only !== 'file' && only !== 'folder') {
+          throw driveError('drive.invalid', 'Kind file or folder.');
+        }
 
         if (viewParam !== null && !VIEWS.has(viewParam)) {
           throw driveError('drive.invalid', 'View shared, recent, starred or trash.');
@@ -273,7 +270,7 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
         if (view === 'recent' || view === 'starred') {
           const result: DriveBrowseResult = {
             breadcrumb: [],
-            items: await entries(runtime, req, await markedRows(runtime, req, view)),
+            items: await entries(runtime, req, await markedRows(runtime, req, view, q)),
             nextCursor: null,
           };
 
@@ -319,10 +316,10 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
           },
         ];
 
-        const scope = (kind: DriveItemKind): Where[] => {
-          if (trash) return [{ deletedAt: { exists: true } }, { owner: { equals: me } }];
+        const scope = (): Where[] => {
+          const named: Where[] = q ? [{ name: { like: q } }] : [];
 
-          const named: Where[] = q ? [{ [nameField(kind)]: { like: q } }] : [];
+          if (trash) return [...named, { deletedAt: { exists: true } }, { owner: { equals: me } }];
 
           if (view === 'shared') return [...named, ...sharedWithMe];
 
@@ -339,12 +336,12 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
         const fetchRows = async (from: Cursor | undefined, count: number): Promise<Row[]> => {
           const rows: Row[] = [];
 
-          if (!from || from.kind === 'folder') {
+          if (only !== 'file' && (!from || from.kind === 'folder')) {
             const folders = await page({
               runtime,
               req,
               kind: 'folder',
-              base: scope('folder'),
+              base: scope(),
               order,
               cursor: from,
               limit: count,
@@ -354,12 +351,12 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
             rows.push(...folders.map((doc) => ({ kind: 'folder' as const, doc })));
           }
 
-          if (rows.length < count) {
+          if (only !== 'folder' && rows.length < count) {
             const files = await page({
               runtime,
               req,
               kind: 'file',
-              base: scope('file'),
+              base: scope(),
               order,
               cursor: from?.kind === 'file' ? from : undefined,
               limit: count - rows.length,
@@ -374,7 +371,7 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
 
         const cursorOf = ({ kind, doc }: Row): Cursor => ({
           kind,
-          value: String(doc[order.key === 'name' ? nameField(kind) : 'updatedAt'] ?? ''),
+          value: String(doc[order.key === 'name' ? 'name' : 'updatedAt'] ?? ''),
           id: doc.id as DocID,
         });
 
