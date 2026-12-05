@@ -3,7 +3,7 @@ import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import type { PostgresAdapter } from '@frogbotai/db-postgres';
-import type { FrogBotConfig, FrogBotInstance, Tool } from 'frogbot';
+import type { AgentConfig, FrogBotConfig, FrogBotInstance, Tool } from 'frogbot';
 import { FrogBot, resetFrogBotCache } from 'frogbot/test';
 
 import { buildTestConfig } from '../../__helpers/shared/buildTestConfig.js';
@@ -46,11 +46,13 @@ export function createChatSearchHarness() {
   let booted = false;
 
   async function boot({
+    agents = [],
     chatSearch,
     tools,
   }: {
-    chatSearch: boolean;
+    chatSearch: AgentConfig['chatSearch'];
     tools?: Tool[];
+    agents?: AgentConfig[];
   }): Promise<FrogBotInstance> {
     await frogbot?.destroy();
 
@@ -77,6 +79,7 @@ export function createChatSearchHarness() {
           ...(tools ? { tools } : {}),
         },
         { slug: plainAgentSlug, model: 'test/gpt-4.1-mini', instructions: 'Plain.' },
+        ...agents,
       ],
     });
 
@@ -136,7 +139,11 @@ export function createChatSearchHarness() {
     await execute((table) => `UPDATE ${table} SET text = NULL WHERE chat_id IN (${ids})`);
   }
 
-  async function insertChats(user: number | string, count: number): Promise<void> {
+  async function insertChats(
+    user: number | string,
+    count: number,
+    lastMessageAt?: string,
+  ): Promise<void> {
     const db = frogbot?.db as unknown as {
       drizzle: { insert: (table: unknown) => { values: (rows: unknown[]) => Promise<unknown> } };
       tables: Record<string, unknown>;
@@ -149,6 +156,7 @@ export function createChatSearchHarness() {
         user,
         title: `Bulk ${start + index}`,
         agent: agentSlug,
+        ...(lastMessageAt ? { lastMessageAt } : {}),
         createdAt: now,
         updatedAt: now,
       }));

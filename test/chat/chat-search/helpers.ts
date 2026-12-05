@@ -63,13 +63,14 @@ export function chatSearchHelpers(app: () => FrogBotInstance) {
     title: string,
     createdAt?: string,
     lastMessageAt?: string,
+    agent = agentSlug,
   ) {
     const chat = await local().create({
       collection: 'chats',
       data: {
         user: user.id,
         title,
-        agent: agentSlug,
+        agent,
         ...(createdAt ? { createdAt } : {}),
         ...(lastMessageAt ? { lastMessageAt } : {}),
       },
