@@ -6,6 +6,7 @@ import {
   callerBreakpoints,
   coreBreakpoints,
   runCacheTtl,
+  systemCacheTtl,
 } from '../../../../packages/frogbot/src/agents/promptCache.js';
 
 type ProviderOptions = NonNullable<ModelMessage['providerOptions']>;
@@ -80,6 +81,18 @@ describe('runCacheTtl', () => {
 
   it("lets the run's 1-hour base win over a history with no breakpoint", () => {
     expect(cacheTtl([ask], '1h')).toBe('1h');
+  });
+
+  it("keeps a 5-minute base's tail at 5 minutes after the caller's 1-hour, then 5-minute, breakpoints", () => {
+    const marked = [
+      text({ anthropic: { cacheControl: hour } }),
+      { role: 'assistant', content: 'Read.' } as ModelMessage,
+      text({ anthropic: { cacheControl: { type: 'ephemeral' } } }),
+      ask,
+    ];
+
+    expect(cacheTtl(marked, '5m')).toBe('5m');
+    expect(systemCacheTtl(marked, '5m')).toBe('1h');
   });
 
   it("keeps the tail at 5 minutes after the caller's 5-minute breakpoint", () => {
