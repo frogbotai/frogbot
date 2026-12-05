@@ -25,6 +25,13 @@ import { useChatPanelNav } from './panel-nav.js';
 import { ToolPanel } from './tool-panel.js';
 import { downloadFile, ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
+const OFFICE_NAME = /\.(?:docx|pptx|xlsx)$/i;
+
+/** For an adapter with only an Office file's text: it shows and saves as text, never as Office. */
+function textName(name: string): string {
+  return OFFICE_NAME.test(name) ? `${name.replace(/\.[^.]+$/, '')}.txt` : name;
+}
+
 async function loadFile(
   entry: SidePanelEntry,
   adapter: ChatPlatformAdapter,
@@ -42,13 +49,17 @@ async function loadFile(
     throw new Error('File unavailable');
   }
 
-  const stored = await adapter.readAttachment(asset, { signal });
+  const stored = await adapter.readAttachment(asset, { as: 'blob', signal });
   const name = entry.label === entry.id ? stored.filename : entry.label;
 
   if ('text' in stored) {
     const mediaType = stored.mediaType.startsWith('text/') ? stored.mediaType : 'text/plain';
 
-    return { blob: new Blob([stored.text], { type: mediaType }), mediaType, name };
+    return {
+      blob: new Blob([stored.text], { type: mediaType }),
+      mediaType,
+      name: textName(name),
+    };
   }
 
   return { blob: stored.blob, mediaType: stored.mediaType, name };

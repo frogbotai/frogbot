@@ -287,7 +287,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         throw error;
       }
     },
-    readAttachment: async (id, { signal }): Promise<StoredAttachment> => {
+    readAttachment: async (id, { as, signal }): Promise<StoredAttachment> => {
       const collectionPath = `/${encodeURIComponent(await slug('assetsSlug'))}`;
       const asset = await chatRequest<StoredAsset>(
         sdk,
@@ -301,7 +301,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
       const stored = { filename: asset.filename, mediaType: asset.mimeType };
 
-      if (typeof asset.text === 'string') return { ...stored, text: asset.text };
+      if (typeof asset.text === 'string' && as !== 'blob') return { ...stored, text: asset.text };
 
       const response = await sdk.request(
         `${collectionPath}/file/${encodeURIComponent(asset.filename)}`,

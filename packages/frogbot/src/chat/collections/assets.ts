@@ -15,7 +15,7 @@ export const CHAT_ASSETS_SLUG = 'frogbot-chat-assets';
 export const SKIP_ASSET_TEXT_CONTEXT_KEY = 'frogbotSkipAssetText';
 
 const REFUSAL_CAUSES: Record<OfficeFileErrorReason, string> = {
-  invalid: "it isn't a valid Word or Excel file",
+  invalid: "it isn't a valid Word, Excel or PowerPoint file",
   encrypted: 'it is password-protected',
   'too-large': 'it is too large when expanded',
 };

@@ -1,10 +1,11 @@
 import type { AttachmentFile } from '../attachmentParts.js';
 import { docxText } from './docxText.js';
 import { limitText } from './limitText.js';
+import { pptxText } from './pptxText.js';
 import { xlsxText } from './xlsxText.js';
 import { checkOfficeZip, OfficeFileError } from './zipGuard.js';
 
-export type OfficeKind = 'docx' | 'xlsx';
+export type OfficeKind = 'docx' | 'pptx' | 'xlsx';
 
 export type OfficeTextProps = {
   bytes: Uint8Array;
@@ -15,6 +16,7 @@ export type OfficeTextProps = {
 const OFFICE_TYPES = new Map<string, OfficeKind>([
   ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
   ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'],
+  ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx'],
 ]);
 
 const OTHER_OFFICE_EXTENSIONS = new Set([
@@ -28,7 +30,6 @@ const OTHER_OFFICE_EXTENSIONS = new Set([
   'odt',
   'ppt',
   'pptm',
-  'pptx',
   'xls',
   'xlsb',
   'xlsm',
@@ -46,7 +47,7 @@ function fileExtension(filename = ''): string {
 export function officeKind({ mediaType, filename }: AttachmentFile): OfficeKind | undefined {
   const extension = fileExtension(filename);
 
-  if (extension === 'docx' || extension === 'xlsx') return extension;
+  if (extension === 'docx' || extension === 'pptx' || extension === 'xlsx') return extension;
 
   if (OTHER_OFFICE_EXTENSIONS.has(extension)) return undefined;
 
@@ -59,7 +60,11 @@ async function convert({ bytes, filename, kind }: OfficeTextProps): Promise<stri
   const archive = await checkOfficeZip(bytes);
 
   const text =
-    kind === 'docx' ? await docxText(archive) : await xlsxText({ bytes: archive, filename });
+    kind === 'docx'
+      ? await docxText(archive)
+      : kind === 'pptx'
+        ? pptxText(archive)
+        : await xlsxText({ bytes: archive, filename });
 
   return limitText({ text, filename });
 }

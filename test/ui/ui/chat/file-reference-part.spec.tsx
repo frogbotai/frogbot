@@ -226,13 +226,17 @@ describe('file references', () => {
     );
   });
 
-  it('renders a Word asset as a text card from its stored text, without downloading the file', async () => {
+  it('renders a Word asset as a text card from its stored text, and opens the file itself in the panel', async () => {
     const user = userEvent.setup();
     const text = '# Quarterly report\n\nIntro paragraph.';
     const adapter = createAdapter({
       [metadataPath]: () =>
         Response.json({ id: 'asset-1', filename: 'report.docx', mimeType: docxType, text }),
+      [`/${assetsSlug}/file/report.docx`]: () =>
+        new Response('PK not really a zip', { headers: { 'content-type': docxType } }),
     });
+
+    window.history.replaceState(null, '', '/admin/chats/1');
 
     render(
       <ChatProvider adapter={adapter}>
@@ -252,7 +256,11 @@ describe('file references', () => {
 
     const panel = screen.getByRole('complementary', { name: 'Chat panel' });
 
-    await waitFor(() => expect(panel.querySelector('code')?.textContent).toBe(text));
+    await waitFor(() =>
+      expect(adapter.fetch.mock.calls.some(([url]) => String(url).includes('/file/'))).toBe(true),
+    );
+    expect(await within(panel).findByText("This file isn't a readable Word file.")).toBeTruthy();
+    expect(panel.querySelector('code')).toBeNull();
   });
 
   it('labels a Word asset with no extension DOCX', async () => {

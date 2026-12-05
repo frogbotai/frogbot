@@ -516,7 +516,7 @@ test("a Word document that can't be read shows a red card without Retry, and the
       errors: [
         {
           path: 'file',
-          message: "report.docx couldn't be read: it isn't a valid Word or Excel file.",
+          message: "report.docx couldn't be read: it isn't a valid Word, Excel or PowerPoint file.",
         },
       ],
     },

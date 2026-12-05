@@ -467,6 +467,37 @@ describe('createRestChatAdapter', () => {
     ]);
   });
 
+  it("reads an Office file's bytes, not its extracted text, when asked for the blob", async () => {
+    const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+    const { adapter, calls } = adapterFor({
+      'GET /uploads/deck-1?depth=0': () =>
+        Response.json({
+          filename: 'deck.pptx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          filesize: zip.length,
+          text: '## Slide 1\nHello',
+        }),
+      'GET /uploads/file/deck.pptx': () => new Response(zip),
+    });
+
+    const signal = new AbortController().signal;
+
+    await expect(adapter.readAttachment?.('deck-1', { signal })).resolves.toMatchObject({
+      text: '## Slide 1\nHello',
+    });
+
+    const stored = await adapter.readAttachment?.('deck-1', { as: 'blob', signal });
+    const bytes = stored && 'blob' in stored ? await stored.blob.arrayBuffer() : undefined;
+
+    expect(stored).toMatchObject({ filename: 'deck.pptx', filesize: zip.length });
+    expect(bytes ? new Uint8Array(bytes) : undefined).toEqual(zip);
+    expect(calls.map(({ path }) => path)).toEqual([
+      '/uploads/deck-1?depth=0',
+      '/uploads/deck-1?depth=0',
+      '/uploads/file/deck.pptx',
+    ]);
+  });
+
   it('transcribes with the model from /frogbot', async () => {
     const { adapter, calls } = adapterFor({
       'POST /v1/audio/transcriptions': () => Response.json({ text: 'hello' }),

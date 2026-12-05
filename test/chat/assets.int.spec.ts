@@ -657,7 +657,7 @@ describe('chat assets', () => {
       problem: 'a corrupt file',
       filename: 'broken.docx',
       bytes: () => reportDocx().subarray(0, -10),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a password-protected file',
@@ -669,13 +669,13 @@ describe('chat assets', () => {
       problem: 'a renamed Excel 97-2003 workbook',
       filename: 'legacy.xlsx',
       bytes: () => oleFile({ streams: ['Workbook'] }),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a renamed PDF',
       filename: 'scan.docx',
       bytes: () => pdf,
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a zip bomb',
@@ -838,13 +838,13 @@ describe('chat assets', () => {
       problem: 'a workbook named .docx',
       filename: 'budget.docx',
       bytes: budgetXlsx,
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a text file named .xlsx',
       filename: 'notes.xlsx',
       bytes: () => strToU8('Region,Total\nNorth,1200\n'),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a zip bomb under an image name',
