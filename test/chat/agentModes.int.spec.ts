@@ -193,6 +193,20 @@ describe('agent modes: a chat stays with an agent the person may chat with', () 
     },
   );
 
+  it('PATCH /api/chats/:id names the agent field when it refuses a hidden agent', async () => {
+    const chat = await createChat(agentSlug);
+
+    questioner().hidden = true;
+
+    const response = await request('PATCH', `/${chatsSlug}/${chat.id}`, {
+      agent: questionAgentSlug,
+    });
+
+    expect(response.body).toMatchObject({
+      errors: [{ data: { errors: [{ path: 'agent' }] } }],
+    });
+  });
+
   it('POST /api/chats refuses a chat on a subagent', async () => {
     questioner().mode = 'subagent';
 
