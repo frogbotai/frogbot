@@ -34,6 +34,8 @@ export type StreamTurnProps = {
   /** Whether the turn is trusted. Every caller has already checked agent access. */
   overrideAccess?: boolean;
   autoApprove?: boolean;
+  /** `false` skips memory extraction after the turn. */
+  remember?: false;
   abortSignal?: AbortSignal;
   onError?: (error: unknown) => string;
 };
@@ -66,6 +68,7 @@ export async function streamTurn({
   clientTools,
   overrideAccess = false,
   autoApprove,
+  remember,
   abortSignal,
   onError,
 }: StreamTurnProps): Promise<TurnStream> {
@@ -119,6 +122,7 @@ export async function streamTurn({
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
         ...(autoApprove === undefined ? {} : { autoApprove }),
+        ...(remember === false ? { remember } : {}),
       }),
       abortSignal: AbortSignal.any(signals),
     });

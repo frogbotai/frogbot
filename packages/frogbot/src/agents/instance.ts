@@ -51,7 +51,8 @@ import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
 import { askDepthLimit, consultChain } from './askAgent/chain.js';
-import { ASK_AGENT_SLUG } from './askAgent/tool.js';
+import { usableAskTargets } from './askAgent/targets.js';
+import { ASK_AGENT_SLUG, askAgentTool } from './askAgent/tool.js';
 import type { BuildSections } from './context/chat.js';
 import { rebuildBaseline, startChatContext } from './context/chat.js';
 import { noticeRule, promptSections, renderSections } from './context/sections.js';
@@ -105,6 +106,7 @@ type AgentRun = {
   hashes: AttachmentHashes;
   mcpTools: ToolSet;
   mcpApprovals: ReadonlyMap<string, ToolApprovalOption>;
+  askTool?: ToolSet[string];
   autoApprove: boolean;
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
@@ -150,6 +152,30 @@ export function createAgentInstance(
     );
 
     return new Set(guardedTools.filter((_, index) => !allowed[index]).map(({ slug }) => slug));
+  };
+
+  const runAskTool = async ({
+    req,
+    chatId,
+    overrideAccess,
+  }: {
+    req: FrogBotRequest;
+    chatId: number | string | undefined;
+    overrideAccess: boolean;
+  }): Promise<ToolSet[string] | undefined> => {
+    if (!(await canAsk({ req, chatId }))) return undefined;
+
+    const [first, ...rest] = await usableAskTargets({
+      req,
+      slugs: agentConfig.asks ?? [],
+      overrideAccess,
+    });
+
+    if (!first) return undefined;
+
+    return toAISDKTools([askAgentTool({ targets: [first, ...rest] })], {
+      skip: (messages) => clientSteps.has(messages),
+    })[ASK_AGENT_SLUG];
   };
 
   const runs = new WeakMap<AgentCallOptions, AgentRun>();
@@ -244,7 +270,15 @@ export function createAgentInstance(
         instructions: cachedInstructions(run.instructions, run.cacheTtl, run.instructionsTail),
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
-        ...(mcpToolNames.length === 0 ? {} : { tools: { ...tools, ...run.mcpTools } }),
+        ...(mcpToolNames.length === 0 && !run.askTool
+          ? {}
+          : {
+              tools: {
+                ...tools,
+                ...run.mcpTools,
+                ...(run.askTool ? { [ASK_AGENT_SLUG]: run.askTool } : {}),
+              },
+            }),
         toolsContext: toAISDKToolsContext(agentConfig.tools, ctx),
         ...(clientTools.length === 0 && run.denied.size === 0
           ? {}
@@ -504,9 +538,11 @@ export function createAgentInstance(
       overrideAccess ? new Set<string>() : deniedTools({ req, agent }),
     ]);
 
-    if (toolSlugs.has(ASK_AGENT_SLUG) && !(await canAsk({ req, chatId: options.chatId }))) {
-      denied.add(ASK_AGENT_SLUG);
-    }
+    const askTool = toolSlugs.has(ASK_AGENT_SLUG)
+      ? await runAskTool({ req, chatId: options.chatId, overrideAccess })
+      : undefined;
+
+    if (toolSlugs.has(ASK_AGENT_SLUG) && !askTool) denied.add(ASK_AGENT_SLUG);
 
     const op = gateway.operation({
       operation: 'chat.completions',
@@ -533,6 +569,7 @@ export function createAgentInstance(
       hashes: new Map(),
       mcpTools: mcp.tools,
       mcpApprovals: mcp.approvals,
+      ...(askTool ? { askTool } : {}),
       autoApprove,
       denied,
       cacheTtl,
@@ -616,7 +653,7 @@ export function createAgentInstance(
     call: { prompt?: unknown; messages?: unknown; options: AgentCallOptions },
     response: readonly ModelMessage[],
   ) => {
-    if (!agentConfig.memory) return;
+    if (!agentConfig.memory || call.options.remember === false) return;
 
     const { req, chatId } = call.options;
     const input: readonly ModelMessage[] =

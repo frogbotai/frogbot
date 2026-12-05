@@ -237,6 +237,8 @@ export type AIChatConfig = {
 export type AIChatAsksConfig = {
   /** How many consults deep a chain may go; an agent asked at the limit has no `ask_agent`. Default: `3`. */
   depth?: number;
+  /** How many consults one run may have going at once; further asks get `{ error }`. Default: `4`. */
+  parallel?: number;
 };
 
 export type AIConfig = {

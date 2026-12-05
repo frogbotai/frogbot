@@ -215,6 +215,8 @@ export type AgentCallOptions = {
   compaction?: CompactionOptions;
   /** Set by chat turns a person paces, so `promptCache.ttl: 'auto'` keeps the cache for an hour. */
   humanPaced?: boolean;
+  /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */
+  remember?: false;
 };
 
 export type AgentInstance = {

@@ -10,17 +10,32 @@ import type { ToolCtx, ToolSource } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { assertAgentAccess } from '../service.js';
 import type { AgentInstance } from '../types.js';
-import { askDepthLimit, consultChain, parentID } from './chain.js';
+import { askDepthLimit, askParallelLimit, consultChain, parentID } from './chain.js';
 import type { AskAgentInput, AskAgentResult } from './tool.js';
 
 const STOPPED = 'Stopped before the agent answered.';
+const BUSY = 'The consult is busy. Try again.';
+
+const running = new Map<string, number>();
 
 /** Runs one consult. Every failure comes back as `{ error }`, so parallel asks never fail the turn. */
 export async function runConsult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResult> {
+  const limit = askParallelLimit(ctx.req);
+  const { runId } = ctx.agent;
+  const count = running.get(runId) ?? 0;
+
+  if (count >= limit) {
+    return { error: `At most ${limit} consults run at once. Wait for an answer, then ask again.` };
+  }
+
+  running.set(runId, count + 1);
+
   try {
     return await consult(input, ctx);
   } catch (error) {
     if (ctx.abortSignal?.aborted) return { error: STOPPED, ...chatOf(input) };
+
+    if (isFrogBotError(error, 'turn.in-progress')) return { error: BUSY, ...chatOf(input) };
 
     if (!isFrogBotError(error)) {
       ctx.req.frogbot.logger.error(
@@ -30,6 +45,11 @@ export async function runConsult(input: AskAgentInput, ctx: ToolCtx): Promise<As
     }
 
     return { error: errorText(error), ...chatOf(input) };
+  } finally {
+    const left = (running.get(runId) ?? 1) - 1;
+
+    if (left > 0) running.set(runId, left);
+    else running.delete(runId);
   }
 }
 
@@ -85,9 +105,7 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
     kind: 'consult',
   });
 
-  if (context.status !== 'ready') {
-    return { error: 'The consult is busy. Try again.', chatId: context.chatId };
-  }
+  if (context.status !== 'ready') return { error: BUSY, chatId: context.chatId };
 
   const turn = await streamTurn({
     req,
@@ -97,6 +115,7 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
     selection: context.selection,
     clientTools: { kinds: [], approval: false },
     autoApprove: false,
+    remember: false,
     overrideAccess: ctx.overrideAccess,
     abortSignal: ctx.abortSignal,
   });
@@ -119,7 +138,16 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
 
   if (errors.length > 0) return { error: errors.join('\n'), chatId };
 
-  return { answer: finalText(reply), sources: replySources(reply), chatId };
+  const answer = finalText(reply);
+
+  if (!answer) {
+    return {
+      error: `Agent '${target.slug}' stopped without a final answer. Ask a narrower question, or follow up with this chatId.`,
+      chatId,
+    };
+  }
+
+  return { answer, sources: replySources(reply), chatId };
 }
 
 async function resumeRefusal({

@@ -360,6 +360,67 @@ describe('ask_agent: an agent consults another in a linked chat', () => {
     expect(offered[1]).toEqual(['read_notes', 'read_notes_approved']);
   });
 
+  it('caps how many consults one run has going at once', async () => {
+    const chat = await createChat();
+
+    model.respond(
+      {
+        toolCalls: [1, 2, 3, 4, 5, 6].flatMap((n) =>
+          ask(`call-${n}`, { agent: readerAgentSlug, message: `Question ${n}.` }),
+        ),
+      },
+      { text: 'A.' },
+      { text: 'A.' },
+      { text: 'A.' },
+      { text: 'A.' },
+      { text: 'Done.' },
+    );
+
+    await turn(chat);
+
+    const results = await askResults(chat);
+
+    expect(results.filter((result) => 'answer' in result)).toHaveLength(4);
+    expect(results.filter((result) => 'error' in result)).toEqual([
+      { error: 'At most 4 consults run at once. Wait for an answer, then ask again.' },
+      { error: 'At most 4 consults run at once. Wait for an answer, then ask again.' },
+    ]);
+  });
+
+  it('returns { error } when the asked agent stops without a final answer', async () => {
+    const chat = await createChat();
+
+    model.respond(
+      { toolCalls: ask('call-ask', { agent: readerAgentSlug, message: QUESTION }) },
+      {},
+      { text: 'Done.' },
+    );
+
+    await turn(chat);
+
+    expect(await askResults(chat)).toEqual([
+      {
+        error: `Agent '${readerAgentSlug}' stopped without a final answer. Ask a narrower question, or follow up with this chatId.`,
+        chatId: expect.anything(),
+      },
+    ]);
+  });
+
+  it('lists only the agents the person may use in the tool description', async () => {
+    const chat = await createChat();
+
+    model.respond({ text: 'Done.' });
+
+    await turn(chat);
+
+    const askTool = (model.requests[0]?.tools ?? []).find(
+      ({ function: f }) => f.name === 'ask_agent',
+    ) as { function: { description?: string } } | undefined;
+
+    expect(askTool?.function.description).toContain(`- ${readerAgentSlug}`);
+    expect(askTool?.function.description).not.toContain(`- ${vaultAgentSlug}`);
+  });
+
   it('stops the consult when the asking turn stops', async () => {
     const chat = await createChat();
     const controller = new AbortController();
