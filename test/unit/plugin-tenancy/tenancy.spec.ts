@@ -1,11 +1,5 @@
-import type {
-  CollectionConfig,
-  Field,
-  FrogBotConfig,
-  FrogBotRequest,
-  MemoryAdapter,
-  Plugin,
-} from 'frogbot';
+import type { CollectionConfig, FrogBotConfig, FrogBotRequest, Plugin } from 'frogbot';
+import type { MemoryAdapter } from 'frogbot/memory';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resolveSearchPredicate } from '../../../packages/frogbot/src/search/predicates.js';
@@ -45,7 +39,7 @@ const bySlug = (collections: CollectionConfig[], slug: string) =>
   collections.find((collection) => collection.slug === slug)!;
 
 const fieldOf = (collection: CollectionConfig, name: string) =>
-  collection.fields.find((field) => 'name' in field && field.name === name) as Field & {
+  collection.fields.find((field) => 'name' in field && field.name === name) as unknown as {
     access?: Record<string, Access>;
     [key: string]: unknown;
   };
