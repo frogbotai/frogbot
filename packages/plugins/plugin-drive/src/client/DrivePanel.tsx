@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { DriveGrant, DriveItem } from '../types.js';
 import type { DriveAdapter, DriveDetails } from './adapter.js';
+import { DriveLoading } from './DriveLoading.js';
 import { fileKind, formatDate, formatSize } from './format.js';
 import { SharingEditor } from './SharingEditor.js';
 
@@ -182,7 +183,9 @@ export function DrivePanel({
                 <p className="fb-drive-panel__notice">This file couldn&apos;t be loaded.</p>
               ) : file ? (
                 <FileView file={file} viewers={[...fileViewers, ...coreFileViewers]} />
-              ) : null}
+              ) : (
+                <DriveLoading className="fb-drive-panel__notice" label="Loading preview…" />
+              )}
             </TabsContent>
           ) : null}
           <TabsContent value="details">
@@ -199,7 +202,9 @@ export function DrivePanel({
                   <Fact label="In trash since">{formatDate(value.deletedAt)}</Fact>
                 ) : null}
               </FactList>
-            ) : null}
+            ) : (
+              <DriveLoading className="fb-drive-panel__notice" />
+            )}
           </TabsContent>
           <TabsContent value="sharing">
             {value ? (
@@ -214,7 +219,9 @@ export function DrivePanel({
                   onChanged?.();
                 }}
               />
-            ) : null}
+            ) : (
+              <DriveLoading className="fb-drive-panel__notice" />
+            )}
           </TabsContent>
         </Tabs>
       )}

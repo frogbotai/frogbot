@@ -358,6 +358,14 @@
     font-weight: 500;
   }
 
+  .fb-drive__loading {
+    margin: 0;
+    padding: 2rem 0;
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    text-align: center;
+  }
+
   .fb-drive__more-row {
     display: flex;
     justify-content: center;

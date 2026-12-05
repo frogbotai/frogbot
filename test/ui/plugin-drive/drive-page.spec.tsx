@@ -290,4 +290,63 @@ describe('DrivePage', () => {
 
     await act(() => Promise.resolve());
   });
+
+  it('adds one history entry per search, and clearing it returns to the folder searched from', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({
+      'folder:7': {
+        breadcrumb: [{ id: 7, name: 'Plans' }],
+        items: [entry('file', 13, 'inside.txt')],
+        nextCursor: null,
+      },
+      'q:road': { breadcrumb: [], items: [entry('file', 14, 'roadmap.md')], nextCursor: null },
+    });
+
+    window.history.replaceState(null, '', '/admin/drive?folder=7');
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('inside.txt');
+
+    const pushes = vi.spyOn(window.history, 'pushState');
+    const search = screen.getByLabelText('Search Drive');
+
+    await user.type(search, 'road');
+
+    expect(await screen.findByText('roadmap.md')).toBeTruthy();
+    expect(pushes).toHaveBeenCalledTimes(1);
+    expect(new URL(window.location.href).searchParams.get('q')).toBe('road');
+
+    await user.clear(search);
+
+    expect(await screen.findByText('inside.txt')).toBeTruthy();
+    expect(new URL(window.location.href).searchParams.get('folder')).toBe('7');
+    expect(new URL(window.location.href).searchParams.get('q')).toBeNull();
+
+    pushes.mockRestore();
+  });
+
+  it('says it is loading when a listing or a preview takes a moment', async () => {
+    let finish: (result: DriveBrowseResult) => void = () => undefined;
+    const adapter = fakeAdapter({});
+
+    adapter.browse.mockImplementationOnce(
+      () =>
+        new Promise<DriveBrowseResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    render(<DrivePage adapter={adapter} />);
+
+    expect(await screen.findByText('Loading…')).toBeTruthy();
+
+    act(() => finish(root));
+
+    expect(await screen.findByText('report.txt')).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+
+    adapter.download.mockImplementationOnce(() => new Promise<Blob>(() => undefined));
+    fireEvent.click(screen.getByText('report.txt'));
+
+    expect(await screen.findByText('Loading preview…')).toBeTruthy();
+  });
 });

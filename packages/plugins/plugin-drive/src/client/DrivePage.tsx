@@ -35,11 +35,12 @@ import {
   PlusSignIcon,
   StarIcon,
 } from '@frogbotai/ui/icons';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { DriveEntry, DriveItem, DriveView } from '../types.js';
 import type { DriveAdapter, DriveLocation } from './adapter.js';
 import { type DriveItemAction, DriveItems } from './DriveItems.js';
+import { DriveLoading } from './DriveLoading.js';
 import { DrivePanel } from './DrivePanel.js';
 import { FolderPicker } from './FolderPicker.js';
 import { itemKey, toItem } from './format.js';
@@ -93,6 +94,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
   const [deleting, setDeleting] = useState<DriveItem[]>();
   const [user, setUser] = useState<string | number>();
   const [naming, setNaming] = useState(false);
+  const searchedFrom = useRef<string | undefined>(undefined);
   const list = useDriveList(adapter, location);
   const uploads = useUploads(adapter, {
     onUploaded: list.reload,
@@ -286,12 +288,18 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
             <SearchInput
               aria-label="Search Drive"
               className="fb-drive__search"
-              onChange={(q) =>
+              onChange={(q) => {
+                if (q && !location.q) searchedFrom.current = location.folder;
+
+                const folder = q ? undefined : (location.folder ?? searchedFrom.current);
+
+                if (!q) searchedFrom.current = undefined;
+
                 go(
-                  { ...location, q: q || undefined, folder: q ? undefined : location.folder },
+                  { ...location, q: q || undefined, folder },
                   { replace: Boolean(location.q) && Boolean(q) },
-                )
-              }
+                );
+              }}
               placeholder="Search Drive"
               value={location.q ?? ''}
             />
@@ -393,6 +401,8 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
         >
           {list.error ? (
             <EmptyState description={list.error} title="Drive couldn't load" />
+          ) : !list.loaded ? (
+            <DriveLoading className="fb-drive__loading" />
           ) : list.loaded && list.items.length === 0 ? (
             <EmptyState
               description={
