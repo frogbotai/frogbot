@@ -1,6 +1,6 @@
 'use client';
 
-import { Children, type ComponentProps, type ReactNode } from 'react';
+import { Children, type ComponentProps, createContext, type ReactNode, use } from 'react';
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
@@ -33,7 +33,13 @@ const PREFIX: Partial<Record<ToolCardStatus, string>> = {
   stopped: 'Stopped: ',
 };
 
-/** A tool call as a rounded card: status icon, title, optional subtitle and a collapsible body. */
+/** Whether tool cards show as one-line steps that open to the card, as inside a folded run. */
+export const ToolCardLineContext = createContext(false);
+
+/**
+ * A tool call as a rounded card: status icon, title, optional subtitle and a collapsible body.
+ * Inside `ToolCardLineContext` it is one line until opened.
+ */
 export function ToolCard({
   children,
   className,
@@ -46,6 +52,7 @@ export function ToolCard({
 }: ToolCardProps) {
   const Icon = iconRegistry[icon];
   const body = Children.toArray(children).length > 0;
+  const line = use(ToolCardLineContext);
 
   const header = (
     <>
@@ -72,7 +79,7 @@ export function ToolCard({
   return (
     <Collapsible
       data-status={status}
-      className={`fb-tool-card${className ? ` ${className}` : ''}`}
+      className={`fb-tool-card${line ? ' fb-tool-card--line' : ''}${className ? ` ${className}` : ''}`}
       {...props}
     >
       {body ? (

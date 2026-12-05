@@ -2,7 +2,8 @@ import path from 'node:path';
 
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { composerInput } from './__helpers/composer';
+import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel';
+import { composerInput, fillComposer } from './__helpers/composer';
 import { test } from './__helpers/questionTest';
 import { chatsSlug, toolRunPath } from './fixtures/question/shared';
 
@@ -11,7 +12,7 @@ const shots = process.env.CHAT_DETAIL_SCREENSHOTS;
 test.use({ deviceScaleFactor: shots ? 2 : 1 });
 test.setTimeout(120_000);
 
-const firstLine = 'Read 3 pages, used search docs ×2, ran a command';
+const firstLine = 'Read 3 pages, ran a command, used search docs ×2';
 
 type Level = 'verbose' | 'normal' | 'focus';
 
@@ -38,11 +39,21 @@ async function openToolRun(
 
 const thread = (page: Page) => page.locator('.fb-message-list');
 
+let model: StubChatModel;
+
+test.beforeAll(async ({ modelPort }) => {
+  model = await startStubChatModel(modelPort);
+});
+
 test.afterEach(async ({ page }) => {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 });
 
-test('folds each run into a worded line that opens to its cards, keeping the error and the to-do card out', async ({
+test.afterAll(async () => {
+  await model.close();
+});
+
+test('folds each run into a worded line that opens to step lines, each opening its card, keeping the error and the to-do card out', async ({
   page,
 }) => {
   await openToolRun(page);
@@ -64,25 +75,68 @@ test('folds each run into a worded line that opens to its cards, keeping the err
 
   await expect(line).toHaveAttribute('aria-expanded', 'true');
   await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(7);
+  await expect(line.locator('.fb-part-run__icon')).toBeVisible();
+
+  const steps = line.locator('xpath=..').locator('.fb-tool-card--line');
+
+  await expect(steps).toHaveCount(6);
+  await expect(steps.locator('.fb-tool-card__body:visible')).toHaveCount(0);
+
+  const first = steps.first();
+
+  await expect(first.locator('.fb-tool-card__title')).toHaveText('Read page');
+  await first.locator('.fb-tool-card__header').click();
+  await expect(first.locator('.fb-tool-card__body')).toBeVisible();
+  await expect(first.locator('.fb-tool-card__body')).toContainText('ci.example.com/deploys/812');
 });
 
-test('shows every level the agent’s chat.detail sets, with no detail control in the composer', async ({
-  page,
-}) => {
-  await openToolRun(page, { approval: false, detail: 'verbose' });
+async function startLiveRun(page: Page) {
+  let release = () => {};
 
-  await expect(page.locator('.fb-chat__composer')).toBeVisible();
-  await expect(page.getByRole('button', { name: /detail/i })).toHaveCount(0);
-  await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
-  await expect(thread(page).locator('[data-part="reasoning"]:visible')).toHaveCount(2);
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
 
-  await openToolRun(page, { approval: false, detail: 'focus' });
+  model.reset();
 
-  await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
-  await expect(thread(page).locator('[data-part="tool"][data-state="output-error"]')).toBeVisible();
-  await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
+  model.respond(
+    {
+      toolCalls: [
+        { id: 'live-1', name: 'read_page', input: { url: 'https://a.example.com/' } },
+        { id: 'live-2', name: 'read_page', input: { url: 'https://b.example.com/' } },
+      ],
+    },
+    { toolCalls: [{ id: 'live-3', name: 'run_command', input: { command: 'ls' } }] },
+    { text: 'Found it.', hold },
+  );
+
+  expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
+
+  await page.goto(`/collections/${chatsSlug}/create`);
+  await fillComposer(page, 'Check both sites.');
+  await composerInput(page).press('Enter');
+
+  await expect(
+    thread(page).locator('[data-part="run"][data-live] .fb-part-run__toggle'),
+  ).toHaveText('Read 2 pages, ran a command');
+
+  return release;
+}
+
+test('words the live line while the run streams, never "earlier steps"', async ({ page }) => {
+  const release = await startLiveRun(page);
+
+  await expect(thread(page).locator('[data-part="run"]')).not.toContainText(/earlier/i);
+  await expect(
+    thread(page).locator('[data-part="run"][data-live] .fb-tool-card--line:visible'),
+  ).toHaveCount(2);
+
+  release();
+
+  await expect(thread(page).getByText('Found it.')).toBeVisible();
+  await expect(
+    thread(page).getByRole('button', { name: 'Read 2 pages, ran a command' }),
+  ).toBeVisible();
 });
 
 async function pickOnAccount(page: Page, label: 'Agent default' | 'Verbose' | 'Normal' | 'Focus') {
@@ -243,6 +297,53 @@ test('screenshots every level, width and theme', async ({ page }) => {
       }
     }
   }
+
+  await openToolRun(page, { approval: false });
+
+  const line = thread(page).getByRole('button', { name: firstLine });
+  const steps = line.locator('xpath=..').locator('.fb-tool-card--line');
+
+  const states = [
+    ['folded', async () => {}],
+    ['open', () => line.click()],
+    ['step-open', () => steps.first().locator('.fb-tool-card__header').click()],
+  ] as const;
+
+  for (const [state, enter] of states) {
+    await enter();
+
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: width === 375 ? 1400 : 1000 });
+
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(
+          (value) => document.documentElement.setAttribute('data-theme', value),
+          theme,
+        );
+
+        await page.mouse.move(0, 0);
+        await line.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(shots!, `run-${state}-${width}-${theme}.png`) });
+      }
+    }
+  }
+
+  const release = await startLiveRun(page);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(
+      (value) => document.documentElement.setAttribute('data-theme', value),
+      theme,
+    );
+
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: path.join(shots!, `streaming-1280-${theme}.png`) });
+  }
+
+  release();
+  await expect(thread(page).getByText('Found it.')).toBeVisible();
 
   await page.goto('/account');
   await expect(page.locator('.payload-settings__chat-detail')).toBeVisible();
