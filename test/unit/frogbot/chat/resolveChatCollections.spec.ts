@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CHAT_ASSETS_SLUG } from '../../../../packages/frogbot/src/chat/collections/assets.js';
+import { PERSON_CHATS } from '../../../../packages/frogbot/src/chat/collections/chats.js';
 import { CHAT_TURNS_SLUG } from '../../../../packages/frogbot/src/chat/collections/turns.js';
 import { resolveChatCollections } from '../../../../packages/frogbot/src/chat/resolveChatCollections.js';
 import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
@@ -169,6 +170,52 @@ describe('resolveChatCollections', () => {
       icon: 'send',
       views: [{ type: 'list', defaultFields: ['chat', 'role', 'createdAt'] }],
     });
+  });
+
+  it("adds the person's-chats filter to every view of an adopted chat collection that sets its own views", () => {
+    const result = resolveChatCollections(
+      make([
+        {
+          slug: 'convos',
+          chat: true,
+          admin: {
+            views: [
+              { type: 'list', defaultFields: ['title'] },
+              { type: 'board', groupBy: 'agent', filter: { title: { exists: true } } },
+            ],
+          },
+          fields: [{ name: 'title', type: 'text' }],
+        },
+      ]),
+    );
+
+    const convos = result.collections.find((c) => c.slug === 'convos');
+
+    expect(convos?.admin?.views).toEqual([
+      { type: 'list', defaultFields: ['title'], filter: PERSON_CHATS },
+      {
+        type: 'board',
+        groupBy: 'agent',
+        filter: { and: [{ title: { exists: true } }, PERSON_CHATS] },
+      },
+    ]);
+  });
+
+  it("adds a list view with the person's-chats filter when an adopted chat collection has none", () => {
+    const result = resolveChatCollections(
+      make([
+        {
+          slug: 'convos',
+          chat: true,
+          admin: { views: [{ type: 'board', groupBy: 'agent' }] },
+          fields: [],
+        },
+      ]),
+    );
+
+    const views = result.collections.find((c) => c.slug === 'convos')?.admin?.views;
+
+    expect(views).toContainEqual({ type: 'list', filter: PERSON_CHATS });
   });
 
   it('wires the chats user relation to the derived user collection', () => {
