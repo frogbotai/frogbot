@@ -1,9 +1,7 @@
 import { Slot } from '@radix-ui/react-slot';
 import type { ButtonHTMLAttributes } from 'react';
 
-import { type Slide, slideClass } from './slide.js';
-
-const slideClassName = /\bfb-slide-(?:(?:up|right|left|down)-[123]|none)(?![\w-])/;
+import { namesSlide, type Slide, slideClass } from './slide.js';
 
 export type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
 
@@ -20,8 +18,7 @@ export function buttonVariants({
   slide?: Slide;
   variant?: ButtonVariant | null;
 } = {}) {
-  const named = slideClassName.test(className ?? '');
-  const direction = slide ?? (named || variant === 'link' ? 'none' : 'up');
+  const direction = slide ?? (namesSlide(className) || variant === 'link' ? 'none' : 'up');
 
   return `fb-button fb-button--${variant ?? 'default'} fb-button--size-${size ?? 'default'}${slideClass(direction)}${className ? ` ${className}` : ''}`;
 }

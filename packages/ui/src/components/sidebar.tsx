@@ -5,6 +5,7 @@ import { type ComponentProps, createContext, useContext, useState } from 'react'
 import { useHotkey } from '../hooks/use-hotkey.js';
 import { useIsMobile } from '../hooks/use-mobile.js';
 import { Sheet, SheetContent, SheetTitle } from './sheet.js';
+import { namesSlide } from './slide.js';
 
 interface SidebarValue {
   isMobile: boolean;
@@ -99,7 +100,9 @@ export function SidebarTrigger({ className, ...props }: ComponentProps<'button'>
     <button
       {...props}
       aria-label="Toggle sidebar"
-      className={`fb-slide-up-1${className ? ` ${className}` : ''}`}
+      className={
+        namesSlide(className) ? className : `fb-slide-right-1${className ? ` ${className}` : ''}`
+      }
       onClick={toggleSidebar}
       type="button"
     />
