@@ -4,7 +4,7 @@ import type { ReasoningUIPart } from 'ai';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
-import { formatElapsed } from './format-elapsed.js';
+import { formatDuration } from './format-elapsed.js';
 import { Markdown } from './markdown.js';
 import { Thinking } from './thinking.js';
 import { useLive, usePacedText } from './use-paced-text.js';
@@ -18,9 +18,7 @@ function useThoughtFor(live: boolean) {
     else if (startedAt.current !== undefined) {
       const started = startedAt.current;
 
-      setDuration(
-        (current) => current ?? Math.max(1, Math.round((Date.now() - started) / 1000)) * 1000,
-      );
+      setDuration((current) => current ?? Date.now() - started);
     }
   }, [live]);
 
@@ -31,19 +29,14 @@ export function ReasoningPart({ part }: { part: ReasoningUIPart }) {
   const live = useLive(part.state);
   const text = usePacedText(part.text, live);
   const duration = useThoughtFor(live);
+  const label = duration === undefined ? undefined : formatDuration(duration);
 
   if (part.state !== 'streaming' && !part.text.trim()) return null;
 
   return (
     <details className="fb-reasoning-part" data-part="reasoning" data-state={part.state}>
       <summary className="fb-reasoning-part__summary">
-        {live ? (
-          <Thinking />
-        ) : duration === undefined ? (
-          'Thought'
-        ) : (
-          `Thought for ${formatElapsed(duration)}`
-        )}
+        {live ? <Thinking /> : label ? `Thought for ${label}` : 'Thought'}
         <ChevronDownIcon className="fb-reasoning-part__chevron" aria-hidden />
       </summary>
       <div className="fb-reasoning-part__content">

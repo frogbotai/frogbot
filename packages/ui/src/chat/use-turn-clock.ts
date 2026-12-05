@@ -78,32 +78,56 @@ export function nextTurnClock(
 }
 
 /**
- * Whether the counter is out of sight, from the last tool, reasoning or text part of the turn's
- * reply: shown before any such part and on a tool call, hidden while reasoning streams and once
- * answer text has started.
+ * Whether the counter is out of sight, from the last tool, reasoning or non-blank text part of the
+ * turn's reply: shown before any such part and on a tool call, hidden once thinking or answer
+ * text has started, until the next tool call.
  */
 export function turnClockHidden(message: UIMessage | undefined) {
   const last =
     message?.role === 'assistant'
       ? message.parts
-          .filter((part) => isToolUIPart(part) || part.type === 'reasoning' || part.type === 'text')
+          .filter(
+            (part) =>
+              isToolUIPart(part) ||
+              part.type === 'reasoning' ||
+              (part.type === 'text' && part.text.trim() !== ''),
+          )
           .at(-1)
       : undefined;
 
-  if (!last || isToolUIPart(last)) return false;
-
-  return last.type === 'text' || (last.type === 'reasoning' && last.state === 'streaming');
+  return last !== undefined && !isToolUIPart(last);
 }
 
-/** The turn clock `Chat` hands to the working row; `undefined` when no turn is running. */
+/** The reply waits on the user: a tool approval, or a client tool that still needs its input. */
+export function turnWaitsOnUser(messages: UIMessage[], pending: boolean) {
+  const last = messages.at(-1);
+
+  return (
+    !pending &&
+    last?.role === 'assistant' &&
+    last.parts
+      .filter(isToolUIPart)
+      .some(
+        (part) =>
+          part.state === 'input-available' ||
+          (part.state === 'approval-requested' && part.approval.isAutomatic !== true),
+      )
+  );
+}
+
+/**
+ * The turn clock for the working row; `undefined` when no turn is running.
+ * Pass the chat's `messages` and `pending`; `waiting` defaults to `turnWaitsOnUser`.
+ */
 export function useTurnClock({
   messages,
   pending,
-  waiting,
+  waiting = turnWaitsOnUser(messages, pending),
 }: {
   messages: UIMessage[];
   pending: boolean;
-  waiting: boolean;
+  /** Overrides whether the turn waits on the user; `Chat` also clears it after a stop or an error. */
+  waiting?: boolean;
 }): TurnClock | undefined {
   const [state, setState] = useState<TurnClockState>();
   const last = messages.at(-1);

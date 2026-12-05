@@ -35,6 +35,7 @@
     color: var(--color-text-secondary);
     font-size: var(--fb-text-sm);
     font-variant-numeric: tabular-nums;
+    user-select: none;
   }
 
   .fb-working__label {
