@@ -24,7 +24,7 @@ Plugins run by `order`, lowest first, then in list order. `rolesPlugin` has `ord
 `rolesPlugin` adds a `roles` multi-select field to the `users` auth collection when roles are listed. Assignments store literal slugs. There is no role-definition collection, reserved role, implicit superuser, or automatic first-user promotion.
 
 ```ts
-import { allow, hasRole, rolesPlugin } from '@frogbotai/plugin-roles';
+import { allow, rolesPlugin } from '@frogbotai/plugin-roles';
 import type { CollectionConfig } from 'frogbot';
 
 rolesPlugin({
@@ -34,13 +34,13 @@ rolesPlugin({
 
 const access: NonNullable<CollectionConfig['access']> = {
   read: allow('admin', { role: 'member', own: 'owner' }),
-  update: ({ req }) => hasRole(req, 'admin', 'finance'),
+  update: allow('admin', 'finance'),
 };
 ```
 
-`allow` composes role strings, ownership clauses, and access functions. Every role must be named where it applies. Ownership clauses stamp the relationship on create and return a row filter for read, update, and delete. Boolean clauses also work for field and agent access.
+`allow` composes role strings, ownership clauses, and access functions. Every role must be named where it applies. Ownership clauses stamp the relationship on create and return a row filter for read, update, and delete. Boolean clauses also work for field, agent and tool access.
 
-Helpers exported by the package are `allow`, `hasRole`, `isLoggedIn`, `ownRows`, `rolesOf`, and `viaApiKey`. `resolveRoles` may provide a synchronous custom role source. `rolesFieldAccess` replaces access on the injected field. An empty role list makes the plugin inert.
+Helpers exported by the package are `allow`, `getRoles`, `hasRole`, `isLoggedIn`, `ownRows`, `rolesOf`, and `viaApiKey`. `resolveRoles` may provide a custom role source, sync or async, such as a `memberships` collection read with `overrideAccess: true`. Check roles with `allow()` or `await getRoles(req)`, which work with every resolver; `hasRole` and `rolesOf` throw once the resolver is async. `rolesFieldAccess` replaces access on the injected field. An empty role list makes the plugin inert.
 
 ## API keys plugin
 

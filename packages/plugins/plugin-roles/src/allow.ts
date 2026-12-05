@@ -1,7 +1,8 @@
 import type { FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
-import { resolveRequestRoles } from './resolve.js';
+import { assertListed } from './errors.js';
+import { listedRolesForRequest, resolveRequestRoles, resolverForRequest } from './resolve.js';
 import type {
   BooleanClause,
   Clause,
@@ -14,6 +15,7 @@ import type {
 export const compiledAccess = Symbol('frogbot.compiledAccess');
 
 export type CompiledBinding = {
+  booleanOnly?: boolean;
   operation?: string;
   polymorphicOwnFields: ReadonlySet<string>;
   resolver: RoleResolver;
@@ -47,6 +49,38 @@ function ownWhere(req: FrogBotRequest, field: string, polymorphic: boolean): Whe
   return { [field]: { equals: value } };
 }
 
+const booleanOnlyKeys = ['agent', 'call', 'model', 'scope', 'siblingData'];
+
+function slugOf(value: unknown): string | undefined {
+  const slug = (value as { slug?: unknown } | undefined)?.slug;
+
+  return typeof slug === 'string' ? slug : undefined;
+}
+
+function unboundWhere(args: RoleAccessArgs): string {
+  const tool = 'tool' in args ? slugOf(args.tool) : undefined;
+  if (tool) return `tool '${tool}'`;
+  const agent = 'agent' in args ? slugOf(args.agent) : undefined;
+  if (agent) return `agent '${agent}'`;
+
+  return 'an access function added after plugin-roles';
+}
+
+function requestBinding<TArgs extends RoleAccessArgs>(
+  args: TArgs,
+  clauses: readonly Clause<TArgs>[],
+): CompiledBinding {
+  const listed = listedRolesForRequest(args.req);
+  if (listed) assertListed(clauses, unboundWhere(args), listed);
+
+  return {
+    booleanOnly: booleanOnlyKeys.some((key) => key in args),
+    polymorphicOwnFields: new Set(),
+    resolver: resolverForRequest(args.req),
+    roles: listed ?? new Set(),
+  };
+}
+
 function compile<TArgs extends RoleAccessArgs, TResult extends boolean | Where>(
   clauses: readonly Clause<TArgs>[],
   binding?: CompiledBinding,
@@ -54,8 +88,15 @@ function compile<TArgs extends RoleAccessArgs, TResult extends boolean | Where>(
   const access = async (args: TArgs): Promise<boolean | Where> => {
     const req = args.req;
     if (!req.user) return false;
-    const configured = binding?.roles ?? new Set<string>();
-    const assigned: readonly string[] = resolveRequestRoles(req, binding?.resolver);
+    const bound = binding ?? requestBinding(args, clauses);
+    const configured = bound.roles;
+    let assigned: readonly string[];
+    try {
+      assigned = await resolveRequestRoles(req, bound.resolver);
+    } catch {
+      return false;
+    }
+
     const wheres: Where[] = [];
 
     for (const clause of clauses) {
@@ -66,18 +107,17 @@ function compile<TArgs extends RoleAccessArgs, TResult extends boolean | Where>(
 
       if (isOwnClause(clause)) {
         if (!configured.has(clause.role) || !assigned.includes(clause.role)) continue;
-        if (binding?.operation === 'create') return true;
+        if (!binding) continue;
+        if (bound.operation === 'create') return true;
 
-        wheres.push(
-          ownWhere(req, clause.own, binding?.polymorphicOwnFields.has(clause.own) ?? false),
-        );
+        wheres.push(ownWhere(req, clause.own, bound.polymorphicOwnFields.has(clause.own)));
 
         continue;
       }
 
       const result = await (clause as ClauseFunction<TArgs>)(args);
       if (result === true) return true;
-      if (result !== false) wheres.push(result);
+      if (result !== false && !bound.booleanOnly) wheres.push(result);
     }
 
     if (wheres.length === 0) return false;

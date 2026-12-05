@@ -10,6 +10,8 @@ import {
 import { formatLabels } from 'payload';
 
 import { bindCompiledAccess, compiledAccess, isCompiledAccess } from './allow.js';
+import { bindAgents } from './bindAgents.js';
+import { assertListed, nearest } from './errors.js';
 import { defaultRoleResolver, resolveRequestRoles, withRoleResolver } from './resolve.js';
 import type { NormalizedRole, RoleResolver, RolesPluginOptions } from './types.js';
 import { normalizeRoles } from './types.js';
@@ -17,7 +19,7 @@ import { normalizeRoles } from './types.js';
 type RolesTypeTransform = NonNullable<NonNullable<FrogBotConfig['typescript']>['schema']>[number];
 
 export { allow } from './allow.js';
-export { hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from './predicates.js';
+export { getRoles, hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from './predicates.js';
 export type {
   Clause,
   ClauseFunction,
@@ -64,51 +66,30 @@ function withRolesType(config: FrogBotConfig, roleSlugs: readonly string[]): Fro
   };
 }
 
-function bindFields(
-  fields: Field[],
-  roles: ReadonlySet<string>,
-  resolver: RoleResolver,
-  authCollection: boolean,
-): Field[] {
+function bindFields(fields: Field[], roles: ReadonlySet<string>, resolver: RoleResolver): Field[] {
   return fields.map((field) => {
     let next = field;
-    const generatedRolesField = authCollection && 'name' in next && next.name === 'roles';
     if ('access' in next && next.access) {
       const access = Object.fromEntries(
-        Object.entries(next.access).map(([operation, value]) => {
-          if (!isCompiledAccess(value)) return [operation, value];
-          if (!generatedRolesField) {
-            for (const clause of value[compiledAccess].clauses) {
-              const role =
-                typeof clause === 'string'
-                  ? clause
-                  : typeof clause === 'object'
-                    ? clause.role
-                    : undefined;
-
-              if (role && !roles.has(role)) {
-                throw new Error(`[plugin-roles] Role '${role}' is not listed in rolesPlugin().`);
-              }
-            }
-          }
-
-          return [
-            operation,
-            bindCompiledAccess(value, {
-              operation,
-              polymorphicOwnFields: new Set(),
-              resolver,
-              roles,
-            }),
-          ];
-        }),
+        Object.entries(next.access).map(([operation, value]) => [
+          operation,
+          isCompiledAccess(value)
+            ? bindCompiledAccess(value, {
+                booleanOnly: true,
+                operation,
+                polymorphicOwnFields: new Set(),
+                resolver,
+                roles,
+              })
+            : value,
+        ]),
       );
 
       next = { ...next, access };
     }
 
     if ('fields' in next && Array.isArray(next.fields)) {
-      next = { ...next, fields: bindFields(next.fields, roles, resolver, false) };
+      next = { ...next, fields: bindFields(next.fields, roles, resolver) };
     }
 
     if ('tabs' in next && Array.isArray(next.tabs)) {
@@ -116,7 +97,7 @@ function bindFields(
         ...next,
         tabs: next.tabs.map((tab) => ({
           ...tab,
-          fields: bindFields(tab.fields, roles, resolver, false),
+          fields: bindFields(tab.fields, roles, resolver),
         })),
       };
     }
@@ -126,6 +107,7 @@ function bindFields(
 }
 
 function bindCollectionAccess(
+  slug: string,
   access: CollectionAccess | undefined,
   listed: ReadonlySet<string>,
   resolver: RoleResolver,
@@ -137,18 +119,11 @@ function bindCollectionAccess(
     Object.entries(access).map(([operation, value]) => {
       if (!isCompiledAccess(value)) return [operation, value];
 
-      for (const clause of value[compiledAccess].clauses) {
-        const role =
-          typeof clause === 'string'
-            ? clause
-            : typeof clause === 'object'
-              ? clause.role
-              : undefined;
-
-        if (role && !listed.has(role)) {
-          throw new Error(`[plugin-roles] Role '${role}' is not listed in rolesPlugin().`);
-        }
-      }
+      assertListed(
+        value[compiledAccess].clauses,
+        `collection '${slug}' access.${operation}`,
+        listed,
+      );
 
       const polymorphicOwnFields = new Set(
         value[compiledAccess].clauses.flatMap((clause) =>
@@ -186,7 +161,13 @@ function bindJobs(
 
       return {
         ...collection,
-        access: bindCollectionAccess(collection.access, listed, resolver, () => false),
+        access: bindCollectionAccess(
+          collection.slug,
+          collection.access,
+          listed,
+          resolver,
+          () => false,
+        ),
       };
     },
   };
@@ -200,32 +181,31 @@ function bindAccess(
   const listed = new Set(roleSlugs);
   const collections = config.collections.map((collection) => {
     const fields = namedFields(collection.fields);
-    const access = bindCollectionAccess(collection.access, listed, resolver, (own) => {
-      const field = fields.find(({ name }) => name === own);
+    const access = bindCollectionAccess(
+      collection.slug,
+      collection.access,
+      listed,
+      resolver,
+      (own) => {
+        const field = fields.find(({ name }) => name === own);
 
-      return field?.type === 'relationship' && Array.isArray(field.relationTo);
-    });
+        return field?.type === 'relationship' && Array.isArray(field.relationTo);
+      },
+    );
 
     const create = collection.access?.create;
     const own = isCompiledAccess(create)
       ? create[compiledAccess].clauses.filter((clause) => typeof clause === 'object')
       : [];
 
-    const boundFields = bindFields(
-      collection.fields,
-      listed,
-      resolver,
-      collection.slug === 'users',
-    );
+    const boundFields = bindFields(collection.fields, listed, resolver);
 
     if (own.length === 0) return { ...collection, access, fields: boundFields };
-    const stamp: NonNullable<NonNullable<CollectionConfig['hooks']>['beforeChange']>[number] = ({
-      data,
-      operation,
-      req,
-    }) => {
+    const stamp: NonNullable<
+      NonNullable<CollectionConfig['hooks']>['beforeChange']
+    >[number] = async ({ data, operation, req }) => {
       if (operation !== 'create' || !req.user) return data;
-      const assigned = resolveRequestRoles(req, resolver);
+      const assigned = await resolveRequestRoles(req, resolver);
 
       return own.reduce(
         (next, clause) =>
@@ -250,31 +230,9 @@ function bindAccess(
   return {
     ...config,
     collections,
+    ...bindAgents(config, listed, resolver),
     ...(config.jobs ? { jobs: bindJobs(config.jobs, listed, resolver) } : {}),
   };
-}
-
-function distance(left: string, right: string): number {
-  const row = Array.from({ length: right.length + 1 }, (_, index) => index);
-
-  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
-    let previous = row[0];
-    row[0] = leftIndex;
-
-    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
-      const current = row[rightIndex];
-
-      row[rightIndex] = Math.min(
-        row[rightIndex] + 1,
-        row[rightIndex - 1] + 1,
-        previous + (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1),
-      );
-
-      previous = current;
-    }
-  }
-
-  return row[right.length];
 }
 
 function namedFields(fields: Field[]): Array<Field & { name: string }> {
@@ -293,6 +251,7 @@ function namedFields(fields: Field[]): Array<Field & { name: string }> {
 
 function validateCompiledAccess(config: FrogBotConfig, roleSlugs: readonly string[]): void {
   const authSlug = 'users';
+  const listed = new Set(roleSlugs);
 
   for (const collection of config.collections) {
     const fields = namedFields(collection.fields);
@@ -314,12 +273,13 @@ function validateCompiledAccess(config: FrogBotConfig, roleSlugs: readonly strin
 
         const field = fields.find(({ name }) => name === clause.own);
         if (!field || field.type !== 'relationship') {
-          const nearest = fields
-            .map(({ name }) => name)
-            .sort((a, b) => distance(a, clause.own) - distance(b, clause.own))[0];
+          const suggestion = nearest(
+            clause.own,
+            fields.map(({ name }) => name),
+          );
 
           throw new Error(
-            `[plugin-roles] own field '${clause.own}' on '${collection.slug}' must be a relationship to '${authSlug}'${nearest ? `; did you mean '${nearest}'?` : '.'}`,
+            `[plugin-roles] own field '${clause.own}' on '${collection.slug}' must be a relationship to '${authSlug}'${suggestion ? `; did you mean '${suggestion}'?` : '.'}`,
           );
         }
 
@@ -333,24 +293,16 @@ function validateCompiledAccess(config: FrogBotConfig, roleSlugs: readonly strin
     }
 
     for (const field of fields) {
-      if (collection.slug === authSlug && field.name === 'roles') continue;
       if (!('access' in field) || !field.access) continue;
 
       for (const value of Object.values(field.access)) {
         if (!isCompiledAccess(value)) continue;
 
-        for (const clause of value[compiledAccess].clauses) {
-          const role =
-            typeof clause === 'string'
-              ? clause
-              : typeof clause === 'object'
-                ? clause.role
-                : undefined;
-
-          if (role && !roleSlugs.includes(role)) {
-            throw new Error(`[plugin-roles] Role '${role}' is not listed in rolesPlugin().`);
-          }
-        }
+        assertListed(
+          value[compiledAccess].clauses,
+          `field '${field.name}' of collection '${collection.slug}'`,
+          listed,
+        );
 
         if (value[compiledAccess].clauses.some((clause) => typeof clause === 'object')) {
           throw new Error(
@@ -420,7 +372,7 @@ const rolesPluginDefinition = definePlugin<RolesResolvedOptions>({
     const result = {
       ...config,
       collections,
-      custom: withRoleResolver(config.custom, resolver),
+      custom: withRoleResolver(config.custom, resolver, new Set(roleSlugs)),
     } as FrogBotConfig;
 
     validateCompiledAccess(result, roleSlugs);

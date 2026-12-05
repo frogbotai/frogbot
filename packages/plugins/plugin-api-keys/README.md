@@ -47,10 +47,14 @@ Collection overrides merge with the generated fields, access, endpoints, hooks, 
 The plugin has no role system of its own. Keys are owner-scoped. To layer roles on top, install `@frogbotai/plugin-roles` and pass `canRevokeAnyKey` and collection access:
 
 ```ts
-import { allow, hasRole } from '@frogbotai/plugin-roles';
+import { allow, getRoles } from '@frogbotai/plugin-roles';
 
 apiKeysPlugin({
-  canRevokeAnyKey: (req) => hasRole(req, 'admin', 'support'),
+  canRevokeAnyKey: (req) =>
+    getRoles(req).then(
+      (roles) => roles.includes('admin') || roles.includes('support'),
+      () => false,
+    ),
   collection: {
     access: {
       read: allow('auditor', 'support', { role: 'member', own: 'owner' }),
