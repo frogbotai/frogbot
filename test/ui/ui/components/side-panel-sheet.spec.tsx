@@ -155,4 +155,30 @@ describe('side panel host: sheet focus and resize bounds', () => {
 
     window.history.replaceState(null, '', '/');
   });
+
+  it("leaves the app's dialog and toast containers usable while the sheet is open", () => {
+    stubSheet(true);
+
+    render(
+      <SidePanelProvider param={false}>
+        <Capture />
+        <div className="template">
+          <main>
+            <button type="button">Open report</button>
+          </main>
+          <SidePanelHost label="Chat panel">
+            <button type="button">Close</button>
+          </SidePanelHost>
+        </div>
+        <div className="payload__modal-container" data-testid="modals" />
+        <div className="payload-toast-container" data-testid="toasts" />
+      </SidePanelProvider>,
+    );
+
+    act(() => void panel.open(file));
+
+    expect(screen.getByRole('main').hasAttribute('inert')).toBe(true);
+    expect(screen.getByTestId('modals').hasAttribute('inert')).toBe(false);
+    expect(screen.getByTestId('toasts').hasAttribute('inert')).toBe(false);
+  });
 });
