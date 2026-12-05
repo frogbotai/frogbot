@@ -328,6 +328,56 @@ describe('artifact round 2', () => {
       expect(card.textContent).toContain('nothing was saved');
     });
 
+    it('leaves the next call on the same artifact running, not stopped', async () => {
+      const { adapter } = makeServer({ a1: { content: 'Old', revision: 2 } });
+      const first = toolPart('artifact_write', 'w1', 'input-streaming', {
+        id: 'a1',
+        baseRevision: 2,
+        content: 'Agent dra',
+      });
+
+      const view = (parts: DynamicToolUIPart[]) => (
+        <ChatProvider adapter={adapter} artifactKinds={kinds}>
+          <ChatShell panel={<ChatPanel />}>
+            <Capture />
+            {parts.map((part) => (
+              <ToolPart key={part.toolCallId} part={part} />
+            ))}
+          </ChatShell>
+        </ChatProvider>
+      );
+
+      const { rerender } = render(view([first]));
+
+      await tick();
+      await waitFor(() => expect(screen.getByTestId('probe').dataset.streaming).toBe('true'));
+      act(() => store!.endStreams());
+
+      rerender(
+        view([
+          first,
+          toolPart('artifact_read', 'r1', 'input-available', { id: 'a1' }),
+          toolPart('artifact_write', 'w2', 'input-available', {
+            id: 'a1',
+            baseRevision: 2,
+            content: 'Again',
+          }),
+        ]),
+      );
+
+      await tick();
+
+      const status = (name: string, index = 0) => {
+        const cards = document.querySelectorAll(`[data-artifact-call="${name}"]`);
+
+        return cards.item(index)?.getAttribute('data-status');
+      };
+
+      expect(status('artifact_read')).toBe('running');
+      expect(status('artifact_write', 1)).toBe('running');
+      expect(status('artifact_write', 0)).toBe('error');
+    });
+
     it('names a refused write as not written', async () => {
       const { adapter } = makeServer({ a1: { content: 'Old', revision: 2 } });
       const part = toolPart(
