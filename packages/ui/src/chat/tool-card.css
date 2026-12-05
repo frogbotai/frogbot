@@ -134,6 +134,7 @@
 
   .fb-tool-card--line .fb-tool-card__header {
     align-items: center;
+    justify-content: flex-start;
     gap: 0.5rem;
   }
 
@@ -166,6 +167,11 @@
   }
 
   .fb-tool-card--line .fb-tool-card__text {
+    flex: 0 1 auto;
+    text-align: start;
+  }
+
+  .fb-tool-card--line .fb-tool-card__subtitle {
     flex: 0 1 auto;
   }
 
