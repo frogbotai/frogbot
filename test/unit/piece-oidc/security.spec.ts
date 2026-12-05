@@ -363,5 +363,9 @@ describe('scopes for requested claims', () => {
         }),
       ).toThrow('`groupsClaim` must be a non-empty name without spaces.');
     }
+
+    expect(() =>
+      createOidc({ issuer: 'https://login.example.com', oauth, groupsClaim: 'roles' }),
+    ).toThrow('`groupsClaim` needs `claims` to list `groups`.');
   });
 });
