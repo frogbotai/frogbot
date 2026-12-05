@@ -151,7 +151,11 @@ function toolWords({
 
   const count = distinctCalls(pile);
 
-  return count > 1 ? `used ${label} ×${count}` : `used ${label}`;
+  return count > 1 ? `used ${midSentence(label)} ×${count}` : `used ${midSentence(label)}`;
+}
+
+function midSentence(label: string): string {
+  return /^\p{Lu}\p{Ll}*(?:\s|$)/u.test(label) ? lowerFirst(label) : label;
 }
 
 function distinctCalls(pile: readonly RunToolPart[]): number {

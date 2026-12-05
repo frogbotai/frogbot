@@ -42,6 +42,7 @@ import type { ComposerCommand } from './composer/context.js';
 import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
+import { interruptCalls } from './interrupted.js';
 import { Message } from './message.js';
 import { MessageActions } from './message-actions.js';
 import { MessageEditor } from './message-editor.js';
@@ -381,8 +382,20 @@ function ChatInner({
         dropEntries((entry) => entry.id === messageId);
       }
     },
-    onFinish: ({ isAbort, isError }) => {
-      endTurn(isError || (isAbort && !stopped.current));
+    onFinish: ({ isAbort, isError, message }) => {
+      const stoppedByPerson = isAbort && stopped.current;
+
+      endTurn(isError || (isAbort && !stoppedByPerson));
+
+      if (stoppedByPerson && message.role === 'assistant') {
+        chat.setMessages((messages) =>
+          messages.map((candidate) =>
+            candidate.id === message.id
+              ? { ...candidate, parts: interruptCalls(candidate.parts) }
+              : candidate,
+          ),
+        );
+      }
 
       if (flushChatId()) window.setTimeout(emitChatMutation, 2_500);
 

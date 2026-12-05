@@ -75,7 +75,7 @@ describe('summarizeRuns', () => {
   ];
 
   it('piles calls by tool, biggest first with ties in first-appearance order, lowercasing later piles', () => {
-    expect(summarize(parts)).toEqual({ 'a+6': 'Read 3 pages, used Fetch URL ×2, ran a command' });
+    expect(summarize(parts)).toEqual({ 'a+6': 'Read 3 pages, used fetch URL ×2, ran a command' });
   });
 
   it('reads per-language summaries and labels in the reader’s language', () => {
@@ -107,7 +107,7 @@ describe('summarizeRuns', () => {
   it('makes no past-tense claim for a call still running or stopped before it finished', () => {
     expect(
       summarize([call('read_page', 'a', { state: 'input-available', output: undefined }), text]),
-    ).toEqual({ 'a+1': 'Used Read page' });
+    ).toEqual({ 'a+1': 'Used read page' });
   });
 
   it('splits a run at failed, denied and approval-waiting calls, and at interactive cards', () => {
@@ -228,7 +228,7 @@ describe('summarizeRuns', () => {
       logger: logger as unknown as FrogBotRequest['frogbot']['logger'],
     });
 
-    expect(result).toEqual({ 'a+2': 'Used Broken tool ×2' });
+    expect(result).toEqual({ 'a+2': 'Used broken tool ×2' });
     expect(logger.warn).toHaveBeenCalledOnce();
   });
 

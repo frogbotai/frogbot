@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../componen
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import { type IconName, iconRegistry } from '../icons/registry.js';
+import { isInterruptedCall } from './interrupted.js';
 import { LinkList, type LinkListItem } from './link-list.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolApproval } from './tool-approval.js';
@@ -87,10 +88,13 @@ export function ToolCard({
   );
 }
 
-/** The card status for a tool part's state. */
+/**
+ * The card status for a tool part's state. A call a stop cut off is `stopped`, not `error`: live,
+ * while `aborted`, and once settled as an interrupted `output-error`.
+ */
 export function toolCardStatus(part: ToolPartValue, aborted = false): ToolCardStatus {
   if (part.state === 'output-available') return 'done';
-  if (part.state === 'output-error') return 'error';
+  if (part.state === 'output-error') return isInterruptedCall(part) ? 'stopped' : 'error';
   if (part.state === 'output-denied') return 'denied';
   if (part.state === 'approval-requested' && part.approval.isAutomatic !== true) return 'awaiting';
 
