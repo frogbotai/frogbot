@@ -209,6 +209,7 @@ describe(`beforeSignIn and finishSignIn [${process.env.FROGBOT_DATABASE || 'sqli
       expect.objectContaining({
         method: 'work',
         returnTo: '/control/account',
+        claims: {},
         user: expect.objectContaining({ email: 'paused@example.com' }),
         collection: expect.objectContaining({ slug: 'users' }),
       }),

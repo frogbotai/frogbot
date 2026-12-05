@@ -21,7 +21,13 @@ const idToken = (claims: Record<string, unknown>) =>
     .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
     .join('.');
 
-type Person = { sub: string; email: string; name?: string; email_verified?: boolean | string };
+type Person = {
+  sub: string;
+  email: string;
+  name?: string;
+  email_verified?: boolean | string;
+  groups?: unknown;
+};
 
 describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
   let frogbot: FrogBotInstance;
@@ -39,13 +45,20 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
   const tokens = new Map<string, Person>();
   const refusals: string[] = [];
   const discoveries: string[] = [];
+  const hookCalls: { method: string; claims: Record<string, unknown> }[] = [];
 
   const request = (path: string | URL, init: RequestInit = {}) =>
     fetch(new URL(path, baseURL), { ...init, redirect: 'manual' });
 
   const start = (method: string) => request(`/api/users/sign-in/${method}`);
 
-  const signIn = async (method: string, issuer: string, person: Person) => {
+  const signIn = async (
+    method: string,
+    issuer: string,
+    person: Person,
+    scope = 'openid email profile',
+    headers: Record<string, string> = {},
+  ) => {
     const started = await start(method);
 
     expect(started.status).toBe(302);
@@ -57,7 +70,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
       response_type: 'code',
       client_id: CLIENT_ID,
       redirect_uri: `${baseURL}/api/users/sign-in/${method}/callback`,
-      scope: 'openid email profile',
+      scope,
       code_challenge_method: 'S256',
     });
 
@@ -75,7 +88,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
     callback.searchParams.set('state', authorize.searchParams.get('state')!);
 
     return request(callback, {
-      headers: { cookie: started.headers.get('set-cookie')!.split(';')[0] },
+      headers: { cookie: started.headers.get('set-cookie')!.split(';')[0], ...headers },
     });
   };
 
@@ -191,6 +204,20 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
               createOidc({ issuer: `${idpURL}/sso`, oauth }),
               createOkta({ issuer: `${idpURL}/oauth2/default`, oauth }),
               createOidc({ issuer: `${idpURL}/wrong`, oauth, slug: 'wrong' }),
+              createOkta({
+                issuer: `${idpURL}/oauth2/groups`,
+                oauth,
+                slug: 'okta-groups',
+                claims: ['groups'],
+              }),
+              createOkta({ issuer: idpURL, oauth, slug: 'okta-org', claims: ['groups'] }),
+            ],
+          },
+          hooks: {
+            beforeSignIn: [
+              ({ method, claims }) => {
+                hookCalls.push({ method, claims });
+              },
             ],
           },
           fields: [{ name: 'name', type: 'text' }],
@@ -217,6 +244,7 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
   beforeEach(() => {
     openSignUps = false;
     refusals.length = 0;
+    hookCalls.length = 0;
   });
 
   it('signs a new person up through the discovered endpoints, with a working session', async () => {
@@ -305,6 +333,80 @@ describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite
 
     expect(response.status).toBe(403);
     expect(await users('bob@example.com')).toEqual([]);
+  });
+
+  it('passes requested userinfo claims to beforeSignIn, with no groups scope on a custom authorization server', async () => {
+    const response = await signIn('okta-groups', `${idpURL}/oauth2/groups`, {
+      sub: '00u1',
+      email: 'ada@example.com',
+      groups: ['app-admins', 'app-users'],
+    });
+
+    expect(response.status).toBe(200);
+    expect(hookCalls).toEqual([
+      { method: 'okta-groups', claims: { groups: ['app-admins', 'app-users'] } },
+    ]);
+  });
+
+  it('asks the Okta org authorization server for the groups scope', async () => {
+    const response = await signIn(
+      'okta-org',
+      idpURL,
+      { sub: '00u1', email: 'ada@example.com', groups: ['app-admins'] },
+      'openid email profile groups',
+    );
+
+    expect(response.status).toBe(200);
+    expect(hookCalls).toEqual([{ method: 'okta-org', claims: { groups: ['app-admins'] } }]);
+  });
+
+  it('passes empty claims when the method asked for none, even if userinfo sends groups', async () => {
+    const response = await signIn('okta', `${idpURL}/oauth2/default`, {
+      sub: '00u1',
+      email: 'ada@example.com',
+      groups: ['app-admins'],
+    });
+
+    expect(response.status).toBe(200);
+    expect(hookCalls).toEqual([{ method: 'okta', claims: {} }]);
+  });
+
+  it('refuses a sign-in whose userinfo lacks a requested claim, or sends groups that are not a list', async () => {
+    openSignUps = true;
+
+    const details = {
+      missing: 'Okta sent no `groups` claim, so the sign-in was refused.',
+      'app-admins':
+        "Okta sent a `groups` claim that isn't a list of names, so the sign-in was refused.",
+    };
+
+    for (const [groups, detail] of Object.entries(details)) {
+      const response = await signIn('okta-groups', `${idpURL}/oauth2/groups`, {
+        sub: '00u3',
+        email: 'cy@example.com',
+        ...(groups === 'missing' ? {} : { groups }),
+      });
+
+      expect(response.status).toBe(403);
+      expect(session(response)).toBeUndefined();
+      expect(await response.json()).toMatchObject({ code: 'oauth.claims', detail });
+    }
+
+    expect(hookCalls).toEqual([]);
+    expect(await users('cy@example.com')).toEqual([]);
+  });
+
+  it('tells a browser refused for a missing claim that the account is not allowed', async () => {
+    const response = await signIn(
+      'okta-groups',
+      `${idpURL}/oauth2/groups`,
+      { sub: '00u3', email: 'cy@example.com' },
+      'openid email profile',
+      { accept: 'text/html' },
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toMatch(/\?error=access_denied$/);
   });
 
   it('refuses to start when the discovery document names another issuer', async () => {

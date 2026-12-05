@@ -89,7 +89,11 @@ export async function saveOAuthConnection({
     piece: piece.piece,
     method: 'oauth',
     credential,
-    account: linked,
+    account: linked && {
+      id: linked.id,
+      label: linked.label,
+      ...(linked.email === undefined ? {} : { email: linked.email }),
+    },
     ...metadata,
     ...(reconnect === undefined ? {} : { reconnect }),
   });

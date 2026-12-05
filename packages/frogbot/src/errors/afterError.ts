@@ -30,11 +30,21 @@ export function recordAppErrorResult(req: object, result: unknown): void {
 
 export const PROBLEM_CONTENT_TYPE = 'application/json';
 
-/** The incoming `X-Request-Id`, or a new `req_<16 hex>` id. */
+const generatedIds = new WeakMap<Headers, string>();
+
+/**
+ * The incoming `X-Request-Id`, or a new `req_<16 hex>` id, the same for every call with the same
+ * request, so a warning logged before the error carries the id its response sends.
+ */
 export function requestIdFor(req: { headers?: Headers } | undefined): string {
   const incoming = req?.headers?.get('x-request-id')?.trim();
+  if (incoming && incoming.length <= 128) return incoming;
+  if (!req?.headers) return `req_${randomBytes(8).toString('hex')}`;
 
-  return incoming && incoming.length <= 128 ? incoming : `req_${randomBytes(8).toString('hex')}`;
+  const id = generatedIds.get(req.headers) ?? `req_${randomBytes(8).toString('hex')}`;
+  generatedIds.set(req.headers, id);
+
+  return id;
 }
 
 /** The headers a `Problem` response carries: its type, request id, retry delay and the error's own. */
