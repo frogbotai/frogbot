@@ -320,8 +320,8 @@ describe('bedrockReasoningEffort: caller options win', () => {
     }
   });
 
-  it('chat: Nova high drops temperature, topP and topK, which Nova rejects with it', async () => {
-    const sampling = { temperature: 0.7, top_p: 0.9 };
+  it('chat: Nova high drops temperature, topP, topK and maxTokens, which Nova rejects with it', async () => {
+    const sampling = { temperature: 0.7, top_p: 0.9, max_tokens: 2000 };
     const high = await chat({
       model: 'bedrock/us.amazon.nova-2-lite-v1:0',
       reasoning_effort: 'high',
@@ -336,6 +336,7 @@ describe('bedrockReasoningEffort: caller options win', () => {
 
     expect(high).not.toHaveProperty('inferenceConfig.temperature');
     expect(high).not.toHaveProperty('inferenceConfig.topP');
-    expect(low['inferenceConfig']).toMatchObject({ temperature: 0.7, topP: 0.9 });
+    expect(high).not.toHaveProperty('inferenceConfig.maxTokens');
+    expect(low['inferenceConfig']).toMatchObject({ temperature: 0.7, topP: 0.9, maxTokens: 2000 });
   });
 });
