@@ -127,16 +127,14 @@ function toolWords({
 }: SummarizeProps & { name: string; pile: RunToolPart[] }): string {
   const tool = tools.get(name);
   const summary = tool?.summary;
-  const arrived = pile.filter(({ state }) => state !== 'input-streaming');
+  const finished = pile.filter(({ state }) => state === 'output-available');
 
-  if (summary !== undefined && arrived.length > 0) {
+  if (summary !== undefined && finished.length > 0) {
     try {
       const words =
         typeof summary === 'function'
           ? summary({
-              calls: arrived.map(({ input, output, state }) =>
-                state === 'output-available' ? { input, output } : { input },
-              ),
+              calls: finished.map(({ input, output }) => ({ input, output })),
               i18n,
               t: i18n.t,
             })
