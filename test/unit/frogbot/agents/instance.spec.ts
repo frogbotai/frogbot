@@ -61,9 +61,11 @@ const cacheMarkers = vi.hoisted(() => {
 
   return {
     strip(prepared: Record<string, unknown>): Record<string, unknown> {
-      const instructions = prepared.instructions as Message & { content: string };
+      const [instructions, ...tail] = prepared.instructions as (Message & { content: string })[];
 
-      if (!marked(instructions)) throw new Error('The instructions carry no cache marker.');
+      if (!marked(instructions) || tail.some(marked)) {
+        throw new Error('Only the first system message should carry a cache marker.');
+      }
 
       const prepareStep = prepared.prepareStep as (args: unknown) => Promise<Step>;
 
@@ -1505,7 +1507,9 @@ describe('agent steer messages', () => {
 
     await expect(prepareStep({ messages })).resolves.toEqual({
       model: expect.anything(),
-      instructions: expect.objectContaining({ role: 'system', content: 'Help' }),
+      instructions: expect.arrayContaining([
+        expect.objectContaining({ role: 'system', content: 'Help' }),
+      ]),
       providerOptions: { openai: { promptCacheKey: 'chat:chat-1' } },
       messages: [...messages, { role: 'user', content: [{ type: 'text', text: 'Faster' }] }],
     });
@@ -1539,7 +1543,9 @@ describe('agent steer messages', () => {
 
     expect(step).toEqual({
       model: expect.anything(),
-      instructions: expect.objectContaining({ role: 'system', content: 'Help' }),
+      instructions: expect.arrayContaining([
+        expect.objectContaining({ role: 'system', content: 'Help' }),
+      ]),
       providerOptions: { openai: { promptCacheKey: 'chat:chat-1' } },
       messages,
     });
@@ -2110,7 +2116,7 @@ describe('agent setup', () => {
     });
     await expect(prepared.prepareStep({ messages: userMessage, stepNumber: 0 })).resolves.toEqual({
       model: expect.objectContaining({ modelId: THINKER, specificationVersion: 'v4' }),
-      instructions: expect.objectContaining({ role: 'system' }),
+      instructions: expect.arrayContaining([expect.objectContaining({ role: 'system' })]),
       providerOptions: {
         local: { reasoningEffort: 'high' },
         openai: { promptCacheKey: 'chat:chat-1' },
@@ -2151,7 +2157,7 @@ describe('agent setup', () => {
     });
     await expect(prepared.prepareStep({ messages: userMessage, stepNumber: 0 })).resolves.toEqual({
       model: { modelId: THINKER },
-      instructions: expect.objectContaining({ role: 'system' }),
+      instructions: expect.arrayContaining([expect.objectContaining({ role: 'system' })]),
       providerOptions: { openai: { promptCacheKey: expect.stringMatching(/^agent:/) } },
       messages: userMessage,
     });

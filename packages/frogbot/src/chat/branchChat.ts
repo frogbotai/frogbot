@@ -2,6 +2,12 @@ import type { UIMessage } from 'ai';
 import { generateId } from 'ai';
 import { commitTransaction, initTransaction, killTransaction, NotFound } from 'payload';
 
+import {
+  BASELINE_FIELD,
+  loadBaseline,
+  loadTurnContexts,
+  TURN_CONTEXT_FIELD,
+} from '../agents/context/store.js';
 import type { DocID } from '../collections/config/types.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -119,6 +125,11 @@ export async function branchChat({
       sourceTitle,
     });
 
+    const [baseline, contexts] = await Promise.all([
+      loadBaseline({ req, chatId: source.id }),
+      loadTurnContexts({ req, chatId: source.id, ids: messages.map(({ id }) => String(id)) }),
+    ]);
+
     const chat = await req.frogbot.create({
       collection: config.chatsSlug,
       data: {
@@ -126,6 +137,7 @@ export async function branchChat({
         user: ownerId,
         agent: source.agent,
         lastMessageAt: new Date().toISOString(),
+        ...(baseline ? { [BASELINE_FIELD]: { [baseline.actor ?? '']: baseline } } : {}),
       },
       depth: 0,
       req,
@@ -144,6 +156,7 @@ export async function branchChat({
           role: message.role,
           parts: repairInterruptedParts(message.parts as UIMessage['parts']),
           metadata: message.metadata,
+          [TURN_CONTEXT_FIELD]: contexts.get(String(message.id)) ?? null,
           model: message.model ?? null,
           reasoning: message.reasoning ?? null,
         },

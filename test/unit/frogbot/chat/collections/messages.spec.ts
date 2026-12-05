@@ -72,6 +72,7 @@ describe('defaultMessagesCollection', () => {
       'reasoning',
       'author',
       'settlements',
+      'context',
       'version',
       'usage',
     ]);
@@ -115,6 +116,20 @@ describe('defaultMessagesCollection', () => {
       expect(await access?.update?.({ req: reqWithUser('u1') } as never)).toBe(false);
     },
   );
+
+  it('hides stored turn context from clients: no read, create or update', async () => {
+    const access = (
+      field('context') as {
+        access?: { read?: FieldAccess; create?: FieldAccess; update?: FieldAccess };
+      }
+    ).access;
+
+    for (const kind of ['read', 'create', 'update'] as const) {
+      expect(await access?.[kind]?.({ req: reqWithUser('u1') } as never)).toBe(false);
+    }
+
+    expect(field('context')).toMatchObject({ type: 'json', admin: { hidden: true } });
+  });
 
   it('types parts as UIMessage parts via jsonSchema', () => {
     const parts = collection.fields.find((f) => 'name' in f && f.name === 'parts') as {

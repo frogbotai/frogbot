@@ -41,6 +41,7 @@ describe('defaultChatsCollection', () => {
       'channelLabel',
       'lastMessageAt',
       'autoApprove',
+      'instructions',
       'todos',
     ]);
     expect(collection.fields.find((f) => 'name' in f && f.name === 'channelKey')).toMatchObject({
