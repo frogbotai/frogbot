@@ -3,8 +3,9 @@
 import { Markdown } from '../../markdown.js';
 import type { FileViewerProps } from '../file-viewers.js';
 import {
-  formatCount,
+  formatBytes,
   useFileText,
+  ViewerDownload,
   ViewerLoading,
   ViewerNotice,
   ViewerReadFailed,
@@ -21,8 +22,8 @@ export default function MarkdownViewer({ caps, file }: FileViewerProps) {
     <div className="fb-file-view__document">
       <Markdown>{loaded.text}</Markdown>
       {loaded.cut ? (
-        <ViewerNotice>
-          Showing the first {formatCount(caps.bytes ?? 0)} of {formatCount(file.blob.size)} bytes.
+        <ViewerNotice action={<ViewerDownload file={file} />}>
+          Showing the first {formatBytes(caps.bytes ?? 0)} of {formatBytes(file.blob.size)}.
         </ViewerNotice>
       ) : null}
     </div>

@@ -62,14 +62,9 @@ vi.mock('pdfjs-dist', () => ({
   }),
 }));
 
-const {
-  clampZoom,
-  default: PdfViewer,
-  DrawnPages,
-  PDF_DRAWN_PAGES,
-  safeLinkHref,
-  stepZoom,
-} = await import('../../../../packages/ui/src/chat/panel/viewers/pdf');
+const { default: PdfViewer } = await import('../../../../packages/ui/src/chat/panel/viewers/pdf');
+const { clampZoom, DrawnPages, PDF_DRAWN_PAGES, safeLinkHref, stepZoom } =
+  await import('../../../../packages/ui/src/chat/panel/viewers/pdf-pages');
 
 let near: { callback: IntersectionObserverCallback; options?: IntersectionObserverInit }[] = [];
 

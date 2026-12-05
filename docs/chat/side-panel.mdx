@@ -26,18 +26,18 @@ A Cmd, Ctrl, Shift or middle click on a record source or link keeps the link's o
 
 ## File viewers
 
-FrogBot picks a viewer by the file's media type. A file stored as `application/octet-stream` or `text/plain` gets the type its extension names, and an unknown file whose first bytes read as text shows as text. Each built-in viewer downloads its code only when a file of its type opens.
+FrogBot picks a viewer by the file's media type. A file stored as `application/octet-stream` or `text/plain` gets the type its extension names, and an unknown file whose first bytes read as text shows as text. Each built-in viewer downloads its code only when a file of its type opens. Sizes are in powers of 1,024: 1 MB is 1,048,576 bytes.
 
 | Media type | Viewer | Shows at most |
 | --- | --- | --- |
-| `image/*` | The image, fitted to the panel; click it for its actual size | — |
-| `application/pdf` | Every page, rendered by pdf.js in a worker as it scrolls into view, with selectable text | 50 pages |
-| `text/markdown` | Formatted markdown | 1 MB |
-| `text/csv`, `text/tab-separated-values` | A table with a sticky header, parsed in a worker; the first rows show first | 1,000 rows and 200 columns of the first 10 MB |
+| `image/*` | The image, fitted to the panel. **Fit** and **Actual size** in its toolbar, or a click on the image, switch between them | — |
+| `application/pdf` | Every page, laid out at once and rendered by pdf.js in a worker as it scrolls near the view, with selectable text and clickable links. The toolbar shows `Page n / total` and zooms from 50% to 400% of the panel's width, with **Fit width** to go back. Ctrl or ⌘ with the wheel, or a trackpad pinch, also zooms. Pages draw again, sharp, when the panel is resized | 40 MB; past it, nothing loads |
+| `text/markdown` | Formatted markdown | 2 MB |
+| `text/csv`, `text/tab-separated-values` | A table that scrolls both ways under a pinned header row and row numbers, parsed in a worker and drawn only where it's in view. A `.csv` file's delimiter is sniffed from comma, tab, semicolon and pipe | 10,000 rows and 200 columns of the first 25 MB |
 | `audio/*`, `video/*` | The browser's player | — |
-| `text/*`, JSON, YAML, TOML, XML | The text, highlighted by its extension up to 100 KB | 1 MB |
+| `text/*`, JSON, YAML, TOML, XML | The text, highlighted by its extension up to 100 KB | 2 MB |
 
-While a file loads, the panel says so. Past a limit, a line in the viewer says what it left out. A file no viewer takes says so; download it from the ••• menu.
+While a file loads, the panel says so. Past a limit, a line in the viewer says what it left out, such as `10,000 of 42,100 rows · 200 of 240 columns`, and a PDF too big to load offers a **Download** button. A file no viewer takes says so; download it from the ••• menu.
 
 Add your own viewers in `admin.components.chat.fileViewers`. They're tried before the built-in ones, in order:
 

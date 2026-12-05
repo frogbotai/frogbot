@@ -1,16 +1,34 @@
 'use client';
 
-import {
-  getDocument,
-  GlobalWorkerOptions,
-  type PDFDocumentProxy,
-  type PDFPageProxy,
-  TextLayer,
-} from 'pdfjs-dist';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import type { FileViewerProps } from '../file-viewers.js';
-import { formatCount, ViewerLoading, ViewerNotice } from './notice.js';
+import { Button } from '../../../components/button.js';
+import MinusIcon from '../../../icons/icons/MinusIcon.js';
+import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
+import type { FileViewerProps, PanelFile } from '../file-viewers.js';
+import {
+  formatCount,
+  ViewerDownload,
+  ViewerLoading,
+  ViewerNotice,
+  ViewerTooLarge,
+} from './notice.js';
+import { PdfPage } from './pdf-page.js';
+import {
+  clampZoom,
+  destinationPage,
+  DrawnPages,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  padding,
+  pageAt,
+  PDF_DRAWN_PAGES,
+  PDF_NEAR_MARGIN,
+  type Size,
+  stepZoom,
+  type Watch,
+} from './pdf-pages.js';
 
 function startWorker() {
   if (GlobalWorkerOptions.workerPort) return;
@@ -21,127 +39,13 @@ function startWorker() {
   );
 }
 
-const MAX_CANVAS_PIXELS = 1 << 24;
-const MAX_CANVAS_SIDE = 32_767;
-
-function useNear(ref: RefObject<Element | null>) {
-  const [near, setNear] = useState(false);
-
-  useEffect(() => {
-    const element = ref.current;
-
-    if (!element) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => setNear(Boolean(entry?.isIntersecting)),
-      { rootMargin: '100% 0px' },
-    );
-
-    observer.observe(element);
-
-    return () => observer.disconnect();
-  }, [ref]);
-
-  return near;
-}
-
-function useWidth(ref: RefObject<HTMLElement | null>) {
-  const [width, setWidth] = useState(0);
-
-  useEffect(() => {
-    const element = ref.current;
-
-    if (!element) return;
-
-    const measure = () => setWidth(Math.round((element.clientWidth || 800) / 16) * 16);
-    const observer = new ResizeObserver(measure);
-
-    measure();
-    observer.observe(element);
-
-    return () => observer.disconnect();
-  }, [ref]);
-
-  return width;
-}
-
-function PdfPage({ document, number }: { document: PDFDocumentProxy; number: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
-  const near = useNear(ref);
-  const width = useWidth(ref);
-  const [page, setPage] = useState<PDFPageProxy>();
-
-  useEffect(() => {
-    let active = true;
-
-    void document.getPage(number).then((loaded) => {
-      if (active) setPage(loaded);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [document, number]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const layer = textRef.current;
-
-    if (!canvas || !layer || !page || !near || !width) return;
-
-    const base = page.getViewport({ scale: 1 });
-    const css = page.getViewport({ scale: width / base.width });
-    const wanted = css.scale * (window.devicePixelRatio || 1);
-    const fit = Math.sqrt(MAX_CANVAS_PIXELS / (base.width * base.height));
-    const side = MAX_CANVAS_SIDE / Math.max(base.width, base.height);
-    const viewport = page.getViewport({ scale: Math.min(wanted, fit, side) });
-
-    canvas.width = Math.floor(viewport.width);
-    canvas.height = Math.floor(viewport.height);
-
-    const task = page.render({ canvas, viewport });
-
-    task.promise.catch(() => undefined);
-
-    layer.replaceChildren();
-    layer.style.setProperty('--total-scale-factor', String(css.scale));
-
-    const text = new TextLayer({
-      container: layer,
-      textContentSource: page.streamTextContent(),
-      viewport: css,
-    });
-
-    text.render().catch(() => undefined);
-
-    return () => {
-      task.cancel();
-      text.cancel();
-      canvas.width = 0;
-      canvas.height = 0;
-    };
-  }, [near, page, width]);
-
-  const base = page?.getViewport({ scale: 1 });
-
-  return (
-    <div
-      aria-label={`Page ${number}`}
-      className="fb-file-view__page"
-      ref={ref}
-      role="group"
-      style={base ? { aspectRatio: `${base.width} / ${base.height}` } : undefined}
-    >
-      <canvas aria-hidden ref={canvasRef} />
-      <div className="textLayer" ref={textRef} />
-    </div>
-  );
-}
-
-export default function PdfViewer({ caps, file }: FileViewerProps) {
-  const [state, setState] = useState<{ blob: Blob; document?: PDFDocumentProxy; failed?: true }>();
+function useDocument(blob: Blob) {
+  const [state, setState] = useState<{
+    blob: Blob;
+    failed?: true;
+    pdf?: PDFDocumentProxy;
+    size?: Size;
+  }>();
 
   useEffect(() => {
     let active = true;
@@ -149,7 +53,7 @@ export default function PdfViewer({ caps, file }: FileViewerProps) {
 
     startWorker();
 
-    void file.blob
+    void blob
       .arrayBuffer()
       .then((data) => {
         if (!active) return undefined;
@@ -158,39 +62,289 @@ export default function PdfViewer({ caps, file }: FileViewerProps) {
 
         return task.promise;
       })
-      .then((document) => {
-        if (active && document) setState({ blob: file.blob, document });
+      .then(async (pdf) => {
+        if (!pdf) return;
+
+        const { height, width } = (await pdf.getPage(1)).getViewport({ scale: 1 });
+
+        if (active) setState({ blob, pdf, size: { height, width } });
       })
       .catch(() => {
-        if (active) setState({ blob: file.blob, failed: true });
+        if (active) setState({ blob, failed: true });
       });
 
     return () => {
       active = false;
       void task?.destroy();
     };
-  }, [file.blob]);
+  }, [blob]);
 
-  const current = state?.blob === file.blob ? state : undefined;
+  return state?.blob === blob ? state : undefined;
+}
 
-  if (current?.failed) return <ViewerNotice>This PDF can&apos;t be shown.</ViewerNotice>;
+function useNearWatch(root: HTMLElement | null) {
+  const [watch, setWatch] = useState<Watch>();
 
-  if (!current?.document) return <ViewerLoading />;
+  useEffect(() => {
+    if (!root) return;
 
-  const total = current.document.numPages;
-  const shown = Math.min(total, caps.pages ?? total);
+    const listeners = new Map<Element, (near: boolean) => void>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) listeners.get(entry.target)?.(entry.isIntersecting);
+      },
+      { root, rootMargin: PDF_NEAR_MARGIN },
+    );
 
+    setWatch(() => (element: Element, onNear: (near: boolean) => void) => {
+      listeners.set(element, onNear);
+      observer.observe(element);
+
+      return () => {
+        listeners.delete(element);
+        observer.unobserve(element);
+      };
+    });
+
+    return () => {
+      observer.disconnect();
+      setWatch(undefined);
+    };
+  }, [root]);
+
+  return watch;
+}
+
+function useFitWidth(root: HTMLElement | null) {
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    if (!root) return;
+
+    const measure = () =>
+      setWidth(Math.max(0, (root.clientWidth || 800) - padding(root, 'inline')));
+    const observer = new ResizeObserver(measure);
+
+    measure();
+    observer.observe(root);
+
+    return () => observer.disconnect();
+  }, [root]);
+
+  return width;
+}
+
+function PdfToolbar({
+  current,
+  onZoom,
+  total,
+  zoom,
+}: {
+  current: number;
+  onZoom: (zoom: number) => void;
+  total: number;
+  zoom: number;
+}) {
   return (
-    <div className="fb-file-view__pages">
-      {Array.from({ length: shown }, (_, index) => (
-        <PdfPage document={current.document!} key={index} number={index + 1} />
-      ))}
-      {shown < total ? (
-        <ViewerNotice>
-          Showing the first {formatCount(shown)} of {formatCount(total)} pages. Download the file to
-          read the rest.
-        </ViewerNotice>
-      ) : null}
+    <div aria-label="PDF" className="fb-file-view__toolbar" role="toolbar">
+      <span className="fb-file-view__toolbar-status">
+        Page {formatCount(current)} / {formatCount(total)}
+      </span>
+      <div className="fb-file-view__toolbar-group">
+        <Button
+          aria-label="Zoom out"
+          className="fb-file-view__tool"
+          disabled={zoom <= MIN_ZOOM}
+          onClick={() => onZoom(stepZoom(zoom, -1))}
+          size="icon"
+          type="button"
+          variant="ghost"
+        >
+          <MinusIcon aria-hidden size={16} />
+        </Button>
+        <span className="fb-file-view__zoom-level">{Math.round(zoom * 100)}%</span>
+        <Button
+          aria-label="Zoom in"
+          className="fb-file-view__tool"
+          disabled={zoom >= MAX_ZOOM}
+          onClick={() => onZoom(stepZoom(zoom, 1))}
+          size="icon"
+          type="button"
+          variant="ghost"
+        >
+          <PlusSignIcon aria-hidden size={16} />
+        </Button>
+        <Button
+          aria-pressed={zoom === 1}
+          className="fb-file-view__tool"
+          onClick={() => onZoom(1)}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          Fit width
+        </Button>
+      </div>
     </div>
   );
+}
+
+function PdfDocument({ file, pages }: { file: PanelFile; pages?: number }) {
+  const loaded = useDocument(file.blob);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const fitWidth = useFitWidth(root);
+  const watch = useNearWatch(root);
+  const [zoom, setZoom] = useState(1);
+  const [current, setCurrent] = useState(1);
+  const zoomRef = useRef(zoom);
+  const anchor = useRef<number | undefined>(undefined);
+  const pdf = loaded?.pdf;
+  const drawn = useMemo(() => (pdf ? new DrawnPages(PDF_DRAWN_PAGES) : undefined), [pdf]);
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+
+  useEffect(() => {
+    if (!drawn) return;
+
+    drawn.current = current;
+    drawn.trim();
+  }, [current, drawn]);
+
+  useEffect(() => {
+    if (!root) return;
+
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setCurrent(pageAt(root));
+    };
+
+    const onScroll = () => {
+      if (frame) return;
+      if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(update);
+      else update();
+    };
+
+    root.addEventListener('scroll', onScroll, { passive: true });
+
+    return () => {
+      root.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [root]);
+
+  const changeZoom = useCallback(
+    (next: number) => {
+      const value = clampZoom(next);
+
+      if (value === zoomRef.current) return;
+
+      if (root) anchor.current = root.scrollTop / Math.max(1, root.scrollHeight);
+      zoomRef.current = value;
+      setZoom(value);
+    },
+    [root],
+  );
+
+  useLayoutEffect(() => {
+    const fraction = anchor.current;
+
+    if (fraction === undefined || !root) return;
+
+    anchor.current = undefined;
+    root.scrollTop = fraction * root.scrollHeight;
+    setCurrent(pageAt(root));
+  }, [root, zoom]);
+
+  useEffect(() => {
+    if (!root) return;
+
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+
+      event.preventDefault();
+      changeZoom(Math.round(zoomRef.current * Math.exp(-event.deltaY / 100) * 100) / 100);
+    };
+
+    root.addEventListener('wheel', onWheel, { passive: false });
+
+    return () => root.removeEventListener('wheel', onWheel);
+  }, [changeZoom, root]);
+
+  const navigate = useCallback(
+    (dest: unknown) => {
+      if (!pdf || !root) return;
+
+      void destinationPage(pdf, dest).then((number) => {
+        const target = number
+          ? root.querySelector<HTMLElement>(`:scope > [data-page="${number}"]`)
+          : null;
+
+        if (target) root.scrollTop = target.offsetTop - padding(root, 'block') / 2;
+      });
+    },
+    [pdf, root],
+  );
+
+  if (loaded?.failed) {
+    return (
+      <ViewerNotice action={<ViewerDownload file={file} />}>
+        This PDF can&apos;t be shown. Download it to open it.
+      </ViewerNotice>
+    );
+  }
+
+  const size = loaded?.size;
+
+  if (!pdf || !size || !drawn) return <ViewerLoading label="Opening PDF…" />;
+
+  const total = pdf.numPages;
+  const shown = Math.min(total, pages ?? total);
+  const width = fitWidth * zoom;
+
+  return (
+    <div className="fb-file-view--pdf">
+      <PdfToolbar
+        current={Math.min(current, shown)}
+        onZoom={changeZoom}
+        total={total}
+        zoom={zoom}
+      />
+      <div className="fb-file-view__pages" ref={setRoot}>
+        {Array.from({ length: shown }, (_, index) => (
+          <PdfPage
+            drawn={drawn}
+            fallback={size}
+            key={index}
+            number={index + 1}
+            onNavigate={navigate}
+            pdf={pdf}
+            watch={watch}
+            width={width}
+          />
+        ))}
+        {shown < total ? (
+          <ViewerNotice action={<ViewerDownload file={file} />}>
+            Showing the first {formatCount(shown)} of {formatCount(total)} pages. Download the file
+            to read the rest.
+          </ViewerNotice>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A PDF, every page laid out at once and each one loaded, drawn with pdf.js and given selectable
+ * text and links only as it nears the view. At most `PDF_DRAWN_PAGES` pages keep a canvas. A file
+ * over `caps.bytes` isn't loaded; `caps.pages`, when an app sets it, stops after that many pages.
+ */
+export default function PdfViewer({ caps, file }: FileViewerProps) {
+  if (caps.bytes !== undefined && file.blob.size > caps.bytes) {
+    return <ViewerTooLarge file={file} limit={caps.bytes} />;
+  }
+
+  return <PdfDocument file={file} pages={caps.pages} />;
 }

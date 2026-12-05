@@ -21,7 +21,7 @@ import {
 import { FileView } from './file-view.js';
 import { fileMediaType, type PanelFile } from './file-viewers.js';
 import { useChatPanelNav } from './panel-nav.js';
-import { ViewerLoading, ViewerNotice } from './viewers/notice.js';
+import { downloadFile, ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
 async function loadFile(
   entry: SidePanelEntry,
@@ -107,14 +107,6 @@ function CloseUnknown({ close }: { close: () => void }) {
   return null;
 }
 
-function download(file: PanelFile) {
-  const link = document.createElement('a');
-
-  link.href = file.url;
-  link.download = file.name;
-  link.click();
-}
-
 /**
  * What the chat's side panel shows for the open entry: files with the first matching file viewer
  * (the app's `fileViewers`, then core's), and records with the app's `recordPanel`, which brings
@@ -147,7 +139,7 @@ export function ChatPanel() {
     nav.opened || file ? (
       <>
         {file ? (
-          <SidePanelMenuItem onSelect={() => download(file)}>Download</SidePanelMenuItem>
+          <SidePanelMenuItem onSelect={() => downloadFile(file)}>Download</SidePanelMenuItem>
         ) : null}
         {file && nav.opened ? <DropdownMenuSeparator /> : null}
         {nav.opened}
