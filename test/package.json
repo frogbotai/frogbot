@@ -82,6 +82,7 @@
     "@frogbotai/plugin-api-keys": "workspace:*",
     "@frogbotai/plugin-audit-log": "workspace:*",
     "@frogbotai/plugin-comments": "workspace:*",
+    "@frogbotai/plugin-drive": "workspace:*",
     "@frogbotai/plugin-dojo": "workspace:*",
     "@frogbotai/plugin-forms": "workspace:*",
     "@frogbotai/plugin-import-export": "workspace:*",

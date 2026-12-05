@@ -213,15 +213,10 @@ describe('telegram-bot', () => {
   });
 
   it('uploads stored media with multipart form data', async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response('frog', { status: 200, headers: { 'Content-Type': 'image/png' } }),
-      )
-      .mockResolvedValueOnce(response());
+    const fetch = vi.fn().mockResolvedValueOnce(response());
 
     vi.stubGlobal('fetch', fetch);
-    const request = {
+    const request: Record<string, unknown> = {
       ...req(),
       url: 'https://frogbot.example/actions',
       headers: new Headers({ cookie: 'session=frog' }),
@@ -229,26 +224,46 @@ describe('telegram-bot', () => {
         connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key: auth }) },
         config: {
           files: { slug: 'files' },
-          _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://frogbot.example' }) },
+          _internal: {
+            payloadConfig: Promise.resolve({
+              serverURL: 'https://frogbot.example',
+              collections: [
+                {
+                  slug: 'files',
+                  upload: {
+                    handlers: [
+                      (_req: unknown, { doc }: { doc: { id: string } }) =>
+                        doc.id === 'file' ? new Response('frog') : undefined,
+                    ],
+                  },
+                },
+              ],
+            }),
+          },
         },
         findByID: vi.fn().mockResolvedValue({
+          id: 'file',
           url: '/files/photo.png',
           filename: 'photo.png',
           mimeType: 'image/png',
         }),
+        createRequest: () => Promise.resolve(request),
       },
-    } as never;
+    };
 
     await createTelegramBot({ auth }).sendMedia({
       input: { chatId: 10, mediaType: 'photo', media: { fileId: 'file' } },
-      req: request,
+      req: request as never,
     });
 
-    const form = fetch.mock.calls[1]?.[1]?.body as FormData;
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const form = fetch.mock.calls[0]?.[1]?.body as FormData;
 
     expect(form).toBeInstanceOf(FormData);
     expect(form.get('chat_id')).toBe('10');
     expect((form.get('photo') as File).name).toBe('photo.png');
+    expect(await (form.get('photo') as File).text()).toBe('frog');
   });
 
   it('downloads Telegram files as base64 when requested', async () => {

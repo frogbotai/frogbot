@@ -1903,5 +1903,10 @@
     "page": "chat/side-panel",
     "heading": "File viewers",
     "type": "import('@frogbotai/ui/chat').FileViewer"
+  },
+  {
+    "page": "plugins/drive",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-drive').DrivePluginOptions"
   }
 ]

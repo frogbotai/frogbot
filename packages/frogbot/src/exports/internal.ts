@@ -24,6 +24,8 @@ export { loadConfig } from '../config/load.js';
 export { findConfigFile } from '../config/resolveConfigPath.js';
 export type { ComponentPathMap } from '../config/rewriteComponentPaths.js';
 export { mapComponentPaths, rewritePayloadComponent } from '../config/rewriteComponentPaths.js';
+export type { UpdateColumnsProps } from '../database/compareAndSet.js';
+export { updateColumns } from '../database/compareAndSet.js';
 export type { PostgresAdapter, SQLiteAdapter } from '../database/guards.js';
 export {
   assertDrizzleAdapter,
@@ -49,11 +51,13 @@ export {
   toFrogBotRequest,
   toPayloadRequest,
 } from '../seams/request.js';
+export { embedFromText, getEmbedFromOptions } from '../search/embedFrom.js';
 export { canUseTool } from '../tools/access.js';
 export { NOT_APPROVABLE, resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 export { sanitizeToolList } from '../tools/config/sanitize.js';
 export type { AnyTool } from '../tools/types.js';
 export { isClientTool } from '../tools/types.js';
+export { checkOfficeZip } from '../uploads/office/zipGuard.js';
 export type { StorageAdapterOptions, StorageAdapterProps } from '../uploads/storage.js';
 export { storageAdapter } from '../uploads/storage.js';
 export { isId } from '../utilities/isId.js';

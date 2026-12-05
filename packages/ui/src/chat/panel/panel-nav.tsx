@@ -34,7 +34,7 @@ export function useChatPanelNav(): ChatPanelNav {
         <DropdownMenuLabel>Opened in this chat</DropdownMenuLabel>
         {others.map((item) => (
           <SidePanelMenuItem key={`${item.kind}:${item.id}`} onSelect={() => panel.open(item)}>
-            {item.kind === 'file' ? <FileIcon aria-hidden size={16} /> : null}
+            {item.kind === 'asset' ? <FileIcon aria-hidden size={16} /> : null}
             {item.label}
           </SidePanelMenuItem>
         ))}

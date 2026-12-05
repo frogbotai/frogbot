@@ -20,7 +20,7 @@ FrogBot injects both collections when agents are configured and no collection cl
 | `chats` | `title`, `user`, `agent`, `lastMessageAt`, [`autoApprove`](/chat/tool-approval#auto-approve), and for a chat started in a channel, `channel`, `externalId`, `channelKey`, and `channelThread` |
 | `messages` | Text `id`, `chat`, `role`, `parts`, `metadata`, `usage`, `status`, `delivery`, `model`, `reasoning`, `author`, `settlements`, `version` |
 
-- **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages. Deleting a chat permanently also deletes all of its messages, trashed ones included, whatever the messages collection's `delete` access says.
+- **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages and [assets](#chat-assets). Deleting a chat permanently also deletes all of its messages, trashed ones included, whatever the messages collection's `delete` access says, and its assets with their stored files. An asset that another chat of the same person still uses, such as a branch that copied it or a chat that sent it again, moves to that chat instead.
 - **Admin.** Chats appear under **Collections** in the admin panel. Messages is hidden from the admin by default (see [show messages in the admin](#show-messages-in-the-admin)).
 - **Access.** Access is owner-scoped through the chat's `user` relationship, and a channel chat is written only from its channel. See [who can write a chat](#who-can-write-a-chat).
 
@@ -183,6 +183,8 @@ The label depends on the part:
 | --- | --- |
 | A file | `Attached file "notes.md":`, using the file name in the message part, or the stored name when the part has none. |
 | A `file-reference` part with `origin: 'paste'`, or a `data-paste` part | `Pasted text:` |
+
+After each attachment the user can read, the model receives a line naming the file's pointer, such as `Attached file: "report.pdf" (asset:12)`, so it can hand the file to a [piece](/pieces/overview#file-input). The name is quoted with its quotes and backslashes escaped, control, bidirectional and zero-width characters in it become spaces, pointer text inside it is broken up (`report (asset:9).pdf` becomes `report (asset 9).pdf`) so a name can't pose as another file, and names longer than 200 characters are cut.
 
 SVG files are text. A leading byte-order mark is dropped, and bytes that aren't valid UTF-8 become `�`. FrogBot sets no size limit on text.
 

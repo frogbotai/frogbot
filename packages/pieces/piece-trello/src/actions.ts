@@ -1,3 +1,4 @@
+import { pieceFileId } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
@@ -111,7 +112,7 @@ export const addCardAttachment = defineAction({
   description: 'Upload an attachment to a Trello card.',
   input: cardIdInput.extend({
     attachment: z.object({
-      fileId: z.union([z.string(), z.number()]),
+      fileId: pieceFileId,
       name: z.string().optional(),
     }),
     name: z.string().optional(),

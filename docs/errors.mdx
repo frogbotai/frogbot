@@ -377,6 +377,16 @@ File not found.
 
 **Read more:** [Chat persistence › Chat assets](/chat/overview#chat-assets)
 
+### <code id="chat.file-too-large">chat.file-too-large</code>
+
+`413` · Not retryable
+
+The file is larger than this action accepts.
+
+**What to do:** Use a smaller file, or raise `maxBytes` where the action reads it.
+
+**Read more:** [Pieces › File input](/pieces/overview#file-input)
+
 ### <code id="chat.file-unavailable">chat.file-unavailable</code>
 
 `404` · Not retryable
@@ -1257,6 +1267,68 @@ Only Dojo can export this app.
 **What to do:** Send `Authorization: Bearer <DOJO_JOBS_SECRET>`.
 
 **Read more:** [Dojo › On Dojo](/plugins/dojo#on-dojo)
+
+## `@frogbotai/plugin-drive`
+
+### <code id="drive.cycle">drive.cycle</code>
+
+`400` · Not retryable
+
+A folder can't move into itself.
+
+**What to do:** Pick a target folder outside the folder you are moving.
+
+**Read more:** [Drive › Endpoints](/plugins/drive#endpoints)
+
+### <code id="drive.forbidden">drive.forbidden</code>
+
+`403` · Not retryable
+
+You can't change that file or folder.
+
+**What to do:** Ask its owner, or someone it is shared with to edit, to share it with you.
+
+**Read more:** [Drive › Sharing](/plugins/drive#sharing)
+
+### <code id="drive.invalid">drive.invalid</code>
+
+`400` · Not retryable
+
+The request body is not valid for this Drive endpoint.
+
+**What to do:** Check the body against the endpoint in the Drive docs.
+
+**Read more:** [Drive › Endpoints](/plugins/drive#endpoints)
+
+### <code id="drive.not-found">drive.not-found</code>
+
+`404` · Not retryable
+
+That file or folder was not found.
+
+**What to do:** Check its id, and that you can open it.
+
+**Read more:** [Drive › Sharing](/plugins/drive#sharing)
+
+### <code id="drive.signed-out">drive.signed-out</code>
+
+`401` · Not retryable
+
+Sign in to use Drive.
+
+**What to do:** Send the request with a signed-in session or an API key.
+
+**Read more:** [Drive › Endpoints](/plugins/drive#endpoints)
+
+### <code id="drive.version-conflict">drive.version-conflict</code>
+
+`409` · Not retryable
+
+Someone saved this file since you opened it.
+
+**What to do:** Look at `latestVersion`, then restore again with it as `expectedVersion`.
+
+**Read more:** [Drive › Versions](/plugins/drive#versions)
 
 ## `@frogbotai/plugin-forms`
 

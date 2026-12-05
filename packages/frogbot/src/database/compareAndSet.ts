@@ -16,6 +16,14 @@ export type CompareAndSetProps = {
   data: Record<string, unknown>;
 };
 
+export type UpdateColumnsProps = {
+  req: FrogBotRequest | PayloadRequest;
+  collection: string;
+  where: Where;
+  /** Top-level columns only, such as a text or date field. Writes no `updatedAt`. */
+  data: Record<string, unknown>;
+};
+
 export type UpdateIfVersionProps = {
   req: FrogBotRequest | PayloadRequest;
   collection: string;
@@ -79,6 +87,61 @@ export async function compareAndSet({
   adapter.lastWriteTimestamp = Date.now();
 
   return rows.length > 0;
+}
+
+/**
+ * Writes the same columns to every row `where` matches in one statement, inside the request's
+ * transaction, running no hooks and adding no versions: for a plugin's own bookkeeping fields.
+ */
+export async function updateColumns({
+  req,
+  collection,
+  where,
+  data,
+}: UpdateColumnsProps): Promise<void> {
+  const database = getDatabase(req);
+
+  if (MONGO_PACKAGES.has(database.packageName)) {
+    await database.updateMany({
+      collection,
+      where,
+      data: withoutUndefined(data),
+      req: req as PayloadRequest,
+      returning: false,
+    });
+
+    return;
+  }
+
+  const adapter = assertDrizzleAdapter(database, 'Bulk column updates');
+  const tableName = adapter.tableNameMap?.get(toSnakeCase(collection));
+
+  if (!tableName) {
+    throw new Error(`[frogbot] Collection '${collection}' requires a SQL or MongoDB adapter.`);
+  }
+
+  const table = adapter.tables[tableName];
+  const fields = adapter.payload.collections[collection].config.flattenedFields;
+  const query = buildQuery({ adapter, tableName, fields, where });
+
+  if (query.joins.length) {
+    throw new Error(`[frogbot] Bulk '${collection}' predicates must use top-level fields.`);
+  }
+
+  const columns = toColumns({ data, fields });
+
+  for (const key of Object.keys(columns)) {
+    if (!(key in table)) {
+      throw new Error(`[frogbot] Bulk '${collection}' updates cannot write field '${key}'.`);
+    }
+  }
+
+  const db = await sessionDatabase(adapter, req);
+
+  if (is(db, PgDatabase)) await db.update(table).set(columns).where(query.where);
+  else await updateSQLite({ db, table, columns, where: query.where });
+
+  adapter.lastWriteTimestamp = Date.now();
 }
 
 export async function updateIfVersion({

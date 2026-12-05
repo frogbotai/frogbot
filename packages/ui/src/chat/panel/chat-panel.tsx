@@ -70,7 +70,7 @@ function usePanelFile(
   rename: (entry: SidePanelEntry, name: string) => void,
 ) {
   const latest = useRef({ entry, rename });
-  const key = entry?.kind === 'file' ? `${entry.id}` : undefined;
+  const key = entry?.kind === 'asset' ? `${entry.id}` : undefined;
   const [state, setState] = useState<{ key: string; file?: PanelFile; failed?: true }>();
 
   useEffect(() => {
@@ -141,7 +141,9 @@ export function ChatPanel() {
 
   if (entry.kind === 'tool') return <ToolPanel key={entry.id} entry={entry} />;
 
-  if (entry.kind !== 'file' && entry.kind !== 'record') return <CloseUnknown close={panel.close} />;
+  if (entry.kind !== 'asset' && entry.kind !== 'record') {
+    return <CloseUnknown close={panel.close} />;
+  }
 
   const record = recordFromEntry(entry);
   const RecordPanel: ComponentType<ChatRecordPanelProps> | undefined = provider?.recordPanel;
@@ -173,7 +175,7 @@ export function ChatPanel() {
         title={file?.name ?? entry.label}
       />
       <div className="fb-chat-panel__body">
-        {entry.kind !== 'file' ? (
+        {entry.kind !== 'asset' ? (
           <ViewerNotice>This can&apos;t be shown here.</ViewerNotice>
         ) : loaded?.failed ? (
           <ViewerNotice>This file couldn&apos;t be loaded.</ViewerNotice>

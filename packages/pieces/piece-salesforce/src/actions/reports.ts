@@ -166,7 +166,6 @@ export const exportReport = defineAction({
 
     const doc = await createPieceFile(req, 'Salesforce', {
       file: { data, mimetype: xlsx, name, size: data.length },
-      req,
       overrideAccess,
     });
 

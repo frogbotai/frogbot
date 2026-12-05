@@ -77,7 +77,7 @@ function chatPanel() {
 
 async function open(id: string) {
   await act(() => Promise.resolve());
-  act(() => void panel.open({ id, kind: 'file', label: files[id].filename }));
+  act(() => void panel.open({ id, kind: 'asset', label: files[id].filename }));
 
   return chatPanel();
 }
@@ -200,7 +200,7 @@ describe('chat panel, round 2', () => {
 
     await waitFor(() =>
       expect(parts).toEqual([
-        { type: 'data-panel-context', data: { kind: 'file', id: 'notes', label: 'notes.md' } },
+        { type: 'data-panel-context', data: { kind: 'asset', id: 'notes', label: 'notes.md' } },
       ]),
     );
 
