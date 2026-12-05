@@ -9,11 +9,16 @@ import {
   type ChatDetailState,
   MessageParts,
 } from '../../../../packages/ui/src/chat/message-parts';
-import { hasOwnRow, resolveChatDetail } from '../../../../packages/ui/src/chat/part-runs';
+import {
+  fallbackSummary,
+  hasOwnRow,
+  resolveChatDetail,
+} from '../../../../packages/ui/src/chat/part-runs';
 import {
   type ToolActions,
   ToolActionsContext,
 } from '../../../../packages/ui/src/chat/tool-actions';
+import type { ToolPartValue } from '../../../../packages/ui/src/chat/tool-registry';
 import { LiveContext } from '../../../../packages/ui/src/chat/use-paced-text';
 
 type Part = UIMessage['parts'][number];
@@ -116,7 +121,7 @@ describe('MessageParts', () => {
   it('opens the line to the run’s own cards', () => {
     renderParts({ parts: run, level: 'normal' });
 
-    const line = screen.getByRole('button', { name: 'Used Read page ×3, used Run command' });
+    const line = screen.getByRole('button', { name: 'Used read page ×3, used run command' });
 
     expect(line.getAttribute('aria-expanded')).toBe('false');
 
@@ -156,6 +161,35 @@ describe('MessageParts', () => {
 
       expect(shown).toEqual(['output-error', 'output-denied', 'output-available']);
       expect(runs()).toHaveLength(level === 'normal' ? 3 : 0);
+
+      view.unmount();
+    }
+  });
+
+  it('shows a reloaded stopped call as its own Stopped row at every level, never Failed', () => {
+    const interrupted = { state: 'output-error', output: undefined };
+    const parts = [
+      tool('read_page', 'a'),
+      tool('bash', 'b', {
+        ...interrupted,
+        errorText: 'Interrupted before the tool call completed.',
+        toolMetadata: { interrupted: true },
+      }),
+      tool('bash', 'c', {
+        ...interrupted,
+        errorText: 'Interrupted before the tool call completed.',
+      }),
+      text('Done.'),
+    ];
+
+    for (const level of ['verbose', 'normal', 'focus'] as const) {
+      const view = renderParts({ parts, level });
+      const stopped = cards().filter((card) => card.getAttribute('data-status') === 'stopped');
+
+      expect(
+        stopped.map((card) => card.querySelector('.fb-tool-card__title')?.textContent),
+      ).toEqual(['Stopped: bash', 'Stopped: bash']);
+      expect(screen.queryByText(/Failed/)).toBeNull();
 
       view.unmount();
     }
@@ -221,18 +255,18 @@ describe('MessageParts', () => {
     const parts = [tool('read_page', 'a'), text('Partial')];
     const view = renderParts({ parts, level: 'normal', live: true });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Used Read page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Used read page' }));
     view.rerender([tool('read_page', 'a'), text('Partial answer, longer')]);
 
     expect(
-      screen.getByRole('button', { name: 'Used Read page' }).getAttribute('aria-expanded'),
+      screen.getByRole('button', { name: 'Used read page' }).getAttribute('aria-expanded'),
     ).toBe('true');
   });
 
   it('folds the run like normal at focus when the message has no answer', () => {
     renderParts({ parts: [tool('read_page', 'a'), tool('bash', 'b')], level: 'focus' });
 
-    expect(screen.getByRole('button', { name: 'Used Read page, used Run command' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Used read page, used run command' })).toBeTruthy();
   });
 
   it('folds the run like normal at focus when the only thing outside it is a failed call', () => {
@@ -295,7 +329,7 @@ describe('MessageParts', () => {
       level: 'normal',
     });
 
-    expect(screen.getByRole('button', { name: 'Used Read page ×2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Used read page ×2' })).toBeTruthy();
     expect(runs()).toHaveLength(1);
   });
 
@@ -318,7 +352,7 @@ describe('MessageParts', () => {
 
     expect(
       screen
-        .getByRole('button', { name: 'Used Read page ×2, used Run command' })
+        .getByRole('button', { name: 'Used read page ×2, used run command' })
         .getAttribute('aria-expanded'),
     ).toBe('true');
     expect(cards()).toHaveLength(3);
@@ -340,7 +374,7 @@ describe('MessageParts', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Used fetch ×2, used Read page, used Run command, and 1 more step',
+        name: 'Used fetch ×2, used read page, used run command, and 1 more step',
       }),
     ).toBeTruthy();
   });
@@ -381,6 +415,22 @@ describe('MessageParts', () => {
     renderParts({ parts: [thought, { ...thought, text: 'More' }, text('Hi')], level: 'normal' });
 
     expect(screen.getByRole('button', { name: 'Thought' })).toBeTruthy();
+  });
+});
+
+describe('fallbackSummary', () => {
+  it('lowercases a sentence-case label after "used" and keeps acronyms and brand casing', () => {
+    expect(
+      fallbackSummary({
+        calls: [
+          tool('list_tickets', 'a'),
+          tool('list_tickets', 'b'),
+          tool('mcp', 'c'),
+          tool('github', 'd'),
+        ] as ToolPartValue[],
+        toolLabels: { list_tickets: 'List open tickets', mcp: 'MCP call', github: 'GitHub search' },
+      }),
+    ).toBe('Used list open tickets ×2, used MCP call, used GitHub search');
   });
 });
 

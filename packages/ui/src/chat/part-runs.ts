@@ -42,6 +42,12 @@ export function isSkippedPart(part: Part): boolean {
   );
 }
 
+function midSentence(label: string): string {
+  return /^\p{Lu}\p{Ll}*(?:\s|$)/u.test(label)
+    ? label.charAt(0).toLowerCase() + label.slice(1)
+    : label;
+}
+
 function distinctCalls(pile: readonly ToolPartValue[]): number {
   return new Set(pile.map(({ input }) => JSON.stringify(input ?? null))).size;
 }
@@ -121,7 +127,7 @@ export function fallbackSummary({
   const groups = [...piles].sort(([, a], [, b]) => distinctCalls(b) - distinctCalls(a));
 
   const shown = groups.slice(0, MAX_GROUPS).map(([name, pile], index) => {
-    const label = toolLabels?.[name] ?? name;
+    const label = midSentence(toolLabels?.[name] ?? name);
     const count = distinctCalls(pile);
     const words = clip(count > 1 ? `used ${label} ×${count}` : `used ${label}`);
 

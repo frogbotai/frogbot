@@ -111,7 +111,7 @@ describe('Chat detail level', () => {
   it('folds runs at normal by default, labelled from the agent’s tool labels', () => {
     render(<Chat agent="support" />);
 
-    expect(screen.getByRole('button', { name: 'Used Read page ×2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Used read page ×2' })).toBeTruthy();
     expect(tools()).toHaveLength(0);
   });
 

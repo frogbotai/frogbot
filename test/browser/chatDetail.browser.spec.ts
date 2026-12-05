@@ -10,7 +10,7 @@ const shots = process.env.CHAT_DETAIL_SCREENSHOTS;
 test.use({ deviceScaleFactor: shots ? 2 : 1 });
 test.setTimeout(120_000);
 
-const firstLine = 'Read 3 pages, used Search docs ×2, ran a command';
+const firstLine = 'Read 3 pages, used search docs ×2, ran a command';
 
 type Level = 'verbose' | 'normal' | 'focus';
 

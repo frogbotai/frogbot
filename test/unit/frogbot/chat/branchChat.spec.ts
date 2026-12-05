@@ -170,7 +170,12 @@ describe('branchChat on a channel conversation', () => {
     expect(messages.map(({ role }) => role)).toEqual(['user', 'assistant']);
     expect(messages[1].parts).toEqual([
       { type: 'step-start' },
-      { ...question, state: 'output-error', errorText: INTERRUPTED_TOOL_ERROR },
+      {
+        ...question,
+        state: 'output-error',
+        errorText: INTERRUPTED_TOOL_ERROR,
+        toolMetadata: { interrupted: true },
+      },
     ]);
   });
 
