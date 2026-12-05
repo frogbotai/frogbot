@@ -373,6 +373,7 @@ export interface Message {
     | number
     | boolean
     | null;
+  text?: string | null;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
@@ -622,6 +623,7 @@ export interface MessagesSelect {
   role?: boolean;
   parts?: boolean;
   metadata?: boolean;
+  text?: boolean;
   status?: boolean;
   delivery?: boolean;
   model?: boolean;

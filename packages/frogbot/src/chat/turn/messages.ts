@@ -8,6 +8,7 @@ import type { FrogBotRequest } from '../../types/request.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
+import { messageText } from '../messageText.js';
 import { validateChatMessages } from '../validateMessages.js';
 import type { ClientToolSettlement, MessageDelivery, PendingCall, TurnActor } from './types.js';
 
@@ -223,11 +224,9 @@ export async function persistTurnMessage({
       continue;
     }
 
-    const written = await updateIfVersion({
+    const written = await updateMessageIfVersion({
       req,
-      collection: chat.messagesSlug,
-      id: stored.id,
-      version: stored.version ?? 0,
+      message: stored,
       data: {
         parts: preserveSettledParts({ parts: message.parts, stored }),
         ...(metadata === undefined ? {} : { metadata }),
@@ -242,6 +241,30 @@ export async function persistTurnMessage({
     'turn.write-conflict',
     `Message '${message.id}' changed during every write attempt.`,
   );
+}
+
+/**
+ * Writes a stored message only while its version is unchanged. The write runs no collection hooks,
+ * so the message's search `text` is set here whenever `parts` changes.
+ */
+export function updateMessageIfVersion({
+  req,
+  message,
+  data,
+}: {
+  req: FrogBotRequest;
+  message: Pick<TurnMessageDocument, 'id' | 'role' | 'version'>;
+  data: Record<string, unknown>;
+}): Promise<boolean> {
+  return updateIfVersion({
+    req,
+    collection: messagesConfig(req).messagesSlug,
+    id: message.id,
+    version: message.version ?? 0,
+    data: data.parts
+      ? { ...data, text: messageText({ role: message.role, parts: data.parts }) }
+      : data,
+  });
 }
 
 export function messagesConfig(req: FrogBotRequest) {

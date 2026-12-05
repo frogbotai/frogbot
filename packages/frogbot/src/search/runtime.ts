@@ -69,8 +69,6 @@ export function withSearchRuntime({
 
       if (search) searchAdapters.set(db, search);
 
-      if (!collections.length) return db;
-
       for (const { slug, search: indexes } of collections) {
         for (const index of Object.values(indexes)) {
           for (const mode of searchModes) {

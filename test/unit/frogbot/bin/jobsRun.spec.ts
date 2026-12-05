@@ -127,6 +127,7 @@ describe('jobs:run lifecycle', () => {
     config = {
       collections: [],
       connections: [],
+      chat: { enabled: false },
       _internal: {
         payloadConfig: Promise.resolve(payloadConfig),
         noEmail: true,

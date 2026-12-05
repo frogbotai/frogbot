@@ -180,7 +180,7 @@ export const searchErrors = {
   'search.not-implemented': {
     status: 501,
     title: "This database adapter doesn't implement this search.",
-    hint: 'Use a database adapter that supports this search mode.',
+    hint: 'Use a database adapter that supports this search mode. For the `chat` index, turn off `chatSearch` on your agents.',
     docs: '/search/overview#database-support',
   },
   'search.missing-prerequisite': {

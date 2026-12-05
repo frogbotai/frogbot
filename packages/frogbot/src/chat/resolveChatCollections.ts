@@ -8,6 +8,7 @@ import { defaultMessagesCollection } from './collections/messages.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
 import { resolveUserSlug } from './resolveUserSlug.js';
+import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
 import type { SanitizedChatConfig } from './types.js';
 
 export const DEFAULT_CHATS_SLUG = 'chats';
@@ -104,6 +105,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     reservedFields: [
       'id',
       'parts',
+      'text',
       'chat',
       'status',
       'delivery',
@@ -116,7 +118,9 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
   });
 
   const collections = [
-    ...withMessages,
+    ...(usesChatSearch(config.agents)
+      ? withChatSearchIndexes({ chatsSlug, collections: withMessages, messagesSlug })
+      : withMessages),
     defaultChatAssetsCollection({ chatsSlug, userSlug }),
     defaultChatTurnsCollection(),
   ];
