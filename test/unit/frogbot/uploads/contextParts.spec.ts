@@ -71,16 +71,21 @@ describe('context parts reaching the model', () => {
     expect(JSON.parse(json)).toEqual({ source: 'pages', id: 'a"}\n', label });
   });
 
-  it('names a file in the panel by its chat asset pointer', () => {
-    const named = (id: string) => panelContextText({ kind: 'file', id, label: 'report.pdf' });
+  it('names a file in the panel by its pointer, asset:<id> or file:<id>', () => {
+    const named = (kind: string, id: string) => panelContextText({ kind, id, label: 'report.pdf' });
 
-    expect(named('asset:12')).toBe(
-      'Open in the side panel: {"kind":"file","id":"asset:12","label":"report.pdf"}',
+    expect(named('asset', '12')).toBe(
+      'Open in the side panel: {"kind":"asset","id":"asset:12","label":"report.pdf"}',
     );
-    expect(named('12')).toBe(
-      'Open in the side panel: {"kind":"file","id":"asset:12","label":"report.pdf"}',
+    expect(named('asset', 'asset:12')).toBe(
+      'Open in the side panel: {"kind":"asset","id":"asset:12","label":"report.pdf"}',
     );
-    expect(named('asset:../12')).toBeUndefined();
+    expect(named('file', '7')).toBe(
+      'Open in the side panel: {"kind":"file","id":"file:7","label":"report.pdf"}',
+    );
+    expect(named('asset', 'file:7')).toBeUndefined();
+    expect(named('asset', 'asset:../12')).toBeUndefined();
+    expect(named('asset', '../12')).toBeUndefined();
   });
 
   it('names an artifact in the panel by its pointer, artifact:<id>', () => {

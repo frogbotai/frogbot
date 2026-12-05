@@ -160,6 +160,89 @@ describe('search operation boundaries', () => {
     ).rejects.toThrow("with 'contains'");
   });
 
+  it('filters a hasMany field by equals or in, so read access on a readers list works in search', async () => {
+    const { collection, req } = searchFixture({
+      read: ({ req }) => ({ readers: { in: [`user:${String(req.user?.id)}`, 'everyone'] } }),
+    });
+
+    const manyIndex = {
+      ...index,
+      filterFields: {
+        ...index.filterFields,
+        readers: { path: 'readers', type: 'string' as const, localized: false, many: true },
+      },
+    };
+
+    const resolve = (where?: Record<string, unknown>) =>
+      resolveSearchPredicate({
+        collection: collection as never,
+        index: manyIndex,
+        req,
+        overrideAccess: false,
+        draft: false,
+        where: where as never,
+      });
+
+    await expect(resolve({ readers: { equals: 'role:admin' } })).resolves.toEqual({
+      and: [
+        { readers: { equals: 'role:admin' } },
+        { readers: { in: ['user:1', 'everyone'] } },
+        { deletedAt: { exists: false } },
+        { _status: { equals: 'published' } },
+      ],
+    });
+
+    for (const operator of ['not_in', 'not_equals', 'exists']) {
+      await expect(
+        resolve({ readers: { [operator]: operator === 'exists' ? true : ['user:1'] } }),
+      ).rejects.toThrow(`with '${operator}'`);
+    }
+  });
+
+  it("lets read access filter a hidden field, but never a caller's where", async () => {
+    const { collection, req } = searchFixture({
+      read: () => ({ readers: { in: ['user:1'] } }),
+    });
+
+    const hiddenIndex = {
+      ...index,
+      filterFields: {
+        ...index.filterFields,
+        readers: {
+          path: 'readers',
+          type: 'string' as const,
+          localized: false,
+          many: true,
+          hidden: true,
+        },
+      },
+    };
+
+    const resolve = (where?: Record<string, unknown>) =>
+      resolveSearchPredicate({
+        collection: collection as never,
+        index: hiddenIndex,
+        req,
+        overrideAccess: false,
+        draft: false,
+        where: where as never,
+      });
+
+    await expect(resolve()).resolves.toEqual({
+      and: [
+        { readers: { in: ['user:1'] } },
+        { deletedAt: { exists: false } },
+        { _status: { equals: 'published' } },
+      ],
+    });
+    await expect(resolve({ readers: { equals: 'everyone' } })).rejects.toThrow(
+      "cannot filter path 'readers'",
+    );
+    await expect(
+      resolve({ or: [{ title: { equals: 'a' } }, { readers: { in: ['everyone'] } }] }),
+    ).rejects.toThrow("cannot filter path 'readers'");
+  });
+
   it('rejects non-scalar predicate values rather than forwarding them to a native query', async () => {
     const { collection, req } = searchFixture();
 
@@ -257,7 +340,8 @@ describe('search hydration', () => {
         collection: 'articles',
         where: {
           and: [
-            { and: [{ deletedAt: { exists: false } }, { _status: { equals: 'published' } }] },
+            { deletedAt: { exists: false } },
+            { _status: { equals: 'published' } },
             { id: { in: [3, 1, 2] } },
           ],
         },

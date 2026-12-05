@@ -205,6 +205,8 @@ Two consequences follow:
 
 - **`hits` can be shorter than `limit`.** A ranked document that the read does not return is left out, for example because it was deleted or is no longer readable.
 - **A field with its own read access can't be ranked or filtered.** While access is enforced, field-level read access on a ranked or filtered field stops the query with `search.filter-unsupported`, because scores computed over a hidden value would reveal it.
+- **A hasMany field filters with `equals` or `in` only.** It matches when any of its values does, so an access rule such as `{ readers: { in: ['user:12', 'everyone'] } }` works inside search.
+- **A `hidden` field filters only through read access.** Collection read access may filter on it, for example a hidden `readers` list, but a `where` that names it fails with `search.filter-unsupported`.
 
 ### Results
 

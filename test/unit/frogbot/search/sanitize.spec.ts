@@ -199,6 +199,15 @@ describe('collection search configuration', () => {
           { name: 'blob', type: 'json' },
           { name: 'content', type: 'richText' },
           { name: 'computed', type: 'text', virtual: true },
+          {
+            name: 'readers',
+            type: 'text',
+            hasMany: true,
+            hidden: true,
+            custom: { frogbot: { accessFilter: true } },
+          },
+          { name: 'plainHidden', type: 'text', hidden: true },
+          { name: 'hiddenComputed', type: 'text', virtual: true, hidden: true },
           { name: 'secret', type: 'text' },
           { name: 'password', type: 'text' },
           { name: 'hash', type: 'text' },
@@ -219,12 +228,16 @@ describe('collection search configuration', () => {
     expect(filters?.publishedAt).toMatchObject({ type: 'date', many: false });
     expect(filters?.asset).toMatchObject({ type: 'id', many: false });
     expect(filters?.authors).toMatchObject({ type: 'id', many: true });
+    expect(filters?.readers).toMatchObject({ type: 'string', many: true, hidden: true });
+    expect(filters?.title).not.toHaveProperty('hidden');
 
     for (const path of [
       'mixed',
       'blob',
       'content',
       'computed',
+      'hiddenComputed',
+      'plainHidden',
       'secret',
       'password',
       'hash',
@@ -311,6 +324,40 @@ describe('collection search configuration', () => {
     ]);
     expect(descriptors?.exclude.lexical?.fields).toEqual([{ path: 'body', localized: false }]);
     expect(descriptors?.exclude.filterFields).not.toHaveProperty('body');
+  });
+
+  it('keeps access-filter fields in every index, even a narrowed one, and refuses excluding them', () => {
+    const fields: CollectionConfig['fields'] = [
+      { name: 'title', type: 'text' },
+      { name: 'createdBy', type: 'text' },
+      {
+        name: 'readers',
+        type: 'text',
+        hasMany: true,
+        hidden: true,
+        custom: { frogbot: { accessFilter: true } },
+      },
+    ];
+
+    const narrowed = sanitizeSearchIndexes(
+      articles({
+        fields,
+        search: { content: { lexical: { fields: ['title'] }, filters: { fields: ['createdBy'] } } },
+      }),
+    );
+
+    expect(narrowed?.content.filterFields).toHaveProperty('readers');
+
+    expect(() =>
+      sanitizeSearchIndexes(
+        articles({
+          fields,
+          search: {
+            content: { lexical: { fields: ['title'] }, filters: { exclude: ['readers'] } },
+          },
+        }),
+      ),
+    ).toThrow('required');
   });
 
   it('omits status, trash and timestamp filters when those storage features are disabled', () => {

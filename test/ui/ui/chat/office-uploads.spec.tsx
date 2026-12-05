@@ -110,7 +110,7 @@ describe('Office files a person attached, in the chat panel', () => {
 
     renderChat(adapterWith(read));
     await act(() => Promise.resolve());
-    act(() => void panel.open({ id: 'asset:7', kind: 'file', label: 'report.docx' }));
+    act(() => void panel.open({ id: '7', kind: 'asset', label: 'report.docx' }));
 
     expect(
       await within(chatPanel()).findByRole('heading', { name: 'Q3 Report' }, { timeout: 5000 }),
@@ -136,7 +136,7 @@ describe('Office files a person attached, in the chat panel', () => {
 
     renderChat(adapterWith(read));
     await act(() => Promise.resolve());
-    act(() => void panel.open({ id: 'asset:8', kind: 'file', label: 'report.docx' }));
+    act(() => void panel.open({ id: '8', kind: 'asset', label: 'report.docx' }));
 
     expect(await within(chatPanel()).findByText('Plain words')).toBeTruthy();
     expect(within(chatPanel()).getByText('report.txt')).toBeTruthy();
