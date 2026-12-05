@@ -1,5 +1,6 @@
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   adminsTenant,
@@ -13,12 +14,33 @@ import {
   tenantRole,
 } from '@frogbotai/plugin-tenancy';
 import type { CollectionSlug, FrogBotInstance, FrogBotRequest } from 'frogbot';
+import { toPayloadRequest } from 'frogbot/internal';
+import { docAccessOperation, type PayloadRequest } from 'payload';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type BootedFrogBot, bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
+const requireFromNext = createRequire(path.resolve(dirname, '../../packages/next/package.json'));
+
+type FieldSchemasToFormState = (args: {
+  id: number;
+  collectionSlug: string;
+  data: Record<string, unknown>;
+  fields: unknown[];
+  fieldSchemaMap: undefined;
+  operation: 'update';
+  permissions: unknown;
+  preferences: { fields: Record<string, unknown> };
+  renderAllFields: false;
+  req: PayloadRequest;
+  schemaPath: string;
+}) => Promise<Record<string, { value?: unknown } | undefined>>;
+
+const { fieldSchemasToFormState } = (await import(
+  pathToFileURL(requireFromNext.resolve('@payloadcms/ui/forms/fieldSchemasToFormState')).href
+)) as { fieldSchemasToFormState: FieldSchemasToFormState };
 
 type Doc = { id: number; [key: string]: unknown };
 
@@ -614,6 +636,123 @@ describe('tenancyPlugin on teams', () => {
     await frogbot.delete({ collection: 'users', id: users.temp.id, overrideAccess: true });
 
     expect(await rows({ email: { equals: 'temp@example.com' } })).toEqual([]);
+  });
+
+  it('opens the admin create views to members who may create, and still refuses a tenant they can’t use', async () => {
+    const createAccess = async (
+      who: string,
+      slug: CollectionSlug,
+      data: Record<string, unknown>,
+    ) => {
+      const req = toPayloadRequest(await as(who));
+
+      return (
+        await docAccessOperation({
+          collection: { config: req.payload.collections[slug].config },
+          data: { ...data, _status: 'draft' },
+          req,
+        })
+      ).create;
+    };
+
+    expect(await createAccess('alice', notes, {})).toBe(true);
+    expect(await createAccess('alice', teamMembers, {})).toBe(true);
+    expect(await createAccess('ed', notes, {})).toBe(true);
+    expect(await createAccess('ed', teamMembers, { team: acme.id })).toBeFalsy();
+    expect(await createAccess('stranger', notes, {})).toBeFalsy();
+    expect(await createAccess('stranger', teamMembers, {})).toBeFalsy();
+
+    const other = (await rows({ email: { equals: 'client@example.com' } }))[0].team as number;
+
+    expect(await createAccess('alice', notes, { team: other })).toBeFalsy();
+    expect(await createAccess('alice', teamMembers, { team: other })).toBeFalsy();
+    await expect(write('alice', { title: 'Sneaky', team: other })).rejects.toThrow();
+    await expect(invite('alice', { id: other }, 'eve@example.com')).rejects.toThrow();
+  });
+
+  it('lets trusted code with no signed-in user create a record in any team', async () => {
+    const seeded = (await frogbot.create({
+      collection: notes,
+      data: { title: 'Seeded', team: acme.id },
+      depth: 0,
+      overrideAccess: true,
+    })) as unknown as Doc;
+
+    expect(seeded.team).toBe(acme.id);
+
+    const member = (await frogbot.create({
+      collection: teamMembers,
+      data: { team: acme.id, email: 'seeded@example.com' },
+      depth: 0,
+      overrideAccess: true,
+    })) as unknown as Doc;
+
+    expect(member).toMatchObject({ team: acme.id, role: 'viewer' });
+
+    await frogbot.delete({ collection: notes, id: seeded.id, overrideAccess: true });
+    await frogbot.delete({ collection: teamMembers, id: member.id, overrideAccess: true });
+  });
+
+  it('shows a team admin the user of a member row in the admin form, with labelled roles', async () => {
+    const [pat] = await rows({ email: { equals: 'pat@example.com' }, team: { equals: acme.id } });
+    const [owner] = await rows({ team: { equals: acme.id }, role: { equals: 'owner' } });
+    const config = booted.payload.collections[teamMembers].config;
+
+    const formState = async (who: string, row: Doc) => {
+      const req = toPayloadRequest(await as(who));
+      const data = (await frogbot.findByID({
+        collection: teamMembers,
+        id: row.id,
+        depth: 0,
+        overrideAccess: false,
+        req: await as(who),
+      })) as unknown as Doc;
+
+      const permissions = await docAccessOperation({
+        id: row.id,
+        collection: { config },
+        data: { ...data, _status: 'draft' },
+        req,
+      });
+
+      return {
+        data,
+        permissions,
+        state: await fieldSchemasToFormState({
+          id: row.id,
+          collectionSlug: teamMembers,
+          data,
+          fields: config.fields,
+          fieldSchemaMap: undefined,
+          operation: 'update',
+          permissions: permissions.fields,
+          preferences: { fields: {} },
+          renderAllFields: false,
+          req,
+          schemaPath: teamMembers,
+        }),
+      };
+    };
+
+    const canUpdate = (permission: unknown) =>
+      permission === true || (permission as { update?: unknown } | undefined)?.update === true;
+
+    const asAdmin = await formState('alice', pat);
+
+    expect(asAdmin.data.user).toBe(users.pat.id);
+    expect(asAdmin.state.user).toMatchObject({ value: users.pat.id });
+    expect(canUpdate(asAdmin.permissions.fields.role)).toBe(true);
+
+    const asEditor = await formState('ed', pat);
+
+    expect(asEditor.state.user).toBeUndefined();
+
+    const ownerRow = await formState('colby', owner);
+
+    expect(canUpdate(ownerRow.permissions.fields.role)).toBe(false);
+    expect(config.fields.find((field) => 'name' in field && field.name === 'role')).toMatchObject({
+      options: expect.arrayContaining([{ label: 'Owner', value: 'owner' }]),
+    });
   });
 
   it('deletes a team with its members and records only through deleteTenant', async () => {

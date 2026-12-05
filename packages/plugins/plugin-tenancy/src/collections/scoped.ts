@@ -110,9 +110,10 @@ export function scopeCollection(
     if (await isSuper(args.req)) return result;
 
     const ids = await tenantsAt(args.req, roles.create);
-    if (args.data === undefined) return ids.length > 0 && result;
+    const tenant = args.data?.[name];
+    if (tenant === undefined || tenant === null) return ids.length > 0 && result;
 
-    return includesID(ids, args.data[name]) && result;
+    return includesID(ids, tenant) && result;
   };
 
   const tenantField: Field = {
@@ -126,7 +127,7 @@ export function scopeCollection(
     index: true,
     access: { ...(declared && 'access' in declared ? declared.access : {}), update: never },
     filterOptions: async ({ req }) =>
-      (await isSuper(req)) || inTenants('id', { role: roles.create })({ req }),
+      !req.user || (await isSuper(req)) || inTenants('id', { role: roles.create })({ req }),
   } as Field;
 
   const fillTenant: CollectionBeforeOperationHook = async ({ args, operation, req }) => {

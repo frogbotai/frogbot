@@ -44,8 +44,8 @@ List a collection in `collections`, or wrap it in `tenantScoped()`, and the plug
 - adds the tenant field (`tenantField`, a required, indexed relationship to the tenants collection), or locks the one you declared;
 - refuses any change to the tenant after create, because update access is checked against the stored document, not the incoming data;
 - ANDs every access operation (`read`, `readVersions`, `create`, `update`, `validate`, `unlock`, `delete`) with membership, so your own access still applies;
-- checks on create that the user holds the role in the tenant they named, and fills the tenant in when they can create in only one;
-- offers only the user's tenants in the admin picker;
+- checks on create that the user holds the role in the tenant they named, and fills the tenant in when they can create in only one. With no tenant named yet, as in the admin's create view, create access passes when they can create in at least one;
+- offers only the user's tenants in the admin picker. Trusted code with no signed-in user and access overridden, such as a seed or a job, may name any tenant;
 - lets `deleteTenant` remove the collection's documents with their tenant.
 
 ```ts
@@ -71,7 +71,7 @@ A user with no qualifying tenant gets `false` from access, never an empty `in`. 
 
 ## Owners
 
-Each tenant has exactly one owner, who passes every admin check. Nobody becomes the owner by an invite, a new row or a role change (400). Anyone else who changes or removes the owner's row is refused (403). The owner demoting or removing themselves gets 409, and so does a super user or the local API with access overridden, one row or in bulk, even when two people try at once. A member who removes their own row while nobody else in the tenant has signed in is refused (409). Deleting a user who still owns a tenant is refused (409); deleting any other user removes their member rows.
+Each tenant has exactly one owner, who passes every admin check. Nobody becomes the owner by an invite, a new row or a role change (400). Anyone else who changes or removes the owner's row is refused (403). The owner demoting or removing themselves gets 409, and so does a super user or the local API with access overridden, one row or in bulk, even when two people try at once. A member who removes their own row while nobody else in the tenant has signed in is refused (409). Deleting a user who still owns a tenant is refused (409); deleting any other user removes their member rows. The admin shows the owner's role as read-only.
 
 `handOverTenant(req, { tenant, to, by })` is the one way to move ownership. Under the tenant's lock, in one transaction, the member `to` (who has signed in) becomes the owner and the owner an admin. `deleteTenant(req, { tenant, by })` deletes the tenant, its members and its tenant-scoped documents the same way. `by` names who asks:
 
@@ -89,7 +89,7 @@ People are invited before they have an account. An invite links to nobody when i
 
 The plugin sends no email itself: tell the person from the members collection's `afterChange` hook, through `members: { hooks: { afterChange: [...] } }`.
 
-With `personalTenant`, a sign-in that finds the user owning no tenant makes one they own: "Colby's team" for `teams`. An invite into someone else's tenant doesn't count, so nobody starts out only in a tenant they were added to. `own(user)` changes what counts, such as `{ personalOf: { equals: user.id } }`.
+With `personalTenant`, a sign-in that finds the user owning no tenant makes one they own: "Alex's team" for `teams`. An invite into someone else's tenant doesn't count, so nobody starts out only in a tenant they were added to. `own(user)` changes what counts, such as `{ personalOf: { equals: user.id } }`.
 
 ## Options
 
@@ -173,13 +173,13 @@ const apps: CollectionConfig = {
 | `deleteTenant(req, options)`     | Deletes the tenant, its members and its tenant-scoped documents. Answers `{ done: true }` or `{ done: false, status, message }`.                                  |
 | `tenantScoped(collection, opts)` | The collection, marked tenant-scoped for the plugin.                                                                                                             |
 | `forgetTenants(req)`             | Drops the request's memberships, so the next `myTenants` reads them again. The plugin's hooks call it.                                                           |
-| `personalTenantName(user, noun)` | The default personal tenant name: "Colby's team", or "My team" with no name or email.                                                                            |
+| `personalTenantName(user, noun)` | The default personal tenant name: "Alex's team", or "My team" with no name or email.                                                                             |
 
 The helpers read the plugin's options from the request's config, so two FrogBot instances in one process keep theirs apart.
 
 ## Use with other plugins
 
-- **plugin-roles.** The tenancy plugin runs after plugin-roles (order 200 against 100), so it wraps access `allow()` has already bound. On a tenant-scoped collection, `read: allow({ role: 'editor', own: 'author' })` means "an editor's own rows, in their tenants". `allow()` ORs its clauses, so `allow('staff', inTenants('team'))` on a collection you scope by hand means staff *or* a member; use `collections` to get AND. plugin-roles' resolver is sync, so per-tenant roles can't feed `allow('admin')`.
+- **plugin-roles.** The tenancy plugin runs after plugin-roles (order 200 against 100), so it wraps access `allow()` has already bound. On a tenant-scoped collection, `read: allow({ role: 'editor', own: 'author' })` means "an editor's own rows, in their tenants". `allow()` ORs its clauses, so `allow('staff', inTenants('team'))` on a collection you scope by hand means staff *or* a member; use `collections` to get AND. To let per-tenant roles feed `allow('admin')`, give plugin-roles an async `resolveRoles` that reads the request's member rows with `overrideAccess: true`, such as the role in `requestTenant`'s tenant.
 - **Memory.** Without a `team` scope, FrogBot keeps one `team` memory for the whole app. The plugin sets `team` to the request's tenant (from `requestTenant`, else the chat's tenant field), and only one the user is a member of. A request with neither gets no team memory. Declare your own `memory.scopes.team` to replace it, or set `memory: false`.
 - **Search.** List the tenant field in each tenant-scoped search index's `filterFields`.
 - **Chats and connections.** Chats and OAuth connections belong to a user, not a tenant: a user in two tenants has one chat list and one set of connections across both.

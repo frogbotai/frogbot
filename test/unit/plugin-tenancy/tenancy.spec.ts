@@ -150,7 +150,12 @@ describe('tenancyPlugin', () => {
     expect(fieldOf(members, 'user').access?.create?.({})).toBe(false);
     expect(fieldOf(members, 'user').access?.update?.({})).toBe(false);
     expect(fieldOf(members, 'team').access?.update?.({})).toBe(false);
-    expect(fieldOf(members, 'role').options).toEqual(['viewer', 'editor', 'admin', 'owner']);
+    expect(fieldOf(members, 'role').options).toEqual([
+      { label: 'Viewer', value: 'viewer' },
+      { label: 'Editor', value: 'editor' },
+      { label: 'Admin', value: 'admin' },
+      { label: 'Owner', value: 'owner' },
+    ]);
     expect(members.hooks?.afterDelete?.at(-1)).toBe(audit);
     expect(members.hooks?.afterDelete).toHaveLength(2);
 
@@ -242,8 +247,41 @@ describe('tenant-scoped collections', () => {
     expect(await access(scoped, 'delete')({ req })).toBe(false);
     expect(await access(scoped, 'create')({ req, data: { tenant: 1 } })).toBe(true);
     expect(await access(scoped, 'create')({ req, data: { tenant: 2 } })).toBe(false);
-    expect(await access(scoped, 'create')({ req, data: {} })).toBe(false);
     expect(await access(scoped, 'create')({ req })).toBe(true);
+  });
+
+  it('opens the admin create view (data with no tenant) only to members who may create somewhere', async () => {
+    const config = await configure([users, notes], { collections: { notes: true } });
+    const create = access(bySlug(config.collections, 'notes'), 'create');
+    const editor = request(config, { id: 7, collection: 'users' }, editorOf1).req;
+    const viewer = request(config, { id: 7, collection: 'users' }, [
+      { tenant: 1, role: 'viewer', user: 7 },
+    ]).req;
+
+    const loner = request(config, { id: 7, collection: 'users' }, []).req;
+
+    expect(await create({ req: editor, data: {} })).toBe(true);
+    expect(await create({ req: editor, data: { _status: 'draft' } })).toBe(true);
+    expect(await create({ req: editor, data: { tenant: null } })).toBe(true);
+    expect(await create({ req: editor, data: { tenant: 2 } })).toBe(false);
+    expect(await create({ req: viewer, data: {} })).toBe(false);
+    expect(await create({ req: loner, data: {} })).toBe(false);
+    expect(await create({ req: request(config, null).req, data: {} })).toBe(false);
+  });
+
+  it('lets trusted code with no user name any tenant, and offers a member only their own', async () => {
+    const config = await configure([users, notes], { collections: { notes: true } });
+    const { filterOptions } = fieldOf(bySlug(config.collections, 'notes'), 'tenant') as {
+      filterOptions: (args: { req: FrogBotRequest }) => unknown;
+    };
+
+    expect(await filterOptions({ req: request(config, null).req })).toBe(true);
+    expect(
+      await filterOptions({ req: request(config, { id: 7, collection: 'users' }, editorOf1).req }),
+    ).toEqual({ id: { in: [1] } });
+    expect(
+      await filterOptions({ req: request(config, { id: 7, collection: 'users' }, []).req }),
+    ).toBe(false);
   });
 
   it('ANDs with the collection’s own access, and lets super users through only when allowed', async () => {
@@ -315,6 +353,61 @@ describe('tenant-scoped collections', () => {
         draft: false,
       }),
     ).toEqual({ and: [{ tenant: { in: [1] } }] });
+  });
+});
+
+describe('members in the admin', () => {
+  const adminOf1 = [{ tenant: 1, role: 'admin', user: 7 }];
+
+  it('opens the invite view to tenant admins, and still refuses a tenant they don’t admin', async () => {
+    const config = await configure([users]);
+    const create = access(bySlug(config.collections, 'members'), 'create');
+    const admin = request(config, { id: 7, collection: 'users' }, adminOf1).req;
+    const viewer = request(config, { id: 7, collection: 'users' }, [
+      { tenant: 1, role: 'viewer', user: 7 },
+    ]).req;
+
+    expect(await create({ req: admin, data: {} })).toBe(true);
+    expect(await create({ req: admin, data: { tenant: 1 } })).toBe(true);
+    expect(await create({ req: admin, data: { tenant: 2 } })).toBe(false);
+    expect(await create({ req: viewer, data: {} })).toBe(false);
+    expect(
+      await create({ req: request(config, { id: 7, collection: 'users' }).req, data: {} }),
+    ).toBe(false);
+  });
+
+  it('shows a tenant admin the user of a row from the form state, which passes the row as data', async () => {
+    const config = await configure([users]);
+    const members = bySlug(config.collections, 'members');
+    const read = fieldOf(members, 'user').access?.read as Access;
+    const row = { tenant: 1, user: 3, role: 'viewer' };
+
+    expect(
+      await read({ req: request(config, { id: 7, collection: 'users' }, adminOf1).req, data: row }),
+    ).toBe(true);
+    expect(
+      await read({ req: request(config, { id: 7, collection: 'users' }, adminOf1).req, doc: row }),
+    ).toBe(true);
+    expect(
+      await read({
+        req: request(config, { id: 7, collection: 'users' }, [
+          { tenant: 1, role: 'editor', user: 7 },
+        ]).req,
+        data: row,
+      }),
+    ).toBe(false);
+    expect(
+      await read({ req: request(config, { id: 3, collection: 'users' }, []).req, data: row }),
+    ).toBe(true);
+  });
+
+  it('locks the Owner row’s role, which changes only by a handover', async () => {
+    const config = await configure([users]);
+    const update = fieldOf(bySlug(config.collections, 'members'), 'role').access?.update as Access;
+
+    expect(update({ doc: { role: 'owner' } })).toBe(false);
+    expect(update({ data: { role: 'owner' } })).toBe(false);
+    expect(update({ doc: { role: 'viewer' } })).toBe(true);
   });
 });
 

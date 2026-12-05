@@ -15,7 +15,7 @@ import {
   relationID,
   superUserOr,
 } from '../access.js';
-import { type TenancyResolvedOptions, tenantRoles } from '../types.js';
+import { type TenancyResolvedOptions, type TenantRole, tenantRoles } from '../types.js';
 import {
   deletingTenant,
   handingOver,
@@ -25,6 +25,13 @@ import {
   ownerMessages,
 } from './owner.js';
 import { mergeCollection, never, tenantNoun } from './utilities.js';
+
+const roleLabels: Record<TenantRole, string> = {
+  viewer: 'Viewer',
+  editor: 'Editor',
+  admin: 'Admin',
+  owner: 'Owner',
+};
 
 /** The members collection: who is in each tenant, at which role, with exactly one Owner per tenant. */
 export function membersCollection(options: TenancyResolvedOptions): CollectionConfig {
@@ -114,9 +121,10 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
         if (await isTenancySuperUser(req)) return true;
         if (memberID(req, options) === undefined) return false;
         const { admin } = await myTenants(req);
-        if (data === undefined) return admin.length > 0;
+        const tenant = data?.[tenantField];
+        if (tenant === undefined || tenant === null) return admin.length > 0;
 
-        return includesID(admin, data?.[tenantField]);
+        return includesID(admin, tenant);
       },
       update: superUserOr(inTenants(tenantField, { role: 'admin' })),
       delete: superUserOr(async ({ req }) => {
@@ -243,19 +251,25 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
         access: {
           create: never,
           update: never,
-          read: async ({ req, doc }) =>
-            (await isTenancySuperUser(req)) ||
-            (me(req) !== undefined && relationID(doc?.user) === me(req)) ||
-            (await adminsTenant(req, doc?.[tenantField])),
+          read: async ({ req, doc, data }) => {
+            const row = doc ?? data;
+
+            return (
+              (await isTenancySuperUser(req)) ||
+              (me(req) !== undefined && relationID(row?.user) === me(req)) ||
+              (await adminsTenant(req, row?.[tenantField]))
+            );
+          },
         },
         admin: { readOnly: true },
       },
       {
         name: 'role',
         type: 'select',
-        options: [...tenantRoles],
+        options: tenantRoles.map((value) => ({ label: roleLabels[value], value })),
         defaultValue: 'viewer',
         required: true,
+        access: { update: ({ doc, data }) => (doc ?? data)?.role !== 'owner' },
         filterOptions: ({ data, options: choices }) =>
           data?.role === 'owner'
             ? choices
