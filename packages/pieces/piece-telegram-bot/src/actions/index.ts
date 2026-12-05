@@ -1,117 +1,26 @@
-import type { PieceRunArgs } from 'frogbot/pieces';
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import type { TelegramBotClient } from '../client.js';
 import { defineAction, defineCustomApiCall } from '../define.js';
-import { loadTelegramFile, telegramFile } from '../files.js';
-
-const jsonValue: z.ZodType<unknown> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.array(jsonValue),
-    z.record(z.string(), jsonValue),
-  ]),
-);
-
-const chatId = z.union([z.string(), z.number()]).meta({ label: 'Chat ID' });
-const messageId = z.number().int().meta({ label: 'Message ID' });
-const parseMode = z.enum(['MarkdownV2', 'HTML', 'None']).default('MarkdownV2');
-const replyMarkup = z.record(z.string(), jsonValue).optional();
-const mediaSource = z.union([z.string().min(1), telegramFile]);
-const response = z
-  .object({
-    ok: z.literal(true),
-    result: z.unknown().optional(),
-  })
-  .passthrough();
-
-type Input = Record<string, unknown>;
-
-function snakeCase(value: string) {
-  return value.replace(/[A-Z]/g, (character) => `_${character.toLowerCase()}`);
-}
-
-function telegramValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(telegramValue);
-
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).flatMap(([key, child]) =>
-        child === undefined || child === 'None' ? [] : [[snakeCase(key), telegramValue(child)]],
-      ),
-    );
-  }
-
-  return value;
-}
-
-function telegramAction<const TSlug extends string, TInput extends z.ZodType<Input>>(
-  slug: TSlug,
-  description: string,
-  method: string,
-  input: TInput,
-) {
-  return defineAction({
-    slug,
-    description,
-    input,
-    output: response,
-    idempotent: false,
-    async run({ client, input }) {
-      return response.parse(await client.call(method, telegramValue(input)));
-    },
-  });
-}
-
-async function callWithFile(
-  client: TelegramBotClient,
-  req: PieceRunArgs<Input, object, TelegramBotClient>['req'],
-  method: string,
-  body: Input,
-  field: string,
-  overrideAccess: boolean,
-) {
-  const source = body[field];
-
-  if (typeof source === 'string') {
-    return response.parse(await client.call(method, telegramValue(body)));
-  }
-
-  const file = await loadTelegramFile(req, telegramFile.parse(source), overrideAccess);
-  const values = z
-    .record(z.string(), jsonValue)
-    .parse(telegramValue({ ...body, [field]: undefined }));
-
-  const form = new FormData();
-
-  Object.entries(values).forEach(([key, value]) => {
-    const serialized = typeof value === 'object' ? JSON.stringify(value) : String(value);
-
-    if (serialized !== undefined) form.set(key, serialized);
-  });
-
-  form.set(field, file.data, file.name);
-
-  return response.parse(await client.call(method, form));
-}
-
-const messageOptions = {
-  messageThreadId: z.number().int().optional(),
-  disableNotification: z.boolean().default(false),
-  protectContent: z.boolean().default(false),
-};
-
-const replyOptions = {
-  ...messageOptions,
-  replyToMessageId: z.number().int().optional(),
+import {
+  callWithFile,
+  chatId,
+  mediaSource,
+  messageId,
+  messageOptions,
+  parseMode,
   replyMarkup,
-};
+  replyOptions,
+  response,
+  telegramAction,
+  telegramValue,
+} from './shared.js';
 
 export const sendTextMessage = defineAction({
   slug: 'sendTextMessage',
+  label: { en: 'Send message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'sent a Telegram message' : `sent ${calls.length} Telegram messages`,
   description: 'Send a text message through a Telegram bot.',
   input: z.object({
     chatId,
@@ -132,6 +41,11 @@ export const sendTextMessage = defineAction({
 
 export const sendMedia = defineAction({
   slug: 'sendMedia',
+  label: { en: 'Send media' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `sent a Telegram ${calls[0].input.mediaType}`
+      : `sent ${calls.length} Telegram media messages`,
   description: 'Send a photo, video, sticker, or animation.',
   input: z.object({
     chatId,
@@ -160,6 +74,9 @@ export const sendMedia = defineAction({
 
 export const sendDocument = defineAction({
   slug: 'sendDocument',
+  label: { en: 'Send document' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'sent a Telegram document' : `sent ${calls.length} Telegram documents`,
   description: 'Send a document to a Telegram chat.',
   input: z.object({
     chatId,
@@ -177,6 +94,15 @@ export const sendDocument = defineAction({
 
 export const sendAudio = defineAction({
   slug: 'sendAudio',
+  label: { en: 'Send audio' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `sent Telegram audio ${title}`,
+          'sent a Telegram audio file',
+        )
+      : `sent ${calls.length} Telegram audio files`,
   description: 'Send an audio file to a Telegram chat.',
   input: z.object({
     chatId,
@@ -196,11 +122,14 @@ export const sendAudio = defineAction({
   },
 });
 
-export const sendLocation = telegramAction(
-  'sendLocation',
-  'Send a geographic location to a Telegram chat.',
-  'sendLocation',
-  z.object({
+export const sendLocation = telegramAction({
+  slug: 'sendLocation',
+  label: { en: 'Send location' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'sent a Telegram location' : `sent ${calls.length} Telegram locations`,
+  description: 'Send a geographic location to a Telegram chat.',
+  method: 'sendLocation',
+  input: z.object({
     chatId,
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
@@ -210,7 +139,7 @@ export const sendLocation = telegramAction(
     proximityAlertRadius: z.number().int().min(1).max(100000).optional(),
     ...replyOptions,
   }),
-);
+});
 
 const mediaGroupItem = z.object({
   type: z.enum(['photo', 'video', 'audio', 'document']),
@@ -219,18 +148,26 @@ const mediaGroupItem = z.object({
   parseMode: z.enum(['MarkdownV2', 'HTML']).optional(),
 });
 
-export const sendMediaGroup = telegramAction(
-  'sendMediaGroup',
-  'Send an album of two to ten media items.',
-  'sendMediaGroup',
-  z.object({ chatId, media: z.array(mediaGroupItem).min(2).max(10), ...messageOptions }),
-);
+export const sendMediaGroup = telegramAction({
+  slug: 'sendMediaGroup',
+  label: { en: 'Send media group' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `sent a Telegram album of ${calls[0].input.media.length} items`
+      : `sent ${calls.length} Telegram albums`,
+  description: 'Send an album of two to ten media items.',
+  method: 'sendMediaGroup',
+  input: z.object({ chatId, media: z.array(mediaGroupItem).min(2).max(10), ...messageOptions }),
+});
 
-export const sendPoll = telegramAction(
-  'sendPoll',
-  'Send a native Telegram poll.',
-  'sendPoll',
-  z.object({
+export const sendPoll = telegramAction({
+  slug: 'sendPoll',
+  label: { en: 'Send poll' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'sent a Telegram poll' : `sent ${calls.length} Telegram polls`,
+  description: 'Send a native Telegram poll.',
+  method: 'sendPoll',
+  input: z.object({
     chatId,
     question: z.string().min(1).max(300),
     options: z.array(z.string().min(1).max(100)).min(2).max(12),
@@ -245,13 +182,18 @@ export const sendPoll = telegramAction(
     isClosed: z.boolean().default(false),
     ...replyOptions,
   }),
-);
+});
 
-export const sendChatAction = telegramAction(
-  'sendChatAction',
-  'Show a temporary bot activity status in a chat.',
-  'sendChatAction',
-  z.object({
+export const sendChatAction = telegramAction({
+  slug: 'sendChatAction',
+  label: { en: 'Send chat action' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'set a Telegram chat status'
+      : `set Telegram chat status ${calls.length} times`,
+  description: 'Show a temporary bot activity status in a chat.',
+  method: 'sendChatAction',
+  input: z.object({
     chatId,
     messageThreadId: z.number().int().optional(),
     action: z.enum([
@@ -268,13 +210,16 @@ export const sendChatAction = telegramAction(
       'upload_video_note',
     ]),
   }),
-);
+});
 
-export const editMessageText = telegramAction(
-  'editMessageText',
-  'Edit a previously sent message.',
-  'editMessageText',
-  z
+export const editMessageText = telegramAction({
+  slug: 'editMessageText',
+  label: { en: 'Edit message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'edited a Telegram message' : `edited ${calls.length} Telegram messages`,
+  description: 'Edit a previously sent message.',
+  method: 'editMessageText',
+  input: z
     .object({
       chatId: chatId.optional(),
       messageId: messageId.optional(),
@@ -290,49 +235,71 @@ export const editMessageText = telegramAction(
           : chatId !== undefined && messageId !== undefined,
       { message: 'Provide inlineMessageId or both chatId and messageId.' },
     ),
-);
+});
 
-export const deleteMessage = telegramAction(
-  'deleteMessage',
-  'Delete a message.',
-  'deleteMessage',
-  z.object({ chatId, messageId }),
-);
+export const deleteMessage = telegramAction({
+  slug: 'deleteMessage',
+  label: { en: 'Delete message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'deleted a Telegram message' : `deleted ${calls.length} Telegram messages`,
+  description: 'Delete a message.',
+  method: 'deleteMessage',
+  input: z.object({ chatId, messageId }),
+});
 
-export const forwardMessage = telegramAction(
-  'forwardMessage',
-  'Forward a message to another chat.',
-  'forwardMessage',
-  z.object({ chatId, fromChatId: chatId, messageId, ...messageOptions }),
-);
+export const forwardMessage = telegramAction({
+  slug: 'forwardMessage',
+  label: { en: 'Forward message' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'forwarded a Telegram message'
+      : `forwarded ${calls.length} Telegram messages`,
+  description: 'Forward a message to another chat.',
+  method: 'forwardMessage',
+  input: z.object({ chatId, fromChatId: chatId, messageId, ...messageOptions }),
+});
 
-export const pinMessage = telegramAction(
-  'pinMessage',
-  'Pin a message in a chat.',
-  'pinChatMessage',
-  z.object({ chatId, messageId, disableNotification: z.boolean().default(false) }),
-);
+export const pinMessage = telegramAction({
+  slug: 'pinMessage',
+  label: { en: 'Pin message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'pinned a Telegram message' : `pinned ${calls.length} Telegram messages`,
+  description: 'Pin a message in a chat.',
+  method: 'pinChatMessage',
+  input: z.object({ chatId, messageId, disableNotification: z.boolean().default(false) }),
+});
 
-export const unpinMessage = telegramAction(
-  'unpinMessage',
-  'Unpin a message or the most recently pinned message.',
-  'unpinChatMessage',
-  z.object({ chatId, messageId: messageId.optional() }),
-);
+export const unpinMessage = telegramAction({
+  slug: 'unpinMessage',
+  label: { en: 'Unpin message' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'unpinned a Telegram message'
+      : `unpinned ${calls.length} Telegram messages`,
+  description: 'Unpin a message or the most recently pinned message.',
+  method: 'unpinChatMessage',
+  input: z.object({ chatId, messageId: messageId.optional() }),
+});
 
-export const getChat = telegramAction(
-  'getChat',
-  'Get current information about a chat.',
-  'getChat',
-  z.object({ chatId }),
-);
+export const getChat = telegramAction({
+  slug: 'getChat',
+  label: { en: 'Get chat' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Telegram chat' : `got ${calls.length} Telegram chats`,
+  description: 'Get current information about a chat.',
+  method: 'getChat',
+  input: z.object({ chatId }),
+});
 
-export const getChatMember = telegramAction(
-  'getChatMember',
-  'Get information about a member of a chat.',
-  'getChatMember',
-  z.object({ chatId, userId: z.number().int().positive() }),
-);
+export const getChatMember = telegramAction({
+  slug: 'getChatMember',
+  label: { en: 'Get chat member' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Telegram chat member' : `got ${calls.length} Telegram chat members`,
+  description: 'Get information about a member of a chat.',
+  method: 'getChatMember',
+  input: z.object({ chatId, userId: z.number().int().positive() }),
+});
 
 const getFileOutput = z.object({
   fileInfo: z
@@ -349,6 +316,9 @@ const getFileOutput = z.object({
 
 export const getFile = defineAction({
   slug: 'getFile',
+  label: { en: 'Get file' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Telegram file' : `got ${calls.length} Telegram files`,
   description: 'Get file metadata and optionally download its content.',
   input: z.object({ fileId: z.string().min(1), download: z.boolean().default(false) }),
   output: getFileOutput,
@@ -366,31 +336,45 @@ export const getFile = defineAction({
   },
 });
 
-export const createInviteLink = telegramAction(
-  'createInviteLink',
-  'Create an additional invite link for a chat.',
-  'createChatInviteLink',
-  z.object({
+export const createInviteLink = telegramAction({
+  slug: 'createInviteLink',
+  label: { en: 'Create invite link' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Telegram invite link ${name}`,
+          'created a Telegram invite link',
+        )
+      : `created ${calls.length} Telegram invite links`,
+  description: 'Create an additional invite link for a chat.',
+  method: 'createChatInviteLink',
+  input: z.object({
     chatId,
     name: z.string().max(32).optional(),
     expireDate: z.number().int().optional(),
     memberLimit: z.number().int().min(1).max(99999).optional(),
     createsJoinRequest: z.boolean().default(false),
   }),
-);
+});
 
-export const answerCallbackQuery = telegramAction(
-  'answerCallbackQuery',
-  'Answer an inline keyboard callback query.',
-  'answerCallbackQuery',
-  z.object({
+export const answerCallbackQuery = telegramAction({
+  slug: 'answerCallbackQuery',
+  label: { en: 'Answer callback query' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'answered a Telegram button press'
+      : `answered ${calls.length} Telegram button presses`,
+  description: 'Answer an inline keyboard callback query.',
+  method: 'answerCallbackQuery',
+  input: z.object({
     callbackQueryId: z.string().min(1),
     text: z.string().max(200).optional(),
     showAlert: z.boolean().default(false),
     url: z.string().url().optional(),
     cacheTime: z.number().int().nonnegative().default(0),
   }),
-);
+});
 
 export const customApiCall = defineCustomApiCall({
   name: 'Telegram',

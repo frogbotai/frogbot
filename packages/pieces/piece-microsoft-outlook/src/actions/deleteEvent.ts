@@ -6,6 +6,9 @@ import { defineAction } from '../define.js';
 
 export const deleteEvent = defineAction({
   slug: 'deleteEvent',
+  label: { en: 'Delete event' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'deleted an Outlook event' : `deleted ${calls.length} Outlook events`,
   description:
     'Delete a calendar event. An event that is already gone counts as deleted, with found false.',
   input: z.object({ eventId: identifier }),

@@ -6,6 +6,9 @@ const input = z.object({ audience_id: z.string(), contact_id: z.string() }).pass
 
 export const deleteContact = defineAction({
   slug: 'deleteContact',
+  label: { en: 'Delete contact' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'deleted a Resend contact' : `deleted ${calls.length} Resend contacts`,
   description: 'Delete an audience contact',
   idempotent: false,
   input,

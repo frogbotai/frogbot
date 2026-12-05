@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -60,6 +61,14 @@ const createMeetingInput = z.object({
 
 export const createMeeting = defineAction({
   slug: 'createMeeting',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.topic,
+          (topic) => `created Zoom meeting ${topic}`,
+          'created a Zoom meeting',
+        )
+      : `created ${calls.length} Zoom meetings`,
   label: 'Create meeting',
   description: 'Create a new Zoom meeting.',
   input: createMeetingInput,
@@ -116,6 +125,8 @@ const getMeetingInput = z.object({
 
 export const getMeeting = defineAction({
   slug: 'getMeeting',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Zoom meeting' : `got ${calls.length} Zoom meetings`,
   label: 'Get meeting',
   description: 'Retrieve an existing Zoom meeting.',
   idempotent: true,
@@ -195,6 +206,14 @@ const updateMeetingOutput = z.object({
 
 export const updateMeeting = defineAction({
   slug: 'updateMeeting',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.topic,
+          (topic) => `updated Zoom meeting ${topic}`,
+          'updated a Zoom meeting',
+        )
+      : `updated ${calls.length} Zoom meetings`,
   label: 'Update meeting',
   description: 'Update an existing Zoom meeting.',
   idempotent: true,

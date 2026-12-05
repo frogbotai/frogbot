@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
@@ -28,6 +29,15 @@ const createIncidentInput = z.object({
 
 export const createIncident = defineAction({
   slug: 'createIncident',
+  label: { en: 'Create incident' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created PagerDuty incident ${title}`,
+          'created a PagerDuty incident',
+        )
+      : `created ${calls.length} PagerDuty incidents`,
   description: 'Create a PagerDuty incident.',
   input: createIncidentInput,
   output: incidentOutput,
@@ -112,6 +122,11 @@ const listIncidentsOutput = z
 
 export const listIncidents = defineAction({
   slug: 'listIncidents',
+  label: { en: 'List incidents' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed PagerDuty incidents'
+      : `listed PagerDuty incidents ${calls.length} times`,
   description: 'List PagerDuty incidents with optional filters and pagination.',
   input: listIncidentsInput,
   output: listIncidentsOutput,
@@ -146,6 +161,14 @@ function updateIncident<const TSlug extends string>(
 
   return defineAction({
     slug,
+    label: { en: status === 'resolved' ? 'Resolve incident' : 'Acknowledge incident' },
+    summary: ({ calls }) => {
+      const verb = status === 'resolved' ? 'resolved' : 'acknowledged';
+
+      return calls.length === 1
+        ? `${verb} a PagerDuty incident`
+        : `${verb} ${calls.length} PagerDuty incidents`;
+    },
     description: `${status === 'resolved' ? 'Resolve' : 'Acknowledge'} a PagerDuty incident.`,
     input,
     output: incidentOutput,
@@ -176,6 +199,9 @@ const getIncidentInput = z.object({ incidentId });
 
 export const getIncident = defineAction({
   slug: 'getIncident',
+  label: { en: 'Get incident' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a PagerDuty incident' : `got ${calls.length} PagerDuty incidents`,
   description: 'Get a PagerDuty incident by ID.',
   input: getIncidentInput,
   output: incidentOutput,

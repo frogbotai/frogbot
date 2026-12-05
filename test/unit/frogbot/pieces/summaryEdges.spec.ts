@@ -23,6 +23,11 @@ import { createHttp } from '../../../../packages/pieces/piece-http/src/index.js'
 import { createHubSpot } from '../../../../packages/pieces/piece-hubspot/src/index.js';
 import { createJira } from '../../../../packages/pieces/piece-jira/src/index.js';
 import { createLinear } from '../../../../packages/pieces/piece-linear/src/index.js';
+import { createMicrosoftOutlook } from '../../../../packages/pieces/piece-microsoft-outlook/src/index.js';
+import { createSlack } from '../../../../packages/pieces/piece-slack/src/index.js';
+import { createStripe } from '../../../../packages/pieces/piece-stripe/src/index.js';
+import { createTelegramBot } from '../../../../packages/pieces/piece-telegram-bot/src/index.js';
+import { createTwilio } from '../../../../packages/pieces/piece-twilio/src/index.js';
 
 type Summarize = Extract<
   NonNullable<PieceActionDefinition['summary']>,
@@ -78,6 +83,52 @@ describe('piece summary edge cases', () => {
     expect(say(createExa, 'findSimilarPages', [{ url }, { url }, { url }])).toBe(
       'searched for similar pages 3 times',
     );
+  });
+
+  it.each(['U01ABCDEF23', 'W01ABCDEF23', 'C01ABCDEF23'])(
+    'slack leaves the id %s out of the line',
+    (channel) => {
+      expect(say(createSlack, 'sendChannelMessage', [{ channel }])).toBe('sent a Slack message');
+    },
+  );
+
+  it('slack names a channel by its name', () => {
+    expect(say(createSlack, 'sendChannelMessage', [{ channel: 'general' }])).toBe(
+      'sent a Slack message to “#general”',
+    );
+  });
+
+  it.each([
+    [':thumbsup:', 'reacted with :thumbsup: in Slack'],
+    [' : ', 'added a Slack reaction'],
+    ['   ', 'added a Slack reaction'],
+  ])('slack addReaction with %j', (reaction, text) => {
+    expect(say(createSlack, 'addReaction', [{ reaction }])).toBe(text);
+  });
+
+  it.each([
+    [
+      'createPaymentIntent',
+      { amount: 500, currency: 'usd' },
+      'created a Stripe payment intent for 500 USD',
+    ],
+    [
+      'createPaymentIntent',
+      { amount: 500, currency: '   ' },
+      'created a Stripe payment intent for 500',
+    ],
+    [
+      'createPrice',
+      { productId: 'p', unitAmount: 900, currency: '' },
+      'created a Stripe price of 900',
+    ],
+    [
+      'createPrice',
+      { productId: 'p', unitAmount: 900, currency: 'eur ' },
+      'created a Stripe price of 900 EUR',
+    ],
+  ])('stripe %s leaves a blank currency out', (slug, input, text) => {
+    expect(say(createStripe, slug, [input])).toBe(text);
   });
 
   it.each([
@@ -200,6 +251,54 @@ describe('piece summary edge cases', () => {
     expect(
       say(createGithub, slug, [{ repository: { owner: 'acme', repo: 'web' }, ...input }]),
     ).toBe(line);
+  });
+
+  it.each([
+    [[true, true], 'drafted 2 Outlook replies'],
+    [[false, false], 'replied to 2 Outlook emails'],
+    [[false, true, false], 'replied to 2 Outlook emails and drafted 1 reply'],
+    [[true, false, true], 'replied to 1 Outlook email and drafted 2 replies'],
+  ])('outlook replyToEmail counts drafts as drafted: %j', (drafts, line) => {
+    expect(
+      say(
+        createMicrosoftOutlook,
+        'replyToEmail',
+        drafts.map((draft) => ({ messageId: 'm', body: 'Hi', draft })),
+      ),
+    ).toBe(line);
+  });
+
+  it('slack drops the space after a channel’s #', () => {
+    expect(say(createSlack, 'sendChannelMessage', [{ channel: '# ops' }])).toBe(
+      'sent a Slack message to “#ops”',
+    );
+  });
+
+  it('slack customApiCall leaves the query string out', () => {
+    expect(
+      say(createSlack, 'customApiCall', [
+        { method: 'GET', path: 'users.lookupByEmail?email=jane@acme.com&token=secret' },
+      ]),
+    ).toBe('called the Slack API (GET users.lookupByEmail)');
+  });
+
+  it.each([
+    [createTwilio, 'sendSms', { from: '+1', to: '+14155550123', body: 'Hi' }, 'sent a Twilio SMS'],
+    [
+      createTwilio,
+      'lookupPhoneNumber',
+      { phoneNumber: '+14155550123' },
+      'looked up a phone number in Twilio',
+    ],
+    [createTwilio, 'makeCall', { from: '+1', to: '+14155550123' }, 'made a Twilio call'],
+    [
+      createTelegramBot,
+      'sendPoll',
+      { chatId: '1', question: 'Should we roll back?', options: ['y', 'n'] },
+      'sent a Telegram poll',
+    ],
+  ] as const)('leaves phone numbers and poll questions out: %#', (factory, slug, input, line) => {
+    expect(say(factory, slug, [input])).toBe(line);
   });
 });
 

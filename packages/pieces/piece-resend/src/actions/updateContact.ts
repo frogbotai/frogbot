@@ -13,6 +13,9 @@ const input = z.object({
 
 export const updateContact = defineAction({
   slug: 'updateContact',
+  label: { en: 'Update contact' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'updated a Resend contact' : `updated ${calls.length} Resend contacts`,
   description: 'Update an audience contact',
   idempotent: false,
   input,

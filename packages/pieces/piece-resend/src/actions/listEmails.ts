@@ -4,6 +4,9 @@ import { defineAction } from '../define.js';
 
 export const listEmails = defineAction({
   slug: 'listEmails',
+  label: { en: 'List emails' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Resend emails' : `listed Resend emails ${calls.length} times`,
   description: 'List sent emails',
   idempotent: true,
   input: z.object({}),

@@ -8,6 +8,9 @@ import { listOutput, listPage, pageInput } from '../pagination.js';
 
 export const listEvents = defineAction({
   slug: 'listEvents',
+  label: { en: 'List events' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Outlook events' : `listed Outlook events ${calls.length} times`,
   description:
     'List one page of events between start and end, earliest first, with each recurring occurrence as its own event.',
   input: z.object({

@@ -15,6 +15,11 @@ const calendar = z
 
 export const listCalendars = defineAction({
   slug: 'listCalendars',
+  label: { en: 'List calendars' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed Outlook calendars'
+      : `listed Outlook calendars ${calls.length} times`,
   description: 'List every calendar in the mailbox.',
   input: z.object({}),
   output: z.array(calendar),

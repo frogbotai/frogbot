@@ -1,4 +1,4 @@
-import { pieceFileId } from 'frogbot/pieces';
+import { pieceFileId, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
@@ -13,6 +13,15 @@ const attachmentIdInput = cardIdInput.extend({
 
 export const createCard = defineAction({
   slug: 'createCard',
+  label: { en: 'Create card' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Trello card ${name}`,
+          'created a Trello card',
+        )
+      : `created ${calls.length} Trello cards`,
   description: 'Create a Trello card.',
   input: z.object({
     boardId: z.string().min(1).meta({ label: 'Board' }),
@@ -42,6 +51,9 @@ export const createCard = defineAction({
 
 export const getCard = defineAction({
   slug: 'getCard',
+  label: { en: 'Get card' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Trello card' : `got ${calls.length} Trello cards`,
   description: 'Get a Trello card by ID.',
   input: cardIdInput,
   output: cardOutput,
@@ -53,6 +65,15 @@ export const getCard = defineAction({
 
 export const updateCard = defineAction({
   slug: 'updateCard',
+  label: { en: 'Update card' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `updated Trello card ${name}`,
+          'updated a Trello card',
+        )
+      : `updated ${calls.length} Trello cards`,
   description: 'Update a Trello card.',
   input: z.object({
     cardId: z.string().min(1),
@@ -87,6 +108,9 @@ export const updateCard = defineAction({
 
 export const deleteCard = defineAction({
   slug: 'deleteCard',
+  label: { en: 'Delete card' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'deleted a Trello card' : `deleted ${calls.length} Trello cards`,
   description: 'Permanently delete a Trello card.',
   input: cardIdInput,
   output: emptyOutput,
@@ -98,6 +122,11 @@ export const deleteCard = defineAction({
 
 export const listCardAttachments = defineAction({
   slug: 'listCardAttachments',
+  label: { en: 'List card attachments' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed attachments on a Trello card'
+      : `listed attachments on ${calls.length} Trello cards`,
   description: 'List attachments on a Trello card.',
   input: cardIdInput,
   output: z.array(attachmentOutput),
@@ -109,6 +138,11 @@ export const listCardAttachments = defineAction({
 
 export const addCardAttachment = defineAction({
   slug: 'addCardAttachment',
+  label: { en: 'Add card attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'attached a file to a Trello card'
+      : `attached ${calls.length} files to Trello cards`,
   description: 'Upload an attachment to a Trello card.',
   input: cardIdInput.extend({
     attachment: z.object({
@@ -141,6 +175,11 @@ export const addCardAttachment = defineAction({
 
 export const getCardAttachment = defineAction({
   slug: 'getCardAttachment',
+  label: { en: 'Get card attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got a Trello card attachment'
+      : `got ${calls.length} Trello card attachments`,
   description: 'Get one attachment from a Trello card.',
   input: attachmentIdInput,
   output: attachmentOutput,
@@ -152,6 +191,11 @@ export const getCardAttachment = defineAction({
 
 export const deleteCardAttachment = defineAction({
   slug: 'deleteCardAttachment',
+  label: { en: 'Delete card attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'deleted a Trello card attachment'
+      : `deleted ${calls.length} Trello card attachments`,
   description: 'Permanently delete an attachment from a Trello card.',
   input: attachmentIdInput,
   output: emptyOutput,

@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -16,6 +17,15 @@ const input = z.object({
 
 export const createBroadcast = defineAction({
   slug: 'createBroadcast',
+  label: { en: 'Create broadcast' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `created Resend broadcast ${subject}`,
+          'created a Resend broadcast',
+        )
+      : `created ${calls.length} Resend broadcasts`,
   description: 'Create a broadcast',
   idempotent: false,
   input,

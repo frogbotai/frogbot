@@ -6,6 +6,9 @@ const input = z.object({ email_id: z.string() }).passthrough().extend({ schedule
 
 export const rescheduleEmail = defineAction({
   slug: 'rescheduleEmail',
+  label: { en: 'Reschedule email' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'rescheduled a Resend email' : `rescheduled ${calls.length} Resend emails`,
   description: 'Reschedule an email',
   idempotent: false,
   input,

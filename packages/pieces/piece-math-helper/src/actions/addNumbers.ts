@@ -11,7 +11,11 @@ const output = z.number();
 
 export const addNumbers = defineAction({
   slug: 'addNumbers',
-  label: 'Add Numbers',
+  label: { en: 'Add numbers' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `added ${calls[0].input.firstNumber} and ${calls[0].input.secondNumber}`
+      : `added numbers ${calls.length} times`,
   description: 'Add the first number and the second number.',
   input: inputSchema,
   output,
