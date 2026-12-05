@@ -39,6 +39,15 @@ const scopeInput = z
     'A scope word from the Memory section of your instructions, such as `me` or `agent`. Never an ID.',
   );
 
+const lineScopeInput = z
+  .string()
+  .optional()
+  .describe(
+    'The scope shown in the memory line, such as `team` in `- [17] (team) …`. Defaults to `me` when someone is signed in, otherwise `agent`.',
+  );
+
+const lineIdInput = z.string().min(1).describe('The memory id, such as `17` in `- [17] (team) …`');
+
 function approvalFor(slug: MemoryToolSlug): ToolApproval {
   return (args): ToolApprovalResult | Promise<ToolApprovalResult> => {
     const option =
@@ -139,10 +148,10 @@ export const memoryTools: readonly AnyTool[] = [
     slug: 'memory_update',
     label: 'Memory: Update',
     description:
-      'Change the text, key or pinned state of one memory by its id, as shown in your instructions or by `memory_search`. Set `pinned: false` to unpin, or `key: null` to clear the key.',
+      'Change the text, key or pinned state of one memory by its id and the scope from the same line, as shown in your instructions or by `memory_search`. Shorten or merge pinned memories this way when a scope is full. Set `pinned: false` to unpin, or `key: null` to clear the key.',
     inputSchema: z.object({
-      id: z.string().min(1).describe('The memory id'),
-      scope: scopeInput,
+      id: lineIdInput,
+      scope: lineScopeInput,
       text: z.string().min(1).optional().describe('The new text, in one or two sentences'),
       key: keyInput.nullable().optional().describe('A new stable name, or null to clear it'),
       pinned: z.boolean().optional().describe('Keep it in view in every chat'),
@@ -180,10 +189,11 @@ export const memoryTools: readonly AnyTool[] = [
   {
     slug: 'memory_forget',
     label: 'Memory: Forget',
-    description: 'Forget one memory by the id `memory_search` showed.',
+    description:
+      'Forget one memory by its id, as shown in your instructions or by `memory_search`, with the scope from the same line.',
     inputSchema: z.object({
-      id: z.string().min(1).describe('The memory id'),
-      scope: scopeInput,
+      id: lineIdInput,
+      scope: lineScopeInput,
     }),
     approval: approvalFor('memory_forget'),
     execute: ({ id, scope }, ctx) =>
