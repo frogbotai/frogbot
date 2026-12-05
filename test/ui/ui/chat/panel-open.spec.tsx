@@ -203,16 +203,21 @@ describe('opening things in the chat panel', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('shows the first rows of a CSV and says how many it left out', async () => {
+  it('shows a CSV as a table that draws only the rows in view, and counts them all', async () => {
     renderChat(null);
 
     const region = await openFile('sheet');
 
     expect(await within(region).findByRole('columnheader', { name: 'city' })).toBeTruthy();
-    expect(within(region).getAllByRole('cell', { name: 'Paris, FR' })).toHaveLength(999);
-    expect(within(region).getByRole('note').textContent).toBe(
-      'Showing the first 1,000 of 1,201 rows.',
+
+    await waitFor(() =>
+      expect(within(region).getByRole('note').textContent).toBe('1,200 rows · 2 columns'),
     );
+
+    const drawn = within(region).getAllByRole('cell', { name: 'Paris, FR' }).length;
+
+    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBeLessThan(100);
   });
 
   it('shows code from a file stored as plain text', async () => {
