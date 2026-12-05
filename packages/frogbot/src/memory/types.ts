@@ -36,7 +36,13 @@ export type MemoryScope = (
 ) => number | string | null | undefined | Promise<number | string | null | undefined>;
 
 /** What a memory access function receives. */
-export type MemoryAccessArgs = { req: FrogBotRequest; scope: string; scopeId: string };
+export type MemoryAccessArgs = {
+  req: FrogBotRequest;
+  scope: string;
+  scopeId: string;
+  /** The agent slug, when an agent's own run or a call that names `agent` makes the call. */
+  agent?: string;
+};
 
 /** Who may read and write the shared scopes (`agent`, `team` and custom words) when access is checked. */
 export type MemoryAccess = {
@@ -53,7 +59,10 @@ export type MemoryOptions = {
   access?: MemoryAccess;
   /** Changes whether a memory tool asks first, for every agent. Defaults: `memory_forget` asks, the others run. */
   tools?: Partial<
-    Record<'memory_forget' | 'memory_save' | 'memory_search', { approval?: ToolApprovalOption }>
+    Record<
+      'memory_forget' | 'memory_save' | 'memory_search' | 'memory_update',
+      { approval?: ToolApprovalOption }
+    >
   >;
 };
 
