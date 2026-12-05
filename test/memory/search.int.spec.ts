@@ -134,6 +134,21 @@ describe.skipIf(database === 'mongodb')('memory search by meaning', () => {
     expect(model.requests.slice(before)).toEqual([]);
   });
 
+  it("embeds again when another call's shared embedding fails", async () => {
+    const user = await harness.createUser('embed-retry@frogbot.test');
+    const query = 'Who pays the invoices?';
+
+    model.respond({ error: { status: 400, body: { error: { message: 'usage limit' } } } });
+
+    const [first, second] = await Promise.allSettled([
+      frogbot.memory.search({ scope: 'team', query }),
+      frogbot.memory.search({ scope: 'me', user, query }),
+    ]);
+
+    expect(first).toMatchObject({ status: 'rejected', reason: { code: 'memory.unavailable' } });
+    expect(second.status).toBe('fulfilled');
+  });
+
   it('drops a meaning-only match below the similarity floor', async () => {
     expect(await frogbot.memory.search({ scope: 'team', query: unrelated })).toEqual([]);
   });

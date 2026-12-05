@@ -138,20 +138,24 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
 
   let lastEmbedding: { text: string; vector: Promise<number[]> } | undefined;
 
-  function embed(target: MemoryTarget, text: string): Promise<number[] | undefined> {
-    if (!embeddingModel || !indexed(target)) return Promise.resolve(undefined);
+  async function embed(target: MemoryTarget, text: string): Promise<number[] | undefined> {
+    if (!embeddingModel || !indexed(target)) return undefined;
 
-    if (lastEmbedding?.text !== text) {
-      const vector = embedText(target, embeddingModel, text);
+    const shared = lastEmbedding?.text === text ? lastEmbedding.vector : undefined;
 
-      lastEmbedding = { text, vector };
+    const reused = await shared?.catch(() => undefined);
 
-      vector.catch(() => {
-        if (lastEmbedding?.vector === vector) lastEmbedding = undefined;
-      });
-    }
+    if (reused) return reused;
 
-    return lastEmbedding.vector;
+    const vector = embedText(target, embeddingModel, text);
+
+    lastEmbedding = { text, vector };
+
+    vector.catch(() => {
+      if (lastEmbedding?.vector === vector) lastEmbedding = undefined;
+    });
+
+    return vector;
   }
 
   async function embedText(target: MemoryTarget, model: ModelId, text: string): Promise<number[]> {
@@ -181,33 +185,41 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
   async function checkPinned(
     target: MemoryTarget,
     memory: { key?: string | null; text: string },
-    except?: MemoryDoc['id'],
+    current?: MemoryDoc,
   ) {
     const { docs } = await findMemories({
       target,
       where: {
         pinned: { equals: true },
-        ...(except === undefined ? {} : { id: { not_equals: except } }),
+        ...(current === undefined ? {} : { id: { not_equals: current.id } }),
       },
       pagination: false,
     });
 
+    const others = docs.map(toMemory);
     const total = pinnedTokens(target.scope, [
-      ...docs.map(toMemory),
+      ...others,
       {
-        id: except === undefined ? NEW_ID : String(except),
+        id: current === undefined ? NEW_ID : String(current.id),
         scope: target.scope,
         ...(memory.key ? { key: memory.key } : {}),
         text: memory.text,
       },
     ]);
 
-    if (total > PINNED_TOKEN_BUDGET) {
-      throw frogbotError('memory.pinned-budget', {
-        detail: `Pinned memories in scope '${target.scope}' would use about ${total} tokens; the budget is ${PINNED_TOKEN_BUDGET}.`,
-        data: { scope: target.scope, tokens: total, budget: PINNED_TOKEN_BUDGET },
-      });
+    if (total <= PINNED_TOKEN_BUDGET) return;
+
+    if (
+      current?.pinned === true &&
+      total <= pinnedTokens(target.scope, [...others, toMemory(current)])
+    ) {
+      return;
     }
+
+    throw frogbotError('memory.pinned-budget', {
+      detail: `Pinned memories in scope '${target.scope}' would use about ${total} tokens; the budget is ${PINNED_TOKEN_BUDGET}. Shorten or merge pinned memories with memory_update, or unpin one, first.`,
+      data: { scope: target.scope, tokens: total, budget: PINNED_TOKEN_BUDGET },
+    });
   }
 
   async function checkCap(target: MemoryTarget) {
@@ -269,7 +281,7 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
       pinnedAfter &&
       (doc.pinned !== true || textAfter !== doc.text || (keyAfter ?? '') !== (doc.key ?? ''))
     ) {
-      await checkPinned(target, { key: keyAfter, text: textAfter }, doc.id);
+      await checkPinned(target, { key: keyAfter, text: textAfter }, doc);
     }
 
     const slot = slotFor(target, keyAfter, textAfter);
