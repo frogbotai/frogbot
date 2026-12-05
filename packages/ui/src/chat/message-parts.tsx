@@ -39,6 +39,7 @@ export interface MessagePartsProps {
 type RunStep = { key: string; node: ReactNode };
 
 function Run({
+  bare,
   hidden,
   id,
   live,
@@ -46,6 +47,7 @@ function Run({
   summary,
   title,
 }: {
+  bare: boolean;
   hidden: boolean;
   id: string;
   live: boolean;
@@ -54,7 +56,7 @@ function Run({
   title: string;
 }) {
   const [open, setOpen] = useState(false);
-  const older = live ? Math.max(steps.length - LIVE_STEPS, 0) : steps.length;
+  const older = bare ? 0 : live ? Math.max(steps.length - LIVE_STEPS, 0) : steps.length;
   const earlier = older === 1 ? '1 earlier step' : `${older} earlier steps`;
   const label = live ? (open ? 'Hide earlier steps' : (summary ?? earlier)) : title;
 
@@ -80,7 +82,7 @@ function Run({
           <ChevronDownIcon className="fb-part-run__chevron" aria-hidden />
         </button>
       )}
-      <div id={id} className="fb-part-run__steps" hidden={!live && !open}>
+      <div id={id} className="fb-part-run__steps" hidden={!live && !open && !bare}>
         {steps.map(({ key, node }, index) => {
           const folded = !open && index < older;
 
@@ -97,7 +99,7 @@ function Run({
 
 /**
  * A message's parts at the chat's detail level. `normal` folds each run of tool and thinking parts
- * into one line that opens to the parts; `focus` hides the runs (kept mounted) when the message has
+ * into one line that opens to the parts, and shows a lone thought as its own line; `focus` hides the runs (kept mounted) when the message has
  * answer text and folds them like `normal` when it has none; `verbose`, or no chat, shows every part. A run still
  * streaming shows its last two steps. Errors, approvals, denied calls and interactive cards always
  * show.
@@ -142,6 +144,7 @@ export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProp
     return (
       <Run
         key={`run-${run.start}`}
+        bare={run.calls.length === 0 && steps.length === 1}
         hidden={!runLive && detail.level === 'focus' && hasAnswer}
         id={`${id}-run-${run.start}`}
         live={runLive}
