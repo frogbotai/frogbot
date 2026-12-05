@@ -1,15 +1,26 @@
+import type { UIMessage } from 'ai';
 import type { Where } from 'payload';
 
 import type { SearchResult } from '../../search/types.js';
 import type { ToolCtx } from '../../tools/types.js';
 import { relationID } from '../../utilities/relationID.js';
 import { BRANCH_ID_PREFIX } from '../branchChat.js';
+import { latestCompaction } from '../compaction/history.js';
 import { CHAT_SEARCH_INDEX } from './indexes.js';
-import { type ChatRow, type ID, type MessageRow, SENT, slugs } from './shared.js';
+import {
+  type ChatRow,
+  flatten,
+  type ID,
+  type MessageRow,
+  SENT,
+  sliceWhole,
+  slugs,
+} from './shared.js';
 
 const CANDIDATES = 100;
 const ID_PAGE = 500;
 const SNIPPET = 200;
+const COMPACTION_PAGE = 50;
 
 export type Hit = {
   chat: ChatRow;
@@ -17,23 +28,34 @@ export type Hit = {
   score: number;
   snippet: string;
   date?: string;
+  /** The hit is in the summarized part of the chat the agent runs in. */
+  current?: boolean;
 };
 
-type Scope = { ctx: ToolCtx; user: ID; from?: string; to?: string; limit: number };
+type Scope = { ctx: ToolCtx; own: Where[]; from?: string; to?: string; limit: number };
 
 const termPattern = /[\p{L}\p{M}\p{N}]+/gu;
 
+function anchor(flat: string, query: string): number | undefined {
+  const terms = [...new Set(query.toLowerCase().match(termPattern) ?? [])]
+    .filter((term) => term !== 'or')
+    .sort((a, b) => b.length - a.length);
+
+  for (const term of terms) {
+    const match = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${term}`, 'iu').exec(flat);
+
+    if (match) return match.index;
+  }
+
+  return undefined;
+}
+
 function snippet(text: string, query: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  const lower = flat.toLowerCase();
-  const at = (query.toLowerCase().match(termPattern) ?? [])
-    .map((word) => lower.indexOf(word))
-    .find((index) => index >= 0);
+  const flat = flatten(text);
+  const start = Math.max(0, (anchor(flat, query) ?? 0) - SNIPPET / 4);
+  const end = start + SNIPPET;
 
-  const start = Math.max(0, (at ?? 0) - SNIPPET / 4);
-  const cut = flat.slice(start, start + SNIPPET);
-
-  return `${start > 0 ? '…' : ''}${cut}${start + SNIPPET < flat.length ? '…' : ''}`;
+  return `${start > 0 ? '…' : ''}${sliceWhole(flat, start, end)}${end < flat.length ? '…' : ''}`;
 }
 
 function scored(result: SearchResult): { doc: Record<string, unknown>; score: number }[] {
@@ -49,7 +71,22 @@ function notCurrent(ctx: ToolCtx): Where[] {
   return ctx.agent.chatId === undefined ? [] : [{ id: { not_equals: ctx.agent.chatId } }];
 }
 
-async function* ownChatPages({ ctx, user }: Scope): AsyncGenerator<Map<string, ChatRow>> {
+const CHAT_SELECT = { title: true, createdAt: true, agent: true } as const;
+
+function activeSince(from?: string): Where[] {
+  return from
+    ? [
+        {
+          or: [
+            { lastMessageAt: { greater_than_equal: from } },
+            { lastMessageAt: { exists: false } },
+          ],
+        },
+      ]
+    : [];
+}
+
+async function* ownChatPages({ ctx, from, own }: Scope): AsyncGenerator<Map<string, ChatRow>> {
   const { chats } = slugs(ctx);
   let after: ID | undefined;
 
@@ -58,12 +95,13 @@ async function* ownChatPages({ ctx, user }: Scope): AsyncGenerator<Map<string, C
       collection: chats,
       where: {
         and: [
-          { user: { equals: user } },
+          ...own,
           ...notCurrent(ctx),
+          ...activeSince(from),
           ...(after === undefined ? [] : [{ id: { greater_than: after } }]),
         ],
       },
-      select: { title: true, createdAt: true },
+      select: CHAT_SELECT,
       sort: 'id',
       limit: ID_PAGE,
       pagination: false,
@@ -153,24 +191,28 @@ async function readableMessages(ctx: ToolCtx, ids: ID[]): Promise<Set<string>> {
 async function searchPage(
   scope: Scope & { query: string },
   own: Map<string, ChatRow>,
+  hiddenBefore?: string,
 ): Promise<Hit[]> {
   const { ctx, from, limit, query, to } = scope;
   const ids = [...own.values()].map(({ id }) => id);
   const range = dateRange(from, to);
+  const hidden = hiddenBefore ? [{ createdAt: { less_than: hiddenBefore } }] : [];
 
   const [messageHits, titleResult] = await Promise.all([
-    searchMessages({ ctx, ids, range, query, limit }),
-    ctx.req.frogbot.search({
-      collection: slugs(ctx).chats,
-      index: CHAT_SEARCH_INDEX,
-      query: { text: query },
-      where: { and: [{ id: { in: ids } }, ...range] },
-      select: { title: true, createdAt: true },
-      limit,
-      depth: 0,
-      req: ctx.req,
-      overrideAccess: true,
-    }),
+    searchMessages({ ctx, ids, range: [...range, ...hidden], query, limit }),
+    hiddenBefore
+      ? undefined
+      : ctx.req.frogbot.search({
+          collection: slugs(ctx).chats,
+          index: CHAT_SEARCH_INDEX,
+          query: { text: query },
+          where: { and: [{ id: { in: ids } }, ...range] },
+          select: { title: true, createdAt: true },
+          limit,
+          depth: 0,
+          req: ctx.req,
+          overrideAccess: true,
+        }),
   ]);
 
   const readable = await readableMessages(
@@ -191,14 +233,20 @@ async function searchPage(
     const chat = own.get(String(relationID(doc.chat)));
 
     if (chat && readable.has(String(doc.id))) {
-      keep({ chat, message: doc, score, snippet: snippet(doc.text ?? '', query) });
+      keep({
+        chat,
+        message: doc,
+        score,
+        snippet: snippet(doc.text ?? '', query),
+        ...(hiddenBefore ? { current: true } : {}),
+      });
     }
   }
 
-  for (const { doc, score } of scored(titleResult)) {
+  for (const { doc, score } of titleResult ? scored(titleResult) : []) {
     const chat = own.get(String(doc.id));
 
-    if (chat) keep({ chat, score, snippet: `Title: ${chat.title ?? ''}` });
+    if (chat) keep({ chat, score, snippet: `Title: ${flatten(chat.title ?? '')}` });
   }
 
   return [...best.values()];
@@ -232,8 +280,77 @@ function collapseCopies(hits: Hit[]): Hit[] {
     });
 }
 
+async function compactedBefore(ctx: ToolCtx, chat: ID): Promise<string | undefined> {
+  const { messages } = slugs(ctx);
+  const access = { depth: 0, req: ctx.req, overrideAccess: ctx.overrideAccess } as const;
+
+  for (let page = 1; ; page++) {
+    const { docs, hasNextPage } = await ctx.req.frogbot.find({
+      collection: messages,
+      where: { and: [{ chat: { equals: chat } }, { role: { equals: 'assistant' } }] },
+      select: { role: true, parts: true, createdAt: true },
+      sort: ['-createdAt', '-id'],
+      limit: COMPACTION_PAGE,
+      page,
+      ...access,
+    });
+
+    const oldestFirst = [...(docs as MessageRow[])].reverse();
+    const latest = latestCompaction(
+      oldestFirst.map(({ id, parts }) => ({
+        id: String(id),
+        role: 'assistant',
+        parts: Array.isArray(parts) ? parts : [],
+      })) as UIMessage[],
+    );
+
+    if (latest) {
+      const compacted = oldestFirst[latest.index].createdAt;
+      const kept = latest.part.data.keepFrom
+        ? ((
+            await ctx.req.frogbot.find({
+              collection: messages,
+              where: {
+                and: [{ id: { equals: latest.part.data.keepFrom } }, { chat: { equals: chat } }],
+              },
+              select: { createdAt: true },
+              limit: 1,
+              ...access,
+            })
+          ).docs[0] as MessageRow | undefined)
+        : undefined;
+
+      return kept && kept.createdAt <= compacted ? kept.createdAt : compacted;
+    }
+
+    if (!hasNextPage) return undefined;
+  }
+}
+
+async function currentChatHits(scope: Scope & { query: string }): Promise<Hit[]> {
+  const { ctx, own } = scope;
+  const chatId = ctx.agent.chatId;
+
+  if (chatId === undefined) return [];
+
+  const { docs } = await ctx.req.frogbot.find({
+    collection: slugs(ctx).chats,
+    where: { and: [...own, { id: { equals: chatId } }] },
+    select: CHAT_SELECT,
+    limit: 1,
+    depth: 0,
+    req: ctx.req,
+    overrideAccess: ctx.overrideAccess,
+  });
+
+  const chat = docs[0] as ChatRow | undefined;
+  const before = chat ? await compactedBefore(ctx, chat.id) : undefined;
+
+  return chat && before ? searchPage(scope, new Map([[String(chat.id), chat]]), before) : [];
+}
+
 async function searchAll(scope: Scope & { query: string }): Promise<Hit[]> {
-  const hits: Hit[] = [];
+  const hits: Hit[] = await currentChatHits(scope);
 
   for await (const own of ownChatPages(scope)) hits.push(...(await searchPage(scope, own)));
 
@@ -254,10 +371,11 @@ async function edgeMessage(
   ctx: ToolCtx,
   chat: ID,
   edge: 'first' | 'last',
+  range: Where[] = [],
 ): Promise<MessageRow | undefined> {
   const { docs } = await ctx.req.frogbot.find({
     collection: slugs(ctx).messages,
-    where: { and: [{ chat: { equals: chat } }, SENT] },
+    where: { and: [{ chat: { equals: chat } }, SENT, ...range] },
     select: { chat: true, text: true, createdAt: true },
     sort: edge === 'first' ? ['createdAt', 'id'] : ['-createdAt', '-id'],
     limit: 1,
@@ -287,39 +405,49 @@ export async function searchHits(scope: Scope & { query: string }): Promise<Hit[
   );
 }
 
-/** The person's chats with the newest last message, each with that message. */
-export async function recentChats({ ctx, from, limit, to, user }: Scope): Promise<Hit[]> {
+/**
+ * The person's chats that spoke last, newest first, each with its last message in the range. A
+ * chat that went on after `to` can still have spoken in the range, so only `from` narrows chats.
+ */
+export async function recentChats({ ctx, from, limit, own, to }: Scope): Promise<Hit[]> {
+  const range = dateRange(from, to);
   const { docs } = await ctx.req.frogbot.find({
     collection: slugs(ctx).chats,
     where: {
       and: [
-        { user: { equals: user } },
+        ...own,
         { lastMessageAt: { exists: true } },
         ...notCurrent(ctx),
         ...(from ? [{ lastMessageAt: { greater_than_equal: from } }] : []),
-        ...(to ? [{ lastMessageAt: { less_than_equal: to } }] : []),
       ],
     },
-    select: { title: true, createdAt: true, lastMessageAt: true },
+    select: { ...CHAT_SELECT, lastMessageAt: true },
     sort: '-lastMessageAt',
-    limit,
+    limit: to ? limit * 3 : limit,
     depth: 0,
     req: ctx.req,
     overrideAccess: ctx.overrideAccess,
   });
 
-  return Promise.all(
-    (docs as ChatRow[]).map(async (chat) => {
-      const last = await edgeMessage(ctx, chat.id, 'last');
+  const hits = await Promise.all(
+    (docs as ChatRow[]).map(async (chat): Promise<Hit | undefined> => {
+      const last = await edgeMessage(ctx, chat.id, 'last', range);
+
+      if (!last) {
+        return range.length
+          ? undefined
+          : { chat, score: 0, date: chat.lastMessageAt ?? undefined, snippet: '(no messages)' };
+      }
 
       return {
         chat,
         score: 0,
-        date: chat.lastMessageAt ?? undefined,
-        ...(last
-          ? { message: last, snippet: snippet(last.text ?? '', '') }
-          : { snippet: '(no messages)' }),
+        date: range.length ? last.createdAt : (chat.lastMessageAt ?? undefined),
+        message: last,
+        snippet: snippet(last.text ?? '', ''),
       };
     }),
   );
+
+  return hits.filter((hit) => hit !== undefined).slice(0, limit);
 }

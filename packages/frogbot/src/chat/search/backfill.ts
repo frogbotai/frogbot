@@ -17,8 +17,13 @@ type ID = number | string;
 
 type BackfillTask = { input: { after?: ID }; output: Record<string, never> };
 
-async function fillChatText(req: PayloadRequest, collection: string, from?: ID) {
+async function fillChatText(
+  req: PayloadRequest,
+  collection: string,
+  from?: ID,
+): Promise<{ after?: ID; filled: number }> {
   let after = from;
+  let filled = 0;
 
   for (let page = 0; page < PAGES_PER_JOB; page++) {
     const { docs } = await req.payload.find({
@@ -39,21 +44,23 @@ async function fillChatText(req: PayloadRequest, collection: string, from?: ID) 
     });
 
     for (const doc of docs) {
-      await compareAndSet({
+      const set = await compareAndSet({
         req,
         collection,
         where: { and: [{ id: { equals: doc.id } }, { text: { exists: false } }] },
         data: { text: messageText({ role: doc.role, parts: doc.parts }) },
         touch: false,
       });
+
+      if (set) filled++;
     }
 
-    if (docs.length < PAGE) return undefined;
+    if (docs.length < PAGE) return { filled };
 
     after = docs[docs.length - 1].id;
   }
 
-  return after;
+  return { after, filled };
 }
 
 /** Adds the job that fills message search text when an agent sets `chatSearch`. */
@@ -81,7 +88,13 @@ export function resolveChatSearchBackfillTask<T extends JobsConfig>({
 
       if (!chat?.enabled) return { output: {} };
 
-      const after = await fillChatText(req, chat.messagesSlug, input.after);
+      const { after, filled } = await fillChatText(req, chat.messagesSlug, input.after);
+
+      if (after === undefined && (filled > 0 || input.after !== undefined)) {
+        req.payload.logger.info(
+          '[frogbot] Chat search finished filling the text of older messages.',
+        );
+      }
 
       if (after !== undefined) {
         await req.payload.jobs.queue({

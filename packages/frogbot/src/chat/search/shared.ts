@@ -1,5 +1,6 @@
 import type { Where } from 'payload';
 
+import { hasAgentAccess } from '../../agents/service.js';
 import type { ToolCtx } from '../../tools/types.js';
 import type { CollectionSlug } from '../../types/generated.js';
 
@@ -10,6 +11,7 @@ export type ChatRow = {
   title?: string | null;
   createdAt: string;
   lastMessageAt?: string | null;
+  agent?: string | null;
 };
 
 export type MessageRow = {
@@ -33,6 +35,42 @@ export function slugs(ctx: ToolCtx): { chats: CollectionSlug; messages: Collecti
   return { chats: chat.chatsSlug, messages: chat.messagesSlug };
 }
 
+/** Which chats the tools read: all of the person's chats, or only those with the agent running. */
+export type ChatSearchScope = 'all' | 'agent';
+
+/**
+ * The person's chats the tools may read: with `'agent'` only the running agent's, otherwise every
+ * chat with no agent or with an agent the person can still use.
+ */
+export async function ownChats(ctx: ToolCtx, user: ID, chats: ChatSearchScope): Promise<Where[]> {
+  const mine: Where = { user: { equals: user } };
+
+  if (chats === 'agent') return [mine, { agent: { equals: ctx.agent.slug } }];
+
+  const usable: string[] = [];
+
+  for (const [slug, agent] of Object.entries(ctx.req.frogbot.agents)) {
+    if (await hasAgentAccess({ req: ctx.req, agent })) usable.push(slug);
+  }
+
+  return [
+    mine,
+    { or: [{ agent: { exists: false } }, ...(usable.length ? [{ agent: { in: usable } }] : [])] },
+  ];
+}
+
+export function flatten(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/** `text.slice(start, end)`, moved inward so it never keeps half of a surrogate pair. */
+export function sliceWhole(text: string, start: number, end = text.length): string {
+  const from = /[\uDC00-\uDFFF]/.test(text[start] ?? '') ? start + 1 : start;
+  const to = /[\uD800-\uDBFF]/.test(text[end - 1] ?? '') ? end - 1 : end;
+
+  return text.slice(from, Math.max(from, to));
+}
+
 export function clip(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max)}…` : text;
+  return text.length > max ? `${sliceWhole(text, 0, max)}…` : text;
 }

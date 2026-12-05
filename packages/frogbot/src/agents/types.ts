@@ -101,8 +101,11 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   skills?: readonly SkillConfig[];
   /** Gives the agent the memory tools and its memories in the prompt. Needs the root `memory` adapter. */
   memory?: boolean;
-  /** Gives the agent `chat_search` and `chat_read` over the person's own earlier chats. */
-  chatSearch?: boolean;
+  /**
+   * Gives the agent `chat_search` and `chat_read` over the person's own earlier chats. `true`
+   * reads their chats with every agent they can still use; `{ chats: 'agent' }` only this agent's.
+   */
+  chatSearch?: boolean | { chats: 'all' | 'agent' };
   tools?: readonly (AnyTool | PieceAction | PieceInstance | MCPServer)[];
   inheritTools?: false;
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];

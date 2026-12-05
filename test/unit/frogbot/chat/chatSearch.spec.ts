@@ -8,7 +8,7 @@ import type { AnyTool } from '../../../../packages/frogbot/src/tools/types.js';
 const tool = (slug: string) => ({ slug }) as AnyTool;
 
 describe('chat search config', () => {
-  it('adds both tools only when chatSearch is true, and rejects other values', () => {
+  it('adds both tools only when chatSearch is on, and rejects other values', () => {
     expect(withChatSearchTools({ chatSearch: undefined, slug: 'a', tools: undefined })).toBe(
       undefined,
     );
@@ -17,9 +17,18 @@ describe('chat search config', () => {
         ({ slug }) => slug,
       ),
     ).toEqual(['x', 'chat_search', 'chat_read']);
-    expect(() => withChatSearchTools({ chatSearch: 'yes', slug: 'a', tools: [] })).toThrow(
-      "Agent 'a' chatSearch must be true or false.",
-    );
+    expect(
+      withChatSearchTools({ chatSearch: { chats: 'agent' }, slug: 'a', tools: [] })?.map(
+        ({ slug }) => slug,
+      ),
+    ).toEqual(['chat_search', 'chat_read']);
+
+    for (const chatSearch of ['yes', { chats: 'mine' }, { chats: 'all', extra: 1 }]) {
+      expect(() => withChatSearchTools({ chatSearch, slug: 'a', tools: [] })).toThrow(
+        "Agent 'a' chatSearch must be true, false, or { chats: 'all' | 'agent' }.",
+      );
+    }
+
     expect(() =>
       withChatSearchTools({ chatSearch: true, slug: 'a', tools: [tool('chat_read')] }),
     ).toThrow("Tool slug 'chat_read' is reserved for agent chat search.");

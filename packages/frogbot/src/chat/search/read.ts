@@ -1,6 +1,8 @@
+import type { Where } from 'payload';
+
 import type { ToolCtx } from '../../tools/types.js';
 import { messageTextParts } from '../messageText.js';
-import { clip, DATA_NOTE, type ID, type MessageRow, SENT, slugs } from './shared.js';
+import { clip, DATA_NOTE, type MessageRow, SENT, slugs } from './shared.js';
 
 export const MAX_WINDOW = 40;
 
@@ -55,10 +57,10 @@ export async function readWindow({
   before,
   chat,
   ctx,
-  user,
+  own,
 }: {
   ctx: ToolCtx;
-  user: ID;
+  own: Where[];
   chat: string;
   around: string;
   before: number;
@@ -69,7 +71,7 @@ export async function readWindow({
 
   const owned = await ctx.req.frogbot.find({
     collection: chats,
-    where: { and: [{ id: { equals: chat } }, { user: { equals: user } }] },
+    where: { and: [{ id: { equals: chat } }, ...own] },
     select: { id: true },
     limit: 1,
     ...access,

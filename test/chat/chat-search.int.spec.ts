@@ -213,7 +213,9 @@ describe('agent chat search', () => {
   it('finds messages stored before chatSearch was on, from text parts only', async () => {
     const result = await run('chat_search', { query: 'net 30' }, alice);
 
-    expect(result).toContain(`chat ${ids.aliceOld} · "Quarterly planning" · 2026-09-01 · message `);
+    expect(result).toContain(
+      `chat ${ids.aliceOld} · "Quarterly planning" · ${agentSlug} · 2026-09-01 · message `,
+    );
     expect(result).toContain('Acme pays net 30 under the pelican contract.');
     expect(await run('chat_search', { query: 'zebrafinch' }, alice)).toBe('No matching chats.');
   });

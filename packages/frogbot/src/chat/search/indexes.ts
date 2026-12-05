@@ -3,9 +3,9 @@ import type { CollectionConfig } from '../../collections/config/types.js';
 
 export const CHAT_SEARCH_INDEX = 'chat';
 
-/** Whether any agent sets `chatSearch: true`, which turns on the chat search indexes. */
+/** Whether any agent turns on `chatSearch`, which turns on the chat search indexes. */
 export function usesChatSearch(agents: readonly AgentConfig[] | undefined): boolean {
-  return agents?.some((agent) => agent.chatSearch === true) ?? false;
+  return agents?.some((agent) => Boolean(agent.chatSearch)) ?? false;
 }
 
 function withIndex(
