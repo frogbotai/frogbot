@@ -93,7 +93,7 @@ A file's `id` is its pointer: `asset:<id>` for a chat attachment, `file:<id>` fo
 
 `@` mentions reach the model the same way, as `Mentioned: {"source":"pages","id":"docs","label":"Docs"}` beside the `@Docs` in your text. Either way the model gets the pointer, never the content, and reads the item through its own tools, under your access. FrogBot drops a pointer whose `kind` or `source` is missing or longer than 64 characters, or whose `id` is missing or longer than 256, caps labels at 200 characters, and drops anything else the client put in the part.
 
-A `data-page-context` part, which a browser extension sends with the page you're on, reaches the model as the page's title and URL, then its text, capped at 60,000 characters and fenced between tags with a random name, such as `<untrusted-page-3f9a1c2e>`, marked as untrusted content from the web, so the page can't close the fence itself.
+A `data-page-context` part, which a browser extension sends with the page you're on, reaches the model as the page's title and URL, then its text, capped at 60,000 characters and fenced between tags named from a hash of the page, such as `<untrusted-page-3f9a1c2e>`, and marked as untrusted content from the web, so the page can't close the fence itself.
 
 ## In your own shell
 

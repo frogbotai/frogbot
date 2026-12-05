@@ -79,10 +79,21 @@ export function panelContextText(data: unknown): string | undefined {
   return `Open in the side panel: ${pointer(fields)}`;
 }
 
+function fenceName(text: string): string {
+  let hash = 0x811c9dc5;
+
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+  }
+
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
 /**
  * The `data-page-context` part a browser extension sends with the page the person is on: its
- * title and URL as a pointer, then its text, capped and fenced in tags the page can't guess, since
- * anyone can write a web page. A part without text or a valid URL is dropped.
+ * title and URL as a pointer, then its text, capped and fenced as untrusted, since anyone can write
+ * a web page. The fence is named from a hash of the page, so the page can't close it and an
+ * earlier turn reads the same on every request. A part without text or a valid URL is dropped.
  */
 export function pageContextText(data: unknown): string | undefined {
   if (!isFields(data) || typeof data.content !== 'string' || !data.content.trim()) return undefined;
@@ -93,7 +104,7 @@ export function pageContextText(data: unknown): string | undefined {
   if (!url || !URL.canParse(url)) return undefined;
 
   const content = limitText({ text: data.content, filename: title ?? url });
-  const fence = `untrusted-page-${crypto.randomUUID().slice(0, 8)}`;
+  const fence = `untrusted-page-${fenceName(`${url}\n${content}`)}`;
 
   return [
     `Page the person has open: ${pointer({ title, url })}`,

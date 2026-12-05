@@ -344,6 +344,12 @@ function maxWidth(panel: HTMLElement | null): number {
   return Math.max(SIDE_PANEL_WIDTH.min, Math.min(SIDE_PANEL_WIDTH.max, Math.floor(shell * 0.7)));
 }
 
+const LAYERS = '.payload__modal-container, .payload-toast-container, [data-sonner-toaster]';
+
+function holdsLayer(element: Element) {
+  return element.matches(LAYERS) || element.querySelector(LAYERS) !== null;
+}
+
 function useSheetFocus(ref: RefObject<HTMLElement | null>, sheet: boolean) {
   useEffect(() => {
     const opener = document.activeElement;
@@ -353,7 +359,9 @@ function useSheetFocus(ref: RefObject<HTMLElement | null>, sheet: boolean) {
     if (sheet && panel) {
       for (let node: Element = panel; node.parentElement && node !== document.body;) {
         for (const sibling of node.parentElement.children) {
-          if (sibling !== node && !sibling.hasAttribute('inert')) others.push(sibling);
+          if (sibling !== node && !sibling.hasAttribute('inert') && !holdsLayer(sibling)) {
+            others.push(sibling);
+          }
         }
 
         node = node.parentElement;
