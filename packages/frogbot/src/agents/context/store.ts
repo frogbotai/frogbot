@@ -42,8 +42,8 @@ export type TurnContextFilter = {
   baseline?: string;
   /** The memory scope IDs the run can read: only recalled lines from these are sent. */
   readable: ReadonlySet<string>;
-  /** Memory IDs forgotten or updated in this chat, whose stored lines are stale. */
-  stale?: ReadonlySet<string>;
+  /** By message ID, the memories forgotten or updated in the chat after that message, whose lines stored on it are stale. */
+  stale?: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
 /** The scope IDs a baseline stores: deduped and sorted, so every build path compares the same list. */
@@ -80,11 +80,14 @@ export function actorKey(author: TurnActor): string | undefined {
   return author.channel ? `channel:${author.channel.piece}:${author.channel.id}` : undefined;
 }
 
-/** The turn context as one user message's text, or `undefined` when it adds nothing. */
+/** The turn context stored on `message` as one user message's text, or `undefined` when it adds nothing. */
 export function turnContextText(
   context: TurnContext,
   { baseline, readable, stale }: TurnContextFilter,
+  message?: string,
 ): string | undefined {
+  const changed = message === undefined ? undefined : stale?.get(message);
+
   const notices =
     baseline !== undefined &&
     context.baseline === baseline &&
@@ -94,7 +97,7 @@ export function turnContextText(
       : [];
 
   const lines = (context.recalled ?? []).flatMap(({ id, scopeId, line }) =>
-    readable.has(scopeId) && !stale?.has(id) ? [line] : [],
+    readable.has(scopeId) && !changed?.has(id) ? [line] : [],
   );
 
   const blocks = [...notices, ...(lines.length === 0 ? [] : [savedMemories(lines)])];
@@ -303,7 +306,7 @@ export function resolveTurnContexts(
 
     if (!mark) return [message];
 
-    const text = turnContextText(mark.context, filter);
+    const text = turnContextText(mark.context, filter, mark.message);
 
     return text === undefined ? [] : [{ role: 'user', content: [{ type: 'text', text }] }];
   });

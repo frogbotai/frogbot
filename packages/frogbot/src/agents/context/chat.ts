@@ -26,8 +26,8 @@ export type ChatContext = {
   baseline: ChatBaseline;
   /** The memory scope IDs the run can read now. */
   readable: ReadonlySet<string>;
-  /** Memory IDs forgotten or updated in the chat, whose stored lines are no longer sent. */
-  stale: ReadonlySet<string>;
+  /** By message ID, the memories forgotten or updated after it in the chat, whose lines stored on it are no longer sent. */
+  stale: ReadonlyMap<string, ReadonlySet<string>>;
   /** The turn context made by this run, to put before the turn's user message. */
   turn?: ModelMessage;
   /** The turn's own context, stored or made by this run, by message ID. */
@@ -51,21 +51,34 @@ function sameScopes(a: readonly string[], b: readonly string[]): boolean {
 
 const CHANGED = /^(Forgot memory|Updated) /;
 
-/** The IDs of memories a memory tool forgot or updated in these messages. */
-export function changedInChat(messages: readonly UIMessage[]): Set<string> {
-  return new Set(
-    messages.flatMap(({ parts }) =>
-      parts.flatMap((part) =>
-        isToolUIPart(part) &&
-        ['memory_forget', 'memory_update'].includes(getToolName(part)) &&
-        part.state === 'output-available' &&
-        typeof part.output === 'string' &&
-        CHANGED.test(part.output)
-          ? [String((part.input as { id: unknown }).id)]
-          : [],
-      ),
-    ),
+function changedIn(message: UIMessage): string[] {
+  return message.parts.flatMap((part) =>
+    isToolUIPart(part) &&
+    ['memory_forget', 'memory_update'].includes(getToolName(part)) &&
+    part.state === 'output-available' &&
+    typeof part.output === 'string' &&
+    CHANGED.test(part.output)
+      ? [String((part.input as { id: unknown }).id)]
+      : [],
   );
+}
+
+/**
+ * By message ID, the memories a memory tool forgot or updated after that message. Lines stored on it before the change
+ * are stale, while a line recalled after it, such as newer text edited elsewhere, is still sent.
+ */
+export function changedInChat(messages: readonly UIMessage[]): Map<string, ReadonlySet<string>> {
+  const stale = new Map<string, Set<string>>();
+
+  messages.forEach((message, index) => {
+    for (const id of changedIn(message)) {
+      for (const earlier of messages.slice(0, index)) {
+        stale.set(earlier.id, (stale.get(earlier.id) ?? new Set()).add(id));
+      }
+    }
+  });
+
+  return stale;
 }
 
 const warned = new Set<string>();
@@ -221,7 +234,7 @@ export async function startChatContext({
         }),
   };
 
-  const text = turnContextText(context, { baseline: baseline.id, readable, stale });
+  const text = turnContextText(context, { baseline: baseline.id, readable, stale }, turn.id);
 
   if (text === undefined) return { baseline, readable, stale };
 

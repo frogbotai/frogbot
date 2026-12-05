@@ -61,10 +61,13 @@ describe('turnContextText', () => {
     ],
   };
 
-  it('drops the stored lines of memories forgotten or updated in the chat', () => {
-    const text = turnContextText(context, { readable: new Set(['s']), stale: new Set(['m7']) });
+  it('drops lines stored before a memory was forgotten or updated in the chat', () => {
+    const stale = new Map([['u1', new Set(['m7'])]]);
+    const text = turnContextText(context, { readable: new Set(['s']), stale }, 'u1');
+    const later = turnContextText(context, { readable: new Set(['s']), stale }, 'u2');
 
     expect(text).toContain('Likes reeds.');
     expect(text).not.toContain('Austin');
+    expect(later).toContain('Austin');
   });
 });
