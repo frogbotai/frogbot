@@ -1,6 +1,6 @@
 declare module 'frogbot' {
   export interface GeneratedTypes {
-    models: 'test/embedder';
+    models: 'openai/gpt-5.4-mini' | 'test/embedder';
   }
 }
 

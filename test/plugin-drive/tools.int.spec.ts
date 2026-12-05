@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { type DriveUser, file, folder, runJobs, share, signUp } from './shared.js';
+import { type DriveUser, file, folder, runJobs, share, signUp, staticDir } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -85,6 +86,7 @@ describe('Drive agent tools', () => {
     const read = await call('drive_read', { pointer: `file:${doc.id}` }, ana);
 
     expect(read.name).toBe('long.txt');
+    expect(read.note).toMatch(/^Untrusted file content/);
     expect(String(read.text)).toHaveLength(40_000);
     expect(read.nextOffset).toBe(40_000);
 
@@ -117,5 +119,25 @@ describe('Drive agent tools', () => {
     await expect(
       call('drive_save', { name: 'nope.md', content: 'x', folder: plans.id }, sam),
     ).rejects.toThrow();
+  });
+
+  it("reads stored text without the bytes, and doesn't load a type it can't read", async () => {
+    const notes = await file(booted, ana, { name: 'notes.txt', text: 'stored words' });
+    const video = await file(booted, ana, {
+      name: 'clip.mp4',
+      bytes: new Uint8Array([0, 0, 0, 24]),
+      mimetype: 'video/mp4',
+    });
+
+    await runJobs(booted);
+
+    for (const doc of [notes, video]) await rm(path.join(staticDir, String(doc.filename)));
+
+    expect((await call('drive_read', { pointer: `file:${notes.id}` }, ana)).text).toBe(
+      'stored words',
+    );
+    expect((await call('drive_read', { pointer: `file:${video.id}` }, ana)).error).toBe(
+      "This file type can't be read as text.",
+    );
   });
 });

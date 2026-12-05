@@ -204,9 +204,19 @@ describe('Drive page endpoints', () => {
     ).toBe(0);
   });
 
-  it('renames a file, keeping its bytes as a new version, and a folder', async () => {
+  it('renames a file without storing it again, and a folder', async () => {
     const plans = await folder(booted, ana, 'Plans');
     const notes = await file(booted, ana, { name: 'notes.txt', text: 'kept bytes' });
+    const versions = async () =>
+      (
+        await booted.frogbot.countVersions({
+          collection: 'files',
+          where: { parent: { equals: notes.id } },
+          overrideAccess: true,
+        })
+      ).totalDocs;
+
+    const before = await versions();
 
     expect(
       (await post(ana, 'rename', { item: item('file', notes), name: 'final.txt' })).status,
@@ -215,6 +225,7 @@ describe('Drive page endpoints', () => {
       (await post(ana, 'rename', { item: item('folder', plans), name: 'Roadmap' })).status,
     ).toBe(200);
     expect(await names(ana)).toEqual(['folder:Roadmap', 'file:final.txt']);
+    expect(await names(ana, '?q=final')).toEqual(['file:final.txt']);
 
     const stored = await booted.frogbot.findByID({
       collection: 'files',
@@ -222,6 +233,9 @@ describe('Drive page endpoints', () => {
       depth: 0,
       overrideAccess: true,
     });
+
+    expect(stored.filename).toBe(notes.filename);
+    expect(await versions()).toBe(before + 1);
 
     const read = await fetch(new URL(String(stored.url), booted.baseUrl), { headers: ana.headers });
 
@@ -306,5 +320,120 @@ describe('Drive page endpoints', () => {
     const renamed = await post(sam, 'rename', { item: item('folder', plans), name: 'X' });
 
     expect([renamed.status, renamed.body.code]).toEqual([404, 'drive.not-found']);
+  });
+
+  it('deletes for good only what is already in the trash', async () => {
+    const box = await folder(booted, ana, 'Shared box');
+    const inside = await file(booted, ana, { name: 'live.txt', parent: box.id });
+
+    await share(booted, ana, { kind: 'folder', id: box.id }, [{ to: 'everyone', level: 'edit' }]);
+
+    const live = await post(sam, 'purge', { items: [item('folder', box)], mode: 'delete' });
+
+    expect([live.status, live.body.code]).toEqual([400, 'drive.invalid']);
+    expect(await deletedAt('files', inside.id)).toBeNull();
+
+    await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
+
+    const deleted = await post<{ count: number }>(ana, 'purge', {
+      items: [item('folder', box)],
+      mode: 'delete',
+    });
+
+    expect([deleted.status, deleted.body.count]).toEqual([200, 2]);
+  });
+
+  it('keeps one mark per person and item, and fills Recent with what they can still open', async () => {
+    const mine = await file(booted, sam, { name: 'mine.txt' });
+
+    await Promise.all([
+      post(sam, 'mark', { item: item('file', mine), opened: true }),
+      post(sam, 'mark', { item: item('file', mine), opened: true }),
+      post(sam, 'mark', { item: item('file', mine), starred: true }),
+    ]);
+
+    expect(
+      (await booted.frogbot.count({ collection: 'drive-marks', overrideAccess: true })).totalDocs,
+    ).toBe(1);
+
+    const box = await folder(booted, ana, 'Box');
+
+    await share(booted, ana, { kind: 'folder', id: box.id }, [
+      { to: 'user', user: sam.id, level: 'view' },
+    ]);
+
+    for (let index = 0; index < 50; index += 1) {
+      const theirs = await file(booted, ana, { name: `t${index}.txt`, parent: box.id });
+
+      await post(sam, 'mark', { item: item('file', theirs), opened: true });
+    }
+
+    await share(booted, ana, { kind: 'folder', id: box.id }, []);
+
+    expect(await names(sam, '?view=recent')).toEqual(['file:mine.txt']);
+  });
+
+  it('filters Recent, Starred and Trash by the search box', async () => {
+    const plan = await file(booted, ana, { name: 'plan.txt' });
+    const notes = await file(booted, ana, { name: 'notes.txt' });
+
+    for (const doc of [plan, notes]) {
+      await post(ana, 'mark', { item: item('file', doc), opened: true, starred: true });
+    }
+
+    expect(await names(ana, '?view=recent&q=plan')).toEqual(['file:plan.txt']);
+    expect(await names(ana, '?view=starred&q=plan')).toEqual(['file:plan.txt']);
+
+    await post(ana, 'purge', { items: [item('file', plan), item('file', notes)], mode: 'trash' });
+
+    expect(await names(ana, '?view=trash&q=notes')).toEqual(['file:notes.txt']);
+  });
+
+  it('purges an expired folder with folders inside it', async () => {
+    const box = await folder(booted, ana, 'Box');
+    const inner = await folder(booted, ana, 'Inner', box.id);
+
+    await file(booted, ana, { name: 'deep.txt', parent: inner.id });
+    await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
+
+    const expired = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString();
+
+    for (const id of [box.id, inner.id]) {
+      await booted.frogbot.db.updateOne({
+        collection: 'folders',
+        id,
+        data: { deletedAt: expired },
+        returning: false,
+      });
+    }
+
+    await booted.frogbot.db.updateMany({
+      collection: 'files',
+      where: { id: { exists: true } },
+      data: { deletedAt: expired },
+      returning: false,
+    });
+
+    await booted.frogbot.jobs.queue({
+      task: 'drive-purge',
+      input: {},
+      queue: FROGBOT_QUEUE,
+      overrideAccess: true,
+    });
+
+    await runJobs(booted);
+
+    expect(
+      (await booted.frogbot.count({ collection: 'folders', trash: true, overrideAccess: true }))
+        .totalDocs,
+    ).toBe(0);
+  });
+
+  it('lists only files for kind=file, so folders never crowd out @ matches', async () => {
+    await folder(booted, ana, 'plan folder');
+    await file(booted, ana, { name: 'plan.txt' });
+
+    expect(await names(ana, '?q=plan&kind=file')).toEqual(['file:plan.txt']);
+    expect((await browse(ana, '?kind=page')).status).toBe(400);
   });
 });

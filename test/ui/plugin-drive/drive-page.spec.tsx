@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DriveAdapter } from '../../../packages/plugins/plugin-drive/src/client/adapter.js';
+import {
+  createRestDriveAdapter,
+  type DriveAdapter,
+} from '../../../packages/plugins/plugin-drive/src/client/adapter.js';
 import { DrivePage } from '../../../packages/plugins/plugin-drive/src/client/DrivePage.js';
 import { DRAG_TYPE } from '../../../packages/plugins/plugin-drive/src/client/format.js';
 import type {
@@ -108,8 +111,9 @@ describe('DrivePage', () => {
       expect(adapter.details).toHaveBeenCalledWith({ kind: 'file', id: '12' }, expect.anything()),
     );
 
-    await waitFor(() => expect(adapter.download).toHaveBeenCalled());
+    await within(panel).findByText('hello');
 
+    expect(adapter.download).toHaveBeenCalledTimes(1);
     expect(within(panel).getAllByText('report.txt').length).toBeGreaterThan(0);
     expect(adapter.mark).toHaveBeenCalledWith({ kind: 'file', id: 12 }, { opened: true });
     expect(new URL(window.location.href).searchParams.get('panel')).toBe('file:12');
@@ -208,6 +212,62 @@ describe('DrivePage', () => {
     await user.click(screen.getByRole('button', { name: 'Restore' }));
 
     await waitFor(() => expect(adapter.restore).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+  });
+
+  it('trashes with Cmd+Backspace but not Backspace alone', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('Plans');
+    await user.click(screen.getByLabelText('Select Plans'));
+
+    const grid = screen.getByRole('grid', { name: 'Files' });
+
+    fireEvent.keyDown(grid, { key: 'Backspace' });
+
+    expect(adapter.trash).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(grid, { key: 'Backspace', metaKey: true });
+    await waitFor(() => expect(adapter.trash).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+  });
+
+  it('undoes a trash from its notice', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('Plans');
+
+    await user.click(screen.getByLabelText('Select Plans'));
+    fireEvent.keyDown(screen.getByRole('grid', { name: 'Files' }), { key: 'Delete' });
+
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(adapter.restore).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+  });
+
+  it('reads a trashed file for the panel', async () => {
+    const urls: string[] = [];
+    const adapter = createRestDriveAdapter({
+      fetch: (input) => {
+        urls.push(String(input));
+
+        return Promise.resolve(
+          Response.json(
+            String(input).endsWith('/drive/config')
+              ? { filesSlug: 'files', foldersSlug: 'folders', folderField: '_h_folders' }
+              : { id: 12, filename: 'old.txt', url: '/api/files/file/old.txt', deletedAt: now },
+          ),
+        );
+      },
+    });
+
+    await adapter.details({ kind: 'file', id: 12 });
+
+    expect(urls.filter((url) => url.includes('/files/12'))).toEqual([
+      '/api/files/12?depth=1&trash=true',
+    ]);
   });
 
   it('renames with F2', async () => {
