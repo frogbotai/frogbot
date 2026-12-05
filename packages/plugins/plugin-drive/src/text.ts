@@ -1,8 +1,6 @@
-import { unzipSync } from 'fflate';
 import type { DocID, FrogBotRequest } from 'frogbot';
 import { formatPointer, officeKind, officeText } from 'frogbot';
 import {
-  checkOfficeZip,
   embedFromText,
   getEmbedFromOptions,
   toPayloadRequest,
@@ -17,14 +15,6 @@ export const MAX_TEXT = 200_000;
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
-const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-
-const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/;
-
-const MAX_SLIDES = 500;
-
-const MAX_DECK_BYTES = 50 * 1024 * 1024;
-
 const PLAIN = /^(text\/|application\/(json|xml|x-yaml|yaml|csv)\b)/;
 
 async function pdfText(bytes: Uint8Array): Promise<string> {
@@ -34,57 +24,10 @@ async function pdfText(bytes: Uint8Array): Promise<string> {
   return text;
 }
 
-function unescapeXml(text: string): string {
-  return text.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (entity, name: string) => {
-    const named: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
-    const lower = name.toLowerCase();
-
-    if (named[lower]) return named[lower];
-
-    const code = lower.startsWith('#x')
-      ? parseInt(lower.slice(2), 16)
-      : parseInt(lower.slice(1), 10);
-
-    return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-  });
-}
-
 /**
- * A PowerPoint deck's text, slide by slide, read from each slide's `<a:t>` runs. Refuses a deck
- * that core's Office zip guard refuses, or whose slides inflate past 50 MB together.
+ * A file's text: Word, Excel and PowerPoint through core's `officeText`, which runs core's Office zip
+ * guard first, then PDF and plain text.
  */
-export async function pptxText(bytes: Uint8Array): Promise<string> {
-  await checkOfficeZip(bytes);
-
-  let slides = 0;
-  let budget = MAX_DECK_BYTES;
-  const files = unzipSync(bytes, {
-    filter: ({ name, originalSize }) => {
-      if (!SLIDE.test(name) || ++slides > MAX_SLIDES) return false;
-
-      budget -= originalSize;
-
-      if (budget < 0) throw new Error('[plugin-drive] The deck is too large to read.');
-
-      return true;
-    },
-  });
-
-  const decoder = new TextDecoder();
-
-  return Object.entries(files)
-    .map(([name, data]) => ({ index: Number(SLIDE.exec(name)?.[1]), xml: decoder.decode(data) }))
-    .sort((a, b) => a.index - b.index)
-    .map(({ xml }) =>
-      [...xml.matchAll(/<a:t(?:\s[^>]*)?>([^<]*)<\/a:t>/g)]
-        .map(([, run]) => unescapeXml(run ?? ''))
-        .join(' '),
-    )
-    .filter(Boolean)
-    .join('\n\n');
-}
-
-/** A file's text: Word and Excel through core's `officeText`, then PowerPoint, PDF and plain text. */
 export async function extractText({
   bytes,
   filename,
@@ -97,8 +40,6 @@ export async function extractText({
   const kind = officeKind({ filename, mediaType: mimeType });
 
   if (kind) return officeText({ bytes, filename, kind });
-
-  if (mimeType === PPTX || filename.toLowerCase().endsWith('.pptx')) return pptxText(bytes);
 
   if (mimeType === 'application/pdf' || filename.toLowerCase().endsWith('.pdf')) {
     return pdfText(bytes);

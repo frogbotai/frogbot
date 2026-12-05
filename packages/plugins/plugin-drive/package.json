@@ -33,7 +33,6 @@
     "node": ">=24.22.3"
   },
   "dependencies": {
-    "fflate": "0.8.3",
     "unpdf": "1.4.0"
   },
   "peerDependencies": {

@@ -1929,9 +1929,6 @@ importers:
 
   packages/plugins/plugin-drive:
     dependencies:
-      fflate:
-        specifier: 0.8.3
-        version: 0.8.3
       unpdf:
         specifier: 1.4.0
         version: 1.4.0
