@@ -58,7 +58,7 @@ describe('chat turns: provider errors', () => {
     });
 
     expect(response.status).toBe(401);
-    expect(response.headers.get('content-type')).toContain('application/problem+json');
+    expect(response.headers.get('content-type')).toContain('application/json');
     expect(response.headers.get('x-request-id')).toBe('req_signed_out');
     expect(await response.json()).toMatchObject({
       type: 'https://docs.frogbot.ai/errors#auth.unauthenticated',

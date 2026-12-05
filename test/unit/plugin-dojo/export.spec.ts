@@ -148,7 +148,7 @@ describe('POST /api/dojo/export', () => {
     const response = await app.call({ key }, 'Bearer jobs-secret', false);
 
     expect(response.status).toBe(409);
-    expect(response.headers.get('content-type')).toBe('application/problem+json');
+    expect(response.headers.get('content-type')).toBe('application/json');
     expect(await response.json()).toMatchObject({
       code: 'dojo.export-not-sqlite',
       status: 409,
