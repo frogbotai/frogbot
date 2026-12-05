@@ -361,6 +361,55 @@ describe('discord', () => {
     expect(headers.get('authorization')).toBe('Bot discord_test_token');
   });
 
+  it('sends attachments read from file storage', async () => {
+    const fetch = vi.fn().mockResolvedValue(json({ id: 'm', content: 'sent' }));
+    vi.stubGlobal('fetch', fetch);
+
+    const auth = { botToken: 'discord_test_token' };
+    const findByID = vi.fn().mockResolvedValue({
+      id: 'file1',
+      filename: 'report.txt',
+      mimeType: 'text/plain',
+    });
+
+    const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+      doc.id === 'file1' ? new Response('file bytes') : undefined;
+
+    const request: Record<string, unknown> = {
+      headers: new Headers(),
+      user: null,
+      frogbot: {
+        config: {
+          files: { slug: 'files' },
+          _internal: {
+            payloadConfig: Promise.resolve({
+              collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+            }),
+          },
+        },
+        findByID,
+        createRequest: () => Promise.resolve(request),
+        connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key: auth }) },
+      },
+    };
+
+    await discordPiece().sendMessage({
+      input: { channelId: 'c', attachments: [{ fileId: 'file1' }] },
+      req: request as never,
+    });
+
+    expect(findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'files', id: 'file1', overrideAccess: false }),
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const file = (fetch.mock.calls[0]?.[1]?.body as FormData).get('files[0]') as File;
+
+    expect(file.name).toBe('report.txt');
+    expect(file.type).toBe('text/plain');
+    await expect(file.text()).resolves.toBe('file bytes');
+  });
+
   it('maps message, webhook, channel, member, and role actions', async () => {
     const respond = (url: string, init: RequestInit) => {
       const path = new URL(url).pathname;

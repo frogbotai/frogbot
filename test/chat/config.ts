@@ -9,6 +9,7 @@ import {
   agentSlug,
   approvedCalls,
   approverAgentSlug,
+  boardsSlug,
   chatsSlug,
   compactorAgentSlug,
   lookupCalls,
@@ -110,6 +111,15 @@ const Notes: CollectionConfig = {
   fields: [{ name: 'text', type: 'text' }],
 };
 
+const Boards: CollectionConfig = {
+  slug: boardsSlug,
+  fields: [
+    { name: 'chat', type: 'relationship', relationTo: chatsSlug },
+    { name: 'assets', type: 'relationship', relationTo: 'frogbot-chat-assets', hasMany: true },
+    { name: 'content', type: 'json' },
+  ],
+};
+
 const notesInput = z.object({});
 
 const readNotes: Tool<typeof notesInput, string> = {
@@ -151,7 +161,7 @@ export const generalAgentSlug = generalAgent.slug;
 export const wildcardAgentSlug = 'wildcard';
 
 export default await buildTestConfig({
-  collections: [Users, Chats, Notes],
+  collections: [Users, Chats, Notes, Boards],
   ai: {
     defaultModel: 'test/gpt-4.1-mini',
     compaction: { keep: 200 },

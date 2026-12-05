@@ -1,4 +1,4 @@
-import { findPieceFile } from 'frogbot/pieces';
+import { pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { XeroClient, XeroJSON } from './client.js';
@@ -455,11 +455,13 @@ const uploadAttachmentInput = z.object({
     'RepeatingInvoices',
   ]),
   resourceId: z.string().min(1),
-  file: z.union([z.string(), z.number()]),
+  file: pieceFileId,
   fileName: z.string().min(1),
   contentType: z.string().min(1).default('application/octet-stream'),
   includeOnline: z.boolean().default(false),
 });
+
+const XERO_ATTACHMENT_LIMIT = 10_000_000;
 
 const uploadAttachment = defineAction({
   ...apiDefaults,
@@ -468,47 +470,23 @@ const uploadAttachment = defineAction({
   description: 'Upload an attachment to a Xero resource.',
   input: uploadAttachmentInput,
   async run({ input, client, req, overrideAccess }) {
-    const file = await findPieceFile(req, 'Xero', {
+    const { data } = await readPieceFile(req, 'Xero', {
       id: input.file,
-      depth: 0,
-      req,
       overrideAccess,
+      maxBytes: XERO_ATTACHMENT_LIMIT,
+    }).catch((error: unknown) => {
+      if (error instanceof Error && error.message.includes('is larger than')) {
+        throw new Error('Xero attachments cannot exceed 10 MB.');
+      }
+
+      throw error;
     });
 
-    const urlValue = typeof file.url === 'string' ? file.url : undefined;
-    if (!urlValue) throw new Error('The selected file has no URL.');
-    const payloadConfig = await req.frogbot.config._internal.payloadConfig;
-    const originValue = payloadConfig.serverURL || req.url;
-
-    if (!originValue) throw new Error('FrogBot file requests require a server URL.');
-
-    const origin = new URL(originValue);
-    const url = new URL(urlValue, origin);
-
-    if (
-      !['http:', 'https:'].includes(origin.protocol) ||
-      origin.username ||
-      origin.password ||
-      !['http:', 'https:'].includes(url.protocol) ||
-      url.username ||
-      url.password ||
-      url.origin !== origin.origin
-    ) {
-      throw new Error('The selected file URL is unsafe.');
+    const bytes = new Uint8Array(data);
+    if (bytes.byteLength > XERO_ATTACHMENT_LIMIT) {
+      throw new Error('Xero attachments cannot exceed 10 MB.');
     }
 
-    const response = await fetch(url, {
-      headers: {
-        cookie: req.headers.get('cookie') ?? '',
-        authorization: req.headers.get('authorization') ?? '',
-      },
-      redirect: 'error',
-      signal: req.signal ?? undefined,
-    });
-
-    if (!response.ok) throw new Error(`Unable to load attachment (${response.status}).`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > 10_000_000) throw new Error('Xero attachments cannot exceed 10 MB.');
     const suffix =
       input.includeOnline && ['Invoices', 'CreditNotes'].includes(input.resourceType)
         ? '?IncludeOnline=true'

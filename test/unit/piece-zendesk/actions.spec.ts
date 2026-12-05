@@ -143,15 +143,30 @@ describe('Zendesk ticket actions', () => {
     Object.assign(request.frogbot, {
       config: {
         files: { slug: 'files' },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [
+              {
+                slug: 'files',
+                upload: {
+                  handlers: [
+                    (_req: unknown, { doc }: { doc: { id: string } }) =>
+                      doc.id === 'f1' ? new Response('log body') : undefined,
+                  ],
+                },
+              },
+            ],
+          }),
+        },
       },
       findByID,
+      createRequest: () => Promise.resolve(request),
     });
 
     const upload = { id: 5, file_name: 'log.txt', content_url: 'https://acme.zendesk.com/a/5' };
 
     stubZendesk((call) => {
-      if (call.url.startsWith('https://app.test/')) return new Response('log body');
       if (path(call) === '/api/v2/uploads') {
         return json({ upload: { token: 'tok', attachment: upload } }, 201);
       }
@@ -164,13 +179,13 @@ describe('Zendesk ticket actions', () => {
       req: request as unknown as FrogBotRequest,
     });
 
-    expect(calls[0]?.headers.get('authorization')).toBeNull();
-    expect(calls[1]).toMatchObject({ method: 'POST', url: `${api}/uploads?filename=log.txt` });
-    expect(calls[1]?.headers.get('authorization')).toBe(basic);
-    expect(calls[1]?.headers.get('content-type')).toBe('text/plain');
-    expect(new TextDecoder().decode(calls[1]?.raw as Uint8Array)).toBe('log body');
-    expect(calls[2]).toMatchObject({ method: 'PUT', url: `${api}/tickets/42` });
-    expect(body(calls[2])).toEqual({
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({ method: 'POST', url: `${api}/uploads?filename=log.txt` });
+    expect(calls[0]?.headers.get('authorization')).toBe(basic);
+    expect(calls[0]?.headers.get('content-type')).toBe('text/plain');
+    expect(new TextDecoder().decode(calls[0]?.raw as Uint8Array)).toBe('log body');
+    expect(calls[1]).toMatchObject({ method: 'PUT', url: `${api}/tickets/42` });
+    expect(body(calls[1])).toEqual({
       ticket: { comment: { body: 'File attached: log.txt', uploads: ['tok'], public: false } },
     });
     expect(result).toEqual({ ticket, attachment: upload, uploadToken: 'tok' });

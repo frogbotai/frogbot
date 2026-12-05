@@ -1,9 +1,9 @@
 import type { FrogBotRequest } from 'frogbot';
 import {
   filesCollectionSlug,
-  findPieceFile,
   type PieceActionDefinition,
   type PieceRunArgs,
+  readPieceFile,
 } from 'frogbot/pieces';
 import { z } from 'zod';
 
@@ -73,42 +73,14 @@ async function loadAttachments(
 
   return Promise.all(
     attachments.map(async (attachment) => {
-      const doc = await findPieceFile(req, 'Front', {
+      const file = await readPieceFile(req, 'Front', {
         id: attachment.fileId,
-        depth: 0,
-        req,
         overrideAccess,
       });
 
-      if (typeof doc.url !== 'string') {
-        throw new Error('[frogbot] Front attachment is unavailable.');
-      }
-
-      const config = await req.frogbot.config._internal.payloadConfig;
-      const origin = new URL(config.serverURL || req.url || '');
-      const url = new URL(doc.url, origin);
-      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-        throw new Error('[frogbot] Front attachment URL is invalid.');
-      }
-
-      const headers = new Headers();
-      if (url.origin === origin.origin) {
-        for (const name of ['authorization', 'cookie']) {
-          const value = req.headers.get(name);
-          if (value) headers.set(name, value);
-        }
-      }
-
-      const response = await fetch(url, { headers, redirect: 'error', signal: req.signal });
-      if (!response.ok) {
-        throw new Error(`[frogbot] Front attachment is unavailable (${response.status}).`);
-      }
-
       return {
-        blob: await response.blob(),
-        name:
-          attachment.name ??
-          (typeof doc.filename === 'string' ? doc.filename : `attachment-${attachment.fileId}`),
+        blob: new Blob([new Uint8Array(file.data)], { type: file.mimeType }),
+        name: attachment.name ?? file.filename,
       };
     }),
   );

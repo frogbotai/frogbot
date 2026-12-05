@@ -65,7 +65,6 @@ export const downloadAttachment = defineAction({
 
     const doc = await createPieceFile(req, 'Asana', {
       file: { data, mimetype: mimeType, name, size: data.length },
-      req,
       overrideAccess,
     });
 
