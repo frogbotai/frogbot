@@ -1,7 +1,8 @@
 import path from 'node:path';
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
+import { composerInput } from './__helpers/composer';
 import { test } from './__helpers/questionTest';
 import { chatsSlug, toolRunPath } from './fixtures/question/shared';
 
@@ -84,25 +85,77 @@ test('shows every level the agent’s chat.detail sets, with no detail control i
   await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
 });
 
-test('fits the mobile composer controls on one row inside the viewport', async ({ page }) => {
+type Box = { x: number; y: number; width: number; height: number };
+
+const contains = (outer: Box, inner: Box) =>
+  inner.x >= outer.x - 0.5 &&
+  inner.y >= outer.y - 0.5 &&
+  inner.x + inner.width <= outer.x + outer.width + 0.5 &&
+  inner.y + inner.height <= outer.y + outer.height + 0.5;
+
+const overlap = (one: Box, two: Box) =>
+  one.x < two.x + two.width - 0.5 &&
+  two.x < one.x + one.width - 0.5 &&
+  one.y < two.y + two.height - 0.5 &&
+  two.y < one.y + one.height - 0.5;
+
+const snippet = (control: Locator) => control.evaluate((node) => node.outerHTML.slice(0, 160));
+
+test('fits every mobile composer control and label inside the composer without overlap', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openToolRun(page, { approval: false });
 
   const composer = page.locator('.fb-chat__composer');
-  const box = await composer.boundingBox();
 
-  expect(box).not.toBeNull();
+  await composerInput(page).fill('Check the staging deploy');
+  await expect(composer.locator('.fb-composer__submit')).toBeVisible();
+  await expect(composer.getByRole('switch', { name: 'Auto-approve' })).toBeVisible();
 
-  const buttons = await composer.getByRole('button').filter({ visible: true }).all();
+  const panel = (await composer.locator('.fb-composer__panel').boundingBox())!;
 
-  expect(buttons.length).toBeGreaterThan(0);
+  expect(panel.x).toBeGreaterThanOrEqual(0);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(375);
 
-  for (const button of buttons) {
-    const control = await button.boundingBox();
+  const footer = composer.locator('.fb-composer__controls');
+  const controls = await footer
+    .locator(
+      'button, label, input:not([type="file"]), select, a, [role="switch"], [role="combobox"]',
+    )
+    .filter({ visible: true })
+    .all();
 
-    expect(control!.x).toBeGreaterThanOrEqual(0);
-    expect(control!.x + control!.width).toBeLessThanOrEqual(375);
+  expect(controls.length).toBeGreaterThanOrEqual(4);
+
+  for (const control of controls) {
+    expect(contains(panel, (await control.boundingBox())!), await snippet(control)).toBe(true);
   }
+
+  const items = await footer
+    .locator(':scope > div > :not(input[type="file"])')
+    .filter({ visible: true })
+    .all();
+
+  const boxes = await Promise.all(items.map(async (item) => (await item.boundingBox())!));
+
+  for (const [index, box] of boxes.entries()) {
+    for (const [offset, other] of boxes.slice(index + 1).entries()) {
+      expect(
+        overlap(box, other),
+        `${await snippet(items[index])} overlaps ${await snippet(items[index + offset + 1])}`,
+      ).toBe(false);
+    }
+  }
+
+  for (const picker of await footer
+    .locator('.fb-composer-select__trigger, .fb-model-selector__trigger')
+    .filter({ visible: true })
+    .all()) {
+    expect((await picker.boundingBox())!.width).toBeGreaterThanOrEqual(64);
+  }
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
 
 test('screenshots every level, width and theme', async ({ page }) => {

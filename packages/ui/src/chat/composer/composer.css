@@ -82,10 +82,14 @@
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
+    gap: 0.25rem;
   }
 
+  /* On a narrow composer the start controls wrap to a second row instead of running under Send. */
   .fb-composer__start {
     display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
     align-items: center;
     min-width: 0;
     gap: 0.25rem;
@@ -95,8 +99,20 @@
     flex-shrink: 0;
   }
 
+  /* A picker alone on its row truncates its label rather than collapsing or overflowing. */
+  .fb-composer__start > .fb-composer-select__trigger,
+  .fb-composer__start > .fb-model-selector__trigger {
+    min-width: 4.5rem;
+    flex-shrink: 1;
+  }
+
+  .fb-composer__start .fb-composer-select__trigger-label {
+    min-width: 0;
+  }
+
   .fb-composer__end {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: flex-end;
     gap: 0.25rem;
