@@ -131,6 +131,52 @@ describe('MessageParts', () => {
     expect(cards()).toHaveLength(4);
   });
 
+  it('starts the line with a list icon and opens it to one line per step', () => {
+    renderParts({ parts: run, level: 'normal' });
+
+    const toggle = screen.getByRole('button', { name: 'Used read page ×3, used run command' });
+
+    expect(toggle.querySelector('.fb-part-run__icon svg')).toBeTruthy();
+
+    fireEvent.click(toggle);
+
+    const steps = cards();
+
+    expect(steps).toHaveLength(4);
+    expect(steps.every((card) => card.classList.contains('fb-tool-card--line'))).toBe(true);
+    expect(
+      steps.every(
+        (card) =>
+          card.getAttribute('data-state') === 'closed' ||
+          !card.querySelector('.fb-tool-card__body'),
+      ),
+    ).toBe(true);
+    expect(steps[0].querySelector('.fb-tool-card__title')?.textContent).toBe('Read page');
+    expect(steps[0].querySelector('.fb-tool-card__icon svg')).toBeTruthy();
+  });
+
+  it('opens a step line to its own card', () => {
+    renderParts({ parts: run, level: 'normal' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Used read page ×3, used run command' }));
+
+    const [first] = cards();
+    const header = first.querySelector<HTMLButtonElement>('button.fb-tool-card__header')!;
+
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(header);
+
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(first.querySelector('.fb-tool-card__body')?.textContent).toContain('ok');
+  });
+
+  it('keeps full cards at verbose and outside runs', () => {
+    renderParts({ parts: run, level: 'verbose' });
+
+    expect(cards().some((card) => card.classList.contains('fb-tool-card--line'))).toBe(false);
+  });
+
   it('shows every part without a chat provider', () => {
     renderParts({ parts: run });
 
@@ -219,7 +265,7 @@ describe('MessageParts', () => {
     expect(runs()).toHaveLength(1);
   });
 
-  it('streams into a live run with the last 2 steps, older ones as "N steps", keeping it open', () => {
+  it('streams into a live run with the last 2 steps, older ones behind its worded line, keeping it open', () => {
     const live = [
       text('Looking.'),
       tool('read_page', 'a'),
@@ -231,7 +277,7 @@ describe('MessageParts', () => {
 
     expect(cards()).toHaveLength(2);
 
-    fireEvent.click(screen.getByRole('button', { name: '1 earlier step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Used read page ×2, used run command' }));
 
     expect(cards()).toHaveLength(3);
 
@@ -241,7 +287,9 @@ describe('MessageParts', () => {
     ]);
 
     expect(
-      screen.getByRole('button', { name: 'Hide earlier steps' }).getAttribute('aria-expanded'),
+      screen
+        .getByRole('button', { name: 'Used read page ×3, used run command' })
+        .getAttribute('aria-expanded'),
     ).toBe('true');
     expect(cards()).toHaveLength(4);
 
@@ -249,6 +297,38 @@ describe('MessageParts', () => {
 
     expect(document.querySelectorAll('[data-live]')).toHaveLength(0);
     expect(cards()).toHaveLength(0);
+  });
+
+  it('words the live line at every step while it streams, never "earlier steps"', () => {
+    const lines: string[] = [];
+    const line = () => document.querySelector('.fb-part-run__title')?.textContent ?? '';
+
+    const steps: { parts: Part[]; summaries: Record<string, string> }[] = [
+      { parts: [tool('read_page', 'a'), tool('read_page', 'b')], summaries: {} },
+      {
+        parts: [tool('read_page', 'a'), tool('read_page', 'b'), tool('bash', 'c')],
+        summaries: { 'a+2': 'Read 2 pages' },
+      },
+      {
+        parts: [
+          tool('read_page', 'a'),
+          tool('read_page', 'b'),
+          tool('bash', 'c'),
+          tool('read_page', 'd', { state: 'input-available', output: undefined }),
+        ],
+        summaries: { 'a+2': 'Read 2 pages', 'a+3': 'Read 2 pages, ran a command' },
+      },
+    ];
+
+    for (const { parts, summaries } of steps) {
+      const view = renderParts({ parts, level: 'normal', live: true, summaries });
+
+      lines.push(line());
+      view.unmount();
+    }
+
+    expect(lines.every((value) => value !== '' && !/earlier/i.test(value))).toBe(true);
+    expect(lines).toEqual(['Used read page', 'Read 2 pages', 'Read 2 pages, ran a command']);
   });
 
   it('keeps a closed line open while the message streams more text', () => {
@@ -347,7 +427,7 @@ describe('MessageParts', () => {
     const streaming = [tool('read_page', 'a'), tool('read_page', 'b'), tool('bash', 'c')];
     const view = renderParts({ parts: streaming, level: 'normal', live: true });
 
-    fireEvent.click(screen.getByRole('button', { name: '1 earlier step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Used read page ×2, used run command' }));
     view.rerender([...streaming, text('Found it.')]);
 
     expect(
@@ -358,7 +438,7 @@ describe('MessageParts', () => {
     expect(cards()).toHaveLength(3);
   });
 
-  it('words at most three tools, then "and N more steps", counting distinct calls', () => {
+  it('words at most three tools in the order they first ran, then "and N more steps", counting distinct calls', () => {
     renderParts({
       parts: [
         tool('read_page', 'a', { input: { url: 'x' } }),
@@ -374,7 +454,7 @@ describe('MessageParts', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Used fetch ×2, used read page, used run command, and 1 more step',
+        name: 'Used read page, used run command, used search, and 2 more steps',
       }),
     ).toBeTruthy();
   });

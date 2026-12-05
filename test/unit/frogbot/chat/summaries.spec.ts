@@ -74,13 +74,13 @@ describe('summarizeRuns', () => {
     text,
   ];
 
-  it('piles calls by tool, biggest first with ties in first-appearance order, lowercasing later piles', () => {
-    expect(summarize(parts)).toEqual({ 'a+6': 'Read 3 pages, used fetch URL ×2, ran a command' });
+  it('piles calls by tool in the order each tool first ran, lowercasing later piles', () => {
+    expect(summarize(parts)).toEqual({ 'a+6': 'Read 3 pages, ran a command, used fetch URL ×2' });
   });
 
   it('reads per-language summaries and labels in the reader’s language', () => {
     expect(summarize(parts, 'de')).toEqual({
-      'a+6': '3 Seiten gelesen, used URL abrufen ×2, einen Befehl ausgeführt',
+      'a+6': '3 Seiten gelesen, einen Befehl ausgeführt, used URL abrufen ×2',
     });
   });
 
@@ -168,7 +168,7 @@ describe('summarizeRuns', () => {
     ).toEqual({ 'a+2': 'Read 2 pages' });
   });
 
-  it('words at most three tools, then "and N more steps", each cut at 200 characters', () => {
+  it('words the first three tools to run, then "and N more steps", each cut at 200 characters', () => {
     const long = tool('long', { summary: 'x'.repeat(250) });
 
     const result = summarizeRuns({
@@ -186,7 +186,7 @@ describe('summarizeRuns', () => {
     });
 
     expect(result['a+6']).toBe(
-      `Used other ×2, ${'x'.repeat(200)}…, ran a command, and 1 more step`,
+      `X${'x'.repeat(199)}…, ran a command, used fetch URL, and 2 more steps`,
     );
   });
 
