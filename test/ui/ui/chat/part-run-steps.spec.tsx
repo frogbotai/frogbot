@@ -64,7 +64,7 @@ describe('step lines for cards not built on ToolCard', () => {
 
     const [, todos] = [...document.querySelectorAll('.fb-tool-card--line')];
 
-    expect(todos.querySelector('.fb-tool-card__title')?.textContent).toBe('Read todos');
+    expect(todos.querySelector('.fb-tool-card__title')?.textContent).toBe('Task List');
     expect(todos.textContent).not.toContain('Ship it');
 
     fireEvent.click(todos.querySelector('.fb-tool-card__header')!);
