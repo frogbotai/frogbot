@@ -95,7 +95,7 @@ export function NewConnectionDialog({
                 <button
                   key={piece.slug}
                   type="button"
-                  className="frogbot-connections__piece"
+                  className="frogbot-connections__piece fb-slide-right-1"
                   onClick={() => setSelected(piece)}
                 >
                   <PieceLogo src={piece.icon} />

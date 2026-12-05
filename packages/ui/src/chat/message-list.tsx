@@ -263,7 +263,7 @@ export function MessageList({
         ref={jumpRef}
         type="button"
         aria-label="Jump to latest"
-        className="fb-message-list__jump fb-slide-up-1"
+        className="fb-message-list__jump fb-slide-down-1"
         data-shown={showJump || undefined}
         inert={!showJump}
         onClick={() => {

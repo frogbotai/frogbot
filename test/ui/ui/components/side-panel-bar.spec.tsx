@@ -157,7 +157,7 @@ describe('SidePanelBar', () => {
 
     expect([...start.children].map((node) => node.className)).toEqual([
       'fb-side-panel-bar__lead',
-      'fb-side-panel-bar__back fb-side-panel-bar__back--capped',
+      'fb-side-panel-bar__back fb-slide-left-1 fb-side-panel-bar__back--capped',
       'fb-side-panel-bar__separator',
       'fb-side-panel-bar__title',
     ]);

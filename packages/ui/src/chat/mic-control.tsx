@@ -44,7 +44,7 @@ export function MicControl({
                 ? transcription.stop()
                 : void transcription.start()
             }
-            className={`fb-mic-control__button${active ? ' fb-mic-control__button--active' : ''}`}
+            className={`fb-mic-control__button fb-slide-up-1${active ? ' fb-mic-control__button--active' : ''}`}
           >
             <MicIcon className="fb-mic-control__icon" />
           </button>

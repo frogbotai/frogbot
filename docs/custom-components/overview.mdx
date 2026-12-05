@@ -291,6 +291,16 @@ Use your own CSS for layout, and the admin's semantic [color tokens](/chat/ui-th
 
 Your component CSS beats FrogBot's styles as long as it isn't in a CSS layer. See [override FrogBot styles](/chat/ui-theming#override-frogbot-styles) and [admin panel styles](/chat/ui-theming#admin-panel-styles).
 
+#### Hover motion
+
+`Button`, `DropdownMenuItem`, `ContextMenuItem`, `SelectItem` and command menu rows slide 4px on hover: action buttons up, rows right. Pass `slide` to pick another direction, or `none` to keep a control still:
+
+```tsx
+<Button variant="ghost" slide="left">Back</Button>
+```
+
+A raw `<button>` takes one class: `fb-slide-up-1` for an action, `fb-slide-right-1` for a row or a link forward, `fb-slide-left-1` for back or collapse, or `fb-slide-none` for a toggle or drag handle that stays still. If a parent clips overflow, give it 4px of padding on the side the control slides toward.
+
 ### Tooltips
 
 Wrap any element in `Tooltip` to label it on hover and keyboard focus. It looks like the admin's own tooltips, follows the theme, and moves to the opposite side when there isn't room:

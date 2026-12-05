@@ -202,6 +202,7 @@
     overflow-x: hidden;
     overflow-y: auto;
     gap: 4px;
+    padding-inline-end: 4px;
   }
 
   .frogbot-connections__piece {
@@ -216,7 +217,9 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background 150ms;
+    transition:
+      background 150ms,
+      transform 200ms ease-out;
   }
 
   .frogbot-connections__piece:hover {

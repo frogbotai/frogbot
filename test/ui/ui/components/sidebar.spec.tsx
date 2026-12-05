@@ -70,4 +70,27 @@ describe('Sidebar', () => {
 
     expect(screen.getByText('Navigation').getAttribute('data-closed')).toBe('true');
   });
+
+  it('slides its trigger right like the other disclosure toggles, unless the caller names a slide', () => {
+    vi.stubGlobal('matchMedia', () => ({
+      addEventListener: vi.fn(),
+      matches: false,
+      removeEventListener: vi.fn(),
+    }));
+
+    render(
+      <SidebarProvider>
+        <SidebarTrigger />
+        <SidebarTrigger className="fb-slide-none" />
+      </SidebarProvider>,
+    );
+
+    const slides = (element: Element) =>
+      [...element.classList].filter((name) => name.startsWith('fb-slide-'));
+
+    const [moving, still] = screen.getAllByRole('button', { name: 'Toggle sidebar' });
+
+    expect(slides(moving)).toEqual(['fb-slide-right-1']);
+    expect(slides(still)).toEqual(['fb-slide-none']);
+  });
 });

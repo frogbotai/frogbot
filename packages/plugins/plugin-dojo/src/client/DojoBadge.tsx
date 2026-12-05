@@ -72,7 +72,7 @@ function Badge() {
       </a>
       <button
         aria-label="Hide Made with FrogBot badge"
-        className="fb-dojo-badge__close"
+        className="fb-dojo-badge__close fb-slide-up-1"
         onClick={hide}
         type="button"
       >

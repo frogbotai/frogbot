@@ -338,7 +338,7 @@ export function AttachmentControl({
         disabled={disabled}
         aria-label="Add files"
         onClick={() => input.current?.click()}
-        className="fb-attachments__add"
+        className="fb-attachments__add fb-slide-up-1"
       >
         <PlusSignIcon className="fb-attachments__add-icon" />
       </button>

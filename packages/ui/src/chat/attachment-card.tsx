@@ -100,7 +100,7 @@ function TextPreview({
       <button
         type="button"
         aria-label={`Open ${name}`}
-        className="fb-attachment-card__body fb-attachment-card__open"
+        className="fb-attachment-card__body fb-attachment-card__open fb-slide-up-1"
       >
         {snippet}
       </button>
@@ -215,7 +215,7 @@ export function AttachmentCard({
               type="button"
               aria-label={`Retry uploading ${name}`}
               onClick={onRetry}
-              className="fb-attachment-card__retry"
+              className="fb-attachment-card__retry fb-slide-up-1"
             >
               <RefreshIcon className="fb-attachment-card__retry-icon" />
               Retry
@@ -243,7 +243,7 @@ export function AttachmentCard({
           type="button"
           aria-label={`Remove ${name}`}
           onClick={onRemove}
-          className="fb-attachment-card__remove"
+          className="fb-attachment-card__remove fb-slide-up-1"
         >
           <CloseIcon className="fb-attachment-card__remove-icon" />
         </button>
