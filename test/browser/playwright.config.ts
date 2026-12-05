@@ -206,9 +206,9 @@ const servers: Record<string, Server> = {
   'live-preview': { fixture: 'live-preview', port: testPort(3114), database: 'frogbot.browser.db' },
   'deep-research': {
     fixture: 'deep-research',
-    port: testPort(3149),
+    port: testPort(3152),
     database: 'frogbot.db',
-    modelPort: testPort(3150),
+    modelPort: testPort(3153),
   },
   'plugin-seo': {
     fixture: 'plugin-wrappers',
