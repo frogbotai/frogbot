@@ -51,6 +51,16 @@ describe("Drive purge with the app's own owner-only rules", () => {
     ]);
 
     const samsFile = await file(booted, sam, { name: 'sams.txt', parent: box.id });
+    const deletedAt = new Date().toISOString();
+
+    for (const [collection, id] of [
+      ['folders', box.id],
+      ['files', anas.id],
+      ['files', samsFile.id],
+    ] as const) {
+      await booted.frogbot.db.updateOne({ collection, id, data: { deletedAt }, returning: false });
+    }
+
     const refused = await purge(ana, box.id, 'delete');
 
     expect(refused.status).toBe(403);

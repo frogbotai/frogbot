@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
 import { PageArtifact } from '../../../../packages/ui/src/chat/artifacts/page/page-artifact';
 import {
   PAGE_BLANK_MESSAGE,
@@ -16,6 +17,8 @@ import type {
   ArtifactViewBase,
   ArtifactViewProps,
 } from '../../../../packages/ui/src/chat/artifacts/types';
+import { ChatExtensionsProvider } from '../../../../packages/ui/src/chat/extensions';
+import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 
 const artifact = {
   id: '7',
@@ -410,6 +413,33 @@ describe('page kind', () => {
     expect(document.querySelector('iframe')).toBeNull();
     expect(document.querySelector('.fb-page__source')?.textContent).toContain('<h1>Sum</h1>');
     expect((setActions.mock.calls.at(-1)?.[0] as ArtifactAction[])[1].label).toBe('Preview');
+  });
+
+  it("names its save action after the chat's extensions, such as Save to Drive", async () => {
+    const adapter = {
+      loadManifest: () =>
+        Promise.resolve({ agents: [], defaultAgent: 'general', transcribe: false, files: true }),
+      saveFile: vi.fn(() => Promise.resolve()),
+    } as unknown as ChatPlatformAdapter;
+
+    const setActions = vi.fn<(actions: readonly ArtifactAction<string>[]) => void>();
+
+    render(
+      <ChatExtensionsProvider
+        saveFile={vi.fn(() => Promise.resolve())}
+        saveFileLabel="Save to Drive"
+      >
+        <ChatProvider adapter={adapter}>
+          <PageArtifact {...props({ setActions })} />
+        </ChatProvider>
+      </ChatExtensionsProvider>,
+    );
+
+    await waitFor(() =>
+      expect(setActions.mock.lastCall?.[0].map(({ label }) => label)).toContain('Save to Drive'),
+    );
+
+    expect(setActions.mock.lastCall?.[0].map(({ label }) => label)).not.toContain('Save to Files');
   });
 
   it('reloads the live page from the menu, and not while the agent streams', () => {

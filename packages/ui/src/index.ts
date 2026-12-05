@@ -52,6 +52,7 @@ export { AgentAvatar, type AgentAvatarProps } from './components/agent-avatar.js
 export { Alert, AlertDescription, type AlertProps, AlertTitle } from './components/alert.js';
 export { Avatar, AvatarFallback, AvatarImage } from './components/avatar.js';
 export { Badge, type BadgeProps } from './components/badge.js';
+export { Breadcrumb, type BreadcrumbItem, type BreadcrumbProps } from './components/breadcrumb.js';
 export { Button, type ButtonProps, buttonVariants } from './components/button.js';
 export {
   Card,
@@ -129,6 +130,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './components/dropdown-menu.js';
+export { Dropzone, type DropzoneProps } from './components/dropzone.js';
 export { EditableText, type EditableTextProps } from './components/editable-text.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export {
@@ -226,6 +228,11 @@ export { TextWithIcon, type TextWithIconProps } from './components/text-with-ico
 export { Textarea, type TextareaProps } from './components/textarea.js';
 export { Toggle, type ToggleProps } from './components/toggle.js';
 export { Tooltip, type TooltipProps } from './components/tooltip.js';
+export {
+  UploadProgress,
+  type UploadProgressItem,
+  type UploadProgressProps,
+} from './components/upload-progress.js';
 export { UserAvatar, type UserAvatarProps, userInitials } from './components/user-avatar.js';
 export {
   formatValue,

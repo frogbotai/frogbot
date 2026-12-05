@@ -19,6 +19,8 @@ export type DriveRuntime = {
   recomputeLimit: number;
   /** Each kind's access as Drive built it: the app's own rule joined with Drive's. */
   access: Partial<Record<DriveItemKind, Record<DriveOperation, Access>>>;
+  /** The files collection's first search index, which `drive_search` uses. */
+  searchIndex?: string;
 };
 
 export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
@@ -28,6 +30,10 @@ type AccessResult = boolean | Where;
 export const EVERYONE = 'everyone';
 
 export const PENDING_SLUG = 'drive-pending';
+
+export const MARKS_SLUG = 'drive-marks';
+
+export const PURGE_TASK = 'drive-purge';
 
 export const RECOMPUTE_TASK = 'drive-recompute';
 

@@ -63,9 +63,11 @@ import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } fro
 import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { SeedPanel as SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b } from '../../components/SeedPanel';
 import { ImportExportProvider as ImportExportProvider_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
+import { DriveChatProvider as DriveChatProvider_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { FolderIcon as FolderIcon_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { HierarchySidebarTabServer as HierarchySidebarTabServer_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { DriveView as DriveView_295580ab83347127edb7ffd76350afc2 } from '@frogbotai/plugin-drive/rsc';
 import { SettingsView as SettingsView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ProjectsWidget as ProjectsWidget_65d7e5fba3654dc02bfa1e0ecc8497dd } from '../../components/ProjectsWidget';
 import { WelcomeWidget as WelcomeWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -206,11 +208,15 @@ export const importMap = {
   '/components/SeedPanel#SeedPanel': SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b,
   '@frogbotai/plugin-import-export/rsc#ImportExportProvider':
     ImportExportProvider_4174734ae0c0aa7fd57002a832979351,
+  '@frogbotai/plugin-drive/client#DriveChatProvider':
+    DriveChatProvider_8975bd6c7720eab89c1c53894b0a6ddc,
   '@frogbotai/ui/admin#StepNavReset':
     StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#FolderIcon': FolderIcon_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#HierarchySidebarTabServer':
     HierarchySidebarTabServer_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/plugin-drive/rsc#DriveView':
+    DriveView_295580ab83347127edb7ffd76350afc2,
   '@frogbotai/ui/admin/rsc#SettingsView':
     SettingsView_a9b31afd548db1251f21130da6e46588,
   '/components/ProjectsWidget#ProjectsWidget':

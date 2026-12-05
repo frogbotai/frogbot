@@ -142,29 +142,40 @@ export function driveAccess(
   };
 }
 
-/** Whether the request's user is an editor of an item, pending recomputes included. */
-export async function isEditor(
+/** Whether the request's user is in an item's `list`, pending recomputes included. */
+export async function isListed(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   item: DriveItem,
+  list: 'readers' | 'editors',
   { trash = false }: { trash?: boolean } = {},
 ): Promise<boolean> {
-  const editors = await listedFor(runtime, req, 'editors');
+  const listed = await listedFor(runtime, req, list);
 
-  if (editors === false) return false;
+  if (listed === false) return false;
 
   const { totalDocs } = await req.frogbot.count({
     collection: collectionOf(runtime, item.kind),
     where:
-      editors === true
+      listed === true
         ? { id: { equals: item.id } }
-        : { and: [editors, { id: { equals: item.id } }] },
+        : { and: [listed, { id: { equals: item.id } }] },
     trash,
     overrideAccess: true,
     req,
   });
 
   return totalDocs === 1;
+}
+
+/** Whether the request's user is an editor of an item, pending recomputes included. */
+export function isEditor(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  item: DriveItem,
+  options: { trash?: boolean } = {},
+): Promise<boolean> {
+  return isListed(runtime, req, item, 'editors', options);
 }
 
 /** Whether the request's user may put things into a folder that isn't in the trash. */
