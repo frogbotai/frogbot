@@ -1,14 +1,22 @@
-/** Which store a file pointer names: `asset` is a chat asset, `file` is the `file: true` collection. */
-export type FilePointerRole = 'asset' | 'file';
+import type { FilePointerRole } from '@frogbotai/protocol';
+
+export type { FilePointerRole };
+
+const POINTER_ROLES: readonly FilePointerRole[] = ['asset', 'file'];
+
+/** The id part of a pointer, as regex source. The one copy of the grammar: build any pointer regex from it. */
+export const POINTER_ID_SOURCE = '[A-Za-z0-9_-]{1,64}';
+
+const POINTER = new RegExp(`^(${POINTER_ROLES.join('|')}):(${POINTER_ID_SOURCE})$`);
 
 /** A file named by its role instead of a collection slug, written as `asset:12` or `file:7`. */
 export type FilePointer = { role: FilePointerRole; id: string };
 
-const POINTER = /^(asset|file):([A-Za-z0-9_-]{1,64})$/;
+const LOOKS_LIKE_POINTER = new RegExp(`^\\s*(${POINTER_ROLES.join('|')}):`, 'i');
 
 /** Whether `value` is written as a pointer, well formed or not, so a bare ID is never misread. */
 export function looksLikePointer(value: unknown): value is string {
-  return typeof value === 'string' && /^(asset|file):/.test(value);
+  return typeof value === 'string' && LOOKS_LIKE_POINTER.test(value);
 }
 
 /** Parses `asset:<id>` or `file:<id>` and refuses anything else. */
@@ -31,5 +39,11 @@ export function formatPointer({
   role: FilePointerRole;
   id: string | number;
 }): string {
-  return `${role}:${id}`;
+  return formatted(`${role}:${id}`);
+}
+
+function formatted(value: string): string {
+  parsePointer(value);
+
+  return value;
 }

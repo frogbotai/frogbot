@@ -1,6 +1,6 @@
 # @frogbotai/protocol
 
-The types-only contract shared by the [FrogBot](https://github.com/frogbotai/frogbot) server and its clients: turn states, turn error codes, the chat manifest, channel thread references and option colors.
+The types-only contract shared by the [FrogBot](https://github.com/frogbotai/frogbot) server and its clients: turn states, turn error codes, the chat manifest, channel thread references, option colors and file pointers.
 
 It has no dependencies and no runtime code. `frogbot` and `@frogbotai/ui` both import these types, so a client can implement the chat contract without installing the server.
 
