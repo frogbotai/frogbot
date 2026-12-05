@@ -273,7 +273,7 @@ function ChatStepNavInner({
   const pathname = usePathname();
   const { i18n } = useTranslation();
   const { getEntityConfig } = useConfig();
-  const { setStepNav } = useStepNav();
+  const { setStepNav, stepNav } = useStepNav();
   const chatsLabel = getTranslation(
     getEntityConfig({ collectionSlug: chatsSlug }).labels.plural,
     i18n,
@@ -289,11 +289,27 @@ function ChatStepNavInner({
   const loaded = chat !== undefined;
   const title = chat?.title?.trim() || 'Untitled';
 
-  useEffect(() => {
+  const wanted = useMemo<{ label: string; url?: string }[]>(() => {
     const chats = { label: chatsLabel, url: documentPath };
 
-    setStepNav(loaded ? [chats, { label: title }] : [chats]);
-  }, [chatsLabel, documentPath, loaded, pathname, setStepNav, title]);
+    return loaded ? [chats, { label: title }] : [chats];
+  }, [chatsLabel, documentPath, loaded, title]);
+
+  const labelledPath = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    const current = stepNav ?? [];
+    const same =
+      current.length === wanted.length &&
+      wanted.every(
+        (item, index) => current[index]?.label === item.label && current[index]?.url === item.url,
+      );
+
+    if (same && labelledPath.current === pathname) return;
+
+    labelledPath.current = pathname;
+    setStepNav(wanted);
+  }, [pathname, setStepNav, stepNav, wanted]);
 
   return null;
 }

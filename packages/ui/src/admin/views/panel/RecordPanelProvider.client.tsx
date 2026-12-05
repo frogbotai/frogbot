@@ -359,7 +359,9 @@ export function RecordPanelProvider({
 
       const current = stateRef.current;
 
-      if (embedded && form?.title && current.mode === 'edit') rename(current.id, form.title);
+      if (embedded && form?.title && !form.modified && current.mode === 'edit') {
+        rename(current.id, form.title);
+      }
     },
     [embedded, rename],
   );
