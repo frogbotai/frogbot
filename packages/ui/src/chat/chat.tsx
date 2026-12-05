@@ -52,6 +52,7 @@ import { toChatError, turnErrorCode } from './turn-error.js';
 import { useChatMessages } from './use-chat.js';
 import { emitChatMutation, useChatDocument, useChats } from './use-chats.js';
 import { useReadAloud } from './use-read-aloud.js';
+import { useTurnClock } from './use-turn-clock.js';
 
 const TURN_SYNC_ATTEMPTS = 120;
 const TURN_SYNC_INTERVAL = 1_000;
@@ -876,6 +877,11 @@ function ChatInner({
   );
 
   const waitingCount = pendingToolCallIds.size + approvalToolCallIds.size;
+  const clock = useTurnClock({
+    messages: chat.messages,
+    pending,
+    waiting: waitingCount > 0 && !aborted && chat.status !== 'error',
+  });
 
   const dockedParts = useMemo(
     () =>
@@ -1173,6 +1179,7 @@ function ChatInner({
           </div>
         ) : (
           <MessageList
+            clock={clock}
             icon={profile?.avatar ? <img src={profile.avatar} alt="" /> : icon}
             messages={chat.messages}
             pending={pending}

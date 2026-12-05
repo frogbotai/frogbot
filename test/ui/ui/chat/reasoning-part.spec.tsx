@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import type { ReasoningUIPart } from 'ai';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ReasoningPart } from '../../../../packages/ui/src/chat/reasoning-part';
 
@@ -28,6 +28,56 @@ describe('ReasoningPart', () => {
     expect(details?.open).toBe(false);
     expect(screen.queryByText('Thinking')).toBeNull();
     expect(screen.getByText('Thought').className).toBe('fb-reasoning-part__summary');
+  });
+
+  describe('duration', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('reads Thought for 8s once a part it saw live finishes 8 seconds later', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+
+      const { rerender } = render(<ReasoningPart part={part('streaming')} />);
+
+      vi.setSystemTime(8_400);
+      rerender(<ReasoningPart part={part('done')} />);
+
+      expect(screen.getByText('Thought for 8s')).toBeTruthy();
+
+      vi.setSystemTime(20_000);
+      rerender(<ReasoningPart part={{ ...part('done'), text: 'Work, revised' }} />);
+
+      expect(screen.getByText('Thought for 8s')).toBeTruthy();
+    });
+
+    it.each([
+      [2_960, 'Thought for 3s'],
+      [4_990, 'Thought for 5s'],
+      [5_499, 'Thought for 5s'],
+      [300, 'Thought'],
+      [499, 'Thought'],
+      [500, 'Thought for 1s'],
+      [60_000, 'Thought for 1m'],
+      [79_400, 'Thought for 1m 19s'],
+      [3_600_000, 'Thought for 1h'],
+      [3_905_000, 'Thought for 1h 5m'],
+    ])('reads a %i ms burst as %s', (ms, label) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+
+      const { rerender } = render(<ReasoningPart part={part('streaming')} />);
+
+      vi.setSystemTime(ms);
+      rerender(<ReasoningPart part={part('done')} />);
+
+      expect(screen.getByText(label)).toBeTruthy();
+    });
+
+    it('reads Thought for a part loaded already finished', () => {
+      render(<ReasoningPart part={part('done')} />);
+
+      expect(screen.getByText('Thought').className).toBe('fb-reasoning-part__summary');
+    });
   });
 
   it('keeps the open or closed state the user chose when the stream ends', () => {
