@@ -218,6 +218,7 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
     const dark = /\[data-theme="dark"\] \.fb-markdown__link \{\s*color: (#[0-9a-f]{6});/i.exec(
       css,
     )?.[1];
+
     const luminance = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((at) => {
         const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
