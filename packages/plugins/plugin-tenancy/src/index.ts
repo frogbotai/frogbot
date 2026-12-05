@@ -100,8 +100,9 @@ function withMembers(auth: CollectionConfig, options: TenancyResolvedOptions): C
             req,
           });
 
-          if (totalDocs > 0)
+          if (totalDocs > 0) {
             throw new APIError(ownerMessages.ownsTenants(noun), 409, undefined, true);
+          }
 
           await req.frogbot.delete({
             collection: membersSlug,

@@ -348,6 +348,7 @@ export function deleteTenant(
 
     await withFlag(req, deletingTenant, async () => {
       await deleteAll(req, membersSlug, { [tenantField]: { equals: tenantID } });
+
       await req.frogbot.delete({
         collection: tenantsSlug,
         id: tenantID,

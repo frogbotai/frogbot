@@ -42,7 +42,7 @@ The owner checks lock the tenant and check again after the write, so they need t
 List a collection in `collections`, or wrap it in `tenantScoped()`, and the plugin:
 
 - adds the tenant field (`tenantField`, a required, indexed relationship to the tenants collection), or locks the one you declared;
-- refuses any change to the tenant after create, because Payload checks update access against the stored document, not the incoming data;
+- refuses any change to the tenant after create, because update access is checked against the stored document, not the incoming data;
 - ANDs every access operation (`read`, `readVersions`, `create`, `update`, `validate`, `unlock`, `delete`) with membership, so your own access still applies;
 - checks on create that the user holds the role in the tenant they named, and fills the tenant in when they can create in only one;
 - offers only the user's tenants in the admin picker;
@@ -67,7 +67,7 @@ export default buildConfig({
 | `roles`      | `read` viewer, `create` and `update` editor, `delete` admin       | The least role per operation.                                                   |
 | `superUser`  | `true`                                                           | Whether `isSuperUser` reaches every tenant's documents.                          |
 
-A user with no qualifying tenant gets `false` from access, never an empty `in`. Payload answers 403, and FrogBot search fails closed instead of refusing the filter. To search a tenant-scoped collection, list the tenant field in the search index's `filterFields`; it must not be `hasMany`.
+A user with no qualifying tenant gets `false` from access, never an empty `in`. The API answers 403, and FrogBot search fails closed instead of refusing the filter. To search a tenant-scoped collection, list the tenant field in the search index's `filterFields`; it must not be `hasMany`.
 
 ## Owners
 
@@ -85,7 +85,7 @@ A request limited by `requestTenant` can't hand over or delete another tenant. A
 
 ## Invites
 
-People are invited before they have an account. An invite links to nobody when it is made, so it tells the inviter nothing about which emails have accounts. Each sign-in claims the rows waiting for the user's email. When the auth collection has `verify` on, only a verified user claims; `claimInvites` replaces that check. Payload doesn't reset verification when a user changes their email, so if users can change their own email, lock the field or gate claims in `claimInvites`.
+People are invited before they have an account. An invite links to nobody when it is made, so it tells the inviter nothing about which emails have accounts. Each sign-in claims the rows waiting for the user's email. When the auth collection has `verify` on, only a verified user claims; `claimInvites` replaces that check. Changing an email doesn't reset verification, so if users can change their own email, lock the field or gate claims in `claimInvites`.
 
 The plugin sends no email itself: tell the person from the members collection's `afterChange` hook, through `members: { hooks: { afterChange: [...] } }`.
 
@@ -150,7 +150,7 @@ const apps: CollectionConfig = {
       type: 'relationship',
       relationTo: 'teams',
       required: true,
-      // Payload checks update access against the stored row, so lock the tenant or an admin could move the row out.
+      // Update access is checked against the stored row, so lock the tenant or an admin could move the row out.
       access: { update: () => false },
     },
   ],

@@ -361,6 +361,7 @@ describe('team memory', () => {
       { requestTenant: (req) => req.user?.only as number },
       { memory: adapter() },
     );
+
     const team = config.memory?.scopes?.team;
     const rows = [{ tenant: 1, role: 'viewer', user: 7 }];
 
