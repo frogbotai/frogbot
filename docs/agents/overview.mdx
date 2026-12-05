@@ -36,6 +36,7 @@ export const supportAgent: AgentConfig = {
 | `profile` | `AgentProfile` | — | Client-facing identity. See [Profile options](#profile-options). |
 | `mode` | `'primary' \| 'subagent' \| 'all'` | `'all'` | Who starts chats with the agent: people (`'primary'`), only other agents (`'subagent'`), or both. See [Set a mode](#set-a-mode). |
 | `hidden` | `boolean` | `false` | Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. |
+| `asks` | `string[]` | — | Agents this agent may consult. Gives it the `ask_agent` tool. Each slug must name another configured agent that isn't `mode: 'primary'`. See [Consult other agents](#consult-other-agents). |
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
 | `memory` | `boolean` | `false` | Gives the agent the memory tools and its pinned memories in the prompt. Needs the root `memory` adapter. See [Memory](/memory/overview#agents). |
@@ -272,6 +273,48 @@ The refusal covers `POST /api/agents/:slug`, the routes that continue a turn (an
 A chat stays with its agent. A turn, `settle` or `pending` request for one agent refuses a chat that belongs to another with [`turn.not-found`](/errors#turn.not-found). A person can set a chat's `agent` through `POST` or `PATCH /api/chats` only to an agent they may chat with: `subagent`, `hidden` and inaccessible agents are refused, so a chat moved off a `hidden` agent can't move back. A person's `POST /api/chats` must name its `agent`.
 
 To pick the agent New chat opens, and to turn the pickers off, see [Choose what New chat opens](/chat/overview#choose-what-new-chat-opens).
+
+---
+
+## Consult other agents
+
+List the agents an agent may consult in `asks`, and it gets an `ask_agent` tool. The asked agent answers once, in its own chat, and the answer comes back in the same turn. The chat keeps one agent: the person goes on talking to the agent they picked.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  agents: [
+    { slug: 'coordinator', asks: ['finance'], instructions: 'Answer, or ask a specialist.' },
+    {
+      slug: 'finance',
+      mode: 'subagent',
+      profile: { name: 'True Finance', description: 'Answers questions about money.' },
+      instructions: 'Answer finance questions from the ledger.'
+    }
+  ]
+})
+```
+
+The tool's description tells the model when to ask, when to follow up with `chatId`, and that an `{ error }` result is not an answer. It lists each agent in `asks` with its profile name and description, so write those for the model. An agent without a description is listed as one to ask only when the person names it. The tool takes:
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `agent` | `string` | The slug of the agent to ask. A slug outside `asks` returns `{ error }`. |
+| `message` | `string` | The person's words as they wrote them. The description tells the model never to paraphrase them. |
+| `context` | `string` | Optional. Anything else the asked agent needs. |
+| `chatId` | `string \| number` | Optional. The `chatId` of an earlier answer, to ask a follow-up in the same consult. |
+
+It returns `{ answer, sources, chatId }`: the text of the asked agent's last step, the [sources](#tool-options) its tools listed, which also show under the asking agent's answer, and the consult chat. When it can't answer, including when the asked agent stops without final text, it returns `{ error }` instead of failing the turn, so one refused ask among several parallel ones still lets the others answer. Ask several agents at once with parallel tool calls.
+
+- **A consult is a chat.** It is stored in `chats` with `kind: 'consult'` and `parentChat` set to the asking chat, owned by the same person. It holds only `message` and `context`, never the asking chat's messages. The chat list leaves it out.
+- **Access applies.** The description lists only the agents in `asks` the person may use, so others stay unnamed. The asked agent must pass its `access` for the person, and runs with their `req`, so its tools' access applies too. On a trusted run, such as a [schedule](#schedule-runs), the consult is trusted as well.
+- **It can't stop for the person.** It gets no client tools, such as [questions](/chat/questions), and a tool that needs [approval](#ask-before-a-tool-runs) is denied, even when the consult chat's `autoApprove` is on. The asked agent says what it needs in its answer instead.
+- **A follow-up continues the consult** only from the chat that started it. Any other `chatId` returns `{ error }`.
+- **It doesn't build memory.** A consult's input is another agent's words, so an asked agent with [`memory: true`](/memory/overview#agents) skips the adapter's `afterTurn` on it.
+- **Usage stays with the consult.** The asked agent's tokens are stored on the consult chat's reply, not added to the asking turn's usage.
+- **Width is limited.** `ai.chat.asks.parallel`, default `4`, caps how many consults one run has going at once. Further asks return `{ error }` until one answers.
+- **Stopping the turn stops the consult.** The asked agent's run gets the asking tool call's abort signal.
+- **Depth is limited.** `ai.chat.asks.depth`, default `3`, caps how many consults deep a chain goes, counted up `parentChat`. An agent asked at the limit has no `ask_agent`, and an agent already in the chain can't be asked again, so A asking B asking A is refused. A run outside a chat, such as `agent.stream()`, has no `ask_agent`, and `ask_agent` returns `{ error }` when the agent running on a chat isn't that chat's own agent.
 
 ---
 

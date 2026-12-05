@@ -105,6 +105,11 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   hidden?: boolean;
   channels?: readonly ChannelPieceInstance[];
   skills?: readonly SkillConfig[];
+  /**
+   * Agents this agent may consult. Gives it the `ask_agent` tool; each slug must name another
+   * configured agent whose `mode` is `subagent` or `all`.
+   */
+  asks?: readonly string[];
   /** Gives the agent the memory tools and its memories in the prompt. Needs the root `memory` adapter. */
   memory?: boolean;
   /**
@@ -210,6 +215,8 @@ export type AgentCallOptions = {
   compaction?: CompactionOptions;
   /** Set by chat turns a person paces, so `promptCache.ttl: 'auto'` keeps the cache for an hour. */
   humanPaced?: boolean;
+  /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */
+  remember?: false;
 };
 
 export type AgentInstance = {

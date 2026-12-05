@@ -73,9 +73,22 @@ function sanitizeChat(chat: unknown): AIChatConfig {
     throw new Error('[frogbot] `ai.chat.pickers` must be a boolean.');
   }
 
+  if (chat.asks !== undefined) {
+    if (!isRecord(chat.asks)) throw new Error('[frogbot] `ai.chat.asks` must be an object.');
+
+    for (const key of ['depth', 'parallel'] as const) {
+      const value = chat.asks[key];
+
+      if (value !== undefined && (!Number.isInteger(value) || (value as number) < 1)) {
+        throw new Error(`[frogbot] \`ai.chat.asks.${key}\` must be a whole number of at least 1.`);
+      }
+    }
+  }
+
   return {
     ...(chat.defaultAgent === undefined ? {} : { defaultAgent: chat.defaultAgent }),
     ...(chat.pickers === undefined ? {} : { pickers: chat.pickers }),
+    ...(chat.asks === undefined ? {} : { asks: chat.asks }),
   };
 }
 

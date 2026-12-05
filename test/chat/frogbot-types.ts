@@ -847,6 +847,8 @@ declare module 'frogbot' {
       approver: unknown;
       reader: unknown;
       compactor: unknown;
+      coordinator: unknown;
+      vault: unknown;
       general: unknown;
     };
     models:
