@@ -671,6 +671,7 @@ describe('agent prompt cache markers', () => {
       cachePoints(request.system as Block[]) +
         messages.reduce((count, { content }) => count + cachePoints(content), 0),
     ).toBe(4);
-    expect(messages.at(-1)?.content.at(-1)).toEqual(cachePoint);
+    expect(cachePoints(request.system as Block[])).toBe(0);
+    expect(cachePoints(messages.at(-1)!.content)).toBe(0);
   });
 });
