@@ -156,6 +156,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         }),
         transcribe: server.ai.transcribe !== false,
         speak: server.ai.speak !== false,
+        ...(server.detail ? { detail: server.detail } : {}),
       };
     },
     createTransport: ({ agent, request, onChatId }) =>

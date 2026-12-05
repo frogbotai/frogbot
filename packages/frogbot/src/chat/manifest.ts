@@ -2,6 +2,7 @@ import { listAgents } from '../agents/service.js';
 import { enforceAIAccess } from '../ai/access.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { savedChatDetail } from './detail.js';
 import type { ManifestResponse } from './types.js';
 
 async function transcriptionCapability({
@@ -49,10 +50,11 @@ export function buildManifestEndpoint() {
     path: '/frogbot',
     method: 'get' as const,
     handler: async (req: FrogBotRequest) => {
-      const [agents, transcribe, speak] = await Promise.all([
+      const [agents, transcribe, speak, detail] = await Promise.all([
         listAgents({ req }),
         transcriptionCapability({ req }),
         speechCapability({ req }),
+        savedChatDetail({ req }),
       ]);
 
       const body: ManifestResponse = {
@@ -60,6 +62,7 @@ export function buildManifestEndpoint() {
         chat: req.frogbot.config.chat,
         files: req.frogbot.config.files,
         agents,
+        ...(detail ? { detail } : {}),
       };
 
       return Response.json(body, { headers: { 'Cache-Control': 'private, no-store' } });

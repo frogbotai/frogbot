@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { resolveChatDetail } from './part-runs.js';
 
 export type UseChatDetailOptions = {
+  /** The person's pick, saved on their account page and returned by the manifest. */
+  saved?: ChatDetail;
   /** The `detail` prop on `<Chat>`. */
   detail?: ChatDetail;
   /** The `detail` prop on `<ChatProvider>`. */
@@ -22,8 +24,9 @@ function isSummary(data: unknown): data is { key: string; text: string } {
   return typeof key === 'string' && typeof text === 'string';
 }
 
-/** The chat's detail level, set in code, and the summaries of its folded runs. */
+/** The chat's detail level and the summaries of its folded runs. */
 export function useChatDetail({
+  saved,
   detail,
   providerDetail,
   agentDefault,
@@ -31,7 +34,7 @@ export function useChatDetail({
 }: UseChatDetailOptions) {
   const [streamed, setStreamed] = useState<Record<string, string>>({});
 
-  const level = resolveChatDetail({ detail, providerDetail, agentDefault });
+  const level = resolveChatDetail({ saved, detail, providerDetail, agentDefault });
   const summaries = { ...loaded, ...streamed };
 
   const receive = (part: { type: string; data?: unknown }) => {

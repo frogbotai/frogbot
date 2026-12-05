@@ -435,7 +435,15 @@ describe('fallbackSummary', () => {
 });
 
 describe('resolveChatDetail', () => {
-  it('takes the Chat prop, then the provider prop, then the agent default, then normal', () => {
+  it('takes the saved pick, then the Chat prop, then the provider prop, then the agent default, then normal', () => {
+    expect(
+      resolveChatDetail({
+        saved: 'verbose',
+        detail: 'focus',
+        providerDetail: 'normal',
+        agentDefault: 'focus',
+      }),
+    ).toBe('verbose');
     expect(
       resolveChatDetail({ detail: 'focus', providerDetail: 'normal', agentDefault: 'verbose' }),
     ).toBe('focus');

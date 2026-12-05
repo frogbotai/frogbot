@@ -121,6 +121,16 @@ describe('createRestChatAdapter', () => {
     );
   });
 
+  it('passes on the detail level the person saved', async () => {
+    const { adapter } = adapterFor({
+      'GET /frogbot': () => Response.json({ ...serverManifest, detail: 'focus' }),
+    });
+
+    await expect(
+      adapter.loadManifest({ signal: new AbortController().signal }),
+    ).resolves.toMatchObject({ detail: 'focus' });
+  });
+
   it('returns null when chat is disabled', async () => {
     const { adapter } = adapterFor({
       'GET /frogbot': () => Response.json({ ...serverManifest, chat: { enabled: false } }),

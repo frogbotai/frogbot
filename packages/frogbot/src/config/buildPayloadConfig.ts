@@ -58,6 +58,12 @@ const noopEmailAdapter: PayloadEmailAdapter<void> = ({ payload }) => ({
 
 const FROGBOT_TRANSLATIONS = {
   back: 'Back',
+  chatDetail: 'Chat detail',
+  chatDetailDescription:
+    'How much of the assistant’s work your chats show. Normal folds each run of steps into one line you can open; Focus shows only the answers.',
+  chatDetail_focus: 'Focus',
+  chatDetail_normal: 'Normal',
+  chatDetail_verbose: 'Verbose',
   continueWith: 'Continue with {{label}}',
   or: 'or',
   signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
