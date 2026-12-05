@@ -23,11 +23,26 @@
     line-height: var(--fb-text-sm--line-height);
   }
 
+  /* Secondary text alone is under 4.5:1 on the notice surface, so lean it toward the text color. */
   .fb-channel-notice__description {
     margin: 0;
-    color: var(--color-text-secondary);
+    color: color-mix(in srgb, var(--color-text-secondary), var(--color-text) 40%);
     font-size: var(--fb-text-xs);
     line-height: var(--fb-text-xs--line-height);
+  }
+
+  /* The secondary fill matches the notice surface in dark mode, so raise the button above it. */
+  .fb-channel-notice .fb-button--secondary {
+    border: 1px solid var(--color-border-control);
+    background: var(--color-bg-elevated);
+  }
+
+  .fb-channel-notice .fb-button--secondary:hover {
+    background: color-mix(in srgb, var(--color-text) 8%, var(--color-bg-elevated));
+  }
+
+  .fb-channel-notice .fb-button--secondary:active {
+    background: color-mix(in srgb, var(--color-text) 14%, var(--color-bg-elevated));
   }
 
   .fb-channel-notice__icon {
