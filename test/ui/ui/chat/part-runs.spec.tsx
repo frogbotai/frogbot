@@ -345,8 +345,40 @@ describe('MessageParts', () => {
     ).toBeTruthy();
   });
 
-  it('reads "Thought" for a run with only thinking', () => {
-    renderParts({ parts: [thought, text('Hi')], level: 'normal' });
+  it('shows a lone thought as its own line, not folded inside a run', () => {
+    const { container } = renderParts({ parts: [thought, text('Hi')], level: 'normal' });
+
+    expect(screen.queryByRole('button', { name: 'Thought' })).toBeNull();
+
+    const reasoning = container.querySelector('[data-part="reasoning"]');
+
+    expect(reasoning?.closest('[hidden]')).toBeNull();
+    expect(reasoning?.textContent).toContain('Thought');
+  });
+
+  it('hides a lone thought at focus when the message has an answer, keeping it mounted', () => {
+    const { container } = renderParts({ parts: [thought, text('Hi')], level: 'focus' });
+
+    expect(container.querySelector('[data-part="reasoning"]')?.closest('[hidden]')).not.toBeNull();
+  });
+
+  it('keeps a lone thought mounted when a tool call joins its run', () => {
+    const streaming: Part = { type: 'reasoning', text: 'Planning', state: 'done' };
+    const { container, rerender } = renderParts({
+      parts: [streaming],
+      level: 'normal',
+      live: true,
+    });
+
+    const before = container.querySelector('[data-part="reasoning"]');
+
+    rerender([streaming, tool('read_page', 'a'), text('Done.')]);
+
+    expect(container.querySelector('[data-part="reasoning"]')).toBe(before);
+  });
+
+  it('folds several thoughts with no tool calls into one "Thought" line', () => {
+    renderParts({ parts: [thought, { ...thought, text: 'More' }, text('Hi')], level: 'normal' });
 
     expect(screen.getByRole('button', { name: 'Thought' })).toBeTruthy();
   });
