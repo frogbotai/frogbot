@@ -169,6 +169,36 @@ describe('recall and notices across a chat', () => {
     expect(sentText(third.sent[0])).not.toContain('Lives in Austin.');
   });
 
+  it('sends newer text of a memory the agent updated in the chat', async () => {
+    const saved = await frogbot.memory.save({ scope: 'me', user, text: 'Lives in Austin, Texas.' });
+    const first = await turn('helper', 'Where do I live, Austin?');
+
+    script.push(
+      toolCall('memory_update', {
+        id: String(saved.id),
+        scope: 'me',
+        text: 'Lives in Denver, Texas.',
+      }),
+      done,
+    );
+
+    await turn('helper', 'Actually I moved to Denver.', first.chatId);
+
+    await frogbot.memory.update({
+      scope: 'me',
+      user,
+      id: saved.id,
+      text: 'Lives in Boulder, Texas.',
+    });
+
+    const third = await turn('helper', 'Where do I live in Texas?', first.chatId);
+    const fourth = await turn('helper', 'Brunch near me in Texas?', first.chatId);
+
+    expect(sentText(third.sent[0])).toContain('Lives in Boulder');
+    expect(sentText(fourth.sent[0])).toContain('Lives in Boulder');
+    expect(sentText(fourth.sent[0])).not.toContain('Lives in Austin');
+  });
+
   it('sends only the added lines in each notice', async () => {
     policies = 1;
 
