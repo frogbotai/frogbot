@@ -148,7 +148,7 @@ export const MemberDocuments: CollectionConfig = {
 
 Every role named by `allow` must be listed in `rolesPlugin`. Restrict both creation and updates of the generated roles field with `rolesFieldAccess`. A default role does not prevent callers from supplying privileged roles on create. Bootstrap the first owner through trusted server code with an explicit access override.
 
-The plugin also exports `hasRole`, `isLoggedIn`, `ownRows`, `rolesOf`, and `viaApiKey` predicates for composing clauses. Use only predicates that match the application's authentication path and ownership schema.
+The plugin also exports `getRoles`, `hasRole`, `isLoggedIn`, `ownRows`, `rolesOf`, and `viaApiKey` predicates for composing clauses. Prefer `allow()` and `await getRoles(req)`: they work with every resolver, while `hasRole` and `rolesOf` throw once `resolveRoles` is async. Use only predicates that match the application's authentication path and ownership schema.
 
 ## Owned rows
 

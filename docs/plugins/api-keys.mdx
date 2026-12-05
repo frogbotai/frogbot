@@ -158,11 +158,15 @@ To layer roles on top, install [`@frogbotai/plugin-roles`](/plugins/roles) and p
 
 ```ts
 import { apiKeysPlugin } from '@frogbotai/plugin-api-keys'
-import { allow, hasRole, rolesPlugin } from '@frogbotai/plugin-roles'
+import { allow, getRoles, rolesPlugin } from '@frogbotai/plugin-roles'
 
 plugins: [
   apiKeysPlugin({
-    canRevokeAnyKey: (req) => hasRole(req, 'admin', 'support'),
+    canRevokeAnyKey: (req) =>
+      getRoles(req).then(
+        (roles) => roles.includes('admin') || roles.includes('support'),
+        () => false,
+      ),
     collection: {
       access: {
         read: allow('auditor', 'support', { role: 'member', own: 'owner' }),
