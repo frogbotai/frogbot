@@ -25,6 +25,7 @@ import {
   relationId,
   sameList,
   TEXT_TASK,
+  trimPeople,
 } from './runtime.js';
 import type { DriveGrant, DriveItemKind } from './types.js';
 
@@ -359,6 +360,10 @@ export function withDrive(
 
           return next;
         },
+      ],
+      afterRead: [
+        ...(hooks.afterRead ?? []),
+        ({ doc }) => trimPeople(runtime, doc as Record<string, unknown>),
       ],
       afterChange: [
         ...(hooks.afterChange ?? []),

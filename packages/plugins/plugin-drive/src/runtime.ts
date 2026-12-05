@@ -12,6 +12,8 @@ export type DriveRuntime = {
   /** The relationship field that files a file or folder into its parent folder. */
   folderField: string;
   usersSlug: string;
+  /** The users collection's title field, kept with the name and email when Drive trims a person it returns. */
+  userTitle?: string;
   resolveRoles: (req: FrogBotRequest) => string[];
   canShare?: DriveCanShare;
   recomputeLimit: number;
@@ -205,4 +207,41 @@ export async function assertAllowed(
         ).totalDocs;
 
   if (matched < new Set(ids.map(String)).size) throw driveError('drive.forbidden');
+}
+
+const PERSON_FIELDS = ['id', 'name', 'email'];
+
+/**
+ * A person as an item returns them: an id stays an id, and a populated user keeps only its id,
+ * name, email and title field, so whoever can read a shared item never gets the owner's or a
+ * grantee's sessions, budget or other private fields.
+ */
+export function trimPerson(runtime: DriveRuntime, value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+
+  const user = value as Record<string, unknown>;
+  const fields = runtime.userTitle ? [...PERSON_FIELDS, runtime.userTitle] : PERSON_FIELDS;
+
+  return Object.fromEntries(
+    fields.filter((field) => user[field] !== undefined).map((field) => [field, user[field]]),
+  );
+}
+
+/** An item's `owner` and grant users trimmed with `trimPerson`. */
+export function trimPeople<T extends Record<string, unknown>>(runtime: DriveRuntime, doc: T): T {
+  if (typeof doc !== 'object' || doc === null) return doc;
+
+  const next: Record<string, unknown> = { ...doc };
+
+  if ('owner' in next) next.owner = trimPerson(runtime, next.owner);
+
+  if (Array.isArray(next.grants)) {
+    next.grants = next.grants.map((grant: unknown) =>
+      typeof grant === 'object' && grant !== null && 'user' in grant
+        ? { ...grant, user: trimPerson(runtime, grant.user) }
+        : grant,
+    );
+  }
+
+  return next as T;
 }

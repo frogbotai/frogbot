@@ -92,11 +92,15 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     const rolesOptions = plugins['plugin-roles']?.options as
       { resolveRoles?: (req: FrogBotRequest) => string[] } | undefined;
 
+    const usersSlug = typeof config.admin?.user === 'string' ? config.admin.user : 'users';
+
     const runtime: DriveRuntime = {
       filesSlug,
       foldersSlug,
       folderField: `_h_${foldersSlug}`,
-      usersSlug: typeof config.admin?.user === 'string' ? config.admin.user : 'users',
+      usersSlug,
+      userTitle: config.collections.find((collection) => collection.slug === usersSlug)?.admin
+        ?.useAsTitle,
       resolveRoles: rolesOptions?.resolveRoles ?? defaultRoles,
       canShare: options.canShare,
       recomputeLimit: options.recomputeLimit ?? DEFAULT_RECOMPUTE_LIMIT,

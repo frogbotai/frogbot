@@ -50,6 +50,56 @@ describe('Drive sharing', () => {
     expect(await canRead(booted, sam, 'files', doc.id)).toBe(false);
   });
 
+  it("never gives a viewer of a shared file the owner's or a grantee's private user fields", async () => {
+    const board = await folder(booted, ana, 'Board Materials');
+    const deck = await file(booted, ana, { name: 'deck.txt', parent: board.id });
+
+    await share(booted, ana, { kind: 'folder', id: board.id }, [
+      { to: 'user', user: sam.id, level: 'view' },
+    ]);
+
+    await share(booted, ana, { kind: 'file', id: deck.id }, [
+      { to: 'user', user: blocked.id, level: 'view' },
+    ]);
+
+    await runJobs(booted);
+
+    const allowed = ['email', 'id', 'name'];
+    const expectTrimmed = (person: unknown) => {
+      expect(typeof person).toBe('object');
+      expect(Object.keys(person as object).every((key) => allowed.includes(key))).toBe(true);
+      expect(person).not.toHaveProperty('sessions');
+      expect(person).not.toHaveProperty('roles');
+    };
+
+    for (const url of [
+      `/api/files/${deck.id}?depth=2`,
+      `/api/files?depth=2&where[id][equals]=${deck.id}`,
+      `/api/folders/${board.id}?depth=2`,
+    ]) {
+      const response = await booted.restClient.get<Record<string, unknown>>(url, {
+        headers: sam.headers,
+      });
+
+      const body = response.body;
+      const doc = (Array.isArray(body.docs) ? body.docs[0] : body) as {
+        owner: { id: unknown };
+        grants: { user?: unknown }[];
+        _h_folders?: { owner?: unknown } | null;
+      };
+
+      expect(response.status).toBe(200);
+      expect(doc.owner.id).toBe(ana.id);
+
+      expectTrimmed(doc.owner);
+      doc.grants.forEach((grant) => grant.user && expectTrimmed(grant.user));
+
+      if (doc._h_folders && typeof doc._h_folders === 'object') {
+        expectTrimmed(doc._h_folders.owner);
+      }
+    }
+  });
+
   it("shares a folder's files with a role, and moving a file out takes that access away", async () => {
     const reports = await folder(booted, ana, 'Reports');
     const inside = await file(booted, ana, { name: 'q3.txt', parent: reports.id });
