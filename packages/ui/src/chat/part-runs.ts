@@ -141,17 +141,19 @@ export function fallbackSummary({
 }
 
 /**
- * The level a chat shows: `<Chat detail>`, else `<ChatProvider detail>`, else the agent's
- * `chat.detail`, else `normal`.
+ * The level a chat shows: the person's saved pick, else `<Chat detail>`, else
+ * `<ChatProvider detail>`, else the agent's `chat.detail`, else `normal`.
  */
 export function resolveChatDetail({
+  saved,
   detail,
   providerDetail,
   agentDefault,
 }: {
+  saved?: ChatDetail;
   detail?: ChatDetail;
   providerDetail?: ChatDetail;
   agentDefault?: ChatDetail;
 }): ChatDetail {
-  return detail ?? providerDetail ?? agentDefault ?? 'normal';
+  return saved ?? detail ?? providerDetail ?? agentDefault ?? 'normal';
 }

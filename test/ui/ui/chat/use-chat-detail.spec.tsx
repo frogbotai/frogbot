@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { useChatDetail } from '../../../../packages/ui/src/chat/use-chat-detail';
 
 describe('useChatDetail', () => {
-  it('follows the detail set in code, with no saved pick of its own', () => {
+  it('shows the saved pick over every level set in code', () => {
+    const { result } = renderHook(() =>
+      useChatDetail({ saved: 'focus', detail: 'verbose', agentDefault: 'normal' }),
+    );
+
+    expect(result.current.level).toBe('focus');
+  });
+
+  it('follows the detail set in code when nothing is saved, with no picker of its own', () => {
     const { result, rerender } = renderHook(
       ({ detail }: { detail?: 'verbose' | 'focus' }) =>
         useChatDetail({ detail, providerDetail: 'focus', agentDefault: 'verbose' }),

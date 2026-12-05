@@ -64,6 +64,7 @@ When chat persistence is disabled, `chat` contains only `enabled`. This app also
 | `files.slug` | `string` | Slug of the [files collection](/upload/files). `files` is present only when a collection is marked `file: true`. |
 | `agents[].slug` | `string` | Slug of an agent the caller may use. |
 | `agents[].profile` | `{ name?: string; avatar?: string; description?: string }` | The agent's configured [profile](/agents/overview#profile-options), when it has one. |
+| `detail` | `'verbose' \| 'normal' \| 'focus'` | The [detail level](/chat/overview#detail-levels) the signed-in user picked on their account page. Omitted when they haven't picked one. |
 
 ## Agent manifest
 

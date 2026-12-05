@@ -118,7 +118,8 @@ export type ChatProps = {
   /**
    * How much of a turn's work the chat shows: `verbose` every step, `normal` each run folded into
    * one line, `focus` only the answer. Wins over `<ChatProvider detail>` and the agent's
-   * `chat.detail`; `normal` when none is set.
+   * `chat.detail`, but not over the level the person saved on their account page; `normal` when
+   * none is set.
    */
   detail?: ChatDetail;
   initialChat?: ChatDocument;
@@ -207,6 +208,7 @@ export function Chat(props: ChatProps) {
       agents={provider.manifest.agents}
       speak={provider.manifest.speak ? provider.adapter.speak : undefined}
       providerDetail={provider.detail}
+      savedDetail={provider.manifest.detail}
       toolRenderers={provider.toolRenderers}
       commands={provider.commands}
     />
@@ -221,6 +223,7 @@ type ChatInnerProps = ChatProps & {
   modelInputs?: ComposerModelInput[];
   modelName?: string;
   providerDetail?: ChatDetail;
+  savedDetail?: ChatDetail;
   speak?: ChatPlatformAdapter['speak'];
   toolRenderers: readonly ToolRenderer[];
 };
@@ -265,6 +268,7 @@ function ChatInner({
   chatId: controlledChatId,
   chatIdControlled,
   providerDetail,
+  savedDetail,
   speak,
   throttle,
   toolRenderers,
@@ -318,6 +322,7 @@ function ChatInner({
   const toolOutputAdded = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
   const detail = useChatDetail({
+    saved: savedDetail,
     detail: detailProp,
     providerDetail,
     agentDefault: agents.find(({ slug }) => slug === agent)?.detail,

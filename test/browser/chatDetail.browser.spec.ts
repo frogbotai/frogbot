@@ -85,6 +85,57 @@ test('shows every level the agent’s chat.detail sets, with no detail control i
   await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
 });
 
+async function pickOnAccount(page: Page, label: 'Verbose' | 'Normal' | 'Focus') {
+  await page.goto('/account');
+
+  const setting = page.locator('.payload-settings__chat-detail');
+
+  await expect(setting).toBeVisible();
+  await expect(
+    page.locator('.payload-settings__theme + .payload-settings__chat-detail'),
+  ).toHaveCount(1);
+
+  await setting.locator('#chat-detail-select').click();
+
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().includes('/payload-preferences/chat-detail') &&
+      response.request().method() === 'POST',
+  );
+
+  await page.locator('.rs__menu .rs__option', { hasText: label }).click();
+
+  expect((await saved).ok()).toBe(true);
+  await expect(setting.locator('.rs__single-value')).toHaveText(label);
+}
+
+test('a level picked on the account page, next to Theme, wins over the agent’s chat.detail', async ({
+  page,
+}) => {
+  await openToolRun(page, { approval: false, detail: 'verbose' });
+
+  const chat = page.url();
+
+  await pickOnAccount(page, 'Focus');
+  await page.reload();
+
+  await expect(page.locator('.payload-settings__chat-detail .rs__single-value')).toHaveText(
+    'Focus',
+  );
+
+  await page.goto(chat);
+  await expect(page.getByText('Redeploying staging now.')).toBeVisible();
+
+  await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
+  await expect(thread(page).locator('[data-part="reasoning"]:visible')).toHaveCount(0);
+
+  await pickOnAccount(page, 'Normal');
+  await page.goto(chat);
+
+  await expect(thread(page).locator('[data-part="run"]:visible').first()).toBeVisible();
+});
+
 type Box = { x: number; y: number; width: number; height: number };
 
 const contains = (outer: Box, inner: Box) =>
@@ -179,6 +230,23 @@ test('screenshots every level, width and theme', async ({ page }) => {
           path: path.join(shots!, `${level}-${width}-${theme}.png`),
         });
       }
+    }
+  }
+
+  await page.goto('/account');
+  await expect(page.locator('.payload-settings__chat-detail')).toBeVisible();
+
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: width === 375 ? 1500 : 1100 });
+
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      );
+
+      await page.locator('.payload-settings').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(shots!, `account-${width}-${theme}.png`) });
     }
   }
 

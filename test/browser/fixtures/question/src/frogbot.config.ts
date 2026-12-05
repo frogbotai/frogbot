@@ -499,7 +499,11 @@ export default buildConfig({
         await req.frogbot.db.deleteMany({
           collection: 'payload-preferences',
           where: {
-            or: [{ key: { equals: chatPicksPreference } }, { key: { like: 'collection-' } }],
+            or: [
+              { key: { equals: chatPicksPreference } },
+              { key: { equals: 'chat-detail' } },
+              { key: { like: 'collection-' } },
+            ],
           },
         });
 

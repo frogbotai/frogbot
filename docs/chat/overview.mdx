@@ -391,7 +391,7 @@ From the moment a message is sent until the reply ends, a logo pulses in a row b
 
 ## Detail levels
 
-A tool-heavy turn can make dozens of calls before it answers. The chat folds them so the answer stays in view. You set how much it shows in code. There is no picker in the chat:
+A tool-heavy turn can make dozens of calls before it answers. The chat folds them so the answer stays in view. Each person picks how much it shows under **Chat detail** on their account page, next to Theme and Language, and you set the default in code. There is no picker in the chat:
 
 | Level | Shows |
 | --- | --- |
@@ -403,7 +403,9 @@ A failed, denied or stopped call, a call waiting for approval, and an interactiv
 
 When a person stops a turn, a call still running leaves its line and shows as its own **Stopped** row, at Focus too. The server stores it as a failed call, so after a reload it reads **Failed**.
 
-Set the level for an agent's chats, in the admin and in any `<Chat>`, with the agent's `chat.detail`. It is `normal` when unset:
+A person's pick is saved with their account preferences, so it follows them across devices, and the [manifest](/chat/manifest) returns it as `detail`. It wins over every default below, in the admin and in any `<Chat>` that uses the REST adapter. **Reset Preferences** on the account page clears it.
+
+Set the default for an agent's chats with the agent's `chat.detail`. It is `normal` when unset:
 
 ```ts
 export const researcher: AgentConfig = {
@@ -413,12 +415,12 @@ export const researcher: AgentConfig = {
 }
 ```
 
-A custom React app can set the level for every chat with [`<ChatProvider detail>`](/chat/ui-provider#provider-props), or for one chat with [`<Chat detail>`](/chat/ui-chat). `<Chat detail>` wins over the provider, and the provider wins over the agent. To let people choose, keep their choice wherever your app keeps settings, such as a settings page or an account menu, and pass it in:
+A custom React app can set the level for every chat with [`<ChatProvider detail>`](/chat/ui-provider#provider-props), or for one chat with [`<Chat detail>`](/chat/ui-chat). The person's saved pick wins over both, `<Chat detail>` wins over the provider, and the provider wins over the agent:
 
 ```tsx
 import { Chat, ChatProvider, type ChatDetail } from '@frogbotai/ui/chat'
 
-export function SupportChat({ detail }: { detail: ChatDetail }) {
+export function SupportChat({ detail }: { detail?: ChatDetail }) {
   return (
     <ChatProvider adapter={adapter} detail={detail}>
       <Chat agent="support" />
@@ -427,7 +429,7 @@ export function SupportChat({ detail }: { detail: ChatDetail }) {
 }
 ```
 
-A new value applies at once. Folded steps stay mounted, so no card loses its state.
+A new pick applies the next time a chat opens or its window regains focus. Folded steps stay mounted, so no card loses its state.
 
 ### How a line is worded
 
