@@ -31,7 +31,7 @@ type BaseTool<TSchema extends z.ZodType> = {
  */
 export type ToolLabel = LabelFunction | StaticLabel;
 
-/** One call a tool's `summary` reads. `output` is unset while the call runs. */
+/** One finished call a tool's `summary` reads. A call still running or stopped is never passed. */
 export type ToolSummaryCall<TInput = unknown, TOutput = unknown> = {
   input: TInput;
   output?: TOutput;
