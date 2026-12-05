@@ -73,7 +73,9 @@ function withoutConsults(collection: CollectionConfig): CollectionConfig {
     ...collection,
     admin: {
       ...collection.admin,
-      views: views.some(({ type }) => type === 'list')
+      views: views.some(
+        (view) => view.type === 'list' || (view.type === 'custom' && view.shell === false),
+      )
         ? views
         : [...views, { type: 'list', filter: PERSON_CHATS }],
     },
