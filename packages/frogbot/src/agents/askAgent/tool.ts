@@ -20,6 +20,8 @@ export type AskAgentInput = {
 /** One line per agent `ask_agent` may consult, as the tool's description lists them. */
 export type AskTarget = { slug: string; name?: string; description?: string };
 
+const NO_DESCRIPTION = 'No description. Ask it only when the person names it.';
+
 export function askAgentTool({
   targets,
 }: {
@@ -27,27 +29,35 @@ export function askAgentTool({
 }): Tool<z.ZodType<AskAgentInput>, AskAgentResult> {
   const lines = targets.map(
     ({ slug, name, description }) =>
-      `- ${slug}${name && name !== slug ? ` (${name})` : ''}${description ? `: ${description}` : ''}`,
+      `- ${slug}${name && name !== slug ? ` (${name})` : ''}: ${description?.trim() || NO_DESCRIPTION}`,
   );
 
   return {
     slug: ASK_AGENT_SLUG,
     label: 'Ask an agent',
     description: [
-      'Ask another agent and wait for its answer. It answers once, in its own chat, and sees only `message` and `context`, never this conversation.',
+      "Ask another agent and wait for its answer. Use it when the question falls in a listed agent's area, or the person names one; answer yourself when you can.",
+      'The agent answers once, in its own chat, and sees only `message` and `context`, never this conversation, so put everything it needs in them.',
       "Put the person's words in `message` exactly as they wrote them, never paraphrased or summarized. Add anything else the agent needs to `context`.",
-      'Pass the `chatId` of an earlier answer to ask that agent a follow-up in the same consult. Ask several agents at once with parallel calls.',
+      'The answer comes back to you, not the person: use it in your reply. Its sources show under your answer.',
+      'To ask the same agent a follow-up on the same topic, pass the `chatId` its earlier answer returned. Leave `chatId` out to start a fresh consult on a new topic.',
+      'When questions for different agents are independent, ask them at once with parallel calls.',
+      'A result with `error` means the agent did not answer: never present it as an answer. Change the request before asking again, or tell the person what you could not find out. Retry an `error` that says to wait only after another ask returns.',
       'Agents you can ask:',
       ...lines,
     ].join('\n'),
     inputSchema: z.object({
-      agent: z.string().describe('The slug of the agent to ask, from the list above.'),
+      agent: z
+        .string()
+        .describe('The slug of the agent to ask, exactly as the list above shows it.'),
       message: z.string().min(1).describe("The person's words, exactly as written."),
       context: z.string().optional().describe('Anything else the agent needs to answer.'),
       chatId: z
         .union([z.string(), z.number()])
         .optional()
-        .describe('The `chatId` an earlier `ask_agent` answer returned, to continue that consult.'),
+        .describe(
+          'The `chatId` an earlier `ask_agent` result returned, to ask that agent a follow-up in the same consult. Omit it for a new topic.',
+        ),
     }),
     annotations: { readOnlyHint: false, openWorldHint: false },
     execute: runConsult,

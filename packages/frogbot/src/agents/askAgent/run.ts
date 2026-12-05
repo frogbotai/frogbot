@@ -14,7 +14,8 @@ import { askDepthLimit, askParallelLimit, consultChain, parentID } from './chain
 import type { AskAgentInput, AskAgentResult } from './tool.js';
 
 const STOPPED = 'Stopped before the agent answered.';
-const BUSY = 'The consult is busy. Try again.';
+const BUSY =
+  'That consult is still answering an earlier ask. Wait for that answer, then follow up.';
 
 const running = new Map<string, number>();
 
@@ -59,7 +60,11 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
   const asks = caller?.config.asks ?? [];
   const target = asks.includes(input.agent) ? req.frogbot.agents[input.agent] : undefined;
 
-  if (!target) return { error: `You can't ask agent '${input.agent}'.` };
+  if (!target) {
+    return {
+      error: `You can't ask agent '${input.agent}'. Use a slug from the ask_agent tool's list.`,
+    };
+  }
 
   if (target.config.mode === 'primary') {
     return { error: `Agent '${target.slug}' is mode 'primary': people chat with it directly.` };
