@@ -149,6 +149,81 @@ describe('chat artifact lifecycle', () => {
     expect(await stored(created.id)).toMatchObject({ content: 'v1' });
   });
 
+  it('a branch’s copied panel context names the copied artifact, not the source', async () => {
+    const req = await owner();
+    const { chatId, ctx } = await chatCtx(req);
+    const created = (await tool('artifact_create')(
+      { kind: 'document', title: 'Launch brief', content: 'v1' },
+      ctx,
+    )) as Written;
+
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: `al-msg-${++sequence}`,
+        chat: chatId as never,
+        role: 'assistant',
+        parts: [
+          {
+            type: 'dynamic-tool',
+            toolName: 'artifact_create',
+            toolCallId: 'c2',
+            state: 'output-available',
+            input: { kind: 'document', title: 'Launch brief', content: 'v1' },
+            output: created,
+          },
+        ],
+      },
+      overrideAccess: true,
+    });
+
+    const question = await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: `al-msg-${++sequence}`,
+        chat: chatId as never,
+        role: 'user',
+        parts: [
+          { type: 'text', text: 'Shorten it' },
+          {
+            type: 'data-panel-context',
+            data: { kind: 'artifact', id: String(created.id), label: 'Launch brief' },
+          },
+          {
+            type: 'data-panel-context',
+            data: { kind: 'file', id: String(created.id), label: 'report.pdf' },
+          },
+        ],
+      },
+      overrideAccess: true,
+    });
+
+    const branched = await branchChat({ req: req as never, chatId, messageId: question.id });
+    const { docs } = await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { chat: { equals: branched.chatId } },
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    const contexts = docs
+      .flatMap((doc) => doc.parts as Array<{ type: string; data?: { kind: string; id: string } }>)
+      .filter((part) => part.type === 'data-panel-context');
+
+    const artifact = contexts.find((part) => part.data?.kind === 'artifact');
+    const file = contexts.find((part) => part.data?.kind === 'file');
+
+    expect(artifact?.data?.id).toBeDefined();
+    expect(artifact?.data?.id).not.toBe(String(created.id));
+    expect(file?.data?.id).toBe(String(created.id));
+
+    const branch = await chatCtx(req, branched.chatId);
+
+    expect(
+      await tool('artifact_read')({ id: `artifact:${artifact!.data!.id}` }, branch.ctx),
+    ).toMatchObject({ content: 'v1' });
+  });
+
   it('a restore that races another write is refused instead of overwriting it', async () => {
     const req = await owner();
     const { ctx } = await chatCtx(req);
