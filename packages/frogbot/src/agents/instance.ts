@@ -44,7 +44,7 @@ import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 import type { ToolCtx } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { stepReasoning, tagReasoning } from '../uploads/foreignReasoning.js';
+import { reasoningAuthor, stepReasoning } from '../uploads/foreignReasoning.js';
 import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
@@ -243,7 +243,17 @@ export function createAgentInstance(
 
           const { inputs, provider } = resolveModelInputs({ config, model });
           const shape = (stepMessages: ModelMessage[]) =>
-            toModelInput({ messages: stepMessages, inputs, provider, hashes: run.hashes });
+            toModelInput({
+              messages: stepReasoning({
+                messages: stepMessages,
+                promptModel: run.promptModel,
+                model,
+                resolve: (name) => resolveModel(name, config),
+              }),
+              inputs,
+              provider,
+              hashes: run.hashes,
+            });
 
           if (memory && stepNumber === 0) run.recalled = recallMemories(memory, messages);
 
@@ -262,23 +272,14 @@ export function createAgentInstance(
               ? messages
               : [...messages, ...steeredMessages];
 
-          const stepMessages = withRecalled(
-            stepReasoning({
-              messages: compacted,
-              promptModel: run.promptModel,
-              model,
-              resolve: (name) => resolveModel(name, config),
-            }),
-            await run.recalled,
-          );
-
-          const stepModel = run.op.chatModel(model);
+          const stepMessages = withRecalled(compacted, await run.recalled);
+          const middleware = [
+            reasoningAuthor(model),
+            ...(run.compaction && config.compaction.auto ? [overflowRetry(run.compaction)] : []),
+          ];
 
           return {
-            model:
-              run.compaction && config.compaction.auto
-                ? wrapLanguageModel({ model: stepModel, middleware: overflowRetry(run.compaction) })
-                : stepModel,
+            model: wrapLanguageModel({ model: run.op.chatModel(model), middleware }),
             ...(providerOptions ? { providerOptions } : {}),
             messages: shape(stepMessages),
           };
@@ -602,7 +603,7 @@ export function createAgentInstance(
                   await finishOperation({ error: part.error });
                 }
 
-                controller.enqueue(tagReasoning(part, run.models.at(-1) ?? model));
+                controller.enqueue(part);
               },
             }),
         ],

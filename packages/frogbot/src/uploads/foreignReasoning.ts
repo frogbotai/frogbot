@@ -1,4 +1,4 @@
-import type { ModelMessage, ProviderMetadata, UIMessage } from 'ai';
+import type { LanguageModelMiddleware, ModelMessage, ProviderMetadata, UIMessage } from 'ai';
 
 type UIPart = UIMessage['parts'][number];
 
@@ -6,9 +6,16 @@ type ModelRef = { provider: string; id: string; claude: boolean };
 
 /**
  * Leaves out the reasoning parts another model family wrote, because a provider rejects reasoning
- * signed by a model it can't verify. Claude keeps reasoning from any Claude on the same provider,
- * and every other model keeps only its own. A part's author is the model recorded on the part by
- * {@link tagReasoning}, else the model that wrote its message. The input messages are not changed.
+ * signed by a model it can't verify. A part's author is the model recorded on the part by
+ * {@link reasoningAuthor}, else the model that wrote its message. The input messages are not
+ * changed, so switching back to the author replays its reasoning.
+ *
+ * - Reasoning survives only within one provider key: `anthropic/` to `bedrock/` Claude drops it,
+ *   because each provider adapter reads only its own signature namespace.
+ * - Claude keeps reasoning from any Claude on the same provider. Every other model keeps only its
+ *   own model id, so `gpt-6.1-sol` to `gpt-6-luna`, Gemini 2.5 to 3, or `us.` to `eu.` of one
+ *   non-Claude model drop it. That loses visible-thinking continuity, never a request.
+ * - Router aliases are resolved to their model before the rule applies.
  */
 export function dropForeignReasoning({
   messages,
@@ -98,8 +105,7 @@ export function stepReasoning({
     if (message.role !== 'assistant' || !Array.isArray(message.content)) return [message];
 
     const content = message.content.filter(
-      (part) =>
-        part.type !== 'reasoning' || !foreign(taggedModel(part.providerOptions) ?? promptModel),
+      (part) => !isReasoning(part) || !foreign(taggedModel(part.providerOptions) ?? promptModel),
     );
 
     if (content.length === message.content.length) return [message];
@@ -114,19 +120,45 @@ export function stepReasoning({
 }
 
 /**
- * Records `model` as the author of a streamed reasoning part, in its `frogbot` provider metadata,
- * so a turn that a steer switched between models keeps track of who wrote each part. A chunk
- * without provider metadata keeps the one already recorded, so only the start is always tagged.
+ * Records `model` as the author of a reasoning part, in its `frogbot` provider metadata, so a turn
+ * that a steer switched between models keeps track of who wrote each part. A streamed chunk without
+ * provider metadata keeps the one already recorded, so only the start is always tagged.
  */
 export function tagReasoning<T extends { type: string; providerMetadata?: ProviderMetadata }>(
   part: T,
   model: string,
 ): T {
-  if (!part.type.startsWith('reasoning-')) return part;
+  const content = isReasoning(part);
 
-  if (part.type !== 'reasoning-start' && !part.providerMetadata) return part;
+  if (!content && !part.type.startsWith('reasoning-')) return part;
+
+  if (!content && part.type !== 'reasoning-start' && !part.providerMetadata) return part;
 
   return { ...part, providerMetadata: { ...part.providerMetadata, frogbot: { model } } };
+}
+
+/** Tags every reasoning part a step's model writes, on both `generate` and `stream`. */
+export function reasoningAuthor(model: string): LanguageModelMiddleware {
+  return {
+    specificationVersion: 'v4',
+    wrapGenerate: async ({ doGenerate }) => {
+      const result = await doGenerate();
+
+      return { ...result, content: result.content.map((part) => tagReasoning(part, model)) };
+    },
+    wrapStream: async ({ doStream }) => {
+      const { stream, ...rest } = await doStream();
+
+      return {
+        ...rest,
+        stream: stream.pipeThrough(
+          new TransformStream({
+            transform: (part, controller) => controller.enqueue(tagReasoning(part, model)),
+          }),
+        ),
+      };
+    },
+  };
 }
 
 function taggedModel(metadata: ProviderMetadata | undefined): string | undefined {
@@ -158,6 +190,8 @@ function namespaceOf(part: UIPart): string | undefined {
   return metadata ? Object.keys(metadata).find((key) => key !== 'frogbot') : undefined;
 }
 
-function isReasoning(part: UIPart): boolean {
-  return part.type === 'reasoning';
+function isReasoning<T extends { type: string }>(
+  part: T,
+): part is Extract<T, { type: 'reasoning' | 'reasoning-file' }> {
+  return part.type === 'reasoning' || part.type === 'reasoning-file';
 }
