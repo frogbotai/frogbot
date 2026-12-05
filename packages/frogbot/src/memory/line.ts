@@ -10,20 +10,53 @@ const HIDDEN = new RegExp(
   'gu',
 );
 
-const STRAY_JOINERS =
-  /[\u200C\u200D]{2,}|(?<![\p{L}\p{M}\p{N}\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])[\u200C\u200D]|[\u200C\u200D](?![\p{L}\p{M}\p{N}\p{Extended_Pictographic}])/gu;
+const JOINER_RUNS = /[\u200C\u200D]+/gu;
 
 const VARIATION_RUNS = /([\uFE00-\uFE0F])[\uFE00-\uFE0F]+/gu;
+
+const VARIATION = /[\uFE00-\uFE0F]/u;
+
+const JOINS_AFTER = /[\p{L}\p{N}\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]/u;
+
+const JOINS_BEFORE = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
+
+const MARK = /\p{M}/u;
+
+function joinable(char: string | undefined, visible: RegExp): boolean {
+  if (char === undefined) return false;
+
+  return visible.test(char) || (MARK.test(char) && !VARIATION.test(char));
+}
+
+function stripJoiners(text: string): string {
+  return text.replace(JOINER_RUNS, (run: string, offset: number) => {
+    const before = [...text.slice(Math.max(0, offset - 2), offset)].at(-1);
+    const after = [...text.slice(offset + run.length, offset + run.length + 2)][0];
+
+    return run.length === 1 && joinable(before, JOINS_AFTER) && joinable(after, JOINS_BEFORE)
+      ? run
+      : '';
+  });
+}
+
+function stripOnce(text: string): string {
+  return stripJoiners(text.replace(HIDDEN, '')).replace(VARIATION_RUNS, '$1');
+}
 
 /**
  * Removes hidden characters, such as zero-width, bidi, filler and Unicode tag characters. A single
  * ZWNJ or ZWJ between two visible characters stays, because Persian, Indic scripts and emoji
  * sequences need it; runs and stray joiners go. Runs of variation selectors keep only the first.
+ * It repeats until nothing changes, so stripping twice gives the same text.
  */
 export function stripHidden<T extends string | null | undefined>(value: T): T {
   if (typeof value !== 'string') return value;
 
-  return value.replace(HIDDEN, '').replace(VARIATION_RUNS, '$1').replace(STRAY_JOINERS, '') as T;
+  let text: string = value;
+
+  for (let next = stripOnce(text); next !== text; next = stripOnce(text)) text = next;
+
+  return text as T;
 }
 
 function flatten(text: string): string {

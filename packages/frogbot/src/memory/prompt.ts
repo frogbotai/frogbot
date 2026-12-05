@@ -19,10 +19,14 @@ function savedMemories(lines: readonly string[]): string {
   return ['<saved-memories>', SAVED_MEMORIES_NOTE, ...lines, '</saved-memories>'].join('\n');
 }
 
-const RANK: Record<string, number> = { team: 0, agent: 2, me: 3 };
+const RANK = new Map([
+  ['team', 0],
+  ['agent', 2],
+  ['me', 3],
+]);
 
 function sharedFirst(scopes: readonly string[]): string[] {
-  return [...scopes].sort((a, b) => (RANK[a] ?? 1) - (RANK[b] ?? 1));
+  return [...scopes].sort((a, b) => (RANK.get(a) ?? 1) - (RANK.get(b) ?? 1));
 }
 
 function byAge(a: Memory, b: Memory): number {
