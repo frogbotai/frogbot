@@ -21,7 +21,7 @@ import {
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-type Chat = { id: number | string };
+type Chat = { id: number };
 
 describe('consult chats: hidden from a person, and gone with the chat that started them', () => {
   let booted: BootedFrogBot;
