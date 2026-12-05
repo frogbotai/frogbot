@@ -35,6 +35,30 @@ type Case = { provider: Provider; model: string; route: Route };
 
 const isClaude = (id: string) => id.includes('claude') || id.includes('anthropic.');
 
+const isMantle = (id: string) =>
+  DEFAULT_MODEL_CATALOG.get(id)?.sdk?.npm === '@ai-sdk/amazon-bedrock/mantle';
+
+const NOVA_HIGH_REASONING_DROPS_MAX_TOKENS = (warning: unknown, model: string) =>
+  model.includes('amazon.nova-') &&
+  (warning as { feature?: unknown }).feature === 'maxOutputTokens';
+
+function wireFamily(id: string): string {
+  if (id.includes('gpt-oss')) return 'gpt-oss';
+  if (/[/.]openai\./.test(id)) return 'openai';
+  if (id.includes('gemma')) return 'gemma';
+  if (id.includes('amazon.nova-')) return 'nova';
+
+  return '';
+}
+
+const sendsNothing = (testCase: Case) =>
+  testCase.provider === 'bedrock' &&
+  !isMantle(testCase.model) &&
+  wireFamily(testCase.model) === '' &&
+  (DEFAULT_MODEL_CATALOG.get(testCase.model)?.capabilities.reasoningOptions ?? []).every(
+    (option) => option.type === 'toggle',
+  );
+
 function newest(entries: ModelCatalogEntry[]): ModelCatalogEntry | undefined {
   return [...entries].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''))[0];
 }
@@ -51,8 +75,21 @@ function modelsFor(provider: Provider): string[] {
     ? entries.filter((entry) => isClaude(entry.id))
     : [];
 
+  const shapes = new Map<string, ModelCatalogEntry[]>();
+
+  for (const entry of entries.filter((candidate) => !isClaude(candidate.id))) {
+    const shape = [
+      entry.sdk?.npm ?? '',
+      wireFamily(entry.id),
+      ...(entry.capabilities.reasoningOptions ?? []).map((option) => option.type).sort(),
+    ].join(' ');
+
+    shapes.set(shape, [...(shapes.get(shape) ?? []), entry]);
+  }
+
   const models = [
     newest(entries),
+    ...[...shapes.values()].map(newest),
     newest(claude.filter((entry) => !claudeInfo(entry.id).manual)),
     newest(claude.filter((entry) => claudeInfo(entry.id).manual)),
   ].flatMap((entry) => (entry ? [entry.id] : []));
@@ -129,7 +166,11 @@ function reasoningField(testCase: Case): string[] {
     return ['generationConfig', 'thinkingConfig'];
   }
 
+  if (provider === 'bedrock' && isMantle(model)) return ['reasoning', 'effort'];
+
   if (provider === 'bedrock') {
+    if (model.includes('gpt-oss')) return ['additionalModelRequestFields', 'reasoning_effort'];
+
     return model.includes('.openai.')
       ? ['additionalModelRequestFields', 'reasoning', 'effort']
       : ['additionalModelRequestFields', 'reasoningConfig'];
@@ -193,11 +234,19 @@ describe('reasoning effort wire contract', () => {
       const upstream = wire.requests[0]?.body;
       const field = reasoningField(testCase);
 
+      const nothing = sendsNothing(testCase);
+      const sent = at(upstream, nothing ? ['additionalModelRequestFields'] : field);
+
       expect(
-        at(upstream, field),
-        `${field.join('.')} in ${JSON.stringify(upstream)}`,
-      ).toBeDefined();
-      expect(unsupportedWarnings(wire.warnings[0])).toEqual([]);
+        sent === undefined,
+        `${nothing ? 'no request fields' : field.join('.')} in ${JSON.stringify(upstream)}`,
+      ).toBe(nothing);
+
+      expect(
+        unsupportedWarnings(wire.warnings[0]).filter(
+          (warning) => !NOVA_HIGH_REASONING_DROPS_MAX_TOKENS(warning, testCase.model),
+        ),
+      ).toEqual([]);
       expect(upstream).toMatchSnapshot();
     },
   );

@@ -6,7 +6,7 @@ import type {
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
-import { claudeAdaptiveEffort, claudeInfo } from '../reasoning.js';
+import { claudeAdaptiveEffort, claudeInfo, reasoningForEffort } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
 
 type BedrockReasoningConfig = NonNullable<BedrockProviderOptions['reasoningConfig']>;
@@ -111,6 +111,10 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
   delete unknown.dimensions;
 };
 
+function converseNamespace(providerOptions: Record<string, unknown>): 'amazonBedrock' | 'bedrock' {
+  return providerOptions['amazonBedrock'] ? 'amazonBedrock' : 'bedrock';
+}
+
 /**
  * Translates the cross-provider `reasoning_effort` param, and the `/v1/messages`
  * `thinking` param re-homed under `anthropic`, into Bedrock's native
@@ -123,6 +127,7 @@ export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
 export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   if (!args.model.includes('claude') && !args.model.includes('anthropic.')) return;
 
+  const namespace = converseNamespace(args.providerOptions);
   const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
   const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
     { reasoningConfig?: unknown } | undefined;
@@ -146,8 +151,8 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   ) {
     const { budgetTokens, display } = anthropicThinking;
 
-    args.providerOptions['bedrock'] = {
-      ...(args.providerOptions['bedrock'] ?? {}),
+    args.providerOptions[namespace] = {
+      ...(args.providerOptions[namespace] ?? {}),
       ...({
         reasoningConfig: {
           type: anthropicThinking.type,
@@ -170,8 +175,8 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   if (!manual) {
     if (!maxReasoningEffort) return;
 
-    args.providerOptions['bedrock'] = {
-      ...(args.providerOptions['bedrock'] ?? {}),
+    args.providerOptions[namespace] = {
+      ...(args.providerOptions[namespace] ?? {}),
       ...({
         reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort },
       } satisfies BedrockProviderOptions),
@@ -183,26 +188,107 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   const budgetTokens = calculateReasoningBudgetFromEffort(effort, args.params?.maxOutputTokens);
   if (budgetTokens <= 0) return;
 
-  args.providerOptions['bedrock'] = {
-    ...(args.providerOptions['bedrock'] ?? {}),
+  args.providerOptions[namespace] = {
+    ...(args.providerOptions[namespace] ?? {}),
     ...({ reasoningConfig: { type: 'enabled', budgetTokens } } satisfies BedrockProviderOptions),
   };
 };
 
-function takesConverseEffort(model: string): boolean {
-  const entry = DEFAULT_MODEL_CATALOG.get(model) ?? DEFAULT_MODEL_CATALOG.get(`bedrock/${model}`);
+const REGION_PREFIX = /^(?:us|eu|jp|apac|au|ca|global|in|us-gov)\./;
+const REGIONS = ['us', 'eu', 'global', 'jp', 'apac'];
+
+function catalogId(model: string): string {
+  const id = model.startsWith('bedrock/') ? model : `bedrock/${model}`;
+  const base = id.slice('bedrock/'.length).replace(REGION_PREFIX, '');
 
   return (
-    entry?.sdk?.npm !== '@ai-sdk/amazon-bedrock/mantle' &&
-    (entry?.capabilities.reasoningOptions?.some((option) => option.type === 'effort') ?? false)
+    [id, `bedrock/${base}`, ...REGIONS.map((region) => `bedrock/${region}.${base}`)].find(
+      (candidate) => DEFAULT_MODEL_CATALOG.get(candidate)?.capabilities.reasoningOptions?.length,
+    ) ?? id
   );
 }
 
+type Options = Record<string, unknown>;
+
+function record(value: unknown): Options | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Options)
+    : undefined;
+}
+
+const PASSTHROUGH_FIELDS = ['additional_model_request_fields', 'additionalModelRequestFields'];
+
+function callerFields(providerOptions: Record<string, Options>, namespace: string): Options {
+  const unknown = providerOptions['unknown'];
+
+  return Object.assign(
+    {},
+    ...PASSTHROUGH_FIELDS.map((key) => record(unknown?.[key])),
+    record(providerOptions[namespace]?.['additionalModelRequestFields']),
+  ) as Options;
+}
+
+function hasExplicitReasoning(providerOptions: Record<string, Options>, fields: Options): boolean {
+  return Boolean(
+    providerOptions['unknown']?.['reasoning_config'] ??
+    providerOptions['unknown']?.['reasoningConfig'] ??
+    record(providerOptions['bedrock'])?.['reasoningConfig'] ??
+    record(providerOptions['amazonBedrock'])?.['reasoningConfig'] ??
+    fields['reasoningConfig'] ??
+    fields['reasoning_effort'] ??
+    record(fields['reasoning'])?.['effort'],
+  );
+}
+
+function mergeFields(preset: Options, caller: Options): Options {
+  const merged: Options = { ...preset, ...caller };
+
+  for (const [key, value] of Object.entries(preset)) {
+    const callerValue = record(caller[key]);
+
+    if (record(value) && callerValue) merged[key] = { ...record(value), ...callerValue };
+  }
+
+  return merged;
+}
+
+function applyPreset(providerOptions: Record<string, Options>, preset: Record<string, Options>) {
+  const unknown = providerOptions['unknown'];
+
+  for (const [name, options] of Object.entries(preset)) {
+    const namespace = name === 'bedrock' ? converseNamespace(providerOptions) : name;
+    const caller = providerOptions[namespace] ?? {};
+    const fields = callerFields(providerOptions, namespace);
+    const presetFields =
+      record(options['additionalModelRequestFields']) ?? (name === 'bedrock' ? {} : undefined);
+
+    const merged = presetFields && mergeFields(presetFields, fields);
+
+    providerOptions[namespace] = {
+      ...options,
+      ...caller,
+      ...(merged && Object.keys(merged).length > 0 ? { additionalModelRequestFields: merged } : {}),
+    };
+
+    if (merged && unknown) for (const key of PASSTHROUGH_FIELDS) delete unknown[key];
+  }
+}
+
 /**
- * Translates `reasoning_effort` into Converse's `reasoningConfig.maxReasoningEffort` for the
- * non-Claude models the catalog lists with an effort option (GPT on Bedrock, for example), as
- * their reasoning variants do. Explicit `reasoningConfig` wins. Runs after `bedrockThinkingEffort`
- * and consumes the effort on every model, because Converse has no top-level `reasoningEffort`.
+ * Translates `reasoning_effort` for non-Claude Bedrock models into the model picker's preset for
+ * that effort, so chat requests and the picker send the same shape. Converse effort models (GPT,
+ * Nova) get `reasoningConfig.maxReasoningEffort`, and Nova `high` drops `temperature`, `topP` and
+ * `topK`, which Nova rejects with it. Converse models with only an on/off switch (DeepSeek, Kimi,
+ * Qwen, GLM) get nothing until their request shape is confirmed. Mantle models get OpenAI's
+ * `reasoningEffort` under `openai`, which their SDK reads. An effort the model doesn't list maps
+ * to its nearest level above.
+ *
+ * The caller's own reasoning settings win: a `reasoningConfig`, or a `reasoningConfig` or
+ * `reasoning.effort` in `additionalModelRequestFields` (passthrough included) leaves the request
+ * alone. Other caller keys win key by key. Converse settings go to `amazonBedrock` when the caller
+ * used it, because the SDK reads only the first of `amazonBedrock` and `bedrock`. Runs after
+ * `bedrockThinkingEffort` and consumes the effort on every model, because Converse has no
+ * top-level `reasoningEffort`.
  */
 export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   const unknown = args.providerOptions['unknown'];
@@ -212,23 +298,20 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   delete unknown['reasoning_effort'];
 
   if (args.model.includes('claude') || args.model.includes('anthropic.')) return;
-  if (!takesConverseEffort(args.model)) return;
 
-  const bedrockOpts = args.providerOptions['bedrock'] as { reasoningConfig?: unknown } | undefined;
-  const amazonBedrockOpts = args.providerOptions['amazonBedrock'] as
-    { reasoningConfig?: unknown } | undefined;
+  const fields = callerFields(args.providerOptions, converseNamespace(args.providerOptions));
+  if (hasExplicitReasoning(args.providerOptions, fields)) return;
 
-  if (bedrockOpts?.reasoningConfig || amazonBedrockOpts?.reasoningConfig) return;
+  const preset = reasoningForEffort(catalogId(args.model), effort);
+  if (!preset) return;
 
-  const maxReasoningEffort = claudeAdaptiveEffort(effort);
-  if (!maxReasoningEffort) return;
+  applyPreset(args.providerOptions, preset);
 
-  args.providerOptions['bedrock'] = {
-    ...(args.providerOptions['bedrock'] ?? {}),
-    ...({
-      reasoningConfig: { type: 'enabled', maxReasoningEffort },
-    } satisfies BedrockProviderOptions),
-  };
+  const reasoningConfig = record(record(preset['bedrock'])?.['reasoningConfig']);
+
+  if (reasoningConfig?.['maxReasoningEffort'] === 'high' && args.params) {
+    Object.assign(args.params, { temperature: undefined, topP: undefined, topK: undefined });
+  }
 };
 
 export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [
