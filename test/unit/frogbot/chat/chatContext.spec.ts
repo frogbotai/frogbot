@@ -177,6 +177,90 @@ describe('resolveChatContext', () => {
       expect(result.chatId).toBe('chat-1');
     });
 
+    it('stores the parent chat and kind on a chat it creates', async () => {
+      const { req, create } = makeReq();
+
+      await resolveChatContext({
+        req,
+        agentSlug: 'finance',
+        incoming,
+        tools: {},
+        parentChat: 'chat-parent',
+        kind: 'consult',
+      });
+
+      expect(create).toHaveBeenNthCalledWith(1, {
+        collection: 'chats',
+        data: {
+          user: 'user-1',
+          agent: 'finance',
+          lastMessageAt: isoString,
+          title: 'One',
+          parentChat: 'chat-parent',
+          kind: 'consult',
+        },
+        req,
+        overrideAccess: true,
+      });
+    });
+
+    it('refuses a person turn into a consult chat before claiming or writing', async () => {
+      const findByID = vi.fn(() =>
+        Promise.resolve({ id: 'chat-9', user: 'user-1', agent: 'finance', kind: 'consult' }),
+      );
+
+      const { req, create } = makeReq({ findByID });
+
+      await expect(
+        resolveChatContext({ req, agentSlug: 'finance', chatId: 'chat-9', incoming, tools: {} }),
+      ).rejects.toMatchObject({
+        code: 'turn.not-found',
+        message: expect.stringContaining("Chat 'chat-9' is a consult"),
+      });
+      expect(claimTurn).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a consult continuing a person's chat before claiming or writing", async () => {
+      const { req, create } = makeReq();
+
+      await expect(
+        resolveChatContext({
+          req,
+          agentSlug: 'support',
+          chatId: 'chat-1',
+          incoming,
+          tools: {},
+          kind: 'consult',
+        }),
+      ).rejects.toMatchObject({
+        code: 'turn.not-found',
+        message: "Chat 'chat-1' is a person's chat, not a consult, so a consult can't continue it.",
+      });
+      expect(claimTurn).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a person settling a pending call in a consult chat', async () => {
+      const findByID = vi.fn(() =>
+        Promise.resolve({ id: 'chat-9', user: 'user-1', agent: 'finance', kind: 'consult' }),
+      );
+
+      const { req } = makeReq({ findByID });
+
+      await expect(
+        resolveChatContext({
+          req,
+          agentSlug: 'finance',
+          chatId: 'chat-9',
+          incoming: [answered],
+          tools: {},
+        }),
+      ).rejects.toMatchObject({ code: 'turn.not-found' });
+      expect(settleCall).not.toHaveBeenCalled();
+      expect(claimTurn).not.toHaveBeenCalled();
+    });
+
     it('creates a chat without a title when the first message has no text', async () => {
       const image: UIMessage['parts'][number] = {
         type: 'file',

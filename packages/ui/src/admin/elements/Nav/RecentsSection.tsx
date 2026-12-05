@@ -1,4 +1,5 @@
 import { getCachedFrogBot } from 'frogbot';
+import { PERSON_CHATS } from 'frogbot/internal';
 import type { PayloadRequest, ServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
@@ -23,6 +24,7 @@ export async function RecentsSection({ payload, req }: RecentsSectionProps) {
       overrideAccess: false,
       req,
       sort: '-lastMessageAt',
+      where: PERSON_CHATS,
     });
 
     collectionPath = formatAdminURL({

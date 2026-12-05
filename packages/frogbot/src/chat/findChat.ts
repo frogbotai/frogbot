@@ -7,6 +7,7 @@ import type { FrogBotRequest } from '../types/request.js';
 import { assertCanWriteChat, chatOwnerId } from './access/canWriteChat.js';
 import type { ChannelChatAccess } from './channelAccess.js';
 import { hasChannelChatAccess } from './channelAccess.js';
+import type { ChatKind } from './collections/chats.js';
 import { messagesConfig } from './turn/messages.js';
 
 export type ChatDocument = {
@@ -18,6 +19,8 @@ export type ChatDocument = {
   channelKey?: string | null;
   channelThread?: ChannelThreadReference | null;
   channelLabel?: string | null;
+  parentChat?: { id: DocID } | DocID | null;
+  kind?: ChatKind | null;
 };
 
 type FindChatProps = {

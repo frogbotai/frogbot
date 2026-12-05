@@ -3,8 +3,17 @@ import type { Access, CollectionAccess } from '../../collections/config/types.js
 import type { CollectionConfig } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FieldHook } from '../../fields/config/types.js';
+import type { Where } from '../../types/payload.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { resolveChannelLabel } from '../channelLabel.js';
+
+/** Why server code started a chat. A chat with no `kind` is a person's own conversation. */
+export const CHAT_KINDS = ['consult'] as const;
+
+export type ChatKind = (typeof CHAT_KINDS)[number];
+
+/** Matches a person's own chats, leaving out the consults server code started. */
+export const PERSON_CHATS: Where = { kind: { not_equals: 'consult' } };
 
 export type DefaultChatsCollectionProps = {
   slug: string;
@@ -101,6 +110,22 @@ export function defaultChatsCollection({
         },
       },
       { name: 'agent', type: 'text', index: true, hooks: { beforeChange: [chattableAgent] } },
+      {
+        name: 'parentChat',
+        type: 'relationship',
+        relationTo: slug,
+        index: true,
+        access: readOnly,
+        admin: { readOnly: true },
+      },
+      {
+        name: 'kind',
+        type: 'select',
+        options: [...CHAT_KINDS],
+        index: true,
+        access: readOnly,
+        admin: { readOnly: true },
+      },
       {
         name: 'channel',
         type: 'text',

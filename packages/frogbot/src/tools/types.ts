@@ -14,6 +14,12 @@ export type ToolCtx = {
    * person is chatting. Forward it to Local API calls so they skip access only on trusted runs.
    */
   overrideAccess: boolean;
+  /**
+   * Aborts when the run stops, such as when a person stops the turn. Pass it to long work, such
+   * as a fetch or another agent's run, so it stops too. Over MCP, it aborts when the client
+   * cancels the call. Absent outside a model's tool call.
+   */
+  abortSignal?: AbortSignal;
 };
 
 type BaseTool<TSchema extends z.ZodType> = {

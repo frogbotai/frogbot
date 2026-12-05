@@ -177,6 +177,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         sort: '-lastMessageAt',
         page: String(page),
         limit: String(limit),
+        'where[kind][not_equals]': 'consult',
       });
 
       if (agent) params.set('where[agent][equals]', agent);

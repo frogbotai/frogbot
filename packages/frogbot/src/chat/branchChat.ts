@@ -9,6 +9,7 @@ import {
   TURN_CONTEXT_FIELD,
 } from '../agents/context/store.js';
 import type { DocID } from '../collections/config/types.js';
+import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { relationID } from '../utilities/relationID.js';
@@ -101,6 +102,15 @@ export async function branchChat({
 
   const ownerId = relationID(source.user);
   if (ownerId === null || ownerId !== req.user?.id) throw new NotFound(req.t);
+
+  const agent = source.agent ? req.frogbot.agents[source.agent] : undefined;
+
+  if (agent?.config.mode === 'subagent') {
+    throw frogbotError(
+      'agent.subagent-only',
+      `Agent '${agent.slug}' is mode 'subagent', so a branch of this chat couldn't continue.`,
+    );
+  }
 
   const sourceMessages = await req.frogbot.find({
     collection: config.messagesSlug,

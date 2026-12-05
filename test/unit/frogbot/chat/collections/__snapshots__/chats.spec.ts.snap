@@ -62,6 +62,34 @@ exports[`defaultChatsCollection > produces the base config shape 1`] = `
         "update": [Function],
       },
       "admin": {
+        "readOnly": true,
+      },
+      "index": true,
+      "name": "parentChat",
+      "relationTo": "chats",
+      "type": "relationship",
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
+      "admin": {
+        "readOnly": true,
+      },
+      "index": true,
+      "name": "kind",
+      "options": [
+        "consult",
+      ],
+      "type": "select",
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
+      "admin": {
         "components": {
           "Cell": "@frogbotai/ui/admin#FieldCell",
         },
