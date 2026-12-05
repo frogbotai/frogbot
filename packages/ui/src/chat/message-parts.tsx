@@ -69,7 +69,7 @@ function Run({
       {older > 0 && (
         <button
           type="button"
-          className="fb-part-run__toggle"
+          className="fb-part-run__toggle fb-slide-right-1"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((value) => !value)}
