@@ -61,6 +61,7 @@ const FROGBOT_TRANSLATIONS = {
   chatDetail: 'Chat detail',
   chatDetailDescription:
     'How much of the assistant’s work your chats show. Normal folds each run of steps into one line you can open; Focus shows only the answers.',
+  chatDetail_default: 'Agent default',
   chatDetail_focus: 'Focus',
   chatDetail_normal: 'Normal',
   chatDetail_verbose: 'Verbose',

@@ -403,7 +403,7 @@ A failed, denied or stopped call, a call waiting for approval, and an interactiv
 
 When a person stops a turn, a call still running leaves its line and shows as its own **Stopped** row, at Focus too. The server stores it as a failed call, so after a reload it reads **Failed**.
 
-A person's pick is saved with their account preferences, so it follows them across devices, and the [manifest](/chat/manifest) returns it as `detail`. It wins over every default below, in the admin and in any `<Chat>` that uses the REST adapter. **Reset Preferences** on the account page clears it.
+A person's pick is saved with their account preferences, so it follows them across devices, and the [manifest](/chat/manifest) returns it as `detail`. It wins over every default below, in the admin and in any `<Chat>` that uses the REST adapter. **Agent default**, the setting's starting value, or **Reset Preferences** on the account page clears it.
 
 Set the default for an agent's chats with the agent's `chat.detail`. It is `normal` when unset:
 
