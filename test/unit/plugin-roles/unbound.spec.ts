@@ -169,6 +169,19 @@ describe('allow() that plugin-roles never bound', () => {
   });
 });
 
+describe('allow() in boolean-only slots that plugin-roles never bound', () => {
+  it('does not grant AI access or a client tool when a function clause returns a Where', async () => {
+    const config = await buildConfig(base({ plugins: [rolesPlugin({ roles: ['admin'] })] }));
+    const access = allow('admin', () => ({ owner: { equals: 'x' } }));
+    const req = requestFor(config, []);
+
+    expect(await access({ req, model: 'test/test-model' } as never)).toBe(false);
+    expect(await access({ req, call: {} } as never)).toBe(false);
+    expect(await access({ req, siblingData: {} } as never)).toBe(false);
+    expect(await access({ req } as never)).toEqual({ owner: { equals: 'x' } });
+  });
+});
+
 describe('allow() bound on agents', () => {
   it('does not let anyone in when a function clause returns a Where', async () => {
     const access = allow('admin', () => ({ owner: { equals: 'x' } }));

@@ -238,6 +238,52 @@ describe('resolver results', () => {
   });
 });
 
+describe('cache scope', () => {
+  it("keeps each config's roles apart for one user object", async () => {
+    const user = { id: 'u1', roles: ['finance', 'member'] };
+    const narrow = await rolesPlugin({ roles: ['member'] })(
+      config({ collections: [{ slug: 'users', auth: true, fields: [] }] }),
+    );
+
+    const wide = await rolesPlugin({ roles: ['finance', 'member'] })(config());
+    const request = (sanitized: FrogBotConfig) =>
+      ({ user, frogbot: { config: sanitized } }) as unknown as FrogBotRequest;
+
+    expect(await getRoles(request(narrow))).toEqual(['member']);
+    expect(await getRoles(request(wide))).toEqual(['finance', 'member']);
+  });
+});
+
+describe('bound field access', () => {
+  it('does not grant when a function clause returns a Where', async () => {
+    const { sanitized, request } = await requestFactory(undefined, {
+      collections: [
+        { slug: 'users', auth: true, fields: [] },
+        {
+          slug: 'ledgers',
+          fields: [
+            {
+              name: 'total',
+              type: 'number',
+              access: { read: allow('finance', () => ({ owner: { equals: 'x' } }) as never) },
+            },
+          ],
+        },
+      ],
+    });
+
+    const field = sanitized.collections.find(({ slug }) => slug === 'ledgers')!.fields[0];
+    const read = (field as { access: { read: (args: object) => Promise<unknown> } }).access.read;
+
+    await expect(
+      read({ req: request({ id: 'm', roles: ['member'] }), siblingData: {} }),
+    ).resolves.toBe(false);
+    await expect(
+      read({ req: request({ id: 'f', roles: ['finance'] }), siblingData: {} }),
+    ).resolves.toBe(true);
+  });
+});
+
 describe('allow() on agents and tools', () => {
   const refundOrder = {
     slug: 'refundOrder',
