@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -9,6 +10,15 @@ import { issueTypeOptions, priorityOptions, projectOptions, userOptions } from '
 
 export const createIssue = defineAction({
   slug: 'createIssue',
+  label: { en: 'Create issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.summary,
+          (summary) => `created Jira issue ${summary}`,
+          'created a Jira issue',
+        )
+      : `created ${calls.length} Jira issues`,
   description:
     'Create a Jira issue in a project. The description takes markdown or ADF. Returns the new issue.',
   input: z.object({

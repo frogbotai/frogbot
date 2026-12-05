@@ -11,6 +11,10 @@ const inputSchema = z.object({
 export const imageToBase64 = defineAction({
   slug: 'imageToBase64',
   label: 'Convert image to Base64',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'converted an image to Base64'
+      : `converted ${calls.length} images to Base64`,
   description: 'Convert an image to a Base64 data URL.',
   input: inputSchema,
   output: z.string().regex(/^data:[^;,]+;base64,[A-Za-z0-9+/]*={0,2}$/),

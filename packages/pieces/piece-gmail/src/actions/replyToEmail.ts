@@ -59,14 +59,23 @@ async function replyMessage({
 
 export const replyToEmail = defineAction({
   slug: 'replyToEmail',
+  label: { en: 'Reply to email' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'replied to an email in Gmail'
+      : `replied to ${calls.length} emails in Gmail`,
   description: 'Reply to an existing email.',
   input: inputSchema,
   output: messageOutput,
   idempotent: false,
   run: (args) => replyMessage({ ...args, draft: false }),
 });
+
 export const createDraftReply = defineAction({
   slug: 'createDraftReply',
+  label: { en: 'Create draft reply' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'drafted a Gmail reply' : `drafted ${calls.length} Gmail replies`,
   description: 'Create a draft reply to an existing email.',
   input: inputSchema,
   output: messageOutput,

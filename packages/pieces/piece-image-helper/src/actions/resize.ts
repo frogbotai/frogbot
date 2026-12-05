@@ -15,6 +15,12 @@ const inputSchema = z.object({
 export const resize = defineAction({
   slug: 'resize',
   label: 'Resize image',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.maintainAspectRatio
+        ? `resized an image to ${calls[0].input.width}px wide`
+        : `resized an image to ${calls[0].input.width}×${calls[0].input.height}`
+      : `resized ${calls.length} images`,
   description: 'Resize an image to the requested dimensions.',
   input: inputSchema,
   output: savedImage,

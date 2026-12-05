@@ -1,4 +1,5 @@
 import type { ManipulateType } from 'dayjs';
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { correctedFormat, dayjs, formatSchema, parseDate, parseTime } from '../date.js';
@@ -22,7 +23,15 @@ const expressionPattern = /([+-])\s*(\d+)\s*(years?|months?|days?|hours?|minutes
 
 export const addSubtractDate = defineAction({
   slug: 'addSubtractDate',
-  label: 'Add or Subtract Time',
+  label: 'Add or subtract time',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.expression,
+          (expression) => `shifted a date by ${expression}`,
+          'shifted a date',
+        )
+      : `shifted ${calls.length} dates`,
   description: 'Add or subtract date and time units from a date.',
   input,
   output: z.object({ result: z.string() }),

@@ -14,6 +14,7 @@ const output = z.object({
 export const parseUrl = defineAction({
   slug: 'parseUrl',
   label: 'Parse URL',
+  summary: ({ calls }) => (calls.length === 1 ? 'parsed a URL' : `parsed ${calls.length} URLs`),
   description: 'Extract the domain, path, and query parameters from a URL.',
   input: inputSchema,
   output,

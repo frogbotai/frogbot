@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { quoted } from 'frogbot/pieces';
 import type { calendar_v3 } from 'googleapis';
 import { z } from 'zod';
 
@@ -61,6 +62,15 @@ const createInput = eventFields
 
 export const createEvent = defineAction({
   slug: 'createEvent',
+  label: { en: 'Create event' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created Google Calendar event ${title}`,
+          'created a Google Calendar event',
+        )
+      : `created ${calls.length} Google Calendar events`,
   description:
     'Create an event with attendees, guest permissions, notifications, and an optional Google Meet conference. Duration defaults to 30 minutes.',
   input: createInput,
@@ -97,6 +107,18 @@ const updateInput = eventReference
 
 export const updateEvent = defineAction({
   slug: 'updateEvent',
+  label: { en: 'Update event' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `updated ${calls.length} Google Calendar events`;
+
+    const { title } = calls[0].input;
+
+    return quoted(
+      title,
+      (name) => `updated Google Calendar event ${name}`,
+      'updated a Google Calendar event',
+    );
+  },
   description:
     'Update only supplied event fields, preserving omitted fields. An empty attendees array clears guests.',
   input: updateInput,
@@ -142,6 +164,20 @@ const attendeesInput = eventReference.extend({
 
 export const addAttendees = defineAction({
   slug: 'addAttendees',
+  label: { en: 'Add attendees' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `added attendees to ${calls.length} Google Calendar events`;
+
+    const { attendees } = calls[0].input;
+
+    return attendees.length === 1
+      ? quoted(
+          attendees[0],
+          (email) => `added ${email} to a Google Calendar event`,
+          'added an attendee to a Google Calendar event',
+        )
+      : `added ${attendees.length} attendees to a Google Calendar event`;
+  },
   description:
     'Append attendees to an event while retaining existing attendees and their RSVP details.',
   input: attendeesInput,
@@ -181,6 +217,11 @@ const quickInput = z.object({
 
 export const createQuickEvent = defineAction({
   slug: 'createQuickEvent',
+  label: { en: 'Quick add event' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'quick-added a Google Calendar event'
+      : `quick-added ${calls.length} Google Calendar events`,
   description:
     'Create an event from a natural-language description using Google Calendar quick add.',
   input: quickInput,
@@ -197,6 +238,11 @@ export const createQuickEvent = defineAction({
 const deleteInput = eventReference.extend({ sendUpdates: sendUpdates.optional() });
 export const deleteEvent = defineAction({
   slug: 'deleteEvent',
+  label: { en: 'Delete event' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'deleted a Google Calendar event'
+      : `deleted ${calls.length} Google Calendar events`,
   description: 'Delete an event, optionally notifying guests.',
   input: deleteInput,
   output: z.object({ deleted: z.literal(true) }),

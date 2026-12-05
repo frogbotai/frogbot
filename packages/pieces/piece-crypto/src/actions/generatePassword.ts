@@ -17,6 +17,8 @@ const inputSchema = z.object({
 export const generatePassword = defineAction({
   slug: 'generatePassword',
   label: 'Generate Password',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'generated a password' : `generated ${calls.length} passwords`,
   description: 'Generate a cryptographically secure random password.',
   input: inputSchema,
   output: z.string().max(256),

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { type HubSpotClient, signal } from '../client.js';
-import { objectType, recordId } from '../config.js';
+import { objectType, objectTypeName, recordId } from '../config.js';
 import { defineAction } from '../define.js';
 import { associationLabel } from '../records.js';
 import { associationTypeOptions, objectTypeOptions, toRecordOptions } from './options.js';
@@ -26,6 +26,8 @@ const options = {
   associationType: associationTypeOptions,
   toObjectIds: toRecordOptions,
 };
+
+const associations = (count: number) => (count === 1 ? 'an association' : `${count} associations`);
 
 const labels = z.object({ results: z.array(associationLabel) });
 
@@ -83,6 +85,11 @@ const created = z.object({
 
 export const createAssociations = defineAction({
   slug: 'createAssociations',
+  label: { en: 'Create associations' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `created ${associations(calls[0].input.toObjectIds.length)} to HubSpot ${objectTypeName(calls[0].input.toObjectType)}`
+      : `created HubSpot associations ${calls.length} times`,
   description:
     'Associate one record with up to many records of another object type, with an association type (label).',
   input: z.object(shape),
@@ -120,6 +127,11 @@ export const createAssociations = defineAction({
 
 export const removeAssociations = defineAction({
   slug: 'removeAssociations',
+  label: { en: 'Remove associations' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `removed ${associations(calls[0].input.toObjectIds.length)} to HubSpot ${objectTypeName(calls[0].input.toObjectType)}`
+      : `removed HubSpot associations ${calls.length} times`,
   description:
     'Remove one association type (label) between a record and records of another object type. Removing the unlabeled type removes every label.',
   input: z.object(shape),
@@ -159,6 +171,11 @@ const associationsPage = z.object({
 
 export const findAssociations = defineAction({
   slug: 'findAssociations',
+  label: { en: 'Find associations' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `found HubSpot associations to ${objectTypeName(calls[0].input.toObjectType)}`
+      : `found HubSpot associations ${calls.length} times`,
   description: "Read every association from one record to an object type, with each one's labels.",
   input: z.object({
     fromObjectId: shape.fromObjectId,

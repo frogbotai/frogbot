@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import type { sheets_v4 } from 'googleapis';
 import { z } from 'zod';
 
@@ -22,7 +23,7 @@ const createSpreadsheetInput = z.object({
   folderId: z.string().min(1).optional(),
 });
 
-const spreadsheetOutput = z
+export const spreadsheetOutput = z
   .object({
     id: z.string(),
     name: z.string().nullish(),
@@ -34,6 +35,15 @@ const spreadsheetOutput = z
 
 export const createSpreadsheet = defineAction({
   slug: 'createSpreadsheet',
+  label: { en: 'Create spreadsheet' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created Google Sheets spreadsheet ${title}`,
+          'created a Google Sheets spreadsheet',
+        )
+      : `created ${calls.length} Google Sheets spreadsheets`,
   description: 'Create a spreadsheet, optionally in a Drive folder.',
   input: createSpreadsheetInput,
   output: spreadsheetOutput,
@@ -88,6 +98,15 @@ async function addWorksheet(args: SheetsArgs<z.output<typeof createInput>>) {
 
 export const createWorksheet = defineAction({
   slug: 'createWorksheet',
+  label: { en: 'Create worksheet' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created worksheet ${title} in Google Sheets`,
+          'created a worksheet in Google Sheets',
+        )
+      : `created ${calls.length} Google Sheets worksheets`,
   description: 'Create a worksheet with optional headers.',
   input: createInput,
   output: worksheetOutput,
@@ -96,6 +115,15 @@ export const createWorksheet = defineAction({
 });
 export const findOrCreateWorksheet = defineAction({
   slug: 'findOrCreateWorksheet',
+  label: { en: 'Find or create worksheet' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `found or created worksheet ${title} in Google Sheets`,
+          'found or created a worksheet in Google Sheets',
+        )
+      : `found or created ${calls.length} Google Sheets worksheets`,
   description: 'Find a worksheet by exact title, or create it with optional headers.',
   input: createInput,
   output: z.object({ found: z.boolean(), created: z.boolean(), worksheet: worksheetOutput }),
@@ -128,6 +156,11 @@ const clearOutput = z.object({
 
 export const clearWorksheet = defineAction({
   slug: 'clearWorksheet',
+  label: { en: 'Clear worksheet' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'cleared a Google Sheets worksheet'
+      : `cleared ${calls.length} Google Sheets worksheets`,
   description: 'Clear worksheet values while retaining formatting and, optionally, headers.',
   input: clearSheetInput,
   output: clearOutput,
@@ -159,6 +192,11 @@ const rangeInput = sheetInput
 
 export const clearRows = defineAction({
   slug: 'clearRows',
+  label: { en: 'Clear rows' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'cleared rows in Google Sheets'
+      : `cleared rows in Google Sheets ${calls.length} times`,
   description: 'Clear values in a row range without deleting rows or formatting.',
   input: rangeInput,
   output: clearOutput,
@@ -182,6 +220,11 @@ export const clearRows = defineAction({
 });
 export const deleteWorksheet = defineAction({
   slug: 'deleteWorksheet',
+  label: { en: 'Delete worksheet' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'deleted a Google Sheets worksheet'
+      : `deleted ${calls.length} Google Sheets worksheets`,
   description: 'Delete a worksheet and its contents.',
   input: sheetInput,
   output: batchOutput,
@@ -192,6 +235,15 @@ export const deleteWorksheet = defineAction({
 const renameInput = sheetInput.extend({ title: z.string().min(1) });
 export const renameWorksheet = defineAction({
   slug: 'renameWorksheet',
+  label: { en: 'Rename worksheet' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `renamed a Google Sheets worksheet to ${title}`,
+          'renamed a Google Sheets worksheet',
+        )
+      : `renamed ${calls.length} Google Sheets worksheets`,
   description: 'Rename a worksheet by its stable ID.',
   input: renameInput,
   output: batchOutput,
@@ -239,6 +291,11 @@ function rgb(hex: string) {
 
 export const formatRows = defineAction({
   slug: 'formatRows',
+  label: { en: 'Format rows' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'formatted rows in Google Sheets'
+      : `formatted rows in Google Sheets ${calls.length} times`,
   description:
     'Apply selected row formatting using HEX colors, leaving unspecified formatting untouched.',
   input: formatInput,
@@ -288,127 +345,14 @@ export const formatRows = defineAction({
   },
 });
 
-const readRangeInput = sheetInput.extend({
-  range: z
-    .string()
-    .regex(
-      /^(?:\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?|\$?[A-Z]+:\$?[A-Z]+|\d+:\d+|\$?[A-Z]+\$?\d+:\$?[A-Z]+)$/,
-    )
-    .optional(),
-  majorDimension: z.enum(['ROWS', 'COLUMNS']).default('ROWS'),
-  valueRenderOption: z
-    .enum(['FORMATTED_VALUE', 'UNFORMATTED_VALUE', 'FORMULA'])
-    .default('FORMATTED_VALUE'),
-});
-
-export const readRange = defineAction({
-  slug: 'readRange',
-  description: 'Read a worksheet-local A1 range, with row/column orientation and value rendering.',
-  input: readRangeInput,
-  output: z.object({
-    range: z.string(),
-    majorDimension: z.enum(['ROWS', 'COLUMNS']),
-    values: z.array(z.array(z.union([z.string(), z.number(), z.boolean(), z.null()]))),
-  }),
-  idempotent: true,
-  async run(args) {
-    const sheet = await worksheet(args);
-    const range = sheetRange(sheet.title!, args.input.range);
-    const { data } = await args.client.sheets.spreadsheets.values.get(
-      {
-        spreadsheetId: args.input.spreadsheetId,
-        range,
-        majorDimension: args.input.majorDimension,
-        valueRenderOption: args.input.valueRenderOption,
-      },
-      requestOptions(args.req),
-    );
-
-    return {
-      range: data.range ?? range,
-      majorDimension: args.input.majorDimension,
-      values: data.values ?? [],
-    };
-  },
-});
-
-const findSpreadsheetInput = z.object({
-  name: z.string().min(1),
-  exactMatch: z.boolean().default(false),
-  includeSharedDrives: z.boolean().default(false),
-});
-
-export const findSpreadsheets = defineAction({
-  slug: 'findSpreadsheets',
-  description: 'Find spreadsheets by exact or partial name across all result pages.',
-  input: findSpreadsheetInput,
-  output: z.object({ found: z.boolean(), spreadsheets: z.array(spreadsheetOutput) }),
-  idempotent: true,
-  async run({ client, input, req }) {
-    const spreadsheets = [];
-    let pageToken: string | undefined;
-    const seen = new Set<string>();
-
-    do {
-      const name = input.name.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
-      const { data } = await client.drive.files.list(
-        {
-          q: `mimeType='application/vnd.google-apps.spreadsheet' and trashed=false and name ${input.exactMatch ? '=' : 'contains'} '${name}'`,
-          supportsAllDrives: true,
-          includeItemsFromAllDrives: input.includeSharedDrives,
-          corpora: input.includeSharedDrives ? 'allDrives' : 'user',
-          fields: 'files(id,name,webViewLink,createdTime,modifiedTime),nextPageToken',
-          pageSize: 1000,
-          pageToken,
-        },
-        requestOptions(req),
-      );
-
-      spreadsheets.push(...z.array(spreadsheetOutput).parse(data.files ?? []));
-      pageToken = data.nextPageToken ?? undefined;
-      if (pageToken && seen.has(pageToken)) {
-        throw new Error('Google Drive returned a repeated pagination token.');
-      }
-
-      if (pageToken) seen.add(pageToken);
-    } while (pageToken);
-
-    return { found: spreadsheets.length > 0, spreadsheets };
-  },
-});
-const findWorksheetInput = z.object({
-  spreadsheetId: z.string().min(1),
-  title: z.string(),
-  exactMatch: z.boolean().default(false),
-});
-
-export const findWorksheets = defineAction({
-  slug: 'findWorksheets',
-  description: 'Find worksheet properties by exact or partial title.',
-  input: findWorksheetInput,
-  output: z.object({ found: z.boolean(), worksheets: z.array(worksheetOutput) }),
-  idempotent: true,
-  async run({ client, req, input }) {
-    const { data } = await client.sheets.spreadsheets.get(
-      { spreadsheetId: input.spreadsheetId, fields: 'sheets.properties' },
-      requestOptions(req),
-    );
-
-    const worksheets = (data.sheets ?? []).flatMap((sheet) =>
-      sheet.properties?.title != null &&
-      (input.exactMatch
-        ? sheet.properties.title === input.title
-        : sheet.properties.title.includes(input.title))
-        ? [sheet.properties]
-        : [],
-    );
-
-    return { found: worksheets.length > 0, worksheets: z.array(worksheetOutput).parse(worksheets) };
-  },
-});
 const copyInput = sheetInput.extend({ destinationSpreadsheetId: z.string().min(1) });
 export const copyWorksheet = defineAction({
   slug: 'copyWorksheet',
+  label: { en: 'Copy worksheet' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'copied a Google Sheets worksheet'
+      : `copied ${calls.length} Google Sheets worksheets`,
   description: 'Copy worksheet values and formatting into a destination spreadsheet.',
   input: copyInput,
   output: worksheetOutput,
@@ -436,6 +380,15 @@ const columnInput = sheetInput.extend({
 
 export const createColumn = defineAction({
   slug: 'createColumn',
+  label: { en: 'Create column' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `added column ${name} in Google Sheets`,
+          'added a column in Google Sheets',
+        )
+      : `added ${calls.length} columns in Google Sheets`,
   description:
     'Insert a column at a 1-based index, or after the last header when omitted or nonpositive.',
   input: columnInput,

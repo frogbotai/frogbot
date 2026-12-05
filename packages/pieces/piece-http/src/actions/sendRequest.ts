@@ -1,3 +1,4 @@
+import { bare, host } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { sendHttpRequest } from '../client.js';
@@ -45,6 +46,14 @@ function createBody(bodyType: z.output<typeof inputSchema>['bodyType'], body: un
 export const sendRequest = defineAction({
   slug: 'sendRequest',
   label: 'Send HTTP request',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? bare(
+          host(calls[0].input.url),
+          (site) => `sent a ${calls[0].input.method} request to ${site}`,
+          `sent a ${calls[0].input.method} request`,
+        )
+      : `sent ${calls.length} HTTP requests`,
   description: 'Send an HTTP request and return its status, headers, and body.',
   input: inputSchema,
   output,

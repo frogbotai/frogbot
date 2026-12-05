@@ -19,6 +19,9 @@ const item = z
 
 export const listFields = defineAction({
   slug: 'listFields',
+  label: { en: 'List fields' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira fields' : `listed Jira fields ${calls.length} times`,
   description:
     'List one page of issue fields, system and custom, with each schema to spot sprint and rich-text fields.',
   input: z.object({ ...pageInput }),

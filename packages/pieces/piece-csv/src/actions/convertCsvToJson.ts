@@ -19,6 +19,8 @@ const output = z.array(z.union([z.array(z.string()), z.record(z.string(), z.stri
 export const convertCsvToJson = defineAction({
   slug: 'convertCsvToJson',
   label: 'Convert CSV to JSON',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'converted CSV to JSON' : `converted CSV to JSON ${calls.length} times`,
   description: 'Read CSV text and convert it into a JSON array.',
   input: inputSchema,
   output,

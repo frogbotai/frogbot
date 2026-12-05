@@ -443,7 +443,7 @@ export const readPage: Tool<typeof readPageInput, string> = {
   slug: 'read_page',
   label: { en: 'Read page', de: 'Seite lesen' },
   summary: ({ calls }) =>
-    calls.length === 1 ? `read ${new URL(calls[0].input.url).hostname}` : `read ${calls.length} pages`,
+    calls.length === 1 ? 'read a page' : `read ${calls.length} pages`,
   description: 'Read a web page as text',
   inputSchema: readPageInput,
   execute: async ({ url }) => (await fetch(url)).text(),
@@ -451,6 +451,32 @@ export const readPage: Tool<typeof readPageInput, string> = {
 ```
 
 Write a summary lowercase, in the past tense, so it reads mid-line. A string, one string per language, or a function of `{ calls, i18n, t }` all work, like a field's `label`. Lines are worked out on the server in the reader's language each time messages load or a run closes, and are never stored, so a wording change reaches old chats too. Every built-in tool has a label and a summary.
+
+A piece action that names its subject from the input can use the helpers in `frogbot/pieces`. Each collapses the value's whitespace and falls back to a generic line when the value is missing or blank, so a line never reads `created Linear issue “”`.
+
+- `quoted` is for free text the user or model wrote, such as a title or a search: it cuts the value to 40 characters with an ellipsis and puts it in curly quotes.
+- `bare` is for an identifier or a host, such as `OPS-12`, `acme/web#12` or `example.com`: unquoted, cut at 80 characters.
+- `host` gives a URL's host without `www.`, never its credentials, path or query string, which can hold tokens. Pass every URL through it. The summaries check feeds each `z.url()` input a URL with a password and a token, and fails a line that shows either.
+
+Never put an opaque or numeric id, a message body, a query in a query language such as JQL or SOQL, or a raw URL in a line.
+
+```ts
+import { quoted } from 'frogbot/pieces'
+
+summary: ({ calls }) =>
+  calls.length === 1
+    ? quoted(calls[0].input.title, (title) => `created Linear issue ${title}`, 'created a Linear issue')
+    : `created ${calls.length} Linear issues`,
+```
+
+```ts
+import { bare, host } from 'frogbot/pieces'
+
+summary: ({ calls }) =>
+  calls.length === 1
+    ? bare(host(calls[0].input.url), (site) => `read ${site}`, 'read a page')
+    : `read ${calls.length} pages`,
+```
 
 ## Override the chat views
 

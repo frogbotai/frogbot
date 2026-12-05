@@ -19,10 +19,6 @@ import {
   searchConversations,
   sendMessage,
   sendReply,
-  updateAccount,
-  updateContact,
-  updateConversation,
-  updateLink,
 } from './actions.js';
 import { createFrontClient } from './client.js';
 import { frontAuth, frontOptions } from './config.js';
@@ -33,6 +29,7 @@ import {
   inboundMessageCreated,
   outboundMessageCreated,
 } from './triggers.js';
+import { updateAccount, updateContact, updateConversation, updateLink } from './updates.js';
 
 export const frontActions = [
   'addComment',
