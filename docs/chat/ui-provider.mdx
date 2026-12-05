@@ -67,7 +67,9 @@ The REST adapter reads renamed chat, message, and asset collection slugs from `/
 | Fails | `errorContent` |
 | Resolves to `null` | `disabledContent` |
 
-`useChatProvider()` returns `{ adapter, manifest, error, loading, toolRenderers, dataRenderers, commands, mentionSources, composerFeatures, composerHistory, faviconUrl, sourceHref }`.
+`useChatProvider()` returns `{ adapter, manifest, error, loading, toolRenderers, dataRenderers, commands, mentionSources, composerFeatures, composerHistory, faviconUrl, fileViewers, recordPanel, recordFromHref, sourceHref }`.
+
+A `ChatProvider` inside another inherits `fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref` and `faviconUrl` when it doesn't set them. A custom admin `Chat` that wraps `<Chat>` in its own provider to add `mentionSources` or `commands` keeps the admin's [side panel](/chat/side-panel) behaviour.
 
 ## REST adapter options
 

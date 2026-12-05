@@ -113,7 +113,7 @@ export interface RootAdminComponents {
 /** A viewer for files of some media types in the chat's side panel. */
 export type ChatFileViewerConfig = {
   /** The most it shows before it says what it left out; its component reads them from `caps`. */
-  caps?: { bytes?: number; pages?: number; rows?: number };
+  caps?: { bytes?: number; columns?: number; pages?: number; rows?: number };
   /** A client component that gets `{ file, caps }`, where `file` is `{ blob, mediaType, name, url }`. */
   Component: FrogBotComponent;
   /** The media types it shows: exact types, or `type/*` wildcards. */
