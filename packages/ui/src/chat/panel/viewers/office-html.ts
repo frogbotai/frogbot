@@ -54,7 +54,6 @@ const ATTRIBUTES: Record<string, readonly string[]> = {
   th: ['colspan', 'rowspan'],
 };
 
-/** The classes the Word style map writes, which `office.css` styles; any other class is dropped. */
 const CLASSES = new Set([
   'docx-align-center',
   'docx-align-justify',

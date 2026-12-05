@@ -49,7 +49,6 @@ function show(bytes: Uint8Array<ArrayBuffer>, name: string, mediaType: string) {
   return render(<FileView file={file} viewers={coreFileViewers} />);
 }
 
-/** A minimal OLE compound file whose one directory sector lists `streams`. */
 function oleFile(streams: string[]): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(512 * 3);
   const view = new DataView(bytes.buffer);
@@ -165,6 +164,7 @@ describe('Excel cells and sheets', () => {
       (_, row) =>
         `<row r="${row + 1}" spans="1:3"><c r="A${row + 1}"><v>1</v></c><c r="C${row + 1}"><v>3</v></c></row>`,
     ).join('');
+
     const { totalColumns, totalRows, xml } = trimSheet(
       `<worksheet><sheetData>${rows}</sheetData></worksheet>`,
       { columns: 2, rows: 3 },

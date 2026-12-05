@@ -31,11 +31,11 @@ export const slidesArtifact: ArtifactKind<typeof slidesContent> = {
   content: slidesContent,
   instructions:
     'A slide deck the person can edit. Keep each slide to a title and up to five short lines. Put detail in `notes`. Rewrite the whole deck with `artifact_write`.',
-  toModel: (content, selection) => /* the deck as markdown, see the example */ '',
+  toModel: (content) => /* the deck as markdown, see the example */ '',
 }
 ```
 
-`instructions` tells the agent when to reach for the kind. `toModel` turns the stored JSON into the text `artifact_read` hands the model; `selection` is what the panel last sent as context, such as the slide the person is on.
+`instructions` tells the agent when to reach for the kind. `toModel` turns the stored JSON into the text `artifact_read` hands the model. The slide the person is on reaches the model through the panel context the component sets, not through `toModel`.
 
 ## 2. Give it to an agent
 

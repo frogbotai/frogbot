@@ -27,7 +27,6 @@ import { downloadFile, ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
 const OFFICE_NAME = /\.(?:docx|pptx|xlsx)$/i;
 
-/** For an adapter with only an Office file's text: it shows and saves as text, never as Office. */
 function textName(name: string): string {
   return OFFICE_NAME.test(name) ? `${name.replace(/\.[^.]+$/, '')}.txt` : name;
 }

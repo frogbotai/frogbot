@@ -16,6 +16,7 @@ import {
 const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const NS =
   'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1,
@@ -92,6 +93,7 @@ function deck({
 
   all.forEach((xml, index) => {
     files[`ppt/slides/slide${index + 1}.xml`] = xml;
+
     files[`ppt/slides/_rels/slide${index + 1}.xml.rels`] = rels([
       ['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'],
       ...(index === 0
@@ -263,11 +265,13 @@ describe('the PowerPoint viewer', () => {
 
   beforeEach(() => {
     made.length = 0;
+
     vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
       made.push(blob as Blob);
 
       return `blob:image-${made.length}`;
     });
+
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
   });
 
@@ -300,17 +304,21 @@ describe('the PowerPoint viewer', () => {
     expect(screen.getByRole('button', { name: 'Previous slide' })).toHaveProperty('disabled', true);
 
     await user.click(screen.getByRole('button', { name: 'Next slide' }));
+
     expect(screen.getByText('Slide 2 / 2')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Next slide' })).toHaveProperty('disabled', true);
     expect(screen.getByText('Second step')).toBeTruthy();
 
     fireEvent.keyDown(screen.getByRole('region', { name: 'Slide 2 of 2' }), { key: 'ArrowLeft' });
+
     expect(screen.getByRole('region', { name: 'Slide 1 of 2' })).toBeTruthy();
 
     fireEvent.keyDown(screen.getByRole('region', { name: 'Slide 1 of 2' }), { key: 'ArrowRight' });
+
     expect(screen.getByRole('region', { name: 'Slide 2 of 2' })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Slide 1' }));
+
     expect(screen.getByRole('button', { name: 'Slide 1' }).getAttribute('aria-current')).toBe(
       'true',
     );
@@ -326,11 +334,14 @@ describe('the PowerPoint viewer', () => {
     const details = summary.closest('details') as HTMLDetailsElement;
 
     expect(details.open).toBe(false);
+
     await user.click(summary);
+
     expect(details.open).toBe(true);
     expect(within(details).getByText('Thank the team')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Next slide' }));
+
     expect(screen.queryByText('Speaker notes')).toBeNull();
   });
 

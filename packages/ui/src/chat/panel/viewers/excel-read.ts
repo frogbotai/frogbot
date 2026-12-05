@@ -112,7 +112,6 @@ function decodeXml(value: string): string {
     .replace(/&amp;/g, '&');
 }
 
-/** Each sheet's worksheet part, by the sheet's name, from the workbook and its relationships. */
 function sheetPaths(files: Record<string, Uint8Array>): Map<string, string> {
   const workbook = files['xl/workbook.xml'];
   const rels = files['xl/_rels/workbook.xml.rels'];
@@ -204,6 +203,7 @@ export async function readWorkbook(buffer: ArrayBuffer, limits: ExcelLimits): Pr
         const rows = data
           .slice(0, limits.rows)
           .map((row) => row.slice(0, limits.columns).map(formatCell));
+
         const size = sizes.get(paths.get(sheet) ?? '');
         const width = Math.max(0, ...data.map((row) => row.length));
 

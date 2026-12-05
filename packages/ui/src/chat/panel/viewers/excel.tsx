@@ -15,7 +15,6 @@ import {
 import { officeMessage } from './office-zip.js';
 import { useOffice } from './use-office.js';
 
-/** Every row is one line this tall, as in the CSV viewer, so the grid can skip what's off screen. */
 const ROW_HEIGHT = 28;
 const OVERSCAN = 12;
 const FALLBACK_HEIGHT = 600;
@@ -57,6 +56,7 @@ export function sheetStatus(sheet: ExcelSheet, width: number): string {
     sheet.totalRows > shown
       ? `${formatCount(shown)} of ${plural(sheet.totalRows, 'row', 'rows')}`
       : plural(shown, 'row', 'rows');
+
   const columns =
     sheet.totalColumns > width
       ? `${formatCount(width)} of ${plural(sheet.totalColumns, 'column', 'columns')}`
@@ -160,7 +160,7 @@ function SheetTabs({
 }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     const to =
       event.key === 'Home'
@@ -179,13 +179,14 @@ function SheetTabs({
   };
 
   return (
-    <div aria-label="Sheets" className="fb-file-view__tabs" onKeyDown={onKeyDown} role="tablist">
+    <div aria-label="Sheets" className="fb-file-view__tabs" role="tablist">
       {sheets.map((item, index) => (
         <button
           aria-selected={index === active}
           className="fb-file-view__tab"
           key={`${index}:${item.name}`}
           onClick={() => onPick(index)}
+          onKeyDown={onKeyDown}
           ref={(node) => {
             tabs.current[index] = node;
           }}

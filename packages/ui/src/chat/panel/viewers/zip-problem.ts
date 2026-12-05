@@ -1,6 +1,5 @@
 const OLE_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
-/** The most of an OLE file read to look for its encryption stream. */
 const OLE_READ_LIMIT = 64 * 1024 * 1024;
 
 /** What the panel says about a password-protected Office file. */

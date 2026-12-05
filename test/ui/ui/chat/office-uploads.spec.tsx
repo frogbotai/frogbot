@@ -70,21 +70,26 @@ describe('Office files a person attached, in the chat panel', () => {
   beforeEach(() => {
     made.length = 0;
     clicked.length = 0;
+
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })),
     );
+
     vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
       made.push(blob as Blob);
 
       return `blob:made-${made.length}`;
     });
+
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
       this: HTMLAnchorElement,
     ) {
       clicked.push({ download: this.download, href: this.getAttribute('href') ?? '' });
     });
+
     window.history.replaceState(null, '', '/admin/chats/1');
   });
 
@@ -165,6 +170,7 @@ describe('Office files a person attached, in the chat panel', () => {
     await waitFor(() =>
       expect(within(chatPanel()).getByRole('heading', { name: 'Q3 Report' })).toBeTruthy(),
     );
+
     expect(within(chatPanel()).queryByText('# Q3 Report')).toBeNull();
   });
 });

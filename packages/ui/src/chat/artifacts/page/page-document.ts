@@ -61,10 +61,6 @@ export const PAGE_TOKENS = [
 
 const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,${PAGE_ERROR_CHARACTERS})},'*')}addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.type!=='${PAGE_THEME_MESSAGE}'||!d.tokens)return;var s=document.documentElement.style;s.colorScheme=d.dark?'dark':'light';for(var k in d.tokens)s.setProperty('--'+k,String(d.tokens[k]).replace(/[;{}<>]/g,''))});addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});addEventListener('load',function(){setTimeout(function(){var b=document.body;if(!b)return;var t=(b.innerText||'').trim();if(t||b.querySelector('canvas,svg,img,video,picture,input,button,select,textarea,iframe,object,embed'))return;var all=b.querySelectorAll('*');for(var i=0;i<all.length;i++){var c=getComputedStyle(all[i]);if(c.backgroundImage!=='none'||(c.backgroundColor!=='rgba(0, 0, 0, 0)'&&c.backgroundColor!=='transparent'&&all[i].offsetWidth>0&&all[i].offsetHeight>0))return}parent.postMessage({type:'${PAGE_BLANK_MESSAGE}'},'*')},${PAGE_BLANK_CHECK_MS})});document.addEventListener('click',function(e){var p=e.composedPath();for(var i=0;i<p.length;i++){var a=p[i];if(a.localName==='a'||a.localName==='area'){var h=a.getAttribute('href')||a.getAttribute('xlink:href');if(h&&h.charAt(0)!=='#')e.preventDefault();return}}},true)})()`;
 
-/**
- * The streaming preview's only script: it swaps in each version of the page the parent posts,
- * in place, so the frame never reloads and keeps its scroll position.
- */
 const PREVIEWER = `(function(){addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.type!=='${PAGE_PREVIEW_MESSAGE}'||typeof d.html!=='string')return;var b=document.body;b.innerHTML=d.html;b.className=typeof d.bodyClass==='string'?d.bodyClass:'';if(typeof d.bodyStyle==='string')b.setAttribute('style',d.bodyStyle);else b.removeAttribute('style')})})()`;
 
 function isTemplate(element: Element): element is HTMLTemplateElement {

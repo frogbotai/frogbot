@@ -24,14 +24,11 @@ export const slidesArtifact: ArtifactKind<typeof slidesContent> = {
   content: slidesContent,
   instructions:
     'A slide deck the person can edit. Keep each slide to a title and up to five short lines. Put detail in `notes`. Rewrite the whole deck with `artifact_write`.',
-  toModel: (content, selection) =>
-    [
-      typeof selection === 'string' ? `The person is on: ${selection}` : '',
-      ...content.slides.map(
+  toModel: (content) =>
+    content.slides
+      .map(
         (item, index) =>
           `## ${index + 1}. ${item.title}\n${item.body}${item.notes ? `\nNotes: ${item.notes}` : ''}`,
-      ),
-    ]
-      .filter(Boolean)
+      )
       .join('\n\n'),
 };

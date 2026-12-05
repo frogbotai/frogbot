@@ -22,10 +22,6 @@ function failure(error: unknown): OfficeFailure {
   return { error: error instanceof OfficeZipError ? error.reason : 'invalid' };
 }
 
-/**
- * How Word's built-in styles map to the document markup the viewer styles: a title, a subtitle,
- * quotes, captions and code, on top of mammoth's headings, lists, tables and footnotes.
- */
 const WORD_STYLE_MAP = [
   "p[style-name='Title'] => h1.docx-title:fresh",
   "p[style-name='Subtitle'] => p.docx-subtitle:fresh",
@@ -57,13 +53,8 @@ type WordParagraph = {
   styleName?: string | null;
 };
 
-type ParagraphTransform = (paragraph: WordParagraph) => WordParagraph;
+type WordElement = WordParagraph & { type?: string; children?: WordElement[] };
 
-type MammothWithTransforms = {
-  transforms?: { paragraph: (transform: ParagraphTransform) => (element: unknown) => unknown };
-};
-
-/** A plain paragraph aligned in Word keeps its alignment; a styled one keeps its style. */
 function alignParagraph(paragraph: WordParagraph): WordParagraph {
   const style = paragraph.alignment ? ALIGNED[paragraph.alignment] : undefined;
 
@@ -72,16 +63,21 @@ function alignParagraph(paragraph: WordParagraph): WordParagraph {
   return { ...paragraph, styleId: null, styleName: style };
 }
 
+function alignElements(element: WordElement): WordElement {
+  if (element.children) element.children = element.children.map(alignElements);
+
+  return element.type === 'paragraph' ? alignParagraph(element) : element;
+}
+
 async function convertWord(buffer: ArrayBuffer): Promise<{ html: string }> {
   const canonical = canonicalZip(new Uint8Array(buffer)).buffer;
   const { default: mammoth } = await import('mammoth');
   const input = { arrayBuffer: canonical, buffer: canonical };
-  const transforms = (mammoth as unknown as MammothWithTransforms).transforms;
   const result = await mammoth.convertToHtml(input, {
     idPrefix: 'docx-',
     includeEmbeddedStyleMap: false,
     styleMap: WORD_STYLE_MAP,
-    ...(transforms ? { transformDocument: transforms.paragraph(alignParagraph) } : {}),
+    transformDocument: alignElements,
   });
 
   return { html: result.value };

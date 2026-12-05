@@ -25,13 +25,11 @@ const STREAM_REFRESH_MS = 400;
 /** A live page that hasn't fired `load` by then is reported as stuck. */
 export const PAGE_LOAD_TIMEOUT_MS = 10_000;
 
-/** Ask agent to fix sends at most this many errors, each cut to this many characters. */
 const FIX_ERRORS = 3;
 const FIX_CHARACTERS = 200;
 
 type PageTheme = { dark: boolean; tokens: Record<string, string> };
 
-/** What's wrong with the live page, from the host: it showed nothing, or it never loaded. */
 type PageProblem = 'blank' | 'stuck';
 
 function isDark(element: Element | null): boolean {

@@ -65,8 +65,8 @@ describe('artifact kinds on an agent', () => {
       slidesArtifact.content.safeParse({ slides: [{ title: 'A', body: '- one' }] }).success,
     ).toBe(true);
     expect(slidesArtifact.content.safeParse({ slides: [] }).success).toBe(false);
-    expect(slidesArtifact.toModel?.({ slides: [{ title: 'A', body: '- one' }] }, 'A')).toBe(
-      'The person is on: A\n\n## 1. A\n- one',
+    expect(slidesArtifact.toModel?.({ slides: [{ title: 'A', body: '- one' }] })).toBe(
+      '## 1. A\n- one',
     );
   });
 

@@ -259,6 +259,7 @@ describe('file references', () => {
     await waitFor(() =>
       expect(adapter.fetch.mock.calls.some(([url]) => String(url).includes('/file/'))).toBe(true),
     );
+
     expect(await within(panel).findByText("This file isn't a readable Word file.")).toBeTruthy();
     expect(panel.querySelector('code')).toBeNull();
   });

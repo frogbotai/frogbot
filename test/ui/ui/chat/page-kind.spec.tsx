@@ -11,7 +11,11 @@ import {
   PAGE_THEME_MESSAGE,
   pageSrcdoc,
 } from '../../../../packages/ui/src/chat/artifacts/page/page-document';
-import type { ArtifactAction } from '../../../../packages/ui/src/chat/artifacts/types';
+import type {
+  ArtifactAction,
+  ArtifactViewBase,
+  ArtifactViewProps,
+} from '../../../../packages/ui/src/chat/artifacts/types';
 
 const artifact = {
   id: '7',
@@ -21,16 +25,26 @@ const artifact = {
   updatedBy: 'agent' as const,
 };
 
-function props(overrides: Partial<Parameters<typeof PageArtifact>[0]> = {}) {
-  return {
+type PageProps = ArtifactViewProps<string>;
+
+function props(
+  overrides: Partial<ArtifactViewBase<string>> & { content?: string; streaming?: boolean } = {},
+): PageProps {
+  const {
+    content = '<h1>Sum</h1><script>document.title = "ran"</script>',
+    streaming = false,
+    ...rest
+  } = overrides;
+  const base = {
     artifact,
-    content: '<h1>Sum</h1><script>document.title = "ran"</script>',
     setActions: vi.fn(),
     setContent: vi.fn(),
     setPanelContext: vi.fn(),
-    streaming: false,
-    ...overrides,
+    status: 'idle' as const,
+    ...rest,
   };
+
+  return streaming ? { ...base, streaming: true, content } : { ...base, streaming: false, content };
 }
 
 function frame(): HTMLIFrameElement {
@@ -238,6 +252,7 @@ describe('page kind', () => {
   it('makes the streaming preview inert, without inline handlers, and leaves the live page interactive', () => {
     const html =
       '<a href="https://x.test" onclick="steal()">x</a><img src="data:," onerror="boom()">';
+
     const preview = pageSrcdoc({ dark: false, html, nonce: 'abc', preview: true, tokens: {} });
 
     expect(preview).toContain('<body inert');
@@ -250,6 +265,7 @@ describe('page kind', () => {
     const { rerender } = render(
       <PageArtifact {...props({ streaming: true, content: '<h1>Sum</h1>' })} />,
     );
+
     const element = frame();
     const before = element.getAttribute('srcdoc');
     const post = vi.spyOn(element.contentWindow as Window, 'postMessage');
@@ -279,6 +295,7 @@ describe('page kind', () => {
         '*',
       ),
     );
+
     expect(frame()).toBe(element);
     expect(element.getAttribute('srcdoc')).toBe(before);
   });
@@ -425,7 +442,9 @@ describe('page kind', () => {
 
       return 'blob:page';
     });
+
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
       this: HTMLAnchorElement,
     ) {

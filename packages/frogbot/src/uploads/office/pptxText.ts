@@ -103,7 +103,6 @@ function paragraphs(xml: string): string[] {
     .filter((text) => text !== '');
 }
 
-/** The notes page's own text: its body placeholder, not the slide image or the slide number. */
 function notes(xml: string): string[] {
   return Array.from(xml.matchAll(SHAPE), ([shape]) => shape)
     .filter((shape) => /<p:ph\b[^>]*type="body"/.test(shape))
@@ -126,6 +125,7 @@ export function pptxText(archive: Uint8Array): string {
       const notesPath = relationships(files, path).find(({ type }) =>
         type.endsWith('/notesSlide'),
       )?.target;
+
       const notesData = notesPath ? files[notesPath] : undefined;
       const spoken = notesData ? notes(strFromU8(notesData)) : [];
       const section = [`## Slide ${index + 1}`, ...lines];

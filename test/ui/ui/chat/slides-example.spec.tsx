@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SlidesPanel } from '../../../../examples/slides/src/slides/SlidesPanel';
-import type { ArtifactAction } from '../../../../packages/ui/src/chat/artifacts/types';
+import type {
+  ArtifactAction,
+  ArtifactViewBase,
+  ArtifactViewProps,
+} from '../../../../packages/ui/src/chat/artifacts/types';
 import {
   type SidePanelContextValue,
   SidePanelHost,
@@ -18,23 +22,29 @@ const artifact = {
   updatedBy: 'agent' as const,
 };
 
-const deck = {
+type Deck = { slides: { title: string; body: string; notes?: string }[] };
+
+const deck: Deck = {
   slides: [
     { title: 'Why now', body: '- Customers asked\n- Costs fell' },
     { title: 'Plan', body: '- Ship in May' },
   ],
 };
 
-function props(overrides: Partial<Parameters<typeof SlidesPanel>[0]> = {}) {
-  return {
+function props(
+  overrides: Partial<ArtifactViewBase<Deck>> & { content?: Deck; streaming?: boolean } = {},
+): ArtifactViewProps<Deck> {
+  const { content = deck, streaming = false, ...rest } = overrides;
+  const base = {
     artifact,
-    content: deck,
     setActions: vi.fn(),
     setContent: vi.fn(),
     setPanelContext: vi.fn(),
-    streaming: false,
-    ...overrides,
+    status: 'idle' as const,
+    ...rest,
   };
+
+  return streaming ? { ...base, streaming: true, content } : { ...base, streaming: false, content };
 }
 
 let panel: SidePanelContextValue;
@@ -59,7 +69,7 @@ describe('the slides example kind', () => {
       vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })),
     );
 
-    let actions: readonly ArtifactAction[] = [];
+    let actions: readonly ArtifactAction<Deck>[] = [];
 
     render(
       <SidePanelProvider param={false}>
@@ -71,7 +81,7 @@ describe('the slides example kind', () => {
     );
 
     act(() => void panel.open({ id: 'artifact:3', kind: 'artifact', label: 'Launch' }));
-    act(() => actions[0]?.onSelect());
+    act(() => void actions[0]?.onSelect({ content: undefined, title: 'Launch' }));
 
     const presenting = screen.getByRole('dialog', { name: 'Presenting' });
 
@@ -88,7 +98,7 @@ describe('the slides example kind', () => {
   });
 
   it('draws partial content while the agent streams, read-only', () => {
-    const partial = { slides: [{ title: 'Why now' }, {}] } as unknown as typeof deck;
+    const partial = { slides: [{ title: 'Why now' }, {}] } as unknown as Deck;
 
     render(<SlidesPanel {...props({ content: partial, streaming: true })} />);
 
@@ -100,7 +110,7 @@ describe('the slides example kind', () => {
   });
 
   it('says it is writing before the first slide arrives', () => {
-    render(<SlidesPanel {...props({ content: {} as typeof deck, streaming: true })} />);
+    render(<SlidesPanel {...props({ content: {} as Deck, streaming: true })} />);
 
     expect(screen.getByText('Writing slides…')).toBeTruthy();
   });
@@ -119,7 +129,7 @@ describe('the slides example kind', () => {
 
   it('names the slide in the composer chip and adds Present to the menu', () => {
     const setPanelContext = vi.fn();
-    let actions: readonly ArtifactAction[] = [];
+    let actions: readonly ArtifactAction<Deck>[] = [];
 
     render(
       <SlidesPanel {...props({ setActions: (next) => void (actions = next), setPanelContext })} />,
