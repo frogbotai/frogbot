@@ -121,17 +121,20 @@ export async function resolveMemoryTarget({
 
   if (args.overrideAccess === false && scope === 'me' && !req.user) throw new Forbidden(req.t);
 
+  const agent = findAgent(frogbot, args.agent);
   const scopeId = await resolveMemoryScope({
     options: adapter,
     scope,
     req,
-    agent: findAgent(frogbot, args.agent),
+    agent,
     chat: args.chat,
   });
 
   const target: MemoryTarget = { req, namespace: adapter.namespace ?? '', scope, scopeId };
 
-  if (args.overrideAccess === false) await checkMemoryAccess({ adapter, kind, target });
+  if (args.overrideAccess === false) {
+    await checkMemoryAccess({ adapter, ...(agent ? { agent: agent.slug } : {}), kind, target });
+  }
 
   return { adapter, target };
 }

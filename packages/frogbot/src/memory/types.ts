@@ -37,7 +37,13 @@ export type MemoryScope = (
 ) => number | string | null | undefined | Promise<number | string | null | undefined>;
 
 /** What a memory access function receives. */
-export type MemoryAccessArgs = { req: FrogBotRequest; scope: string; scopeId: string };
+export type MemoryAccessArgs = {
+  req: FrogBotRequest;
+  scope: string;
+  scopeId: string;
+  /** The agent slug, when an agent's own run or a call that names `agent` makes the call. */
+  agent?: string;
+};
 
 /** Who may read and write the shared scopes (`agent`, `team` and custom words) when access is checked. */
 export type MemoryAccess = {
