@@ -197,7 +197,6 @@ describe('createRestChatAdapter', () => {
       'POST /frogbot/chat/compact': () => Response.json({ message: { id: 'compaction-1' } }),
       'POST /frogbot/chat/suggest-title': () => Response.json({ suggestion: 'Night frogs' }),
       'GET /agents/support agent/chats/chat 1/pending': () => Response.json({ state: 'awaiting' }),
-      'POST /payload-preferences/chat-detail': () => Response.json({ doc: {} }),
       'GET /turns?depth=0&limit=0&sort=createdAt&where[chat][equals]=chat+1': () =>
         Response.json({
           docs: [
@@ -229,8 +228,6 @@ describe('createRestChatAdapter', () => {
     await expect(adapter.suggestChatTitle?.('chat 1')).resolves.toBe('Night frogs');
     await expect(adapter.loadTurnState?.('support agent', 'chat 1')).resolves.toBe('awaiting');
 
-    await adapter.saveDetail?.('focus');
-
     expect(calls.map(({ method, path, body }) => [method, path, body])).toEqual([
       [
         'GET',
@@ -245,7 +242,6 @@ describe('createRestChatAdapter', () => {
       ['POST', '/frogbot/chat/compact', { chatId: 'chat 1' }],
       ['POST', '/frogbot/chat/suggest-title', { chatId: 'chat 1' }],
       ['GET', '/agents/support agent/chats/chat 1/pending', undefined],
-      ['POST', '/payload-preferences/chat-detail', { value: 'focus' }],
     ]);
   });
 

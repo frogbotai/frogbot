@@ -1,35 +1,33 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
 import { useChatDetail } from '../../../../packages/ui/src/chat/use-chat-detail';
 
 describe('useChatDetail', () => {
-  it('keeps a newer pick when an older pick fails to save', async () => {
-    const saves: { resolve: () => void; reject: () => void }[] = [];
+  it('follows the detail set in code, with no saved pick of its own', () => {
+    const { result, rerender } = renderHook(
+      ({ detail }: { detail?: 'verbose' | 'focus' }) =>
+        useChatDetail({ detail, providerDetail: 'focus', agentDefault: 'verbose' }),
+      { initialProps: {} },
+    );
 
-    const adapter = {
-      saveDetail: () =>
-        new Promise<void>((resolve, reject) => {
-          saves.push({ resolve, reject });
-        }),
-    } as unknown as ChatPlatformAdapter;
+    expect(result.current.level).toBe('focus');
 
-    const first = renderHook(() => useChatDetail({ adapter, saved: 'normal' }));
+    rerender({ detail: 'verbose' });
 
-    act(() => first.result.current.pick('focus'));
-    act(() => first.result.current.pick('verbose'));
+    expect(result.current.level).toBe('verbose');
+    expect('pick' in result.current).toBe(false);
+  });
 
-    await act(async () => {
-      saves[1].resolve();
-      saves[0].reject();
-      await Promise.resolve();
+  it('adds streamed summaries over loaded ones and ignores malformed ones', () => {
+    const { result } = renderHook(() => useChatDetail({ loaded: { 'a+1': 'Read a page' } }));
+
+    act(() => {
+      result.current.receive({ type: 'data-summary', data: { key: 'a+1', text: 'Read docs' } });
+      result.current.receive({ type: 'data-summary', data: { key: 'b+1' } });
+      result.current.receive({ type: 'data-other', data: { key: 'c+1', text: 'x' } });
     });
 
-    first.unmount();
-
-    const again = renderHook(() => useChatDetail({ adapter, saved: 'normal' }));
-
-    expect(again.result.current.level).toBe('verbose');
+    expect(result.current.summaries).toEqual({ 'a+1': 'Read docs' });
   });
 });

@@ -3,7 +3,14 @@ import type { AnyTool } from 'frogbot/internal';
 import { write_todos } from 'frogbot/tools';
 import { z } from 'zod';
 
-import { agentSlug, chatsSlug, messagesSlug, toolRunPath, turnsSlug } from '../shared';
+import {
+  agentSlug,
+  chatsSlug,
+  detailAgentSlugs,
+  messagesSlug,
+  toolRunPath,
+  turnsSlug,
+} from '../shared';
 
 const urlInput = z.object({ url: z.string() });
 const commandInput = z.object({ command: z.string() });
@@ -128,7 +135,8 @@ const messages: Array<Pick<UIMessage, 'id' | 'role' | 'parts'>> = [
 
 /**
  * Creates a chat whose reply ran several reads, commands, a failed command, a to-do card and a
- * call waiting for approval. `?approval=0` leaves the approval out, so the composer shows.
+ * call waiting for approval. `?approval=0` leaves the approval out, so the composer shows, and
+ * `?detail=verbose` or `?detail=focus` gives the chat to an agent with that `chat.detail`.
  */
 export const toolRunEndpoint: Endpoint = {
   path: toolRunPath,
@@ -136,14 +144,18 @@ export const toolRunEndpoint: Endpoint = {
   handler: async (req) => {
     if (!req.user) return new Response(null, { status: 401 });
 
+    const search = new URL(req.url ?? 'http://localhost').searchParams;
+    const approval = search.get('approval') !== '0';
+    const detail = search.get('detail');
+
+    const agent = detail === 'verbose' || detail === 'focus' ? detailAgentSlugs[detail] : agentSlug;
+
     const chat = await req.frogbot.create({
       collection: chatsSlug,
-      data: { title: 'Staging deploy', user: req.user.id, agent: agentSlug },
+      data: { title: 'Staging deploy', user: req.user.id, agent },
       overrideAccess: true,
       req,
     });
-
-    const approval = new URL(req.url ?? 'http://localhost').searchParams.get('approval') !== '0';
 
     for (const message of messages) {
       const parts = approval

@@ -385,8 +385,11 @@ describe('MessageParts', () => {
 });
 
 describe('resolveChatDetail', () => {
-  it('takes the person’s pick, then the agent default, then normal', () => {
-    expect(resolveChatDetail({ picked: 'focus', agentDefault: 'verbose' })).toBe('focus');
+  it('takes the Chat prop, then the provider prop, then the agent default, then normal', () => {
+    expect(
+      resolveChatDetail({ detail: 'focus', providerDetail: 'normal', agentDefault: 'verbose' }),
+    ).toBe('focus');
+    expect(resolveChatDetail({ providerDetail: 'normal', agentDefault: 'verbose' })).toBe('normal');
     expect(resolveChatDetail({ agentDefault: 'verbose' })).toBe('verbose');
     expect(resolveChatDetail({})).toBe('normal');
   });

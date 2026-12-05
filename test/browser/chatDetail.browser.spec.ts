@@ -12,38 +12,26 @@ test.setTimeout(120_000);
 
 const firstLine = 'Read 3 pages, used Search docs ×2, ran a command';
 
-async function openToolRun(page: Page, { approval = true } = {}) {
+type Level = 'verbose' | 'normal' | 'focus';
+
+async function openToolRun(
+  page: Page,
+  { approval = true, detail = 'normal' }: { approval?: boolean; detail?: Level } = {},
+) {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
-  const created = await page.request.post(`/api${toolRunPath}${approval ? '' : '?approval=0'}`);
+  const query = new URLSearchParams({
+    ...(approval ? {} : { approval: '0' }),
+    ...(detail === 'normal' ? {} : { detail }),
+  });
+
+  const created = await page.request.post(`/api${toolRunPath}?${query}`);
 
   expect(created.ok()).toBe(true);
 
   const { chatId } = (await created.json()) as { chatId: string | number };
 
   await page.goto(`/collections/${chatsSlug}/${chatId}`);
-  await expect(page.getByText('Redeploying staging now.')).toBeVisible();
-}
-
-async function pick(page: Page, level: 'Verbose' | 'Normal' | 'Focus') {
-  const saved = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === '/api/payload-preferences/chat-detail' &&
-      response.request().method() === 'POST',
-  );
-
-  await page.getByRole('button', { name: /^Detail: / }).click();
-  await page.getByRole('menuitemradio', { name: level }).click();
-  expect((await saved).ok()).toBe(true);
-}
-
-async function save(page: Page, level: 'verbose' | 'normal' | 'focus') {
-  const saved = await page.request.post('/api/payload-preferences/chat-detail', {
-    data: { value: level },
-  });
-
-  expect(saved.ok()).toBe(true);
-  await page.reload();
   await expect(page.getByText('Redeploying staging now.')).toBeVisible();
 }
 
@@ -77,35 +65,51 @@ test('folds each run into a worded line that opens to its cards, keeping the err
   await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(7);
 });
 
-test('switches between verbose, normal and focus, and keeps the pick after a reload', async ({
+test('shows every level the agent’s chat.detail sets, with no detail control in the composer', async ({
   page,
 }) => {
-  await openToolRun(page, { approval: false });
-  await pick(page, 'Verbose');
+  await openToolRun(page, { approval: false, detail: 'verbose' });
 
+  await expect(page.locator('.fb-chat__composer')).toBeVisible();
+  await expect(page.getByRole('button', { name: /detail/i })).toHaveCount(0);
   await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
   await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
   await expect(thread(page).locator('[data-part="reasoning"]:visible')).toHaveCount(2);
 
-  await pick(page, 'Focus');
+  await openToolRun(page, { approval: false, detail: 'focus' });
 
   await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
   await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
+  await expect(thread(page).locator('[data-part="tool"][data-state="output-error"]')).toBeVisible();
   await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
+});
 
-  await page.reload();
+test('fits the mobile composer controls on one row inside the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openToolRun(page, { approval: false });
 
-  await expect(page.getByRole('button', { name: /^Detail: / })).toContainText('Focus');
-  await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
+  const composer = page.locator('.fb-chat__composer');
+  const box = await composer.boundingBox();
+
+  expect(box).not.toBeNull();
+
+  const buttons = await composer.getByRole('button').filter({ visible: true }).all();
+
+  expect(buttons.length).toBeGreaterThan(0);
+
+  for (const button of buttons) {
+    const control = await button.boundingBox();
+
+    expect(control!.x).toBeGreaterThanOrEqual(0);
+    expect(control!.x + control!.width).toBeLessThanOrEqual(375);
+  }
 });
 
 test('screenshots every level, width and theme', async ({ page }) => {
   test.skip(!shots, 'Set CHAT_DETAIL_SCREENSHOTS to a folder to save the PR screenshots.');
 
-  await openToolRun(page);
-
   for (const level of ['verbose', 'normal', 'focus'] as const) {
-    await save(page, level);
+    await openToolRun(page, { detail: level });
 
     for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: width === 375 ? 2200 : 1600 });
@@ -136,10 +140,8 @@ test('screenshots every level, width and theme', async ({ page }) => {
         theme,
       );
 
-      await page.getByRole('button', { name: /^Detail: / }).click();
-      await expect(page.getByRole('menuitemradio', { name: 'Focus' })).toBeVisible();
-      await page.screenshot({ path: path.join(shots!, `menu-${width}-${theme}.png`) });
-      await page.keyboard.press('Escape');
+      await expect(page.locator('.fb-chat__composer')).toBeVisible();
+      await page.screenshot({ path: path.join(shots!, `composer-${width}-${theme}.png`) });
     }
   }
 });

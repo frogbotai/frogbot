@@ -3,20 +3,18 @@
 import type { ChatDetail } from '@frogbotai/protocol';
 import { useState } from 'react';
 
-import type { ChatPlatformAdapter } from './adapter.js';
 import { resolveChatDetail } from './part-runs.js';
 
 export type UseChatDetailOptions = {
-  adapter: ChatPlatformAdapter;
-  /** The person's saved pick, from the manifest. */
-  saved?: ChatDetail;
+  /** The `detail` prop on `<Chat>`. */
+  detail?: ChatDetail;
+  /** The `detail` prop on `<ChatProvider>`. */
+  providerDetail?: ChatDetail;
   /** The agent's `chat.detail`. */
   agentDefault?: ChatDetail;
   /** Summaries that came with loaded messages. */
   loaded?: Readonly<Record<string, string>>;
 };
-
-const picks = new WeakMap<ChatPlatformAdapter, ChatDetail>();
 
 function isSummary(data: unknown): data is { key: string; text: string } {
   const { key, text } = (data ?? {}) as Record<string, unknown>;
@@ -24,22 +22,17 @@ function isSummary(data: unknown): data is { key: string; text: string } {
   return typeof key === 'string' && typeof text === 'string';
 }
 
-/** The chat's detail level and run summaries, with the person's pick saved through the adapter. */
-export function useChatDetail({ adapter, saved, agentDefault, loaded }: UseChatDetailOptions) {
-  const [picked, setPicked] = useState(() => picks.get(adapter) ?? saved);
+/** The chat's detail level, set in code, and the summaries of its folded runs. */
+export function useChatDetail({
+  detail,
+  providerDetail,
+  agentDefault,
+  loaded,
+}: UseChatDetailOptions) {
   const [streamed, setStreamed] = useState<Record<string, string>>({});
 
-  const level = resolveChatDetail({ picked, agentDefault });
+  const level = resolveChatDetail({ detail, providerDetail, agentDefault });
   const summaries = { ...loaded, ...streamed };
-
-  const pick = (next: ChatDetail) => {
-    picks.set(adapter, next);
-    setPicked(next);
-
-    void adapter.saveDetail?.(next).catch(() => {
-      if (picks.get(adapter) === next) picks.delete(adapter);
-    });
-  };
 
   const receive = (part: { type: string; data?: unknown }) => {
     if (part.type !== 'data-summary' || !isSummary(part.data)) return;
@@ -49,5 +42,5 @@ export function useChatDetail({ adapter, saved, agentDefault, loaded }: UseChatD
     setStreamed((current) => ({ ...current, [key]: text }));
   };
 
-  return { level, summaries, pick, receive };
+  return { level, summaries, receive };
 }

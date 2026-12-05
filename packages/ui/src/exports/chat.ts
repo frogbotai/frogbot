@@ -53,8 +53,6 @@ export { ComposerSelect } from '../chat/composer-select.js';
 export { copyMarkdown } from '../chat/copy-markdown.js';
 export type { DataPartValue, DataRenderer } from '../chat/data-part.js';
 export { DataPart } from '../chat/data-part.js';
-export type { DetailSelectProps } from '../chat/detail-select.js';
-export { DetailSelect } from '../chat/detail-select.js';
 export { FilePart } from '../chat/file-part.js';
 export type { PageContextPartData, PastePartData, PromptPartData } from '../chat/flag-parts.js';
 export { formatMessageTimestamp } from '../chat/format-timestamp.js';
@@ -140,4 +138,4 @@ export {
 export type { TranscriptionStatus } from '../chat/use-transcription.js';
 export { useTranscription } from '../chat/use-transcription.js';
 export { FetchPageToolRender, WebSearchToolRender } from '../chat/web-tool-cards.js';
-export type { ChatManifest } from '@frogbotai/protocol';
+export type { ChatDetail, ChatManifest } from '@frogbotai/protocol';

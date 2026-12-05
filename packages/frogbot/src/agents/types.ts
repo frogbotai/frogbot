@@ -91,8 +91,8 @@ export type { AgentProfile, AgentReasoningOption };
 
 export type AgentChatOptions = {
   /**
-   * How much of a turn's work the chat shows until a person picks a level in the chat:
-   * `verbose` every tool call and thinking block, `normal` each run of them folded into one line,
+   * How much of a turn's work the agent's chats show, unless `<ChatProvider detail>` or
+   * `<Chat detail>` sets it: `verbose` every tool call and thinking block, `normal` each run of them folded into one line,
    * `focus` only the answer.
    * @default 'normal'
    */

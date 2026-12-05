@@ -389,7 +389,7 @@ From the moment a message is sent until the reply ends, a logo pulses in a row b
 
 ## Detail levels
 
-A tool-heavy turn can make dozens of calls before it answers. The chat folds them so the answer stays in view. A person picks how much to see from the **Detail** menu in the composer:
+A tool-heavy turn can make dozens of calls before it answers. The chat folds them so the answer stays in view. You set how much it shows in code. There is no picker in the chat:
 
 | Level | Shows |
 | --- | --- |
@@ -397,11 +397,11 @@ A tool-heavy turn can make dozens of calls before it answers. The chat folds the
 | Normal | Each run of tool calls and thinking between two pieces of the answer as one line, such as "Read 3 pages, ran a command". Clicking the line opens the run's cards. |
 | Focus | Only the answer. A reply with no answer text, such as one stopped early, shows its runs as Normal does. |
 
-A failed or denied call, a call waiting for approval, and an interactive card, such as `write_todos` or a question, never fold: they show as their own rows at every level. A tool's card is interactive when it sets [`ownRow`](/agents/overview#tool-options); client tools do by default. Display cards, such as web search results or `read_todos`, fold with the run and show when the line opens. While a run streams, its last 2 steps show, with the older ones behind a line worded like the folded one (or "N earlier steps" until the first call ends); the run folds into its line once the answer starts or the turn ends. Folded steps, and runs Focus hides, stay mounted, so a card keeps its state when the line opens. A line too long for its row wraps to two lines and shows in full as a tooltip.
+A failed, denied or stopped call, a call waiting for approval, and an interactive card, such as `write_todos` or a question, never fold: they show as their own rows at every level. A tool's card is interactive when it sets [`ownRow`](/agents/overview#tool-options); client tools do by default. Display cards, such as web search results or `read_todos`, fold with the run and show when the line opens. While a run streams, its last 2 steps show, with the older ones behind a line worded like the folded one (or "N earlier steps" until the first call ends); the run folds into its line once the answer starts or the turn ends. Folded steps, and runs Focus hides, stay mounted, so a card keeps its state when the line opens. A line too long for its row wraps to two lines and shows in full as a tooltip.
 
-When a person stops a turn, a call still running shows as **Stopped**. The server stores it as a failed call, so after a reload it reads **Failed**.
+When a person stops a turn, a call still running leaves its line and shows as its own **Stopped** row, at Focus too. The server stores it as a failed call, so after a reload it reads **Failed**.
 
-The pick is saved to the person's account, in the same preferences store as list columns, and applies to every chat; there is no per-chat level yet. Until they pick, the chat uses the agent's `chat.detail`, and `normal` when it sets none:
+Set the level for an agent's chats, in the admin and in any `<Chat>`, with the agent's `chat.detail`. It is `normal` when unset:
 
 ```ts
 export const researcher: AgentConfig = {
@@ -410,6 +410,22 @@ export const researcher: AgentConfig = {
   chat: { detail: 'focus' },
 }
 ```
+
+A custom React app can set the level for every chat with [`<ChatProvider detail>`](/chat/ui-provider#provider-props), or for one chat with [`<Chat detail>`](/chat/ui-chat). `<Chat detail>` wins over the provider, and the provider wins over the agent. To let people choose, keep their choice wherever your app keeps settings, such as a settings page or an account menu, and pass it in:
+
+```tsx
+import { Chat, ChatProvider, type ChatDetail } from '@frogbotai/ui/chat'
+
+export function SupportChat({ detail }: { detail: ChatDetail }) {
+  return (
+    <ChatProvider adapter={adapter} detail={detail}>
+      <Chat agent="support" />
+    </ChatProvider>
+  )
+}
+```
+
+A new value applies at once. Folded steps stay mounted, so no card loses its state.
 
 ### How a line is worded
 

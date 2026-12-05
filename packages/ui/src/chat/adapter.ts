@@ -1,9 +1,4 @@
-import type {
-  ChannelThreadReference,
-  ChatDetail,
-  ChatManifest,
-  TurnState,
-} from '@frogbotai/protocol';
+import type { ChannelThreadReference, ChatManifest, TurnState } from '@frogbotai/protocol';
 import type { ChatTransport, UIMessage } from 'ai';
 
 import type { ToolPartValue } from './tool-registry.js';
@@ -110,8 +105,6 @@ export type ChatPlatformAdapter = {
     message: UIMessage,
   ) => Record<string, unknown> | Promise<Record<string, unknown>>;
   executeClientTool?: (name: string, input: unknown) => unknown;
-  /** Saves the person's detail level, which the manifest's `detail` returns next time. */
-  saveDetail?: (detail: ChatDetail) => Promise<void>;
   /** Hands a queued message to the running turn, which takes it at its next step. */
   steerMessage?: (chatId: ChatId, message: UIMessage) => Promise<void>;
 };

@@ -134,13 +134,18 @@ export function fallbackSummary({
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** The level a chat shows: the person's pick, else the agent's default, else `normal`. */
+/**
+ * The level a chat shows: `<Chat detail>`, else `<ChatProvider detail>`, else the agent's
+ * `chat.detail`, else `normal`.
+ */
 export function resolveChatDetail({
-  picked,
+  detail,
+  providerDetail,
   agentDefault,
 }: {
-  picked?: ChatDetail;
+  detail?: ChatDetail;
+  providerDetail?: ChatDetail;
   agentDefault?: ChatDetail;
 }): ChatDetail {
-  return picked ?? agentDefault ?? 'normal';
+  return detail ?? providerDetail ?? agentDefault ?? 'normal';
 }
