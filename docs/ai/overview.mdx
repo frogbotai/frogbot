@@ -131,6 +131,7 @@ A provider's `models` list decides what the app can use, while an [agent's `mode
 | `access` | `AIAccessConfig` | Every category allows signed-in users | Access rules per operation category. See [Control access](#control-access). |
 | `deploymentId` | `string` | `FROGBOT_DEPLOYMENT_ID`, then `'local'` | Added to every AI span as the `frogbot.deployment` attribute. |
 | `telemetry` | `AITelemetryConfig` | Enabled | Span registration settings. See [Trace calls](#trace-calls). |
+| `chat` | `AIChatConfig` | — | The agent New chat opens, and whether people can pick the agent and model. See [Chat options](#chat-options). |
 
 ### Compaction options
 
@@ -139,6 +140,13 @@ A provider's `models` list decides what the app can use, while an [agent's `mode
 | `auto` | `boolean` | `true` | Summarize a chat's older messages before a model step whose prompt would reach the ceiling, and once when the provider rejects a prompt as too long. `false` leaves only [`/compact`](/chat/ui-chat#typed-commands) and `POST /api/frogbot/chat/compact`. |
 | `buffer` | `number` | 10% of the window, at least `16_000` when the window is `32_000` or more | Tokens kept free below the model's context window. The ceiling is the window less this. A non-negative integer. |
 | `keep` | `number` | `15_000` | About how many tokens of the newest messages stay whole after the summary. The latest exchange always stays. A non-negative integer. |
+
+### Chat options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `defaultAgent` | `string` | The first agent the person can use | Slug of the agent New chat opens. Startup fails when it names no configured agent, or one that is `mode: 'subagent'` or `hidden`. A person who can't use it gets the first agent they can. See [Choose what New chat opens](/chat/overview#choose-what-new-chat-opens). |
+| `pickers` | `boolean` | `true` | `false` hides the chat's agent, model and reasoning pickers and ignores saved picks, so New chat always opens `defaultAgent` with its default model. |
 
 ### Built-in provider options
 

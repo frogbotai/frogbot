@@ -1,5 +1,6 @@
 import type {
   AgentManifestEntry as ProtocolAgentManifestEntry,
+  AgentMode,
   AgentProfile,
   AgentReasoningOption,
 } from '@frogbotai/protocol';
@@ -87,7 +88,7 @@ export type AgentPieceTrigger<TTrigger extends PieceTriggerReference = PieceTrig
         (TTrigger extends { type: 'polling' } ? { schedule?: AgentSchedule } : { schedule?: never })
     : never;
 
-export type { AgentProfile, AgentReasoningOption };
+export type { AgentMode, AgentProfile, AgentReasoningOption };
 
 /** Builds an agent's instructions once per run from that run's request. */
 export type AgentInstructions = ({ req }: { req: FrogBotRequest }) => string | Promise<string>;
@@ -98,6 +99,10 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   /** Fixed text, or a function called once per run with the run's `req`. */
   instructions: string | AgentInstructions;
   profile?: AgentProfile;
+  /** `primary`: people chat with it. `subagent`: only other agents call it, and direct chat turns are refused. Default: `all`. */
+  mode?: AgentMode;
+  /** Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. */
+  hidden?: boolean;
   channels?: readonly ChannelPieceInstance[];
   skills?: readonly SkillConfig[];
   /** Gives the agent the memory tools and its memories in the prompt. Needs the root `memory` adapter. */
@@ -133,6 +138,8 @@ export type AgentManifestEntry = ProtocolAgentManifestEntry<AgentModelId>;
 export type AgentManifest = {
   defaultAgent: string;
   agents: AgentManifestEntry[];
+  /** `false` when `ai.chat.pickers` turns the chat's agent and model pickers off. */
+  pickers?: false;
 };
 
 type AgentRunOpts = (

@@ -225,6 +225,13 @@ export type SanitizedAICompactionConfig = {
   keep: number;
 };
 
+export type AIChatConfig = {
+  /** The agent New chat opens. It must be a configured agent that isn't `subagent` or `hidden`. Default: the first agent the person can use. */
+  defaultAgent?: string;
+  /** `false` hides the agent, model and reasoning pickers and ignores saved picks. Default: `true`. */
+  pickers?: boolean;
+};
+
 export type AIConfig = {
   providers: ProviderConfig;
   routers?: Record<string, RouterConfig>;
@@ -242,6 +249,8 @@ export type AIConfig = {
   /** Deployment identifier attached to telemetry spans. Default: `FROGBOT_DEPLOYMENT_ID` env or `'local'`. */
   deploymentId?: string;
   telemetry?: AITelemetryConfig;
+  /** What New chat opens, and whether people can pick the agent and model. */
+  chat?: AIChatConfig;
 };
 
 export type SanitizedAITelemetryConfig = {
@@ -263,6 +272,7 @@ export type SanitizedAIConfig = {
   hooks: SanitizedAIHooks;
   access: Required<AIAccessConfig>;
   telemetry: SanitizedAITelemetryConfig;
+  chat?: AIChatConfig;
   usage: {
     slug: string;
   };

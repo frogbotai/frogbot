@@ -8,7 +8,12 @@ export type AgentErrorCode =
   | 'agent.model-not-allowed'
   | 'agent.no-model-available'
   | 'agent.reasoning-unavailable'
+  | 'agent.primary-only'
+  | 'agent.subagent-only'
   | 'auth.unauthenticated';
+
+/** Who can start a chat with an agent: people (`primary`), only other agents (`subagent`), or both (`all`). */
+export type AgentMode = 'primary' | 'subagent' | 'all';
 
 export type AgentProfile = {
   name?: string;
@@ -32,6 +37,10 @@ export type AgentManifestEntry<TModel extends string = string> = {
   slug: string;
   label: string;
   source: 'config' | 'collection';
+  /** Who can chat with the agent. A listed agent is `primary` or `all`. */
+  mode?: AgentMode;
+  /** Set on an agent kept out of pickers and @mentions. It is listed so its existing chats still open. */
+  hidden?: true;
   defaultModel: TModel;
   models: TModel[];
   names?: Partial<Record<TModel, string>>;

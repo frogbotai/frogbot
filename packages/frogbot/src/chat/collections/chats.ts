@@ -1,5 +1,8 @@
+import { assertAgentAccess, assertChattable, getAgent } from '../../agents/service.js';
 import type { Access, CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
+import { frogbotError } from '../../errors/catalog.js';
+import type { FieldHook } from '../../fields/config/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { resolveChannelLabel } from '../channelLabel.js';
 
@@ -20,6 +23,43 @@ const owner: Access = ({ req }) => {
 };
 
 const readOnly = { create: () => false, update: () => false };
+
+const chattableAgent: FieldHook = async ({
+  req,
+  value,
+  previousValue,
+  operation,
+  overrideAccess,
+}) => {
+  if (overrideAccess || value == null || (operation === 'update' && value === previousValue)) {
+    return value;
+  }
+
+  if (typeof value !== 'string' || !value) {
+    const message = '`agent` must be an agent slug.';
+
+    throw frogbotError('request.invalid', {
+      detail: message,
+      fields: [{ path: 'agent', message }],
+    });
+  }
+
+  const agent = getAgent({ req, slug: value });
+
+  await assertAgentAccess({ req, agent });
+  assertChattable({ agent });
+
+  if (agent.config.hidden) {
+    const message = `Agent '${value}' is hidden, so a chat can't move to it.`;
+
+    throw frogbotError('request.invalid', {
+      detail: message,
+      fields: [{ path: 'agent', message }],
+    });
+  }
+
+  return value;
+};
 
 export function defaultChatsCollection({
   slug,
@@ -60,7 +100,7 @@ export function defaultChatsCollection({
           beforeChange: [({ req, value }) => value ?? userID(req)],
         },
       },
-      { name: 'agent', type: 'text', index: true },
+      { name: 'agent', type: 'text', index: true, hooks: { beforeChange: [chattableAgent] } },
       {
         name: 'channel',
         type: 'text',

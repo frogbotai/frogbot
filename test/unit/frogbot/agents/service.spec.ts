@@ -428,6 +428,7 @@ describe('agent service', () => {
           slug: 'support',
           label: 'support',
           source: 'config',
+          mode: 'all',
           defaultModel: 'bedrock/us.amazon.nova-micro-v1:0',
           models: ['bedrock/us.amazon.nova-micro-v1:0', OPENAI_OTHER],
           names: { 'bedrock/us.amazon.nova-micro-v1:0': 'Nova Micro (US)' },
@@ -618,6 +619,7 @@ describe('agent service', () => {
       slug: 'support',
       label: 'support',
       source: 'config',
+      mode: 'all',
       defaultModel: OPENAI_TEST,
       models: [OPENAI_TEST, OPENAI_OTHER],
     });
