@@ -84,7 +84,7 @@ describe('summarizeRuns', () => {
     });
   });
 
-  it('gives each summary only its own tool’s calls, with output once they finish', () => {
+  it('gives each summary only its own tool’s finished calls, with their output', () => {
     const summary = vi.fn(() => 'searched');
     const search = tool('search', { summary });
 
@@ -100,8 +100,14 @@ describe('summarizeRuns', () => {
     });
 
     expect(summary).toHaveBeenCalledWith(
-      expect.objectContaining({ calls: [{ input: 'x', output: 1 }, { input: { id: 'c' } }] }),
+      expect.objectContaining({ calls: [{ input: 'x', output: 1 }] }),
     );
+  });
+
+  it('makes no past-tense claim for a call still running or stopped before it finished', () => {
+    expect(
+      summarize([call('read_page', 'a', { state: 'input-available', output: undefined }), text]),
+    ).toEqual({ 'a+1': 'Used Read page' });
   });
 
   it('splits a run at failed, denied and approval-waiting calls, and at interactive cards', () => {
