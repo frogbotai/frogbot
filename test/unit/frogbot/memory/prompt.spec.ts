@@ -223,6 +223,33 @@ describe('pinned memory prompt', () => {
     );
   });
 
+  it('does not let joiners and variation selectors alternate into a hidden payload', () => {
+    const out = stripHidden('a\u200D\uFE00\u200C\uFE05\u200D\uFE0A\u200C\uFE03b');
+
+    expect(out.match(/[\u200C\u200D]|[\uFE00-\uFE0F]/gu)?.length ?? 0).toBeLessThanOrEqual(1);
+  });
+
+  it('does not rebuild a variation-selector run once joiner runs are removed', () => {
+    const out = stripHidden('a\uFE00\u200D\u200D\uFE01\u200D\u200D\uFE02\u200D\u200D\uFE03b');
+
+    expect(out).toBe(stripHidden(out));
+    expect(out).not.toMatch(/[\uFE00-\uFE0F]{2,}/u);
+  });
+
+  it('renders the same line whether the text was stripped once or twice', () => {
+    const raw = 'x\uFE00\u200D\u200D\uFE01\u200D\u200D\uFE02y';
+    const line = memoryLine({ id: '1', scope: 'me', text: raw });
+
+    expect(line).toBe(memoryLine({ id: '1', scope: 'me', text: stripHidden(raw) }));
+    expect(line).not.toMatch(/[\uFE00-\uFE0F]{2,}/u);
+  });
+
+  it('orders a custom scope named like an Object.prototype key', () => {
+    expect(
+      renderPinnedMemories({ memories: [], scopes: ['me', 'constructor', 'agent', 'team'] }),
+    ).toContain('Scopes: team, constructor, agent, me.');
+  });
+
   it('strips common invisible fillers', () => {
     expect(stripHidden('a\u00ADb\u034Fc\u115Fd\u1160e\u17B4f\u17B5g\u3164h\uFFA0i\u{E01EF}j')).toBe(
       'abcdefghij',
