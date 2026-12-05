@@ -39,6 +39,7 @@ import {
   costLogs,
   costsPath,
   deliberatorEfforts,
+  detailAgentSlugs,
   hiddenSettings,
   insightsPath,
   labelOptions,
@@ -434,6 +435,22 @@ export default buildConfig({
       tools: [question, slack, ...toolRunTools],
     },
     {
+      slug: detailAgentSlugs.verbose,
+      model: 'browser/questioner',
+      instructions: 'Ask before acting.',
+      access: ({ req }) => Boolean(req.user),
+      tools: toolRunTools,
+      chat: { detail: 'verbose' },
+    },
+    {
+      slug: detailAgentSlugs.focus,
+      model: 'browser/questioner',
+      instructions: 'Ask before acting.',
+      access: ({ req }) => Boolean(req.user),
+      tools: toolRunTools,
+      chat: { detail: 'focus' },
+    },
+    {
       slug: pickerAgentSlug,
       model: { default: 'browser/questioner', options: '*' },
       instructions: 'Choose a model before acting.',
@@ -482,11 +499,7 @@ export default buildConfig({
         await req.frogbot.db.deleteMany({
           collection: 'payload-preferences',
           where: {
-            or: [
-              { key: { equals: chatPicksPreference } },
-              { key: { equals: 'chat-detail' } },
-              { key: { like: 'collection-' } },
-            ],
+            or: [{ key: { equals: chatPicksPreference } }, { key: { like: 'collection-' } }],
           },
         });
 

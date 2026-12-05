@@ -31,6 +31,10 @@ export const robotSettings = { label: 'Robot', path: 'robot' };
 export const hiddenSettings = { label: 'Vault', path: 'vault' };
 export const agentSlug = 'questioner';
 export const pickerAgentSlug = 'picker';
+export const detailAgentSlugs = {
+  verbose: 'questioner-verbose',
+  focus: 'questioner-focus',
+} as const;
 export const searchAgentSlug = 'searcher';
 export const ownSearchAgentSlug = 'own-searcher';
 export const searchChatPath = '/browser/search-chat';

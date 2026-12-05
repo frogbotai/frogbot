@@ -40,7 +40,6 @@ import {
 } from './composer/composer.js';
 import type { ComposerCommand } from './composer/context.js';
 import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
-import { DetailSelect } from './detail-select.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { Message } from './message.js';
@@ -115,6 +114,12 @@ export type ChatProps = {
   initialMessages?: UIMessage[];
   /** The summaries of `initialMessages`' folded runs, by run key. */
   initialSummaries?: Record<string, string>;
+  /**
+   * How much of a turn's work the chat shows: `verbose` every step, `normal` each run folded into
+   * one line, `focus` only the answer. Wins over `<ChatProvider detail>` and the agent's
+   * `chat.detail`; `normal` when none is set.
+   */
+  detail?: ChatDetail;
   initialChat?: ChatDocument;
   chatId?: string | number;
   defaultChatId?: string | number;
@@ -200,7 +205,7 @@ export function Chat(props: ChatProps) {
       adapter={provider.adapter}
       agents={provider.manifest.agents}
       speak={provider.manifest.speak ? provider.adapter.speak : undefined}
-      savedDetail={provider.manifest.detail}
+      providerDetail={provider.detail}
       toolRenderers={provider.toolRenderers}
       commands={provider.commands}
     />
@@ -214,7 +219,7 @@ type ChatInnerProps = ChatProps & {
   commands?: readonly ComposerCommand[];
   modelInputs?: ComposerModelInput[];
   modelName?: string;
-  savedDetail?: ChatDetail;
+  providerDetail?: ChatDetail;
   speak?: ChatPlatformAdapter['speak'];
   toolRenderers: readonly ToolRenderer[];
 };
@@ -228,6 +233,7 @@ function ChatInner({
   composerEndSlot,
   composerStartSlot,
   defaultChatId,
+  detail: detailProp,
   dockBlocking = false,
   dockSlot,
   emptyContent,
@@ -257,7 +263,7 @@ function ChatInner({
   submitContent = 'Send',
   chatId: controlledChatId,
   chatIdControlled,
-  savedDetail,
+  providerDetail,
   speak,
   throttle,
   toolRenderers,
@@ -311,8 +317,8 @@ function ChatInner({
   const toolOutputAdded = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
   const detail = useChatDetail({
-    adapter,
-    saved: savedDetail,
+    detail: detailProp,
+    providerDetail,
     agentDefault: agents.find(({ slug }) => slug === agent)?.detail,
     loaded: { ...initialSummaries, ...history.summaries },
   });
@@ -1084,6 +1090,7 @@ function ChatInner({
     toolLabels: agentEntry?.toolLabels,
     ownRow: (part: ToolPartValue) =>
       hasOwnRow(part) ||
+      (aborted && (part.state === 'input-streaming' || part.state === 'input-available')) ||
       pendingToolCallIds.has(part.toolCallId) ||
       dockedToolCallIds.has(part.toolCallId) ||
       (agentEntry?.ownRowTools?.includes(getToolName(part)) ?? false),
@@ -1340,11 +1347,14 @@ function ChatInner({
               onSubmit={submit}
               placeholder={placeholder}
               startSlot={
-                <>
-                  {composerStartSlot}
-                  <DetailSelect value={detail.level} onChange={detail.pick} />
-                  {approvalSwitch}
-                </>
+                approvalSwitch ? (
+                  <>
+                    {composerStartSlot}
+                    {approvalSwitch}
+                  </>
+                ) : (
+                  composerStartSlot
+                )
               }
               endSlot={composerEndSlot}
               submitContent={submitContent}

@@ -33,6 +33,4 @@ export type ChatManifest<TModel extends string = string> = {
   pickers?: false;
   /** Read aloud is available: the adapter's `speak` may be called. */
   speak?: boolean;
-  /** The person's saved detail level, which wins over the agent's `detail`. */
-  detail?: ChatDetail;
 };

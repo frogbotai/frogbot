@@ -1,13 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import type { ChatInit, UIMessage } from 'ai';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   messages: [] as UIMessage[],
   options: undefined as ChatInit<UIMessage> | undefined,
-  saveDetail: vi.fn(() => Promise.resolve()),
-  manifestDetail: undefined as 'verbose' | 'normal' | 'focus' | undefined,
+  status: 'ready' as 'ready' | 'streaming',
+  providerDetail: undefined as 'verbose' | 'normal' | 'focus' | undefined,
   agentDetail: undefined as 'verbose' | 'normal' | 'focus' | undefined,
   ownRowTools: undefined as string[] | undefined,
   adapter: undefined as unknown,
@@ -19,7 +18,7 @@ vi.mock('@ai-sdk/react', () => ({
     state.options = options;
 
     return {
-      status: 'ready',
+      status: state.status,
       messages: state.messages,
       sendMessage: vi.fn(),
       stop: vi.fn(),
@@ -36,13 +35,12 @@ vi.mock('../../../../packages/ui/src/chat/provider', () => ({
     adapter: (state.adapter ??= {
       createTransport: () => ({}),
       loadMessages: vi.fn(),
-      saveDetail: state.saveDetail,
     }),
+    ...(state.providerDetail ? { detail: state.providerDetail } : {}),
     loading: false,
     manifest: {
       defaultAgent: 'support',
       transcribe: false,
-      ...(state.manifestDetail ? { detail: state.manifestDetail } : {}),
       agents: [
         {
           slug: 'support',
@@ -96,13 +94,14 @@ const reply: UIMessage = {
   ],
 };
 
-const detail = () => screen.getByRole('button', { name: /^Detail: / });
+const tools = () => document.querySelectorAll('[data-part="tool"]:not([hidden] *)');
+const lines = () => document.querySelectorAll('[data-part="run"]:not([hidden])');
 
 describe('Chat detail level', () => {
   beforeEach(() => {
     state.messages = [reply];
-    state.saveDetail.mockClear();
-    state.manifestDetail = undefined;
+    state.status = 'ready';
+    state.providerDetail = undefined;
     state.agentDetail = undefined;
     state.ownRowTools = undefined;
     state.adapter = undefined;
@@ -112,36 +111,52 @@ describe('Chat detail level', () => {
   it('folds runs at normal by default, labelled from the agent’s tool labels', () => {
     render(<Chat agent="support" />);
 
-    expect(detail().textContent).toContain('Normal');
     expect(screen.getByRole('button', { name: 'Used Read page ×2' })).toBeTruthy();
+    expect(tools()).toHaveLength(0);
   });
 
-  it('starts at the agent’s default, and the person’s saved pick wins over it', () => {
+  it('puts no detail control in the composer', () => {
+    render(<Chat agent="support" />);
+
+    expect(screen.queryByRole('button', { name: /detail/i })).toBeNull();
+    expect(
+      document.querySelector('.fb-composer .fb-composer-select[aria-label^="Detail"]'),
+    ).toBeNull();
+  });
+
+  it('takes the Chat prop over the provider prop, and the provider prop over the agent’s default', () => {
     state.agentDetail = 'verbose';
 
-    const { unmount } = render(<Chat agent="support" />);
+    const first = render(<Chat agent="support" />);
 
-    expect(detail().textContent).toContain('Verbose');
-    expect(document.querySelectorAll('[data-part="tool"]')).toHaveLength(2);
+    expect(tools()).toHaveLength(2);
+    expect(lines()).toHaveLength(0);
 
-    unmount();
+    first.unmount();
 
-    state.manifestDetail = 'focus';
-    render(<Chat agent="support" />);
+    state.providerDetail = 'normal';
 
-    expect(detail().textContent).toContain('Focus');
-    expect(document.querySelectorAll('[data-part="run"]:not([hidden])')).toHaveLength(0);
+    const second = render(<Chat agent="support" />);
+
+    expect(lines()).toHaveLength(1);
+
+    second.unmount();
+
+    render(<Chat agent="support" detail="focus" />);
+
+    expect(lines()).toHaveLength(0);
+    expect(screen.getByText('Here is what I found.')).toBeTruthy();
   });
 
-  it('saves a new pick through the adapter and applies it at once', async () => {
-    const user = userEvent.setup();
+  it('applies a new detail prop at once, keeping the folded cards mounted', () => {
+    const { rerender } = render(<Chat agent="support" detail="focus" />);
 
-    render(<Chat agent="support" />);
-    await user.click(detail());
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Verbose/ }));
-
-    expect(state.saveDetail).toHaveBeenCalledWith('verbose');
     expect(document.querySelectorAll('[data-part="tool"]')).toHaveLength(2);
+    expect(tools()).toHaveLength(0);
+
+    rerender(<Chat agent="support" detail="verbose" />);
+
+    expect(tools()).toHaveLength(2);
   });
 
   it('words a line with summaries from loaded messages, then from the stream', () => {
@@ -170,16 +185,39 @@ describe('Chat detail level', () => {
     expect(document.querySelectorAll('[data-part="tool"]')).toHaveLength(2);
   });
 
-  it('keeps a new pick when the chat remounts with the same adapter', async () => {
-    const user = userEvent.setup();
-    const first = render(<Chat agent="support" />);
+  it.each(['normal', 'focus'] as const)(
+    'shows a call stopped mid-run as its own Stopped row at %s, out of the folded line',
+    (level) => {
+      state.status = 'streaming';
 
-    await user.click(detail());
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Focus/ }));
-    first.unmount();
+      state.messages = [
+        {
+          ...reply,
+          parts: [
+            reply.parts[2],
+            reply.parts[0],
+            reply.parts[1],
+            {
+              type: 'tool-read_page',
+              toolCallId: 'c',
+              state: 'input-available',
+              input: { url: 'c' },
+            },
+          ],
+        },
+      ];
 
-    render(<Chat agent="support" />);
+      const { rerender } = render(<Chat agent="support" detail={level} />);
 
-    expect(detail().textContent).toContain('Focus');
-  });
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+      state.status = 'ready';
+      rerender(<Chat agent="support" detail={level} />);
+
+      const shown = [...tools()];
+
+      expect(shown).toHaveLength(1);
+      expect(shown[0]?.textContent).toContain('Stopped');
+      expect(lines()).toHaveLength(level === 'normal' ? 1 : 0);
+    },
+  );
 });

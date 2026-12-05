@@ -47,6 +47,7 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `model` | `string` | The agent's default | Model ID sent with each message. Must be one of the agent's allowed models. It also decides which files the composer accepts; see [Attachments](#attachments) and [Composer selectors](#composer-selectors). |
 | `reasoning` | `string` | `Default` level | Reasoning option key sent with each message. |
 | `initialMessages` | `UIMessage[]` | `[]` | Messages to show before history loads. Stored history replaces them once the active chat loads. |
+| `detail` | `'verbose' \| 'normal' \| 'focus'` | `<ChatProvider detail>`, else the agent's `chat.detail`, else `'normal'` | How much of a turn's work the chat shows. See [Detail levels](/chat/overview#detail-levels). |
 | `initialSummaries` | `Record<string, string>` | — | The words of `initialMessages`' [folded lines](/chat/overview#detail-levels), by run key, from each message's `summaries` field. Without them, lines show each tool's label and a count until history loads. |
 | `initialChat` | `ChatDocument` | — | The active chat's document, when your server already has it. Used only when its `id` matches the active chat. See [Channel conversations](#channel-conversations). |
 | `chatId` | `string \| number` | — | Controlled active chat ID. Passing the prop, even as `undefined`, makes selection controlled; `undefined` shows a new conversation. |
