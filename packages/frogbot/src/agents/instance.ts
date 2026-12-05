@@ -17,7 +17,7 @@ import { resolveModelDefaultReasoning } from '../ai/reasoning.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { AIOutput, SanitizedAIConfig } from '../ai/types.js';
 import { resolveChatContext } from '../chat/chatContext.js';
-import { toCompactedModelMessages } from '../chat/compaction/history.js';
+import { compactionEpoch, toCompactedModelMessages } from '../chat/compaction/history.js';
 import type { CompactionRun } from '../chat/compaction/run.js';
 import { compactionStep, createCompactionRun, overflowRetry } from '../chat/compaction/run.js';
 import type { CompactionParts } from '../chat/compaction/stream.js';
@@ -31,13 +31,15 @@ import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn, releaseTurn } from '../chat/turn/state.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
+import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
 import type { MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
-import { startAfterTurn } from '../memory/agent.js';
-import { pinnedMemoryPrompt, recallMemories, withRecalled } from '../memory/prompt.js';
-import { markMemoryAgentRun } from '../memory/run-context.js';
+import type { CompactionInput } from '../memory/agent.js';
+import { startAfterTurn, startBeforeCompaction } from '../memory/agent.js';
+import { lastUserIndex, recallHits, recallMemories, withRecalled } from '../memory/prompt.js';
+import { markMemoryAgentRun, memoryRun } from '../memory/run-context.js';
 import { canUseTool, NO_TOOL_ACCESS } from '../tools/access.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
 import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
@@ -48,13 +50,18 @@ import { reasoningAuthor, stepReasoning } from '../uploads/foreignReasoning.js';
 import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
-import { resolveAgentInstructions } from './instructions.js';
+import type { BuildSections } from './context/chat.js';
+import { rebuildBaseline, startChatContext } from './context/chat.js';
+import { noticeRule, promptSections, renderSections } from './context/sections.js';
+import type { ChatBaseline, TurnContextFilter } from './context/store.js';
+import { isTurnContext, resolveTurnContexts, scopeKey, turnContextsOf } from './context/store.js';
 import type { CacheTtl } from './promptCache.js';
 import {
   cachedInstructions,
   cacheTtl,
   coreBreakpoints,
   markLastMessage,
+  plainInstructions,
   runCacheTtl,
   systemCacheTtl,
   withoutAnyCacheControl,
@@ -101,6 +108,9 @@ type AgentRun = {
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
   instructions?: string;
+  instructionsTail?: string[];
+  baseline?: ChatBaseline;
+  turnContext?: ModelMessage;
   cacheTtl: CacheTtl;
 };
 
@@ -166,14 +176,70 @@ export function createAgentInstance(
 
       const mcpToolNames = Object.keys(run.mcpTools);
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
-      const base = await resolveAgentInstructions(agentConfig, req);
-      const instructions = memory ? `${base}\n\n${await pinnedMemoryPrompt(memory)}` : base;
+      const build: BuildSections = (section) =>
+        promptSections({
+          config: agentConfig,
+          req,
+          ...(memory
+            ? { memory: { source: memory, ...(section === undefined ? {} : { section }) } }
+            : {}),
+        });
 
-      run.instructions = instructions;
+      const history = chatId === undefined ? undefined : options.compaction?.history;
+      const scopes = memory ? await (await memoryRun(memory)).resolved() : [];
+      const readable = scopeKey(scopes);
+      const contexts = turnContextsOf(call.messages ?? []);
+      let filter: TurnContextFilter = { readable: new Set(readable) };
+
+      const refresh = async (id: DocID, compaction?: string) => {
+        run.baseline = await rebuildBaseline({
+          req,
+          chatId: id,
+          compaction,
+          scopes: readable,
+          build,
+        });
+
+        run.instructions = renderSections(run.baseline.sections);
+        run.instructionsTail = [noticeRule(run.baseline.id)];
+        run.turnContext = undefined;
+
+        return [run.instructions, ...run.instructionsTail];
+      };
+
+      if (chatId !== undefined && history) {
+        const chat = await startChatContext({
+          req,
+          agent: agentConfig.slug,
+          chatId,
+          history,
+          contexts,
+          scopes,
+          build,
+          ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
+        });
+
+        run.baseline = chat.baseline;
+        run.turnContext = chat.turn;
+        run.instructions = renderSections(chat.baseline.sections);
+        run.instructionsTail = [noticeRule(chat.baseline.id)];
+        filter = { baseline: chat.baseline.id, readable: chat.readable, stale: chat.stale };
+
+        if (run.compaction) {
+          const compaction = run.compaction;
+
+          compaction.contexts = new Map(chat.saved ? [...contexts, chat.saved] : contexts);
+          compaction.replay = { readable: chat.readable, stale: chat.stale };
+          compaction.rebuild = () => refresh(chatId, compactionEpoch(compaction.history));
+        }
+      } else {
+        run.instructions = renderSections((await build()).sections);
+      }
 
       return {
         ...call,
-        instructions: cachedInstructions(instructions, run.cacheTtl),
+        ...(call.messages ? { messages: resolveTurnContexts(call.messages, filter) } : {}),
+        instructions: cachedInstructions(run.instructions, run.cacheTtl, run.instructionsTail),
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
         ...(mcpToolNames.length === 0 ? {} : { tools: { ...tools, ...run.mcpTools } }),
@@ -277,7 +343,9 @@ export function createAgentInstance(
               hashes: run.hashes,
             });
 
-          if (memory && stepNumber === 0) run.recalled = recallMemories(memory, messages);
+          if (memory && stepNumber === 0 && !run.baseline) {
+            run.recalled = recallMemories(memory, messages);
+          }
 
           const compacted = run.compaction
             ? await compactionStep({
@@ -294,7 +362,21 @@ export function createAgentInstance(
               ? messages
               : [...messages, ...steeredMessages];
 
-          const stepMessages = withRecalled(compacted, await run.recalled);
+          const compaction = run.compaction ? compactionEpoch(run.compaction.history) : undefined;
+          if (
+            chatId !== undefined &&
+            run.baseline !== undefined &&
+            compaction !== run.baseline.compaction
+          ) {
+            await refresh(chatId, compaction);
+          }
+
+          const stepMessages = withRecalled(
+            compacted,
+            run.turnContext ?? (await run.recalled),
+            lastUserIndex(compacted.slice(0, compacted.length - steeredMessages.length)),
+          );
+
           const middleware = [
             reasoningAuthor(model),
             ...(run.compaction && config.compaction.auto ? [overflowRetry(run.compaction)] : []),
@@ -308,8 +390,12 @@ export function createAgentInstance(
             model: wrapLanguageModel({ model: run.op.chatModel(model), middleware }),
             providerOptions,
             instructions: fit.system
-              ? cachedInstructions(run.instructions!, systemCacheTtl(shaped, run.cacheTtl))
-              : { role: 'system', content: run.instructions! },
+              ? cachedInstructions(
+                  run.instructions!,
+                  systemCacheTtl(shaped, run.cacheTtl),
+                  run.instructionsTail,
+                )
+              : plainInstructions(run.instructions!, run.instructionsTail),
             messages: fit.tail ? markLastMessage(shaped, ttl) : shaped.map(withoutAnyCacheControl),
           };
         },
@@ -453,6 +539,21 @@ export function createAgentInstance(
               tools,
               options: options.compaction,
               abortSignal: call.abortSignal,
+              ...(agentConfig.memory
+                ? {
+                    beforeCompaction: (input: CompactionInput) =>
+                      startBeforeCompaction(
+                        {
+                          req,
+                          agent: markMemoryAgentRun({
+                            slug: agentConfig.slug,
+                            chatId: options.chatId,
+                          }),
+                        },
+                        input,
+                      ),
+                  }
+                : {}),
               cacheTtl,
             }),
           }
@@ -519,7 +620,7 @@ export function createAgentInstance(
             ModelMessage[] | undefined) ?? []);
 
     startAfterTurn({ req: req!, agent: markMemoryAgentRun({ slug: agentConfig.slug, chatId }) }, [
-      ...input,
+      ...input.filter((message) => !isTurnContext(message)),
       ...response,
     ]);
   };

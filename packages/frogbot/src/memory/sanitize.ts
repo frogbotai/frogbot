@@ -7,7 +7,7 @@ import type { MemoryAdapter } from './types.js';
 
 const METHODS = ['save', 'search', 'list', 'get', 'update', 'forget'] as const;
 
-const OPTIONAL = ['collection', 'init', 'afterTurn'] as const;
+const OPTIONAL = ['collection', 'init', 'afterTurn', 'beforeCompaction', 'context'] as const;
 
 const SCOPE_WORD = /^[a-z][a-z0-9_-]*$/;
 

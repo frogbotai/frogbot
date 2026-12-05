@@ -59,10 +59,13 @@ export function stripHidden<T extends string | null | undefined>(value: T): T {
   return text as T;
 }
 
+/** Removes hidden characters and escapes `&`, `<` and `>`, so saved text can't open or close a prompt tag. */
+export function escapeMemoryText(text: string): string {
+  return stripHidden(text).replace(/[&<>]/g, (char) => ESCAPES[char] ?? char);
+}
+
 function flatten(text: string): string {
-  return stripHidden(text)
-    .replace(LINE_BREAKS, ' ')
-    .replace(/[&<>]/g, (char) => ESCAPES[char] ?? char);
+  return escapeMemoryText(text.replace(LINE_BREAKS, ' '));
 }
 
 /** A memory as one prompt line, `- [id] (scope, key) text`, with hidden characters removed, escaped, and line breaks folded to spaces. */

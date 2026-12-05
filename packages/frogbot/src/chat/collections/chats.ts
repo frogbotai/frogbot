@@ -99,6 +99,13 @@ export function defaultChatsCollection({
       { name: 'lastMessageAt', type: 'date', index: true },
       { name: 'autoApprove', type: 'checkbox', defaultValue: false },
       {
+        name: 'instructions',
+        type: 'json',
+        access: { read: () => false, create: () => false, update: () => false },
+        admin: { hidden: true },
+        jsonSchema: [() => ({ tsType: "import('frogbot').ChatBaseline" })],
+      },
+      {
         name: 'todos',
         type: 'json',
         jsonSchema: [() => ({ tsType: "import('frogbot/tools').TodoItem[]" })],

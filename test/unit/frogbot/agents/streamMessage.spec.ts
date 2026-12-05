@@ -661,9 +661,9 @@ describe('agent persisted stream with the installed AI SDK', () => {
     await result.consumeStream();
     await writing.promise;
 
-    expect(frogbot.update).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ collection: 'chats', id: 'chat-1' }),
-    );
+    expect(
+      frogbot.update.mock.calls.filter(([args]) => 'lastMessageAt' in (args.data ?? {})),
+    ).toEqual([[expect.objectContaining({ collection: 'chats', id: 'chat-1' })]]);
 
     write.reject(new Error('Assistant write failed'));
 

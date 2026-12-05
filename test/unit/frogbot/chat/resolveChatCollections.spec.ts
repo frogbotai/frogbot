@@ -107,6 +107,7 @@ describe('resolveChatCollections', () => {
       'channelLabel',
       'lastMessageAt',
       'autoApprove',
+      'instructions',
       'todos',
     ]);
   });
@@ -216,18 +217,21 @@ describe('resolveChatCollections', () => {
     );
   });
 
-  it.each(['user', 'channel', 'externalId', 'channelKey', 'channelThread', 'channelLabel'])(
-    'throws when a marked chat collection redefines `%s`',
-    (name) => {
-      expect(() =>
-        resolveChatCollections(
-          make([{ slug: 'convos', chat: true, fields: [{ name, type: 'text' }] }]),
-        ),
-      ).toThrow(
-        `[frogbot] Field '${name}' on collection 'convos' is reserved by chat persistence.`,
-      );
-    },
-  );
+  it.each([
+    'user',
+    'channel',
+    'externalId',
+    'channelKey',
+    'channelThread',
+    'channelLabel',
+    'instructions',
+  ])('throws when a marked chat collection redefines `%s`', (name) => {
+    expect(() =>
+      resolveChatCollections(
+        make([{ slug: 'convos', chat: true, fields: [{ name, type: 'text' }] }]),
+      ),
+    ).toThrow(`[frogbot] Field '${name}' on collection 'convos' is reserved by chat persistence.`);
+  });
 
   it.each([
     'id',
@@ -239,6 +243,7 @@ describe('resolveChatCollections', () => {
     'reasoning',
     'author',
     'settlements',
+    'context',
     'version',
   ])('throws when a marked message collection redefines `%s`', (name) => {
     expect(() =>

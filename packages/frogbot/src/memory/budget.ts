@@ -18,6 +18,13 @@ export function pinnedHeading(scope: string, tokens: number): string {
   return `### ${scope} (about ${tokens} of ${PINNED_TOKEN_BUDGET} tokens pinned)`;
 }
 
+const HEADING = new RegExp(`^### .+ \\(about \\d+ of ${PINNED_TOKEN_BUDGET} tokens pinned\\)$`);
+
+/** Whether a prompt line is a pinned heading from `pinnedHeading`. */
+export function isPinnedHeading(line: string): boolean {
+  return HEADING.test(line);
+}
+
 function headingLength(scope: string): number {
   return weightedLength(pinnedHeading(scope, PINNED_TOKEN_BUDGET));
 }

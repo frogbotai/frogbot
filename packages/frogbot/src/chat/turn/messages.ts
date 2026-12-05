@@ -1,6 +1,7 @@
 import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage } from 'ai';
 import { getToolName, isToolUIPart } from 'ai';
 
+import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
@@ -99,7 +100,11 @@ export async function findMessage({
     overrideAccess: true,
   });
 
-  return (message ?? undefined) as TurnMessageDocument | undefined;
+  if (!message) return undefined;
+
+  const { [TURN_CONTEXT_FIELD]: _context, ...visible } = message as Record<string, unknown>;
+
+  return visible as TurnMessageDocument;
 }
 
 export async function findTurnMessage({
