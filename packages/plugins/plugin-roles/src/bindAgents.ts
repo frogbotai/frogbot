@@ -1,6 +1,7 @@
 import type { AgentConfig, FrogBotConfig } from 'frogbot';
 
 import { bindCompiledAccess, compiledAccess, isCompiledAccess } from './allow.js';
+import { assertListed } from './errors.js';
 import type { RoleResolver } from './types.js';
 
 type ConfiguredTool = NonNullable<AgentConfig['tools']>[number];
@@ -17,11 +18,9 @@ function bindRunAccess<T>(
     if (typeof clause === 'object') {
       throw new Error(`[plugin-roles] own clauses cannot be used on ${where}.`);
     }
-
-    if (typeof clause === 'string' && !listed.has(clause)) {
-      throw new Error(`[plugin-roles] Role '${clause}' is not listed in rolesPlugin().`);
-    }
   }
+
+  assertListed(access[compiledAccess].clauses, where, listed);
 
   return bindCompiledAccess(access, {
     booleanOnly: true,
@@ -38,7 +37,7 @@ function bindTool<T extends ConfiguredTool>(
 ): T {
   if (typeof tool !== 'object') return tool;
 
-  const where = `tool '${'slug' in tool ? String(tool.slug) : 'a tool'}'`;
+  const where = 'slug' in tool ? `tool '${String(tool.slug)}'` : 'a tool';
 
   if ('access' in tool && isCompiledAccess(tool.access)) {
     return { ...tool, access: bindRunAccess(tool.access, where, listed, resolver) };

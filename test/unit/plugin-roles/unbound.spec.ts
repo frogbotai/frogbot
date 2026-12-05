@@ -150,7 +150,7 @@ describe('allow() that plugin-roles never bound', () => {
 
     await expect(
       agent.access!({ req: requestFor(config, ['finance']), agent: {} } as never),
-    ).rejects.toThrow("Role 'financ' is not listed");
+    ).rejects.toThrow("Role 'financ' on");
   });
 
   it('does not let anyone in when a function clause returns a Where on a later agent', async () => {

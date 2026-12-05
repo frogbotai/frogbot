@@ -1,6 +1,7 @@
 import type { FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
+import { assertListed } from './errors.js';
 import { listedRolesForRequest, resolveRequestRoles, resolverForRequest } from './resolve.js';
 import type {
   BooleanClause,
@@ -48,25 +49,32 @@ function ownWhere(req: FrogBotRequest, field: string, polymorphic: boolean): Whe
   return { [field]: { equals: value } };
 }
 
+const booleanOnlyKeys = ['agent', 'call', 'model', 'scope', 'siblingData'];
+
+function slugOf(value: unknown): string | undefined {
+  const slug = (value as { slug?: unknown } | undefined)?.slug;
+
+  return typeof slug === 'string' ? slug : undefined;
+}
+
+function unboundWhere(args: RoleAccessArgs): string {
+  const tool = 'tool' in args ? slugOf(args.tool) : undefined;
+  if (tool) return `tool '${tool}'`;
+  const agent = 'agent' in args ? slugOf(args.agent) : undefined;
+  if (agent) return `agent '${agent}'`;
+
+  return 'an access function added after plugin-roles';
+}
+
 function requestBinding<TArgs extends RoleAccessArgs>(
   args: TArgs,
   clauses: readonly Clause<TArgs>[],
 ): CompiledBinding {
   const listed = listedRolesForRequest(args.req);
-
-  if (listed) {
-    for (const clause of clauses) {
-      const role =
-        typeof clause === 'function' ? undefined : isOwnClause(clause) ? clause.role : clause;
-
-      if (role !== undefined && !listed.has(role)) {
-        throw new Error(`[plugin-roles] Role '${role}' is not listed in rolesPlugin().`);
-      }
-    }
-  }
+  if (listed) assertListed(clauses, unboundWhere(args), listed);
 
   return {
-    booleanOnly: 'agent' in args,
+    booleanOnly: booleanOnlyKeys.some((key) => key in args),
     polymorphicOwnFields: new Set(),
     resolver: resolverForRequest(args.req),
     roles: listed ?? new Set(),

@@ -19,7 +19,7 @@ type Entry = {
   async?: true;
 };
 
-const cache = new WeakMap<object, Map<RoleResolver, Entry>>();
+const cache = new WeakMap<object, Map<object, Entry>>();
 
 const resolving = new AsyncLocalStorage<ReadonlySet<Entry>>();
 
@@ -120,7 +120,9 @@ function entryFor(req: FrogBotRequest, resolver: RoleResolver): Entry | undefine
     cache.set(user, entries);
   }
 
-  const cached = entries.get(resolver);
+  const configured = configuredForRequest(req);
+  const key: object = configured?.resolver === resolver ? configured : resolver;
+  const cached = entries.get(key);
   if (cached) {
     if (!cached.settled && !cached.failed && resolving.getStore()?.has(cached)) {
       throw reentered(req);
@@ -132,10 +134,10 @@ function entryFor(req: FrogBotRequest, resolver: RoleResolver): Entry | undefine
   const owner = entries;
   const entry: Entry = { promise: Promise.resolve([]) };
   const drop = () => {
-    if (owner.get(resolver) === entry) owner.delete(resolver);
+    if (owner.get(key) === entry) owner.delete(key);
   };
 
-  owner.set(resolver, entry);
+  owner.set(key, entry);
   resolving.run(new Set(resolving.getStore()).add(entry), () => run(req, resolver, entry, drop));
 
   return entry;

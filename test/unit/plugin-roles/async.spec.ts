@@ -327,13 +327,13 @@ describe('allow() on agents and tools', () => {
   it('rejects unknown roles and own clauses at boot', () => {
     const plugin = rolesPlugin({ roles: ['finance'] });
 
-    expect(() => plugin(config(runConfig(allow('financ'))))).toThrow("Role 'financ' is not listed");
+    expect(() => plugin(config(runConfig(allow('financ'))))).toThrow("Role 'financ' on");
     expect(() =>
       plugin(config(runConfig(allow({ role: 'finance', own: 'owner' }) as never))),
     ).toThrow("own clauses cannot be used on agent 'finance'");
     expect(() =>
       plugin(config({ tools: [{ ...refundOrder, access: allow('financ') }] as never })),
-    ).toThrow("Role 'financ' is not listed");
+    ).toThrow("Role 'financ' on");
   });
 
   it("binds allow() on a client tool's client.access and checks its roles at boot", async () => {
@@ -354,7 +354,7 @@ describe('allow() on agents and tools', () => {
 
     expect(() =>
       plugin(withTool({ ...askFinance, client: { kind: 'question', access: allow('financ') } })),
-    ).toThrow("Role 'financ' is not listed");
+    ).toThrow("Role 'financ' on");
     expect(() =>
       plugin(
         withTool({
