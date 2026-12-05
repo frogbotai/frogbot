@@ -82,4 +82,17 @@ describe('context parts reaching the model', () => {
     );
     expect(named('asset:../12')).toBeUndefined();
   });
+
+  it('names an artifact in the panel by its pointer, artifact:<id>', () => {
+    const named = (id: string) => panelContextText({ kind: 'artifact', id, label: 'Plan' });
+
+    expect(named('7')).toBe(
+      'Open in the side panel: {"kind":"artifact","id":"artifact:7","label":"Plan"}',
+    );
+    expect(named('artifact:7')).toBe(
+      'Open in the side panel: {"kind":"artifact","id":"artifact:7","label":"Plan"}',
+    );
+    expect(named('call:abc')).toBeUndefined();
+    expect(named('7/../8')).toBeUndefined();
+  });
 });

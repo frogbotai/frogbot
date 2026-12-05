@@ -297,6 +297,45 @@ describe('Chat', () => {
     );
   });
 
+  it('sends a selection once, then drops its chip until the person selects again', async () => {
+    const selected = {
+      type: 'data-panel-context' as const,
+      data: { kind: 'artifact', id: '2', label: 'Plan', selection: 'Risks paragraph' },
+    };
+
+    const { rerender } = render(<Chat agent="support" contextParts={[selected]} />);
+
+    type('Shorten this');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Shorten this' }, selected],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Context' })).toBeNull());
+
+    type('Unrelated question');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Unrelated question' }],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    const next = { ...selected, data: { ...selected.data, selection: 'Another paragraph' } };
+
+    rerender(<Chat agent="support" contextParts={[next]} />);
+
+    expect(screen.getByRole('list', { name: 'Context' }).textContent).toContain(
+      'Another paragraph',
+    );
+  });
+
   it('uploads long pasted text and sends it as a pasted file reference', async () => {
     setAdapter('assets');
 

@@ -57,4 +57,6 @@ export type AgentManifestEntry<TModel extends string = string> = {
   detail?: ChatDetail;
   /** The slugs of the agent's tools whose card stays out of folded lines (`ownRow`). */
   ownRowTools?: string[];
+  /** The agent's tools that change an artifact (`artifact: true`), drawn with the artifact card. */
+  artifactTools?: string[];
 };

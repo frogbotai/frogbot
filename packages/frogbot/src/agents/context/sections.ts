@@ -1,19 +1,20 @@
+import { artifactInstructions } from '../../artifacts/instructions.js';
 import { isPinnedHeading } from '../../memory/budget.js';
 import { memorySection, SAVED_MEMORIES_NOTE, savedMemories } from '../../memory/prompt.js';
 import type { MemoryRunSource } from '../../memory/run-context.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { SanitizedAgentConfig } from '../types.js';
 
-/** The system prompt's parts by key, in prompt order: the agent's instructions, its skills, then memory. */
+/** The system prompt's parts by key, in prompt order: the agent's instructions, its skills, its artifact kinds, then memory. */
 export type PromptSections = Record<string, string>;
 
-const ORDER = ['agent', 'skills', 'memory'];
+const ORDER = ['agent', 'skills', 'artifacts', 'memory'];
 
 /** The sections, and whether the Memory section is the memory adapter's `context` text. */
 export type BuiltSections = { sections: PromptSections; profile: boolean };
 
 /**
- * The agent's instructions, its skill lines and, for a `memory: true` agent, the Memory section. A given
+ * The agent's instructions, its skill lines, how to use its artifact kinds and, for a `memory: true` agent, the Memory section. A given
  * `memory.section` is a stored `context` section, kept instead of calling the adapter again.
  */
 export async function promptSections({
@@ -21,11 +22,11 @@ export async function promptSections({
   req,
   memory,
 }: {
-  config: Pick<SanitizedAgentConfig, 'slug' | 'instructions' | 'skillLines'>;
+  config: Pick<SanitizedAgentConfig, 'slug' | 'instructions' | 'skillLines' | 'artifacts'>;
   req: FrogBotRequest;
   memory?: { source: MemoryRunSource; section?: string };
 }): Promise<BuiltSections> {
-  const { slug, instructions, skillLines = [] } = config;
+  const { slug, instructions, skillLines = [], artifacts = [] } = config;
   const text = typeof instructions === 'function' ? await instructions({ req }) : instructions;
 
   if (typeof text !== 'string') {
@@ -46,6 +47,9 @@ export async function promptSections({
     sections: {
       agent: text,
       ...(skillLines.length === 0 ? {} : { skills: skillLines.join('\n') }),
+      ...(artifacts.length === 0
+        ? {}
+        : { artifacts: await artifactInstructions({ kinds: artifacts, req }) }),
       ...(built ? { memory: built.text } : {}),
     },
     profile: built?.profile ?? false,

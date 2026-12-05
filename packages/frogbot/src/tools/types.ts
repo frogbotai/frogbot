@@ -78,7 +78,13 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * @default false
    */
   ownRow?: boolean;
-
+  /**
+   * The tool changes an artifact, as an artifact kind's own tool may: its input names the artifact
+   * as `id` and its result returns `{ id, revision }`. The chat draws its calls with the artifact
+   * card, which marks the open artifact as being edited while the call runs and then shows the
+   * revision it saved.
+   */
+  artifact?: boolean;
   execute: (input: z.infer<TSchema>, ctx: ToolCtx) => TResult | Promise<TResult>;
   /**
    * Limits on the result the model sees; `false` sends it whole. The chat keeps the full result.

@@ -4,7 +4,14 @@ import type { AgentProfile } from '../agents/types.js';
 
 export type SanitizedChatConfig =
   | { enabled: false }
-  | { enabled: true; chatsSlug: string; messagesSlug: string; assetsSlug: string };
+  | {
+      enabled: true;
+      chatsSlug: string;
+      messagesSlug: string;
+      assetsSlug: string;
+      /** The hidden collection that stores artifacts; set when an agent has `artifacts`. */
+      artifactsSlug?: string;
+    };
 
 export type ManifestResponse = {
   ai: {

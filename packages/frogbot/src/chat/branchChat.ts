@@ -8,6 +8,7 @@ import {
   loadTurnContexts,
   TURN_CONTEXT_FIELD,
 } from '../agents/context/store.js';
+import { copyArtifactsToBranch } from '../artifacts/branch.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
@@ -157,6 +158,10 @@ export async function branchChat({
       overrideAccess: true,
     });
 
+    const remap = config.artifactsSlug
+      ? await copyArtifactsToBranch({ req, from: source.id, to: chat.id })
+      : (part: Record<string, unknown>) => part;
+
     const idPrefix = `${BRANCH_ID_PREFIX}${generateId()}`;
     const width = String(messages.length - 1).length;
 
@@ -167,7 +172,11 @@ export async function branchChat({
           id: `${idPrefix}-${String(index).padStart(width, '0')}`,
           chat: chat.id,
           role: message.role,
-          parts: repairInterruptedParts(message.parts as UIMessage['parts']),
+          parts: (
+            repairInterruptedParts(message.parts as UIMessage['parts']) as Array<
+              Record<string, unknown>
+            >
+          ).map(remap),
           metadata: message.metadata,
           [TURN_CONTEXT_FIELD]: contexts.get(String(message.id)) ?? null,
           model: message.model ?? null,

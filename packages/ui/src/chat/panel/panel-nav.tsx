@@ -23,7 +23,9 @@ export function useChatPanelNav(): ChatPanelNav {
 
   if (!panel || !entry) return {};
 
-  const others = panel.opened.filter((item) => item.kind !== entry.kind || item.id !== entry.id);
+  const others = panel.opened.filter(
+    (item) => (item.kind !== entry.kind || item.id !== entry.id) && !item.id.startsWith('call:'),
+  );
 
   return {
     back: panel.parent ? { label: panel.parent.label, onBack: panel.back } : undefined,

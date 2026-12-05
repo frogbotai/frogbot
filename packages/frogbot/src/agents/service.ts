@@ -207,6 +207,9 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     const toolLabels = agentToolLabels({ agent, req });
     const detail = agent.config.chat?.detail;
     const ownRowTools = (agent.config.tools ?? []).filter(keepsOwnRow).map(({ slug }) => slug);
+    const artifactTools = (agent.config.tools ?? []).flatMap((tool) =>
+      !isClientTool(tool) && tool.artifact ? [tool.slug] : [],
+    );
 
     agents.push({
       slug: agent.slug,
@@ -224,6 +227,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       ...(toolLabels ? { toolLabels } : {}),
       ...(detail ? { detail } : {}),
       ...(ownRowTools.length > 0 ? { ownRowTools } : {}),
+      ...(artifactTools.length > 0 ? { artifactTools } : {}),
     });
   }
 

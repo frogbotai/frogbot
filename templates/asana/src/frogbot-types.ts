@@ -139,19 +139,19 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_158A5976".
+ * via the `definition` "LexicalNodes_06F55B2D".
  */
-export type LexicalNodes_158A5976 =
+export type LexicalNodes_06F55B2D =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_158A5976>
+  | SerializedParagraphNode<LexicalNodes_06F55B2D>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
   | SerializedUploadNode<'frogbot-chat-assets'>
-  | SerializedQuoteNode<LexicalNodes_158A5976>
+  | SerializedQuoteNode<LexicalNodes_06F55B2D>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -162,17 +162,18 @@ export type LexicalNodes_158A5976 =
       | 'chats'
       | 'messages'
       | 'frogbot-chat-turns'
+      | 'frogbot-chat-artifacts'
       | 'usage-logs'
       | 'frogbot-waitpoints'
       | 'folders'
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_158A5976, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_158A5976, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_158A5976>
-  | SerializedListItemNode<LexicalNodes_158A5976>
-  | SerializedHeadingNode<LexicalNodes_158A5976>;
+  | SerializedAutoLinkNode<LexicalNodes_06F55B2D, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_06F55B2D, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_06F55B2D>
+  | SerializedListItemNode<LexicalNodes_06F55B2D>
+  | SerializedHeadingNode<LexicalNodes_06F55B2D>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -205,6 +206,7 @@ export interface Config {
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
     folders: Folder;
@@ -230,6 +232,7 @@ export interface Config {
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
     folders: FoldersSelect;
@@ -690,7 +693,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_158A5976> | null;
+  body_0?: LexicalRichText<LexicalNodes_06F55B2D> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -821,6 +824,30 @@ export interface FrogBotChatTurn {
   state: 'idle' | 'running' | 'awaiting';
   attempt?: string | null;
   leaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts".
+ */
+export interface FrogBotChatArtifact {
+  id: number;
+  kind: string;
+  title?: string | null;
+  content?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  chat: number | Chat;
+  revision?: number | null;
+  updatedBy?: ('agent' | 'person') | null;
+  assets?: (number | FrogBotChatAsset)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1269,6 +1296,21 @@ export interface FrogBotChatTurnsSelect {
   state?: boolean;
   attempt?: boolean;
   leaseUntil?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts_select".
+ */
+export interface FrogBotChatArtifactsSelect {
+  kind?: boolean;
+  title?: boolean;
+  content?: boolean;
+  chat?: boolean;
+  revision?: boolean;
+  updatedBy?: boolean;
+  assets?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
