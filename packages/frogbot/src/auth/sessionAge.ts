@@ -1,4 +1,6 @@
 import {
+  APIError,
+  type CollectionAfterRefreshHook,
   type CollectionBeforeOperationHook,
   type CollectionRefreshHook,
   commitTransaction,
@@ -49,6 +51,20 @@ function sessionId({ refreshToken, req }: RefreshArguments): string | undefined 
   }
 }
 
+function tokenExp(token: unknown): unknown {
+  if (typeof token !== 'string') return undefined;
+
+  try {
+    const claims = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()) as {
+      exp?: unknown;
+    };
+
+    return claims.exp;
+  } catch {
+    return undefined;
+  }
+}
+
 async function capSession({
   req,
   collection,
@@ -66,7 +82,7 @@ async function capSession({
   const sessions = user?.sessions ?? [];
   const session = sessions.find(({ id }) => id === sid);
   const cap = session ? new Date(session.createdAt ?? 0).getTime() + maxSessionAge * 1000 : 0;
-  const pastCap = !session || Date.now() >= cap;
+  const pastCap = !session || Math.floor(cap / 1000) <= Math.floor(Date.now() / 1000);
 
   if (!pastCap && new Date(session.expiresAt).getTime() <= cap) return cap;
   if (session && !pastCap) session.expiresAt = new Date(cap);
@@ -91,12 +107,13 @@ async function capSession({
 
 /**
  * Collection hooks that keep every refresh within `auth.maxSessionAge` of sign-in. `check` runs
- * before the collection's own `refresh` hooks and `sign` after them, so every token a later hook
- * sees already ends by the cap.
+ * before the collection's own `refresh` hooks and `sign` after them. `guard` runs first in
+ * `afterRefresh` and refuses any token, whichever `refresh` hook made it, that outlives the cap.
  */
 export function sessionAgeHooks(args: SessionAgeArgs): {
   beforeOperation: CollectionBeforeOperationHook;
   check: CollectionRefreshHook;
+  guard: CollectionAfterRefreshHook;
   sign: CollectionRefreshHook;
 } {
   const capped = new WeakMap<PayloadRequest, { cap: number; sid: string }>();
@@ -115,11 +132,22 @@ export function sessionAgeHooks(args: SessionAgeArgs): {
       if (!sid) throw new UnauthorizedError(req.t);
       capped.set(req, { cap: await capSession({ ...args, req, userId: user.id, sid }), sid });
     },
+    guard: ({ exp, req, token }) => {
+      const session = capped.get(req);
+
+      if (!session || exp * 1000 > session.cap || tokenExp(token) !== exp) {
+        throw new APIError(
+          `[frogbot] Collection '${args.collection}': a refresh hook returned a token that outlives auth.maxSessionAge.`,
+          500,
+        );
+      }
+    },
     sign: async ({ args: { collection, req }, user }) => {
       const session = capped.get(req);
       if (!session || !req.user) throw new UnauthorizedError(req.t);
       const { tokenExpiration } = collection.config.auth;
       const untilCap = Math.floor(session.cap / 1000) - Math.floor(Date.now() / 1000);
+      if (untilCap <= 0) throw new UnauthorizedError(req.t);
 
       const { exp, token } = await jwtSign({
         fieldsToSign: getFieldsToSign({

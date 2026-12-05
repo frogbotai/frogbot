@@ -364,7 +364,10 @@ export function sanitizeCollection(
       ...(existingHooks.beforeOperation ?? []),
     ],
     ...(sessionAge
-      ? { refresh: [sessionAge.check, ...(existingHooks.refresh ?? []), sessionAge.sign] }
+      ? {
+          refresh: [sessionAge.check, ...(existingHooks.refresh ?? []), sessionAge.sign],
+          afterRefresh: [sessionAge.guard, ...(existingHooks.afterRefresh ?? [])],
+        }
       : {}),
     ...(afterMe?.length ? { afterMe: [setupFrogBot, ...afterMe] } : {}),
     ...(afterLogout?.length ? { afterLogout: [setupFrogBot, ...afterLogout] } : {}),
