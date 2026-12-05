@@ -106,8 +106,8 @@ export function runKey(calls: readonly ToolPartValue[]): string | undefined {
 
 /**
  * A run's line when the server sent no summary, worded as the server words a tool without a
- * `summary`: `used <label>` and its number of distinct calls, the biggest piles first, at most
- * three tools, then "and N more steps".
+ * `summary`: `used <label>` and its number of distinct calls, in the order each tool first ran, at
+ * most three tools, then "and N more steps".
  */
 export function fallbackSummary({
   calls,
@@ -124,7 +124,7 @@ export function fallbackSummary({
     piles.set(name, [...(piles.get(name) ?? []), call]);
   }
 
-  const groups = [...piles].sort(([, a], [, b]) => distinctCalls(b) - distinctCalls(a));
+  const groups = [...piles];
 
   const shown = groups.slice(0, MAX_GROUPS).map(([name, pile], index) => {
     const label = midSentence(toolLabels?.[name] ?? name);

@@ -177,8 +177,8 @@ function clip(text: string): string {
 
 /**
  * A run's line: its calls piled by tool, each pile in its tool's words (`used <label>` and a count
- * without a `summary`, each cut at 200 characters), the biggest piles first and ties in the order
- * the tools first appear. Past three tools the rest read "and N more steps". The first letter is
+ * without a `summary`, each cut at 200 characters), in the order each tool first ran. Past three
+ * tools the rest read "and N more steps". The first letter is
  * capitalized and every later pile starts lowercase.
  */
 export function summarizeRun({
@@ -193,7 +193,7 @@ export function summarizeRun({
     piles.set(name, [...(piles.get(name) ?? []), call]);
   }
 
-  const groups = [...piles].sort(([, a], [, b]) => distinctCalls(b) - distinctCalls(a));
+  const groups = [...piles];
 
   const shown = groups.slice(0, MAX_GROUPS).map(([name, pile], index) => {
     const words = clip(toolWords({ ...props, name, pile }));
