@@ -16,6 +16,16 @@ const swept = pieceDirs().filter((dir) => !noActions.has(dir));
 const broken = /undefined|null|NaN|\[object Object\]/;
 
 describe('piece action summaries', () => {
+  it.each([...noActions])('%s still registers no actions', async (dir) => {
+    const rows = await pieceSummaryRows(dir).catch((error: unknown) => {
+      if (error instanceof Error && /piece factory/.test(error.message)) return [];
+
+      throw error;
+    });
+
+    expect(rows, `${dir} gained actions: remove it from noActions`).toEqual([]);
+  });
+
   it('fails rather than checking nothing when a piece can’t be loaded', async () => {
     await expect(pieceSummaryRows('piece-does-not-exist')).rejects.toThrow('no src/index.ts');
   });

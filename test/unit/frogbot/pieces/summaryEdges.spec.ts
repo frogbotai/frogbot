@@ -24,8 +24,10 @@ import { createHubSpot } from '../../../../packages/pieces/piece-hubspot/src/ind
 import { createJira } from '../../../../packages/pieces/piece-jira/src/index.js';
 import { createLinear } from '../../../../packages/pieces/piece-linear/src/index.js';
 import { createMicrosoftOutlook } from '../../../../packages/pieces/piece-microsoft-outlook/src/index.js';
-import { createStripe } from '../../../../packages/pieces/piece-stripe/src/index.js';
 import { createSlack } from '../../../../packages/pieces/piece-slack/src/index.js';
+import { createStripe } from '../../../../packages/pieces/piece-stripe/src/index.js';
+import { createTelegramBot } from '../../../../packages/pieces/piece-telegram-bot/src/index.js';
+import { createTwilio } from '../../../../packages/pieces/piece-twilio/src/index.js';
 
 type Summarize = Extract<
   NonNullable<PieceActionDefinition['summary']>,
@@ -92,7 +94,7 @@ describe('piece summary edge cases', () => {
 
   it('slack names a channel by its name', () => {
     expect(say(createSlack, 'sendChannelMessage', [{ channel: 'general' }])).toBe(
-      "sent a Slack message to '#general'",
+      'sent a Slack message to “#general”',
     );
   });
 
@@ -251,7 +253,6 @@ describe('piece summary edge cases', () => {
     ).toBe(line);
   });
 
-
   it.each([
     [[true, true], 'drafted 2 Outlook replies'],
     [[false, false], 'replied to 2 Outlook emails'],
@@ -265,6 +266,39 @@ describe('piece summary edge cases', () => {
         drafts.map((draft) => ({ messageId: 'm', body: 'Hi', draft })),
       ),
     ).toBe(line);
+  });
+
+  it('slack drops the space after a channel’s #', () => {
+    expect(say(createSlack, 'sendChannelMessage', [{ channel: '# ops' }])).toBe(
+      'sent a Slack message to “#ops”',
+    );
+  });
+
+  it('slack customApiCall leaves the query string out', () => {
+    expect(
+      say(createSlack, 'customApiCall', [
+        { method: 'GET', path: 'users.lookupByEmail?email=jane@acme.com&token=secret' },
+      ]),
+    ).toBe('called the Slack API (GET users.lookupByEmail)');
+  });
+
+  it.each([
+    [createTwilio, 'sendSms', { from: '+1', to: '+14155550123', body: 'Hi' }, 'sent a Twilio SMS'],
+    [
+      createTwilio,
+      'lookupPhoneNumber',
+      { phoneNumber: '+14155550123' },
+      'looked up a phone number in Twilio',
+    ],
+    [createTwilio, 'makeCall', { from: '+1', to: '+14155550123' }, 'made a Twilio call'],
+    [
+      createTelegramBot,
+      'sendPoll',
+      { chatId: '1', question: 'Should we roll back?', options: ['y', 'n'] },
+      'sent a Telegram poll',
+    ],
+  ] as const)('leaves phone numbers and poll questions out: %#', (factory, slug, input, line) => {
+    expect(say(factory, slug, [input])).toBe(line);
   });
 });
 

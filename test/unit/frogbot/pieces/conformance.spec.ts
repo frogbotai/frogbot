@@ -230,7 +230,7 @@ describe('pieceConformance', () => {
         })),
       }),
     ).rejects.toThrow(
-      "actions need a label and a summary: 'labeled' (no summary), 'summarized' (no label), 'bare' (no label, no summary).",
+      "actions need a label and a summary: 'labeled' (no summary), 'summarized' (no label), 'bare' (no label, no summary). See packages/pieces/PORTING.md.",
     );
   });
 
