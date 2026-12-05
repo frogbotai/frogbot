@@ -171,7 +171,9 @@ describe('side panel host: sheet focus and resize bounds', () => {
           </SidePanelHost>
         </div>
         <div className="payload__modal-container" data-testid="modals" />
-        <div className="payload-toast-container" data-testid="toasts" />
+        <div data-testid="toasts">
+          <section aria-label="Notifications alt+T" tabIndex={-1} />
+        </div>
       </SidePanelProvider>,
     );
 
