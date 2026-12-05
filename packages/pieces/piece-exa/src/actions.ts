@@ -1,3 +1,4 @@
+import { bare, host, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from './define.js';
@@ -54,6 +55,10 @@ const searchInput = z.object({
 export const search = defineAction({
   slug: 'search',
   label: 'Search',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(calls[0].input.query, (query) => `searched the web for ${query}`, 'searched the web')
+      : `searched the web ${calls.length} times`,
   description: 'Search the web using semantic or keyword-based search.',
   idempotent: true,
   component: '@frogbotai/ui/chat#WebSearchToolRender',
@@ -82,6 +87,11 @@ const getContentsInput = z.object({
 export const getContents = defineAction({
   slug: 'getContents',
   label: 'Get contents',
+  summary: ({ calls }) => {
+    const pages = calls.reduce((total, { input }) => total + input.urls.length, 0);
+
+    return pages === 1 ? 'read a page' : `read ${pages} pages`;
+  },
   description: 'Retrieve clean content from specified URLs.',
   idempotent: true,
   input: getContentsInput,
@@ -106,6 +116,14 @@ const generateAnswerInput = z.object({
 export const generateAnswer = defineAction({
   slug: 'generateAnswer',
   label: 'Generate answer',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.query,
+          (query) => `answered ${query} from the web`,
+          'answered a question from the web',
+        )
+      : `answered ${calls.length} questions from the web`,
   description: 'Answer a question using live web search results.',
   idempotent: true,
   input: generateAnswerInput,
@@ -126,6 +144,14 @@ const findSimilarPagesInput = z.object({
 export const findSimilarPages = defineAction({
   slug: 'findSimilarPages',
   label: 'Find similar pages',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? bare(
+          host(calls[0].input.url),
+          (site) => `searched for pages like ${site}`,
+          'searched for similar pages',
+        )
+      : `searched for similar pages ${calls.length} times`,
   description: 'Find web pages similar to a reference URL.',
   idempotent: true,
   input: findSimilarPagesInput,

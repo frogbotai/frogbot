@@ -18,6 +18,9 @@ const item = z
 
 export const listComponents = defineAction({
   slug: 'listComponents',
+  label: { en: 'List components' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira components' : `listed Jira components ${calls.length} times`,
   description: "List one page of a project's components.",
   input: z.object({ projectId: identifier, ...pageInput }),
   output: listOutput(item),

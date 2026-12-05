@@ -9,6 +9,9 @@ const output = z.object({ success: z.boolean(), lastSyncId: z.number().optional(
 
 export const createComment = defineAction({
   slug: 'createComment',
+  label: { en: 'Create comment' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'commented on a Linear issue' : `added ${calls.length} Linear comments`,
   description: 'Create a comment on a Linear issue.',
   input: inputSchema,
   output,

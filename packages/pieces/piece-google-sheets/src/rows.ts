@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto';
-
-import { parse } from 'csv-parse/sync';
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from './define.js';
@@ -8,7 +6,6 @@ import {
   batch,
   batchOutput,
   cells,
-  columnIndex,
   mapRows,
   readInput,
   readRows,
@@ -49,6 +46,11 @@ async function appendValues(args: SheetsArgs<z.output<typeof writeInput>>) {
 
 export const appendRow = defineAction({
   slug: 'appendRow',
+  label: { en: 'Append row' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'added a row to Google Sheets'
+      : `added ${calls.length} rows to Google Sheets`,
   description: 'Append a row using ordered values or column-letter keys.',
   input: writeInput,
   output: writeOutput,
@@ -62,6 +64,11 @@ const insertInput = writeInput.extend({
 
 export const insertRow = defineAction({
   slug: 'insertRow',
+  label: { en: 'Insert row' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'inserted a row in Google Sheets'
+      : `inserted ${calls.length} rows in Google Sheets`,
   description: 'Insert a row after a specified row, defaulting to just below the header.',
   input: insertInput,
   output: writeOutput,
@@ -101,6 +108,11 @@ export const insertRow = defineAction({
 const updateInput = writeInput.extend({ row: rowNumber });
 export const updateRow = defineAction({
   slug: 'updateRow',
+  label: { en: 'Update row' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `updated row ${calls[0].input.row} in Google Sheets`
+      : `updated ${calls.length} rows in Google Sheets`,
   description: 'Update a row; empty and null values leave existing cells unchanged.',
   input: updateInput,
   output: writeOutput,
@@ -126,7 +138,7 @@ const updatesInput = sheetInput.extend({
   valueInputOption,
 });
 
-const updatesOutput = z
+export const updatesOutput = z
   .object({
     spreadsheetId: z.string().nullish(),
     totalUpdatedRows: z.number().nullish(),
@@ -137,6 +149,17 @@ const updatesOutput = z
 
 export const updateRows = defineAction({
   slug: 'updateRows',
+  label: { en: 'Update rows' },
+  summary: ({ calls }) => {
+    const rows = calls.reduce(
+      (total, { input }) => total + input.rows.filter((row) => row.row != null).length,
+      0,
+    );
+
+    if (rows === 0) return 'updated rows in Google Sheets';
+
+    return rows === 1 ? 'updated a row in Google Sheets' : `updated ${rows} rows in Google Sheets`;
+  },
   description:
     'Batch-update rows, skipping entries without a row number and leaving empty cells unchanged.',
   input: updatesInput,
@@ -165,172 +188,14 @@ export const updateRows = defineAction({
   },
 });
 
-const appendRowsInput = sheetInput.extend({
-  data: z.discriminatedUnion('format', [
-    z.object({ format: z.literal('columns'), rows: z.array(rowValues) }),
-    z.object({ format: z.literal('json'), rows: z.array(z.record(z.string(), z.json())) }),
-    z.object({ format: z.literal('csv'), text: z.string() }),
-  ]),
-  headerRow: rowNumber.default(1),
-  overwrite: z.boolean().default(false),
-  duplicateColumn: z
-    .string()
-    .regex(/^[A-Z]{1,3}$/)
-    .optional(),
-  valueInputOption,
-});
-
-export const appendRows = defineAction({
-  slug: 'appendRows',
-  description:
-    'Append CSV, JSON, or column-keyed rows; optionally overwrite data or exclude keys already in the worksheet.',
-  input: appendRowsInput,
-  output: z.object({
-    insertedRows: z.number().int().nonnegative(),
-    updates: updateOutput.or(updatesOutput),
-    clearedRanges: z.array(z.string()).optional(),
-  }),
-  idempotent: false,
-  async run(args) {
-    const { input, client, req } = args;
-    const sheet = await worksheet(args);
-    const headerRange = sheetRange(sheet.title!, `${input.headerRow}:${input.headerRow}`);
-    const headers: string[] = (
-      (await readValues({ ...args, spreadsheetId: input.spreadsheetId, range: headerRange }))[0] ??
-      []
-    ).map(String);
-
-    let rows: ReturnType<typeof cells>[];
-    if (input.data.format === 'columns') rows = input.data.rows.map((row) => cells(row));
-    else if (input.data.format === 'csv') {
-      if (!headers.length) throw new Error('CSV import requires a populated worksheet header row.');
-      const records = parse(input.data.text, {
-        columns: true,
-        bom: true,
-        skip_empty_lines: true,
-      }) as Record<string, string>[];
-
-      rows = records.map((record) => {
-        const normalized = Object.fromEntries(
-          Object.entries(record).map(([key, value]) => [key.trim().toLowerCase(), value]),
-        );
-
-        return headers.map((header) => normalized[header.trim().toLowerCase()] ?? '');
-      });
-    } else {
-      const records = input.data.rows;
-      const additions = [...new Set(records.flatMap(Object.keys))].filter(
-        (key) => !headers.includes(key),
-      );
-
-      headers.push(...additions);
-      if (additions.length) {
-        await client.sheets.spreadsheets.values.update(
-          {
-            spreadsheetId: input.spreadsheetId,
-            range: headerRange,
-            valueInputOption: 'USER_ENTERED',
-            requestBody: { values: [headers] },
-          },
-          requestOptions(req),
-        );
-      }
-
-      rows = records.map((record) => cells(headers.map((header) => record[header] ?? '')));
-    }
-
-    if (input.overwrite) {
-      const start = input.headerRow + 1;
-      const updates = rows.length
-        ? updatesOutput.parse(
-            (
-              await client.sheets.spreadsheets.values.batchUpdate(
-                {
-                  spreadsheetId: input.spreadsheetId,
-                  requestBody: {
-                    valueInputOption: input.valueInputOption,
-                    data: [
-                      {
-                        range: sheetRange(sheet.title!, `A${start}`),
-                        majorDimension: 'ROWS',
-                        values: rows,
-                      },
-                    ],
-                  },
-                },
-                requestOptions(req),
-              )
-            ).data,
-          )
-        : { totalUpdatedRows: 0 };
-
-      const end = sheet.gridProperties?.rowCount ?? start + rows.length;
-      const clearedRanges =
-        start + rows.length <= end
-          ? ((
-              await client.sheets.spreadsheets.values.batchClear(
-                {
-                  spreadsheetId: input.spreadsheetId,
-                  requestBody: {
-                    ranges: [sheetRange(sheet.title!, `${start + rows.length}:${end}`)],
-                  },
-                },
-                requestOptions(req),
-              )
-            ).data.clearedRanges ?? [])
-          : [];
-
-      return { insertedRows: rows.length, updates, clearedRanges };
-    }
-
-    if (input.duplicateColumn) {
-      const index = columnIndex(input.duplicateColumn);
-      const existing = await readValues({
-        ...args,
-        spreadsheetId: input.spreadsheetId,
-        range: sheetRange(sheet.title!),
-      });
-
-      const keys = new Set(
-        existing
-          .filter((row) => index < Math.max(headers.length, row.length))
-          .map((row) =>
-            String(row[index] ?? '')
-              .trim()
-              .toLowerCase(),
-          ),
-      );
-
-      rows = rows.filter((row, rowIndex) => {
-        const original = input.data.format === 'columns' ? input.data.rows[rowIndex] : undefined;
-        const value = original
-          ? Array.isArray(original)
-            ? original[index]
-            : original[input.duplicateColumn!]
-          : row[index];
-
-        return value == null || !keys.has(String(value).trim().toLowerCase());
-      });
-    }
-
-    if (!rows.length) return { insertedRows: 0, updates: {} };
-    const { data } = await client.sheets.spreadsheets.values.append(
-      {
-        spreadsheetId: input.spreadsheetId,
-        range: sheetRange(sheet.title!, 'A:A'),
-        valueInputOption: input.valueInputOption,
-        requestBody: { majorDimension: 'ROWS', values: rows },
-      },
-      requestOptions(req),
-    );
-
-    return { insertedRows: rows.length, updates: updateOutput.parse(data.updates ?? {}) };
-  },
-});
-
 const deleteInput = sheetInput.extend({ row: rowNumber });
 export const deleteRow = defineAction({
   slug: 'deleteRow',
+  label: { en: 'Delete row' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `deleted row ${calls[0].input.row} from Google Sheets`
+      : `deleted ${calls.length} rows from Google Sheets`,
   description: 'Delete a row and shift following rows upward.',
   input: deleteInput,
   output: batchOutput,
@@ -364,6 +229,11 @@ const rowSelection = z.discriminatedUnion('mode', [
 const deleteRowsInput = sheetInput.extend({ selection: rowSelection });
 export const deleteRows = defineAction({
   slug: 'deleteRows',
+  label: { en: 'Delete rows' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'deleted rows from Google Sheets'
+      : `deleted rows from Google Sheets ${calls.length} times`,
   description: 'Delete a row range or distinct row numbers in descending order.',
   input: deleteRowsInput,
   output: z.object({
@@ -453,6 +323,18 @@ async function searchRows(args: SheetsArgs<z.output<typeof searchInput>>) {
 
 export const findRows = defineAction({
   slug: 'findRows',
+  label: { en: 'Find rows' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `searched Google Sheets ${calls.length} times`;
+
+    const { searchValue } = calls[0].input;
+
+    return quoted(
+      searchValue,
+      (value) => `searched Google Sheets for ${value}`,
+      'searched Google Sheets',
+    );
+  },
   description:
     'Find rows by exact case-sensitive equality or case-insensitive substring, preserving physical row numbers.',
   input: searchInput,
@@ -464,6 +346,18 @@ export const findRows = defineAction({
 const findOrCreateInput = searchInput.extend({ values: rowValues, valueInputOption });
 export const findOrCreateRow = defineAction({
   slug: 'findOrCreateRow',
+  label: { en: 'Find or create row' },
+  summary: ({ calls }) => {
+    if (calls.length > 1) return `found or added ${calls.length} Google Sheets rows`;
+
+    const { searchValue } = calls[0].input;
+
+    return quoted(
+      searchValue,
+      (value) => `found or added a Google Sheets row for ${value}`,
+      'found or added a Google Sheets row',
+    );
+  },
   description: 'Return the first matching row, or append supplied values when no row matches.',
   input: findOrCreateInput,
   output: rowOutput.extend({ found: z.boolean(), created: z.boolean() }),
@@ -502,6 +396,11 @@ export const findOrCreateRow = defineAction({
 const getRowInput = readInput.extend({ row: rowNumber });
 export const getRow = defineAction({
   slug: 'getRow',
+  label: { en: 'Get row' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `got row ${calls[0].input.row} from Google Sheets`
+      : `got ${calls.length} rows from Google Sheets`,
   description:
     'Read one physical row, returning found=false when it is beyond the populated range.',
   input: getRowInput,
@@ -519,82 +418,14 @@ export const getRow = defineAction({
 const getRowsInput = readInput.extend({ skipHeaders: z.boolean().default(false) });
 export const getRows = defineAction({
   slug: 'getRows',
+  label: { en: 'Get rows' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got rows from Google Sheets'
+      : `got rows from Google Sheets ${calls.length} times`,
   description: 'Read all populated rows, optionally skipping the header and preceding rows.',
   input: getRowsInput,
   output: z.array(rowOutput),
   idempotent: true,
   run: (args) => readRows(args, args.input.skipHeaders ? args.input.headerRow + 1 : 1),
-});
-
-const nextInput = readInput.extend({
-  startRow: rowNumber.default(1),
-  batchSize: rowNumber.default(1),
-  memoryKey: z.string().min(1).default('row_number'),
-});
-
-export const getNextRows = defineAction({
-  slug: 'getNextRows',
-  description:
-    'Read and persist the next batch under an owner-, instance-, and worksheet-scoped memory key.',
-  input: nextInput,
-  output: z.array(rowOutput),
-  idempotent: false,
-  async run(args) {
-    const { req, input } = args;
-    requestOptions(req);
-    const owner = req.user ? [req.user.collection, req.user.id] : ['developer'];
-    if (req.user && (!req.user.collection || req.user.id == null)) {
-      throw new Error('A persistent Sheets cursor requires an identifiable owner.');
-    }
-
-    let instanceSlug: string | undefined;
-
-    for (const instance of req.frogbot.config.pieces.instances) {
-      if (instance.piece !== 'google-sheets') continue;
-      const client = await instance.client({ req }).catch(() => undefined);
-      if (client === args.client) {
-        instanceSlug = instance.slug;
-        break;
-      }
-    }
-
-    if (!instanceSlug) {
-      throw new Error(
-        "Use this Google Sheets instance in an agent's tools or triggers, or in `connections`, before using a persistent cursor.",
-      );
-    }
-
-    const key = `pieces:google-sheets:cursor:${createHash('sha256')
-      .update(
-        JSON.stringify([owner, instanceSlug, input.spreadsheetId, input.sheetId, input.memoryKey]),
-      )
-      .digest('hex')}`;
-
-    return req.frogbot.kv.lock(`${key}:lock`, 30_000, async ({ signal: lease }) => {
-      const signal = req.signal ? AbortSignal.any([req.signal, lease]) : lease;
-      signal.throwIfAborted();
-      const stored = await req.frogbot.kv.get(key);
-      const start =
-        stored == null ? input.startRow : z.number().int().positive().max(10_000_001).parse(stored);
-
-      const lockedArgs = {
-        ...args,
-        req: new Proxy(req, {
-          get: (target, property) =>
-            property === 'signal' ? signal : Reflect.get(target, property),
-        }),
-      };
-
-      let rows = await readRows(lockedArgs, start, start + input.batchSize - 1);
-      if (rows.length < input.batchSize) {
-        rows = (await readRows(lockedArgs, start)).slice(0, input.batchSize);
-      }
-
-      signal.throwIfAborted();
-      if (rows.length) await req.frogbot.kv.set(key, start + rows.length);
-      signal.throwIfAborted();
-
-      return rows;
-    });
-  },
 });

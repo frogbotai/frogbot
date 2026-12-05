@@ -2,13 +2,22 @@ import { z } from 'zod';
 
 import { richText, toAdf } from '../adf.js';
 import { signal } from '../client.js';
-import { issueKey } from '../config.js';
+import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { comment, issuePath } from '../records.js';
 import { issueOptions } from './options.js';
 
 export const addComment = defineAction({
   slug: 'addComment',
+  label: { en: 'Add comment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? aboutIssue(
+          calls[0].input.issueKey,
+          (key) => `commented on Jira issue ${key}`,
+          'commented on a Jira issue',
+        )
+      : `added ${calls.length} Jira comments`,
   description: 'Add a comment to a Jira issue. The body takes markdown or ADF.',
   input: z.object({ issueKey, body: richText }),
   output: comment,

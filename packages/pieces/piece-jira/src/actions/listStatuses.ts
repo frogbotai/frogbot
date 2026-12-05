@@ -16,6 +16,9 @@ const item = z
 
 export const listStatuses = defineAction({
   slug: 'listStatuses',
+  label: { en: 'List statuses' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira statuses' : `listed Jira statuses ${calls.length} times`,
   description: 'List one page of workflow statuses, optionally for one project.',
   input: z.object({ projectId: z.string().optional(), ...pageInput }),
   output: listOutput(item),

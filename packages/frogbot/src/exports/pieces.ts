@@ -41,5 +41,6 @@ export {
 export type * from '../pieces/types.js';
 export { findUserByEmail } from '../pieces/users.js';
 export type { QuestionInput, QuestionOutput } from '../tools/question.js';
+export { bare, host, quoted } from '../tools/summary.js';
 export type { TriggerEvent } from '../triggers/types.js';
 export type { FrogBotRequest } from '../types/request.js';

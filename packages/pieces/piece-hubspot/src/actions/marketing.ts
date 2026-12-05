@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -6,6 +7,15 @@ import { workflowOptions } from './options.js';
 
 export const addContactToWorkflow = defineAction({
   slug: 'addContactToWorkflow',
+  label: { en: 'Add contact to workflow' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.email,
+          (email) => `enrolled ${email} in a HubSpot workflow`,
+          'enrolled a contact in a HubSpot workflow',
+        )
+      : `enrolled ${calls.length} contacts in HubSpot workflows`,
   description:
     "Enroll the contact with this email in a contact workflow. The workflow must allow API enrollment; HubSpot's v4 workflows API has no enrollment endpoint, so this uses the v2 one.",
   input: z.object({
@@ -38,6 +48,15 @@ const status = z.object({
 
 export const removeEmailSubscription = defineAction({
   slug: 'removeEmailSubscription',
+  label: { en: 'Unsubscribe email' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.email,
+          (email) => `unsubscribed ${email} from HubSpot emails`,
+          'unsubscribed a contact from HubSpot emails',
+        )
+      : `unsubscribed ${calls.length} contacts from HubSpot emails`,
   description:
     'Unsubscribe an email address from every email subscription type, through the v4 communication preferences API.',
   input: z.object({ email: z.email().meta({ label: 'Email' }) }),

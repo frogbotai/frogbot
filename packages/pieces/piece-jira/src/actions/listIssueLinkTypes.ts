@@ -10,6 +10,9 @@ const item = z
 
 export const listIssueLinkTypes = defineAction({
   slug: 'listIssueLinkTypes',
+  label: { en: 'List link types' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira link types' : `listed Jira link types ${calls.length} times`,
   description:
     'List one page of issue link types, such as Blocks. Jira returns them whole, so the cursor is an offset into that list.',
   input: z.object(pageInput),

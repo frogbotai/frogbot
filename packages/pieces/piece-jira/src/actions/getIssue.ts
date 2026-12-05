@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { signal } from '../client.js';
-import { issueKey } from '../config.js';
+import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { mapFieldNames } from '../fields.js';
 import { issue, issuePath } from '../records.js';
@@ -20,6 +20,11 @@ const record = z.record(z.string(), z.unknown());
 
 export const getIssue = defineAction({
   slug: 'getIssue',
+  label: { en: 'Get issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? aboutIssue(calls[0].input.issueKey, (key) => `got Jira issue ${key}`, 'got a Jira issue')
+      : `got ${calls.length} Jira issues`,
   description:
     'Get one Jira issue by key or id, optionally with rendered fields, transitions, edit metadata or changelog. Rich text comes back as ADF.',
   input: z.object({
