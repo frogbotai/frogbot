@@ -111,6 +111,19 @@ function getFilterType(field: Field): SearchFilterField['type'] | undefined {
   }
 }
 
+/**
+ * Whether a hidden field is marked `custom: { frogbot: { accessFilter: true } }`: a plugin's access
+ * rule filters on it, so every search index keeps it as a filter field.
+ */
+export function isAccessFilter(field: Field): boolean {
+  const custom =
+    'custom' in field ? (field.custom as { frogbot?: unknown } | undefined) : undefined;
+
+  const frogbot = custom?.frogbot as { accessFilter?: unknown } | undefined;
+
+  return frogbot?.accessFilter === true;
+}
+
 function isCredentialPath(path: string): boolean {
   return path.split('.').some((segment) => credentialSegment.test(segment));
 }
@@ -158,6 +171,8 @@ export function getEligibleFields({
     const type = getFilterType(field);
 
     if (!type || repeated || !persisted || readGuarded) continue;
+
+    if (hidden && !isAccessFilter(field)) continue;
 
     const many = 'hasMany' in field && field.hasMany === true;
 

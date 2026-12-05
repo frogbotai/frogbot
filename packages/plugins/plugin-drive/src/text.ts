@@ -1,7 +1,13 @@
 import { unzipSync } from 'fflate';
 import type { DocID, FrogBotRequest } from 'frogbot';
 import { formatPointer, officeKind, officeText } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
+import {
+  checkOfficeZip,
+  embedFromText,
+  getEmbedFromOptions,
+  toPayloadRequest,
+  updateColumns,
+} from 'frogbot/internal';
 import { readPieceFile } from 'frogbot/pieces';
 
 import type { DriveRuntime } from './runtime.js';
@@ -15,9 +21,9 @@ const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.prese
 
 const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/;
 
-const MAX_SLIDE_BYTES = 5 * 1024 * 1024;
-
 const MAX_SLIDES = 500;
+
+const MAX_DECK_BYTES = 50 * 1024 * 1024;
 
 const PLAIN = /^(text\/|application\/(json|xml|x-yaml|yaml|csv)\b)/;
 
@@ -43,12 +49,25 @@ function unescapeXml(text: string): string {
   });
 }
 
-/** A PowerPoint deck's text, slide by slide, read from each slide's `<a:t>` runs. */
-export function pptxText(bytes: Uint8Array): string {
+/**
+ * A PowerPoint deck's text, slide by slide, read from each slide's `<a:t>` runs. Refuses a deck
+ * that core's Office zip guard refuses, or whose slides inflate past 50 MB together.
+ */
+export async function pptxText(bytes: Uint8Array): Promise<string> {
+  await checkOfficeZip(bytes);
+
   let slides = 0;
+  let budget = MAX_DECK_BYTES;
   const files = unzipSync(bytes, {
-    filter: ({ name, originalSize }) =>
-      SLIDE.test(name) && originalSize <= MAX_SLIDE_BYTES && ++slides <= MAX_SLIDES,
+    filter: ({ name, originalSize }) => {
+      if (!SLIDE.test(name) || ++slides > MAX_SLIDES) return false;
+
+      budget -= originalSize;
+
+      if (budget < 0) throw new Error('[plugin-drive] The deck is too large to read.');
+
+      return true;
+    },
   });
 
   const decoder = new TextDecoder();
@@ -90,7 +109,10 @@ export async function extractText({
   return undefined;
 }
 
-/** The `drive-text` job: stores a file's text in its hidden `text` field, for search and `embedFrom`. */
+/**
+ * The `drive-text` job: stores a file's text in its hidden `text` field, for search, then fills any
+ * `embedFrom` vector field from it. Skips the write when a newer upload replaced the file meanwhile.
+ */
 export async function runText(
   runtime: DriveRuntime,
   req: FrogBotRequest,
@@ -110,10 +132,58 @@ export async function runText(
     mimeType: file.mimeType,
   }).catch(() => undefined);
 
+  const stored = text ? text.slice(0, MAX_TEXT) : null;
+  const sha256 = typeof file.doc.sha256 === 'string' ? file.doc.sha256 : null;
+  const pr = toPayloadRequest(req);
+
+  await updateColumns({
+    req: pr,
+    collection: runtime.filesSlug,
+    where: { id: { equals: id }, sha256: sha256 ? { equals: sha256 } : { exists: false } },
+    data: { text: stored },
+  });
+
+  const current = await req.frogbot.db.findOne<Record<string, unknown> & { id: DocID }>({
+    collection: runtime.filesSlug,
+    where: { id: { equals: id } },
+    req: pr,
+  });
+
+  if (current && (current.sha256 ?? null) === sha256 && (current.text ?? null) === stored) {
+    await embedText(runtime, req, { ...current, id });
+  }
+}
+
+async function embedText(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  doc: Record<string, unknown> & { id: DocID },
+): Promise<void> {
+  const { fields } = toPayloadRequest(req).payload.collections[runtime.filesSlug].config;
+  const data: Record<string, unknown> = {};
+
+  for (const field of fields) {
+    const hooks = 'hooks' in field ? field.hooks?.beforeChange : undefined;
+
+    if (!('name' in field) || !Array.isArray(hooks)) continue;
+
+    const options = hooks.map(getEmbedFromOptions).find(Boolean);
+
+    if (!options) continue;
+
+    const source = embedFromText(options, doc);
+
+    data[field.name] = source
+      ? (await req.frogbot.embed({ model: options.model, value: source, req })).embedding
+      : null;
+  }
+
+  if (Object.keys(data).length === 0) return;
+
   await req.frogbot.db.updateOne({
     collection: runtime.filesSlug,
-    id,
-    data: { text: text ? text.slice(0, MAX_TEXT) : null },
+    id: doc.id,
+    data,
     req: toPayloadRequest(req),
     returning: false,
   });

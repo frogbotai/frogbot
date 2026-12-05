@@ -11,6 +11,7 @@ import { toPayloadRequest } from 'frogbot/internal';
 import { Forbidden, ValidationError } from 'payload';
 
 import { canEditFolder, driveAccess } from './access.js';
+import { driveError } from './errors.js';
 import { recomputeBelow } from './recompute.js';
 import {
   type DriveItemDoc,
@@ -28,17 +29,30 @@ import type { DriveGrant, DriveItemKind } from './types.js';
 
 const CHANGED_CONTEXT_KEY = 'driveChangedFolders';
 
+/** Set by Drive's own purge and restore, the only paths allowed past these guards. */
+export const PURGE_CONTEXT_KEY = 'drivePurge';
+
+export const RESTORE_CONTEXT_KEY = 'driveRestore';
+
 const RESERVED = ['owner', 'grants', 'readers', 'editors', 'drivePending'];
 
 const FILE_RESERVED = ['sha256', 'text'];
 
 function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
-  return async ({ req, id }) => {
+  return async ({ req, id, data }) => {
     if (!runtime.canShare) return true;
 
-    return id === undefined ? true : runtime.canShare({ req, item: { kind, id } });
+    if (id !== undefined) return runtime.canShare({ req, item: { kind, id } });
+
+    const parent = relationId(data?.[runtime.folderField]);
+
+    return parent === undefined
+      ? false
+      : runtime.canShare({ req, item: { kind: 'folder', id: parent } });
   };
 }
+
+const ACCESS_FILTER = { frogbot: { accessFilter: true } };
 
 function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
   const access = shareAccess(runtime, kind);
@@ -85,9 +99,23 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
         },
       ],
     },
-    { name: 'readers', type: 'text', hasMany: true, hidden: true, index: true },
-    { name: 'editors', type: 'text', hasMany: true, hidden: true, index: true },
-    { name: 'drivePending', type: 'text', hidden: true, index: true },
+    {
+      name: 'readers',
+      type: 'text',
+      hasMany: true,
+      hidden: true,
+      index: true,
+      custom: ACCESS_FILTER,
+    },
+    {
+      name: 'editors',
+      type: 'text',
+      hasMany: true,
+      hidden: true,
+      index: true,
+      custom: ACCESS_FILTER,
+    },
+    { name: 'drivePending', type: 'text', hidden: true, index: true, custom: ACCESS_FILTER },
   ];
 }
 
@@ -95,7 +123,10 @@ function refuseUneditableParent(runtime: DriveRuntime): FieldHook {
   return async ({ data, operation, overrideAccess, req, value }) => {
     if (operation !== 'create' || overrideAccess) return value;
 
-    const parent = relationId(data?.[runtime.folderField]);
+    const raw = data?.[runtime.folderField];
+    const parent = relationId(raw);
+
+    if (raw != null && parent === undefined) throw new Forbidden(req.t);
 
     if (parent !== undefined && !(await canEditFolder(runtime, req, parent))) {
       throw new Forbidden(req.t);
@@ -117,16 +148,41 @@ function changedFolders(req: FrogBotRequest): Set<string> {
 }
 
 function ownerOf(
+  runtime: DriveRuntime,
   req: FrogBotRequest,
   operation: string,
   data: Record<string, unknown>,
   original: DriveItemDoc | undefined,
 ): unknown {
-  const user = req.user as { id?: DocID } | null | undefined;
+  if (operation !== 'create') return original?.owner ?? null;
 
-  if (operation === 'create') return user?.id ?? data.owner;
+  const user = req.user as { id?: DocID; collection?: string } | null | undefined;
 
-  return original?.owner ?? data.owner ?? user?.id;
+  if (!user || user.id === undefined) return data.owner ?? null;
+
+  return (user.collection ?? runtime.usersSlug) === runtime.usersSlug ? user.id : null;
+}
+
+async function refuseFolderWithContents(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  folder: DocID,
+): Promise<void> {
+  if (req.context[PURGE_CONTEXT_KEY] === true) return;
+
+  for (const slug of [runtime.foldersSlug, runtime.filesSlug]) {
+    const { totalDocs } = await req.frogbot.count({
+      collection: slug,
+      where: { [runtime.folderField]: { equals: folder } },
+      trash: true,
+      overrideAccess: true,
+      req,
+    });
+
+    if (totalDocs > 0) {
+      throw driveError('drive.forbidden', 'Delete a folder that has contents through Drive.');
+    }
+  }
 }
 
 async function refuseCycle(
@@ -190,10 +246,34 @@ export function withDrive(
     ],
     hooks: {
       ...hooks,
+      ...(kind === 'folder'
+        ? {
+            beforeDelete: [
+              async ({ id, req }) => refuseFolderWithContents(runtime, req, id),
+              ...(hooks.beforeDelete ?? []),
+            ],
+          }
+        : {
+            beforeOperation: [
+              ...(hooks.beforeOperation ?? []),
+              ({ args, operation, req }) => {
+                if (
+                  operation === 'restoreVersion' &&
+                  !(args as { overrideAccess?: boolean }).overrideAccess &&
+                  req.context[RESTORE_CONTEXT_KEY] !== true
+                ) {
+                  throw driveError('drive.forbidden', 'Restore a file version through Drive.');
+                }
+
+                return args;
+              },
+            ],
+          }),
       beforeChange: [
         ...(hooks.beforeChange ?? []),
         async ({ data: incoming, originalDoc, operation, req }) => {
-          const original = originalDoc as DriveItemDoc | undefined;
+          const source = originalDoc as DriveItemDoc | undefined;
+          const original = operation === 'update' ? source : undefined;
           const data =
             original && req.context.isRestoringVersion === true
               ? {
@@ -212,7 +292,7 @@ export function withDrive(
             await refuseCycle(runtime, req, original.id, parent);
           }
 
-          const owner = ownerOf(req, operation, data, original);
+          const owner = ownerOf(runtime, req, operation, data, original);
           const parentList = await parentLists(runtime, req, parent);
           const lists = itemLists({
             owner,
@@ -237,7 +317,17 @@ export function withDrive(
             drivePending: parentList?.pending ?? null,
           };
 
-          if (kind === 'file' && req.file) next.sha256 = await hashUpload(req.file);
+          if (kind === 'file') {
+            const restoring = original !== undefined && req.context.isRestoringVersion === true;
+
+            next.sha256 = req.file
+              ? await hashUpload(req.file)
+              : restoring
+                ? (data.sha256 ?? null)
+                : (source?.sha256 ?? null);
+
+            next.text = restoring ? (data.text ?? null) : (source?.text ?? null);
+          }
 
           return next;
         },
@@ -309,7 +399,9 @@ export function pendingCollection(): CollectionConfig {
     graphQL: false,
     fields: [
       { name: 'folder', type: 'text', required: true, index: true },
+      { name: 'token', type: 'text', required: true, index: true },
       { name: 'readers', type: 'text', hasMany: true },
+      { name: 'editors', type: 'text', hasMany: true },
     ],
   };
 }

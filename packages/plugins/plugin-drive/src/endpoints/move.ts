@@ -5,6 +5,7 @@ import { commitTransaction, initTransaction, killTransaction } from 'payload';
 import { canEditFolder } from '../access.js';
 import { driveError } from '../errors.js';
 import {
+  assertAllowed,
   collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
@@ -161,6 +162,9 @@ export function movePreviewEndpoint(runtime: DriveRuntime): Endpoint {
 
         for (const item of moving) {
           const doc = await readable(runtime, req, item);
+
+          await assertAllowed(runtime, req, item.kind, 'update', [item.id]);
+
           const now = new Set(doc.readers ?? []);
           const after = itemLists({ owner: doc.owner, grants: doc.grants, parent: next }).readers;
 

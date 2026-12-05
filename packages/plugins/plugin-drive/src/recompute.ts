@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto';
+
 import type { DocID, FrogBotRequest } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
+import { toPayloadRequest, updateColumns } from 'frogbot/internal';
 
 import { forgetPending } from './access.js';
 import {
+  type DriveLists,
   type DriveRuntime,
   itemLists,
   loadItem,
@@ -11,6 +14,7 @@ import {
   parentOf,
   PENDING_SLUG,
   RECOMPUTE_TASK,
+  relationId,
   sameList,
 } from './runtime.js';
 import type { DriveItem } from './types.js';
@@ -133,12 +137,46 @@ export async function recomputeItem(
   const mark = parent?.pending ?? (pending !== undefined && current === pending ? null : current);
 
   const slug = collection(runtime, item);
+  const listsChanged = !(
+    sameList(doc.readers, lists.readers) && sameList(doc.editors, lists.editors)
+  );
 
-  if (!(sameList(doc.readers, lists.readers) && sameList(doc.editors, lists.editors))) {
-    await writeEach(req, slug, [item.id], lists);
-  }
+  if (listsChanged) await writeEach(req, slug, [item.id], lists);
 
   if (mark !== current) await writeEach(req, slug, [item.id], { drivePending: mark });
+
+  if (item.kind === 'file' && (listsChanged || mark !== current)) {
+    await syncVersions(runtime, req, item.id, { ...lists, drivePending: mark });
+  }
+}
+
+/**
+ * Copies a file's current lists and pending mark onto every saved version of it, so version reads,
+ * which Payload checks against each version's own copy, follow the file's sharing.
+ */
+export async function syncVersions(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  id: DocID,
+  access: DriveLists & { drivePending: string | null },
+): Promise<void> {
+  const payloadReq = toPayloadRequest(req);
+  const { docs } = await req.frogbot.db.findVersions({
+    collection: runtime.filesSlug,
+    where: { parent: { equals: id } },
+    pagination: false,
+    req: payloadReq,
+  });
+
+  for (const row of docs as { id: DocID; version: Record<string, unknown> }[]) {
+    await req.frogbot.db.updateVersion({
+      collection: runtime.filesSlug,
+      id: row.id,
+      versionData: { version: { ...row.version, ...access } },
+      req: payloadReq,
+      returning: false,
+    });
+  }
 }
 
 /**
@@ -165,18 +203,16 @@ export async function recomputeBelow(
   }
 
   const doc = await loadItem(runtime, req, { kind: 'folder', id: folder });
-  const pending = String(folder);
-
-  await req.frogbot.delete({
-    collection: PENDING_SLUG,
-    where: { folder: { equals: pending } },
-    overrideAccess: true,
-    req,
-  });
+  const token = `${folder}:${randomUUID()}`;
 
   await req.frogbot.create({
     collection: PENDING_SLUG,
-    data: { folder: pending, readers: doc?.readers ?? [] },
+    data: {
+      folder: String(folder),
+      token,
+      readers: doc?.readers ?? [],
+      editors: doc?.editors ?? [],
+    },
     overrideAccess: true,
     req,
   });
@@ -187,7 +223,14 @@ export async function recomputeBelow(
       .filter((item) => item.kind === kind)
       .map(({ id }) => id);
 
-    await writeEach(req, collection(runtime, { kind, id: folder }), ids, { drivePending: pending });
+    for (const part of chunks(ids)) {
+      await updateColumns({
+        req,
+        collection: collection(runtime, { kind, id: folder }),
+        where: { id: { in: part } },
+        data: { drivePending: token },
+      });
+    }
   }
 
   forgetPending(req);
@@ -195,31 +238,109 @@ export async function recomputeBelow(
   await req.frogbot.jobs.queue({
     task: RECOMPUTE_TASK,
     queue: FROGBOT_QUEUE,
-    input: { folder: pending },
+    input: { folder: token },
     overrideAccess: true,
     req: toPayloadRequest(req),
   });
 }
 
-/** The `drive-recompute` job: recomputes a folder's subtree top down, then lifts its pending mark. */
+async function marked(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  token: string,
+): Promise<DriveItem[]> {
+  const items: DriveItem[] = [];
+
+  for (const kind of ['folder', 'file'] as const) {
+    const { docs } = await req.frogbot.find({
+      collection: collection(runtime, { kind, id: token }),
+      where: { drivePending: { equals: token } },
+      select: { drivePending: true },
+      depth: 0,
+      trash: true,
+      limit: CHUNK,
+      overrideAccess: true,
+      req,
+    });
+
+    items.push(...docs.map((doc) => ({ kind, id: (doc as { id: DocID }).id })));
+  }
+
+  return items;
+}
+
+/**
+ * The `drive-recompute` job for one recompute token: recomputes the changed folder's subtree top
+ * down, then recomputes, not just clears, anything else still marked with the token, such as an
+ * item moved in while the job ran, until nothing carries it. Safe to rerun.
+ */
 export async function runRecompute(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  folder: string,
+  token: string,
 ): Promise<void> {
+  const folder = token.includes(':') ? token.slice(0, token.indexOf(':')) : token;
   const root = await loadItem(runtime, req, { kind: 'folder', id: folder });
 
   if (root) {
     for (const level of await subtree(runtime, req, root.id)) {
-      for (const item of level) await recomputeItem(runtime, req, item, folder);
+      for (const item of level) await recomputeItem(runtime, req, item, token);
     }
   }
 
-  for (const slug of [runtime.foldersSlug, runtime.filesSlug]) {
+  for (let left = await marked(runtime, req, token); left.length > 0;) {
+    for (const item of left) await recomputeItem(runtime, req, item, token);
+
+    const next = await marked(runtime, req, token);
+
+    if (next.length > 0 && next.every((item, index) => sameItem(item, left[index]))) {
+      for (const item of next) {
+        await writeEach(req, collection(runtime, item), [item.id], { drivePending: null });
+      }
+
+      break;
+    }
+
+    left = next;
+  }
+
+  await req.frogbot.delete({
+    collection: PENDING_SLUG,
+    where: { token: { equals: token } },
+    overrideAccess: true,
+    req,
+  });
+
+  forgetPending(req);
+}
+
+function ownerFrom(runtime: DriveRuntime, value: unknown): DocID | null {
+  if (typeof value === 'object' && value !== null && 'relationTo' in value) {
+    return value.relationTo === runtime.usersSlug && 'value' in value
+      ? (relationId(value.value) ?? null)
+      : null;
+  }
+
+  return relationId(value) ?? null;
+}
+
+/**
+ * The `drive-backfill` job, run once after adding Drive to collections that already hold docs:
+ * gives each ownerless item the user in its `owner` input field, if any, then recomputes every
+ * item's lists from the root folders down. Safe to rerun.
+ */
+export async function runBackfill(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  ownerField?: string,
+): Promise<void> {
+  const roots: DriveItem[] = [];
+
+  for (const kind of ['folder', 'file'] as const) {
     const { docs } = await req.frogbot.find({
-      collection: slug,
-      where: { drivePending: { equals: folder } },
-      select: { drivePending: true },
+      collection: collection(runtime, { kind, id: 0 }),
+      where: { [runtime.folderField]: { exists: false } },
+      select: { [runtime.folderField]: true },
       depth: 0,
       trash: true,
       pagination: false,
@@ -227,20 +348,27 @@ export async function runRecompute(
       req,
     });
 
-    await writeEach(
-      req,
-      slug,
-      docs.map((doc) => (doc as { id: DocID }).id),
-      { drivePending: null },
-    );
+    roots.push(...docs.map((doc) => ({ kind, id: (doc as { id: DocID }).id })));
   }
 
-  await req.frogbot.delete({
-    collection: PENDING_SLUG,
-    where: { folder: { equals: folder } },
-    overrideAccess: true,
-    req,
-  });
+  const levels = [roots];
 
-  forgetPending(req);
+  for (const root of roots) {
+    if (root.kind === 'folder') levels.push(...(await subtree(runtime, req, root.id)));
+  }
+
+  for (const level of levels) {
+    for (const item of level) {
+      const doc = ownerField ? await loadItem(runtime, req, item) : undefined;
+      const owner = doc && doc.owner == null ? ownerFrom(runtime, doc[ownerField!]) : null;
+
+      if (owner !== null) await writeEach(req, collection(runtime, item), [item.id], { owner });
+
+      await recomputeItem(runtime, req, item);
+    }
+  }
+}
+
+function sameItem(a: DriveItem, b: DriveItem | undefined): boolean {
+  return b !== undefined && a.kind === b.kind && String(a.id) === String(b.id);
 }

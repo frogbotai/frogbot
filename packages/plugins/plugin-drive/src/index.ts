@@ -5,8 +5,14 @@ import { pendingCollection, withDrive } from './collections.js';
 import { browseEndpoint } from './endpoints/browse.js';
 import { purgeEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
 import { moveEndpoint, movePreviewEndpoint } from './endpoints/move.js';
-import { runRecompute } from './recompute.js';
-import { type DriveRuntime, PENDING_SLUG, RECOMPUTE_TASK, TEXT_TASK } from './runtime.js';
+import { runBackfill, runRecompute } from './recompute.js';
+import {
+  BACKFILL_TASK,
+  type DriveRuntime,
+  PENDING_SLUG,
+  RECOMPUTE_TASK,
+  TEXT_TASK,
+} from './runtime.js';
 import { runText } from './text.js';
 import type { DrivePluginOptions } from './types.js';
 
@@ -122,9 +128,21 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     const tasks: JobTask[] = [
       {
         slug: RECOMPUTE_TASK,
+        retries: 3,
         inputSchema: [{ name: 'folder', type: 'text', required: true }],
         handler: async ({ input, req }) => {
           await runRecompute(runtime, req, String((input as { folder: unknown }).folder));
+
+          return { output: {} };
+        },
+      },
+      {
+        slug: BACKFILL_TASK,
+        inputSchema: [{ name: 'owner', type: 'text' }],
+        handler: async ({ input, req }) => {
+          const owner = (input as { owner?: unknown } | undefined)?.owner;
+
+          await runBackfill(runtime, req, typeof owner === 'string' && owner ? owner : undefined);
 
           return { output: {} };
         },

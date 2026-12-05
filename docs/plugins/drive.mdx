@@ -52,13 +52,31 @@ A folder's grants flow down to everything inside it, however deep. Drive stores 
 
 Roles come from [plugin-roles](/plugins/roles) when it is installed, through its `resolveRoles`, else from the signed-in user's `roles` field.
 
-Moving an item, or changing a folder's grants, recomputes the lists of everything inside it. An item keeps its own grants when it moves. Moving into a folder needs edit access to that folder, and a folder can't move into itself or a folder inside it.
+<Warning>
+Without plugin-roles, Drive trusts the user's `roles` field. Don't let people edit their own `roles`.
+</Warning>
+
+Admins have no bypass: they see only what is shared with them, like everyone else.
+
+A file a job or script creates with no signed-in user is owned by the `owner` in its data. Pass one, or nobody can see the file until it is shared.
+
+Moving an item, or changing a folder's grants, recomputes the lists of everything inside it. An item keeps its own grants when it moves. Moving into a folder needs edit access to that folder, and a folder can't move into itself or a folder inside it. A plain `DELETE` of a folder that isn't empty is refused: use `POST /api/drive/purge`.
+
+### Collections that already hold files
+
+When Drive adopts collections that already hold docs, those docs have no owner and empty lists, so nobody can see them. Run the `drive-backfill` job once. It gives each ownerless item the user in the field named by `owner`, then recomputes every item's lists from the root folders down:
+
+```ts
+await frogbot.jobs.queue({ task: 'drive-backfill', input: { owner: 'createdBy' } });
+```
+
+Leave out `owner` to keep ownerless items ownerless and only recompute their lists. The job is safe to rerun.
 
 When a restore brings back an older version of a file, the file keeps its current grants and folder, so restoring never brings back access someone removed.
 
 ## Versions
 
-Every save of a file keeps a [version](/versions/overview). Upload a new version with `PATCH /api/files/<id>` and a file in the body. FrogBot keeps a stored file, and its image sizes, while any version or the current file still uses it.
+Every save of a file keeps a [version](/versions/overview). Anyone who can read the file can list its versions, and they follow the file's sharing. Restore through `POST /api/drive/restore-version`: the collection's own `POST /api/files/versions/<id>` is refused. Upload a new version with `PATCH /api/files/<id>` and a file in the body. FrogBot keeps a stored file, and its image sizes, while any version or the current file still uses it.
 
 `POST /api/drive/restore-version` restores a version only while the version the person saw is still the latest, so a restore never silently replaces a newer save.
 
@@ -66,7 +84,11 @@ Every save of a file keeps a [version](/versions/overview). Upload a new version
 
 Drive stores each upload's sha256 in `sha256`. When the person can already read a file with the same bytes, the upload's response names it in `duplicateOf: { id, filename }`.
 
-After each upload, the `drive-text` job extracts the file's text into its `text` field, up to 200,000 characters: Word and Excel with FrogBot's `officeText`, then PowerPoint slides, PDF, and any `text/*`, JSON, XML, YAML or CSV file. Add `text` to a [search index](/search/overview) or an [`embedFrom`](/fields/vector#embed-on-save) on the files collection to search it. Search returns only files the person can read.
+After each upload, the `drive-text` job extracts the file's text into its `text` field: Word and Excel with FrogBot's `officeText`, up to 60,000 characters, then PowerPoint slides, PDF, and any `text/*`, JSON, XML, YAML or CSV file, up to 200,000 characters. A PowerPoint deck whose slides inflate past 50 MB gets no text. Add `text` to a [search index](/search/overview) or an [`embedFrom`](/fields/vector#embed-on-save) on the files collection to search it. Search returns only files the person can read. A write can't set `sha256`, `text` or `owner`.
+
+<Warning>
+A storage adapter that serves files from public bucket URLs, or with `disablePayloadAccessControl`, skips Drive's read rule for the bytes. Keep the files behind FrogBot's file route.
+</Warning>
 
 ## Endpoints
 

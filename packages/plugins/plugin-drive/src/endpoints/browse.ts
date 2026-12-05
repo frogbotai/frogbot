@@ -2,7 +2,7 @@ import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
 import { driveError } from '../errors.js';
-import { type DriveRuntime, loadItem, parentOf, relationId, requestSubjects } from '../runtime.js';
+import { type DriveRuntime, parentOf, relationId } from '../runtime.js';
 import type { DriveBrowseResult, DriveEntry, DriveItemKind } from '../types.js';
 import { failure, isDocID, isRecord, requireUser } from './shared.js';
 
@@ -111,7 +111,6 @@ async function breadcrumb(
   req: FrogBotRequest,
   folder: DocID,
 ): Promise<DriveBrowseResult['breadcrumb']> {
-  const subjects = requestSubjects(runtime, req);
   const trail: DriveBrowseResult['breadcrumb'] = [];
   const seen = new Set<string>();
   let current: DocID | undefined = folder;
@@ -119,11 +118,20 @@ async function breadcrumb(
   while (current !== undefined && !seen.has(String(current))) {
     seen.add(String(current));
 
-    const doc = await loadItem(runtime, req, { kind: 'folder', id: current });
+    const doc = (await req.frogbot
+      .findByID({
+        collection: runtime.foldersSlug,
+        id: current,
+        depth: 0,
+        trash: true,
+        overrideAccess: false,
+        req,
+      })
+      .catch(() => undefined)) as Record<string, unknown> | undefined;
 
-    if (!doc || !(doc.readers ?? []).some((reader) => subjects.includes(reader))) break;
+    if (!doc) break;
 
-    trail.unshift({ id: doc.id, name: String(doc.name ?? '') });
+    trail.unshift({ id: doc.id as DocID, name: String(doc.name ?? '') });
     current = parentOf(runtime, doc);
   }
 

@@ -2,18 +2,19 @@ import type { Access, AccessArgs, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
 import {
+  collectionOf,
   type DriveRuntime,
-  loadItem,
   PENDING_SLUG,
   relationId,
   requestSubjects,
 } from './runtime.js';
+import type { DriveItem } from './types.js';
 
 type AccessResult = boolean | Where;
 
 const PENDING_CONTEXT_KEY = 'drivePendingFolders';
 
-type PendingFolder = { folder: string; readers: string[] };
+type PendingFolder = { token: string; readers: string[]; editors: string[] };
 
 const signedIn: Access = ({ req }) => Boolean(req.user);
 
@@ -41,10 +42,12 @@ async function pendingFolders(req: FrogBotRequest): Promise<PendingFolder[]> {
     req,
   });
 
-  const pending = (docs as { folder?: unknown; readers?: unknown }[]).map(
-    ({ folder, readers }) => ({
-      folder: String(folder),
-      readers: Array.isArray(readers) ? readers.map(String) : [],
+  const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+  const pending = (docs as { token?: unknown; readers?: unknown; editors?: unknown }[]).map(
+    ({ token, readers, editors }) => ({
+      token: String(token),
+      readers: list(readers),
+      editors: list(editors),
     }),
   );
 
@@ -58,7 +61,12 @@ export function forgetPending(req: FrogBotRequest): void {
   delete req.context[PENDING_CONTEXT_KEY];
 }
 
-async function listedFor(
+/**
+ * The filter for items the request's user is in `list` of. Inside a subtree a job is still
+ * recomputing, each list is gated by the changed folder's new list of the same name, so a person
+ * who lost view or edit there loses it at once.
+ */
+export async function listedFor(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   list: 'readers' | 'editors',
@@ -73,8 +81,8 @@ async function listedFor(
   if (pending.length === 0) return listed;
 
   const visible = pending
-    .filter(({ readers }) => readers.some((reader) => subjects.includes(reader)))
-    .map(({ folder }) => folder);
+    .filter((row) => row[list].some((subject) => subjects.includes(subject)))
+    .map(({ token }) => token);
 
   const settled: Where = { drivePending: { exists: false } };
 
@@ -113,9 +121,10 @@ export function driveAccess(
 
       if (allowed === false) return false;
 
-      const parent = relationId(
-        (args.data as Record<string, unknown> | undefined)?.[runtime.folderField],
-      );
+      const raw = (args.data as Record<string, unknown> | undefined)?.[runtime.folderField];
+      const parent = relationId(raw);
+
+      if (raw != null && parent === undefined) return false;
 
       if (parent === undefined) return allowed;
 
@@ -124,16 +133,36 @@ export function driveAccess(
   };
 }
 
-/** Whether the request's user may put things into a folder, by its stored `editors`. */
+/** Whether the request's user is an editor of an item, pending recomputes included. */
+export async function isEditor(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  item: DriveItem,
+  { trash = false }: { trash?: boolean } = {},
+): Promise<boolean> {
+  const editors = await listedFor(runtime, req, 'editors');
+
+  if (editors === false) return false;
+
+  const { totalDocs } = await req.frogbot.count({
+    collection: collectionOf(runtime, item.kind),
+    where:
+      editors === true
+        ? { id: { equals: item.id } }
+        : { and: [editors, { id: { equals: item.id } }] },
+    trash,
+    overrideAccess: true,
+    req,
+  });
+
+  return totalDocs === 1;
+}
+
+/** Whether the request's user may put things into a folder that isn't in the trash. */
 export async function canEditFolder(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   folder: string | number,
 ): Promise<boolean> {
-  const subjects = requestSubjects(runtime, req);
-  const doc = await loadItem(runtime, req, { kind: 'folder', id: folder });
-
-  if (!doc || doc.deletedAt) return false;
-
-  return (doc.editors ?? []).some((editor) => subjects.includes(editor));
+  return isEditor(runtime, req, { kind: 'folder', id: folder });
 }

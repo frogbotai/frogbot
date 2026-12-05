@@ -1,4 +1,6 @@
 import type { Access, DocID, FrogBotRequest } from 'frogbot';
+import { toPayloadRequest } from 'frogbot/internal';
+import type { Where } from 'payload';
 
 import { driveError } from './errors.js';
 import type { DriveCanShare, DriveGrant, DriveItemKind } from './types.js';
@@ -13,17 +15,21 @@ export type DriveRuntime = {
   resolveRoles: (req: FrogBotRequest) => string[];
   canShare?: DriveCanShare;
   recomputeLimit: number;
-  /** Each kind's access as the collection runs it: the app's own rule joined with Drive's. */
+  /** Each kind's access as Drive built it: the app's own rule joined with Drive's. */
   access: Partial<Record<DriveItemKind, Record<DriveOperation, Access>>>;
 };
 
 export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
+
+type AccessResult = boolean | Where;
 
 export const EVERYONE = 'everyone';
 
 export const PENDING_SLUG = 'drive-pending';
 
 export const RECOMPUTE_TASK = 'drive-recompute';
+
+export const BACKFILL_TASK = 'drive-backfill';
 
 export const TEXT_TASK = 'drive-text';
 
@@ -176,9 +182,12 @@ export async function assertAllowed(
 ): Promise<void> {
   if (ids.length === 0) return;
 
-  const rule = runtime.access[kind]?.[operation];
   const slug = collectionOf(runtime, kind);
-  const allowed = rule ? await rule({ req, slug }) : false;
+  const payloadReq = toPayloadRequest(req);
+  const rule = payloadReq.payload.collections[slug]?.config.access[operation] as
+    ((args: { req: typeof payloadReq }) => AccessResult | Promise<AccessResult>) | undefined;
+
+  const allowed = rule ? await rule({ req: payloadReq }) : false;
 
   if (allowed === true) return;
 

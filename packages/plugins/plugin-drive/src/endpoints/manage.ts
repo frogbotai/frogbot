@@ -2,15 +2,11 @@ import type { DocID, Endpoint } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
+import { isEditor } from '../access.js';
+import { PURGE_CONTEXT_KEY, RESTORE_CONTEXT_KEY } from '../collections.js';
 import { driveError } from '../errors.js';
 import { subtree, writeEach } from '../recompute.js';
-import {
-  assertAllowed,
-  collectionOf,
-  type DriveRuntime,
-  loadItem,
-  requestSubjects,
-} from '../runtime.js';
+import { assertAllowed, collectionOf, type DriveRuntime, loadItem } from '../runtime.js';
 import type { DriveGrant, DriveItem } from '../types.js';
 import { asItem, failure, isDocID, isRecord, readBody, requireUser } from './shared.js';
 
@@ -119,6 +115,7 @@ export function purgeEndpoint(runtime: DriveRuntime): Endpoint {
         }
 
         started = await initTransaction(payloadReq);
+        req.context[PURGE_CONTEXT_KEY] = true;
 
         const root: DriveItem = { kind: 'folder', id: folder };
         const levels = await subtree(runtime, req, folder);
@@ -165,6 +162,9 @@ export function purgeEndpoint(runtime: DriveRuntime): Endpoint {
         if (started) await killTransaction(payloadReq);
 
         return failure(req, error);
+      } finally {
+        delete req.context[PURGE_CONTEXT_KEY];
+        delete req.context[RESTORE_CONTEXT_KEY];
       }
     },
   };
@@ -175,14 +175,9 @@ async function assertEditor(
   req: Parameters<Endpoint['handler']>[0],
   item: DriveItem,
 ): Promise<void> {
-  const subjects = requestSubjects(runtime, req);
-  const doc = await loadItem(runtime, req, item);
+  if (!(await loadItem(runtime, req, item))) throw driveError('drive.not-found');
 
-  if (!doc) throw driveError('drive.not-found');
-
-  if (!(doc.editors ?? []).some((editor) => subjects.includes(editor))) {
-    throw driveError('drive.forbidden');
-  }
+  if (!(await isEditor(runtime, req, item, { trash: true }))) throw driveError('drive.forbidden');
 }
 
 async function deleteLevel(
@@ -232,13 +227,22 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
         }
 
         started = await initTransaction(payloadReq);
+        req.context[RESTORE_CONTEXT_KEY] = true;
 
-        await req.frogbot.findByID({
+        const current = (await req.frogbot.findByID({
           collection: runtime.filesSlug,
           id,
           depth: 0,
           overrideAccess: false,
           req,
+        })) as { updatedAt?: string };
+
+        await req.frogbot.db.updateOne({
+          collection: runtime.filesSlug,
+          id,
+          data: { updatedAt: current.updatedAt },
+          req: payloadReq,
+          returning: false,
         });
 
         const { docs } = await req.frogbot.findVersions({
@@ -284,6 +288,9 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
         if (started) await killTransaction(payloadReq);
 
         return failure(req, error);
+      } finally {
+        delete req.context[PURGE_CONTEXT_KEY];
+        delete req.context[RESTORE_CONTEXT_KEY];
       }
     },
   };
