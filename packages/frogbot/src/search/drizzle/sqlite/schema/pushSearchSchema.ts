@@ -5,6 +5,8 @@ import { getCreateStatements, getDropStatements, type SearchObjectRow } from './
 
 export type PushResult = {
   apply: () => Promise<void>;
+  /** Whether `apply` rebuilds search objects, which it does even when no statement changes a table. */
+  rebuild?: boolean;
   hasDataLoss: boolean;
   statementsToExecute: string[];
   warnings: string[];
@@ -76,6 +78,7 @@ export async function pushSearchSchema({
       if (rebuild) await run(Object.values(schema).flatMap(getCreateStatements));
     },
     hasDataLoss: result.hasDataLoss && warnings.length > 0,
+    rebuild,
     statementsToExecute,
     warnings,
   };

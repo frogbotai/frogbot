@@ -45,7 +45,7 @@ export type SchemaAdapter = {
       schemas?: string[],
       tablesFilter?: string[],
       extensions?: string[],
-    ) => Promise<{ statementsToExecute: string[]; apply: () => Promise<void> }>;
+    ) => Promise<{ statementsToExecute: string[]; apply: () => Promise<void>; rebuild?: boolean }>;
   }>;
 };
 
@@ -210,7 +210,7 @@ async function pushPasses(
       ...withoutKeptTables(withoutNoOps(statements, live), keptTables, live),
     );
 
-    if (!statements.length) break;
+    if (!statements.length && !push.rebuild) break;
 
     const losses = findLosses(statements, live);
     const changed = applied.length
