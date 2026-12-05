@@ -1186,8 +1186,48 @@ describe('ChatViewClient', () => {
 
       render(<>{readonlyNotice}</>);
 
-      expect(screen.getByText('You can read this chat, but not continue it.')).toBeTruthy();
+      expect(screen.getByText('This chat is read-only.')).toBeTruthy();
       expect(screen.getByRole('link', { name: 'New chat' }).getAttribute('href')).toBe(createPath);
+    });
+
+    it('opens New chat from a read-only chat with a client-side route change, and leaves modified clicks to the browser', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator] };
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'helper', chatId: 'chat-1' });
+
+      await waitFor(() => expect(lastChatProps()).toHaveProperty('readonlyNotice'));
+
+      const { readonlyNotice } = lastChatProps() as { readonlyNotice?: ReactNode };
+
+      render(<>{readonlyNotice}</>);
+
+      const link = screen.getByRole('link', { name: 'New chat' });
+      const stopBrowserNavigation = (event: Event) => event.preventDefault();
+
+      window.addEventListener('click', stopBrowserNavigation);
+      fireEvent.click(link, { metaKey: true });
+      window.removeEventListener('click', stopBrowserNavigation);
+
+      expect(mocks.push).not.toHaveBeenCalled();
+
+      fireEvent.click(link);
+
+      expect(mocks.push).toHaveBeenCalledWith(createPath);
+    });
+
+    it("keeps the app's greeting and message actions on the no-agents and read-only screens", async () => {
+      const Greeting = () => null;
+      const Actions = () => null;
+
+      mocks.manifest = { defaultAgent: '', agents: [] };
+
+      renderChatView({ GreetingComponent: Greeting, UserMessageActions: Actions });
+
+      await waitFor(() => expect(lastChatProps()).toHaveProperty('readonlyNotice'));
+
+      expect(lastChatProps()).toHaveProperty('greeting');
+      expect(lastChatProps()).toHaveProperty('userMessageActions', expect.any(Function));
     });
 
     it('moves an existing chat to another agent without changing what New chat opens', async () => {
