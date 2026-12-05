@@ -10,6 +10,7 @@ export type StubUsage = { prompt_tokens: number; completion_tokens: number };
 
 export type StubChatResponse = {
   text?: string;
+  reasoning?: string;
   toolCalls?: StubToolCall[];
   hold?: Promise<void>;
   error?: { status: number; body: unknown };
@@ -27,7 +28,13 @@ export type StubChatRequest = {
   model: string;
   reasoning_effort?: string;
   stream: boolean;
-  messages: Array<{ role: string; content?: unknown; tool_calls?: unknown; tool_call_id?: string }>;
+  messages: Array<{
+    role: string;
+    content?: unknown;
+    reasoning_content?: string;
+    tool_calls?: unknown;
+    tool_call_id?: string;
+  }>;
   tools?: Array<{ function: { name: string } }>;
 };
 
@@ -91,7 +98,7 @@ function listen(server: Server, port: number): Promise<void> {
  * same way, and are recorded in `titleRequests`. Compaction summary requests,
  * the tool-less ones whose last message holds the summary template, consume
  * `respondSummary` responses instead and are recorded in `summaryRequests`.
- * Each response can set its own `usage`.
+ * Each response can set its own `usage`, and `reasoning` streams as `reasoning_content`.
  */
 export async function startStubChatModel(port: number): Promise<StubChatModel> {
   const requests: StubChatRequest[] = [];
@@ -154,6 +161,9 @@ export async function startStubChatModel(port: number): Promise<StubChatModel> {
               message: {
                 role: 'assistant',
                 content: response.text ?? null,
+                ...(response.reasoning === undefined
+                  ? {}
+                  : { reasoning_content: response.reasoning }),
                 ...(calls.length > 0 ? { tool_calls: toolCalls(calls) } : {}),
               },
               finish_reason: finishReason,
@@ -169,6 +179,15 @@ export async function startStubChatModel(port: number): Promise<StubChatModel> {
     res.writeHead(200, { 'content-type': 'text/event-stream' });
 
     const chunks = [
+      ...(response.reasoning !== undefined
+        ? [
+            {
+              index: 0,
+              delta: { role: 'assistant', reasoning_content: response.reasoning },
+              finish_reason: null,
+            },
+          ]
+        : []),
       ...(response.text !== undefined
         ? [{ index: 0, delta: { role: 'assistant', content: response.text }, finish_reason: null }]
         : []),

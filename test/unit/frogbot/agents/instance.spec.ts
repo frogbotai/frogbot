@@ -1707,7 +1707,6 @@ describe('agent compaction', () => {
     });
 
     expect(step.messages).toBe(messages);
-    expect(step.model).not.toHaveProperty('doStream');
     expect(generateText).not.toHaveBeenCalled();
   });
 });
@@ -2090,7 +2089,7 @@ describe('agent setup', () => {
       serverStepSkipped: { found: true },
     });
     await expect(prepared.prepareStep({ messages: userMessage, stepNumber: 0 })).resolves.toEqual({
-      model: { modelId: THINKER },
+      model: expect.objectContaining({ modelId: THINKER, specificationVersion: 'v4' }),
       messages: userMessage,
     });
   });
