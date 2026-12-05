@@ -10,6 +10,7 @@ const allProjects = [
   'custom-field-firefox',
   'custom-field-webkit',
   'rich-text',
+  'deep-research',
   'live-preview',
   'chat-assets',
   'chat-assets-firefox',

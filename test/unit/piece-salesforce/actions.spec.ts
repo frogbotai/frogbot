@@ -483,9 +483,7 @@ describe('Salesforce actions', () => {
       mimeType: 'application/pdf',
     });
 
-    stubSalesforce((call) =>
-      call.url.startsWith('https://app.test/') ? new Response('PDF') : json(createdReply),
-    );
+    stubSalesforce(() => json(createdReply));
 
     const request = req({
       url: 'https://app.test/api/run',
@@ -494,9 +492,25 @@ describe('Salesforce actions', () => {
 
     Object.assign(request.frogbot, {
       findByID,
+      createRequest: () => Promise.resolve(request),
       config: {
         files: { slug: 'files' },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [
+              {
+                slug: 'files',
+                upload: {
+                  handlers: [
+                    (_req: unknown, { doc }: { doc: { id: string } }) =>
+                      doc.id === 'file-1' ? new Response('PDF') : undefined,
+                  ],
+                },
+              },
+            ],
+          }),
+        },
       },
     });
 
@@ -506,9 +520,9 @@ describe('Salesforce actions', () => {
         req: request,
       }),
     ).resolves.toEqual(createdReply);
-    expect(calls[0]?.headers.get('cookie')).toBe('session=1');
-    expect(calls[1]?.headers.has('cookie')).toBe(false);
-    expect(body(calls[1])).toEqual({
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.headers.has('cookie')).toBe(false);
+    expect(body(calls[0])).toEqual({
       Title: 'plan.pdf',
       PathOnClient: 'plan.pdf',
       VersionData: Buffer.from('PDF').toString('base64'),

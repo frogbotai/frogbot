@@ -204,6 +204,43 @@ export function textAttachment({
   return `${textLabel({ filename, origin })}\n${text}`;
 }
 
+const MAX_LINE_NAME = 200;
+
+function isLineBreaking(char: string): boolean {
+  const code = char.codePointAt(0)!;
+
+  return (
+    code < 0x20 ||
+    (code >= 0x7f && code <= 0x9f) ||
+    (code >= 0x200b && code <= 0x200f) ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2066 && code <= 0x2069) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0xfeff
+  );
+}
+
+const NAMED_POINTER = /\b(asset|file):(?=[A-Za-z0-9_-])/gi;
+
+/** The line after each attachment that names its pointer, since a file part carries no ID. The name is quoted and loses any pointer of its own. */
+export function attachmentLine({
+  filename,
+  pointer,
+}: {
+  filename: string;
+  pointer: string;
+}): string {
+  const chars = Array.from(filename.trim().replace(NAMED_POINTER, '$1 '), (char) =>
+    isLineBreaking(char) ? ' ' : char,
+  );
+
+  const name =
+    chars.length > MAX_LINE_NAME ? `${chars.slice(0, MAX_LINE_NAME).join('')}…` : chars.join('');
+
+  return `Attached file: ${JSON.stringify(name || 'file')} (${pointer})`;
+}
+
 function markerName({ kind, filename }: { kind?: AttachmentKind; filename?: string }): string {
   return filename?.trim() || KIND_WORDS[kind ?? 'binary'];
 }

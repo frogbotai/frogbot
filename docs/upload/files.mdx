@@ -94,7 +94,7 @@ In development mode, schema push warns about the data loss and drops the tables 
 
 ## Piece output
 
-[Pieces](/pieces/overview#file-output) that create files write to the collection marked `file: true`. Without one, those actions fail when they run:
+[Pieces](/pieces/overview#file-output) that create files write to the collection marked `file: true`. In a chat without one, the file becomes a chat asset of that chat. Anywhere else without one, those actions fail when they run:
 
 ```text
 [frogbot] QR Code requires a files collection. Add an upload collection with `file: true`.
