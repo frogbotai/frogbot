@@ -304,25 +304,28 @@
   /*
    * A trigger holds its slid position, with no transition, while its menu, popover or dialog is
    * open, so the content is placed once from the final rect instead of following the trigger home.
+   * Only where the pointer can hover: a tapped trigger never slid, so it stays put while open.
    */
-  .fb-slide-right-1[aria-haspopup][data-state="open"] {
-    transition: none;
-    transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
-  }
+  @media (hover: hover) {
+    .fb-slide-right-1[aria-haspopup][data-state="open"] {
+      transition: none;
+      transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
+    }
 
-  .fb-slide-left-1[aria-haspopup][data-state="open"] {
-    transition: none;
-    transform: translateX(calc(-4px * var(--fb-slide-inline, 1)));
-  }
+    .fb-slide-left-1[aria-haspopup][data-state="open"] {
+      transition: none;
+      transform: translateX(calc(-4px * var(--fb-slide-inline, 1)));
+    }
 
-  .fb-slide-down-1[aria-haspopup][data-state="open"] {
-    transition: none;
-    transform: translateY(4px);
-  }
+    .fb-slide-down-1[aria-haspopup][data-state="open"] {
+      transition: none;
+      transform: translateY(4px);
+    }
 
-  .fb-slide-up-1[aria-haspopup][data-state="open"] {
-    transition: none;
-    transform: translateY(-4px);
+    .fb-slide-up-1[aria-haspopup][data-state="open"] {
+      transition: none;
+      transform: translateY(-4px);
+    }
   }
 
   :is(

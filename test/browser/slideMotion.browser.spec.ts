@@ -307,6 +307,22 @@ test('a tap on a touch screen leaves the control in place', async ({ browser, br
   await context.close();
 });
 
+test('a menu trigger opened by a tap stays in place', async ({ browser, browserName }) => {
+  test.skip(browserName === 'firefox', 'Firefox has no mobile emulation');
+
+  const context = await browser.newContext({ hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+
+  await load(
+    page,
+    '<button aria-expanded="true" aria-haspopup="menu" class="fb-button fb-button--default fb-button--size-default fb-slide-up-1" data-state="open" id="t" type="button">Account</button>',
+  );
+
+  expect(await transform(page, '#t')).toBe('none');
+
+  await context.close();
+});
+
 for (const dir of ['ltr', 'rtl']) {
   test(`a hovered sidebar nav row stays inside the section that scrolls it (${dir})`, async ({
     page,
