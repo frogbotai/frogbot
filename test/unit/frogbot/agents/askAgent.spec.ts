@@ -45,6 +45,22 @@ describe('asks config', () => {
     expect(finance.tools?.some(({ slug }) => slug === 'ask_agent')).toBeFalsy();
   });
 
+  it('tells the model when to ask, when to resume with chatId and what an error means', () => {
+    const result = sanitize(
+      config([agent('coordinator', { asks: ['finance'] }), agent('finance', { mode: 'subagent' })]),
+    );
+
+    const tool = result.agents![0].tools?.find(({ slug }) => slug === 'ask_agent') as Tool;
+
+    expect(tool.description).toContain("falls in a listed agent's area");
+    expect(tool.description).toContain('answer yourself when you can');
+    expect(tool.description).toContain('Leave `chatId` out to start a fresh consult');
+    expect(tool.description).toContain('never present it as an answer');
+    expect(tool.description).toContain(
+      '- finance: No description. Ask it only when the person names it.',
+    );
+  });
+
   it.each([
     [['unknown'], "Agent 'a' asks 'unknown', which is not a configured agent."],
     [['a'], "Agent 'a' asks 'a', which is the agent itself."],
@@ -174,7 +190,13 @@ describe('runConsult refusals', () => {
   });
 
   it.each([
-    ['an agent outside asks', 'a', 'top', { agent: 'c' }, "You can't ask agent 'c'."],
+    [
+      'an agent outside asks',
+      'a',
+      'top',
+      { agent: 'c' },
+      "You can't ask agent 'c'. Use a slug from the ask_agent tool's list.",
+    ],
     ['a primary agent', 'a', 'top', { agent: 'p' }, "Agent 'p' is mode 'primary'"],
     ['a run with no chat', 'a', undefined, {}, 'ask_agent needs a chat'],
     ['a chat at the depth limit', 'b', 'c1', { agent: 'a' }, 'as many consults deep'],

@@ -253,7 +253,7 @@ export default buildConfig({
 })
 ```
 
-The tool's description lists each agent in `asks` with its profile name and description, so write those for the model. It takes:
+The tool's description tells the model when to ask, when to follow up with `chatId`, and that an `{ error }` result is not an answer. It lists each agent in `asks` with its profile name and description, so write those for the model. An agent without a description is listed as one to ask only when the person names it. The tool takes:
 
 | Input | Type | Description |
 | --- | --- | --- |
