@@ -97,9 +97,7 @@ export async function withUnknownRouteProblem(
   response: Response,
   request: Request,
 ): Promise<Response> {
-  if (response.status !== 404 || response.headers.get('content-type')?.includes('problem')) {
-    return response;
-  }
+  if (response.status !== 404) return response;
 
   const body = (await response
     .clone()
