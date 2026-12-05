@@ -463,18 +463,19 @@ export function slideImages(slide: Slide): string[] {
   return [...images];
 }
 
-export { autoNumber } from './pptx-text.js';
-export type {
-  Box,
-  Deck,
-  Fill,
-  Insets,
-  Slide,
-  SlideShape,
-  SlideTable,
-  TableCell,
-  TextBody,
-  TextParagraph,
-  TextRun,
+export {
+  type Box,
+  type Deck,
+  DEFAULT_SLIDE_SIZE,
+  EMU_PER_POINT,
+  type Fill,
+  type Insets,
+  type Slide,
+  type SlideShape,
+  type SlideTable,
+  type TableCell,
+  type TextBody,
+  type TextParagraph,
+  type TextRun,
 } from './pptx-model.js';
-export { DEFAULT_SLIDE_SIZE, EMU_PER_POINT } from './pptx-model.js';
+export { autoNumber } from './pptx-text.js';

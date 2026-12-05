@@ -35,6 +35,7 @@ function props(
     streaming = false,
     ...rest
   } = overrides;
+
   const base = {
     artifact,
     setActions: vi.fn(),
@@ -389,7 +390,7 @@ describe('page kind', () => {
     expect(srcdoc).toContain('<p>Hi</p>');
   });
 
-  it('offers Copy HTML in the bar and View source, Reload and Download .html in the menu', async () => {
+  it('offers Copy HTML in the bar and View source, Reload and Download .html in the menu', () => {
     const setActions = vi.fn();
 
     render(<PageArtifact {...props({ setActions })} />);
