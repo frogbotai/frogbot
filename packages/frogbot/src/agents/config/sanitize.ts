@@ -166,6 +166,14 @@ export function sanitizeAgents({
       );
     }
 
+    const ttl = agent.promptCache?.ttl;
+
+    if (ttl !== undefined && ttl !== 'auto' && ttl !== '5m' && ttl !== '1h') {
+      throw new Error(
+        `[frogbot] Agent '${agent.slug}' promptCache.ttl must be 'auto', '5m' or '1h'.`,
+      );
+    }
+
     for (const [field, candidate] of [
       [modelConfig ? 'model.default' : 'model', modelId],
       ...(options !== '*' ? modelOptions.map((model) => ['model.options', model]) : []),

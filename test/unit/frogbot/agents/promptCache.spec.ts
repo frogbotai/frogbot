@@ -1,7 +1,12 @@
 import type { ModelMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
 
-import { cacheTtl } from '../../../../packages/frogbot/src/agents/promptCache.js';
+import {
+  cacheTtl,
+  callerBreakpoints,
+  coreBreakpoints,
+  runCacheTtl,
+} from '../../../../packages/frogbot/src/agents/promptCache.js';
 
 type ProviderOptions = NonNullable<ModelMessage['providerOptions']>;
 
@@ -58,5 +63,74 @@ describe('cacheTtl', () => {
     expect(cacheTtl([text({ anthropic: { cache_control: { type: 'ephemeral' } } }), ask])).toBe(
       '5m',
     );
+  });
+});
+
+describe('runCacheTtl', () => {
+  it.each([
+    [undefined, true, '1h'],
+    [undefined, false, '5m'],
+    ['auto', true, '1h'],
+    ['auto', false, '5m'],
+    ['5m', true, '5m'],
+    ['1h', false, '1h'],
+  ] as const)('maps %s with humanPaced %s to %s', (setting, humanPaced, ttl) => {
+    expect(runCacheTtl(setting, humanPaced)).toBe(ttl);
+  });
+
+  it("lets the run's 1-hour base win over a 5-minute history", () => {
+    expect(cacheTtl([ask], '1h')).toBe('1h');
+  });
+});
+
+describe('callerBreakpoints', () => {
+  const ephemeral = { type: 'ephemeral' };
+
+  it("counts provider-key markers on parts, messages and tool outputs, but not core's", () => {
+    expect(
+      callerBreakpoints([
+        text({ anthropic: { cacheControl: ephemeral } }),
+        text({ unknown: { cache_control: ephemeral } }),
+        { role: 'user', content: 'Doc.', providerOptions: { bedrock: { cachePoint: {} } } },
+        toolResult({
+          type: 'text',
+          value: 'Contents.',
+          providerOptions: { amazonBedrock: { cachePoint: {} } },
+        }),
+        ask,
+      ]),
+    ).toBe(3);
+  });
+
+  it('counts a message marker and a marker on an earlier part as two', () => {
+    expect(
+      callerBreakpoints([
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: 'One.',
+              providerOptions: { anthropic: { cacheControl: ephemeral } },
+            },
+            { type: 'text', text: 'Two.' },
+          ],
+          providerOptions: { anthropic: { cacheControl: ephemeral } },
+        },
+      ]),
+    ).toBe(2);
+  });
+
+  it.each([
+    [0, { tail: true, system: true }],
+    [2, { tail: true, system: true }],
+    [3, { tail: true, system: false }],
+    [4, { tail: false, system: false }],
+  ])('fits core breakpoints beside %i of the caller', (count, fit) => {
+    const messages = Array.from({ length: count }, () =>
+      text({ anthropic: { cacheControl: ephemeral } }),
+    );
+
+    expect(coreBreakpoints([...messages, ask])).toEqual(fit);
   });
 });

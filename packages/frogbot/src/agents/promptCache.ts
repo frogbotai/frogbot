@@ -2,7 +2,13 @@ import type { ModelMessage, SystemModelMessage } from 'ai';
 
 type ProviderOptions = NonNullable<ModelMessage['providerOptions']>;
 
-type CacheTtl = '5m' | '1h';
+/** How long a cache breakpoint keeps the prefix before it. */
+export type CacheTtl = '5m' | '1h';
+
+/** An agent's `promptCache.ttl`: a fixed TTL, or `'auto'` for 1 hour when a person paces the run. */
+export type PromptCacheTtl = CacheTtl | 'auto';
+
+const MAX_BREAKPOINTS = 4;
 
 type Marked = { providerOptions?: ProviderOptions };
 
@@ -33,7 +39,8 @@ function withoutCacheControl<T extends Marked>(item: T): T {
   };
 }
 
-function withoutAnyCacheControl(message: ModelMessage): ModelMessage {
+/** The message without core's `unknown.cache_control` markers on it or its parts. */
+export function withoutAnyCacheControl(message: ModelMessage): ModelMessage {
   const stripped = withoutCacheControl(message);
 
   if (typeof stripped.content === 'string') return stripped;
@@ -58,16 +65,67 @@ function toolOutputOptions(item: object): (ProviderOptions | undefined)[] {
   return [output, ...(Array.isArray(parts) ? parts : [])].map(providerOptionsOf);
 }
 
+function markers(options: ProviderOptions | undefined): unknown[] {
+  return [
+    options?.anthropic?.cacheControl,
+    options?.anthropic?.cache_control,
+    options?.unknown?.cache_control,
+    options?.amazonBedrock?.cachePoint,
+    options?.bedrock?.cachePoint,
+  ];
+}
+
+function callerMarkers(options: ProviderOptions | undefined): number {
+  return markers({ ...options, unknown: {} }).filter(Boolean).length > 0 ? 1 : 0;
+}
+
 function hasHourTtl(item: object): boolean {
   return [providerOptionsOf(item), ...toolOutputOptions(item)].some((options) =>
-    [
-      options?.anthropic?.cacheControl,
-      options?.anthropic?.cache_control,
-      options?.unknown?.cache_control,
-      options?.amazonBedrock?.cachePoint,
-      options?.bedrock?.cachePoint,
-    ].some((marker) => (marker as { ttl?: unknown } | undefined)?.ttl === '1h'),
+    markers(options).some((marker) => (marker as { ttl?: unknown } | undefined)?.ttl === '1h'),
   );
+}
+
+function partBreakpoints(part: object): number {
+  return [providerOptionsOf(part), ...toolOutputOptions(part)].reduce(
+    (count, options) => count + callerMarkers(options),
+    0,
+  );
+}
+
+function messageBreakpoints(message: ModelMessage): number {
+  if (typeof message.content === 'string') return callerMarkers(message.providerOptions);
+
+  const last = message.content.at(-1);
+  const onParts = message.content.reduce((count, part) => count + partBreakpoints(part), 0);
+  const onMessage =
+    last && callerMarkers(providerOptionsOf(last)) > 0 ? 0 : callerMarkers(message.providerOptions);
+
+  return onParts + onMessage;
+}
+
+/** Breakpoints the caller set under provider keys, which core never moves or strips. */
+export function callerBreakpoints(messages: readonly ModelMessage[]): number {
+  return messages.reduce((count, message) => count + messageBreakpoints(message), 0);
+}
+
+/**
+ * Which of core's two breakpoints fit beside the caller's within Claude's four: the newest message's first, since it
+ * drives each step's cache reads, then the system prompt's, which any earlier caller breakpoint already covers.
+ */
+export function coreBreakpoints(messages: readonly ModelMessage[]): {
+  tail: boolean;
+  system: boolean;
+} {
+  const spare = MAX_BREAKPOINTS - callerBreakpoints(messages);
+
+  return { tail: spare >= 1, system: spare >= 2 };
+}
+
+/** The run's base TTL: the agent's setting, or for `'auto'`, 1 hour when a person reads and replies between turns. */
+export function runCacheTtl(setting: PromptCacheTtl | undefined, humanPaced: boolean): CacheTtl {
+  if (setting === '5m' || setting === '1h') return setting;
+
+  return humanPaced ? '1h' : '5m';
 }
 
 function carriesHourTtl(message: ModelMessage): boolean {
@@ -92,8 +150,18 @@ export function cachedInstructions(
   ];
 }
 
-/** The TTL a step's markers use: 1 hour when a breakpoint that stays in the prompt already uses it, since Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. */
-export function cacheTtl(messages: ModelMessage[]): CacheTtl {
+/** The same system messages as `cachedInstructions`, with no breakpoint, for when the caller's breakpoints fill all four. */
+export function plainInstructions(
+  content: string,
+  tail: readonly string[] = [],
+): SystemModelMessage[] {
+  return [content, ...tail].map((text): SystemModelMessage => ({ role: 'system', content: text }));
+}
+
+/** The TTL a step's markers use: the run's base, or 1 hour when a breakpoint that stays in the prompt already uses it, since Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. */
+export function cacheTtl(messages: ModelMessage[], base: CacheTtl = '5m'): CacheTtl {
+  if (base === '1h') return base;
+
   const last = messages.at(-1);
   const earlier = messages.slice(0, -1).map(withoutAnyCacheControl);
 

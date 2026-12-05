@@ -117,6 +117,7 @@ export async function streamTurn({
         selection,
         clientTools,
         compaction: { history: uiMessages, emit: compaction.emit },
+        humanPaced: true,
         ...(autoApprove === undefined ? {} : { autoApprove }),
       }),
       abortSignal: AbortSignal.any(signals),
