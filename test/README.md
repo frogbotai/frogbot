@@ -508,21 +508,22 @@ An entry's `text` names only the model. The scenarios it runs come from that mod
 
 ### Live workflow
 
-`.github/workflows/live.yml` runs `RUN_E2E=1 E2E_REQUIRE_KEYS=1 pnpm vitest run --project gateway-e2e` only when you start it from the Actions tab (`workflow_dispatch`). It never runs on a schedule or a PR, because live calls cost money. Its `sweep` input runs only the reasoning scenarios. It is not a required check.
+`.github/workflows/live.yml` runs `RUN_E2E=1 E2E_REQUIRE_KEYS=1 pnpm vitest run --project gateway-e2e` only when you start it from the Actions tab (`workflow_dispatch`). When `LIVE_PROVIDERS` includes `bedrock`, it then runs `test/live/modelSwitch.live.spec.ts`. It never runs on a schedule or a PR, because live calls cost money. Its `sweep` input runs only the reasoning scenarios. It is not a required check.
 
 To turn it on, add in the repository's Actions settings:
 
 - The variable `LIVE_PROVIDERS`: the matrix labels to run, comma-separated (for example `openai,anthropic,bedrock,google`). The job doesn't run while it is unset.
 - A secret for each key those entries list in `matrix.ts`, named the same (`OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`, ...). `GOOGLE_APPLICATION_CREDENTIALS` holds the Vertex service account JSON itself; the workflow writes it to a file.
 
-| File                                      | Covers                                                                                                                  |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `test/gateway/live/matrix.ts`             | Which providers and models run, their catalog-derived features, `LIVE_EXCLUDED`, and the sweep set                      |
-| `test/gateway/live/matrix.e2e.spec.ts`    | Each provider's text model on all three wires, streamed and not, plus prompt caching; embeddings, rerank, audio, images |
-| `test/gateway/live/scenarios.e2e.spec.ts` | Tools, images, PDFs, audio input, structured output, reasoning, thinking, multi-turn, errors, overflow                  |
-| `test/gateway/live/sweep.e2e.spec.ts`     | `E2E_SWEEP=1`: the reasoning scenarios on every catalog reasoning model                                                 |
-| `test/live/rag.live.spec.ts`              | RAG: real embeddings, tenant-filtered hybrid search, model answers from the hit; local and hosted databases             |
-| `test/live/fixtures/`                     | Receipt photo, shapes image, two-page PDF, spoken WAV; facts they contain live in `FIXTURE_FACTS`                       |
+| File                                      | Covers                                                                                                                             |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `test/gateway/live/matrix.ts`             | Which providers and models run, their catalog-derived features, `LIVE_EXCLUDED`, and the sweep set                                 |
+| `test/gateway/live/matrix.e2e.spec.ts`    | Each provider's text model on all three wires, streamed and not, plus prompt caching; embeddings, rerank, audio, images            |
+| `test/gateway/live/scenarios.e2e.spec.ts` | Tools, images, PDFs, audio input, structured output, reasoning, thinking, multi-turn, errors, overflow                             |
+| `test/gateway/live/sweep.e2e.spec.ts`     | `E2E_SWEEP=1`: the reasoning scenarios on every catalog reasoning model                                                            |
+| `test/live/rag.live.spec.ts`              | RAG: real embeddings, tenant-filtered hybrid search, model answers from the hit; local and hosted databases                        |
+| `test/live/modelSwitch.live.spec.ts`      | One Claude thinking turn on Bedrock, then a reply from GPT, gpt-oss, Grok, Kimi, GLM, DeepSeek, Nova and Gemini, then Claude again |
+| `test/live/fixtures/`                     | Receipt photo, shapes image, two-page PDF, spoken WAV; facts they contain live in `FIXTURE_FACTS`                                  |
 
 The RAG suite needs the docker `postgres` and `mongodb-search` profiles running (`docker compose -f test/docker-compose.yml --profile postgres --profile mongodb-search up -d`). Set `NEON_DATABASE_URL` (a throwaway Neon branch) and `ATLAS_URI` (an M0 cluster is enough) to also smoke-test the hosted services; each run creates and drops its own schema or database, so it never touches existing data.
 

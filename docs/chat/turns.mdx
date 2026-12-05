@@ -62,6 +62,21 @@ A steer that joins a turn is stored just before that turn's reply, so history re
 
 A steer is never treated as the answer to a pending question.
 
+## Switch models mid-chat
+
+A chat can change model on any message, and a steer can change it mid-turn. Providers reject reasoning another model signed, so FrogBot leaves that reasoning out of the request. The stored messages keep it, so switching back replays it.
+
+| Switch | Earlier reasoning |
+| --- | --- |
+| Claude to another Claude on the same provider key | Sent |
+| The same model id | Sent |
+| Any other switch, such as GPT to Claude, `gpt-6.1-sol` to `gpt-6-luna`, Gemini 2.5 to 3, or `anthropic/` to `bedrock/` Claude | Left out |
+
+- Reasoning stays within one provider key, because each provider reads only its own signatures.
+- Leaving reasoning out loses the earlier thinking text, never the turn.
+- A router alias is resolved to its model before the rule applies.
+- The rule applies to stored chat messages and to `messages` from a FrogBot `generate` or `stream` result. Model messages from elsewhere count as the target model's.
+
 ## Edit or remove a queued message
 
 The author of a queued message can change it before it is promoted.

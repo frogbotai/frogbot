@@ -148,9 +148,20 @@ export async function loadChatHistory({
   });
 
   return validateChatMessages(
-    messagesToUIMessages(history.docs as PersistedMessage[]),
+    messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage)),
     toolSet(tools),
   );
+}
+
+function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {
+  if (!usage?.model) return message;
+
+  const metadata =
+    message.metadata && typeof message.metadata === 'object' && !Array.isArray(message.metadata)
+      ? message.metadata
+      : {};
+
+  return { ...message, metadata: { ...metadata, usage: { model: usage.model } } };
 }
 
 function isToolSet(tools: object): tools is ToolSet {

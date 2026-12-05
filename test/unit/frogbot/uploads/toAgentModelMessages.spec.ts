@@ -11,6 +11,15 @@ import {
   reportDocx,
   reportText,
 } from '../../../__helpers/shared/office.js';
+import {
+  asked,
+  reasoningSent,
+  replied,
+  said,
+  sendTo,
+  textSent,
+  thought,
+} from './reasoningHistory.js';
 
 const { getFileByPath } = vi.hoisted(() => ({ getFileByPath: vi.fn() }));
 
@@ -777,5 +786,96 @@ describe('toAgentModelMessages', () => {
 
     await expect(load(req, [user(reference('a'))])).rejects.toMatchObject({ status: 404 });
     expect(getFileByPath).not.toHaveBeenCalled();
+  });
+});
+
+describe('toAgentModelMessages with reasoning from another model', () => {
+  const opus = 'bedrock/us.anthropic.claude-opus-5-5';
+  const haiku = 'bedrock/us.anthropic.claude-haiku-5-5';
+  const gpt = 'bedrock/us.openai.gpt-6.1-sol';
+
+  it('leaves Claude’s signed reasoning out of a turn on GPT and keeps it in storage', async () => {
+    const history = [
+      asked('Is 391 prime?'),
+      replied(opus, thought(), said('No, 17 × 23.')),
+      asked('Repeat the number only.'),
+    ];
+
+    const stored = structuredClone(history);
+
+    const sent = await sendTo(gpt, history);
+
+    expect(reasoningSent(sent)).toEqual([]);
+    expect(textSent(sent)).toEqual(['Is 391 prime?', 'No, 17 × 23.', 'Repeat the number only.']);
+    expect(history).toEqual(stored);
+  });
+
+  it('keeps Claude’s reasoning, with its signature, for another Claude on the same provider', async () => {
+    const sent = await sendTo(haiku, [
+      asked('Is 391 prime?'),
+      replied(opus, thought(), said('No.')),
+    ]);
+
+    expect(reasoningSent(sent)).toEqual([
+      { text: 'Checking 17 × 23.', providerOptions: { bedrock: { signature: 'sig-1' } } },
+    ]);
+  });
+
+  it('sends the reasoning again when the chat switches back to Claude', async () => {
+    const history = [
+      asked('Is 391 prime?'),
+      replied(opus, thought(), said('No.')),
+      asked('Repeat the number only.'),
+      replied(gpt, said('391')),
+      asked('Why?'),
+    ];
+
+    expect(reasoningSent(await sendTo(gpt, history))).toEqual([]);
+    expect(reasoningSent(await sendTo(opus, history))).toHaveLength(1);
+  });
+
+  it('leaves out an empty reasoning part that carries only a signature', async () => {
+    const history = [
+      asked('Hi'),
+      replied(opus, thought({ text: '' }), said('Hello.')),
+      asked('Again'),
+    ];
+
+    expect(reasoningSent(await sendTo(gpt, history))).toEqual([]);
+    expect(reasoningSent(await sendTo(haiku, history))).toEqual([
+      { text: '', providerOptions: { bedrock: { signature: 'sig-1' } } },
+    ]);
+  });
+
+  it('keeps reasoning with no recorded model only for Claude on the provider that signed it', async () => {
+    const history = [asked('Hi'), replied(undefined, thought(), said('Hello.')), asked('Again')];
+
+    expect(reasoningSent(await sendTo(opus, history))).toHaveLength(1);
+    expect(reasoningSent(await sendTo(gpt, history))).toEqual([]);
+    expect(reasoningSent(await sendTo('anthropic/claude-opus-5-5', history))).toEqual([]);
+  });
+
+  it('leaves out reasoning from Anthropic-hosted Claude for Claude on Bedrock', async () => {
+    const history = [
+      asked('Hi'),
+      replied('anthropic/claude-opus-5-5', thought({ namespace: 'anthropic' }), said('Hello.')),
+      asked('Again'),
+    ];
+
+    expect(reasoningSent(await sendTo(opus, history))).toEqual([]);
+  });
+
+  it('omits an assistant message that held only another model’s reasoning', async () => {
+    const sent = await sendTo(gpt, [asked('Hi'), replied(opus, thought()), asked('Again')]);
+
+    expect(sent.map(({ role }) => role)).toEqual(['user', 'user']);
+  });
+
+  it('compares the model a router points at', async () => {
+    const history = [asked('Hi'), replied('smart', thought(), said('Hello.')), asked('Again')];
+    const routers = { smart: { model: opus }, fast: { model: haiku }, cheap: { model: gpt } };
+
+    expect(reasoningSent(await sendTo('fast', history, routers))).toHaveLength(1);
+    expect(reasoningSent(await sendTo('cheap', history, routers))).toEqual([]);
   });
 });

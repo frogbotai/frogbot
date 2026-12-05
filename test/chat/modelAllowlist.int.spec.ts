@@ -593,6 +593,8 @@ describe('per-user agent model allowlists', () => {
             'test/small-window',
             'test/text-only',
             'test/thinker',
+            'test/us.anthropic.claude-opus-5-5',
+            'test/us.openai.gpt-6.1-sol',
             'test/writer',
           ],
         }),

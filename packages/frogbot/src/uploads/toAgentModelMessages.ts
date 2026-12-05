@@ -6,6 +6,7 @@ import type { UploadConfig } from 'payload';
 import { getFileByPath } from 'payload';
 
 import { resolveModelInputs } from '../ai/modelInputs.js';
+import { resolveModel } from '../ai/resolve.js';
 import { frogbotError } from '../errors/catalog.js';
 import { mcpReplayTools } from '../mcp/tools.js';
 import { toPayloadRequest } from '../seams/request.js';
@@ -20,6 +21,7 @@ import {
   unavailableMarker,
   unreadableFileMarker,
 } from './attachmentParts.js';
+import { dropForeignReasoning } from './foreignReasoning.js';
 import { type OfficeKind, officeKind, officeText } from './office/officeText.js';
 import { OfficeFileError } from './office/zipGuard.js';
 import type { AttachmentSlot } from './toModelInput.js';
@@ -92,10 +94,15 @@ export async function toAgentModelMessages({
       ? new Map<object, UIPart>()
       : await resolveReferences({ req, parts, chatId, model, onUnavailable });
 
-  const uiMessages = messages.map((message) => ({
-    ...message,
-    parts: message.parts.map((part) => resolved.get(part) ?? part),
-  }));
+  const ai = req.frogbot.config.ai;
+  const uiMessages = dropForeignReasoning({
+    messages: messages.map((message) => ({
+      ...message,
+      parts: message.parts.map((part) => resolved.get(part) ?? part),
+    })),
+    model,
+    resolve: (name) => (ai ? resolveModel(name, ai) : name),
+  });
 
   return convertToModelMessages(uiMessages, {
     tools: { ...mcpReplayTools(uiMessages), ...tools },

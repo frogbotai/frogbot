@@ -2640,6 +2640,8 @@ declare module 'frogbot' {
     agents: {
       questioner: unknown;
       picker: unknown;
+      searcher: unknown;
+      'own-searcher': unknown;
     };
     models:
       | 'bedrock/amazon.nova-lite-v1:0'
