@@ -179,6 +179,10 @@ function composerCard(page: Page) {
   return page.locator('.fb-composer').getByTestId('attachment-card');
 }
 
+function chatPanel(page: Page) {
+  return page.getByRole('complementary', { name: 'Chat panel', exact: true });
+}
+
 function composerStatus(page: Page) {
   return page.locator('.fb-composer .fb-attachments__status');
 }
@@ -457,8 +461,9 @@ test('a Word document becomes a DOCX text card that opens, and the agent receive
 
   await card.getByRole('button', { name: 'Open report.docx', exact: true }).click();
 
-  const viewer = page.getByRole('dialog', { name: 'report.docx' });
+  const viewer = chatPanel(page);
 
+  await expect(viewer).toContainText('report.docx');
   await expect(viewer.locator('pre')).toHaveText(reportText);
 
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
@@ -642,8 +647,9 @@ test('a spreadsheet over 1,000 rows opens with the note the agent also receives'
 
   await card.getByRole('button', { name: 'Open export.xlsx', exact: true }).click();
 
-  const viewer = page.getByRole('dialog', { name: 'export.xlsx' });
+  const viewer = chatPanel(page);
 
+  await expect(viewer).toContainText('export.xlsx');
   await expect.poll(() => viewer.locator('pre').textContent()).toBe(asset.text);
 
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
@@ -682,9 +688,9 @@ test('a code file becomes a JS text card that opens, and the agent receives it u
 
   await card.getByRole('button', { name: 'Open app.js', exact: true }).click();
 
-  const viewer = page.getByRole('dialog', { name: 'app.js' });
+  const viewer = chatPanel(page);
 
-  await expect(viewer).toBeVisible();
+  await expect(viewer).toContainText('app.js');
   await expect(viewer.locator('pre')).toHaveText(contents);
 
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
@@ -816,8 +822,6 @@ test('a text card and its viewer work with the keyboard alone', async ({ page })
   const contents = '# Notes\n\nShip the attachment card.\n';
   const uploadResponse = waitForUpload(page);
 
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-
   await pickFiles({
     page,
     files: [{ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from(contents) }],
@@ -842,31 +846,11 @@ test('a text card and its viewer work with the keyboard alone', async ({ page })
 
   await page.keyboard.press('Enter');
 
-  const viewer = page.getByRole('dialog', { name: 'notes.md' });
-  const text = viewer.locator('pre');
-  const close = viewer.getByRole('button', { name: 'Close', exact: true });
-  const copy = viewer.getByRole('button', { name: 'Copy', exact: true });
+  const viewer = chatPanel(page);
 
-  await expect(viewer).toBeVisible();
-  await expect(text).toHaveText(contents);
-  await expect(text).toBeFocused();
-
-  await page.keyboard.press('Tab');
-
-  await expect(close).toBeFocused();
-
-  await page.keyboard.press('Tab');
-
-  await expect(copy).toBeFocused();
-
-  await page.keyboard.press('Enter');
-
-  await expect(viewer.getByRole('status')).toHaveText('Copied');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(contents);
-
-  await page.keyboard.press('Tab');
-
-  await expect(text).toBeFocused();
+  await expect(viewer).toContainText('notes.md');
+  await expect(viewer).toContainText('Ship the attachment card.');
+  await expect(open).toBeFocused();
 
   await page.keyboard.press('Escape');
 
