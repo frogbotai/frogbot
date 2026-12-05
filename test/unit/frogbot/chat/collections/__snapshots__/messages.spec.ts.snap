@@ -84,6 +84,26 @@ exports[`defaultMessagesCollection > produces the base config shape 1`] = `
         "create": [Function],
         "update": [Function],
       },
+      "admin": {
+        "hidden": true,
+      },
+      "hooks": {
+        "afterRead": [
+          [Function],
+        ],
+      },
+      "jsonSchema": [
+        [Function],
+      ],
+      "name": "summaries",
+      "type": "json",
+      "virtual": true,
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
       "defaultValue": "active",
       "index": true,
       "name": "status",
