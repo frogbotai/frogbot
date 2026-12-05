@@ -51,6 +51,18 @@ describe('agent memory', () => {
     await turn.persistence;
   }
 
+  async function askerTurn(prompt: string) {
+    const turn = await frogbot.agents.asker.streamMessage({
+      req: await frogbot.createRequest({ user }),
+      prompt,
+    } as never);
+
+    if (!('persistence' in turn)) throw new Error('Expected the turn to start.');
+
+    await turn.consumeStream();
+    await turn.persistence;
+  }
+
   beforeAll(async () => {
     model = await startStubChatModel(chatPort);
     frogbot = await harness.boot();
@@ -277,13 +289,7 @@ describe('agent memory', () => {
       { text: 'Direct answer.' },
     );
 
-    const consult = (await frogbot.agents.asker.streamMessage({
-      req: await frogbot.createRequest({ user }),
-      prompt: 'Ask the helper.',
-    } as never)) as { persistence: Promise<void>; consumeStream: () => Promise<void> };
-
-    await consult.consumeStream();
-    await consult.persistence;
+    await askerTurn('Ask the helper.');
     await chat('Direct.');
 
     await vi.waitFor(() => expect(afterTurn).toHaveBeenCalled());
