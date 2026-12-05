@@ -113,7 +113,7 @@ async function saveRun({
         data: Buffer.from(markdown, 'utf8'),
       });
 
-      return { file: formatPointer({ role: 'asset', id: asset.id }) };
+      return { file: asset.pointer };
     }
   }
 
