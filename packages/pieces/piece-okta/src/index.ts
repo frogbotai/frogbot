@@ -4,7 +4,9 @@ import { defineOidc, type OidcOptions } from '@frogbotai/piece-oidc';
 export type OktaOptions = Omit<OidcOptions, 'issuer' | 'trustEmail' | 'label'> & {
   /**
    * The Okta authorization server's issuer: `https://acme.okta.com` for the org server, or
-   * `https://acme.okta.com/oauth2/default` for a custom one.
+   * `https://acme.okta.com/oauth2/default` for a custom one. The org server gets the `groups`
+   * scope when `claims` lists `groups`; a custom one doesn't (pass `scopes: ['groups']` if you
+   * created one).
    */
   issuer: string;
   /** The button text after "Continue with". Defaults to `Okta`. */

@@ -101,7 +101,7 @@ export async function completeSignIn({
     );
   }
 
-  const claims = parseSignInClaims(sent);
+  const claims = parseSignInClaims(sent, { method, req });
   const returnTo = safeReturnTo(requested, config.serverURL || new URL(req.url!).origin);
   const { id: userId, created } = await resolveSignInIdentity({ req, collectionSlug, email });
   const hooks =

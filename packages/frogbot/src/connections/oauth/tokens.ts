@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
-import { parseSignInClaims } from '../../pieces/claims.js';
+import { parseSignInClaims, type SignInClaimsContext } from '../../pieces/claims.js';
 import { pieceInstanceRuntime } from '../../pieces/definePiece.js';
 import { urlRecipe } from '../../pieces/oauth.js';
 import type { OAuthTokens, PieceInstance, PieceOAuthAccount } from '../../pieces/types.js';
@@ -240,15 +240,20 @@ const accountSchema = z.object({
     .pipe(z.email())
     .transform((value) => value.toLowerCase())
     .optional(),
-  claims: z.unknown().transform(parseSignInClaims).optional(),
+  claims: z.unknown().optional(),
 });
 
 /**
  * Checks an account a recipe returned: a non-empty `id` and `label`, a valid `email`, and claims
- * that `parseSignInClaims` accepts.
+ * that `parseSignInClaims` accepts. With `context`, a refused claim names the method.
  */
-export function parseOAuthAccount(account: unknown): PieceOAuthAccount {
-  return accountSchema.parse(account);
+export function parseOAuthAccount(
+  account: unknown,
+  context?: SignInClaimsContext,
+): PieceOAuthAccount {
+  const { claims, ...parsed } = accountSchema.parse(account);
+
+  return claims === undefined ? parsed : { ...parsed, claims: parseSignInClaims(claims, context) };
 }
 
 export async function lookupOAuthAccount({
@@ -285,13 +290,19 @@ export async function lookupOAuthAccount({
             nonce,
             req: callbackRequest({ req, signal }),
           }),
+          { method: piece.slug, req },
         );
       },
       signal,
       req.signal,
     );
   } catch (cause) {
-    if (isFrogBotError(cause) && cause.code === 'oauth.account') throw cause;
+    if (
+      isFrogBotError(cause) &&
+      (cause.code === 'oauth.account' || cause.code === 'oauth.claims')
+    ) {
+      throw cause;
+    }
 
     throw frogbotError('oauth.account', {
       cause,

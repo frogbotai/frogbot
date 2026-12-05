@@ -5,6 +5,7 @@ import {
   type OAuthTokens,
   type PieceOAuthAccount,
   type PieceOAuthRecipe,
+  requestIdFor,
 } from 'frogbot/pieces';
 import { z } from 'zod';
 
@@ -30,6 +31,12 @@ export type OidcOptions = {
    */
   claims?: string[];
   /**
+   * The provider claim read as `groups` when `claims` lists `groups`, such as
+   * `https://acme.com/groups` for an Auth0 namespaced claim or `roles` for Entra ID app roles.
+   * Defaults to `groups`.
+   */
+  groupsClaim?: string;
+  /**
    * Scopes to request besides `openid email profile`, such as `['groups']` for a provider whose
    * groups claim needs a scope. None are added on their own.
    */
@@ -38,7 +45,7 @@ export type OidcOptions = {
 
 export const oidcScopes = { openid: 'openid', email: 'email', profile: 'profile' } as const;
 
-type OidcLogger = { warn: (message: string) => void };
+type OidcLogger = { warn: (fields: Record<string, unknown>, message: string) => void };
 
 function names(option: 'claims' | 'scopes', value: unknown): string[] {
   if (value === undefined) return [];
@@ -48,6 +55,15 @@ function names(option: 'claims' | 'scopes', value: unknown): string[] {
     new Set(value).size !== value.length
   ) {
     throw new Error(`\`${option}\` must be a list of distinct, non-empty names without spaces.`);
+  }
+
+  return value;
+}
+
+function name(option: 'groupsClaim', value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !/^\S+$/.test(value)) {
+    throw new Error(`\`${option}\` must be a non-empty name without spaces.`);
   }
 
   return value;
@@ -105,6 +121,7 @@ export async function oidcAccount({
   nonce,
   trustEmail = false,
   claims = [],
+  groupsClaim = 'groups',
   label = issuer,
   logger,
   signal,
@@ -117,6 +134,8 @@ export async function oidcAccount({
   trustEmail?: boolean;
   /** Claims to return, from the ID token or else userinfo; a missing one refuses the sign-in. */
   claims?: readonly string[];
+  /** The provider claim read as `groups`. Defaults to `groups`. */
+  groupsClaim?: string;
   /** The provider's name in the error for a refused claim. Defaults to `issuer`. */
   label?: string;
   logger?: OidcLogger;
@@ -161,32 +180,47 @@ export async function oidcAccount({
   if (sub !== id.sub) throw new Error(`${issuer} userinfo names another person than its ID token.`);
 
   const fromUserinfo = claimSet.parse(body);
+  const source = (claim: string) => (claim === 'groups' ? groupsClaim : claim);
+  const named = (claim: string) =>
+    source(claim) === claim
+      ? `\`${claim}\` claim`
+      : `\`${source(claim)}\` claim (read as \`${claim}\`)`;
+
   const sent = Object.fromEntries(
     claims.flatMap((claim) => {
-      const from = [id.sent, fromUserinfo].find((source) => present(source, claim));
+      const from = [id.sent, fromUserinfo].find((set) => present(set, source(claim)));
 
-      return from ? [[claim, from[claim]]] : [];
+      return from ? [[claim, from[source(claim)]]] : [];
     }),
   );
 
   const missing = claims.find((claim) => !Object.hasOwn(sent, claim));
   if (missing) {
+    const pointers = claimSet.safeParse(id.sent._claim_names).data;
+    const overage = pointers !== undefined && Object.hasOwn(pointers, source(missing));
+
     logger?.warn(
-      `[frogbot] ${label} sign-in refused: add the \`${missing}\` claim to the provider's ID token or userinfo for this app.`,
+      { issuer, sub, claim: source(missing), overage },
+      overage
+        ? `[frogbot] ${label} sign-in refused for sub ${sub}: the \`${source(missing)}\` claim was too large for the token. Send only groups assigned to the application, or use app roles.`
+        : `[frogbot] ${label} sign-in refused for sub ${sub}: add the \`${source(missing)}\` claim to the provider's ID token or userinfo for this app.`,
     );
 
-    throw frogbotError('oauth.account', {
-      detail: `${label} sent no \`${missing}\` claim, so the sign-in was refused.`,
+    throw frogbotError('oauth.claims', {
+      detail: overage
+        ? `${label} sent too many \`${source(missing)}\` to fit in the token, so the sign-in was refused.`
+        : `${label} sent no ${named(missing)}, so the sign-in was refused.`,
     });
   }
 
   if (claims.includes('groups') && !z.array(z.string()).safeParse(sent.groups).success) {
     logger?.warn(
-      `[frogbot] ${label} sign-in refused: make the provider send \`groups\` as a list of group names.`,
+      { issuer, sub, claim: source('groups') },
+      `[frogbot] ${label} sign-in refused for sub ${sub}: make the provider send \`${source('groups')}\` as a list of group names.`,
     );
 
-    throw frogbotError('oauth.account', {
-      detail: `${label} sent a \`groups\` claim that isn't a list of names, so the sign-in was refused.`,
+    throw frogbotError('oauth.claims', {
+      detail: `${label} sent a ${named('groups')} that isn't a list of names, so the sign-in was refused.`,
     });
   }
 
@@ -210,10 +244,12 @@ export function defineOidc({
   label,
   trustEmail,
   claims: claimOption,
+  groupsClaim: groupsClaimOption,
   scopes: scopeOption,
   groupsScope = false,
 }: Omit<OidcOptions, 'label'> & { piece: string; label: string; groupsScope?: boolean }) {
   const claims = names('claims', claimOption);
+  const groupsClaim = name('groupsClaim', groupsClaimOption);
   const extra = names('scopes', scopeOption);
   const required = [
     ...new Set([
@@ -240,8 +276,12 @@ export function defineOidc({
         nonce,
         trustEmail,
         claims,
+        groupsClaim,
         label,
-        logger: req.frogbot.logger,
+        logger: {
+          warn: (fields, message) =>
+            req.frogbot.logger.warn({ requestId: requestIdFor(req), ...fields }, message),
+        },
         signal: req.signal,
       }),
   } satisfies PieceOAuthRecipe<unknown, unknown, PieceOAuthAccount, string>;
