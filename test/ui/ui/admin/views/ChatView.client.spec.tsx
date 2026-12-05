@@ -1158,6 +1158,93 @@ describe('ChatViewClient', () => {
       await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'coordinator' }));
     });
 
+    it('shows a no-agents notice instead of a blank page when the person may use no agent', async () => {
+      mocks.manifest = { defaultAgent: '', agents: [] };
+
+      renderChatView();
+
+      await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+
+      const { readonlyNotice } = lastChatProps() as { readonlyNotice?: ReactNode };
+
+      render(<>{readonlyNotice}</>);
+
+      expect(screen.getByText('No agents are available to you yet.')).toBeTruthy();
+      expect(lastChatProps()).not.toHaveProperty('chatId');
+      expect(lastChatProps()).not.toHaveProperty('composerStartSlot');
+    });
+
+    it('offers a New chat link from a read-only chat and gives a reason that fits any refusal', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator] };
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'helper', chatId: 'chat-1' });
+
+      await waitFor(() => expect(lastChatProps()).toHaveProperty('readonlyNotice'));
+
+      const { readonlyNotice } = lastChatProps() as { readonlyNotice?: ReactNode };
+
+      render(<>{readonlyNotice}</>);
+
+      expect(screen.getByText('You can read this chat, but not continue it.')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'New chat' }).getAttribute('href')).toBe(createPath);
+    });
+
+    it('moves an existing chat to another agent without changing what New chat opens', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ chatId: 'chat-1', initialChat: { id: 'chat-1', agent: 'general' } });
+
+      fireEvent.click(await screen.findByText('Sales'));
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'sales' }));
+
+      expect(mocks.request).toHaveBeenCalledWith('PATCH', '/conversations/chat-1');
+      expect(mocks.setPreference).not.toHaveBeenCalled();
+    });
+
+    it('shows a toast when the server refuses moving a chat to another agent', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+
+      mocks.request.mockImplementation((method) =>
+        method === 'PATCH'
+          ? Response.json(
+              { errors: [{ message: "Access denied for agent 'sales'." }] },
+              { status: 403 },
+            )
+          : Response.json({ id: 'chat-1', agent: 'general' }),
+      );
+
+      renderChatView({ chatId: 'chat-1', initialChat: { id: 'chat-1', agent: 'general' } });
+
+      fireEvent.click(await screen.findByText('Sales'));
+
+      await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce());
+
+      expect(lastChatProps()).toMatchObject({ agent: 'general' });
+    });
+
+    it('names the default agent in the composer placeholder with pickers: false', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [{ ...coordinator, label: 'Trendy' }],
+        pickers: false,
+      };
+
+      renderChatView({ agent: 'coordinator' });
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ placeholder: 'Message Trendy' }));
+    });
+
+    it('keeps the composer placeholder an app passes with pickers: false', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator], pickers: false };
+
+      renderChatView({ agent: 'coordinator', chatComponentProps: { placeholder: 'Ask Trend' } });
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ placeholder: 'Ask Trend' }));
+    });
+
     it('opens an existing chat on its own agent with pickers: false', async () => {
       mocks.manifest = {
         defaultAgent: 'coordinator',

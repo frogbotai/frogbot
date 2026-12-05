@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildAgentEndpoints } from '../../../../packages/frogbot/src/agents/endpoints.js';
-import { getAgentManifest, listAgents } from '../../../../packages/frogbot/src/agents/service.js';
+import {
+  assertCallable,
+  getAgentManifest,
+  listAgents,
+} from '../../../../packages/frogbot/src/agents/service.js';
 import type {
   AgentConfig,
   AgentInstance,
@@ -134,6 +138,31 @@ describe('agent modes in the chat manifest', () => {
     expect(await slugs(req)).toEqual(['drafts', 'writer']);
   });
 
+  it('logs, and leaves out of the root manifest, an agent whose model access rule throws', async () => {
+    const flaky = 'openai/flaky' as AgentModelId;
+    const broken = makeAgent('broken');
+    const failure = new Error('directory down');
+
+    broken.config.model = { default: flaky, options: [flaky] };
+
+    const req = makeRequest({ agents: [broken, makeAgent('writer')] });
+
+    req.frogbot.config.ai!.access = {
+      ...req.frogbot.config.ai!.access,
+      generate: ({ model }) => {
+        if (model === flaky) throw failure;
+
+        return true;
+      },
+    };
+
+    expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual(['writer']);
+    expect(req.frogbot.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: failure, agent: 'broken' }),
+      '[frogbot] Agent model access threw',
+    );
+  });
+
   it('opens the configured default agent', async () => {
     const req = makeRequest({
       agents: [makeAgent('writer'), makeAgent('coordinator', { mode: 'primary' })],
@@ -230,6 +259,20 @@ describe('a direct chat turn to a subagent', () => {
   });
 });
 
+describe('a call from another agent', () => {
+  it.each(['all', 'subagent', undefined] as const)('reaches an agent with mode %s', (mode) => {
+    expect(() =>
+      assertCallable({ agent: makeAgent('helper', mode ? { mode } : {}) }),
+    ).not.toThrow();
+  });
+
+  it('refuses a primary agent with agent.primary-only', () => {
+    expect(() => assertCallable({ agent: makeAgent('coordinator', { mode: 'primary' }) })).toThrow(
+      expect.objectContaining({ code: 'agent.primary-only', status: 403 }),
+    );
+  });
+});
+
 describe('agent mode and ai.chat config', () => {
   const config = (agents: AgentConfig[], chat?: unknown): FrogBotConfig => ({
     secret: 'test-secret',
@@ -276,7 +319,7 @@ describe('agent mode and ai.chat config', () => {
     [
       [agent('a')],
       { defaultAgent: 'missing' },
-      "`ai.chat.defaultAgent` 'missing' is not a configured agent.",
+      "`ai.chat.defaultAgent` 'missing' is not a configured agent. Configured agents: a.",
     ],
     [
       [agent('a', { mode: 'subagent' })],
@@ -294,7 +337,7 @@ describe('agent mode and ai.chat config', () => {
 
   it('rejects a defaultAgent when no agents are configured', () => {
     expect(() => sanitize(config([], { defaultAgent: 'a' }))).toThrow(
-      "`ai.chat.defaultAgent` 'a' is not a configured agent.",
+      "`ai.chat.defaultAgent` 'a' is not a configured agent. Configured agents: none.",
     );
   });
 });
