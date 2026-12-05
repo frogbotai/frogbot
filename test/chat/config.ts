@@ -11,6 +11,7 @@ import {
   approverAgentSlug,
   chatsSlug,
   compactorAgentSlug,
+  coordinatorAgentSlug,
   lookupCalls,
   memberName,
   modelPort,
@@ -24,6 +25,7 @@ import {
   refunderName,
   unavailableTopic,
   usersSlug,
+  vaultAgentSlug,
 } from './shared.js';
 
 const Users: CollectionConfig = {
@@ -155,6 +157,7 @@ export default await buildTestConfig({
   ai: {
     defaultModel: 'test/gpt-4.1-mini',
     compaction: { keep: 200 },
+    chat: { asks: { depth: 1 } },
     providers: {
       test: {
         type: 'openai-compatible',
@@ -222,6 +225,7 @@ export default await buildTestConfig({
         return !!req.user;
       },
       tools: [readNotes, readNotesApproved],
+      asks: [vaultAgentSlug],
       triggers: [
         {
           type: 'schedule',
@@ -252,6 +256,21 @@ export default await buildTestConfig({
       instructions: 'Help the user.',
       access: () => true,
       tools: [lookup, question, closeTicket],
+    },
+    {
+      slug: coordinatorAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Consult the other agents.',
+      hidden: true,
+      access: () => true,
+      asks: [readerAgentSlug, vaultAgentSlug],
+    },
+    {
+      slug: vaultAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Guard the vault.',
+      mode: 'subagent',
+      access: () => false,
     },
     generalAgent,
   ],

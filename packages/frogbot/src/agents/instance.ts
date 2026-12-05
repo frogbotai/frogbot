@@ -47,6 +47,9 @@ import type { FrogBotRequest } from '../types/request.js';
 import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
+import { askDepthLimit, consultChain } from './askAgent/chain.js';
+import { usableAskTargets } from './askAgent/targets.js';
+import { ASK_AGENT_SLUG, askAgentTool } from './askAgent/tool.js';
 import { resolveAgentInstructions } from './instructions.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
@@ -84,6 +87,7 @@ type AgentRun = {
   hashes: AttachmentHashes;
   mcpTools: ToolSet;
   mcpApprovals: ReadonlyMap<string, ToolApprovalOption>;
+  askTool?: ToolSet[string];
   autoApprove: boolean;
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
@@ -126,6 +130,30 @@ export function createAgentInstance(
     return new Set(guardedTools.filter((_, index) => !allowed[index]).map(({ slug }) => slug));
   };
 
+  const runAskTool = async ({
+    req,
+    chatId,
+    overrideAccess,
+  }: {
+    req: FrogBotRequest;
+    chatId: number | string | undefined;
+    overrideAccess: boolean;
+  }): Promise<ToolSet[string] | undefined> => {
+    if (!(await canAsk({ req, chatId }))) return undefined;
+
+    const [first, ...rest] = await usableAskTargets({
+      req,
+      slugs: agentConfig.asks ?? [],
+      overrideAccess,
+    });
+
+    if (!first) return undefined;
+
+    return toAISDKTools([askAgentTool({ targets: [first, ...rest] })], {
+      skip: (messages) => clientSteps.has(messages),
+    })[ASK_AGENT_SLUG];
+  };
+
   const runs = new WeakMap<AgentCallOptions, AgentRun>();
   let instance: AgentInstance;
 
@@ -160,7 +188,15 @@ export function createAgentInstance(
         instructions,
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
-        ...(mcpToolNames.length === 0 ? {} : { tools: { ...tools, ...run.mcpTools } }),
+        ...(mcpToolNames.length === 0 && !run.askTool
+          ? {}
+          : {
+              tools: {
+                ...tools,
+                ...run.mcpTools,
+                ...(run.askTool ? { [ASK_AGENT_SLUG]: run.askTool } : {}),
+              },
+            }),
         toolsContext: toAISDKToolsContext(agentConfig.tools, ctx),
         ...(clientTools.length === 0 && run.denied.size === 0
           ? {}
@@ -376,6 +412,12 @@ export function createAgentInstance(
       overrideAccess ? new Set<string>() : deniedTools({ req, agent }),
     ]);
 
+    const askTool = toolSlugs.has(ASK_AGENT_SLUG)
+      ? await runAskTool({ req, chatId: options.chatId, overrideAccess })
+      : undefined;
+
+    if (toolSlugs.has(ASK_AGENT_SLUG) && !askTool) denied.add(ASK_AGENT_SLUG);
+
     const op = gateway.operation({
       operation: 'chat.completions',
       model: selection.model,
@@ -399,6 +441,7 @@ export function createAgentInstance(
       hashes: new Map(),
       mcpTools: mcp.tools,
       mcpApprovals: mcp.approvals,
+      ...(askTool ? { askTool } : {}),
       autoApprove,
       denied,
       ...(options.chatId !== undefined && options.compaction
@@ -465,7 +508,7 @@ export function createAgentInstance(
     call: { prompt?: unknown; messages?: unknown; options: AgentCallOptions },
     response: readonly ModelMessage[],
   ) => {
-    if (!agentConfig.memory) return;
+    if (!agentConfig.memory || call.options.remember === false) return;
 
     const { req, chatId } = call.options;
     const input: readonly ModelMessage[] =
@@ -841,6 +884,20 @@ async function persistCompactionParts({
       : { id: generateId(), role: 'assistant', parts };
 
   await persistAssistantMessage({ req, chatId, message });
+}
+
+async function canAsk({
+  req,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatId: number | string | undefined;
+}): Promise<boolean> {
+  if (chatId === undefined) return false;
+
+  const { depth } = await consultChain({ req, chatId });
+
+  return depth < askDepthLimit(req);
 }
 
 async function readAutoApprove({
