@@ -102,3 +102,55 @@ it('renders its actions without a React key warning', async () => {
 
   expect(keyWarnings).toHaveLength(0);
 });
+
+it('shows a stopped run in the panel as stopped, not starting', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => json({ title: 'T', status: 'cancelled', sources: 3 })),
+  );
+
+  render(<DeepResearchCard part={started} placement="panel" />);
+
+  expect(await screen.findByText('Stopped. Nothing was kept.')).toBeTruthy();
+  expect(screen.queryByText('Starting')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
+it('says what the running panel has found, with failed searches', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      json({ title: 'T', status: 'running', topics: ['frogs'], sources: 4, failedSearches: 1 }),
+    ),
+  );
+
+  render(<DeepResearchCard part={started} placement="panel" />);
+
+  expect(
+    await screen.findByText('Researching: 4 sources found so far · 1 search failed'),
+  ).toBeTruthy();
+});
+
+it('shows a refused start in full in the footer, not the cut subtitle', () => {
+  const reason = 'You already have 2 research runs going. Wait for one to finish, then try again.';
+
+  const { container } = render(
+    <DeepResearchCard
+      part={{ ...(started as object), state: 'output-error', errorText: reason } as never}
+    />,
+  );
+
+  expect(screen.getByText(reason).className).toBe('fb-deep-research__detail');
+  expect(container.querySelector('.fb-tool-card__subtitle')).toBeNull();
+});
+
+it('counts only the cited sources once the report is done, even none', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => json({ title: 'T', status: 'done', sources: 6, cited: [], markdown: '# T\n' })),
+  );
+
+  render(<DeepResearchCard part={started} />);
+
+  expect(await screen.findByText('0 sources')).toBeTruthy();
+});

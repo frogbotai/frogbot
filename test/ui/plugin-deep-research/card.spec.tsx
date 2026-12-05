@@ -189,7 +189,7 @@ describe('DeepResearchCard', () => {
 
     render(<DeepResearchCard part={started} placement="panel" />);
 
-    await screen.findByText('1 source');
+    await screen.findByText('Researching: 1 source found so far');
 
     expect(screen.getByText('frogs')).toBeTruthy();
 

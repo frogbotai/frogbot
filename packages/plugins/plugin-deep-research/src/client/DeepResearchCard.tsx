@@ -86,13 +86,15 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
   const title = run?.title ?? output?.title ?? input?.title ?? 'Deep research';
 
   if (part.state === 'output-error' || part.state === 'output-denied') {
+    const reason = part.state === 'output-error' ? part.errorText : undefined;
+
     return (
       <ToolCard
         data-part="tool"
         icon="web"
         status={part.state === 'output-error' ? 'error' : 'denied'}
         title={title}
-        subtitle={part.state === 'output-error' ? part.errorText : undefined}
+        footer={reason ? <p className="fb-deep-research__detail">{reason}</p> : undefined}
       />
     );
   }
@@ -102,7 +104,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
 
   const writing = run?.phase === 'writing';
   const done = run?.status === 'done';
-  const cited = sourceList(run?.cited).length || (run?.sources ?? 0);
+  const cited = Array.isArray(run?.cited) ? sourceList(run.cited).length : (run?.sources ?? 0);
   const status: ToolCardStatus = view.ended
     ? 'error'
     : done
@@ -262,11 +264,18 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
           <Progress
             run={run}
             status={
-              (run?.status === 'running' && !run.finishNow && !view.notice && !view.reconnecting
-                ? subtitle
-                : detail) ??
-              subtitle ??
-              'Starting'
+              detail &&
+              (run?.status !== 'running' || run.finishNow || view.notice || view.reconnecting)
+                ? detail
+                : run?.status === 'cancelled'
+                  ? 'Stopped. Nothing was kept.'
+                  : run?.status === 'running' && run.sources
+                    ? `Researching: ${plural(run.sources, 'source')} found so far${
+                        run.failedSearches
+                          ? ` · ${plural(run.failedSearches, 'search')} failed`
+                          : ''
+                      }`
+                    : (subtitle ?? 'Starting')
             }
           />
         )}

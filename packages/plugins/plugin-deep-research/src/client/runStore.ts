@@ -193,7 +193,16 @@ export function useRun(runId: string | undefined, base: string) {
       ),
     retry: async () => {
       await act('retry', 'Could not start the run again', () => ({
-        ...patch({ status: 'queued', error: null, topics: [], recent: [], sources: 0 }),
+        ...patch({
+          status: 'queued',
+          phase: null,
+          finishNow: false,
+          error: null,
+          topics: [],
+          recent: [],
+          sources: 0,
+          failedSearches: 0,
+        }),
         ended: undefined,
       }));
 
