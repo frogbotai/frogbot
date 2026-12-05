@@ -1,11 +1,11 @@
 import {
   allow,
-  hasRole,
+  getRoles,
+  ownRows,
   rolesPlugin,
   viaApiKey,
 } from '@frogbotai/plugin-roles';
 import type {
-  Access,
   CollectionBeforeChangeHook,
   CollectionBeforeOperationHook,
   CollectionConfig,
@@ -30,15 +30,13 @@ import { APIError } from 'frogbot';
  * over its owner's sign-in. An admin's key can still do anything an admin can, including adding
  * admins, so give admins' keys an expiry.
  */
+const isAdmin = allow('admin');
+
 export const roles = rolesPlugin({
   roles: ['admin', 'user'],
   defaultRole: 'user',
   rolesFieldAccess: { create: isAdmin, update: isAdmin },
 });
-
-function isAdmin({ req }: { req: FrogBotRequest }): boolean {
-  return hasRole(req, 'admin');
-}
 
 /** People: admins manage everyone; a user reads and edits only their own account. */
 export const userAccess: CollectionConfig['access'] = {
@@ -84,17 +82,18 @@ export const apiKeyAccess: CollectionConfig['access'] = {
 };
 
 /** Lets admins revoke anyone's key, for example when someone leaves. Rotating stays with the owner. */
-export const canRevokeAnyKey = (req: FrogBotRequest) => hasRole(req, 'admin');
+export const canRevokeAnyKey = (req: FrogBotRequest) =>
+  getRoles(req).then(
+    (assigned) => assigned.includes('admin'),
+    () => false,
+  );
 
 /**
- * Usage logs and reports: admins see every call; a user sees only their own. A plain function, not
- * `allow()`, because FrogBot adds the log's `user` field after the roles plugin checks `own` fields.
+ * Usage logs and reports: admins see every call; a user sees only their own. A function clause, not
+ * an `own` clause, because FrogBot adds the log's `user` field after the roles plugin checks `own`
+ * fields.
  */
-export const usageAccess: Access = ({ req }) => {
-  if (hasRole(req, 'admin')) return true;
-
-  return req.user ? { user: { equals: req.user.id } } : false;
-};
+export const usageAccess = allow('admin', ({ req }) => ownRows(req, 'user'));
 
 /** Makes the first person an admin, so whoever sets up the app can add the rest. */
 export const firstUserIsAdmin: CollectionBeforeChangeHook = async ({
