@@ -68,6 +68,16 @@ Agent not found.
 
 **Read more:** [Agents › Invoke over HTTP](/agents/overview#invoke-over-http)
 
+### <code id="agent.primary-only">agent.primary-only</code>
+
+`403` · Not retryable
+
+This agent only answers people.
+
+**What to do:** Call an agent with `mode: 'subagent'` or `'all'`. This one is `mode: 'primary'`.
+
+**Read more:** [Agents › Set a mode](/agents/overview#set-a-mode)
+
 ### <code id="agent.reasoning-unavailable">agent.reasoning-unavailable</code>
 
 `400` · Not retryable
@@ -77,6 +87,16 @@ This reasoning option isn't available for the model.
 **What to do:** Leave `reasoning` unset, or pick one of the options `detail` lists.
 
 **Read more:** [Agents › Invoke over HTTP](/agents/overview#invoke-over-http)
+
+### <code id="agent.subagent-only">agent.subagent-only</code>
+
+`403` · Not retryable
+
+This agent only answers other agents.
+
+**What to do:** Chat with an agent `GET /api/agents` lists. This one is `mode: 'subagent'`.
+
+**Read more:** [Agents › Set a mode](/agents/overview#set-a-mode)
 
 ### <code id="aggregate.invalid">aggregate.invalid</code>
 

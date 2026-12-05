@@ -100,7 +100,11 @@ export async function runQueuedTurn({
 
     const req = await requestForActor({ frogbot, chat, actor: message.author });
 
-    if (!canWriteChat({ req, chat }) || !(await hasAgentAccess({ req, agent }))) {
+    if (
+      !canWriteChat({ req, chat }) ||
+      !(await hasAgentAccess({ req, agent })) ||
+      (agent.config.mode === 'subagent' && !chat.channelKey && message.author?.via !== 'code')
+    ) {
       promoteNext = await discardQueuedMessage({ req: baseReq, message });
 
       return;

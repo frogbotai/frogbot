@@ -17,6 +17,10 @@ import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useStat
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import { AgentSelector } from '../../../chat/agent-selector.js';
+import {
+  AgentUnavailableNotice,
+  NoAgentsNotice,
+} from '../../../chat/channel-conversation-notice.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import { Chat } from '../../../chat/chat.js';
 import { CompactionPart } from '../../../chat/compaction-part.js';
@@ -205,6 +209,10 @@ export function ChatViewClient({
           AssistantMessageActions={AssistantMessageActions}
           assistantMessageActionsProps={assistantMessageActionsProps}
           chatComponentProps={chatComponentProps}
+          newChatHref={`${documentPath}/create`}
+          onNewChat={() => {
+            void startRouteTransition(() => router.push(`${documentPath}/create`));
+          }}
           userMessageActionsProps={userMessageActionsProps}
         />
       </ChatProvider>
@@ -289,7 +297,9 @@ function ChatViewInner({
   initialSelection,
   icon,
   logo,
+  newChatHref,
   onChatIdChange,
+  onNewChat,
   selectedAgent,
   setSelectedAgent,
   userName,
@@ -297,24 +307,35 @@ function ChatViewInner({
   ChatViewClientProps,
   'chatsSlug' | 'documentPath' | 'faviconTemplate' | 'toolRenderersByAgent'
 > & {
+  newChatHref: string;
   onChatIdChange: (chatId: string | number | undefined) => void;
+  onNewChat: () => void;
   selectedAgent: string;
   setSelectedAgent: (agent: string) => void;
 }) {
   const provider = useChatProvider();
   const { getPreference, setPreference } = usePreferences();
   const manifest = provider?.manifest;
-  const offered = manifest?.agents.find(({ slug }) => slug === selectedAgent);
-  const entry = offered ?? manifest?.agents.find(({ slug }) => slug === manifest.defaultAgent);
+  const pickable = manifest?.agents.filter(({ hidden }) => !hidden) ?? [];
+  const offered = (chatId === undefined ? pickable : manifest?.agents)?.find(
+    ({ slug }) => slug === selectedAgent,
+  );
+
+  const entry =
+    offered ??
+    (chatId === undefined
+      ? pickable.find(({ slug }) => slug === manifest?.defaultAgent)
+      : undefined);
+
   const activeAgent = entry?.slug ?? selectedAgent;
   const [selectedModel, setSelectedModel] = useState<string>();
   const [reasoningByModel, setReasoningByModel] = useState<Record<string, string>>({});
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
   useEffect(() => {
-    if (!manifest || offered) return;
+    if (!manifest || offered || chatId !== undefined) return;
     setSelectedAgent(manifest.defaultAgent);
-  }, [manifest, offered, setSelectedAgent]);
+  }, [chatId, manifest, offered, setSelectedAgent]);
 
   const manifestRef = useRef(manifest);
 
@@ -334,8 +355,11 @@ function ChatViewInner({
 
       if (!current || !loaded) return;
 
-      const preference = readChatPicks(value);
-      const preferredAgent = loaded.agents.find(({ slug }) => slug === preference.agent);
+      const preference = readChatPicks(loaded.pickers === false ? undefined : value);
+      const preferredAgent = loaded.agents.find(
+        ({ slug, hidden }) => slug === preference.agent && !hidden,
+      );
+
       const nextAgent =
         chatId === undefined ? (preferredAgent?.slug ?? loaded.defaultAgent) : initialAgent;
 
@@ -382,18 +406,25 @@ function ChatViewInner({
   };
 
   const changeAgent = async (nextAgent: string) => {
-    const nextEntry = manifest?.agents.find(({ slug }) => slug === nextAgent);
+    const nextEntry = pickable.find(({ slug }) => slug === nextAgent);
     if (!nextEntry) return;
+
     if (chatId !== undefined) {
       if (!adapter.updateChatAgent) return;
 
       try {
         await adapter.updateChatAgent(chatId, nextAgent);
-      } catch {
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Could not switch the agent.');
+
         return;
       }
 
       emitChatMutation();
+      setSelectedAgent(nextAgent);
+      setSelectedModel(undefined);
+
+      return;
     }
 
     setSelectedAgent(nextAgent);
@@ -401,55 +432,7 @@ function ChatViewInner({
     savePicks({ agent: nextAgent, model: nextEntry.defaultModel, reasoning: reasoningByModel });
   };
 
-  if (!entry || !activeModel || !preferencesLoaded) return null;
-
-  const changeModel = (id: string) => {
-    const nextModel = entry.models.find((model) => model === id);
-
-    if (!nextModel) return;
-
-    setSelectedModel(nextModel);
-    savePicks({ agent: activeAgent, model: nextModel, reasoning: reasoningByModel });
-  };
-
-  const changeReasoning = (key: string | undefined) => {
-    const nextReasoning = rememberReasoning(reasoningByModel, activeModel, key);
-
-    setReasoningByModel(nextReasoning);
-    savePicks({ agent: activeAgent, model: activeModel, reasoning: nextReasoning });
-  };
-
-  const controls = (
-    <>
-      {manifest && manifest.agents.length > 1 ? (
-        <AgentSelector
-          selectedAgent={activeAgent}
-          onAgentChange={(nextAgent) => {
-            void changeAgent(nextAgent);
-          }}
-        />
-      ) : null}
-      {entry.models.length > 1 || reasoningOptions?.length ? (
-        <ModelSelector
-          models={entry.models.map((id: string) => {
-            const separator = id.indexOf('/');
-
-            return {
-              id,
-              name: names?.[id] ?? (separator === -1 ? id : id.slice(separator + 1)),
-              provider: separator === -1 ? undefined : id.slice(0, separator),
-              reasoning: reasoning?.[id],
-            };
-          })}
-          notices={entry.notices}
-          selectedModelId={activeModel}
-          selectedReasoning={activeReasoning}
-          onModelChange={changeModel}
-          onReasoningChange={changeReasoning}
-        />
-      ) : null}
-    </>
-  );
+  if (!preferencesLoaded) return null;
 
   const UserActions = UserMessageActions
     ? (props: MessageActionsSlotProps) => (
@@ -467,25 +450,98 @@ function ChatViewInner({
     ? (props: GreetingProps) => <GreetingComponent {...greetingProps} {...props} />
     : undefined;
 
+  const sharedProps = {
+    ...(chatId === undefined ? {} : { chatId }),
+    ...(ChatGreeting ? { greeting: ChatGreeting } : {}),
+    ...(initialChat === undefined ? {} : { initialChat }),
+    initialMessages,
+    icon,
+    logo,
+    errorContent: false,
+    onError: (error: Error) => toast.error(error.message),
+    onChatIdChange,
+    userMessageActions: UserActions,
+    userName,
+    assistantMessageActions: AssistantActions,
+  } satisfies Partial<ChatProps>;
+
+  if (!entry || !activeModel) {
+    if (!manifest) return null;
+
+    return (
+      <ChatComponent
+        {...chatComponentProps}
+        agent={selectedAgent}
+        {...sharedProps}
+        readonlyNotice={
+          chatId === undefined ? (
+            <NoAgentsNotice />
+          ) : (
+            <AgentUnavailableNotice newChatHref={newChatHref} onNewChat={onNewChat} />
+          )
+        }
+      />
+    );
+  }
+
+  const changeModel = (id: string) => {
+    const nextModel = entry.models.find((model) => model === id);
+
+    if (!nextModel) return;
+
+    setSelectedModel(nextModel);
+    savePicks({ agent: activeAgent, model: nextModel, reasoning: reasoningByModel });
+  };
+
+  const changeReasoning = (key: string | undefined) => {
+    const nextReasoning = rememberReasoning(reasoningByModel, activeModel, key);
+
+    setReasoningByModel(nextReasoning);
+    savePicks({ agent: activeAgent, model: activeModel, reasoning: nextReasoning });
+  };
+
+  const controls =
+    manifest?.pickers === false ? null : (
+      <>
+        {pickable.length > (entry.hidden ? 0 : 1) ? (
+          <AgentSelector
+            selectedAgent={activeAgent}
+            onAgentChange={(nextAgent) => {
+              void changeAgent(nextAgent);
+            }}
+          />
+        ) : null}
+        {entry.models.length > 1 || reasoningOptions?.length ? (
+          <ModelSelector
+            models={entry.models.map((id: string) => {
+              const separator = id.indexOf('/');
+
+              return {
+                id,
+                name: names?.[id] ?? (separator === -1 ? id : id.slice(separator + 1)),
+                provider: separator === -1 ? undefined : id.slice(0, separator),
+                reasoning: reasoning?.[id],
+              };
+            })}
+            notices={entry.notices}
+            selectedModelId={activeModel}
+            selectedReasoning={activeReasoning}
+            onModelChange={changeModel}
+            onReasoningChange={changeReasoning}
+          />
+        ) : null}
+      </>
+    );
+
   return (
     <ChatComponent
+      {...(manifest?.pickers === false ? { placeholder: `Message ${entry.label}` } : {})}
       {...chatComponentProps}
       agent={activeAgent}
       model={activeModel}
       reasoning={activeReasoning}
-      {...(chatId === undefined ? {} : { chatId })}
-      {...(ChatGreeting ? { greeting: ChatGreeting } : {})}
-      {...(initialChat === undefined ? {} : { initialChat })}
-      initialMessages={initialMessages}
-      icon={icon}
-      logo={logo}
-      errorContent={false}
-      onError={(error) => toast.error(error.message)}
-      onChatIdChange={onChatIdChange}
+      {...sharedProps}
       composerStartSlot={controls}
-      userMessageActions={UserActions}
-      userName={userName}
-      assistantMessageActions={AssistantActions}
     />
   );
 }

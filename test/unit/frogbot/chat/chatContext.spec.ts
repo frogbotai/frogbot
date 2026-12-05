@@ -81,7 +81,7 @@ function makeReq({
   history = [historyDoc],
   turnMessage,
   find = makeFind({ existing, history, turnMessage }),
-  findByID = vi.fn(() => Promise.resolve({ id: 'chat-1', user: 'user-1' })),
+  findByID = vi.fn(() => Promise.resolve({ id: 'chat-1', user: 'user-1', agent: 'support' })),
   update = vi.fn(() => Promise.resolve({})),
   error = vi.fn(),
   user = { id: 'user-1', collection: 'users' },
@@ -225,7 +225,7 @@ describe('resolveChatContext', () => {
 
     it('leaves the title of an existing titled chat untouched', async () => {
       const findByID = vi.fn(() =>
-        Promise.resolve({ id: 'chat-1', user: 'user-1', title: 'Deploy thread' }),
+        Promise.resolve({ id: 'chat-1', user: 'user-1', agent: 'support', title: 'Deploy thread' }),
       );
 
       const { req, update } = makeReq({ findByID });
@@ -409,7 +409,7 @@ describe('resolveChatContext', () => {
     });
 
     it('writes relationships with the stored chat id when the caller sends a different id type', async () => {
-      const findByID = vi.fn(() => Promise.resolve({ id: 7, user: 'user-1' }));
+      const findByID = vi.fn(() => Promise.resolve({ id: 7, user: 'user-1', agent: 'support' }));
       const { req, create, find } = makeReq({ findByID });
 
       const result = await resolveChatContext({
@@ -746,6 +746,7 @@ describe('resolveChatContext', () => {
         Promise.resolve({
           id: 'chat-1',
           user: 'user-1',
+          agent: 'support',
           channel: 'slack',
           channelKey: 'channel-key',
           channelThread: { account: 'slack-support', thread: { id: 'thread-1' } },
@@ -809,7 +810,7 @@ describe('resolveChatContext', () => {
       expect(settleCall).toHaveBeenCalledWith({
         req,
         agentSlug: 'support',
-        chat: { id: 'chat-1', user: 'user-1' },
+        chat: { id: 'chat-1', user: 'user-1', agent: 'support' },
         toolCallId: 'call-1',
         outcome: { output: questionPart.output },
         actor: { user: { collection: 'users', id: 'user-1' } },

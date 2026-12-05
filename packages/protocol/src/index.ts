@@ -1,6 +1,7 @@
 export type {
   AgentErrorCode,
   AgentManifestEntry,
+  AgentMode,
   AgentModelNotice,
   AgentProfile,
   AgentReasoningOption,

@@ -15,21 +15,48 @@ import { isRecord } from '../../utilities/isRecord.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
-export function sanitizeAgents({
-  agents,
-  ai,
-  memory,
-  mode,
-  rootTools,
-  rootMCP,
-}: {
+type SanitizeAgentsArgs = {
   agents?: AgentConfig[];
   ai: SanitizedAIBase | undefined;
   memory?: MemoryAdapter;
   mode: ValidationMode;
   rootTools: AnyTool[];
   rootMCP: MCPServer[];
-}): SanitizedAgentConfig[] | undefined {
+};
+
+const AGENT_MODES = new Set(['primary', 'subagent', 'all']);
+
+export function sanitizeAgents(args: SanitizeAgentsArgs): SanitizedAgentConfig[] | undefined {
+  const agents = sanitizeAgentList(args);
+  const defaultAgent = args.ai?.chat?.defaultAgent;
+
+  if (defaultAgent === undefined) return agents;
+
+  const agent = agents?.find(({ slug }) => slug === defaultAgent);
+
+  if (!agent) {
+    throw new Error(
+      `[frogbot] \`ai.chat.defaultAgent\` '${defaultAgent}' is not a configured agent. Configured agents: ${agents?.map(({ slug }) => slug).join(', ') || 'none'}.`,
+    );
+  }
+
+  if (agent.mode === 'subagent' || agent.hidden) {
+    throw new Error(
+      `[frogbot] \`ai.chat.defaultAgent\` '${defaultAgent}' is ${agent.hidden ? 'hidden' : "mode 'subagent'"}, so New chat can't open it.`,
+    );
+  }
+
+  return agents;
+}
+
+function sanitizeAgentList({
+  agents,
+  ai,
+  memory,
+  mode,
+  rootTools,
+  rootMCP,
+}: SanitizeAgentsArgs): SanitizedAgentConfig[] | undefined {
   if (agents === undefined) return undefined;
 
   if (!Array.isArray(agents)) {
@@ -116,6 +143,16 @@ export function sanitizeAgents({
           );
         }
       }
+    }
+
+    if (agent.mode !== undefined && !AGENT_MODES.has(agent.mode)) {
+      throw new Error(
+        `[frogbot] Agent '${agent.slug}' mode must be 'primary', 'subagent' or 'all'.`,
+      );
+    }
+
+    if (agent.hidden !== undefined && typeof agent.hidden !== 'boolean') {
+      throw new Error(`[frogbot] Agent '${agent.slug}' hidden must be a boolean.`);
     }
 
     if (agent.access !== undefined && typeof agent.access !== 'function') {

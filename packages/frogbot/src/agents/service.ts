@@ -68,6 +68,26 @@ export async function assertAgentAccess({
   throw frogbotError('agent.access-denied', `Access denied for agent '${agent.slug}'.`);
 }
 
+/** Refuses a person's chat turn to a `subagent` agent, which only other agents call. */
+export function assertChattable({ agent }: { agent: AgentInstance }): void {
+  if (agent.config.mode !== 'subagent') return;
+
+  throw frogbotError(
+    'agent.subagent-only',
+    `Agent '${agent.slug}' is mode 'subagent': only other agents can call it.`,
+  );
+}
+
+/** Refuses another agent's call to a `primary` agent, which only people chat with. */
+export function assertCallable({ agent }: { agent: AgentInstance }): void {
+  if (agent.config.mode !== 'primary') return;
+
+  throw frogbotError(
+    'agent.primary-only',
+    `Agent '${agent.slug}' is mode 'primary': only people chat with it.`,
+  );
+}
+
 /** Whether `error` is `assertAgentAccess` refusing the caller, as opposed to failing. */
 export function isAgentAccessDenial(error: unknown): boolean {
   return (
@@ -128,6 +148,17 @@ export async function listAgents({
   const agents: ManifestResponse['agents'] = [];
 
   for (const agent of await listableAgents({ req })) {
+    const model = await userDefaultModel({ agent, req }).catch((error: unknown) => {
+      req.frogbot.logger.error(
+        { err: error, agent: agent.slug },
+        '[frogbot] Agent model access threw',
+      );
+
+      return undefined;
+    });
+
+    if (model === undefined) continue;
+
     agents.push({
       slug: agent.slug,
       ...(agent.config.profile ? { profile: agent.config.profile } : {}),
@@ -137,11 +168,20 @@ export async function listAgents({
   return agents;
 }
 
-async function listableAgents({ req }: { req: FrogBotRequest }): Promise<AgentInstance[]> {
+async function listableAgents({
+  req,
+  includeHidden = false,
+}: {
+  req: FrogBotRequest;
+  includeHidden?: boolean;
+}): Promise<AgentInstance[]> {
   const listable: AgentInstance[] = [];
 
   for (const agent of Object.values(req.frogbot.agents)) {
-    if (await hasAgentAccess({ req, agent }).catch(() => false)) listable.push(agent);
+    if (agent.config.mode === 'subagent' || (agent.config.hidden && !includeHidden)) continue;
+    if (!(await hasAgentAccess({ req, agent }).catch(() => false))) continue;
+
+    listable.push(agent);
   }
 
   return listable;
@@ -152,7 +192,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
   const config = req.frogbot.config.ai;
   const notices = config?.linkedProviders ? await linkedNotices({ req, config }) : {};
 
-  for (const agent of await listableAgents({ req })) {
+  for (const agent of await listableAgents({ req, includeHidden: true })) {
     const models = await userAgentModels({ agent, req });
     const defaultModel = defaultAgentModel({ agent, models });
 
@@ -168,6 +208,8 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       slug: agent.slug,
       label: agent.config.profile?.name ?? agent.slug,
       source: 'config',
+      mode: agent.config.mode ?? 'all',
+      ...(agent.config.hidden ? { hidden: true as const } : {}),
       defaultModel,
       models,
       ...(names ? { names } : {}),
@@ -179,7 +221,15 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     });
   }
 
-  return { defaultAgent: agents[0]?.slug ?? '', agents };
+  const chat = req.frogbot.config.ai?.chat;
+  const pickable = agents.filter(({ hidden }) => !hidden);
+  const configured = pickable.find(({ slug }) => slug === chat?.defaultAgent);
+
+  return {
+    defaultAgent: (configured ?? pickable[0])?.slug ?? '',
+    agents,
+    ...(chat?.pickers === false ? { pickers: false as const } : {}),
+  };
 }
 
 function agentToolLabels(agent: AgentInstance): AgentManifestEntry['toolLabels'] {

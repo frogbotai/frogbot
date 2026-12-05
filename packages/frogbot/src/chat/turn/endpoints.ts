@@ -2,7 +2,7 @@ import type { UIMessage } from 'ai';
 import { z } from 'zod';
 
 import { agentResult } from '../../agents/responses.js';
-import { assertAgentAccess, getAgent } from '../../agents/service.js';
+import { assertAgentAccess, assertChattable, getAgent } from '../../agents/service.js';
 import type { AgentInstance } from '../../agents/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import type { Endpoint } from '../../endpoints/types.js';
@@ -74,6 +74,9 @@ export function buildTurnEndpoints(): Endpoint[] {
         }
 
         const { toolCallId, ...outcome } = body.data;
+        const endsTurn = 'dismissed' in outcome || ('approved' in outcome && !outcome.approved);
+
+        if (!endsTurn) assertChattable({ agent });
 
         const settlement = await settleClientToolCall({ req, chatId, toolCallId, outcome });
 
@@ -104,6 +107,7 @@ export function buildTurnEndpoints(): Endpoint[] {
         const turn = await continueTurn({
           req,
           chatId,
+          agentSlug: agent.slug,
           clientTools: allClientTools(agent),
           abortSignal: req.signal ?? undefined,
         });
@@ -124,7 +128,7 @@ export function buildTurnEndpoints(): Endpoint[] {
       path: '/agents/:slug/chats/:chatId/messages/:messageId',
       method: 'patch',
       handler: async (req: FrogBotRequest) => {
-        const { agent, chatId } = await resolveChatRoute(req);
+        const { agent, chatId } = await resolveChatRoute(req, { turn: true });
         const body = queuedMessageSchema.safeParse(await req.json?.().catch(() => null));
 
         if (!body.success || (!body.data.parts && !body.data.delivery)) {
@@ -161,20 +165,21 @@ export function buildTurnEndpoints(): Endpoint[] {
   ];
 }
 
-async function resolveChatRoute(req: FrogBotRequest): Promise<ChatRoute> {
+async function resolveChatRoute(
+  req: FrogBotRequest,
+  { turn = false }: { turn?: boolean } = {},
+): Promise<ChatRoute> {
   const agent = getAgent({ req, slug: req.routeParams?.slug as string | undefined });
 
   await assertAgentAccess({ req, agent });
+
+  if (turn) assertChattable({ agent });
 
   const chat = await findChat({
     req,
     agentSlug: agent.slug,
     chatId: req.routeParams?.chatId as DocID,
   });
-
-  if (chat.agent !== agent.slug) {
-    throw frogbotError('turn.not-found', `Chat '${chat.id}' does not belong to this agent.`);
-  }
 
   return { agent, chatId: chat.id };
 }

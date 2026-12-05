@@ -34,6 +34,8 @@ export const supportAgent: AgentConfig = {
 | `model` | `ModelId \| AgentModelOptions` | `ai.defaultModel` | A model ID or router slug for a single choice, or [model options](#model-options) for a selectable list. Startup fails when neither `model` nor `ai.defaultModel` sets a default. |
 | `instructions` | `string \| ({ req }) => string \| Promise<string>` | Required | System instructions. A string is fixed and must be non-empty. A function runs once per run with that run's `req`; see [Instructions that change](#instructions-that-change). Agents with [skills](#add-skills) get one discovery line per skill appended. |
 | `profile` | `AgentProfile` | — | Client-facing identity. See [Profile options](#profile-options). |
+| `mode` | `'primary' \| 'subagent' \| 'all'` | `'all'` | Who starts chats with the agent: people (`'primary'`), only other agents (`'subagent'`), or both. See [Set a mode](#set-a-mode). |
+| `hidden` | `boolean` | `false` | Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. |
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
 | `memory` | `boolean` | `false` | Gives the agent the memory tools and its pinned memories in the prompt. Needs the root `memory` adapter. See [Memory](/memory/overview#agents). |
@@ -190,6 +192,44 @@ export const supportAgent: AgentConfig = {
 | `description` | `string` | — | Short description returned in the [chat manifest](/chat/manifest). |
 
 Accessible profiles appear in both `GET /api/agents` and the [chat manifest](/chat/manifest). An agent rejected by its access rule exposes neither its slug nor its profile.
+
+---
+
+## Set a mode
+
+`mode` says whether people chat with an agent or only your code and other agents call it, and `hidden` keeps an agent out of sight. A `subagent` agent still runs from code, for example `req.frogbot.agents.hr.generate()` inside a coordinator's tool.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  agents: [
+    { slug: 'coordinator', mode: 'primary', instructions: 'Answer, or hand off to a specialist.' },
+    { slug: 'hr', mode: 'subagent', instructions: 'Answer HR policy questions.' },
+    { slug: 'drafts', hidden: true, instructions: 'Draft long documents.' }
+  ],
+  ai: {
+    providers: { openai: true },
+    defaultModel: 'openai/gpt-5.5',
+    chat: { defaultAgent: 'coordinator' }
+  }
+})
+```
+
+| Mode | In pickers and the manifest | A person's chat turn | A call from another agent |
+| --- | --- | --- | --- |
+| `'all'` (default) | Listed | Runs | Runs |
+| `'primary'` | Listed | Runs | Refused with [`agent.primary-only`](/errors#agent.primary-only) |
+| `'subagent'` | Left out | Refused with [`agent.subagent-only`](/errors#agent.subagent-only) | Runs |
+
+Agents can't call each other yet. The `primary` refusal is in place so a coordinator set to `primary` never takes calls from the agents it hands work to once they can.
+
+A `hidden` agent is left out of the pickers, @mentions and the root manifest, whatever its mode, and New chat never opens it. `GET /api/agents` still lists it, flagged `hidden: true`, so its existing chats keep working, and a request that names its slug still runs. Access applies first: an agent the person can't use is left out and refused as before.
+
+The refusal covers `POST /api/agents/:slug`, the routes that continue a turn (answering or approving through `settle`, and editing a queued message), and compacting the chat. Dismissing or denying a pending call through `settle` still works, so a chat never stays stuck waiting. A person's message already queued when an agent becomes `subagent` is discarded instead of run. An old chat with a `subagent` agent stays readable, and its queued messages can still be deleted. [Channels](/pieces/slack), [schedules](#schedule-runs) and calls from code run the agent as before, including a call from code that waits in a busy chat's queue.
+
+A chat stays with its agent. A turn, `settle` or `pending` request for one agent refuses a chat that belongs to another with [`turn.not-found`](/errors#turn.not-found). A person can set a chat's `agent` through `POST` or `PATCH /api/chats` only to an agent they may chat with: `subagent`, `hidden` and inaccessible agents are refused, so a chat moved off a `hidden` agent can't move back. A person's `POST /api/chats` must name its `agent`.
+
+To pick the agent New chat opens, and to turn the pickers off, see [Choose what New chat opens](/chat/overview#choose-what-new-chat-opens).
 
 ---
 

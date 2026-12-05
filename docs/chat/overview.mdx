@@ -454,7 +454,30 @@ export default buildConfig({
 })
 ```
 
-The home page then starts an empty chat with the first configured agent, and your `admin.components.chat` overrides apply there too. The chats collection create and document routes still open the chat screen. Pair this with a New Chat item or the Recents section from [Admin navigation](/admin/admin-navigation) for a chat-first sidebar.
+The home page then starts an empty chat with the agent from [`ai.chat.defaultAgent`](#choose-what-new-chat-opens), or the first agent the person can use, and your `admin.components.chat` overrides apply there too. The chats collection create and document routes still open the chat screen. Pair this with a New Chat item or the Recents section from [Admin navigation](/admin/admin-navigation) for a chat-first sidebar.
+
+## Choose what New chat opens
+
+Set `ai.chat.defaultAgent` to the agent New chat opens, such as a coordinator that hands work to [`subagent` agents](/agents/overview#set-a-mode). Add `pickers: false` so people just chat: the chat UI hides the agent, model and reasoning pickers, ignores saved picks, names the agent in the composer's placeholder, and starts every new chat on `defaultAgent` with its default model. The REST API still accepts a `model` from the agent's `model.options`. Give `defaultAgent` a `profile.avatar` so the home shows it instead of the app logo.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  ai: {
+    providers: { openai: true },
+    chat: { defaultAgent: 'coordinator', pickers: false }
+  }
+})
+```
+
+- With pickers on, the agent a person picks on New chat is remembered and opens next time instead of `defaultAgent`. Switching an existing chat's agent doesn't change that.
+- A saved pick for an agent that is now `subagent`, `hidden` or not usable by the person falls back to `defaultAgent`.
+- A person who can't use `defaultAgent` gets the first agent they can, and the chat doesn't mention the other one.
+- An existing chat opens on its own agent. A `hidden` agent's chats keep working; it is only left out of the picker. When the agent is now `subagent` or not usable by the person, the chat opens read-only, with a notice and a New chat link in place of the composer, and no Branch.
+- With no agent the person can use, New chat shows the greeting and a notice to ask an admin for access in place of the composer; it never offers a `subagent` agent.
+- [Channels](/pieces/slack) don't use `defaultAgent`: each channel answers with the agent it is attached to.
+
+See [Chat options](/ai/overview#chat-options) for the fields.
 
 ## Customize the collections
 
