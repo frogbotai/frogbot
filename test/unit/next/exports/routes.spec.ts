@@ -85,7 +85,7 @@ describe('@frogbotai/next routes', () => {
     )(new Request('http://localhost/api/nope'), {});
 
     expect(unknown.status).toBe(404);
-    expect(unknown.headers.get('content-type')).toContain('application/problem+json');
+    expect(unknown.headers.get('content-type')).toContain('application/json');
     expect(unknown.headers.get('access-control-allow-origin')).toBe('*');
     expect(await unknown.json()).toMatchObject({
       code: 'route.not-found',
@@ -99,5 +99,22 @@ describe('@frogbotai/next routes', () => {
     )(new Request('http://localhost/api/posts'), {});
 
     expect(listed).toBe(found);
+  });
+
+  it("passes a handler's own 404 Problem through unchanged", async () => {
+    const { config } = makeConfig();
+    const problem = Response.json(
+      { code: 'doc.not-found', status: 404, detail: 'No post with ID 99999.', errors: [] },
+      { status: 404, headers: { 'x-request-id': 'req_1' } },
+    );
+
+    mocks.handlerBuilder.mockImplementationOnce(() => () => Promise.resolve(problem));
+
+    const response = await (
+      routes.REST_GET(config) as unknown as (request: Request, args: unknown) => Promise<Response>
+    )(new Request('http://localhost/api/posts/99999'), {});
+
+    expect(response).toBe(problem);
+    expect(await response.json()).toMatchObject({ code: 'doc.not-found' });
   });
 });

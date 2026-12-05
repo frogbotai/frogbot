@@ -243,7 +243,7 @@ When the provider refuses someone, or FrogBot does, a person who clicked a sign-
 
 The code only picks one of these messages, so an edited URL can't show other text. The full reason goes to the server log with the request id, which the response's `X-Request-Id` header carries.
 
-A request is from a browser when it sends `Sec-Fetch-Mode: navigate` or an `Accept` header that lists `text/html`. Anything else, such as a script calling the endpoint, gets a [Problem](/rest-api/overview#errors) (`application/problem+json`) with the error's status and code.
+A request is from a browser when it sends `Sec-Fetch-Mode: navigate` or an `Accept` header that lists `text/html`. Anything else, such as a script calling the endpoint, gets a [Problem](/rest-api/overview#errors) with the error's status and code.
 
 ### Use your own error page
 
