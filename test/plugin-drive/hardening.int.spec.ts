@@ -381,4 +381,43 @@ describe('Drive hardening', () => {
 
     expect(deleted.status).toBe(200);
   });
+
+  it("drops a file's older versions for a viewer whose grant on the file itself is removed", async () => {
+    const rae = await signUp(booted, 'rae');
+    const doc = await file(booted, ana, { text: 'first' });
+
+    await share(booted, ana, { kind: 'file', id: doc.id }, [
+      { to: 'user', user: rae.id, level: 'view' },
+    ]);
+
+    await upload(doc.id, ana, 'second');
+
+    expect((await versionsAs(rae, doc.id)).docs.length).toBeGreaterThanOrEqual(2);
+
+    await share(booted, ana, { kind: 'file', id: doc.id }, []);
+
+    expect((await versionsAs(rae, doc.id)).docs).toEqual([]);
+    expect((await versionsAs(ana, doc.id)).docs.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('gives no owner to a file made by a user of another auth collection, and no delete', async () => {
+    const outsider = { id: ana.id, email: 'bot@frogbot.local', collection: 'bots' };
+    const data = Buffer.from('from a bot');
+    const made = await booted.frogbot.create({
+      collection: 'files',
+      data: { owner: ana.id, grants: [{ to: 'everyone', level: 'edit' }] },
+      file: { data, mimetype: 'text/plain', name: 'bot.txt', size: data.byteLength },
+      user: outsider,
+      overrideAccess: false,
+    });
+
+    expect((await stored('files', made.id))?.owner ?? null).toBeNull();
+
+    const deleted = await booted.frogbot
+      .delete({ collection: 'files', id: made.id, user: outsider, overrideAccess: false })
+      .catch((error: unknown) => error);
+
+    expect((deleted as { status?: number }).status).toBe(403);
+    expect(await stored('files', made.id)).toBeDefined();
+  });
 });

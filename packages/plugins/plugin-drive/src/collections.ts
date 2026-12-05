@@ -12,9 +12,10 @@ import { Forbidden, ValidationError } from 'payload';
 
 import { canEditFolder, driveAccess } from './access.js';
 import { driveError } from './errors.js';
-import { recomputeBelow } from './recompute.js';
+import { recomputeBelow, syncVersions } from './recompute.js';
 import {
   type DriveItemDoc,
+  type DriveLists,
   type DriveRuntime,
   itemLists,
   loadItem,
@@ -28,6 +29,10 @@ import {
 import type { DriveGrant, DriveItemKind } from './types.js';
 
 const CHANGED_CONTEXT_KEY = 'driveChangedFolders';
+
+const CHANGED_FILES_CONTEXT_KEY = 'driveChangedFiles';
+
+type FileAccess = DriveLists & { drivePending: string | null };
 
 /** Set by Drive's own purge and restore, the only paths allowed past these guards. */
 export const PURGE_CONTEXT_KEY = 'drivePurge';
@@ -54,6 +59,8 @@ function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
 
 const ACCESS_FILTER = { frogbot: { accessFilter: true } };
 
+const SYSTEM_ONLY: FieldAccess = () => false;
+
 function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
   const access = shareAccess(runtime, kind);
 
@@ -63,6 +70,7 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
       type: 'relationship',
       relationTo: runtime.usersSlug,
       index: true,
+      access: { create: SYSTEM_ONLY, update: SYSTEM_ONLY },
       admin: { readOnly: true, position: 'sidebar' },
       hooks: { beforeChange: [refuseUneditableParent(runtime)] },
     },
@@ -145,6 +153,11 @@ function fileFields(): Field[] {
 
 function changedFolders(req: FrogBotRequest): Set<string> {
   return ((req.context[CHANGED_CONTEXT_KEY] as Set<string> | undefined) ??= new Set());
+}
+
+function changedFiles(req: FrogBotRequest): Map<string, FileAccess> {
+  return ((req.context[CHANGED_FILES_CONTEXT_KEY] as Map<string, FileAccess> | undefined) ??=
+    new Map());
 }
 
 function ownerOf(
@@ -317,6 +330,21 @@ export function withDrive(
             drivePending: parentList?.pending ?? null,
           };
 
+          if (
+            kind === 'file' &&
+            original &&
+            !(
+              sameList(original.readers, lists.readers) &&
+              sameList(original.editors, lists.editors) &&
+              (original.drivePending ?? null) === next.drivePending
+            )
+          ) {
+            changedFiles(req).set(String(original.id), {
+              ...lists,
+              drivePending: (next.drivePending as string | null) ?? null,
+            });
+          }
+
           if (kind === 'file') {
             const restoring = original !== undefined && req.context.isRestoringVersion === true;
 
@@ -343,6 +371,13 @@ export function withDrive(
             }
 
             return doc;
+          }
+
+          const access = changedFiles(req).get(String(item.id));
+
+          if (access) {
+            changedFiles(req).delete(String(item.id));
+            await syncVersions(runtime, req, item.id, access);
           }
 
           const sha = item.sha256 as string | undefined;
