@@ -1,4 +1,11 @@
-const MAX_CHARS = 60_000;
+/** The most characters of an Office file's text a model gets, before the note that says what was cut. */
+export const MAX_OFFICE_TEXT_CHARS = 60_000;
+
+/**
+ * Room for the note `limitText` adds after the cut, filename included, so a field that stores the
+ * limited text can hold every result.
+ */
+export const OFFICE_TEXT_NOTE_CHARS = 1_000;
 
 const counts = new Intl.NumberFormat('en-US');
 
@@ -21,9 +28,9 @@ export function cutIndex(text: string, max: number): number {
 }
 
 export function limitText({ text, filename }: { text: string; filename: string }): string {
-  if (text.length <= MAX_CHARS) return text;
+  if (text.length <= MAX_OFFICE_TEXT_CHARS) return text;
 
-  const kept = text.slice(0, cutIndex(text, MAX_CHARS));
+  const kept = text.slice(0, cutIndex(text, MAX_OFFICE_TEXT_CHARS));
   const note = `[${filename}: showing the first ${formatCount(kept.length)} of ${formatCount(text.length)} characters]`;
 
   return `${kept}\n${note}`;

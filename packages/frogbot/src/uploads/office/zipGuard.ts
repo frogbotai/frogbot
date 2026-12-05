@@ -11,7 +11,7 @@ type DataRange = {
 };
 
 const MESSAGES: Record<OfficeFileErrorReason, string> = {
-  invalid: "The file isn't a valid Word or Excel file",
+  invalid: "The file isn't a valid Word, Excel or PowerPoint file",
   encrypted: 'The file is password-protected',
   'too-large': 'The file is too large when expanded',
 };

@@ -1138,7 +1138,12 @@ function ChatInner({
     toolLabels: agentEntry?.toolLabels,
   };
 
-  const toolActions: ToolActions = { ...dockActions, dockedToolCallIds, aborted };
+  const toolActions: ToolActions = {
+    ...dockActions,
+    dockedToolCallIds,
+    aborted,
+    ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
+  };
 
   const detailState = {
     level: detail.level,

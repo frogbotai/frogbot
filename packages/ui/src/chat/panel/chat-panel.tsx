@@ -22,7 +22,14 @@ import {
 import { FileView } from './file-view.js';
 import { fileMediaType, type PanelFile } from './file-viewers.js';
 import { useChatPanelNav } from './panel-nav.js';
+import { ToolPanel } from './tool-panel.js';
 import { downloadFile, ViewerLoading, ViewerNotice } from './viewers/notice.js';
+
+const OFFICE_NAME = /\.(?:docx|pptx|xlsx)$/i;
+
+function textName(name: string): string {
+  return OFFICE_NAME.test(name) ? `${name.replace(/\.[^.]+$/, '')}.txt` : name;
+}
 
 async function loadFile(
   entry: SidePanelEntry,
@@ -41,13 +48,17 @@ async function loadFile(
     throw new Error('File unavailable');
   }
 
-  const stored = await adapter.readAttachment(asset, { signal });
+  const stored = await adapter.readAttachment(asset, { as: 'blob', signal });
   const name = entry.label === entry.id ? stored.filename : entry.label;
 
   if ('text' in stored) {
     const mediaType = stored.mediaType.startsWith('text/') ? stored.mediaType : 'text/plain';
 
-    return { blob: new Blob([stored.text], { type: mediaType }), mediaType, name };
+    return {
+      blob: new Blob([stored.text], { type: mediaType }),
+      mediaType,
+      name: textName(name),
+    };
   }
 
   return { blob: stored.blob, mediaType: stored.mediaType, name };
@@ -127,6 +138,8 @@ export function ChatPanel() {
   if (!panel || !entry) return null;
 
   if (entry.kind === 'artifact') return <ArtifactPanel key={entry.id} entry={entry} />;
+
+  if (entry.kind === 'tool') return <ToolPanel key={entry.id} entry={entry} />;
 
   if (entry.kind !== 'file' && entry.kind !== 'record') return <CloseUnknown close={panel.close} />;
 

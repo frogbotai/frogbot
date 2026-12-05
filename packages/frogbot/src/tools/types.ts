@@ -24,8 +24,15 @@ export type ToolCtx = {
   abortSignal?: AbortSignal;
 };
 
-type BaseTool<TSchema extends z.ZodType> = {
+/** What every tool has, server or client. */
+export type BaseTool<TSchema extends z.ZodType> = {
+  /** A client component path that draws the call. It gets `placement: 'card' | 'panel'`. */
   component?: FrogBotComponent;
+  /**
+   * Lets the call's `component` open in the chat's side panel: `true` adds Open to its card, and
+   * `'auto'` also opens the panel when a call starts, if the panel is closed.
+   */
+  panel?: true | 'auto';
   slug: string;
   description: string;
   inputSchema: TSchema;
@@ -74,8 +81,9 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
   /**
    * Whether the `component` card stays out of folded chat lines, at every detail level. Set it on
    * an interactive card, such as a to-do list or an artifact; leave it off for a display card, such
-   * as search results, which folds with its run and shows when the line opens.
-   * @default false
+   * as search results, which folds with its run and shows when the line opens. A tool with
+   * `artifact: true` always keeps its own row.
+   * @default `true` with `panel`, otherwise `false`
    */
   ownRow?: boolean;
   /**

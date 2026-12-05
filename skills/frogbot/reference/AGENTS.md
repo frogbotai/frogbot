@@ -122,6 +122,34 @@ const agents: FrogBotConfig['agents'] = [general(), projectAssistant];
 
 See the [Tools skill reference](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/TOOLS.md) for the `Tool` contract.
 
+## Artifacts
+
+An artifact is something the agent and the person edit together in the chat's side panel. `general()` has the built-in `documentArtifact` (GitHub-flavored markdown) and `pageArtifact` (one self-contained HTML page, sandboxed in an opaque origin, with a CSP that blocks `fetch` and external resources). List kinds on an agent as `artifacts`, as you list `tools`; the agent gets `artifact_create`, `artifact_read` and `artifact_write`, and `artifact_edit` for `z.string()` kinds. Writes carry the revision they read, so a stale write returns `{ code: 'version_conflict', latestContent }` instead of overwriting the person's edit.
+
+A kind is a plain object, `{ slug, label, icon?, component, content, instructions, toModel?, tools? }`. `content` is a zod schema checked on every write; `component` is a client component path resolved through the import map. The component gets `{ artifact, content, setContent, streaming, setPanelContext, setActions, askAgent? }` from `@frogbotai/ui/chat/artifacts`. While `streaming`, `content` is the agent's partial input, so normalize it and stay read-only; `setContent` takes the whole next value and autosaves.
+
+```ts
+import type { ArtifactKind } from 'frogbot';
+import { documentArtifact, general, pageArtifact } from 'frogbot/agents';
+import { z } from 'zod';
+
+const slidesContent = z.object({
+  slides: z.array(z.object({ title: z.string(), body: z.string() })).min(1),
+});
+
+export const slidesArtifact: ArtifactKind<typeof slidesContent> = {
+  slug: 'slides',
+  label: 'Slides',
+  component: '/slides/SlidesPanel#SlidesPanel',
+  content: slidesContent,
+  instructions: 'A slide deck the person can edit. Rewrite it with artifact_write.',
+};
+
+const agents = [general({ artifacts: [documentArtifact, pageArtifact, slidesArtifact] })];
+```
+
+Run `frogbot generate:importmap` after adding a kind. A tool that should show its own live screen beside the chat takes `component` and `panel: true | 'auto'` instead; its component gets `placement: 'card' | 'panel'`. The full slides kind is in `examples/slides`; docs: [Build your own panel](https://docs.frogbot.ai/chat/build-your-own-panel).
+
 ## Runtime skills
 
 `AgentConfig.skills` contains runtime `SkillConfig` values. FrogBot exposes them to that running agent through `list_skills`, `load_skill`, and `load_skill_resource`; instruction and resource content may be strings or functions receiving `{ req }`; reach the app through `req.frogbot`. `resources` itself may be a function receiving `{ req }`, called on every `list_skills` and `load_skill_resource`, for a list that changes while the app runs (a folder of files); its entries are checked when it runs.

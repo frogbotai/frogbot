@@ -60,6 +60,8 @@ export type ArtifactViewBase<TContent> = {
   setPanelContext: (context: ArtifactPanelContext | undefined) => void;
   /** Sets the kind's own actions, such as a Source view or Download. Set them once: each gets the content when picked. */
   setActions: (actions: readonly ArtifactAction<TContent>[]) => void;
+  /** Sends a message to the agent as the person, such as "Ask agent to fix"; unset while the agent is busy. */
+  askAgent?: (text: string) => void;
 };
 
 /**

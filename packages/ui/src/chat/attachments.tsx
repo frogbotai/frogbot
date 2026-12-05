@@ -363,7 +363,8 @@ export function AttachmentList({
 
   const opener = (item: AttachmentItem) => {
     const blob =
-      item.text === undefined ? item.source : new Blob([item.text], { type: 'text/plain' });
+      item.source ??
+      (item.text === undefined ? undefined : new Blob([item.text], { type: 'text/plain' }));
 
     if (!panel || !blob || item.state === 'uploading') return undefined;
 

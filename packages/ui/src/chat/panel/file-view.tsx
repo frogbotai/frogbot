@@ -37,8 +37,9 @@ function useProblem(file: PanelFile, viewer: FileViewer | undefined) {
     void file.blob
       .slice(0, HEAD_BYTES)
       .arrayBuffer()
-      .then((buffer) => {
-        if (active) setState({ blob: file.blob, problem: check(new Uint8Array(buffer)) });
+      .then((buffer) => check(new Uint8Array(buffer), file))
+      .then((problem) => {
+        if (active) setState({ blob: file.blob, problem });
       })
       .catch(() => {
         if (active) setState({ blob: file.blob, problem: CANT_SHOW });
@@ -47,7 +48,7 @@ function useProblem(file: PanelFile, viewer: FileViewer | undefined) {
     return () => {
       active = false;
     };
-  }, [check, file.blob]);
+  }, [check, file]);
 
   if (!check) return { checked: true };
 

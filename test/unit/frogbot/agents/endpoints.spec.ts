@@ -294,13 +294,14 @@ describe('agent endpoints', () => {
     agent.config.tools = [
       { slug: 'todos', component: card, ownRow: true, description: 'T', inputSchema, execute },
       { slug: 'search', component: card, description: 'S', inputSchema, execute },
+      { slug: 'chart', component: card, panel: true, description: 'C', inputSchema, execute },
       { slug: 'plain', description: 'P', inputSchema, execute },
     ];
 
     const response = await listHandler()(makeRequest({ agent }));
     const { agents } = (await response.json()) as { agents: { ownRowTools?: unknown }[] };
 
-    expect(agents[0]?.ownRowTools).toEqual(['todos']);
+    expect(agents[0]?.ownRowTools).toEqual(['todos', 'chart']);
   });
 
   it('names the tools that change an artifact in the manifest', async () => {

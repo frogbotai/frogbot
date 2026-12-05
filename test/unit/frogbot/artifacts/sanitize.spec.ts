@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { slidesArtifact } from '../../../../examples/slides/src/slides/kind.js';
 import { documentArtifact } from '../../../../packages/frogbot/src/artifacts/document.js';
 import { artifactInstructions } from '../../../../packages/frogbot/src/artifacts/instructions.js';
+import { pageArtifact } from '../../../../packages/frogbot/src/artifacts/page.js';
 import {
   collectArtifactKinds,
   withArtifactTools,
@@ -38,6 +40,34 @@ describe('artifact kinds on an agent', () => {
       'artifact_write',
       'artifact_edit',
     ]);
+  });
+
+  it('takes the page kind and the slides example like the document kind', () => {
+    expect(
+      slugs(
+        withArtifactTools({
+          artifacts: [documentArtifact, pageArtifact, slidesArtifact],
+          slug: 'a',
+          tools: undefined,
+        }),
+      ),
+    ).toEqual([
+      'artifact_create',
+      'artifact_list',
+      'artifact_read',
+      'artifact_write',
+      'artifact_edit',
+    ]);
+
+    expect(pageArtifact.content.safeParse('<p>Hi</p>').success).toBe(true);
+    expect(pageArtifact.content.safeParse('x'.repeat(200_001)).success).toBe(false);
+    expect(
+      slidesArtifact.content.safeParse({ slides: [{ title: 'A', body: '- one' }] }).success,
+    ).toBe(true);
+    expect(slidesArtifact.content.safeParse({ slides: [] }).success).toBe(false);
+    expect(slidesArtifact.toModel?.({ slides: [{ title: 'A', body: '- one' }] })).toBe(
+      '## 1. A\n- one',
+    );
   });
 
   it.each([

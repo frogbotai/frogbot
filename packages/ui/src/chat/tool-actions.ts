@@ -19,6 +19,8 @@ export type ToolActions = {
   aborted?: boolean;
   /** The names people see for tools, by tool slug, from the agent's manifest entry. */
   toolLabels?: Readonly<Record<string, string>>;
+  /** Sends a message as the person, such as a panel's "Ask agent to fix"; unset while the agent is busy. */
+  ask?: (text: string) => void;
 };
 
 export const ToolActionsContext = createContext<ToolActions | undefined>(undefined);

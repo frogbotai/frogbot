@@ -194,7 +194,101 @@ export function xlsxFile({ sheets, sharedStrings, styles }: XlsxFileProps): Uint
   return zipSync(files, ZIP_OPTIONS);
 }
 
-const wordParagraph = (text: string, properties = '') =>
+export type PptxSlide = {
+  shapes: string[][];
+  notes?: string[];
+};
+
+const SLIDE_NAMESPACES = [
+  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"',
+  `xmlns:r="${RELATIONSHIP_TYPES}"`,
+  'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"',
+].join(' ');
+
+const slideShape = (paragraphs: string[], placeholder = '') =>
+  `<p:sp><p:nvSpPr><p:cNvPr id="1" name="Shape"/><p:cNvSpPr/><p:nvPr>${placeholder}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/>${paragraphs.map((text) => `<a:p><a:r><a:t>${escapeXml(text)}</a:t></a:r></a:p>`).join('')}</p:txBody></p:sp>`;
+
+const slideTree = (root: string, shapes: string[]) =>
+  `${XML_DECLARATION}<${root} ${SLIDE_NAMESPACES}><p:cSld><p:spTree>${shapes.join('')}</p:spTree></p:cSld></${root}>`;
+
+export function pptxFile({ slides }: { slides: PptxSlide[] }): Uint8Array {
+  const files: Zippable = {
+    '[Content_Types].xml': strToU8(CONTENT_TYPES),
+    '_rels/.rels': strToU8(
+      relationships([{ id: 'rId1', type: 'officeDocument', target: 'ppt/presentation.xml' }]),
+    ),
+    'ppt/presentation.xml': strToU8(
+      `${XML_DECLARATION}<p:presentation ${SLIDE_NAMESPACES}><p:sldIdLst>${slides.map((_, index) => `<p:sldId id="${256 + index}" r:id="rIdSlide${index + 1}"/>`).join('')}</p:sldIdLst></p:presentation>`,
+    ),
+    'ppt/_rels/presentation.xml.rels': strToU8(
+      relationships(
+        slides.map((_, index) => ({
+          id: `rIdSlide${index + 1}`,
+          type: 'slide',
+          target: `slides/slide${index + 1}.xml`,
+        })),
+      ),
+    ),
+  };
+
+  slides.forEach(({ shapes, notes }, index) => {
+    const number = index + 1;
+
+    files[`ppt/slides/slide${number}.xml`] = strToU8(
+      slideTree(
+        'p:sld',
+        shapes.map((paragraphs) => slideShape(paragraphs)),
+      ),
+    );
+
+    if (!notes) return;
+
+    files[`ppt/slides/_rels/slide${number}.xml.rels`] = strToU8(
+      relationships([
+        { id: 'rIdNotes', type: 'notesSlide', target: `../notesSlides/notesSlide${number}.xml` },
+      ]),
+    );
+
+    files[`ppt/notesSlides/notesSlide${number}.xml`] = strToU8(
+      slideTree('p:notes', [
+        slideShape(['Slide image'], '<p:ph type="sldImg"/>'),
+        slideShape(notes, '<p:ph type="body" idx="1"/>'),
+        slideShape([String(number)], '<p:ph type="sldNum" idx="5"/>'),
+      ]),
+    );
+  });
+
+  return zipSync(files, ZIP_OPTIONS);
+}
+
+export const roadmapText = [
+  '## Slide 1',
+  'Product roadmap',
+  'Q3 & Q4 plan',
+  '',
+  'Notes:',
+  'Welcome everyone.',
+  'Keep this under a minute.',
+  '',
+  '## Slide 2',
+  'Launch milestones',
+  'Beta in August',
+  'GA in October',
+].join('\n');
+
+export function roadmapPptx(): Uint8Array {
+  return pptxFile({
+    slides: [
+      {
+        shapes: [['Product roadmap'], ['Q3 & Q4 plan']],
+        notes: ['Welcome everyone.', 'Keep this under a minute.'],
+      },
+      { shapes: [['Launch milestones'], ['Beta in August', 'GA in October']] },
+    ],
+  });
+}
+
+export const wordParagraph = (text: string, properties = '') =>
   `<w:p>${properties && `<w:pPr>${properties}</w:pPr>`}<w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`;
 
 const wordBullet = (text: string) =>

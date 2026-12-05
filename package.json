@@ -68,6 +68,7 @@
     "globals": "^17.8.0",
     "husky": "9.0.11",
     "json-schema-to-typescript": "^15.0.3",
+    "jszip": "3.10.2",
     "libsql": "^0.4.7",
     "lint-staged": "15.2.7",
     "miniflare": "^4.20260730.0",
