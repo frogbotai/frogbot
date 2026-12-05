@@ -1,12 +1,15 @@
-import { type CollectionConfig, enableSignIn } from 'frogbot';
+import { type CollectionConfig, completeSignIn, enableSignIn } from 'frogbot';
+import { getFieldsToSign, jwtSign } from 'payload';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import {
   cappedSlug,
   coordinatedSlug,
   hookedSlug,
+  minterSlug,
   seenByHooks,
   shortSlug,
+  signInOnlySlug,
   strippingSlug,
   usersSlug,
 } from './shared.js';
@@ -76,6 +79,53 @@ const Stripping: CollectionConfig = {
   },
 };
 
+const Minter: CollectionConfig = {
+  ...Capped,
+  slug: minterSlug,
+  hooks: {
+    refresh: [
+      async ({ args: { collection, req }, user }) => {
+        const { exp, token } = await jwtSign({
+          fieldsToSign: getFieldsToSign({
+            collectionConfig: collection.config,
+            email: user.email as string,
+            sid: req.user?._sid,
+            user,
+          }),
+          secret: req.payload.secret,
+          tokenExpiration: 7200,
+        });
+
+        return { exp, refreshedToken: token, setCookie: true, user };
+      },
+    ],
+  },
+};
+
+const SignInOnly = enableSignIn({
+  slug: signInOnlySlug,
+  auth: { disableLocalStrategy: { enableFields: true }, maxSessionAge: 60, tokenExpiration: 60 },
+  access: openAccess,
+  fields: [],
+  endpoints: [
+    {
+      path: '/vouched',
+      method: 'post',
+      handler: async (req) => {
+        const { email } = (await req.json!()) as { email: string };
+
+        return completeSignIn({
+          req,
+          collectionSlug: signInOnlySlug,
+          method: 'vouched',
+          email,
+          returnTo: '/',
+        });
+      },
+    },
+  ],
+});
+
 export default await buildTestConfig({
-  collections: [Users, Capped, Coordinated, Short, Hooked, Stripping],
+  collections: [Users, Capped, Coordinated, Short, Hooked, Stripping, Minter, SignInOnly],
 });

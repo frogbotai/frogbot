@@ -14,8 +14,10 @@ import {
   cappedSlug,
   coordinatedSlug,
   hookedSlug,
+  minterSlug,
   seenByHooks,
   shortSlug,
+  signInOnlySlug,
   strippingSlug,
   testUserEmail,
   testUserPassword,
@@ -48,6 +50,7 @@ describe('auth.maxSessionAge', () => {
   });
 
   async function signIn(collection: string) {
+    if (collection === signInOnlySlug) return signInThroughMethod(collection);
     const created = await booted.restClient.post<{ doc: { id: string | number } }>(
       `/api/${collection}`,
       { email: testUserEmail, password: testUserPassword },
@@ -59,6 +62,27 @@ describe('auth.maxSessionAge', () => {
     });
 
     return { id: created.body.doc.id, token: login.body.token };
+  }
+
+  async function signInThroughMethod(collection: string) {
+    const res = await booted.restClient.post(`/api/${collection}/vouched`, {
+      email: testUserEmail,
+    });
+
+    const token = res.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith('frogbot-token='))
+      ?.split(';')[0]
+      .slice('frogbot-token='.length);
+
+    const user = await booted.payload.db.findOne<User>({
+      collection,
+      where: { email: { equals: testUserEmail } },
+    });
+
+    if (!token || !user) throw new Error(`sign-in through ${collection} failed: ${res.status}`);
+
+    return { id: user.id, token };
   }
 
   const readSessions = async (collection: string, id: string | number) =>
@@ -87,7 +111,7 @@ describe('auth.maxSessionAge', () => {
       headers: { Authorization: `JWT ${token}` },
     });
 
-  describe.each([cappedSlug, coordinatedSlug])('REST refresh on %s', (slug) => {
+  describe.each([cappedSlug, coordinatedSlug, signInOnlySlug])('REST refresh on %s', (slug) => {
     it('holds a refresh before the cap and clamps the token and session to it', async () => {
       const { id, token } = await signIn(slug);
       const cap = (await backdate(slug, id, 30)).getTime() + 60_000;
@@ -201,6 +225,27 @@ describe('auth.maxSessionAge', () => {
       at(65);
 
       expect(await me(hookedSlug, seenByHooks[0].token)).toBeNull();
+    });
+
+    it("refuses a token from the collection's own refresh hook that outlives the cap", async () => {
+      const { token } = await signIn(minterSlug);
+      at(30);
+
+      const res = await refresh(minterSlug, token);
+
+      expect(res.status).not.toBe(200);
+      expect(res.body.refreshedToken).toBeUndefined();
+    });
+
+    it('refuses a refresh in the last second before the cap', async () => {
+      vi.setSystemTime(Math.floor(t0 / 1000) * 1000 + 100);
+      const { id, token } = await signIn(cappedSlug);
+      await backdate(cappedSlug, id, 59.5);
+
+      const res = await refresh(cappedSlug, token);
+
+      expect(res.status).toBe(401);
+      expect(await readSessions(cappedSlug, id)).toEqual([]);
     });
 
     it('refreshes when an afterOperation hook leaves out the token', async () => {

@@ -69,6 +69,8 @@ export interface Config {
     short: ShortAuthOperations;
     hooked: HookedAuthOperations;
     stripping: StrippingAuthOperations;
+    minter: MinterAuthOperations;
+    'sign-in-only': SignInOnlyAuthOperations;
   };
   blocks: {};
   collections: {
@@ -78,6 +80,8 @@ export interface Config {
     short: Short;
     hooked: Hooked;
     stripping: Stripping;
+    minter: Minter;
+    'sign-in-only': SignInOnly;
     'frogbot-waitpoints': FrogBotWaitpoint;
   };
   collectionsJoins: {};
@@ -88,6 +92,8 @@ export interface Config {
     short: ShortSelect;
     hooked: HookedSelect;
     stripping: StrippingSelect;
+    minter: MinterSelect;
+    'sign-in-only': SignInOnlySelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
   };
   db: {
@@ -103,7 +109,15 @@ export interface Config {
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
   };
-  user: User | Capped | Coordinated | Short | Hooked | Stripping;
+  user:
+    | User
+    | Capped
+    | Coordinated
+    | Short
+    | Hooked
+    | Stripping
+    | Minter
+    | SignInOnly;
   jobs: {
     tasks: {
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
@@ -224,6 +238,42 @@ export interface StrippingAuthOperations {
     password: string;
   };
 }
+export interface MinterAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface SignInOnlyAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
@@ -256,6 +306,14 @@ export interface User {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedBy?:
     | ({
@@ -281,6 +339,14 @@ export interface User {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -345,6 +411,14 @@ export interface Capped {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedBy?:
     | ({
@@ -370,6 +444,14 @@ export interface Capped {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -434,6 +516,14 @@ export interface Coordinated {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedBy?:
     | ({
@@ -459,6 +549,14 @@ export interface Coordinated {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -523,6 +621,14 @@ export interface Short {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedBy?:
     | ({
@@ -548,6 +654,14 @@ export interface Short {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -612,6 +726,14 @@ export interface Hooked {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedBy?:
     | ({
@@ -637,6 +759,14 @@ export interface Hooked {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -701,6 +831,14 @@ export interface Stripping {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedBy?:
     | ({
@@ -726,6 +864,14 @@ export interface Stripping {
     | ({
         relationTo: 'stripping';
         value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
       } | null);
   updatedAt: string;
   createdAt: string;
@@ -759,6 +905,216 @@ export interface Stripping {
     | null;
   password?: string | null;
   collection: 'stripping';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "minter".
+ */
+export interface Minter {
+  id: number;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'minter';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sign-in-only".
+ */
+export interface SignInOnly {
+  id: number;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'capped';
+        value: number | Capped;
+      } | null)
+    | ({
+        relationTo: 'coordinated';
+        value: number | Coordinated;
+      } | null)
+    | ({
+        relationTo: 'short';
+        value: number | Short;
+      } | null)
+    | ({
+        relationTo: 'hooked';
+        value: number | Hooked;
+      } | null)
+    | ({
+        relationTo: 'stripping';
+        value: number | Stripping;
+      } | null)
+    | ({
+        relationTo: 'minter';
+        value: number | Minter;
+      } | null)
+    | ({
+        relationTo: 'sign-in-only';
+        value: number | SignInOnly;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'sign-in-only';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -974,6 +1330,66 @@ export interface StrippingSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "minter_select".
+ */
+export interface MinterSelect {
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  email?: boolean;
+  resetPasswordToken?: boolean;
+  resetPasswordExpiration?: boolean;
+  salt?: boolean;
+  hash?: boolean;
+  resetPasswordRequestedAt?: boolean;
+  loginAttempts?: boolean;
+  lockUntil?: boolean;
+  sessions?:
+    | boolean
+    | {
+        id?: boolean;
+        createdAt?: boolean;
+        expiresAt?: boolean;
+        refreshCount?: boolean;
+        refreshedAt?: boolean;
+        label?: boolean;
+        type?: boolean;
+        metadata?: boolean;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sign-in-only_select".
+ */
+export interface SignInOnlySelect {
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  email?: boolean;
+  resetPasswordToken?: boolean;
+  resetPasswordExpiration?: boolean;
+  salt?: boolean;
+  hash?: boolean;
+  resetPasswordRequestedAt?: boolean;
+  loginAttempts?: boolean;
+  lockUntil?: boolean;
+  sessions?:
+    | boolean
+    | {
+        id?: boolean;
+        createdAt?: boolean;
+        expiresAt?: boolean;
+        refreshCount?: boolean;
+        refreshedAt?: boolean;
+        label?: boolean;
+        type?: boolean;
+        metadata?: boolean;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-waitpoints_select".
  */
 export interface FrogBotWaitpointsSelect {
@@ -1021,7 +1437,14 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
-      'users' | 'capped' | 'coordinated' | 'short' | 'hooked' | 'stripping';
+      | 'users'
+      | 'capped'
+      | 'coordinated'
+      | 'short'
+      | 'hooked'
+      | 'stripping'
+      | 'minter'
+      | 'sign-in-only';
     where?:
       | {
           [k: string]: unknown;
@@ -1045,7 +1468,14 @@ export interface ActivityWidget {
   data?: {
     excludedCollections?:
       | (
-          'users' | 'capped' | 'coordinated' | 'short' | 'hooked' | 'stripping'
+          | 'users'
+          | 'capped'
+          | 'coordinated'
+          | 'short'
+          | 'hooked'
+          | 'stripping'
+          | 'minter'
+          | 'sign-in-only'
         )[]
       | null;
   };
