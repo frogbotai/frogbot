@@ -27,7 +27,8 @@ function assetIds(value: unknown): DocID[] {
 
 /**
  * Copies a chat's artifacts into its branch, at their latest content and revision, and returns a
- * function that points a copied message part's artifact tool call at the copies.
+ * function that points a copied message part's artifact tool call, or the panel context a person's
+ * message carried, at the copies.
  */
 export async function copyArtifactsToBranch({
   req,
@@ -102,8 +103,33 @@ export async function copyArtifactsToBranch({
     };
   };
 
-  return (part) =>
-    ids.size > 0 && toolName(part)?.startsWith('artifact_')
+  return (part) => {
+    if (ids.size === 0) return part;
+
+    if (part.type === 'data-panel-context' && isArtifactContext(part.data)) {
+      const { id } = part.data;
+      const next = copyOf(id);
+
+      if (next === undefined) return part;
+
+      return {
+        ...part,
+        data: {
+          ...part.data,
+          id:
+            typeof id === 'string' && id.startsWith('artifact:')
+              ? `artifact:${next}`
+              : String(next),
+        },
+      };
+    }
+
+    return toolName(part)?.startsWith('artifact_')
       ? { ...part, input: swap(part.input), output: swap(part.output) }
       : part;
+  };
+}
+
+function isArtifactContext(data: unknown): data is { kind: 'artifact'; id: unknown } {
+  return typeof data === 'object' && data !== null && 'kind' in data && data.kind === 'artifact';
 }

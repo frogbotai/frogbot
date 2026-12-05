@@ -233,6 +233,7 @@ export const lookupTicket: Tool<
 | `slug` | `string` | Required | Tool name the model sees. Must be unique in the agent's tool list. |
 | `label` | `string` | `slug` | The name people see, such as `Exa: Search` on a chat tool card or in a Slack typing status. A piece action's tool gets `<piece label>: <action label>`, falling back to the action slug in sentence case. |
 | `description` | `string` | Required | Tells the model when to use the tool. Must be non-empty. |
+| `artifact` | `boolean` | `false` | The tool changes an [artifact](/chat/artifacts#kind-tools): its input names it as `id` and its result returns `{ id, revision }`. The chat draws its calls with the artifact card, which keeps an open artifact on the revision it saved. |
 | `inputSchema` | `z.ZodType` | Required | Zod schema for the input. The model's arguments are validated against it before `execute` runs. |
 | `execute` | `(input, ctx: ToolCtx) => TResult \| Promise<TResult>` | Required | Runs the tool and returns its result to the model. `ctx` is described in [Tool context](#tool-context). |
 | `component` | `FrogBotComponent` | Generic tool render | Import-map component that renders the tool call in chat. See below. |

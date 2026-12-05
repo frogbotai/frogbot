@@ -129,6 +129,7 @@
     "googleapis": "^180.0.0",
     "hono": "^4.6.14",
     "jimp": "0.22.12",
+    "lexical": "0.53.0",
     "mammoth": "1.13.0",
     "next": "catalog:",
     "openpgp": "6.2.0",

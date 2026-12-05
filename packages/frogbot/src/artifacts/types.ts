@@ -35,7 +35,7 @@ export type ArtifactKind<TContent extends z.ZodType = z.ZodType> = {
   /** Tells the agent when and how to use this kind. Fixed text, or a function called once per run. */
   instructions: string | ArtifactKindInstructions;
   /** What `artifact_read` returns to the model. Defaults to the content itself. */
-  toModel?: (content: z.output<TContent>, selection?: unknown) => string;
+  toModel?: (content: z.output<TContent>) => string;
   /** More tools the agent gets while it has this kind. */
   tools?: readonly AnyTool[];
 };

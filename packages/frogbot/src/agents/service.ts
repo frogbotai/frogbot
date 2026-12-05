@@ -163,6 +163,9 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     const inputs = agentInputs({ config: req.frogbot.config.ai!, models });
     const shown = agentNotices({ notices, models });
     const toolLabels = agentToolLabels(agent);
+    const artifactTools = (agent.config.tools ?? []).flatMap((tool) =>
+      !isClientTool(tool) && tool.artifact ? [tool.slug] : [],
+    );
 
     agents.push({
       slug: agent.slug,
@@ -176,6 +179,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       ...(shown ? { notices: shown } : {}),
       ...(asksApproval(agent) ? { approval: true as const } : {}),
       ...(toolLabels ? { toolLabels } : {}),
+      ...(artifactTools.length > 0 ? { artifactTools } : {}),
     });
   }
 

@@ -3105,6 +3105,9 @@ importers:
       jimp:
         specifier: 0.22.12
         version: 0.22.12
+      lexical:
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
       mammoth:
         specifier: 1.13.0
         version: 1.13.0
