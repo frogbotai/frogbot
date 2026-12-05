@@ -146,7 +146,11 @@ export async function pieceConformance<T extends PieceDefinition>(
     return missing.length ? [`'${slug}' (${missing.join(', ')})`] : [];
   });
 
-  if (unworded.length) fail(`actions need a label and a summary: ${unworded.join(', ')}.`);
+  if (unworded.length) {
+    fail(
+      `actions need a label and a summary: ${unworded.join(', ')}. See packages/pieces/PORTING.md.`,
+    );
+  }
 
   const factoryOptions = fixtures.factoryOptions ?? {};
   let instance: PieceInstance & Record<string, unknown>;

@@ -164,13 +164,7 @@ export const sendPoll = telegramAction({
   slug: 'sendPoll',
   label: { en: 'Send poll' },
   summary: ({ calls }) =>
-    calls.length === 1
-      ? quoted(
-          calls[0].input.question,
-          (question) => `sent Telegram poll ${question}`,
-          'sent a Telegram poll',
-        )
-      : `sent ${calls.length} Telegram polls`,
+    calls.length === 1 ? 'sent a Telegram poll' : `sent ${calls.length} Telegram polls`,
   description: 'Send a native Telegram poll.',
   method: 'sendPoll',
   input: z.object({

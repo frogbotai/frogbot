@@ -21,7 +21,7 @@ export function normalizeTimestamp(value: string) {
 
 export function tagged(prefix: string, value: string) {
   const trimmed = value.trim();
-  const bare = trimmed.startsWith(prefix) ? trimmed.slice(prefix.length) : trimmed;
+  const bare = (trimmed.startsWith(prefix) ? trimmed.slice(prefix.length) : trimmed).trimStart();
 
   return bare && `${prefix}${bare}`;
 }
