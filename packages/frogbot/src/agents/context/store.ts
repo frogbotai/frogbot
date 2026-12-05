@@ -42,7 +42,7 @@ export type TurnContextFilter = {
   baseline?: string;
   /** The memory scope IDs the run can read: only recalled lines from these are sent. */
   readable: ReadonlySet<string>;
-  /** By message ID, the memories forgotten or updated in the chat after that message, whose lines stored on it are stale. */
+  /** By message ID, the memories saved over, updated or forgotten in the chat after that message, whose lines stored on it are stale. */
   stale?: ReadonlyMap<string, ReadonlySet<string>>;
 };
 

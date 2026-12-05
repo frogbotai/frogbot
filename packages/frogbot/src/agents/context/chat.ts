@@ -26,7 +26,7 @@ export type ChatContext = {
   baseline: ChatBaseline;
   /** The memory scope IDs the run can read now. */
   readable: ReadonlySet<string>;
-  /** By message ID, the memories forgotten or updated after it in the chat, whose lines stored on it are no longer sent. */
+  /** By message ID, the memories saved over, updated or forgotten after it in the chat, whose lines stored on it are no longer sent. */
   stale: ReadonlyMap<string, ReadonlySet<string>>;
   /** The turn context made by this run, to put before the turn's user message. */
   turn?: ModelMessage;
@@ -51,21 +51,32 @@ function sameScopes(a: readonly string[], b: readonly string[]): boolean {
 
 const CHANGED = /^(Forgot memory|Updated) /;
 
+const SAVED = /^Saved \[([^\]]+)\] /;
+
+function changedId(name: string, input: unknown, output: string): string | undefined {
+  if (name === 'memory_save') return SAVED.exec(output)?.[1];
+
+  return ['memory_forget', 'memory_update'].includes(name) && CHANGED.test(output)
+    ? String((input as { id: unknown }).id)
+    : undefined;
+}
+
 function changedIn(message: UIMessage): string[] {
-  return message.parts.flatMap((part) =>
-    isToolUIPart(part) &&
-    ['memory_forget', 'memory_update'].includes(getToolName(part)) &&
-    part.state === 'output-available' &&
-    typeof part.output === 'string' &&
-    CHANGED.test(part.output)
-      ? [String((part.input as { id: unknown }).id)]
-      : [],
-  );
+  return message.parts.flatMap((part) => {
+    if (!isToolUIPart(part) || part.state !== 'output-available') return [];
+
+    const id =
+      typeof part.output === 'string'
+        ? changedId(getToolName(part), part.input, part.output)
+        : undefined;
+
+    return id === undefined ? [] : [id];
+  });
 }
 
 /**
- * By message ID, the memories a memory tool forgot or updated after that message. Lines stored on it before the change
- * are stale, while a line recalled after it, such as newer text edited elsewhere, is still sent.
+ * By message ID, the memories a memory tool saved over, updated or forgot after that message. Lines stored on it before
+ * the change are stale, while a line recalled after it, such as newer text edited elsewhere, is still sent.
  */
 export function changedInChat(messages: readonly UIMessage[]): Map<string, ReadonlySet<string>> {
   const stale = new Map<string, Set<string>>();
