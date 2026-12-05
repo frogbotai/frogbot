@@ -3,6 +3,7 @@ import type { Access, CollectionAccess } from '../../collections/config/types.js
 import type { CollectionConfig } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FieldHook } from '../../fields/config/types.js';
+import type { Where } from '../../types/payload.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { resolveChannelLabel } from '../channelLabel.js';
 
@@ -10,6 +11,9 @@ import { resolveChannelLabel } from '../channelLabel.js';
 export const CHAT_KINDS = ['consult'] as const;
 
 export type ChatKind = (typeof CHAT_KINDS)[number];
+
+/** Matches a person's own chats, leaving out the consults server code started. */
+export const PERSON_CHATS: Where = { kind: { not_equals: 'consult' } };
 
 export type DefaultChatsCollectionProps = {
   slug: string;
@@ -84,7 +88,6 @@ export function defaultChatsCollection({
         {
           type: 'list',
           defaultFields: ['title', 'user', 'agent', 'channel', 'lastMessageAt'],
-          filter: { kind: { not_equals: 'consult' } },
         },
       ],
     },

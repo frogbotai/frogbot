@@ -79,6 +79,8 @@ export async function resolveChatContext({
   if (last.role === 'assistant' && chatId !== undefined) {
     const chat = await findWritableChat({ req, agentSlug, chatId, channelAccess });
 
+    assertSameKind({ chat, kind });
+
     return resumeChat({ req, agentSlug, chat, message: last, tools });
   }
 
@@ -90,6 +92,8 @@ export async function resolveChatContext({
     chatId === undefined
       ? undefined
       : await findWritableChat({ req, agentSlug, chatId, channelAccess });
+
+  if (chat) assertSameKind({ chat, kind });
 
   const resolvedChatId = chat
     ? chat.id
@@ -129,6 +133,17 @@ export async function resolveChatContext({
 
     throw error;
   }
+}
+
+function assertSameKind({ chat, kind }: { chat: ChatDocument; kind?: ChatKind }): void {
+  if ((chat.kind ?? undefined) === kind) return;
+
+  throw frogbotError(
+    'turn.not-found',
+    chat.kind === 'consult'
+      ? `Chat '${chat.id}' is a consult another chat started. Branch it to continue.`
+      : `Chat '${chat.id}' is not a consult.`,
+  );
 }
 
 async function createChat({
