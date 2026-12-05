@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { pieceInstanceRuntime } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest as CoreRequest } from '../../../packages/frogbot/src/types/request.js';
-import { getFile, uploadFile } from '../../../packages/pieces/piece-slack/src/actions.js';
 import { createSlackClient } from '../../../packages/pieces/piece-slack/src/client.js';
+import { getFile, uploadFile } from '../../../packages/pieces/piece-slack/src/fileActions.js';
 import {
   createSlack,
   slackActionNames,

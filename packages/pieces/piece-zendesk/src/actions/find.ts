@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal, type ZendeskClient } from '../client.js';
@@ -51,6 +52,15 @@ function searchOutput<T extends z.ZodType>(item: T) {
 
 export const findTickets = defineAction({
   slug: 'findTickets',
+  label: { en: 'Find tickets' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.text,
+          (text) => `searched Zendesk tickets for ${text}`,
+          'searched Zendesk tickets',
+        )
+      : `searched Zendesk tickets ${calls.length} times`,
   description:
     'Search tickets with Zendesk search; every input given must match. Returns up to limit tickets and the total count.',
   input: z.object({
@@ -93,6 +103,19 @@ export const findTickets = defineAction({
 
 export const findUser = defineAction({
   slug: 'findUser',
+  label: { en: 'Find user' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.email,
+          (email) => `searched Zendesk users for ${email}`,
+          quoted(
+            calls[0].input.name,
+            (name) => `searched Zendesk users for ${name}`,
+            'searched Zendesk users',
+          ),
+        )
+      : `searched Zendesk users ${calls.length} times`,
   description:
     'Search users with Zendesk search; every input given must match. No match returns an empty list.',
   input: z.object({
@@ -128,6 +151,19 @@ export const findUser = defineAction({
 
 export const findOrganization = defineAction({
   slug: 'findOrganization',
+  label: { en: 'Find organization' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `searched Zendesk organizations for ${name}`,
+          quoted(
+            calls[0].input.domain,
+            (domain) => `searched Zendesk organizations for ${domain}`,
+            'searched Zendesk organizations',
+          ),
+        )
+      : `searched Zendesk organizations ${calls.length} times`,
   description:
     'Search organizations with Zendesk search; every input given must match. No match returns an empty list.',
   input: z.object({
@@ -161,6 +197,19 @@ export const findOrganization = defineAction({
 
 export const findAgent = defineAction({
   slug: 'findAgent',
+  label: { en: 'Find agent' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.email,
+          (email) => `looked up Zendesk agent ${email}`,
+          quoted(
+            calls[0].input.name,
+            (name) => `looked up Zendesk agent ${name}`,
+            'looked up a Zendesk agent',
+          ),
+        )
+      : `looked up ${calls.length} Zendesk agents`,
   description:
     'Find the agent or admin with this exact email, or the first whose name matches. null when none does.',
   input: z
@@ -190,6 +239,15 @@ export const findAgent = defineAction({
 
 export const findGroup = defineAction({
   slug: 'findGroup',
+  label: { en: 'Find group' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `looked up Zendesk group ${name}`,
+          'looked up a Zendesk group',
+        )
+      : `looked up ${calls.length} Zendesk groups`,
   description: 'Find the group with this name, ignoring case. null when none has it.',
   input: z.object({ name: z.string().min(1) }),
   output: z.object({ group: group.nullable() }),
@@ -222,6 +280,11 @@ export const findGroup = defineAction({
 
 export const findLatestComment = defineAction({
   slug: 'findLatestComment',
+  label: { en: 'Find latest comment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `got the latest comment on Zendesk ticket #${calls[0].input.ticketId}`
+      : `got the latest comment on ${calls.length} Zendesk tickets`,
   description:
     'Get a ticket’s newest public comment, or newest comment of any kind with includePrivate. null when it has none.',
   input: z.object({

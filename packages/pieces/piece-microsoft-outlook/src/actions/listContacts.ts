@@ -23,6 +23,11 @@ const contact = z
 
 export const listContacts = defineAction({
   slug: 'listContacts',
+  label: { en: 'List contacts' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed Outlook contacts'
+      : `listed Outlook contacts ${calls.length} times`,
   description: 'List one page of contacts in the default contacts folder.',
   input: z.object(pageInput),
   output: listOutput(contact),

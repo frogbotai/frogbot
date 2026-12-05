@@ -11,7 +11,11 @@ const output = z.number();
 
 export const subtractNumbers = defineAction({
   slug: 'subtractNumbers',
-  label: 'Subtract Numbers',
+  label: { en: 'Subtract numbers' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `subtracted ${calls[0].input.firstNumber} from ${calls[0].input.secondNumber}`
+      : `subtracted numbers ${calls.length} times`,
   description: 'Subtract the first number from the second number.',
   input: inputSchema,
   output,

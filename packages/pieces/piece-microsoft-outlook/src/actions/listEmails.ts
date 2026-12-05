@@ -8,6 +8,9 @@ import { listOutput, listPage, pageInput } from '../pagination.js';
 
 export const listEmails = defineAction({
   slug: 'listEmails',
+  label: { en: 'List emails' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Outlook emails' : `listed Outlook emails ${calls.length} times`,
   description:
     'List one page of emails in a folder, newest first, with body, recipients and conversation id.',
   input: z.object({

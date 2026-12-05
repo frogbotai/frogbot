@@ -137,6 +137,21 @@ export async function pieceConformance<T extends PieceDefinition>(
     `action fixtures must cover exactly: ${actionSlugs.join(', ')}.`,
   );
 
+  const unworded = definition.actions.flatMap(({ slug, label, summary }) => {
+    const missing = [
+      ...(label === undefined ? ['no label'] : []),
+      ...(summary === undefined ? ['no summary'] : []),
+    ];
+
+    return missing.length ? [`'${slug}' (${missing.join(', ')})`] : [];
+  });
+
+  if (unworded.length) {
+    fail(
+      `actions need a label and a summary: ${unworded.join(', ')}. See packages/pieces/PORTING.md.`,
+    );
+  }
+
   const factoryOptions = fixtures.factoryOptions ?? {};
   let instance: PieceInstance & Record<string, unknown>;
   try {

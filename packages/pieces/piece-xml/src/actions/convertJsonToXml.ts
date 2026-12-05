@@ -14,6 +14,8 @@ const inputSchema = z.object({
 
 export const convertJsonToXml = defineAction({
   slug: 'convertJsonToXml',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'converted JSON to XML' : `converted JSON to XML ${calls.length} times`,
   label: 'Convert JSON to XML',
   description: 'Convert JSON to XML.',
   input: inputSchema,

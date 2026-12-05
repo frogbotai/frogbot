@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -10,6 +11,15 @@ const input = z.object({
 
 export const createDomain = defineAction({
   slug: 'createDomain',
+  label: { en: 'Create domain' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `added Resend domain ${name}`,
+          'added a Resend domain',
+        )
+      : `added ${calls.length} Resend domains`,
   description: 'Create a domain',
   idempotent: false,
   input,
