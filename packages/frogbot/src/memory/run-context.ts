@@ -89,6 +89,7 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
           if (checkRead && scope !== 'me') {
             await checkMemoryAccess({
               adapter: memory,
+              ...(agent ? { agent: agent.slug } : {}),
               kind: 'read',
               target: { req, namespace: memory.namespace ?? '', scope, scopeId },
             });
@@ -117,7 +118,7 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
 
     const scopeId = await resolveMemoryScope({ options: memory, scope, req, agent, chat });
 
-    return (await rule({ req, scope, scopeId })) === true;
+    return (await rule({ req, scope, scopeId, ...(agent ? { agent: agent.slug } : {}) })) === true;
   };
 
   return {
