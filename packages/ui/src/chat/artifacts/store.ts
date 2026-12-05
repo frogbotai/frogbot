@@ -65,6 +65,7 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
   const saving = new Map<string, Promise<void>>();
   const aliases = new Map<string, string>();
   const edits = new Map<string, number>();
+  let stops = 0;
 
   const resolve = (key: string) => aliases.get(key) ?? key;
 
@@ -272,10 +273,15 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
       });
     },
     refresh,
+    stops: () => stops,
     endStreams() {
+      stops += 1;
+
       for (const [id, state] of states) {
         if (state.streaming) refresh(id);
       }
+
+      listeners.forEach((listener) => listener());
     },
     setContext(key: string, context: ArtifactPanelContext | undefined) {
       const current = get(key).context;

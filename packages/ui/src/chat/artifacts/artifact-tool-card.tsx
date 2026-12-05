@@ -8,7 +8,7 @@ import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-h
 import type { IconName } from '../../icons/registry.js';
 import { ToolCard, type ToolCardStatus, toolCardStatus } from '../tool-card.js';
 import type { ToolPartValue, ToolRenderer, ToolRendererProps } from '../tool-registry.js';
-import { useArtifact, useArtifacts } from './context.js';
+import { useArtifact, useArtifacts, useArtifactStops } from './context.js';
 
 /** The tools core gives an agent with artifact kinds. */
 export const ARTIFACT_TOOL_SLUGS = [
@@ -228,16 +228,9 @@ export function ArtifactToolCard({ part }: ToolRendererProps) {
   const { id, input, key, label, name, conflict } = useArtifactCall(part);
   const state = useArtifact(key);
   const callStatus = toolCardStatus(part);
-  const [streamedHere, setStreamedHere] = useState(false);
-  const [stoppedOnce, setStoppedOnce] = useState(false);
-
-  if (callStatus === 'running' && state.streaming && !streamedHere) setStreamedHere(true);
-
-  if (callStatus === 'running' && streamedHere && !state.streaming && !stoppedOnce) {
-    setStoppedOnce(true);
-  }
-
-  const stopped = callStatus === 'running' && stoppedOnce;
+  const stops = useArtifactStops();
+  const [stopsAtMount] = useState(stops);
+  const stopped = callStatus === 'running' && stops > stopsAtMount;
   const status: ToolCardStatus = stopped ? 'error' : callStatus;
   const shown = state.record?.title ?? label;
   const openable = id !== undefined || state.streaming;

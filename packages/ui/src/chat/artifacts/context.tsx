@@ -40,6 +40,17 @@ export function useArtifacts(): ArtifactsContextValue | undefined {
   return use(ArtifactsContext);
 }
 
+/** How many times the chat's turn stopped or failed while this provider was mounted. */
+export function useArtifactStops(): number {
+  const store = use(ArtifactsContext)?.store;
+
+  return useSyncExternalStore(
+    (listener) => store?.subscribe(listener) ?? (() => undefined),
+    () => store?.stops() ?? 0,
+    () => 0,
+  );
+}
+
 const NONE: ArtifactState = { streaming: false, dirty: false, saving: false, failed: false };
 
 /** One artifact's state, re-rendering only when it changes. */
