@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { withChatSearchTools } from '../../../../packages/frogbot/src/chat/search/agent.js';
 import { withChatSearchIndexes } from '../../../../packages/frogbot/src/chat/search/indexes.js';
+import { ownChats } from '../../../../packages/frogbot/src/chat/search/shared.js';
 import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
-import type { AnyTool } from '../../../../packages/frogbot/src/tools/types.js';
+import type { AnyTool, ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
 
 const tool = (slug: string) => ({ slug }) as AnyTool;
 
@@ -56,5 +57,40 @@ describe('chat search config', () => {
         collections: [{ ...chats, search: { chat: { lexical: { fields: ['title'] } } } }],
       }),
     ).toThrow("Search index 'chat' on collection 'chats' is reserved for agent chat search.");
+  });
+});
+
+describe('ownChats', () => {
+  function ctxWith(fields: string[]): ToolCtx {
+    return {
+      agent: { slug: 'a' },
+      req: {
+        frogbot: {
+          config: { chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' } },
+          db: {
+            payload: {
+              collections: {
+                chats: { config: { flattenedFields: fields.map((name) => ({ name })) } },
+              },
+            },
+          },
+        },
+      },
+    } as unknown as ToolCtx;
+  }
+
+  it('leaves out consult chats once the chats collection has a kind field', async () => {
+    expect(await ownChats(ctxWith(['user', 'agent', 'kind']), 1, 'agent')).toEqual([
+      { user: { equals: 1 } },
+      { agent: { equals: 'a' } },
+      { kind: { not_equals: 'consult' } },
+    ]);
+  });
+
+  it('adds no kind filter to a chats collection without the field', async () => {
+    expect(await ownChats(ctxWith(['user', 'agent']), 1, 'agent')).toEqual([
+      { user: { equals: 1 } },
+      { agent: { equals: 'a' } },
+    ]);
   });
 });
