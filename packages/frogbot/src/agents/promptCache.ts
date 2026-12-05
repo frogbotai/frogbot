@@ -173,16 +173,21 @@ export function plainInstructions(
   return [content, ...tail].map((text): SystemModelMessage => ({ role: 'system', content: text }));
 }
 
-/** The TTL the newest message's marker uses: the run's base, 5 minutes after a caller's 5-minute breakpoint, or 1 hour when a breakpoint that stays in the prompt already uses it, since Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. */
-export function cacheTtl(messages: ModelMessage[], base: CacheTtl = '5m'): CacheTtl {
-  if (base === '1h') {
-    return messages.map(withoutAnyCacheControl).some(carriesShortTtl) ? '5m' : '1h';
-  }
+/** The system prompt's TTL: 1 hour when the run's base or any breakpoint that stays in the prompt uses it, since Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. */
+export function systemCacheTtl(messages: ModelMessage[], base: CacheTtl = '5m'): CacheTtl {
+  if (base === '1h') return base;
 
   const last = messages.at(-1);
   const earlier = messages.slice(0, -1).map(withoutAnyCacheControl);
 
   return [...earlier, ...(last ? [last] : [])].some(carriesHourTtl) ? '1h' : '5m';
+}
+
+/** The newest message's TTL: the system prompt's, or 5 minutes after a caller's 5-minute breakpoint, which a 1-hour one can't follow. */
+export function cacheTtl(messages: ModelMessage[], base: CacheTtl = '5m'): CacheTtl {
+  return messages.map(withoutAnyCacheControl).some(carriesShortTtl)
+    ? '5m'
+    : systemCacheTtl(messages, base);
 }
 
 /**

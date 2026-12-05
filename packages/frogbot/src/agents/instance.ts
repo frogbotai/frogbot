@@ -62,6 +62,7 @@ import {
   markLastMessage,
   plainInstructions,
   runCacheTtl,
+  systemCacheTtl,
   withoutAnyCacheControl,
 } from './promptCache.js';
 import type { ResolvedAgentSelection } from './service.js';
@@ -377,7 +378,7 @@ export function createAgentInstance(
             instructions: fit.system
               ? cachedInstructions(
                   run.instructions!,
-                  ttl === '1h' ? ttl : run.cacheTtl,
+                  systemCacheTtl(shaped, run.cacheTtl),
                   run.instructionsTail,
                 )
               : plainInstructions(run.instructions!, run.instructionsTail),
