@@ -457,7 +457,7 @@ describe('allow', () => {
     expect(await access!.read!({ slug: 'test', req: req(['admin']) })).toBe(true);
     expect(await access!.read!({ slug: 'test', req: req(['member']) })).toBe(false);
     await expect(jobsCollection(withJobs(allow('admn')))).rejects.toThrow(
-      /Role 'admn' is not listed/,
+      /Role 'admn' on collection 'payload-jobs'/,
     );
   });
 
