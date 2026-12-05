@@ -124,11 +124,6 @@ function syncHook({
   };
 }
 
-/**
- * Refuses a session for a user a listed method manages unless that session comes from a listed
- * method's sign-in. A password login, a password reset that logs in, or a sign-in another plugin
- * resumes as `'password'` would otherwise keep roles the identity provider has since removed.
- */
 function refuseUnsyncedLogin({
   fromClaims,
   labels,
