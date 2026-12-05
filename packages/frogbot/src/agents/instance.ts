@@ -55,6 +55,7 @@ import {
   coreBreakpoints,
   markLastMessage,
   runCacheTtl,
+  systemCacheTtl,
   withoutAnyCacheControl,
 } from './promptCache.js';
 import type { ResolvedAgentSelection } from './service.js';
@@ -295,7 +296,7 @@ export function createAgentInstance(
                 : stepModel,
             providerOptions,
             instructions: fit.system
-              ? cachedInstructions(run.instructions!, ttl === '1h' ? ttl : run.cacheTtl)
+              ? cachedInstructions(run.instructions!, systemCacheTtl(shaped, run.cacheTtl))
               : { role: 'system', content: run.instructions! },
             messages: fit.tail ? markLastMessage(shaped, ttl) : shaped.map(withoutAnyCacheControl),
           };
