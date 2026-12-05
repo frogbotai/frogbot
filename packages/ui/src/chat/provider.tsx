@@ -1,6 +1,6 @@
 'use client';
 
-import type { ChatManifest } from '@frogbotai/protocol';
+import type { ChatDetail, ChatManifest } from '@frogbotai/protocol';
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 
 import type { ChatPlatformAdapter } from './adapter.js';
@@ -24,6 +24,7 @@ export type ChatProviderValue = {
   mentionSources?: readonly MentionSource[];
   composerFeatures?: readonly ComposerFeature[];
   composerHistory?: ComposerHistoryStorage;
+  detail?: ChatDetail;
   faviconUrl?: (pageUrl: string) => string | undefined;
   sourceHref?: (source: SourceRecord) => string | undefined;
 };
@@ -39,6 +40,7 @@ export function ChatProvider({
   composerFeatures,
   composerHistory,
   dataRenderers = [],
+  detail,
   faviconUrl,
   mentionSources,
   sourceHref,
@@ -52,6 +54,11 @@ export function ChatProvider({
   composerFeatures?: readonly ComposerFeature[];
   composerHistory?: ComposerHistoryStorage;
   dataRenderers?: readonly DataRenderer[];
+  /**
+   * How much of a turn's work every chat under the provider shows, over each agent's
+   * `chat.detail`. A `<Chat detail>` wins over it.
+   */
+  detail?: ChatDetail;
   /** The favicon to show for a page in `LinkList`; without it, no favicon is requested. */
   faviconUrl?: (pageUrl: string) => string | undefined;
   mentionSources?: readonly MentionSource[];
@@ -118,6 +125,7 @@ export function ChatProvider({
         mentionSources,
         composerFeatures,
         composerHistory,
+        detail,
         faviconUrl,
         sourceHref,
       }}

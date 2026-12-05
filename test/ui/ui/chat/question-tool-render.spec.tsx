@@ -605,7 +605,7 @@ describe('QuestionToolRender in Chat', () => {
 
     renderChat();
 
-    await screen.findByText('lookup');
+    await screen.findByRole('button', { name: 'Used lookup' });
 
     type('Anything else?');
     press('Enter');

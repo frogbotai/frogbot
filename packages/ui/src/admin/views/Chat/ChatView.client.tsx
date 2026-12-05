@@ -80,6 +80,7 @@ export type ChatViewClientProps = {
   faviconTemplate?: string;
   initialChat?: ChatDocument;
   initialMessages: UIMessage[];
+  initialSummaries?: Record<string, string>;
   icon?: ReactNode;
   initialSelection?: ChatViewSelection;
   logo?: ReactNode;
@@ -103,6 +104,7 @@ export function ChatViewClient({
   faviconTemplate,
   initialChat,
   initialMessages,
+  initialSummaries,
   initialSelection,
   icon,
   logo,
@@ -195,6 +197,7 @@ export function ChatViewClient({
           {...(chatId === undefined ? {} : { chatId })}
           {...(initialChat === undefined ? {} : { initialChat })}
           initialMessages={initialMessages}
+          initialSummaries={initialSummaries}
           initialSelection={initialSelection}
           onChatIdChange={onChatIdChange}
           ChatComponent={ChatComponent}
@@ -294,6 +297,7 @@ function ChatViewInner({
   agent: initialAgent,
   initialChat,
   initialMessages,
+  initialSummaries,
   initialSelection,
   icon,
   logo,
@@ -455,6 +459,7 @@ function ChatViewInner({
     ...(ChatGreeting ? { greeting: ChatGreeting } : {}),
     ...(initialChat === undefined ? {} : { initialChat }),
     initialMessages,
+    initialSummaries,
     icon,
     logo,
     errorContent: false,

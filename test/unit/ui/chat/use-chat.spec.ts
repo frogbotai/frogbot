@@ -15,6 +15,7 @@ describe('loadMessages', () => {
     ).resolves.toEqual({
       messages: [{ id: '7', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
       queued: [],
+      summaries: {},
     });
     expect(fetch.mock.calls[0]?.[0]).toContain('/api/turns?');
     expect(decodeURIComponent(String(fetch.mock.calls[0]?.[0]))).toContain(

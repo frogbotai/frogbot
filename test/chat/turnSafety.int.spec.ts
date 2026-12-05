@@ -520,7 +520,7 @@ describe('chat turns: recovery, access, and forged input', () => {
     await booted.frogbot.update({
       collection: messagesSlug,
       id: queued.body.messageId!,
-      data: { context: { recalled: [] } } as never,
+      data: { context: { recalled: [] } },
       overrideAccess: true,
     });
 

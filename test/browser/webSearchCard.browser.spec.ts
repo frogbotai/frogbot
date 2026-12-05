@@ -15,6 +15,11 @@ async function openSearchChat(page: Page, agent: string) {
 
   await page.goto(`/collections/${chatsSlug}/${(await created.json()).chatId}`);
   await expect(page.getByText('Here is what I found.')).toBeVisible();
+
+  const line = page.locator('[data-part="run"] .fb-part-run__toggle');
+
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
 }
 
 test.afterEach(async ({ page }) => {

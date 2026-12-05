@@ -12,7 +12,7 @@ import {
 
 import ArrowDownIcon from '../icons/icons/ArrowDownIcon.js';
 import { Message } from './message.js';
-import { MessagePart } from './message-part.js';
+import { MessageParts } from './message-parts.js';
 import { composerHeight, MessageScrubber } from './message-scrubber.js';
 import { SourceList } from './source-list.js';
 import { LiveContext } from './use-paced-text.js';
@@ -247,9 +247,7 @@ export function MessageList({
                   renderMessage(message)
                 ) : (
                   <Message role={message.role}>
-                    {message.parts.map((part, index) => (
-                      <MessagePart key={`${message.id}-${index}`} part={part} role={message.role} />
-                    ))}
+                    <MessageParts id={message.id} parts={message.parts} role={message.role} />
                     <SourceList parts={message.parts} />
                   </Message>
                 )}

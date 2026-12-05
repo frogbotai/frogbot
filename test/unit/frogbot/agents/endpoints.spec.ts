@@ -255,6 +255,54 @@ describe('agent endpoints', () => {
     expect(agents[0]?.toolLabels).toEqual({ fetch_url: 'Read web page' });
   });
 
+  it('names tools in the caller’s language and sends the agent’s detail level', async () => {
+    const agent = makeAgent();
+
+    agent.config.chat = { detail: 'focus' };
+
+    agent.config.tools = [
+      {
+        slug: 'fetch_url',
+        label: { en: 'Read web page', de: 'Webseite lesen' },
+        description: 'Fetch',
+        inputSchema: z.object({}),
+        execute: () => 'ok',
+      },
+    ];
+
+    const req = makeRequest({ agent });
+
+    req.i18n = { language: 'de', fallbackLanguage: 'en', t: (key: string) => key } as never;
+
+    const response = await listHandler()(req);
+    const { agents } = (await response.json()) as {
+      agents: { toolLabels?: unknown; detail?: unknown }[];
+    };
+
+    expect(agents[0]).toMatchObject({
+      toolLabels: { fetch_url: 'Webseite lesen' },
+      detail: 'focus',
+    });
+  });
+
+  it('lists the tools whose card keeps its own row', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+    const card = '@frogbotai/ui/chat#Card';
+    const inputSchema = z.object({});
+
+    agent.config.tools = [
+      { slug: 'todos', component: card, ownRow: true, description: 'T', inputSchema, execute },
+      { slug: 'search', component: card, description: 'S', inputSchema, execute },
+      { slug: 'plain', description: 'P', inputSchema, execute },
+    ];
+
+    const response = await listHandler()(makeRequest({ agent }));
+    const { agents } = (await response.json()) as { agents: { ownRowTools?: unknown }[] };
+
+    expect(agents[0]?.ownRowTools).toEqual(['todos']);
+  });
+
   it('filters the manifest for a restricted user', async () => {
     const agent = makeAgent();
 

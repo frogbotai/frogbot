@@ -21,6 +21,7 @@ import { promoteQueuedMessage } from './queue.js';
 import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
+import { runSummaries } from './summaries.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
 
 export type StreamTurnProps = {
@@ -180,20 +181,28 @@ export async function streamTurn({
     onError: errorText,
     execute: ({ writer }) => {
       writer.merge(
-        compaction.wrap(
-          toUIMessageStream({
-            stream: source,
-            tools: agent.aiAgent.tools,
-            originalMessages: uiMessages,
-            generateMessageId: () => messageId,
-            onError: toolErrorText,
-            sendSources: true,
-            messageMetadata: ({ part }) =>
-              part.type === 'finish'
-                ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
-                : undefined,
-          }),
-        ),
+        compaction
+          .wrap(
+            toUIMessageStream({
+              stream: source,
+              tools: agent.aiAgent.tools,
+              originalMessages: uiMessages,
+              generateMessageId: () => messageId,
+              onError: toolErrorText,
+              sendSources: true,
+              messageMetadata: ({ part }) =>
+                part.type === 'finish'
+                  ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
+                  : undefined,
+            }),
+          )
+          .pipeThrough(
+            runSummaries({
+              req,
+              tools: agent.config.tools ?? [],
+              parts: last?.role === 'assistant' ? last.parts : [],
+            }),
+          ),
       );
     },
     onStepEnd: async ({ responseMessage }) => {

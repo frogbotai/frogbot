@@ -411,6 +411,7 @@ export interface Chat {
   channelLabel?: string | null;
   lastMessageAt?: string | null;
   autoApprove?: boolean | null;
+  instructions?: import('frogbot').ChatBaseline;
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
   createdAt: string;
@@ -435,12 +436,14 @@ export interface Message {
     | boolean
     | null;
   text?: string | null;
+  summaries?: Record<string, string>;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
+  context?: import('frogbot').TurnContext;
   version?: number | null;
   usage?: {
     inputTokens?: number | null;
@@ -670,6 +673,7 @@ export interface ChatsSelect {
   channelLabel?: boolean;
   lastMessageAt?: boolean;
   autoApprove?: boolean;
+  instructions?: boolean;
   todos?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
@@ -686,12 +690,14 @@ export interface MessagesSelect {
   parts?: boolean;
   metadata?: boolean;
   text?: boolean;
+  summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
   author?: boolean;
   settlements?: boolean;
+  context?: boolean;
   version?: boolean;
   usage?:
     | boolean

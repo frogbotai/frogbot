@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { ToolApproval, ToolApprovalOption, ToolApprovalResult } from '../tools/approval.js';
-import type { AnyTool, ToolCtx } from '../tools/types.js';
+import type { AnyTool, ToolCtx, ToolSummaryCall } from '../tools/types.js';
 import { memoryLine, stripHidden } from './line.js';
 import { type MemoryRun, memoryRun } from './run-context.js';
 import type { Memory, MemoryCallArgs } from './types.js';
@@ -81,7 +81,11 @@ async function call<T>(
 export const memoryTools: readonly AnyTool[] = [
   {
     slug: 'memory_search',
-    label: 'Memory: Search',
+    label: { en: 'Memory: Search' },
+    summary: ({ calls }: { calls: ToolSummaryCall<{ query: string }>[] }) =>
+      calls.length === 1
+        ? `searched memory for '${calls[0].input.query}'`
+        : `searched memory ${calls.length} times`,
     description:
       'Search saved memories. Without a scope, searches every scope you can use. Results show each memory as `[id] (scope, key) text`.',
     inputSchema: z.object({
@@ -112,7 +116,9 @@ export const memoryTools: readonly AnyTool[] = [
   },
   {
     slug: 'memory_save',
-    label: 'Memory: Save',
+    label: { en: 'Memory: Save' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'saved a memory' : `saved ${calls.length} memories`,
     description:
       'Save a fact worth remembering in later chats. Saving with an existing `key` replaces that memory. Pin only facts needed in every chat.',
     inputSchema: z.object({
@@ -146,7 +152,9 @@ export const memoryTools: readonly AnyTool[] = [
   },
   {
     slug: 'memory_update',
-    label: 'Memory: Update',
+    label: { en: 'Memory: Update' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'updated a memory' : `updated ${calls.length} memories`,
     description:
       'Change the text, key or pinned state of one memory by its id and the scope from the same line, as shown in your instructions or by `memory_search`. Shorten or merge pinned memories this way when a scope is full. Set `pinned: false` to unpin, or `key: null` to clear the key.',
     inputSchema: z.object({
@@ -188,7 +196,9 @@ export const memoryTools: readonly AnyTool[] = [
   },
   {
     slug: 'memory_forget',
-    label: 'Memory: Forget',
+    label: { en: 'Memory: Forget' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'forgot a memory' : `forgot ${calls.length} memories`,
     description:
       'Forget one memory by its id, as shown in your instructions or by `memory_search`, with the scope from the same line.',
     inputSchema: z.object({

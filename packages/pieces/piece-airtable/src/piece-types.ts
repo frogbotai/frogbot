@@ -92,6 +92,9 @@ export interface AirtableTypes {
         tableId: string;
         recordId: string;
         attachmentFieldId: string;
+        /**
+         * The file to use: its pointer exactly as shown, such as asset:12 (a file attached in this chat) or file:7.
+         */
         fileId: string | number;
         contentType: string;
         filename?: string;

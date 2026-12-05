@@ -3,6 +3,7 @@ import type {
   AgentMode,
   AgentProfile,
   AgentReasoningOption,
+  ChatDetail,
 } from '@frogbotai/protocol';
 import type {
   Agent,
@@ -90,6 +91,17 @@ export type AgentPieceTrigger<TTrigger extends PieceTriggerReference = PieceTrig
 
 export type { AgentMode, AgentProfile, AgentReasoningOption };
 
+export type AgentChatOptions = {
+  /**
+   * How much of a turn's work the agent's chats show, unless the person picked a level on their
+   * account page, or `<ChatProvider detail>` or `<Chat detail>` sets it: `verbose` every tool call
+   * and thinking block, `normal` each run of them folded into one line,
+   * `focus` only the answer.
+   * @default 'normal'
+   */
+  detail?: ChatDetail;
+};
+
 /** Builds an agent's instructions once per run from that run's request. */
 export type AgentInstructions = ({ req }: { req: FrogBotRequest }) => string | Promise<string>;
 
@@ -124,6 +136,8 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   chatSearch?: boolean | { chats: 'all' | 'agent' };
   tools?: readonly (AnyTool | PieceAction | PieceInstance | MCPServer)[];
   inheritTools?: false;
+  /** How the agent's chats show its work. */
+  chat?: AgentChatOptions;
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
   access?: AgentAccess;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];

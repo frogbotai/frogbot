@@ -1,4 +1,5 @@
 import type { ModelModality } from './ai.js';
+import type { ChatDetail } from './chat.js';
 
 /** The `code` an agent endpoint error carries, so a caller can branch on it instead of the message. */
 export type AgentErrorCode =
@@ -52,4 +53,8 @@ export type AgentManifestEntry<TModel extends string = string> = {
   approval?: true;
   /** The names people see for the agent's tools that set a `label`, by tool slug. */
   toolLabels?: Record<string, string>;
+  /** The agent's default detail level, from its `chat.detail`. */
+  detail?: ChatDetail;
+  /** The slugs of the agent's tools whose card stays out of folded lines (`ownRow`). */
+  ownRowTools?: string[];
 };
