@@ -169,6 +169,23 @@ describe('recall and notices across a chat', () => {
     expect(sentText(third.sent[0])).not.toContain('Lives in Austin.');
   });
 
+  it('stops sending the old text of a memory replaced by memory_save with its key', async () => {
+    await frogbot.memory.save({ scope: 'me', user, key: 'home', text: 'Lives in Austin.' });
+    const first = await turn('helper', 'Where do I live, Austin?');
+
+    script.push(
+      toolCall('memory_save', { key: 'home', scope: 'me', text: 'Moved to Denver.' }),
+      done,
+    );
+
+    await turn('helper', 'Actually I moved to Denver.', first.chatId);
+
+    const third = await turn('helper', 'Any brunch spots near me?', first.chatId);
+
+    expect(JSON.stringify(first.sent[0].messages)).toContain('Lives in Austin.');
+    expect(sentText(third.sent[0])).not.toContain('Lives in Austin.');
+  });
+
   it('sends newer text of a memory the agent updated in the chat', async () => {
     const saved = await frogbot.memory.save({ scope: 'me', user, text: 'Lives in Austin, Texas.' });
     const first = await turn('helper', 'Where do I live, Austin?');
