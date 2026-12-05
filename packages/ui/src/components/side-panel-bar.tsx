@@ -287,6 +287,8 @@ export function useSidePanelEscape(
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
 
+      if (event.isComposing || event.keyCode === 229) return;
+
       if (isInOpenMenu(event.target) || ref.current.ignore?.(event)) return;
 
       ref.current.onClose?.();

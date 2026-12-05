@@ -1,6 +1,5 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
   toast,
   useConfig,
@@ -8,8 +7,6 @@ import {
   usePreferences,
   useRouter,
   useRouteTransition,
-  useStepNav,
-  useTranslation,
 } from '@payloadcms/ui';
 import type { AgentReasoningOption, UIMessage } from 'frogbot';
 import { formatAdminURL } from 'payload/shared';
@@ -27,12 +24,17 @@ import { CompactionPart } from '../../../chat/compaction-part.js';
 import type { DataRenderer } from '../../../chat/data-part.js';
 import type { GreetingProps } from '../../../chat/greeting.js';
 import { ModelSelector } from '../../../chat/model-selector.js';
+import type { FileViewer } from '../../../chat/panel/file-viewers.js';
 import { ChatProvider, useChatProvider } from '../../../chat/provider.js';
 import { createRestChatAdapter } from '../../../chat/rest/adapter.js';
 import { cookieFetch } from '../../../chat/rest/auth.js';
 import type { ToolRenderer } from '../../../chat/tool-registry.js';
-import { emitChatMutation, useChatDocument } from '../../../chat/use-chats.js';
+import { emitChatMutation } from '../../../chat/use-chats.js';
+import { SidePanelProvider } from '../../../components/side-panel-host.js';
 import { shallowRouteState } from '../../utilities/shallowRoute.js';
+import { ChatRecordPanel } from './ChatRecordPanel.client.js';
+import { ChatStepNav } from './ChatStepNav.client.js';
+import { ChatWithPanelContext, recordFromAdminHref } from './panelContext.client.js';
 
 const adapter = createRestChatAdapter({ fetch: cookieFetch() });
 const chatPicksPreference = 'frogbot-chat-picks';
@@ -78,6 +80,8 @@ export type ChatViewClientProps = {
   documentPath: string;
   /** An `https` URL with `{host}` that link rows load a site's icon from, or none for letters. */
   faviconTemplate?: string;
+  /** The app's viewers for files opened in the side panel, from `admin.components.chat.fileViewers`. */
+  fileViewers?: readonly FileViewer[];
   initialChat?: ChatDocument;
   initialMessages: UIMessage[];
   initialSummaries?: Record<string, string>;
@@ -102,6 +106,7 @@ export function ChatViewClient({
   chatsSlug,
   documentPath,
   faviconTemplate,
+  fileViewers,
   initialChat,
   initialMessages,
   initialSummaries,
@@ -113,7 +118,7 @@ export function ChatViewClient({
 }: ChatViewClientProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { config } = useConfig();
+  const { config, getEntityConfig } = useConfig();
   const { startRouteTransition } = useRouteTransition();
   const [selectedAgent, setSelectedAgent] = useState(agent);
   const [labelChatId, setLabelChatId] = useState(chatId);
@@ -162,7 +167,12 @@ export function ChatViewClient({
 
     if (routedPath === undefined) {
       setThreadPath(path);
-      window.history.replaceState({ [shallowRouteState]: true }, '', path);
+
+      window.history.replaceState(
+        { [shallowRouteState]: true },
+        '',
+        `${path}${window.location.search}`,
+      );
 
       return;
     }
@@ -176,6 +186,19 @@ export function ChatViewClient({
         adapter={adapter}
         dataRenderers={DATA_RENDERERS}
         faviconUrl={faviconUrl}
+        fileViewers={fileViewers}
+        recordFromHref={(href) =>
+          recordFromAdminHref({
+            href,
+            prefix: formatAdminURL({
+              adminRoute: config.routes.admin,
+              includeBasePath: true,
+              path: '/collections/',
+            }),
+            known: (collectionSlug) => Boolean(getEntityConfig({ collectionSlug })),
+          })
+        }
+        recordPanel={ChatRecordPanel}
         sourceHref={({ collection, id }) =>
           formatAdminURL({
             adminRoute: config.routes.admin,
@@ -186,6 +209,7 @@ export function ChatViewClient({
         toolRenderers={toolRenderersByAgent[selectedAgent]}
       >
         <ChatStepNav
+          adapter={adapter}
           chatId={labelChatId}
           chatsSlug={chatsSlug}
           documentPath={documentPath}
@@ -223,67 +247,6 @@ export function ChatViewClient({
   );
 }
 
-type ChatStepNavProps = {
-  chatId: string | number | undefined;
-  chatsSlug: string;
-  documentPath: string;
-  initialChat: ChatDocument | undefined;
-};
-
-function ChatStepNav({ chatId, chatsSlug, documentPath, initialChat }: ChatStepNavProps) {
-  const { setStepNav } = useStepNav();
-  const threadOpen = chatId !== undefined;
-
-  useEffect(() => {
-    if (!threadOpen) setStepNav([]);
-  }, [setStepNav, threadOpen]);
-
-  if (!threadOpen) return null;
-
-  return (
-    <ChatStepNavInner
-      chatId={chatId}
-      chatsSlug={chatsSlug}
-      documentPath={documentPath}
-      initialChat={initialChat}
-    />
-  );
-}
-
-function ChatStepNavInner({
-  chatId,
-  chatsSlug,
-  documentPath,
-  initialChat,
-}: ChatStepNavProps & { chatId: string | number }) {
-  const pathname = usePathname();
-  const { i18n } = useTranslation();
-  const { getEntityConfig } = useConfig();
-  const { setStepNav } = useStepNav();
-  const chatsLabel = getTranslation(
-    getEntityConfig({ collectionSlug: chatsSlug }).labels.plural,
-    i18n,
-  );
-
-  const { chat } = useChatDocument({
-    adapter,
-    chatId,
-    initialData: initialChat,
-    revalidate: true,
-  });
-
-  const loaded = chat !== undefined;
-  const title = chat?.title?.trim() || 'Untitled';
-
-  useEffect(() => {
-    const chats = { label: chatsLabel, url: documentPath };
-
-    setStepNav(loaded ? [chats, { label: title }] : [chats]);
-  }, [chatsLabel, documentPath, loaded, pathname, setStepNav, title]);
-
-  return null;
-}
-
 function ChatViewInner({
   AssistantMessageActions,
   assistantMessageActionsProps,
@@ -309,7 +272,7 @@ function ChatViewInner({
   userName,
 }: Omit<
   ChatViewClientProps,
-  'chatsSlug' | 'documentPath' | 'faviconTemplate' | 'toolRenderersByAgent'
+  'chatsSlug' | 'documentPath' | 'faviconTemplate' | 'fileViewers' | 'toolRenderersByAgent'
 > & {
   newChatHref: string;
   onChatIdChange: (chatId: string | number | undefined) => void;
@@ -539,15 +502,18 @@ function ChatViewInner({
     );
 
   return (
-    <ChatComponent
-      {...(manifest?.pickers === false ? { placeholder: `Message ${entry.label}` } : {})}
-      {...chatComponentProps}
-      agent={activeAgent}
-      model={activeModel}
-      reasoning={activeReasoning}
-      {...sharedProps}
-      composerStartSlot={controls}
-    />
+    <SidePanelProvider key={chatId ?? 'new'}>
+      <ChatWithPanelContext
+        ChatComponent={ChatComponent}
+        {...(manifest?.pickers === false ? { placeholder: `Message ${entry.label}` } : {})}
+        {...chatComponentProps}
+        agent={activeAgent}
+        model={activeModel}
+        reasoning={activeReasoning}
+        {...sharedProps}
+        composerStartSlot={controls}
+      />
+    </SidePanelProvider>
   );
 }
 

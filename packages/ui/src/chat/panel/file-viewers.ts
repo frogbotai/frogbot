@@ -1,0 +1,119 @@
+import type { ComponentType } from 'react';
+
+import { kindFrom } from '../attachment-kind.js';
+
+/** A file the side panel shows: its bytes and an object URL for them. */
+export type PanelFile = {
+  blob: Blob;
+  mediaType: string;
+  name: string;
+  url: string;
+};
+
+/** The most a viewer shows before it says what it left out. */
+export type FileViewerCaps = {
+  bytes?: number;
+  columns?: number;
+  pages?: number;
+  rows?: number;
+};
+
+export type FileViewerProps = {
+  caps: FileViewerCaps;
+  file: PanelFile;
+};
+
+/**
+ * Shows files of some media types in the side panel. `mime` takes exact types and `type/*`
+ * wildcards, in any case. `problem` reads the file's first bytes before the viewer loads and
+ * returns why it can't show them, if it can't. Load heavy viewers with `React.lazy`, so their
+ * code downloads only when a matching file opens.
+ */
+export type FileViewer = {
+  caps?: FileViewerCaps;
+  component: ComponentType<FileViewerProps>;
+  mime: string | readonly string[];
+  problem?: (bytes: Uint8Array) => string | undefined;
+};
+
+const EXTENSION_TYPES: Record<string, string> = {
+  avif: 'image/avif',
+  csv: 'text/csv',
+  gif: 'image/gif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  m4a: 'audio/mp4',
+  markdown: 'text/markdown',
+  md: 'text/markdown',
+  mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+  oga: 'audio/ogg',
+  ogg: 'audio/ogg',
+  pdf: 'application/pdf',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  tsv: 'text/tab-separated-values',
+  wav: 'audio/wav',
+  webm: 'video/webm',
+  webp: 'image/webp',
+};
+
+const GENERIC_TYPES = new Set([
+  '',
+  'application/octet-stream',
+  'binary/octet-stream',
+  'text/plain',
+]);
+
+export function fileExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+
+  return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * The media type the panel picks a viewer by: the stored type, unless it's generic, then the
+ * file extension's, then `text/plain` when the first bytes read as text.
+ */
+export function fileMediaType({
+  head,
+  mediaType,
+  name,
+}: {
+  head?: Uint8Array;
+  mediaType: string;
+  name: string;
+}): string {
+  const stored = mediaType.split(';', 1)[0].trim().toLowerCase();
+
+  if (!GENERIC_TYPES.has(stored)) return stored;
+
+  const byExtension = EXTENSION_TYPES[fileExtension(name)];
+
+  if (byExtension) return byExtension;
+
+  if (stored === 'text/plain') return stored;
+
+  return kindFrom({ mediaType: stored, filename: name, head }) === 'text'
+    ? 'text/plain'
+    : stored || 'application/octet-stream';
+}
+
+function matches(value: string, mediaType: string): boolean {
+  const pattern = value.toLowerCase();
+
+  if (pattern === '*/*' || pattern === mediaType) return true;
+
+  return pattern.endsWith('/*') && mediaType.startsWith(pattern.slice(0, -1));
+}
+
+/** The first viewer that takes `mediaType`. */
+export function matchFileViewer(
+  viewers: readonly FileViewer[],
+  mediaType: string,
+): FileViewer | undefined {
+  return viewers.find(({ mime }) =>
+    (typeof mime === 'string' ? [mime] : mime).some((pattern) => matches(pattern, mediaType)),
+  );
+}

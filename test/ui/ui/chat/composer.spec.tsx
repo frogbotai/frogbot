@@ -22,6 +22,11 @@ import type { ComposerPrompt } from '../../../../packages/ui/src/chat/composer/p
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import {
+  type SidePanelContextValue,
+  SidePanelProvider,
+  useSidePanel,
+} from '../../../../packages/ui/src/components/side-panel-host';
+import {
   composerInput,
   composerPrompt,
   composerText,
@@ -101,19 +106,36 @@ function fileRefusal(name: string) {
   );
 }
 
+let sidePanel: SidePanelContextValue | undefined;
+
+function CapturePanel() {
+  sidePanel = useSidePanel();
+
+  return null;
+}
+
+async function openedText() {
+  const data = sidePanel?.entry?.data as { blob: Blob } | undefined;
+
+  return data?.blob.text();
+}
+
 function renderComposer(props: Partial<ComposerProps> = {}) {
   const server = uploadServer();
   const onSubmit = vi.fn();
   const adapter = createRestChatAdapter({ fetch: server.fetch, assetsSlug: 'assets' });
 
   const element = (next: Partial<ComposerProps>) => (
-    <Composer
-      adapter={adapter}
-      onSubmit={onSubmit}
-      submitContent="Send"
-      stopContent="Stop"
-      {...next}
-    />
+    <SidePanelProvider param={false}>
+      <CapturePanel />
+      <Composer
+        adapter={adapter}
+        onSubmit={onSubmit}
+        submitContent="Send"
+        stopContent="Stop"
+        {...next}
+      />
+    </SidePanelProvider>
   );
 
   const view = render(element(props));
@@ -489,9 +511,8 @@ describe('Composer', () => {
     await screen.findByRole('group', { name: 'export.xlsx, XLSX, ready' });
     await user.click(screen.getByRole('button', { name: 'Open export.xlsx' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'export.xlsx' });
-
-    expect(dialog.querySelector('pre')?.textContent).toBe(text);
+    expect(sidePanel?.entry?.label).toBe('export.xlsx');
+    expect(await openedText()).toBe(text);
   });
 
   it.each([

@@ -18,6 +18,7 @@ import {
 import { formatAdminURL } from 'payload/shared';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { useChatPanelNav } from '../../../chat/panel/panel-nav.js';
 import { DropdownMenuSeparator } from '../../../components/dropdown-menu.js';
 import {
   SidePanelBar,
@@ -184,9 +185,10 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
  * so it never saves them silently. It shrinks to a check circle once the
  * body's title scrolls under the bar and saves without a toast. The status slot shows Unsaved
  * and Save while a form without autosave has edits, else Saved for autosave. The ••• menu holds copy link, duplicate,
- * create new, the plugin `actions`, the saved time and delete. On the left, a back link when the
- * record was opened from inside the panel or sits under another through the collection's join to
- * itself, and the title once the body's title scrolls under the
+ * create new, the plugin `actions`, the saved time and delete, then, inside the chat's panel, the
+ * other items opened in the chat. On the left, a back link when the record was opened from inside
+ * the panel, sits under another through the collection's join to itself, or was drilled into in
+ * the chat's panel, and the title once the body's title scrolls under the
  * bar. The view behind the panel already names the collection, so the bar never does.
  */
 export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
@@ -196,6 +198,8 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const { config, getEntityConfig } = useConfig();
   const { permissions } = useAuth();
   const panel = useRecordPanel();
+  const chatNav = useChatPanelNav();
+  const { back: chatBack, opened } = panel.embedded ? chatNav : {};
   const { openModal } = useModal();
   const modified = useFormModified();
   const { submit } = useForm();
@@ -304,7 +308,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
 
   const canDuplicate = isEditing && canCreate && !collectionConfig.disableDuplicate;
   const canDelete = isEditing && Boolean(hasDeletePermission);
-  const hasMenu = isEditing || canCreate || hasActions;
+  const hasMenu = isEditing || canCreate || hasActions || Boolean(opened);
 
   const menu = hasMenu ? (
     <>
@@ -345,6 +349,12 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           </SidePanelMenuItem>
         </>
       ) : null}
+      {opened ? (
+        <>
+          {isEditing || canCreate || hasActions ? <DropdownMenuSeparator /> : null}
+          {opened}
+        </>
+      ) : null}
     </>
   ) : undefined;
 
@@ -356,7 +366,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
             ? { label: panel.parent.title || `#${panel.parent.id}`, onBack: panel.back }
             : joinParent
               ? { label: joinParent.title, onBack: () => panel.open(joinParent.id) }
-              : undefined
+              : chatBack
         }
         lead={
           useAsDone && isEditing && (completing !== 'idle' || status !== 'save') ? (

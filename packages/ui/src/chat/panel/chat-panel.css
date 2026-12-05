@@ -1,0 +1,439 @@
+@layer frogbot {
+  .fb-chat-panel {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .fb-chat-panel__body {
+    container-type: inline-size;
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fb-file-view__notice {
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    line-height: var(--fb-text-sm--line-height);
+    margin: 0;
+    padding: 1rem 1.25rem;
+  }
+
+  .fb-file-view__notice--action {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .fb-file-view__notice--action p {
+    margin: 0;
+  }
+
+  .fb-file-view__toolbar {
+    align-items: center;
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    display: flex;
+    flex: none;
+    font-size: var(--fb-text-sm);
+    gap: 0.5rem;
+    justify-content: space-between;
+    line-height: var(--fb-text-sm--line-height);
+    min-height: 2.5rem;
+    padding: 0.25rem 0.5rem 0.25rem 1rem;
+  }
+
+  .fb-file-view__toolbar-status {
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-file-view__toolbar-group {
+    align-items: center;
+    display: flex;
+    flex: none;
+    gap: 0.125rem;
+  }
+
+  .fb-file-view__tool.fb-button {
+    font-weight: 500;
+    height: 1.75rem;
+  }
+
+  .fb-file-view__tool.fb-button--size-icon {
+    width: 1.75rem;
+  }
+
+  .fb-file-view__tool.fb-button--size-sm {
+    padding-inline: 0.625rem;
+  }
+
+  .fb-file-view__tool[aria-pressed="true"] {
+    background: var(--color-bg-transparent-hover);
+    color: var(--color-text);
+  }
+
+  .fb-file-view__zoom-level {
+    font-variant-numeric: tabular-nums;
+    min-width: 3rem;
+    text-align: center;
+  }
+
+  .fb-file-view__loading {
+    align-items: center;
+    color: var(--color-text-secondary);
+    display: flex;
+    font-size: var(--fb-text-sm);
+    gap: 0.5rem;
+    line-height: var(--fb-text-sm--line-height);
+    min-height: 3.25rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .fb-file-view__spinner {
+    animation: fb-file-view-spin 800ms linear infinite;
+    border: 2px solid var(--color-border);
+    border-radius: 9999px;
+    border-top-color: var(--color-text-secondary);
+    height: 1rem;
+    width: 1rem;
+  }
+
+  @keyframes fb-file-view-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fb-file-view__spinner {
+      animation-duration: 2400ms;
+    }
+  }
+
+  .fb-file-view--image,
+  .fb-file-view--pdf {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .fb-file-view__image {
+    align-items: center;
+    display: flex;
+    flex: 1 1 0%;
+    justify-content: center;
+    min-height: 0;
+    overflow: auto;
+    padding: 1rem;
+    position: relative;
+  }
+
+  .fb-file-view__image-loading {
+    inset: 0;
+    position: absolute;
+  }
+
+  .fb-file-view__image img[data-loading] {
+    opacity: 0;
+  }
+
+  .fb-file-view__media {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+    min-height: 100%;
+    padding: 1rem;
+  }
+
+  .fb-file-view__zoom {
+    background: none;
+    border: 0;
+    cursor: zoom-in;
+    display: flex;
+    justify-content: center;
+    max-height: 100%;
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .fb-file-view__zoom:focus-visible {
+    border-radius: var(--fb-radius-md);
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 2px;
+  }
+
+  /*
+   * Actual size: the image keeps its pixel size and the area scrolls both ways. Nothing in the
+   * row may shrink it, and auto margins center an image smaller than the panel without cutting
+   * off the start of a larger one, as centering with justify-content would.
+   */
+  .fb-file-view__image--actual {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .fb-file-view__image--actual .fb-file-view__zoom {
+    cursor: zoom-out;
+    flex: none;
+    margin: auto;
+    max-height: none;
+    max-width: none;
+  }
+
+  .fb-file-view__image--actual img {
+    flex: none;
+    max-height: none;
+    max-width: none;
+  }
+
+  .fb-file-view__image img,
+  .fb-file-view__media video {
+    border-radius: var(--fb-radius-md);
+    max-height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+  }
+
+  .fb-file-view__media audio {
+    width: 100%;
+  }
+
+  .fb-file-view__document {
+    padding: 1.25rem;
+  }
+
+  .fb-file-view__code {
+    padding: 1rem;
+  }
+
+  /* The pages scroll on their own, under the toolbar, so the toolbar stays put. */
+  .fb-file-view__pages {
+    align-items: flex-start;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 1rem;
+    position: relative;
+    scrollbar-gutter: stable;
+  }
+
+  .fb-file-view__pages > .fb-file-view__notice {
+    align-self: stretch;
+    padding-inline: 0;
+  }
+
+  /* A page holds its size before it loads, so the scrollbar and page count are right at once. */
+  .fb-file-view__page {
+    background: var(--color-bg-secondary);
+    border-radius: var(--fb-radius-sm);
+    /* A ring, not a border, so a page fitted to the width doesn't overflow it by 2px. */
+    box-shadow: 0 0 0 1px var(--color-border);
+    display: block;
+    flex: none;
+    margin-inline: auto;
+    max-width: none;
+    overflow: hidden;
+    position: relative;
+    width: 100%;
+  }
+
+  .fb-file-view__page[data-painted] {
+    background: white;
+  }
+
+  .fb-file-view__canvas {
+    inset: 0;
+    position: absolute;
+  }
+
+  .fb-file-view__canvas canvas {
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+
+  .fb-file-view__links {
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: 2;
+  }
+
+  .fb-file-view__link {
+    background: none;
+    border: 0;
+    border-radius: 2px;
+    cursor: pointer;
+    padding: 0;
+    pointer-events: auto;
+    position: absolute;
+  }
+
+  .fb-file-view__link:hover {
+    background: color-mix(in srgb, var(--accessibility-focus-color) 12%, transparent);
+  }
+
+  .fb-file-view__link:focus-visible {
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 1px;
+  }
+
+  .fb-file-view__page .textLayer {
+    --scale-round-x: 1px;
+    --scale-round-y: 1px;
+    --min-font-size: 1;
+    --min-font-size-inv: 1;
+    --text-scale-factor: var(--total-scale-factor);
+
+    color-scheme: only light;
+    forced-color-adjust: none;
+    inset: 0;
+    line-height: 1;
+    overflow: clip;
+    position: absolute;
+    text-align: initial;
+    text-size-adjust: none;
+    transform-origin: 0 0;
+  }
+
+  .fb-file-view__page .textLayer :is(span, br) {
+    color: transparent;
+    cursor: text;
+    position: absolute;
+    transform-origin: 0% 0%;
+    user-select: text;
+    white-space: pre;
+  }
+
+  .fb-file-view__page .textLayer > :not(.markedContent),
+  .fb-file-view__page .textLayer .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x));
+    z-index: 1;
+  }
+
+  .fb-file-view__page .textLayer .markedContent {
+    display: contents;
+  }
+
+  .fb-file-view__page .textLayer ::selection {
+    background: color-mix(in srgb, AccentColor, transparent 50%);
+    color: transparent;
+  }
+
+  .fb-file-view__page .textLayer .endOfContent {
+    cursor: default;
+    display: block;
+    inset: 100% 0 0;
+    position: absolute;
+    user-select: none;
+    z-index: 0;
+  }
+
+  .fb-file-view__page .textLayer.selecting .endOfContent {
+    top: 0;
+  }
+
+  .fb-file-view--csv {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .fb-file-view__status {
+    align-items: center;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    display: flex;
+    flex: none;
+    font-size: var(--fb-text-sm);
+    font-variant-numeric: tabular-nums;
+    gap: 0.5rem;
+    line-height: var(--fb-text-sm--line-height);
+    margin: 0;
+    padding: 0.5rem 1rem;
+  }
+
+  /* The table scrolls both ways on its own; the header row and row numbers stay pinned. */
+  .fb-file-view__table {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fb-file-view__table table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--fb-text-sm);
+    table-layout: fixed;
+  }
+
+  .fb-file-view__table th,
+  .fb-file-view__table td {
+    border-bottom: 1px solid var(--color-border);
+    box-sizing: border-box;
+    height: 28px;
+    line-height: 27px;
+    overflow: hidden;
+    padding: 0 0.75rem;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-file-view__table th {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-secondary);
+    font-weight: 500;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .fb-file-view__row-number-column {
+    width: 3.5rem;
+  }
+
+  .fb-file-view__table .fb-file-view__row-number {
+    background: var(--color-bg);
+    border-right: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+    left: 0;
+    padding: 0 0.5rem;
+    position: sticky;
+    text-align: right;
+    user-select: none;
+    z-index: 1;
+  }
+
+  .fb-file-view__table thead .fb-file-view__row-number {
+    background: var(--color-bg-secondary);
+    top: 0;
+    z-index: 2;
+  }
+
+  .fb-file-view__table .fb-file-view__spacer td {
+    border: 0;
+    height: auto;
+    padding: 0;
+  }
+}

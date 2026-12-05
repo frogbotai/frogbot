@@ -167,4 +167,35 @@ describe('renderRecordPanelHandler', () => {
       value: { docs: [] },
     });
   });
+
+  it('leaves unsaved edits to the chat panel’s own guard when the panel is embedded in it', async () => {
+    mocks.initialState = {};
+
+    const req = {
+      i18n: {},
+      payload: {
+        collections: { tasks: { config: tasks } },
+        config: { admin: { user: 'users' } },
+        findByID: () => Promise.resolve({ id: 1 }),
+      },
+      user: { collection: 'users', id: 3 },
+    };
+
+    const render = async (embedded?: boolean) => {
+      const result = await renderRecordPanelHandler({
+        collectionSlug: 'tasks',
+        embedded,
+        id: '1',
+        importMap: {},
+        permissions: {},
+        req,
+      } as never);
+
+      return (result as { Panel: ReactElement<{ disableLeaveWithoutSaving?: boolean }> }).Panel
+        .props.disableLeaveWithoutSaving;
+    };
+
+    expect(await render(true)).toBe(true);
+    expect(await render()).toBeUndefined();
+  });
 });
