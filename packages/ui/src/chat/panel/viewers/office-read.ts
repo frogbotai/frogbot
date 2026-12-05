@@ -1,10 +1,10 @@
-import { readWorkbook } from './excel-read.js';
+import { type ExcelLimits, readWorkbook } from './excel-read.js';
 import { canonicalZip, OfficeZipError, readZip } from './office-zip.js';
 import { imageType, PRESENTATION_PART } from './pptx-parts.js';
 
 /** What the Office worker is asked to read. */
 export type OfficeRequest =
-  | { kind: 'excel'; buffer: ArrayBuffer; limit: number }
+  | { kind: 'excel'; buffer: ArrayBuffer; limits: ExcelLimits }
   | { kind: 'powerpoint'; buffer: ArrayBuffer }
   | { kind: 'word'; buffer: ArrayBuffer };
 
@@ -22,13 +22,66 @@ function failure(error: unknown): OfficeFailure {
   return { error: error instanceof OfficeZipError ? error.reason : 'invalid' };
 }
 
+/**
+ * How Word's built-in styles map to the document markup the viewer styles: a title, a subtitle,
+ * quotes, captions and code, on top of mammoth's headings, lists, tables and footnotes.
+ */
+const WORD_STYLE_MAP = [
+  "p[style-name='Title'] => h1.docx-title:fresh",
+  "p[style-name='Subtitle'] => p.docx-subtitle:fresh",
+  "p[style-name='Quote'] => blockquote > p:fresh",
+  "p[style-name='Intense Quote'] => blockquote.docx-intense > p:fresh",
+  "p[style-name='Caption'] => p.docx-caption:fresh",
+  "p[style-name='Code'] => pre:separator('\\n')",
+  "p[style-name='No Spacing'] => p.docx-tight:fresh",
+  "r[style-name='Code Char'] => code",
+  "r[style-name='Strong'] => strong",
+  "r[style-name='Emphasis'] => em",
+  'u => u',
+  "p[style-name='__frogbot-center'] => p.docx-align-center:fresh",
+  "p[style-name='__frogbot-right'] => p.docx-align-right:fresh",
+  "p[style-name='__frogbot-justify'] => p.docx-align-justify:fresh",
+];
+
+const ALIGNED: Record<string, string> = {
+  both: '__frogbot-justify',
+  center: '__frogbot-center',
+  distribute: '__frogbot-justify',
+  end: '__frogbot-right',
+  right: '__frogbot-right',
+};
+
+type WordParagraph = {
+  alignment?: string | null;
+  styleId?: string | null;
+  styleName?: string | null;
+};
+
+type ParagraphTransform = (paragraph: WordParagraph) => WordParagraph;
+
+type MammothWithTransforms = {
+  transforms?: { paragraph: (transform: ParagraphTransform) => (element: unknown) => unknown };
+};
+
+/** A plain paragraph aligned in Word keeps its alignment; a styled one keeps its style. */
+function alignParagraph(paragraph: WordParagraph): WordParagraph {
+  const style = paragraph.alignment ? ALIGNED[paragraph.alignment] : undefined;
+
+  if (!style || (paragraph.styleName && paragraph.styleName !== 'Normal')) return paragraph;
+
+  return { ...paragraph, styleId: null, styleName: style };
+}
+
 async function convertWord(buffer: ArrayBuffer): Promise<{ html: string }> {
   const canonical = canonicalZip(new Uint8Array(buffer)).buffer;
   const { default: mammoth } = await import('mammoth');
   const input = { arrayBuffer: canonical, buffer: canonical };
+  const transforms = (mammoth as unknown as MammothWithTransforms).transforms;
   const result = await mammoth.convertToHtml(input, {
     idPrefix: 'docx-',
     includeEmbeddedStyleMap: false,
+    styleMap: WORD_STYLE_MAP,
+    ...(transforms ? { transformDocument: transforms.paragraph(alignParagraph) } : {}),
   });
 
   return { html: result.value };
@@ -37,7 +90,7 @@ async function convertWord(buffer: ArrayBuffer): Promise<{ html: string }> {
 /** Reads an Office file: off the main thread in the Office worker, or inline where there are no workers. */
 export async function readOffice(request: OfficeRequest): Promise<OfficeResult> {
   try {
-    if (request.kind === 'excel') return await readWorkbook(request.buffer, request.limit);
+    if (request.kind === 'excel') return await readWorkbook(request.buffer, request.limits);
 
     if (request.kind === 'word') return await convertWord(request.buffer);
 

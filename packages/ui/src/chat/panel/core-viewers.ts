@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 
 import type { FileViewer } from './file-viewers.js';
-import { zipProblem } from './viewers/zip-problem.js';
+import { legacyProblem, zipProblem } from './viewers/zip-problem.js';
 
 const MIB = 1024 * 1024;
 
@@ -19,7 +19,9 @@ const TEXT_TYPES = [
 /**
  * The viewers core ships, each loaded only when a file of its type opens. Text is last, as the
  * catch-all for `text/*`. A PDF past `bytes` isn't loaded at all; text past `bytes` shows its first
- * `bytes`. CSV `rows` counts data rows, under the header row.
+ * `bytes`. CSV `rows` counts data rows, under the header row. Office files past `bytes` aren't
+ * read; a sheet shows its first `rows` rows and `columns` columns, and a deck its first `pages`
+ * slides. Older `.doc`, `.xls` and `.ppt` files get a notice and Download.
  */
 export const coreFileViewers: readonly FileViewer[] = [
   { component: lazy(() => import('./viewers/image.js')), mime: 'image/*' },
@@ -44,22 +46,27 @@ export const coreFileViewers: readonly FileViewer[] = [
   },
   { component: lazy(() => import('./viewers/media.js')), mime: ['audio/*', 'video/*'] },
   {
-    caps: { bytes: 20_000_000 },
+    caps: { bytes: 25 * MIB },
     component: lazy(() => import('./viewers/word.js')),
     mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     problem: zipProblem('Word'),
   },
   {
-    caps: { bytes: 10_000_000, rows: 1000 },
+    caps: { bytes: 25 * MIB, columns: 200, rows: 10_000 },
     component: lazy(() => import('./viewers/excel.js')),
     mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     problem: zipProblem('Excel'),
   },
   {
-    caps: { bytes: 50_000_000, pages: 100 },
+    caps: { bytes: 50 * MIB, pages: 100 },
     component: lazy(() => import('./viewers/powerpoint.js')),
     mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     problem: zipProblem('PowerPoint'),
+  },
+  {
+    component: lazy(() => import('./viewers/legacy-office.js')),
+    mime: ['application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint'],
+    problem: legacyProblem,
   },
   {
     caps: { bytes: 2 * MIB },

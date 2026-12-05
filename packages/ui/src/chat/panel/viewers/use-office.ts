@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import type { ExcelLimits } from './excel-read.js';
 import type { OfficeRequest, OfficeResult } from './office-read.js';
 import { runOffice } from './office-run.js';
 
@@ -9,15 +10,17 @@ import { runOffice } from './office-run.js';
 export function useOffice({
   blob,
   kind,
-  limit = 0,
+  limits,
   skip,
 }: {
   blob: Blob;
   kind: OfficeRequest['kind'];
-  limit?: number;
+  limits?: ExcelLimits;
   skip: boolean;
 }): OfficeResult | undefined {
   const [state, setState] = useState<{ blob: Blob; result: OfficeResult }>();
+  const columns = limits?.columns;
+  const rows = limits?.rows;
 
   useEffect(() => {
     if (skip) return;
@@ -28,7 +31,10 @@ export function useOffice({
     void blob.arrayBuffer().then((buffer) => {
       if (cancelled) return;
 
-      const request: OfficeRequest = kind === 'excel' ? { kind, buffer, limit } : { kind, buffer };
+      const request: OfficeRequest =
+        kind === 'excel'
+          ? { kind, buffer, limits: { columns: columns ?? 200, rows: rows ?? 10_000 } }
+          : { kind, buffer };
 
       stop = runOffice(request, (result) => setState({ blob, result }));
     });
@@ -37,7 +43,7 @@ export function useOffice({
       cancelled = true;
       stop?.();
     };
-  }, [blob, kind, limit, skip]);
+  }, [blob, columns, kind, rows, skip]);
 
   return state?.blob === blob ? state.result : undefined;
 }

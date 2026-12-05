@@ -25,20 +25,25 @@ export type FileViewerProps = {
 
 /**
  * Shows files of some media types in the side panel. `mime` takes exact types and `type/*`
- * wildcards, in any case. `problem` reads the file's first bytes before the viewer loads and
- * returns why it can't show them, if it can't. Load heavy viewers with `React.lazy`, so their
+ * wildcards, in any case. `problem` reads the file's first 4 KB before the viewer loads and
+ * returns why it can't show them, if it can't; it may return a promise, and read the whole `file`
+ * when the first bytes aren't enough. Load heavy viewers with `React.lazy`, so their
  * code downloads only when a matching file opens.
  */
 export type FileViewer = {
   caps?: FileViewerCaps;
   component: ComponentType<FileViewerProps>;
   mime: string | readonly string[];
-  problem?: (bytes: Uint8Array) => string | undefined;
+  problem?: (
+    bytes: Uint8Array,
+    file: PanelFile,
+  ) => string | undefined | Promise<string | undefined>;
 };
 
 const EXTENSION_TYPES: Record<string, string> = {
   avif: 'image/avif',
   csv: 'text/csv',
+  doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   gif: 'image/gif',
   jpeg: 'image/jpeg',
@@ -53,12 +58,14 @@ const EXTENSION_TYPES: Record<string, string> = {
   ogg: 'audio/ogg',
   pdf: 'application/pdf',
   png: 'image/png',
+  ppt: 'application/vnd.ms-powerpoint',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   svg: 'image/svg+xml',
   tsv: 'text/tab-separated-values',
   wav: 'audio/wav',
   webm: 'video/webm',
   webp: 'image/webp',
+  xls: 'application/vnd.ms-excel',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 

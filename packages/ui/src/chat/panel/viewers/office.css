@@ -1,91 +1,343 @@
 @layer frogbot {
-  .fb-file-view__word {
-    font-size: var(--fb-text-sm);
-    line-height: 1.6;
-    overflow-wrap: anywhere;
+  /* Word: the document sits on a desk as one page, as Word, Docs and Notion show it. */
+  .fb-file-view__desk {
+    background: var(--color-bg-secondary);
+    container-type: inline-size;
+    min-height: 100%;
+    padding: clamp(0.5rem, 3cqi, 1.5rem);
+  }
+
+  .fb-file-view__document.fb-file-view__word {
+    background: var(--color-bg);
+    border-radius: var(--fb-radius-sm);
+    box-shadow:
+      0 0 0 1px var(--color-border),
+      0 1px 3px rgb(0 0 0 / 0.06);
+    color: var(--color-text);
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    margin-inline: auto;
+    max-width: 52rem;
+    overflow-wrap: break-word;
+    padding: clamp(1.25rem, 7cqi, 4rem) clamp(1.25rem, 8cqi, 4.5rem);
+  }
+
+  .fb-file-view__word > :first-child {
+    margin-top: 0;
+  }
+
+  .fb-file-view__word > :last-child {
+    margin-bottom: 0;
+  }
+
+  .fb-file-view__word :is(h1, h2, h3, h4, h5, h6) {
+    color: var(--color-text);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  .fb-file-view__word h1 {
+    font-size: 1.75em;
+    margin: 1.4em 0 0.5em;
+  }
+
+  .fb-file-view__word h1.docx-title {
+    font-size: 2.25em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.35em;
+  }
+
+  .fb-file-view__word .docx-subtitle {
+    color: var(--color-text-secondary);
+    font-size: 1.2em;
+    margin: 0 0 1.5em;
+  }
+
+  .fb-file-view__word h2 {
+    border-bottom: 1px solid var(--color-border);
+    font-size: 1.4em;
+    margin: 1.35em 0 0.5em;
+    padding-bottom: 0.25em;
+  }
+
+  .fb-file-view__word h3 {
+    font-size: 1.17em;
+    margin: 1.25em 0 0.4em;
+  }
+
+  .fb-file-view__word h4 {
+    font-size: 1em;
+    margin: 1.2em 0 0.35em;
+  }
+
+  .fb-file-view__word :is(h5, h6) {
+    color: var(--color-text-secondary);
+    font-size: 0.875em;
+    letter-spacing: 0.02em;
+    margin: 1.1em 0 0.3em;
+    text-transform: uppercase;
+  }
+
+  .fb-file-view__word p {
+    margin: 0 0 0.8em;
+  }
+
+  .fb-file-view__word p.docx-tight {
+    margin-bottom: 0;
+  }
+
+  .fb-file-view__word .docx-align-center {
+    text-align: center;
+  }
+
+  .fb-file-view__word .docx-align-right {
+    text-align: right;
+  }
+
+  .fb-file-view__word .docx-align-justify {
+    hyphens: auto;
+    text-align: justify;
+  }
+
+  .fb-file-view__word :is(ul, ol) {
+    margin: 0 0 0.8em;
+    padding-left: 1.6em;
+  }
+
+  .fb-file-view__word :is(ul, ol) :is(ul, ol) {
+    margin: 0.2em 0 0;
+  }
+
+  .fb-file-view__word ul {
+    list-style: disc;
+  }
+
+  .fb-file-view__word ul ul {
+    list-style: circle;
+  }
+
+  .fb-file-view__word ul ul ul {
+    list-style: square;
+  }
+
+  .fb-file-view__word ol {
+    list-style: decimal;
+  }
+
+  .fb-file-view__word ol ol {
+    list-style: lower-alpha;
+  }
+
+  .fb-file-view__word ol ol ol {
+    list-style: lower-roman;
+  }
+
+  .fb-file-view__word li {
+    margin: 0.2em 0;
+  }
+
+  .fb-file-view__word li > p {
+    margin: 0;
+  }
+
+  .fb-file-view__word .docx-link {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .fb-file-view__word :is(strong, b) {
+    font-weight: 650;
+  }
+
+  .fb-file-view__word blockquote {
+    border-left: 3px solid var(--color-border);
+    color: var(--color-text-secondary);
+    margin: 1em 0;
+    padding: 0.1em 0 0.1em 1em;
+  }
+
+  .fb-file-view__word blockquote.docx-intense {
+    border-left-color: var(--primary);
+    color: var(--color-text);
+    font-style: italic;
+  }
+
+  .fb-file-view__word blockquote p:last-child {
+    margin-bottom: 0;
+  }
+
+  .fb-file-view__word code {
+    background: var(--color-bg-secondary);
+    border-radius: var(--fb-radius-sm);
+    font-family: var(--fb-font-mono);
+    font-size: 0.875em;
+    padding: 0.1em 0.3em;
+  }
+
+  .fb-file-view__word pre {
+    background: var(--color-bg-secondary);
+    border-radius: var(--fb-radius-sm);
+    font-family: var(--fb-font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    margin: 0 0 1em;
+    overflow-x: auto;
+    padding: 0.75em 1em;
+    white-space: pre;
   }
 
   .fb-file-view__word img {
+    border-radius: var(--fb-radius-sm);
     height: auto;
     max-width: 100%;
+    vertical-align: middle;
+  }
+
+  .fb-file-view__word p > img:only-child {
+    display: block;
+    margin: 0.5em auto;
+  }
+
+  .fb-file-view__word .docx-caption {
+    color: var(--color-text-secondary);
+    font-size: 0.85em;
+    margin-top: -0.25em;
+    text-align: center;
+  }
+
+  /* A wide table scrolls inside its own box, so it never widens the page. */
+  .fb-file-view__word .docx-table {
+    margin: 1em 0 1.25em;
+    max-width: 100%;
+    overflow-x: auto;
   }
 
   .fb-file-view__word table {
     border-collapse: collapse;
-    margin-block: 0.75rem;
+    font-size: 0.875em;
+    line-height: 1.45;
+    min-width: 50%;
   }
 
-  .fb-file-view__word td,
-  .fb-file-view__word th {
+  .fb-file-view__word :is(td, th) {
     border: 1px solid var(--color-border);
-    padding: 0.25rem 0.5rem;
+    padding: 0.4em 0.65em;
+    text-align: left;
     vertical-align: top;
   }
 
-  .fb-file-view__tabs {
-    background: var(--color-bg);
-    border-bottom: 1px solid var(--color-border);
+  .fb-file-view__word :is(td, th) > p {
+    margin: 0;
+  }
+
+  .fb-file-view__word :is(td, th) > p + p {
+    margin-top: 0.4em;
+  }
+
+  .fb-file-view__word :is(thead td, th) {
+    background: var(--color-bg-secondary);
+    font-weight: 600;
+  }
+
+  .fb-file-view__word sup {
+    font-size: 0.75em;
+    line-height: 0;
+  }
+
+  .fb-file-view__word sup .docx-link {
+    text-decoration: none;
+  }
+
+  /* mammoth lists footnotes and endnotes last, each item named by its id. */
+  .fb-file-view__word ol:has(> li:is([id^="docx-footnote"], [id^="docx-endnote"])) {
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: 0.85em;
+    margin-top: 2em;
+    padding-top: 0.75em;
+  }
+
+  /* Excel: an Excel-like grid with A, B, C headers, row numbers and sheet tabs under it. */
+  .fb-file-view--sheet {
     display: flex;
-    gap: 0.25rem;
-    left: 0;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .fb-file-view__sheet table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fb-file-view__sheet thead th {
+    font-weight: 500;
+    text-align: center;
+  }
+
+  .fb-file-view__sheet tbody .fb-file-view__row-number {
+    font-weight: 400;
+    top: auto;
+  }
+
+  .fb-file-view__status-hint {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .fb-file-view__sheet td[data-kind="n"],
+  .fb-file-view__sheet td[data-kind="d"] {
+    text-align: right;
+  }
+
+  .fb-file-view__sheet td[data-kind="b"] {
+    text-align: center;
+  }
+
+  .fb-file-view__sheet td + td,
+  .fb-file-view__sheet th + th {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .fb-file-view__tabs {
+    background: var(--color-bg-secondary);
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex: none;
+    gap: 0.125rem;
     overflow-x: auto;
-    padding: 0.5rem 0.75rem;
-    position: sticky;
-    z-index: 1;
+    padding: 0 0.5rem;
+    scrollbar-width: thin;
   }
 
   .fb-file-view__tab {
     background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--fb-radius-sm);
+    border: 0;
+    border-bottom: 2px solid transparent;
     color: var(--color-text-secondary);
     cursor: pointer;
     font: inherit;
     font-size: var(--fb-text-sm);
-    padding: 0.25rem 0.625rem;
+    padding: 0.4rem 0.75rem;
     white-space: nowrap;
   }
 
-  .fb-file-view__tab[aria-pressed="true"] {
-    background: var(--color-bg-secondary);
-    border-color: var(--color-border);
+  .fb-file-view__tab:hover {
+    background: var(--color-bg-hover);
     color: var(--color-text);
   }
 
-  .fb-file-view__slide {
-    aspect-ratio: 16 / 9;
+  .fb-file-view__tab:focus-visible {
+    outline: 2px solid var(--ring, var(--primary));
+    outline-offset: -2px;
+  }
+
+  .fb-file-view__tab[aria-selected="true"] {
     background: var(--color-bg);
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    overflow: hidden;
-    padding: 1.25rem 1.5rem;
-    position: relative;
-  }
-
-  .fb-file-view__slide h3 {
-    font-size: var(--fb-text-lg);
-    font-weight: 600;
-    margin: 0;
-  }
-
-  .fb-file-view__slide p {
-    font-size: var(--fb-text-sm);
-    margin: 0;
-    white-space: pre-line;
-  }
-
-  .fb-file-view__slide img {
-    max-height: 50%;
-    max-width: 100%;
-    object-fit: contain;
-  }
-
-  .fb-file-view__slide-number {
-    bottom: 0.5rem;
-    color: var(--color-text-secondary);
-    font-size: var(--fb-text-xs);
-    position: absolute;
-    right: 0.75rem;
+    border-bottom-color: var(--primary);
+    color: var(--color-text);
+    font-weight: 500;
   }
 }

@@ -175,7 +175,7 @@ describe('Office file viewers', () => {
     expect(html).toContain('src="data:image/png;base64,AAAA"');
   });
 
-  it('shows each Excel sheet with a picker and caps the rows', async () => {
+  it('shows each Excel sheet as a grid with A, B, C headers and row numbers, and caps the rows', async () => {
     const rows = [
       ['Name', 'Score'],
       ...Array.from({ length: 30 }, (_, index) => [`p${index}`, index]),
@@ -185,28 +185,65 @@ describe('Office file viewers', () => {
       xlsx({ People: rows, Totals: [['Sum'], [435]] }),
       'scores.xlsx',
       XLSX,
-      withCaps(XLSX, { rows: 10 }),
+      withCaps(XLSX, { rows: 10, columns: 200 }),
     );
 
     const table = await screen.findByRole('table');
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent);
 
+    expect(headers).toEqual(['A', 'B']);
     expect(within(table).getByText('Name')).toBeTruthy();
+    expect(within(table).getByRole('rowheader', { name: '10' })).toBeTruthy();
     expect(within(table).getByText('p8')).toBeTruthy();
     expect(within(table).queryByText('p9')).toBeNull();
-    expect(screen.getByText('Showing the first 10 of 31 rows.')).toBeTruthy();
+    expect(within(table).getByRole('cell', { name: '7' }).getAttribute('data-kind')).toBe('n');
+    expect(within(table).getByRole('cell', { name: 'Name' }).getAttribute('data-kind')).toBeNull();
+    expect(screen.getByRole('note').textContent).toContain('10 of 31 rows · 2 columns');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Totals' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Totals' }));
 
     expect(await screen.findByText('435')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Totals' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(screen.getByRole('tab', { name: 'Totals' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('note').textContent).toBe('2 rows · 1 column');
   });
 
-  it('refuses a sheet whose cell references would expand past the cell cap', async () => {
+  it('caps an Excel sheet at its columns and says how many it left out', async () => {
+    const wide = [Array.from({ length: 8 }, (_, index) => `c${index + 1}`)];
+
+    show(xlsx({ Wide: wide }), 'wide.xlsx', XLSX, withCaps(XLSX, { rows: 10, columns: 5 }));
+
+    const table = await screen.findByRole('table');
+
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
+    expect(within(table).getByText('c5')).toBeTruthy();
+    expect(within(table).queryByText('c6')).toBeNull();
+    expect(screen.getByRole('note').textContent).toContain('1 row · 5 of 8 columns');
+  });
+
+  it('draws only the rows in view of a 10,000-row sheet', async () => {
+    const rows = Array.from({ length: 12_000 }, (_, index) => [`r${index + 1}`, index]);
+
+    show(xlsx({ Big: rows }), 'big.xlsx', XLSX);
+
+    const table = await screen.findByRole('table', undefined, { timeout: 10_000 });
+
+    expect(screen.getByRole('note').textContent).toContain('10,000 of 12,000 rows · 2 columns');
+    expect(table.getAttribute('aria-rowcount')).toBe('10001');
+    expect(within(table).getAllByRole('row').length).toBeLessThan(80);
+    expect(within(table).getByText('r1')).toBeTruthy();
+    expect(within(table).queryByText('r9000')).toBeNull();
+  }, 20_000);
+
+  it('reads a sheet whose only cell is past the caps without parsing a million rows', async () => {
     show(hugeSheet(), 'huge.xlsx', XLSX);
 
-    expect(await screen.findByText(/too large to preview/)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Nothing in the first 10,000 rows and 200 columns of 1,048,576 rows.',
+      ),
+    ).toBeTruthy();
   });
 
   it('shows PowerPoint slides in presentation order with their images, and caps the slides', async () => {
@@ -252,7 +289,8 @@ describe('Office file viewers', () => {
       withCaps(DOCX, { bytes: 10 }),
     );
 
-    expect(await screen.findByText(/over 10 bytes, too large to preview/)).toBeTruthy();
+    expect(await screen.findByText(/which is too large to preview here/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
   });
 
   it('refuses a zip that expands past 100 MB even when it declares small sizes', () => {
