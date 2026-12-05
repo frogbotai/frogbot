@@ -36,7 +36,7 @@ export function sanitizeAgents(args: SanitizeAgentsArgs): SanitizedAgentConfig[]
 
   if (!agent) {
     throw new Error(
-      `[frogbot] \`ai.chat.defaultAgent\` '${defaultAgent}' is not a configured agent.`,
+      `[frogbot] \`ai.chat.defaultAgent\` '${defaultAgent}' is not a configured agent. Configured agents: ${agents?.map(({ slug }) => slug).join(', ') || 'none'}.`,
     );
   }
 

@@ -215,17 +215,19 @@ export default buildConfig({
 })
 ```
 
-| Mode | In pickers and the manifest | A person's chat turn |
-| --- | --- | --- |
-| `'all'` (default) | Listed | Runs |
-| `'primary'` | Listed | Runs |
-| `'subagent'` | Left out | Refused with [`agent.subagent-only`](/errors#agent.subagent-only) |
+| Mode | In pickers and the manifest | A person's chat turn | A call from another agent |
+| --- | --- | --- | --- |
+| `'all'` (default) | Listed | Runs | Runs |
+| `'primary'` | Listed | Runs | Refused with [`agent.primary-only`](/errors#agent.primary-only) |
+| `'subagent'` | Left out | Refused with [`agent.subagent-only`](/errors#agent.subagent-only) | Runs |
+
+Agents can't call each other yet. The `primary` refusal is in place so a coordinator set to `primary` never takes calls from the agents it hands work to once they can.
 
 A `hidden` agent is left out of the pickers, @mentions and the root manifest, whatever its mode, and New chat never opens it. `GET /api/agents` still lists it, flagged `hidden: true`, so its existing chats keep working, and a request that names its slug still runs. Access applies first: an agent the person can't use is left out and refused as before.
 
 The refusal covers `POST /api/agents/:slug`, the routes that continue a turn (answering or approving through `settle`, and editing a queued message), and compacting the chat. Dismissing or denying a pending call through `settle` still works, so a chat never stays stuck waiting. A person's message already queued when an agent becomes `subagent` is discarded instead of run. An old chat with a `subagent` agent stays readable, and its queued messages can still be deleted. [Channels](/pieces/slack), [schedules](#schedule-runs) and calls from code run the agent as before, including a call from code that waits in a busy chat's queue.
 
-A chat stays with its agent. A turn, `settle` or `pending` request for one agent refuses a chat that belongs to another with [`turn.not-found`](/errors#turn.not-found). A person can set a chat's `agent` through `POST` or `PATCH /api/chats` only to an agent they may chat with: `subagent`, `hidden` and inaccessible agents are refused.
+A chat stays with its agent. A turn, `settle` or `pending` request for one agent refuses a chat that belongs to another with [`turn.not-found`](/errors#turn.not-found). A person can set a chat's `agent` through `POST` or `PATCH /api/chats` only to an agent they may chat with: `subagent`, `hidden` and inaccessible agents are refused, so a chat moved off a `hidden` agent can't move back. A person's `POST /api/chats` must name its `agent`.
 
 To pick the agent New chat opens, and to turn the pickers off, see [Choose what New chat opens](/chat/overview#choose-what-new-chat-opens).
 
