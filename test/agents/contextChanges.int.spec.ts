@@ -360,5 +360,11 @@ describe('context pipeline changes mid-chat', () => {
     expect(sentToBob).not.toContain('gout');
     expect(`${systemText(fourth)}\n${JSON.stringify(fourth.messages)}`).toContain('gout');
     expect(systemText(fourth)).toContain('Alice prefers email.');
+
+    const fifth = await post(bob, 'And the pond tomorrow?');
+    const sixth = await post(alice, 'One more heron question?');
+
+    expect(strip(fifth.system)).toEqual(strip(third.system));
+    expect(strip(sixth.system)).toEqual(strip(fourth.system));
   });
 });

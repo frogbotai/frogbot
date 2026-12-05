@@ -343,9 +343,12 @@ describe('memory adapter hooks', () => {
 
     const args = calls.beforeCompaction[0] as {
       chatId?: unknown;
-      turns?: { author: { user?: { id: unknown } } | null; messages: unknown[] }[];
+      abortSignal?: unknown;
+      turns?: { author: { user?: { id: unknown } } | null; own?: boolean; messages: unknown[] }[];
     };
 
+    expect(args.abortSignal).toBeInstanceOf(AbortSignal);
+    expect(args.turns?.every((t) => t.own === true)).toBe(true);
     expect(args.chatId).toBe(first.chatId);
     expect(args.turns?.length).toBeGreaterThan(0);
     expect(args.turns?.[0].author?.user?.id).toBe(user.id);
