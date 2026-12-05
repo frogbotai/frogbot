@@ -360,4 +360,25 @@ describe('Drive hardening', () => {
     expect(await canRead(booted, ana, 'files', inside.id)).toBe(true);
     expect(await canRead(booted, sam, 'files', inside.id)).toBe(false);
   });
+
+  it('lets only the owner delete an item for good, even for an editor', async () => {
+    const doc = await file(booted, ana, { name: 'anas.txt' });
+
+    await share(booted, ana, { kind: 'file', id: doc.id }, [
+      { to: 'user', user: sam.id, level: 'edit' },
+    ]);
+
+    const refused = await booted.restClient.delete(`/api/files/${doc.id}`, {
+      headers: sam.headers,
+    });
+
+    expect(refused.status).toBe(403);
+    expect(await stored('files', doc.id)).toBeDefined();
+
+    const deleted = await booted.restClient.delete(`/api/files/${doc.id}`, {
+      headers: ana.headers,
+    });
+
+    expect(deleted.status).toBe(200);
+  });
 });

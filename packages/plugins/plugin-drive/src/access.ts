@@ -1,4 +1,4 @@
-import type { Access, AccessArgs, FrogBotRequest } from 'frogbot';
+import type { Access, AccessArgs, DocID, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
 import {
@@ -91,6 +91,16 @@ export async function listedFor(
   };
 }
 
+function ownedBy(runtime: DriveRuntime, req: FrogBotRequest): AccessResult {
+  const user = req.user as { id?: DocID; collection?: string } | null | undefined;
+
+  if (!user || user.id === undefined) return false;
+
+  if ((user.collection ?? runtime.usersSlug) !== runtime.usersSlug) return false;
+
+  return { owner: { equals: user.id } };
+}
+
 /** Joins the app's own access with Drive's rule on every operation of a file or folder collection. */
 export function driveAccess(
   runtime: DriveRuntime,
@@ -114,8 +124,7 @@ export function driveAccess(
 
       return both(await appRule('update', args), await listedFor(runtime, args.req, 'editors'));
     },
-    delete: async (args) =>
-      both(await appRule('delete', args), await listedFor(runtime, args.req, 'editors')),
+    delete: async (args) => both(await appRule('delete', args), ownedBy(runtime, args.req)),
     create: async (args) => {
       const allowed = await appRule('create', args);
 
