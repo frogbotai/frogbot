@@ -437,18 +437,21 @@ function ChatViewInner({
     if (!manifest) return null;
 
     return (
-      <ChatComponent
-        {...chatComponentProps}
-        agent={selectedAgent}
-        {...sharedProps}
-        readonlyNotice={
-          chatId === undefined ? (
-            <NoAgentsNotice />
-          ) : (
-            <AgentUnavailableNotice newChatHref={newChatHref} onNewChat={onNewChat} />
-          )
-        }
-      />
+      <SidePanelProvider key={chatId ?? 'new'}>
+        <ChatWithPanelContext
+          ChatComponent={ChatComponent}
+          {...chatComponentProps}
+          agent={selectedAgent}
+          {...sharedProps}
+          readonlyNotice={
+            chatId === undefined ? (
+              <NoAgentsNotice />
+            ) : (
+              <AgentUnavailableNotice newChatHref={newChatHref} onNewChat={onNewChat} />
+            )
+          }
+        />
+      </SidePanelProvider>
     );
   }
 
