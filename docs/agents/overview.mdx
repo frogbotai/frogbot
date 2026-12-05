@@ -262,12 +262,15 @@ The tool's description lists each agent in `asks` with its profile name and desc
 | `context` | `string` | Optional. Anything else the asked agent needs. |
 | `chatId` | `string \| number` | Optional. The `chatId` of an earlier answer, to ask a follow-up in the same consult. |
 
-It returns `{ answer, sources, chatId }`: the text of the asked agent's last step, the [sources](#tool-options) its tools listed, which also show under the asking agent's answer, and the consult chat. When it can't answer, it returns `{ error }` instead of failing the turn, so one refused ask among several parallel ones still lets the others answer. Ask several agents at once with parallel tool calls.
+It returns `{ answer, sources, chatId }`: the text of the asked agent's last step, the [sources](#tool-options) its tools listed, which also show under the asking agent's answer, and the consult chat. When it can't answer, including when the asked agent stops without final text, it returns `{ error }` instead of failing the turn, so one refused ask among several parallel ones still lets the others answer. Ask several agents at once with parallel tool calls.
 
 - **A consult is a chat.** It is stored in `chats` with `kind: 'consult'` and `parentChat` set to the asking chat, owned by the same person. It holds only `message` and `context`, never the asking chat's messages. The chat list leaves it out.
-- **Access applies.** The asked agent must pass its `access` for the person, and runs with their `req`, so its tools' access applies too. On a trusted run, such as a [schedule](#schedule-runs), the consult is trusted as well.
+- **Access applies.** The description lists only the agents in `asks` the person may use, so others stay unnamed. The asked agent must pass its `access` for the person, and runs with their `req`, so its tools' access applies too. On a trusted run, such as a [schedule](#schedule-runs), the consult is trusted as well.
 - **It can't stop for the person.** It gets no client tools, such as [questions](/chat/questions), and a tool that needs [approval](#ask-before-a-tool-runs) is denied, even when the consult chat's `autoApprove` is on. The asked agent says what it needs in its answer instead.
 - **A follow-up continues the consult** only from the chat that started it. Any other `chatId` returns `{ error }`.
+- **It doesn't build memory.** A consult's input is another agent's words, so an asked agent with [`memory: true`](/memory/overview#agents) skips the adapter's `afterTurn` on it.
+- **Usage stays with the consult.** The asked agent's tokens are stored on the consult chat's reply, not added to the asking turn's usage.
+- **Width is limited.** `ai.chat.asks.parallel`, default `4`, caps how many consults one run has going at once. Further asks return `{ error }` until one answers.
 - **Stopping the turn stops the consult.** The asked agent's run gets the asking tool call's abort signal.
 - **Depth is limited.** `ai.chat.asks.depth`, default `3`, caps how many consults deep a chain goes, counted up `parentChat`. An agent asked at the limit has no `ask_agent`, and an agent already in the chain can't be asked again, so A asking B asking A is refused. A run outside a chat, such as `agent.stream()`, has no `ask_agent`, and `ask_agent` returns `{ error }` when the agent running on a chat isn't that chat's own agent.
 

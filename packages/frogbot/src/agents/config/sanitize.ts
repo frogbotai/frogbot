@@ -12,6 +12,7 @@ import { buildSkillTools } from '../../skills/tools.js';
 import { sanitizeToolList } from '../../tools/config/sanitize.js';
 import type { AnyTool } from '../../tools/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
+import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
@@ -83,11 +84,9 @@ function withAskTools(
       }
     }
 
-    const [first, ...rest] = asks.map((slug) => {
-      const { profile } = bySlug.get(slug)!;
-
-      return { slug, name: profile?.name, description: profile?.description };
-    });
+    const [first, ...rest] = asks.map((slug) =>
+      toAskTarget({ slug, profile: bySlug.get(slug)!.profile }),
+    );
 
     if (!first) return agent;
 

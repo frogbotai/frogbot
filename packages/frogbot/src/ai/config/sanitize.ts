@@ -76,10 +76,12 @@ function sanitizeChat(chat: unknown): AIChatConfig {
   if (chat.asks !== undefined) {
     if (!isRecord(chat.asks)) throw new Error('[frogbot] `ai.chat.asks` must be an object.');
 
-    const { depth } = chat.asks;
+    for (const key of ['depth', 'parallel'] as const) {
+      const value = chat.asks[key];
 
-    if (depth !== undefined && (!Number.isInteger(depth) || (depth as number) < 1)) {
-      throw new Error('[frogbot] `ai.chat.asks.depth` must be a whole number of at least 1.');
+      if (value !== undefined && (!Number.isInteger(value) || (value as number) < 1)) {
+        throw new Error(`[frogbot] \`ai.chat.asks.${key}\` must be a whole number of at least 1.`);
+      }
     }
   }
 

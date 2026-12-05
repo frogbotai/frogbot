@@ -202,6 +202,8 @@ export type AgentCallOptions = {
   autoApprove?: boolean;
   /** Set by chat turns: compacts the chat's history when it nears the model's window. */
   compaction?: CompactionOptions;
+  /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */
+  remember?: false;
 };
 
 export type AgentInstance = {

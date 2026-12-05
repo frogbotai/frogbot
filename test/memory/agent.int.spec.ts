@@ -14,6 +14,7 @@ const agentSlug = 'helper';
 const agents = [
   { slug: agentSlug, model: chatModel, instructions: 'Help the user.', memory: true },
   { slug: 'plain', model: chatModel, instructions: 'Plain.' },
+  { slug: 'asker', model: chatModel, instructions: 'Ask the helper.', asks: [agentSlug] },
 ] as never;
 
 function systemText(request: StubChatRequest | undefined): string {
@@ -169,6 +170,38 @@ describe('agent memory', () => {
       'memory_forget',
     ]);
     expect(Object.keys(frogbot.agents.plain.aiAgent.tools)).toEqual([]);
+  });
+
+  it('keeps a consult out of the asked agent’s memory', async () => {
+    model.respond(
+      {
+        toolCalls: [
+          {
+            id: 'call-ask',
+            name: 'ask_agent',
+            input: { agent: agentSlug, message: 'Consulted.', context: 'From the asker.' },
+          },
+        ],
+      },
+      { text: 'Consult answer.' },
+      { text: 'Asker done.' },
+      { text: 'Direct answer.' },
+    );
+
+    const consult = (await frogbot.agents.asker.streamMessage({
+      req: await frogbot.createRequest({ user }),
+      prompt: 'Ask the helper.',
+    } as never)) as { persistence: Promise<void>; consumeStream: () => Promise<void> };
+
+    await consult.consumeStream();
+    await consult.persistence;
+    await chat('Direct.');
+
+    await vi.waitFor(() => expect(afterTurn).toHaveBeenCalled());
+
+    expect(afterTurn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(afterTurn.mock.calls[0][0].messages)).toContain('Direct.');
+    expect(JSON.stringify(afterTurn.mock.calls[0][0].messages)).not.toContain('Consulted.');
   });
 
   it('logs an afterTurn that throws, and the reply still finishes', async () => {

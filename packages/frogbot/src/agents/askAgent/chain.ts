@@ -16,6 +16,13 @@ export type ConsultChain = {
   agent?: string;
 };
 
+/** How many consults one run may have going at once when `ai.chat.asks.parallel` is unset. */
+export const DEFAULT_ASK_PARALLEL = 4;
+
+export function askParallelLimit(req: FrogBotRequest): number {
+  return req.frogbot.config.ai?.chat?.asks?.parallel ?? DEFAULT_ASK_PARALLEL;
+}
+
 export function askDepthLimit(req: FrogBotRequest): number {
   return req.frogbot.config.ai?.chat?.asks?.depth ?? DEFAULT_ASK_DEPTH;
 }
