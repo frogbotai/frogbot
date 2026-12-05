@@ -1,0 +1,185 @@
+---
+title: "Tenancy"
+sidebarTitle: "Tenancy"
+description: "Give an app teams, workspaces or client accounts that people are invited to by email, each with a role, with the tenancy plugin."
+keywords: ["tenancy", "multi-tenant", "tenants", "teams", "workspaces", "organizations", "invites", "members", "client portal", "plugins"]
+---
+
+Tenants and their members for a FrogBot application: teams, workspaces or organizations that people are invited to by email, each with a role. Your own collections become tenant-scoped with one line each.
+
+## Install
+
+```bash
+pnpm add @frogbotai/plugin-tenancy
+```
+
+## Configure
+
+```ts
+import { tenancyPlugin } from '@frogbotai/plugin-tenancy';
+import { buildConfig } from 'frogbot';
+
+export default buildConfig({
+  secret: process.env.FROGBOT_SECRET!,
+  db: databaseAdapter,
+  collections: [
+    { slug: 'users', auth: { verify: true }, fields: [] },
+    { slug: 'notes', fields: [{ name: 'title', type: 'text' }] },
+  ],
+  plugins: [tenancyPlugin({ collections: { notes: true }, personalTenant: true })],
+});
+```
+
+The plugin adds two collections after the auth collection:
+
+- `tenants`, with a `name`, a unique `slug` made from the name (`acme-co`, or `acme-co-` and a random suffix when that is taken), and a `members` join. A signed-in member who creates a tenant becomes its owner. Members read it, and admins and the owner rename it. Delete a tenant with `deleteTenant`; the API refuses.
+- `members`, one row per person in a tenant: `tenant`, `email`, `user` and `role` (`owner`, `admin`, `editor` or `viewer`, `viewer` by default). An email is unique within a tenant and stored in lower case. Members read their tenants' rows, admins and the owner add, change and remove them, and anyone but the owner may remove their own row to leave. Only super users, the member and the tenant's admins see a row's `user`.
+
+The owner checks lock the tenant and check again after the write, so they need transactions: use a database adapter with transactions on (`transactionOptions: {}` for SQLite).
+
+## Tenant-scoped collections
+
+List a collection in `collections`, or wrap it in `tenantScoped()`, and the plugin:
+
+- adds the tenant field (`tenantField`, a required, indexed relationship to the tenants collection), or locks the one you declared;
+- refuses any change to the tenant after create, because update access is checked against the stored document, not the incoming data;
+- ANDs every access operation (`read`, `readVersions`, `create`, `update`, `validate`, `unlock`, `delete`) with membership, so your own access still applies;
+- checks on create that the user holds the role in the tenant they named, and fills the tenant in when they can create in only one. With no tenant named yet, as in the admin's create view, create access passes when they can create in at least one;
+- offers only the user's tenants in the admin picker. Trusted code with no signed-in user and access overridden, such as a seed or a job, may name any tenant;
+- lets `deleteTenant` remove the collection's documents with their tenant.
+
+```ts
+import { tenancyPlugin, tenantScoped } from '@frogbotai/plugin-tenancy';
+
+export default buildConfig({
+  collections: [
+    users,
+    notes,
+    tenantScoped(invoices, { roles: { read: 'editor', delete: 'owner' } }),
+  ],
+  plugins: [tenancyPlugin({ tenantsSlug: 'teams', tenantField: 'team', collections: { notes: true } })],
+});
+```
+
+| Scope option | Default                                                          | Description                                                                     |
+| ------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `field`      | `tenantField`                                                    | The relationship to the tenant. Added when the collection has no field by this name. |
+| `roles`      | `read` viewer, `create` and `update` editor, `delete` admin       | The least role per operation.                                                   |
+| `superUser`  | `true`                                                           | Whether `isSuperUser` reaches every tenant's documents.                          |
+
+A user with no qualifying tenant gets `false` from access, never an empty `in`. The API answers 403, and FrogBot search fails closed instead of refusing the filter. To search a tenant-scoped collection, list the tenant field in the search index's `filterFields`; it must not be `hasMany`.
+
+## Owners
+
+Each tenant has exactly one owner, who passes every admin check. Nobody becomes the owner by an invite, a new row or a role change (400). Anyone else who changes or removes the owner's row is refused (403). The owner demoting or removing themselves gets 409, and so does a super user or the local API with access overridden, one row or in bulk, even when two people try at once. A member who removes their own row while nobody else in the tenant has signed in is refused (409). Deleting a user who still owns a tenant is refused (409); deleting any other user removes their member rows. The admin shows the owner's role as read-only.
+
+`handOverTenant(req, { tenant, to, by })` is the one way to move ownership. Under the tenant's lock, in one transaction, the member `to` (who has signed in) becomes the owner and the owner an admin. `deleteTenant(req, { tenant, by })` deletes the tenant, its members and its tenant-scoped documents the same way. `by` names who asks:
+
+| `by`        | Allowed when                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| `owner`     | The signed-in member owns the tenant. Nobody signed in, or a user from another auth collection, is refused. |
+| `superUser` | `isSuperUser(req)` is true.                                                                        |
+| `system`    | Always. For seeds and jobs only: never pass it from a route that takes the caller's input.         |
+
+A request limited by `requestTenant` can't hand over or delete another tenant. A tenant created through the local API with nobody signed in has no owner until `handOverTenant(req, { tenant, to, by: 'system' })` names one.
+
+## Invites
+
+People are invited before they have an account. An invite links to nobody when it is made, so it tells the inviter nothing about which emails have accounts. Each sign-in claims the rows waiting for the user's email. When the auth collection has `verify` on, only a verified user claims; `claimInvites` replaces that check. Changing an email doesn't reset verification, so if users can change their own email, lock the field or gate claims in `claimInvites`.
+
+The plugin sends no email itself: tell the person from the members collection's `afterChange` hook, through `members: { hooks: { afterChange: [...] } }`.
+
+With `personalTenant`, a sign-in that finds the user owning no tenant makes one they own: "Alex's team" for `teams`. An invite into someone else's tenant doesn't count, so nobody starts out only in a tenant they were added to. `own(user)` changes what counts, such as `{ personalOf: { equals: user.id } }`.
+
+## Options
+
+| Option           | Default     | Description                                                                                                                                                                                                                                    |
+| ---------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `authCollection` | `'users'`   | The auth collection members link to. It must exist with auth enabled. A user from any other auth collection is never a member, whatever their ID.                                                                                              |
+| `tenantsSlug`    | `'tenants'` | The tenants collection's slug.                                                                                                                                                                                                                 |
+| `membersSlug`    | `'members'` | The members collection's slug.                                                                                                                                                                                                                 |
+| `tenantField`    | `'tenant'`  | The relationship to the tenant, on the members collection and on every tenant-scoped collection.                                                                                                                                              |
+| `collections`    |             | `{ [slug]: true \| { field, roles, superUser } }`: collections whose documents each belong to one tenant. See [Tenant-scoped collections](#tenant-scoped-collections).                                                                         |
+| `tenants`        |             | Merged into the tenants collection: fields are added, hooks run after the plugin's, access is ANDed with the plugin's and indexes are added. The plugin's `slug` field keeps its type and access; you may change its label and admin options. |
+| `members`        |             | Merged into the members collection the same way. The tenant, `email`, `user` and `role` fields keep their type, access and options.                                                                                                           |
+| `isSuperUser`    |             | `(req) => boolean`: users who read and manage every tenant and member, such as staff. Base it on something users can't change themselves, and check `req.user.collection`.                                                                    |
+| `requestTenant`  |             | `(req) => id \| undefined`, sync or async: the one tenant a request is limited to, such as an API key made for it. Read once per request. A limited request sees only that tenant and can't create tenants.                                    |
+| `claimInvites`   |             | `({ req, user }) => boolean`: whether a sign-in claims the invites for the user's email. Defaults to the user being verified when the auth collection verifies email.                                                                          |
+| `memory`         | `true`      | Scopes `team` memory to the request's tenant when the memory adapter declares no `team` scope. See [Use with other plugins](#use-with-other-plugins).                                                                                          |
+| `handover`       |             | How the owner hands a tenant over, such as `'POST /api/workspaces/:id/owner'`: named in every refusal to make someone the owner.                                                                                                               |
+| `personalTenant` | off         | `true`, or `{ name, skip, data, own }`: `name(user)` names the new tenant, `skip(user)` gives some users, such as service accounts, none, `data(user)` adds fields to it, and `own(user)` is the `Where` on tenants that finds the user's own. |
+
+```ts
+tenancyPlugin({
+  tenantsSlug: 'teams',
+  membersSlug: 'team-members',
+  tenantField: 'team',
+  collections: { notes: true, invoices: { roles: { read: 'editor' } } },
+  tenants: {
+    admin: { group: 'Teams' },
+    // Set by billing, never by the user.
+    fields: [{ name: 'plan', type: 'select', options: ['free', 'pro'], access: { create: () => false, update: () => false } }],
+  },
+  members: { hooks: { afterChange: [sendInvite] } },
+  isSuperUser: (req) => req.user?.collection === 'users' && req.user.staff === true,
+  personalTenant: { skip: (user) => user.kind === 'service' },
+});
+```
+
+The `staff` field above needs `access: { create: () => false, update: () => false }` so users can't set it on themselves. Don't base `isSuperUser` on email: users can change it, and it's unique only within one auth collection.
+
+## Access helpers
+
+Prefer `collections` or `tenantScoped()`. When you write access by hand, cover every operation and lock the tenant field:
+
+```ts
+import { inTenants, superUserOr, tenantsAt } from '@frogbotai/plugin-tenancy';
+
+const apps: CollectionConfig = {
+  slug: 'apps',
+  access: {
+    read: superUserOr(inTenants('team')),
+    create: async ({ req, data }) =>
+      (await tenantsAt(req, 'editor')).some((id) => String(id) === String(data?.team)),
+    update: inTenants('team', { role: 'editor' }),
+    delete: inTenants('team', { role: 'admin' }),
+  },
+  fields: [
+    {
+      name: 'team',
+      type: 'relationship',
+      relationTo: 'teams',
+      required: true,
+      // Update access is checked against the stored row, so lock the tenant or an admin could move the row out.
+      access: { update: () => false },
+    },
+  ],
+};
+```
+
+| Helper                           | Returns                                                                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `myTenants(req)`                 | `{ all, editable, admin, owner }`: the IDs of the tenants the signed-in member is in, edits, admins (owners included) and owns. Read once per request and user. |
+| `tenantsAt(req, role)`           | The tenant IDs where the member holds at least `role`.                                                                                                           |
+| `tenantRole(req, tenant)`        | The member's role in the tenant, given its ID or the document, or `null`.                                                                                        |
+| `adminsTenant(req, tenant)`      | Whether the member is an admin or the owner of the tenant.                                                                                                       |
+| `ownsTenant(req, tenant)`        | Whether the member owns the tenant.                                                                                                                              |
+| `memberID(req)`                  | The signed-in member's user ID, or `undefined` for nobody or a user from another auth collection.                                                                |
+| `limitedTenant(req)`             | The tenant `requestTenant` limits the request to, or `undefined`.                                                                                                |
+| `roleAtLeast(role, least)`       | Whether `role` is `least` or above it: `roleAtLeast('owner', 'admin')` is `true`.                                                                                |
+| `inTenants(field, { role? })`    | An access function: documents whose `field` is one of the member's tenants where they hold at least `role`, or `false` when there are none.                     |
+| `superUserOr(access)`            | The access, or `true` for super users.                                                                                                                           |
+| `handOverTenant(req, options)`   | Moves ownership to another member. Answers `{ done: true, from, to }` or `{ done: false, status, message }`.                                                     |
+| `deleteTenant(req, options)`     | Deletes the tenant, its members and its tenant-scoped documents. Answers `{ done: true }` or `{ done: false, status, message }`.                                  |
+| `tenantScoped(collection, opts)` | The collection, marked tenant-scoped for the plugin.                                                                                                             |
+| `forgetTenants(req)`             | Drops the request's memberships, so the next `myTenants` reads them again. The plugin's hooks call it.                                                           |
+| `personalTenantName(user, noun)` | The default personal tenant name: "Alex's team", or "My team" with no name or email.                                                                             |
+
+The helpers read the plugin's options from the request's config, so two FrogBot instances in one process keep theirs apart.
+
+## Use with other plugins
+
+- **plugin-roles.** The tenancy plugin runs after plugin-roles (order 200 against 100), so it wraps access `allow()` has already bound. On a tenant-scoped collection, `read: allow({ role: 'editor', own: 'author' })` means "an editor's own rows, in their tenants". `allow()` ORs its clauses, so `allow('staff', inTenants('team'))` on a collection you scope by hand means staff *or* a member; use `collections` to get AND. To let per-tenant roles feed `allow('admin')`, give plugin-roles an async `resolveRoles` that reads the request's member rows with `overrideAccess: true`, such as the role in `requestTenant`'s tenant.
+- **Memory.** Without a `team` scope, FrogBot keeps one `team` memory for the whole app. The plugin sets `team` to the request's tenant (from `requestTenant`, else the chat's tenant field), and only one the user is a member of. A request with neither gets no team memory. Declare your own `memory.scopes.team` to replace it, or set `memory: false`.
+- **Search.** List the tenant field in each tenant-scoped search index's `filterFields`.
+- **Chats and connections.** Chats and OAuth connections belong to a user, not a tenant: a user in two tenants has one chat list and one set of connections across both.
