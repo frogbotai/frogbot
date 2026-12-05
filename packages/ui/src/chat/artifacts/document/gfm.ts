@@ -49,6 +49,8 @@ const RULE: ElementTransformer = {
  * inside cells too.
  */
 export function gfmFeature(cellTransformers: () => readonly Transformer[]): DocumentFeature {
+  const table = tableTransformer(cellTransformers);
+
   return {
     key: 'gfm',
     nodes: [
@@ -64,7 +66,7 @@ export function gfmFeature(cellTransformers: () => readonly Transformer[]): Docu
       TableCellNode,
     ],
     transformers: [
-      tableTransformer(cellTransformers),
+      table,
       HEADING,
       QUOTE,
       CHECK_LIST,
@@ -78,5 +80,6 @@ export function gfmFeature(cellTransformers: () => readonly Transformer[]): Docu
       STRIKETHROUGH,
       LINK,
     ],
+    notTyped: [table],
   };
 }

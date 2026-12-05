@@ -161,4 +161,5 @@ export const footnotesFeature: DocumentFeature = {
   key: 'footnotes',
   nodes: [FootnoteReferenceNode, FootnoteDefinitionNode],
   transformers: [FOOTNOTE_DEFINITION, FOOTNOTE_REFERENCE],
+  notTyped: [FOOTNOTE_DEFINITION],
 };

@@ -36,7 +36,12 @@ import {
 } from './composer/composer.js';
 import type { ComposerCommand } from './composer/context.js';
 import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
-import { type ChatContextPart, ContextChips, contextPartKey } from './context-chips.js';
+import {
+  type ChatContextPart,
+  ContextChips,
+  contextPartKey,
+  contextSelection,
+} from './context-chips.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { Message } from './message.js';
@@ -45,6 +50,7 @@ import { MessageEditor } from './message-editor.js';
 import { MessageList, type MessageListProps } from './message-list.js';
 import { MessagePart } from './message-part.js';
 import { ChatPanel } from './panel/chat-panel.js';
+import { usePanelContextParts } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
 import { SourceList } from './source-list.js';
 import { speechText } from './speech-text.js';
@@ -138,7 +144,10 @@ export type ChatProps = {
   renderMessage?: MessageListProps['renderMessage'];
   userMessageActions?: ComponentType<MessageActionsSlotProps> | false;
   assistantMessageActions?: ComponentType<MessageActionsSlotProps> | false;
-  /** Parts sent with every message, such as what the side panel shows, each a removable chip in the composer. */
+  /**
+   * Parts sent with every message, each a removable chip in the composer. Defaults to what the side
+   * panel shows (`usePanelContextParts`); pass `[]` to send nothing.
+   */
   contextParts?: readonly ChatContextPart[];
   /** What the side panel shows while an entry is open; `ChatPanel` by default. */
   panel?: ReactNode;
@@ -218,7 +227,7 @@ function ChatInner({
   commands: providerCommands,
   composerEndSlot,
   composerStartSlot,
-  contextParts = [],
+  contextParts: contextPartsProp,
   defaultChatId,
   dockBlocking = false,
   dockSlot,
@@ -285,6 +294,8 @@ function ChatInner({
   const channelLabel = channel && (activeChat.chat?.channelLabel || channel);
   const isReadonly = channelLabel !== undefined;
   const [aborted, setAborted] = useState(false);
+  const panelContextParts = usePanelContextParts();
+  const contextParts = contextPartsProp ?? panelContextParts;
   const [removedContext, setRemovedContext] = useState<ReadonlySet<string>>(new Set());
   const sentContext = contextParts.filter((part) => !removedContext.has(contextPartKey(part)));
   const [actionError, setActionError] = useState<Error>();
@@ -528,10 +539,19 @@ function ChatInner({
       const metadata = await adapter.buildMetadata?.(message);
 
       await adapter.steerMessage(chatId, { ...message, metadata });
+      dropSentSelections(sentContext);
     } catch (error) {
       mark(false);
       failAction(error, 'Failed to steer');
     }
+  }
+
+  function dropSentSelections(parts: readonly ChatContextPart[]) {
+    const sent = parts.filter((part) => contextSelection(part) !== undefined);
+
+    if (sent.length === 0) return;
+
+    setRemovedContext((current) => new Set([...current, ...sent.map(contextPartKey)]));
   }
 
   function failAction(error: unknown, fallback: string) {
@@ -792,6 +812,8 @@ function ChatInner({
     };
 
     const metadata = await adapter.buildMetadata?.(message);
+
+    dropSentSelections(sentContext);
 
     try {
       await chat.sendMessage({ parts: message.parts, metadata });

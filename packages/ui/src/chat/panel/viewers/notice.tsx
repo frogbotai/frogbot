@@ -83,7 +83,12 @@ export function ViewerLoading({ label = 'Loading…' }: { label?: string }) {
   }, []);
 
   return (
-    <div aria-busy="true" aria-label="Loading" className="fb-file-view__loading" role="status">
+    <div
+      aria-busy="true"
+      aria-label={label.replace(/…$/, '')}
+      className="fb-file-view__loading"
+      role="status"
+    >
       {shown ? (
         <>
           <span aria-hidden className="fb-file-view__spinner" />

@@ -235,4 +235,59 @@
     resize: none;
     width: 100%;
   }
+
+  /* While the agent streams, the markdown view takes the editor's metrics, so the hand-off to the editor doesn't jump. */
+  .fb-document[data-streaming] .fb-markdown__list-item + .fb-markdown__list-item {
+    margin-top: 0;
+  }
+
+  .fb-document[data-streaming] .fb-markdown__table-container {
+    border: 0;
+    border-radius: 0;
+    display: block;
+    margin-block: 0;
+    max-width: 100%;
+    width: max-content;
+  }
+
+  .fb-document[data-streaming] .fb-markdown__table {
+    border: 1px solid var(--color-border);
+    min-width: 0;
+  }
+
+  .fb-document[data-streaming] :is(.fb-markdown__table-header, .fb-markdown__table-cell) {
+    border: 1px solid var(--color-border);
+    line-height: 1.5rem;
+    padding: 0.375rem 0.75rem;
+    vertical-align: top;
+  }
+
+  .fb-document[data-streaming] .fb-markdown__list-item:has(> input[type="checkbox"]) {
+    list-style-type: none;
+    margin-left: -1.5rem;
+    padding-left: 1.75rem;
+    position: relative;
+  }
+
+  .fb-document[data-streaming] .fb-markdown__list-item > input[type="checkbox"] {
+    appearance: none;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.25rem;
+    height: 1rem;
+    left: 0;
+    margin: 0;
+    position: absolute;
+    top: 0.375rem;
+    width: 1rem;
+  }
+
+  .fb-document[data-streaming] .fb-markdown__list-item > input[type="checkbox"]:checked {
+    background: var(--color-bg-brand);
+    border-color: transparent;
+  }
+
+  .fb-document[data-streaming] .fb-markdown__list-item:has(> input[type="checkbox"]:checked) {
+    color: var(--color-text-secondary);
+    text-decoration-line: line-through;
+  }
 }

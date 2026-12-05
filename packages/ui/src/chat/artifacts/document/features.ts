@@ -11,12 +11,21 @@ export type DocumentFeature = {
   nodes: readonly (Klass<LexicalNode> | LexicalNodeReplacement)[];
   /** Read in order; a text match listed earlier wins over a later one. */
   transformers: readonly Transformer[];
+  /**
+   * Those of `transformers` that read and write markdown but never fire as a typing shortcut, such
+   * as a table row, which would match as soon as its first cell is typed.
+   */
+  notTyped?: readonly Transformer[];
 };
 
-/** The nodes and transformers of `features`, in order. */
+/** The nodes and transformers of `features`, in order, and the transformers that fire while typing. */
 export function composeFeatures(features: readonly DocumentFeature[]) {
+  const transformers = features.flatMap((feature) => feature.transformers);
+  const notTyped = new Set(features.flatMap((feature) => feature.notTyped ?? []));
+
   return {
     nodes: features.flatMap(({ nodes }) => nodes),
-    transformers: features.flatMap(({ transformers }) => transformers),
+    transformers,
+    shortcuts: transformers.filter((transformer) => !notTyped.has(transformer)),
   };
 }

@@ -26,6 +26,9 @@ export const documentNodes = composed.nodes;
 
 export const documentTransformers = composed.transformers;
 
+/** The transformers that fire as markdown shortcuts while a person types. */
+export const documentShortcutTransformers = composed.shortcuts;
+
 /** Replaces the editor's content with `markdown`. Call inside `editor.update`. */
 export function $importDocument(markdown: string): void {
   $convertFromMarkdownString(markdown, [...documentTransformers]);

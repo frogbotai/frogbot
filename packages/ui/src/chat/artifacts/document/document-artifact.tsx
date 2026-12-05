@@ -6,8 +6,25 @@ import { useSidePanel } from '../../../components/side-panel-host.js';
 import { Markdown } from '../../markdown.js';
 import { recordEntry } from '../../panel/entries.js';
 import { useChatProvider } from '../../provider.js';
-import type { ArtifactViewProps } from '../types.js';
+import type { ArtifactActionContext, ArtifactViewProps } from '../types.js';
 import { DocumentEditor } from './document-editor.js';
+
+const SAVED_NOTICE_MS = 4000;
+
+function markdownOf(content: unknown): string {
+  return typeof content === 'string' ? content : '';
+}
+
+function settledMarkdown(markdown: string): string {
+  const start = markdown.lastIndexOf('\n') + 1;
+  const last = markdown.slice(start).trim();
+
+  return last.startsWith('|') && !last.endsWith('|') ? markdown.slice(0, start) : markdown;
+}
+
+function fileOf({ content, title }: { content: unknown; title: string | null }): File {
+  return new File([markdownOf(content)], fileName(title), { type: 'text/markdown' });
+}
 
 function fileName(title: string | null): string {
   const base = (title ?? 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document';
@@ -31,7 +48,6 @@ function download(file: File) {
  * or saves it to the app's files when there are any.
  */
 export function DocumentArtifact({
-  artifact,
   content,
   setActions,
   setContent,
@@ -42,24 +58,21 @@ export function DocumentArtifact({
   const panel = useSidePanel();
   const [source, setSource] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'failed'>();
-  const markdown = typeof content === 'string' ? content : '';
+  const markdown = markdownOf(content);
   const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
-  const title = artifact.title;
 
   useEffect(() => {
-    const file = () => new File([markdown], fileName(title), { type: 'text/markdown' });
-
     setActions([
       { label: source ? 'Rich text' : 'Source', onSelect: () => setSource((shown) => !shown) },
-      { label: 'Download markdown', onSelect: () => download(file()) },
+      { label: 'Download markdown', onSelect: (context) => download(fileOf(context)) },
       ...(saveFile
         ? [
             {
               label: 'Save to Files',
-              onSelect: () => {
+              onSelect: (context: ArtifactActionContext<string>) => {
                 setSaved('saving');
 
-                saveFile(file()).then(
+                saveFile(fileOf(context)).then(
                   () => setSaved('saved'),
                   () => setSaved('failed'),
                 );
@@ -68,7 +81,15 @@ export function DocumentArtifact({
           ]
         : []),
     ]);
-  }, [markdown, saveFile, setActions, source, title]);
+  }, [saveFile, setActions, source]);
+
+  useEffect(() => {
+    if (saved !== 'saved' && saved !== 'failed') return;
+
+    const timer = setTimeout(() => setSaved(undefined), SAVED_NOTICE_MS);
+
+    return () => clearTimeout(timer);
+  }, [saved]);
 
   const onSelection = useCallback(
     (selection: string | undefined) => setPanelContext(selection ? { selection } : undefined),
@@ -104,7 +125,7 @@ export function DocumentArtifact({
         </p>
       ) : null}
       {streaming ? (
-        <Markdown>{markdown}</Markdown>
+        <Markdown>{settledMarkdown(markdown)}</Markdown>
       ) : source ? (
         <textarea
           aria-label="Markdown source"

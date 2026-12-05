@@ -28,6 +28,10 @@
     white-space: nowrap;
   }
 
+  .fb-context-chips__quote {
+    color: var(--color-text-secondary);
+  }
+
   .fb-context-chips .fb-context-chips__remove {
     align-items: center;
     background: none;

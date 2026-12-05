@@ -1,8 +1,13 @@
 import type { ChatPlatformAdapter } from '../adapter.js';
-import type { ArtifactPanelContext, StoredArtifact } from './types.js';
+import type { ArtifactPanelContext, ArtifactSaveStatus, StoredArtifact } from './types.js';
 
 /** A person's edit saves after this long without another edit. */
 export const ARTIFACT_AUTOSAVE_MS = 1000;
+
+/** A save that failed, such as while offline, is tried again after this long. */
+export const ARTIFACT_RETRY_MS = 5000;
+
+export const ARTIFACT_RETRY_NOTICE = "Your edit couldn't be saved. Retrying…";
 
 export const ARTIFACT_CONFLICT_NOTICE =
   "The agent saved a newer version, so your last edit wasn't saved.";
@@ -18,6 +23,14 @@ export type ArtifactState = {
   streaming: boolean;
   /** The person changed it since the last save. */
   dirty: boolean;
+  /** The person's edit is being sent. */
+  saving: boolean;
+  /** The last save of the person's edit failed; it is tried again. */
+  saveFailed?: boolean;
+  /** A save of the person's edit went through since the panel opened it. */
+  saved?: boolean;
+  /** The turn stopped while the agent was writing it, so its write never finished. */
+  stopped?: boolean;
   failed: boolean;
   notice?: string;
   /** The person's edit a conflict replaced, so they can copy it back. */
@@ -30,7 +43,17 @@ export type ArtifactWrite = Pick<StoredArtifact, 'id' | 'kind' | 'title' | 'revi
 
 type Listener = () => void;
 
-const EMPTY: ArtifactState = { streaming: false, dirty: false, failed: false };
+const EMPTY: ArtifactState = { streaming: false, dirty: false, saving: false, failed: false };
+
+/** Where the person's edits to an artifact stand. */
+export function artifactSaveStatus(state: ArtifactState): ArtifactSaveStatus {
+  if (state.streaming) return 'idle';
+  if (state.saving) return 'saving';
+  if (state.saveFailed) return 'error';
+  if (state.dirty) return 'unsaved';
+
+  return state.saved ? 'saved' : 'idle';
+}
 
 /**
  * Holds the chat's artifacts by id, outside React, so a keystroke re-renders only what shows that
@@ -97,6 +120,8 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
       return Promise.resolve();
     }
 
+    set(id, { saving: true });
+
     const run = send(id, state.record, state.content).finally(() => saving.delete(id));
 
     saving.set(id, run);
@@ -122,6 +147,9 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
         set(id, {
           record,
           dirty,
+          saving: false,
+          saveFailed: false,
+          saved: true,
           notice: undefined,
           ...(dirty || latest.streaming ? {} : { content: record.content }),
         });
@@ -135,11 +163,13 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
         set(
           id,
           latest.streaming
-            ? { record }
+            ? { record, saving: false, saveFailed: false }
             : {
                 record,
                 content: record.content,
                 dirty: false,
+                saving: false,
+                saveFailed: false,
                 notice:
                   updatedBy === 'agent'
                     ? ARTIFACT_CONFLICT_NOTICE
@@ -149,18 +179,20 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
         );
       }
     } catch {
-      set(id, { notice: "Your edit couldn't be saved. It will retry on your next change." });
+      set(id, { saving: false, saveFailed: true, notice: ARTIFACT_RETRY_NOTICE });
     }
 
-    if (get(id).dirty && !timers.has(id)) schedule(id);
+    if (get(id).dirty && !timers.has(id)) {
+      schedule(id, get(id).saveFailed ? ARTIFACT_RETRY_MS : ARTIFACT_AUTOSAVE_MS);
+    }
   };
 
-  const schedule = (id: string) => {
+  const schedule = (id: string, delay = ARTIFACT_AUTOSAVE_MS) => {
     clearTimeout(timers.get(id));
 
     timers.set(
       id,
-      setTimeout(() => void save(id), ARTIFACT_AUTOSAVE_MS),
+      setTimeout(() => void save(id), delay),
     );
   };
 
@@ -199,9 +231,21 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
 
       if (!state.streaming && timers.has(id)) void save(id);
 
-      const record = state.record ?? (kind ? placeholder({ id, kind, title }) : undefined);
+      const placeholderKind = state.record?.revision === 0 ? state.record.kind : kind;
+      const record =
+        state.record && state.record.revision > 0
+          ? state.record
+          : placeholderKind
+            ? placeholder({ id, kind: placeholderKind, title: title ?? state.record?.title })
+            : undefined;
 
-      set(id, { content, streaming: true, dirty: false, ...(record ? { record } : {}) });
+      set(id, {
+        content,
+        streaming: true,
+        stopped: false,
+        dirty: false,
+        ...(record ? { record } : {}),
+      });
 
       if (!state.record) load(id);
     },
@@ -222,12 +266,22 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
         content,
       };
 
-      set(id, { record, content, streaming: false, dirty: false, notice: undefined });
+      set(id, {
+        record,
+        content,
+        streaming: false,
+        stopped: false,
+        dirty: false,
+        notice: undefined,
+      });
     },
     refresh,
     endStreams() {
       for (const [id, state] of states) {
-        if (state.streaming) refresh(id);
+        if (!state.streaming) continue;
+
+        refresh(id);
+        set(id, { stopped: true });
       }
     },
     setContext(key: string, context: ArtifactPanelContext | undefined) {

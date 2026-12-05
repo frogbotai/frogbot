@@ -1,10 +1,18 @@
 'use client';
 
 import type { ChatManifest } from '@frogbotai/protocol';
-import { type ComponentType, createContext, type ReactNode, use, useEffect, useState } from 'react';
+import {
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import type { ChatPlatformAdapter } from './adapter.js';
-import { artifactToolRenderers } from './artifacts/artifact-tool-card.js';
+import { ArtifactToolCard, artifactToolRenderers } from './artifacts/artifact-tool-card.js';
 import { ArtifactsProvider } from './artifacts/context.js';
 import type { ArtifactKinds } from './artifacts/types.js';
 import type { ComposerCommand, MentionSource } from './composer/context.js';
@@ -20,6 +28,8 @@ export type ChatProviderValue = {
   adapter: ChatPlatformAdapter;
   manifest?: ChatManifest | null;
   error?: Error;
+  /** The component that shows each artifact kind, so a provider inside another can pass them on. */
+  artifactKinds: ArtifactKinds;
   loading: boolean;
   toolRenderers: readonly ToolRenderer[];
   dataRenderers: readonly DataRenderer[];
@@ -40,13 +50,14 @@ const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
 
 /**
  * Gives the chat its adapter, manifest and renderers. A provider inside another inherits the
- * side panel's props it doesn't set (`fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref`
- * and `faviconUrl`), so a custom admin `Chat` that wraps its own provider to add mention sources
- * keeps the admin's record panel, record links and file viewers.
+ * side panel's props it doesn't set (`fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref`,
+ * `faviconUrl` and `artifactKinds`), and with the same adapter it shares the outer chat's
+ * artifacts, so a custom admin `Chat` that wraps its own provider to add mention sources keeps the
+ * admin's record panel, record links, file viewers and artifact kinds.
  */
 export function ChatProvider({
   adapter,
-  artifactKinds = NO_KINDS,
+  artifactKinds,
   children,
   commands,
   composerFeatures,
@@ -82,6 +93,7 @@ export function ChatProvider({
   toolRenderers?: readonly ToolRenderer[];
 }) {
   const parent = use(ChatContext);
+  const kinds = artifactKinds ?? parent?.artifactKinds ?? NO_KINDS;
   const [state, setState] = useState<Pick<ChatProviderValue, 'manifest' | 'error' | 'loading'>>({
     loading: true,
   });
@@ -130,12 +142,19 @@ export function ChatProvider({
     };
   }, [adapter]);
 
+  const kindToolRenderers = useMemo(() => {
+    const slugs = new Set(state.manifest?.agents.flatMap((agent) => agent.artifactTools ?? []));
+
+    return [...slugs].map((kind) => ({ kind, render: ArtifactToolCard }));
+  }, [state.manifest]);
+
   return (
     <ChatContext
       value={{
         adapter,
         ...state,
-        toolRenderers: [...toolRenderers, ...artifactToolRenderers],
+        artifactKinds: kinds,
+        toolRenderers: [...toolRenderers, ...artifactToolRenderers, ...kindToolRenderers],
         dataRenderers,
         commands,
         mentionSources,
@@ -148,7 +167,7 @@ export function ChatProvider({
         sourceHref: sourceHref ?? parent?.sourceHref,
       }}
     >
-      <ArtifactsProvider adapter={adapter} kinds={artifactKinds}>
+      <ArtifactsProvider adapter={adapter} kinds={kinds}>
         {children}
       </ArtifactsProvider>
     </ChatContext>

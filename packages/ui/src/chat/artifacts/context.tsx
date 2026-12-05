@@ -6,11 +6,18 @@ import type { ChatPlatformAdapter } from '../adapter.js';
 import { type ArtifactState, type ArtifactStore, createArtifactStore } from './store.js';
 import type { ArtifactKinds } from './types.js';
 
-type ArtifactsContextValue = { store: ArtifactStore; kinds: ArtifactKinds };
+type ArtifactsContextValue = {
+  adapter: ChatPlatformAdapter;
+  store: ArtifactStore;
+  kinds: ArtifactKinds;
+};
 
 const ArtifactsContext = createContext<ArtifactsContextValue | undefined>(undefined);
 
-/** Holds the chat's artifacts and the components that show each kind. `ChatProvider` mounts it. */
+/**
+ * Holds the chat's artifacts and the components that show each kind. `ChatProvider` mounts it.
+ * Inside another with the same adapter it shares that one's store, so both see the same artifacts.
+ */
 export function ArtifactsProvider({
   adapter,
   children,
@@ -20,8 +27,10 @@ export function ArtifactsProvider({
   children: ReactNode;
   kinds: ArtifactKinds;
 }) {
-  const store = useMemo(() => createArtifactStore(adapter), [adapter]);
-  const value = useMemo(() => ({ store, kinds }), [kinds, store]);
+  const parent = use(ArtifactsContext);
+  const outer = parent?.adapter === adapter ? parent.store : undefined;
+  const store = useMemo(() => outer ?? createArtifactStore(adapter), [adapter, outer]);
+  const value = useMemo(() => ({ adapter, store, kinds }), [adapter, kinds, store]);
 
   return <ArtifactsContext value={value}>{children}</ArtifactsContext>;
 }
@@ -31,7 +40,7 @@ export function useArtifacts(): ArtifactsContextValue | undefined {
   return use(ArtifactsContext);
 }
 
-const NONE: ArtifactState = { streaming: false, dirty: false, failed: false };
+const NONE: ArtifactState = { streaming: false, dirty: false, saving: false, failed: false };
 
 /** One artifact's state, re-rendering only when it changes. */
 export function useArtifact(key: string | undefined): ArtifactState {

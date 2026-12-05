@@ -1,7 +1,8 @@
 import { createHeadlessEditor } from '@lexical/headless';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
 import { DocumentArtifact } from '../../../../packages/ui/src/chat/artifacts/document/document-artifact';
 import {
   $exportDocument,
@@ -9,6 +10,7 @@ import {
   documentNodes,
 } from '../../../../packages/ui/src/chat/artifacts/document/markdown';
 import type { ArtifactAction } from '../../../../packages/ui/src/chat/artifacts/types';
+import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 
 const FIXTURE = `# Launch plan
 
@@ -111,7 +113,7 @@ describe('document kind component', () => {
   };
 
   function renderDocument(props: { content: string; streaming: boolean }) {
-    let actions: readonly ArtifactAction[] = [];
+    let actions: readonly ArtifactAction<string>[] = [];
     const setContent = vi.fn();
 
     const view = render(
@@ -122,7 +124,10 @@ describe('document kind component', () => {
         }}
         setContent={setContent}
         setPanelContext={() => undefined}
-        {...props}
+        status="idle"
+        {...(props.streaming
+          ? { streaming: true, content: props.content }
+          : { streaming: false, content: props.content })}
       />,
     );
 
@@ -142,12 +147,23 @@ describe('document kind component', () => {
         setActions={() => undefined}
         setContent={setContent}
         setPanelContext={() => undefined}
+        status="idle"
         streaming={false}
       />,
     );
 
     expect(screen.getByRole('textbox', { name: 'Document' }).textContent).toContain('Draft.');
     expect(setContent).not.toHaveBeenCalled();
+  });
+
+  it('holds back a table row until it has streamed in whole', () => {
+    renderDocument({
+      content: '| Week | Goal |\n| --- | --- |\n| 1 | Ship |\n| 2 | Mile',
+      streaming: true,
+    });
+
+    expect(screen.getByRole('table').textContent).toContain('Ship');
+    expect(document.body.textContent).not.toContain('Mile');
   });
 
   it('undo never brings back content from before an outside update', () => {
@@ -160,6 +176,7 @@ describe('document kind component', () => {
         setActions={() => undefined}
         setContent={setContent}
         setPanelContext={() => undefined}
+        status="idle"
         streaming={false}
       />,
     );
@@ -176,12 +193,59 @@ describe('document kind component', () => {
     expect(setContent).not.toHaveBeenCalled();
   });
 
+  it('passes the content picked to an action, and clears "Saved to Files." after a few seconds', async () => {
+    const saveFile = vi.fn((_file: File) => Promise.resolve());
+    const adapter = {
+      loadManifest: () =>
+        Promise.resolve({ agents: [], defaultAgent: 'general', transcribe: false, files: true }),
+      saveFile,
+    } as unknown as ChatPlatformAdapter;
+
+    let actions: readonly ArtifactAction<string>[] = [];
+
+    render(
+      <ChatProvider adapter={adapter}>
+        <DocumentArtifact
+          artifact={artifact}
+          content="# Plan"
+          setActions={(next) => {
+            actions = next;
+          }}
+          setContent={() => undefined}
+          setPanelContext={() => undefined}
+          status="idle"
+          streaming={false}
+        />
+      </ChatProvider>,
+    );
+
+    await waitFor(() => expect(actions.map(({ label }) => label)).toContain('Save to Files'));
+
+    vi.useFakeTimers();
+
+    const save = actions.find(({ label }) => label === 'Save to Files')!;
+
+    await act(async () => {
+      await save.onSelect({ content: '# Plan, edited', title: 'Plan' });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(saveFile.mock.calls[0][0].size).toBe('# Plan, edited'.length);
+    expect(screen.getByText('Saved to Files.')).toBeTruthy();
+
+    await act(() => vi.advanceTimersByTimeAsync(4100));
+
+    expect(screen.queryByText('Saved to Files.')).toBeNull();
+
+    vi.useRealTimers();
+  });
+
   it('edits the markdown in the Source view from the ••• menu', () => {
     const { actions, setContent } = renderDocument({ content: '# Plan', streaming: false });
 
     expect(actions().map(({ label }) => label)).toEqual(['Source', 'Download markdown']);
 
-    act(() => actions()[0]?.onSelect());
+    act(() => void actions()[0]?.onSelect({ content: '# Plan', title: 'Plan' }));
 
     const source = screen.getByRole('textbox', { name: 'Markdown source' });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { getToolName } from 'ai';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '../../components/button.js';
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
@@ -24,6 +24,8 @@ type ArtifactInput = {
   kind?: unknown;
   title?: unknown;
   content?: unknown;
+  find?: unknown;
+  replace?: unknown;
 };
 
 type ArtifactOutput = {
@@ -34,13 +36,21 @@ type ArtifactOutput = {
   code?: unknown;
 };
 
-const VERBS: Record<string, [running: string, done: string, icon: IconName]> = {
-  artifact_create: ['Creating', 'Created', 'file'],
-  artifact_list: ['Listing', 'Listed', 'list'],
-  artifact_read: ['Reading', 'Read', 'eye'],
-  artifact_write: ['Writing', 'Wrote', 'pencil'],
-  artifact_edit: ['Editing', 'Edited', 'pencil'],
+type Verbs = [running: string, done: string, refused: string, icon: IconName];
+
+const VERBS: Record<string, Verbs> = {
+  artifact_create: ['Creating', 'Created', "Couldn't create", 'file'],
+  artifact_list: ['Listing', 'Listed', "Couldn't list", 'list'],
+  artifact_read: ['Reading', 'Read', "Couldn't read", 'eye'],
+  artifact_write: ['Writing', 'Wrote', "Couldn't write", 'pencil'],
+  artifact_edit: ['Editing', 'Edited', "Couldn't edit", 'pencil'],
 };
+
+const KIND_TOOL_VERBS: Verbs = ['Updating', 'Updated', "Couldn't update", 'pencil'];
+
+const CORE_TOOLS: readonly string[] = ARTIFACT_TOOL_SLUGS;
+
+const DIFF_LIMIT = 280;
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -89,7 +99,7 @@ function useArtifactCall(part: ToolPartValue) {
   const watched = useRef<string[]>([]);
   const live = part.state === 'input-streaming' || part.state === 'input-available';
   const streams = name === 'artifact_create' || name === 'artifact_write';
-  const changes = streams || name === 'artifact_edit';
+  const changes = streams || name === 'artifact_edit' || !CORE_TOOLS.includes(name);
   const label =
     text(input.title) ??
     text(output?.title) ??
@@ -195,13 +205,17 @@ function useArtifactCall(part: ToolPartValue) {
     streams,
   ]);
 
-  return { id, key, label, name, conflict };
+  return { id, input, key, label, name, conflict };
 }
 
-function title(name: string, status: ToolCardStatus, label: string): string {
-  const [running, done] = VERBS[name] ?? ['Using', 'Used'];
+function title(name: string, status: ToolCardStatus, label: string, refused: boolean): string {
+  const [running, done, couldNot] = VERBS[name] ?? KIND_TOOL_VERBS;
 
-  return `${status === 'running' ? running : done} ${label}`;
+  return `${refused ? couldNot : status === 'running' ? running : done} ${label}`;
+}
+
+function cut(value: string): string {
+  return value.length > DIFF_LIMIT ? `${value.slice(0, DIFF_LIMIT)}…` : value;
 }
 
 /**
@@ -211,28 +225,38 @@ function title(name: string, status: ToolCardStatus, label: string): string {
  */
 export function ArtifactToolCard({ part }: ToolRendererProps) {
   const panel = useSidePanel();
-  const { id, key, label, name, conflict } = useArtifactCall(part);
+  const { id, input, key, label, name, conflict } = useArtifactCall(part);
   const state = useArtifact(key);
-  const status = toolCardStatus(part);
+  const callStatus = toolCardStatus(part);
+  const [stoppedOnce, setStoppedOnce] = useState(false);
+
+  if (callStatus === 'running' && state.stopped && !stoppedOnce) setStoppedOnce(true);
+
+  const stopped = callStatus === 'running' && stoppedOnce;
+  const status: ToolCardStatus = stopped ? 'error' : callStatus;
   const shown = state.record?.title ?? label;
   const openable = id !== undefined || state.streaming;
   const isOpen = panel?.entry?.kind === 'artifact' && panel.entry.id === key;
+  const find = name === 'artifact_edit' ? text(input.find) : undefined;
+  const replace = typeof input.replace === 'string' ? input.replace : undefined;
 
   const subtitle = conflict
     ? 'The person edited it first; the agent will merge'
-    : state.streaming && status === 'running'
-      ? 'Agent editing'
-      : status === 'error' && part.state === 'output-error'
-        ? part.errorText
-        : undefined;
+    : stopped
+      ? 'Stopped before it finished, so nothing was saved'
+      : state.streaming && status === 'running'
+        ? 'Agent editing'
+        : status === 'error' && part.state === 'output-error'
+          ? part.errorText
+          : undefined;
 
   return (
     <ToolCard
       data-part="tool"
       data-artifact-call={name}
-      icon={VERBS[name]?.[2] ?? 'file'}
+      icon={(VERBS[name] ?? KIND_TOOL_VERBS)[3]}
       status={status}
-      title={title(name, status, shown)}
+      title={title(name, status, shown, conflict)}
       subtitle={subtitle}
       footer={
         openable && panel && !isOpen ? (
@@ -246,7 +270,13 @@ export function ArtifactToolCard({ part }: ToolRendererProps) {
           </Button>
         ) : undefined
       }
-    />
+    >
+      {find !== undefined && replace !== undefined && status === 'done' && !conflict ? (
+        <p className="fb-artifact-tool-card__diff">
+          <del>{cut(find)}</del> <ins>{cut(replace)}</ins>
+        </p>
+      ) : null}
+    </ToolCard>
   );
 }
 

@@ -23,7 +23,7 @@ import {
   $exportDocument,
   $importDocument,
   documentNodes,
-  documentTransformers,
+  documentShortcutTransformers,
 } from './markdown.js';
 
 const HYDRATE = 'fb-document-hydrate';
@@ -86,30 +86,33 @@ function MarkdownSync({
     editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
   }, [editor, markdown]);
 
-  useLayoutEffect(
-    () =>
-      editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState, tags }) => {
-        const selected = editorState.read(() => {
-          const selection = $getSelection();
+  useLayoutEffect(() => {
+    let selection: string | undefined;
 
-          return $isRangeSelection(selection)
-            ? selection.getTextContent().slice(0, DOCUMENT_SELECTION_LIMIT)
-            : '';
-        });
+    return editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState, tags }) => {
+      const selected = editorState.read(() => {
+        const current = $getSelection();
 
-        callbacks.current.onSelection(selected.trim() ? selected : undefined);
+        return $isRangeSelection(current)
+          ? current.getTextContent().slice(0, DOCUMENT_SELECTION_LIMIT).trim() || undefined
+          : undefined;
+      });
 
-        if (tags.has(HYDRATE) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
+      if (selected !== selection) {
+        selection = selected;
+        queueMicrotask(() => callbacks.current.onSelection(selected));
+      }
 
-        const next = editorState.read($exportDocument);
+      if (tags.has(HYDRATE) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
 
-        if (next === last.current) return;
+      const next = editorState.read($exportDocument);
 
-        last.current = next;
-        callbacks.current.onChange(next);
-      }),
-    [editor],
-  );
+      if (next === last.current) return;
+
+      last.current = next;
+      queueMicrotask(() => callbacks.current.onChange(next));
+    });
+  }, [editor]);
 
   return null;
 }
@@ -145,7 +148,7 @@ export function DocumentEditor({
       <CheckListPlugin />
       <LinkPlugin />
       <TablePlugin />
-      <MarkdownShortcutPlugin transformers={[...documentTransformers]} />
+      <MarkdownShortcutPlugin transformers={[...documentShortcutTransformers]} />
       <MarkdownSync markdown={markdown} onChange={onChange} onSelection={onSelection} />
     </LexicalComposer>
   );
