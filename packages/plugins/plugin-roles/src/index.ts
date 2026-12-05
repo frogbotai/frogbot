@@ -381,6 +381,10 @@ const rolesPluginDefinition = definePlugin<RolesResolvedOptions>({
     const fieldName = 'roles';
     const authCollection = config.collections.find(({ slug }) => slug === authSlug);
     if (!authCollection || authCollection.auth === undefined || authCollection.auth === false) {
+      if (options.fromClaims) {
+        throw new Error('[plugin-roles] fromClaims needs an auth-enabled users collection.');
+      }
+
       return withRolesType(
         {
           ...config,
