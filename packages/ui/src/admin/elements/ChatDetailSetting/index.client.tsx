@@ -15,6 +15,8 @@ const CHAT_DETAIL_PREFERENCE = 'chat-detail';
 
 const levels = ['verbose', 'normal', 'focus'] as const satisfies readonly ChatDetail[];
 
+type ChatDetailPick = ChatDetail | 'default';
+
 function isChatDetail(value: unknown): value is ChatDetail {
   return (levels as readonly unknown[]).includes(value);
 }
@@ -49,13 +51,13 @@ function ChatDetailSelect() {
   const { getPreference, setPreference } = usePreferences();
   const { i18n } = useTranslation();
   const t = (key: string) => i18n.t(key as Parameters<typeof i18n.t>[0]);
-  const [value, setValue] = useState<ChatDetail>('normal');
+  const [value, setValue] = useState<ChatDetailPick>();
 
   useEffect(() => {
     let current = true;
 
     void getPreference<unknown>(CHAT_DETAIL_PREFERENCE).then((saved) => {
-      if (current && isChatDetail(saved)) setValue(saved);
+      if (current) setValue(isChatDetail(saved) ? saved : 'default');
     });
 
     return () => {
@@ -63,10 +65,10 @@ function ChatDetailSelect() {
     };
   }, [getPreference]);
 
-  const options = levels.map((level) => ({
-    label: t(`frogbot:chatDetail_${level}`),
-    value: level,
-  }));
+  const options: { label: string; value: ChatDetailPick }[] = [
+    { label: t('frogbot:chatDetail_default'), value: 'default' },
+    ...levels.map((level) => ({ label: t(`frogbot:chatDetail_${level}`), value: level })),
+  ];
 
   return (
     <>
@@ -77,10 +79,12 @@ function ChatDetailSelect() {
         onChange={(option) => {
           const next = Array.isArray(option) ? option[0] : option;
 
-          if (!isChatDetail(next?.value)) return;
+          const picked = options.find((option) => option.value === next?.value)?.value;
 
-          setValue(next.value);
-          void setPreference(CHAT_DETAIL_PREFERENCE, next.value);
+          if (!picked) return;
+
+          setValue(picked);
+          void setPreference(CHAT_DETAIL_PREFERENCE, picked);
         }}
         options={options}
         value={options.find((option) => option.value === value)}

@@ -85,7 +85,7 @@ test('shows every level the agent’s chat.detail sets, with no detail control i
   await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
 });
 
-async function pickOnAccount(page: Page, label: 'Verbose' | 'Normal' | 'Focus') {
+async function pickOnAccount(page: Page, label: 'Agent default' | 'Verbose' | 'Normal' | 'Focus') {
   await page.goto('/account');
 
   const setting = page.locator('.payload-settings__chat-detail');
@@ -116,6 +116,12 @@ test('a level picked on the account page, next to Theme, wins over the agent’s
 
   const chat = page.url();
 
+  await page.goto('/account');
+
+  await expect(page.locator('.payload-settings__chat-detail .rs__single-value')).toHaveText(
+    'Agent default',
+  );
+
   await pickOnAccount(page, 'Focus');
   await page.reload();
 
@@ -134,6 +140,11 @@ test('a level picked on the account page, next to Theme, wins over the agent’s
   await page.goto(chat);
 
   await expect(thread(page).locator('[data-part="run"]:visible').first()).toBeVisible();
+
+  await pickOnAccount(page, 'Agent default');
+  await page.goto(chat);
+
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
 });
 
 type Box = { x: number; y: number; width: number; height: number };
