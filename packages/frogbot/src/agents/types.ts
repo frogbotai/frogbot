@@ -112,6 +112,11 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
    * reads and replies, and 5 minutes for one-off, schedule and trigger runs, whose steps are seconds apart.
    */
   promptCache?: { ttl?: PromptCacheTtl };
+  /**
+   * Gives the agent `chat_search` and `chat_read` over the person's own earlier chats. `true`
+   * reads their chats with every agent they can still use; `{ chats: 'agent' }` only this agent's.
+   */
+  chatSearch?: boolean | { chats: 'all' | 'agent' };
   tools?: readonly (AnyTool | PieceAction | PieceInstance | MCPServer)[];
   inheritTools?: false;
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];

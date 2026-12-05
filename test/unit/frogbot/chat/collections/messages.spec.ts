@@ -66,6 +66,7 @@ describe('defaultMessagesCollection', () => {
       'role',
       'parts',
       'metadata',
+      'text',
       'status',
       'delivery',
       'model',
@@ -176,6 +177,32 @@ describe('defaultMessagesCollection', () => {
     } as never);
 
     expect(data).toMatchObject({ usage: { totalTokens: 5 } });
+  });
+
+  it('keeps a hidden, read-only text copy of the parts in step with each write', async () => {
+    const hook = collection.hooks?.beforeChange?.[0];
+    const text = field('text') as {
+      admin?: { hidden?: boolean };
+      access?: { create?: FieldAccess; update?: FieldAccess };
+    };
+
+    expect(text.admin?.hidden).toBe(true);
+    expect(await text.access?.update?.({ req: reqWithUser('u1') } as never)).toBe(false);
+
+    const updated = await hook?.({
+      data: { parts: [{ type: 'text', text: 'Acme pays net 30.' }] },
+      context: {},
+      originalDoc: { role: 'assistant', text: '' },
+    } as never);
+
+    const untouched = await hook?.({
+      data: { status: 'active' },
+      context: {},
+      originalDoc: { role: 'assistant', text: 'Kept.' },
+    } as never);
+
+    expect(updated).toMatchObject({ text: 'Acme pays net 30.' });
+    expect(untouched).not.toHaveProperty('text');
   });
 
   describe('access', () => {

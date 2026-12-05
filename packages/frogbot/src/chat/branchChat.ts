@@ -44,6 +44,9 @@ type MessageDocument = {
   createdAt: string;
 };
 
+/** Starts the id of every message `branchChat` copies into a new chat. */
+export const BRANCH_ID_PREFIX = 'branch-';
+
 function duplicateBase(title: string): string {
   return title.replace(/ \((\d+)\)$/, '').trim();
 }
@@ -144,7 +147,7 @@ export async function branchChat({
       overrideAccess: true,
     });
 
-    const idPrefix = `branch-${generateId()}`;
+    const idPrefix = `${BRANCH_ID_PREFIX}${generateId()}`;
     const width = String(messages.length - 1).length;
 
     for (const [index, message] of messages.entries()) {

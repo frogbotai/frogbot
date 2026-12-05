@@ -48,6 +48,7 @@ import type {
 } from './auth/types.js';
 import { generateImportMap } from './bin/generateImportMap/index.js';
 import { initializeChannelHost, shutdownChannelHost } from './channels/host.js';
+import { queueChatSearchBackfill } from './chat/search/backfill.js';
 import type { Collection } from './collections/config/types.js';
 import type {
   BulkResult,
@@ -520,6 +521,8 @@ async function initialize(
     }
 
     if (frogbot.config._internal.autonumbers.length) await ensureAutonumbers(frogbot);
+
+    await queueChatSearchBackfill(frogbot);
 
     if (options.onInit) {
       await options.onInit(frogbot);

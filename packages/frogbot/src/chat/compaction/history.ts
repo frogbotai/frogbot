@@ -103,7 +103,8 @@ export async function toCompactedModelMessages(props: AgentModelMessagesProps) {
   });
 }
 
-function latestCompaction(
+/** The newest completed compaction with a summary, and the index of the message holding it. */
+export function latestCompaction(
   messages: readonly UIMessage[],
 ): { index: number; part: CompactionPart } | undefined {
   for (let index = messages.length - 1; index >= 0; index--) {

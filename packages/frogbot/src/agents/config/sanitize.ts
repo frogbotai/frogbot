@@ -1,5 +1,6 @@
 import { defaultAccessFn, type SanitizedAIBase } from '../../ai/config/sanitize.js';
 import { getConfiguredChatModelIds, getConfiguredModelIds } from '../../ai/models.js';
+import { withChatSearchTools } from '../../chat/search/agent.js';
 import type { ValidationMode } from '../../config/validationContext.js';
 import { sanitizeMCPServers } from '../../mcp/server.js';
 import type { MCPServer } from '../../mcp/types.js';
@@ -305,6 +306,12 @@ function sanitizeAgentList({
     agentTools = withMemoryTools({
       memory: agent.memory,
       root: memory,
+      slug: agent.slug,
+      tools: agentTools,
+    });
+
+    agentTools = withChatSearchTools({
+      chatSearch: agent.chatSearch,
       slug: agent.slug,
       tools: agentTools,
     });

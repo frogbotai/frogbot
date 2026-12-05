@@ -106,6 +106,7 @@ describe('assistant message persistence', () => {
       version: 2,
       data: {
         parts: message.parts,
+        text: 'Hello',
         metadata: { source: 'agent' },
         usage: expect.objectContaining({ inputTokens: 3, outputTokens: 4, totalTokens: 7 }),
       },

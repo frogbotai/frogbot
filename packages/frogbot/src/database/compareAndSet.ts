@@ -14,6 +14,8 @@ export type CompareAndSetProps = {
   collection: string;
   where: Where;
   data: Record<string, unknown>;
+  /** Set `updatedAt` to now. Default `true`; a backfill that doesn't change the record passes `false`. */
+  touch?: boolean;
 };
 
 export type UpdateIfVersionProps = {
@@ -31,9 +33,10 @@ export async function compareAndSet({
   collection,
   where,
   data,
+  touch = true,
 }: CompareAndSetProps): Promise<boolean> {
   const database = getDatabase(req);
-  const update = { ...data, updatedAt: new Date().toISOString() };
+  const update = touch ? { ...data, updatedAt: new Date().toISOString() } : data;
 
   if (MONGO_PACKAGES.has(database.packageName)) {
     const result = await database.updateOne({
