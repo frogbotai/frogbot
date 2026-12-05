@@ -214,7 +214,7 @@ The issuer must be `https`, except on `localhost`. FrogBot keeps the discovery d
 Okta doesn't reliably send `email_verified`, so when the claim is missing `createOkta()` trusts the email from your Okta org's directory. An email Okta marks unverified is still refused. Anyone who can change their email in that org can sign in as the FrogBot user with that email. Keep Okta's default, which makes people verify a new email. Turn on `trustEmail` for another provider only under the same condition.
 </Warning>
 
-Signing out ends the FrogBot session, not the Okta one. FrogBot doesn't turn Okta groups into roles on its own. Pass them with `claims: ['groups']` and read them in a [`beforeSignIn`](/hooks/collections#beforesignin) hook.
+Signing out ends the FrogBot session, not the Okta one. To give people roles from their Okta groups, use [`rolesPlugin({ fromClaims })`](/plugins/roles#roles-from-sign-in-claims), or read the groups in a [`beforeSignIn`](/hooks/collections#beforesignin) hook.
 
 ## Identity and local verification
 
