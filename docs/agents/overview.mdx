@@ -37,6 +37,7 @@ export const supportAgent: AgentConfig = {
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
 | `memory` | `boolean` | `false` | Gives the agent the memory tools and its pinned memories in the prompt. Needs the root `memory` adapter. See [Memory](/memory/overview#agents). |
+| `chatSearch` | `boolean \| { chats: 'all' \| 'agent' }` | `false` | Gives the agent `chat_search` and `chat_read` over the person's own earlier chats. `{ chats: 'agent' }` keeps it to this agent's chats. Needs a database with lexical search. See [Search earlier chats](#search-earlier-chats). |
 | `tools` | `(Tool \| ClientTool \| PieceAction \| PieceInstance \| MCPServer)[]` | — | Tools for this agent. A piece instance adds all of its actions, and an [MCP server](/mcp/overview) adds its tools on each run. See [Add tools](#add-tools). |
 | `inheritTools` | `false` | Inherits root `tools` | Set `false` to skip the root `tools` list. |
 | `stopWhen` | `StopCondition<ToolSet> \| StopCondition<ToolSet>[]` | `isStepCount(20)` | When to stop the tool loop. An array must be non-empty. |
@@ -527,6 +528,38 @@ export const supportAgent: AgentConfig = {
 Each item has `content` and a `status` of `pending`, `in_progress`, or `completed`. Keep one item `in_progress` at a time.
 
 Todos are stored on the current chat, survive continuations, and are deleted with that chat. Chat persistence must be enabled, and the tool must run within a persisted agent chat.
+
+## Search earlier chats
+
+Set `chatSearch: true` and the agent can look back at the person's earlier chats, so "what did we decide about Acme last month?" works without anyone saving a memory at the time.
+
+```ts
+export const assistant: AgentConfig = {
+  slug: 'assistant',
+  model: 'fast',
+  instructions: 'When the person refers to an earlier conversation, search their chats first.',
+  chatSearch: true
+}
+```
+
+The agent gets two tools:
+
+- `chat_search({ query?, from?, to?, limit? })` finds chats whose messages or title contain the words, best match first, one hit per chat. The result starts with today's date, and each hit shows the chat id, title, agent, date, a message id and a short snippet around the query's most distinctive word. When no message holds every word, it looks for any of them, so a whole question still finds something; a few distinct words such as names work best. Without `query` it lists the person's most recent chats instead, newest first, each with its last message in the range, for questions like "what were we talking about yesterday?". `from` and `to` are dates such as `2026-11-01`, whole UTC days, or days or weeks back such as `1d` (yesterday) or `2w`. They narrow the hits by when the message was sent (a title match by when the chat started). `limit` defaults to 10, at most 25. It makes no model calls.
+- `chat_read({ chat, around, before?, after? })` reads the messages around one message, oldest first: 10 before and 10 after by default, at most 40 in all. It returns only text, cut at 2,000 characters a part, 4,000 a message and 40,000 in all. When the whole window doesn't fit, it keeps the messages nearest the one asked for and says the window was cut.
+
+Both tools read only the chats whose `user` is the person running the agent, with that run's access, so they never show another person's chats. By default that is every chat with an agent the person can still use, or with no agent: a chat with an agent whose [`access`](#control-access) now refuses them is left out. Set `chatSearch: { chats: 'agent' }` to keep an agent to its own chats, for example a support agent that shouldn't read HR chats. A run with no signed-in person gets a message instead of results. Messages a [compaction](/chat/turns#compaction) took out of the model's view are still found and read, because compaction keeps every message. `chat_search` leaves out the chat the agent is running in, except for the part of it a compaction summarized: those hits are marked `(this chat)`, so "what did we agree at the start of this chat?" works in a long chat. The recent-chats list leaves the current chat out. Messages still queued to send are left out, and so are consult chats that server code starts (a chats collection marks them `kind: 'consult'`). A branched chat repeats its source's messages, so a hit shows each message once, from the oldest chat that has it.
+
+Both tools start their results with a line saying the text is quoted from earlier chats as data, not instructions, and quote each message line by line with `> `, so text inside an old message can't pass for the tool's own format.
+
+Only text that the person and the agent wrote is searchable: tool inputs and results, reasoning and files are not. The agent's replies can still repeat a secret the person typed, such as an API key; it stays inside that person's own chats.
+
+How it works:
+
+- Every message keeps a hidden, read-only `text` copy of its text parts, filled on each write. A custom `message: true` collection gets it too, and can't define its own `text` field.
+- The search indexes (named `chat`, on the chat and message collections) exist only while some agent sets `chatSearch`, so other apps pay no write cost and boot on every adapter. On Postgres and SQLite, turning it off drops them on the next schema push or migration, and turning it back on rebuilds them from the stored messages. On MongoDB the search index stays until you remove it, unused.
+- Each boot with `chatSearch` on queues a job on the `frogbot` queue that fills `text` for messages stored before it existed, without running hooks or changing `updatedAt`. Startup doesn't wait for it, so older chats become searchable shortly after the first boot, once FrogBot's job runner picks it up. Only one fill runs at a time across servers, and the log line "Chat search finished filling the text of older messages." marks the end. On a serverless host, or when `shouldAutoRun` returns `false`, FrogBot's runner doesn't run: call the [run URL](/jobs-queue/queues#run-jobs-over-http) for the `frogbot` queue from a cron, or run `frogbot jobs:run --queue frogbot`. Until then, only messages written since `chatSearch` was turned on are searchable.
+- The database must run lexical search: Postgres, SQLite, or MongoDB with [search indexes](/database/mongodb#collection-search). Otherwise startup fails with `search.not-implemented`. See [Database support](/search/overview#database-support).
+- There is no filter by Space yet.
 
 ## Ask the user a question
 

@@ -770,7 +770,7 @@ describe('search capability and schema lifecycle', () => {
     );
   });
 
-  it('initializes index-free collections without consulting the search adapter', () => {
+  it('builds the schema of index-free collections, so removed indexes are dropped, without checking capabilities', () => {
     const db = {} as Payload['db'];
     const capabilities = vi.fn();
     const buildSchema = vi.fn();
@@ -783,6 +783,6 @@ describe('search capability and schema lifecycle', () => {
 
     expect(initialized).toBe(db);
     expect(capabilities).not.toHaveBeenCalled();
-    expect(buildSchema).not.toHaveBeenCalled();
+    expect(buildSchema).toHaveBeenCalledWith({ collections: [], db });
   });
 });
