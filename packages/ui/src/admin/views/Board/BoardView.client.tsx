@@ -1,17 +1,12 @@
 'use client';
 
-import {
-  RelationshipProvider,
-  toast,
-  useConfig,
-  useListQuery,
-  useTableColumns,
-} from '@payloadcms/ui';
+import { toast, useConfig, useListQuery, useTableColumns } from '@payloadcms/ui';
 import type { PopulateType } from 'payload';
 import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Board, type BoardColumnState } from '../../../board/Board.js';
 import { BoardAddButton, InlineAddCard } from '../../../board/InlineAddCard.js';
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
 import { appendQuery, getPath, setPath } from '../cells.js';
 import { adjustGroupCount, buildGroupWhere, getGroupValueKey } from '../groups/keys.js';

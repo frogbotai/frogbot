@@ -4,7 +4,6 @@ import { getTranslation } from '@payloadcms/translations';
 import {
   ListSelection,
   PageControls,
-  RelationshipProvider,
   SelectionProvider,
   TableColumnsProvider,
   useAuth,
@@ -21,6 +20,7 @@ import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import type { ViewTab } from '../../elements/ViewTabs/index.client.js';
 import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
 import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';

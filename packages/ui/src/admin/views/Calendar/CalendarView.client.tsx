@@ -2,7 +2,6 @@
 
 import { getTranslation } from '@payloadcms/translations';
 import {
-  RelationshipProvider,
   toast,
   useConfig,
   useListQuery,
@@ -23,6 +22,7 @@ import { getFloatingRange, getVisibleRange } from '../../../calendar/core/index.
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { appendQuery, getPath, setPath } from '../cells.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
