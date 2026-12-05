@@ -37,6 +37,10 @@ export default await buildTestConfig({
       }
     : {}),
   admin: { user: 'users' },
+  ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: { apiKey: 'test-key' } } },
+  agents: [
+    { slug: 'general', model: 'openai/gpt-5.4-mini', instructions: 'Help.', access: () => true },
+  ],
   collections: [Users, Files],
   plugins: [drivePlugin()],
 });

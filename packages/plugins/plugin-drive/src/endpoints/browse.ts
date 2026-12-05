@@ -2,11 +2,14 @@ import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
 import { driveError } from '../errors.js';
-import { type DriveRuntime, parentOf, relationId } from '../runtime.js';
-import type { DriveBrowseResult, DriveEntry, DriveItemKind } from '../types.js';
+import { markedItems, marksFor } from '../marks.js';
+import { collectionOf, type DriveRuntime, parentOf, relationId } from '../runtime.js';
+import type { DriveBrowseResult, DriveEntry, DriveItemKind, DriveView } from '../types.js';
 import { failure, isDocID, isRecord, requireUser } from './shared.js';
 
 export const BROWSE_PAGE = 50;
+
+const TRASH_BATCH = 200;
 
 type SortKey = 'name' | 'updatedAt';
 
@@ -15,6 +18,10 @@ type Cursor = { kind: DriveItemKind; value: string; id: DocID };
 type Order = { key: SortKey; descending: boolean };
 
 const SORTS = new Set(['name', '-name', 'updatedAt', '-updatedAt']);
+
+const VIEWS = new Set<string>(['shared', 'recent', 'starred', 'trash']);
+
+type Row = { kind: DriveItemKind; doc: Record<string, unknown> };
 
 function encodeCursor(cursor: Cursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
@@ -39,10 +46,6 @@ function decodeCursor(value: string | null): Cursor | undefined {
   throw driveError('drive.invalid', 'The cursor is not one this endpoint gave.');
 }
 
-function nameField(kind: DriveItemKind): string {
-  return kind === 'folder' ? 'name' : 'filename';
-}
-
 function after(field: string, { descending }: Order, cursor: Cursor): Where {
   const past = descending ? 'less_than' : 'greater_than';
 
@@ -54,11 +57,15 @@ function after(field: string, { descending }: Order, cursor: Cursor): Where {
   };
 }
 
-function toEntry(kind: DriveItemKind, doc: Record<string, unknown>): DriveEntry {
+function toEntry(
+  runtime: DriveRuntime,
+  kind: DriveItemKind,
+  doc: Record<string, unknown>,
+): DriveEntry {
   return {
     kind,
     id: doc.id as DocID,
-    name: String(doc[nameField(kind)] ?? ''),
+    name: String(doc['name'] ?? ''),
     ...(kind === 'file'
       ? {
           mimeType: (doc.mimeType as string | null | undefined) ?? null,
@@ -66,6 +73,7 @@ function toEntry(kind: DriveItemKind, doc: Record<string, unknown>): DriveEntry 
         }
       : {}),
     owner: relationId(doc.owner) ?? null,
+    parent: parentOf(runtime, doc) ?? null,
     updatedAt: String(doc.updatedAt ?? ''),
     deletedAt: (doc.deletedAt as string | null | undefined) ?? null,
   };
@@ -90,7 +98,7 @@ async function page({
   limit: number;
   trash: boolean;
 }): Promise<Record<string, unknown>[]> {
-  const field = order.key === 'name' ? nameField(kind) : 'updatedAt';
+  const field = order.key === 'name' ? 'name' : 'updatedAt';
   const sign = order.descending ? '-' : '';
   const { docs } = await req.frogbot.find({
     collection: kind === 'folder' ? runtime.foldersSlug : runtime.filesSlug,
@@ -104,6 +112,91 @@ async function page({
   });
 
   return docs;
+}
+
+async function entries(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  rows: readonly Row[],
+): Promise<DriveEntry[]> {
+  const marks = await marksFor(
+    req,
+    rows.map(({ kind, doc }) => ({ kind, id: doc.id as DocID })),
+  );
+
+  return rows.map(({ kind, doc }) => {
+    const mark = marks.get(`${kind}:${String(doc.id)}`);
+
+    return {
+      ...toEntry(runtime, kind, doc),
+      starred: mark?.starred === true,
+      openedAt: mark?.openedAt ?? null,
+    };
+  });
+}
+
+async function markedRows(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  view: 'recent' | 'starred',
+  q: string,
+): Promise<Row[]> {
+  const marks = await markedItems(req, view);
+  const found = new Map<string, Record<string, unknown>>();
+
+  for (const kind of ['folder', 'file'] as const) {
+    const ids = marks.filter((mark) => mark.kind === kind).map(({ item }) => item);
+
+    if (ids.length === 0) continue;
+
+    const { docs } = await req.frogbot.find({
+      collection: collectionOf(runtime, kind),
+      where: q ? { and: [{ id: { in: ids } }, { name: { like: q } }] } : { id: { in: ids } },
+      depth: 0,
+      pagination: false,
+      overrideAccess: false,
+      req,
+    });
+
+    for (const doc of docs) found.set(`${kind}:${String(doc.id)}`, doc);
+  }
+
+  return marks
+    .flatMap(({ kind, item }) => {
+      const doc = found.get(`${kind}:${item}`);
+
+      return doc ? [{ kind, doc }] : [];
+    })
+    .slice(0, BROWSE_PAGE);
+}
+
+async function trashTops(runtime: DriveRuntime, req: FrogBotRequest, rows: Row[]): Promise<Row[]> {
+  const parents = [
+    ...new Set(rows.map(({ doc }) => parentOf(runtime, doc)).filter((id) => id !== undefined)),
+  ];
+
+  if (parents.length === 0) return rows;
+
+  const { docs } = await req.frogbot.find({
+    collection: runtime.foldersSlug,
+    where: { id: { in: parents } },
+    select: { deletedAt: true },
+    depth: 0,
+    trash: true,
+    pagination: false,
+    overrideAccess: true,
+    req,
+  });
+
+  const trashedAt = new Map(docs.map((doc) => [String(doc.id), doc.deletedAt]));
+
+  return rows.filter(({ doc }) => {
+    const parent = parentOf(runtime, doc);
+
+    return (
+      parent === undefined || !doc.deletedAt || trashedAt.get(String(parent)) !== doc.deletedAt
+    );
+  });
 }
 
 async function breadcrumb(
@@ -140,8 +233,11 @@ async function breadcrumb(
 
 /**
  * `GET /api/drive/browse`: a folder's child folders, then its files, as one sorted page of up to
- * 50, with the breadcrumb of the folders above it the person can open. `q` matches names across
- * Drive, `view=trash` lists trashed items, and `cursor` continues from the last page.
+ * 50, with the breadcrumb of the folders above it the person can open. At the root it lists what
+ * the person owns. `q` matches names across Drive, and `cursor` continues from the last page.
+ * `view` lists `shared` (shared with the person directly), `recent` (opened, newest first, up to
+ * 50), `starred`, or `trash` (what the person owns in the trash, each trashed folder standing for
+ * what went with it).
  */
 export function browseEndpoint(runtime: DriveRuntime): Endpoint {
   return {
@@ -156,7 +252,31 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
         const folder = folderParam ? folderParam : undefined;
         const sort = params.get('sort') ?? 'name';
         const q = params.get('q')?.trim().slice(0, 200) ?? '';
-        const trash = params.get('view') === 'trash';
+        const viewParam = params.get('view');
+        const only = params.get('kind');
+
+        if (only !== null && only !== 'file' && only !== 'folder') {
+          throw driveError('drive.invalid', 'Kind file or folder.');
+        }
+
+        if (viewParam !== null && !VIEWS.has(viewParam)) {
+          throw driveError('drive.invalid', 'View shared, recent, starred or trash.');
+        }
+
+        const view = (viewParam ?? undefined) as DriveView | undefined;
+        const trash = view === 'trash';
+        const me = (req.user as { id: DocID }).id;
+
+        if (view === 'recent' || view === 'starred') {
+          const result: DriveBrowseResult = {
+            breadcrumb: [],
+            items: await entries(runtime, req, await markedRows(runtime, req, view, q)),
+            nextCursor: null,
+          };
+
+          return Response.json(result);
+        }
+
         const requested = Number(params.get('limit') ?? BROWSE_PAGE);
         const limit = Number.isInteger(requested)
           ? Math.min(Math.max(requested, 1), BROWSE_PAGE)
@@ -184,69 +304,120 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
           });
         }
 
-        const scope = (kind: DriveItemKind): Where[] => {
-          if (trash) return [{ deletedAt: { exists: true } }];
+        const roles = runtime.resolveRoles(req);
+        const sharedWithMe: Where[] = [
+          { owner: { not_equals: me } },
+          {
+            or: [
+              { 'grants.user': { equals: me } },
+              { 'grants.to': { equals: 'everyone' } },
+              ...(roles.length > 0 ? [{ 'grants.role': { in: roles } }] : []),
+            ],
+          },
+        ];
 
-          const named: Where[] = q ? [{ [nameField(kind)]: { like: q } }] : [];
+        const scope = (): Where[] => {
+          const named: Where[] = q ? [{ name: { like: q } }] : [];
+
+          if (trash) return [...named, { deletedAt: { exists: true } }, { owner: { equals: me } }];
+
+          if (view === 'shared') return [...named, ...sharedWithMe];
 
           if (q && folder === undefined) return named;
 
           return [
             ...named,
             folder === undefined
-              ? { [runtime.folderField]: { exists: false } }
+              ? { and: [{ [runtime.folderField]: { exists: false } }, { owner: { equals: me } }] }
               : { [runtime.folderField]: { equals: folder } },
           ];
         };
 
-        const rows: { kind: DriveItemKind; doc: Record<string, unknown> }[] = [];
+        const fetchRows = async (from: Cursor | undefined, count: number): Promise<Row[]> => {
+          const rows: Row[] = [];
 
-        if (!cursor || cursor.kind === 'folder') {
-          const folders = await page({
-            runtime,
-            req,
-            kind: 'folder',
-            base: scope('folder'),
-            order,
-            cursor,
-            limit: limit + 1,
-            trash,
-          });
+          if (only !== 'file' && (!from || from.kind === 'folder')) {
+            const folders = await page({
+              runtime,
+              req,
+              kind: 'folder',
+              base: scope(),
+              order,
+              cursor: from,
+              limit: count,
+              trash,
+            });
 
-          rows.push(...folders.map((doc) => ({ kind: 'folder' as const, doc })));
+            rows.push(...folders.map((doc) => ({ kind: 'folder' as const, doc })));
+          }
+
+          if (only !== 'folder' && rows.length < count) {
+            const files = await page({
+              runtime,
+              req,
+              kind: 'file',
+              base: scope(),
+              order,
+              cursor: from?.kind === 'file' ? from : undefined,
+              limit: count - rows.length,
+              trash,
+            });
+
+            rows.push(...files.map((doc) => ({ kind: 'file' as const, doc })));
+          }
+
+          return rows;
+        };
+
+        const cursorOf = ({ kind, doc }: Row): Cursor => ({
+          kind,
+          value: String(doc[order.key === 'name' ? 'name' : 'updatedAt'] ?? ''),
+          id: doc.id as DocID,
+        });
+
+        let shown: Row[] = [];
+        let next: Cursor | undefined;
+
+        if (trash) {
+          let from = cursor;
+          let consumed: Row | undefined;
+
+          scan: for (;;) {
+            const batch = await fetchRows(from, TRASH_BATCH);
+            const tops = new Set((await trashTops(runtime, req, batch)).map(({ doc }) => doc));
+
+            for (const row of batch) {
+              if (tops.has(row.doc)) {
+                if (shown.length === limit) {
+                  next = consumed && cursorOf(consumed);
+                  break scan;
+                }
+
+                shown.push(row);
+              }
+
+              consumed = row;
+            }
+
+            const last = batch.at(-1);
+
+            if (batch.length < TRASH_BATCH || !last) break;
+
+            from = cursorOf(last);
+          }
+        } else {
+          const rows = await fetchRows(cursor, limit + 1);
+          const last = rows.length > limit ? rows[limit - 1] : undefined;
+
+          shown = rows.slice(0, limit);
+          next = last && cursorOf(last);
         }
 
-        if (rows.length <= limit) {
-          const files = await page({
-            runtime,
-            req,
-            kind: 'file',
-            base: scope('file'),
-            order,
-            cursor: cursor?.kind === 'file' ? cursor : undefined,
-            limit: limit + 1 - rows.length,
-            trash,
-          });
-
-          rows.push(...files.map((doc) => ({ kind: 'file' as const, doc })));
-        }
-
-        const shown = rows.slice(0, limit);
-        const last = shown.at(-1);
-        const nextCursor =
-          rows.length > limit && last
-            ? encodeCursor({
-                kind: last.kind,
-                value: String(
-                  last.doc[order.key === 'name' ? nameField(last.kind) : 'updatedAt'] ?? '',
-                ),
-                id: last.doc.id as DocID,
-              })
-            : null;
+        const nextCursor = next ? encodeCursor(next) : null;
 
         const result: DriveBrowseResult = {
           breadcrumb: folder === undefined ? [] : await breadcrumb(runtime, req, folder),
-          items: shown.map(({ kind, doc }) => toEntry(kind, doc)),
+          items: await entries(runtime, req, shown),
           nextCursor,
         };
 

@@ -42,7 +42,7 @@ export const RESTORE_CONTEXT_KEY = 'driveRestore';
 
 const RESERVED = ['owner', 'grants', 'readers', 'editors', 'drivePending'];
 
-const FILE_RESERVED = ['sha256', 'text'];
+const FILE_RESERVED = ['name', 'sha256', 'text'];
 
 function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
   return async ({ req, id, data }) => {
@@ -147,9 +147,14 @@ function refuseUneditableParent(runtime: DriveRuntime): FieldHook {
 
 function fileFields(): Field[] {
   return [
+    { name: 'name', type: 'text', index: true, admin: { position: 'sidebar' } },
     { name: 'sha256', type: 'text', index: true, admin: { readOnly: true, hidden: true } },
     { name: 'text', type: 'textarea', admin: { hidden: true, readOnly: true } },
   ];
+}
+
+function nameOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 function changedFolders(req: FrogBotRequest): Set<string> {
@@ -232,6 +237,25 @@ function assertFree(slug: string, fields: Field[], names: string[]): void {
   }
 }
 
+function numericParent<T extends Record<string, unknown> | undefined>(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  data: T,
+): T {
+  const raw = data?.[runtime.folderField];
+
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return data;
+
+  const { payload } = toPayloadRequest(req);
+  const idType = payload.collections[runtime.foldersSlug]?.customIDType ?? payload.db.defaultIDType;
+
+  if (idType !== 'number') return data;
+
+  const id = Number(raw);
+
+  return Number.isSafeInteger(id) ? { ...data, [runtime.folderField]: id } : data;
+}
+
 /** Adds Drive's fields, access and hooks to the files or folders collection. */
 export function withDrive(
   runtime: DriveRuntime,
@@ -283,6 +307,10 @@ export function withDrive(
               },
             ],
           }),
+      beforeValidate: [
+        ...(hooks.beforeValidate ?? []),
+        ({ data, req }) => numericParent(runtime, req, data),
+      ],
       beforeChange: [
         ...(hooks.beforeChange ?? []),
         async ({ data: incoming, originalDoc, operation, req }) => {
@@ -356,6 +384,10 @@ export function withDrive(
                 : (source?.sha256 ?? null);
 
             next.text = restoring ? (data.text ?? null) : (source?.text ?? null);
+
+            next.name = restoring
+              ? (original.name ?? data.filename)
+              : (nameOf(data.name) ?? nameOf(original?.name) ?? nameOf(data.filename) ?? null);
           }
 
           return next;

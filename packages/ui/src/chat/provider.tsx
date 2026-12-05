@@ -19,6 +19,7 @@ import type { ComposerCommand, MentionSource } from './composer/context.js';
 import type { ComposerFeature } from './composer/features.js';
 import type { ComposerHistoryStorage } from './composer/history.js';
 import type { DataRenderer } from './data-part.js';
+import { useChatExtensions } from './extensions.js';
 import type { ChatRecordPanelProps } from './panel/entries.js';
 import type { FileViewer } from './panel/file-viewers.js';
 import { ToolViewsProvider } from './panel/tool-views.js';
@@ -58,7 +59,7 @@ const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
  * admin's record panel, record links, file viewers and artifact kinds.
  */
 export function ChatProvider({
-  adapter,
+  adapter: baseAdapter,
   artifactKinds,
   children,
   commands,
@@ -68,7 +69,7 @@ export function ChatProvider({
   detail,
   faviconUrl,
   fileViewers,
-  mentionSources,
+  mentionSources: ownMentionSources,
   recordFromHref,
   recordPanel,
   sourceHref,
@@ -102,6 +103,20 @@ export function ChatProvider({
 }) {
   const parent = use(ChatContext);
   const kinds = artifactKinds ?? parent?.artifactKinds ?? NO_KINDS;
+  const extensions = useChatExtensions();
+  const adapter = useMemo(
+    () => (extensions.saveFile ? { ...baseAdapter, saveFile: extensions.saveFile } : baseAdapter),
+    [baseAdapter, extensions.saveFile],
+  );
+
+  const mentionSources = useMemo(
+    () =>
+      extensions.mentionSources?.length
+        ? [...(ownMentionSources ?? []), ...extensions.mentionSources]
+        : ownMentionSources,
+    [ownMentionSources, extensions.mentionSources],
+  );
+
   const [state, setState] = useState<Pick<ChatProviderValue, 'manifest' | 'error' | 'loading'>>({
     loading: true,
   });
@@ -116,7 +131,7 @@ export function ChatProvider({
 
       controller = current;
 
-      adapter
+      baseAdapter
         .loadManifest({ signal: current.signal })
         .then((manifest) => {
           if (current.signal.aborted) return;
@@ -148,7 +163,7 @@ export function ChatProvider({
       window.removeEventListener('focus', load);
       controller?.abort();
     };
-  }, [adapter]);
+  }, [baseAdapter]);
 
   const kindToolRenderers = useMemo(() => {
     const slugs = new Set(state.manifest?.agents.flatMap((agent) => agent.artifactTools ?? []));
@@ -176,7 +191,7 @@ export function ChatProvider({
         sourceHref: sourceHref ?? parent?.sourceHref,
       }}
     >
-      <ArtifactsProvider adapter={adapter} kinds={kinds}>
+      <ArtifactsProvider adapter={baseAdapter} kinds={kinds}>
         <ToolViewsProvider>{children}</ToolViewsProvider>
       </ArtifactsProvider>
     </ChatContext>

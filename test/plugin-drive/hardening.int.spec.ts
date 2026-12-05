@@ -344,6 +344,13 @@ describe('Drive hardening', () => {
       });
     }
 
+    await booted.frogbot.db.updateOne({
+      collection: 'files',
+      id: inside.id,
+      data: { name: null },
+      returning: false,
+    });
+
     expect(await canRead(booted, ana, 'files', inside.id)).toBe(false);
 
     await booted.frogbot.jobs.queue({
@@ -357,6 +364,7 @@ describe('Drive hardening', () => {
 
     expect((await stored('folders', box.id))?.owner).toBe(ana.id);
     expect((await stored('files', inside.id))?.owner).toBe(ana.id);
+    expect((await stored('files', inside.id))?.name).toBe(inside.filename);
     expect(await canRead(booted, ana, 'files', inside.id)).toBe(true);
     expect(await canRead(booted, sam, 'files', inside.id)).toBe(false);
   });

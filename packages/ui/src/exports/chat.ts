@@ -54,6 +54,13 @@ export type { ChatContextPart } from '../chat/context-chips.js';
 export { copyMarkdown } from '../chat/copy-markdown.js';
 export type { DataPartValue, DataRenderer } from '../chat/data-part.js';
 export { DataPart } from '../chat/data-part.js';
+export {
+  type ChatExtensions,
+  ChatExtensionsProvider,
+  isAbort,
+  saveFileLabel,
+  useChatExtensions,
+} from '../chat/extensions.js';
 export { FilePart } from '../chat/file-part.js';
 export type { PageContextPartData, PastePartData, PromptPartData } from '../chat/flag-parts.js';
 export { formatMessageTimestamp } from '../chat/format-timestamp.js';

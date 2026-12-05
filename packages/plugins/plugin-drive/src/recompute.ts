@@ -326,8 +326,9 @@ function ownerFrom(runtime: DriveRuntime, value: unknown): DocID | null {
 
 /**
  * The `drive-backfill` job, run once after adding Drive to collections that already hold docs:
- * gives each ownerless item the user in its `owner` input field, if any, then recomputes every
- * item's lists from the root folders down. Safe to rerun.
+ * gives each ownerless item the user in its `owner` input field, if any, and each unnamed file its
+ * filename as its Drive `name`, then recomputes every item's lists from the root folders down.
+ * Safe to rerun.
  */
 export async function runBackfill(
   runtime: DriveRuntime,
@@ -359,10 +360,17 @@ export async function runBackfill(
 
   for (const level of levels) {
     for (const item of level) {
-      const doc = ownerField ? await loadItem(runtime, req, item) : undefined;
-      const owner = doc && doc.owner == null ? ownerFrom(runtime, doc[ownerField!]) : null;
+      const doc = await loadItem(runtime, req, item);
+      const owner =
+        ownerField && doc && doc.owner == null ? ownerFrom(runtime, doc[ownerField]) : null;
+
+      const name = item.kind === 'file' && doc && !doc.name ? doc.filename : undefined;
 
       if (owner !== null) await writeEach(req, collection(runtime, item), [item.id], { owner });
+
+      if (typeof name === 'string') {
+        await writeEach(req, collection(runtime, item), [item.id], { name });
+      }
 
       await recomputeItem(runtime, req, item);
     }
