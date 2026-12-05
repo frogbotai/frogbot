@@ -69,6 +69,10 @@ describe('effort values', () => {
     expect(effortValues('anthropic/claude-haiku-4-5')).toEqual(['low', 'medium', 'high']);
   });
 
+  it('adds none for an on/off model, so the Off path runs', () => {
+    expect(effortValues('google/gemma-4-26b-a4b-it')).toEqual(['none', 'low', 'medium', 'high']);
+  });
+
   it('picks the strongest effort, never none', () => {
     expect(highestEffort(['none', 'low', 'medium', 'high', 'xhigh', 'max'])).toBe('max');
     expect(highestEffort(['none', 'high'])).toBe('high');
