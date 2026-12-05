@@ -65,7 +65,13 @@ export const coreFileViewers: readonly FileViewer[] = [
   },
   {
     component: lazy(() => import('./viewers/legacy-office.js')),
-    mime: ['application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint'],
+    mime: [
+      'application/msword',
+      'application/vnd.ms-excel',
+      'application/vnd.ms-office',
+      'application/vnd.ms-powerpoint',
+      'application/x-cfb',
+    ],
     problem: legacyProblem,
   },
   {

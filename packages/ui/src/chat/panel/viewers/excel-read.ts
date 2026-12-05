@@ -1,5 +1,6 @@
 import readXlsxFile from 'read-excel-file/universal';
 
+import { formatNumber, readCellStyles, readNumberFormats } from './excel-format.js';
 import { OfficeZipError, readZip, repackZip } from './office-zip.js';
 
 const utf8 = new TextDecoder();
@@ -151,10 +152,11 @@ const dateTimes = new Intl.DateTimeFormat(undefined, {
 
 /**
  * A cell as people read it, and its kind: dates in the reader's locale (Excel stores them without
- * a zone, so they're read as UTC and never shift), numbers without float noise, and booleans as
- * Excel writes them.
+ * a zone, so they're read as UTC and never shift), numbers in their cell's number `format` when
+ * it's one `formatNumber` follows, such as `$1,250,000` or `24.5%`, otherwise without float noise,
+ * and booleans as Excel writes them.
  */
-export function formatCell(value: unknown): [text: string, kind: ExcelCellKind] {
+export function formatCell(value: unknown, format?: string): [text: string, kind: ExcelCellKind] {
   if (value === null || value === undefined) return ['', 's'];
 
   if (value instanceof Date) {
@@ -167,6 +169,10 @@ export function formatCell(value: unknown): [text: string, kind: ExcelCellKind] 
 
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return [String(value), 'n'];
+
+    const formatted = formatNumber(value, format);
+
+    if (formatted !== undefined) return [formatted, 'n'];
 
     return [String(Number.isInteger(value) ? value : Number(value.toPrecision(12))), 'n'];
   }
@@ -185,6 +191,10 @@ export async function readWorkbook(buffer: ArrayBuffer, limits: ExcelLimits): Pr
   try {
     const files = readZip(new Uint8Array(buffer), () => true);
     const sizes = new Map<string, Omit<Trimmed, 'xml'>>();
+    const cellStyles = new Map<string, Map<string, number>>();
+    const formats = readNumberFormats(
+      files['xl/styles.xml'] ? utf8.decode(files['xl/styles.xml']) : undefined,
+    );
 
     for (const [name, data] of Object.entries(files)) {
       if (!SHEET.test(name)) continue;
@@ -193,6 +203,8 @@ export async function readWorkbook(buffer: ArrayBuffer, limits: ExcelLimits): Pr
 
       files[name] = encoder.encode(xml);
       sizes.set(name, { totalColumns, totalRows });
+
+      if (formats.length > 0) cellStyles.set(name, readCellStyles(xml));
     }
 
     const paths = sheetPaths(files);
@@ -200,11 +212,19 @@ export async function readWorkbook(buffer: ArrayBuffer, limits: ExcelLimits): Pr
 
     return {
       sheets: sheets.map(({ sheet, data }) => {
+        const path = paths.get(sheet) ?? '';
+        const styled = cellStyles.get(path);
         const rows = data
           .slice(0, limits.rows)
-          .map((row) => row.slice(0, limits.columns).map(formatCell));
+          .map((row, rowIndex) =>
+            row
+              .slice(0, limits.columns)
+              .map((value, column) =>
+                formatCell(value, formats[styled?.get(`${rowIndex + 1}:${column + 1}`) ?? 0]),
+              ),
+          );
 
-        const size = sizes.get(paths.get(sheet) ?? '');
+        const size = sizes.get(path);
         const width = Math.max(0, ...data.map((row) => row.length));
 
         return {

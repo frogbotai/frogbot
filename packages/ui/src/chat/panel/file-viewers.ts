@@ -78,6 +78,10 @@ const GENERIC_TYPES = new Set([
   'text/plain',
 ]);
 
+const OLE_TYPES = new Set(['application/x-cfb', 'application/x-ole-storage']);
+
+const OLE_EXTENSIONS = new Set(['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx']);
+
 export function fileExtension(name: string): string {
   const dot = name.lastIndexOf('.');
 
@@ -87,7 +91,8 @@ export function fileExtension(name: string): string {
 /**
  * The media type the panel picks a viewer by: the stored type, unless it's generic, then the
  * file extension's, then `text/plain` when the first bytes read as text. Text stored for an Office
- * file, such as a Word file's extracted text, stays text.
+ * file, such as a Word file's extracted text, stays text. An OLE compound file, which is what an
+ * older or password-protected Office file sniffs as, takes its Office type from its extension.
  */
 export function fileMediaType({
   head,
@@ -99,10 +104,14 @@ export function fileMediaType({
   name: string;
 }): string {
   const stored = mediaType.split(';', 1)[0].trim().toLowerCase();
+  const extension = fileExtension(name);
+
+  if (OLE_TYPES.has(stored)) {
+    return OLE_EXTENSIONS.has(extension) ? EXTENSION_TYPES[extension] : 'application/x-cfb';
+  }
 
   if (!GENERIC_TYPES.has(stored)) return stored;
 
-  const extension = fileExtension(name);
   const byExtension = EXTENSION_TYPES[extension];
 
   if (byExtension && !(stored === 'text/plain' && OFFICE_EXTENSIONS.has(extension))) {

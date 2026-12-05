@@ -288,7 +288,7 @@ export function roadmapPptx(): Uint8Array {
   });
 }
 
-const wordParagraph = (text: string, properties = '') =>
+export const wordParagraph = (text: string, properties = '') =>
   `<w:p>${properties && `<w:pPr>${properties}</w:pPr>`}<w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`;
 
 const wordBullet = (text: string) =>

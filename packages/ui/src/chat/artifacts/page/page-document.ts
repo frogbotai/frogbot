@@ -27,6 +27,13 @@ export const PAGE_ERROR_CHARACTERS = 500;
 export const PAGE_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'";
 
+/**
+ * The id of the `<style>` that holds the theme's tokens in a page. It comes before the page's own
+ * styles, so a page that defines `--muted` or `--background` itself keeps its values, and a theme
+ * change rewrites this element instead of setting inline styles that would beat the page's.
+ */
+export const PAGE_THEME_STYLE_ID = 'frogbot-theme';
+
 /** The theme roles copied into a page, so it can use `var(--background)` and the rest. */
 export const PAGE_TOKENS = [
   'background',
@@ -59,7 +66,7 @@ export const PAGE_TOKENS = [
   'radius',
 ] as const;
 
-const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,${PAGE_ERROR_CHARACTERS})},'*')}addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.type!=='${PAGE_THEME_MESSAGE}'||!d.tokens)return;var s=document.documentElement.style;s.colorScheme=d.dark?'dark':'light';for(var k in d.tokens)s.setProperty('--'+k,String(d.tokens[k]).replace(/[;{}<>]/g,''))});addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});addEventListener('load',function(){setTimeout(function(){var b=document.body;if(!b)return;var t=(b.innerText||'').trim();if(t||b.querySelector('canvas,svg,img,video,picture,input,button,select,textarea,iframe,object,embed'))return;var all=b.querySelectorAll('*');for(var i=0;i<all.length;i++){var c=getComputedStyle(all[i]);if(c.backgroundImage!=='none'||(c.backgroundColor!=='rgba(0, 0, 0, 0)'&&c.backgroundColor!=='transparent'&&all[i].offsetWidth>0&&all[i].offsetHeight>0))return}parent.postMessage({type:'${PAGE_BLANK_MESSAGE}'},'*')},${PAGE_BLANK_CHECK_MS})});document.addEventListener('click',function(e){var p=e.composedPath();for(var i=0;i<p.length;i++){var a=p[i];if(a.localName==='a'||a.localName==='area'){var h=a.getAttribute('href')||a.getAttribute('xlink:href');if(h&&h.charAt(0)!=='#')e.preventDefault();return}}},true)})()`;
+const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,${PAGE_ERROR_CHARACTERS})},'*')}addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.type!=='${PAGE_THEME_MESSAGE}'||!d.tokens)return;var t=document.getElementById('${PAGE_THEME_STYLE_ID}');if(!t)return;var c=':root{color-scheme:'+(d.dark?'dark':'light')+';';for(var k in d.tokens)if(/^[a-z0-9-]+$/.test(k))c+='--'+k+':'+String(d.tokens[k]).replace(/[;{}<>]/g,'')+';';t.textContent=c+'}'});addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});addEventListener('load',function(){setTimeout(function(){var b=document.body;if(!b)return;var t=(b.innerText||'').trim();if(t||b.querySelector('canvas,svg,img,video,picture,input,button,select,textarea,iframe,object,embed'))return;var all=b.querySelectorAll('*');for(var i=0;i<all.length;i++){var c=getComputedStyle(all[i]);if(c.backgroundImage!=='none'||(c.backgroundColor!=='rgba(0, 0, 0, 0)'&&c.backgroundColor!=='transparent'&&all[i].offsetWidth>0&&all[i].offsetHeight>0))return}parent.postMessage({type:'${PAGE_BLANK_MESSAGE}'},'*')},${PAGE_BLANK_CHECK_MS})});document.addEventListener('click',function(e){var p=e.composedPath();for(var i=0;i<p.length;i++){var a=p[i];if(a.localName==='a'||a.localName==='area'){var h=a.getAttribute('href')||a.getAttribute('xlink:href');if(h&&h.charAt(0)!=='#')e.preventDefault();return}}},true)})()`;
 
 const PREVIEWER = `(function(){addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.type!=='${PAGE_PREVIEW_MESSAGE}'||typeof d.html!=='string')return;var b=document.body;b.innerHTML=d.html;b.className=typeof d.bodyClass==='string'?d.bodyClass:'';if(typeof d.bodyStyle==='string')b.setAttribute('style',d.bodyStyle);else b.removeAttribute('style')})})()`;
 
@@ -175,12 +182,14 @@ export function pageSrcdoc({
 
   const sans = tokens['font-body'] ? 'var(--font-body)' : 'system-ui, sans-serif';
   const mono = tokens['fb-font-mono'] ? 'var(--fb-font-mono)' : 'ui-monospace, monospace';
-  const style = `:root{color-scheme:${dark ? 'dark' : 'light'};${roles}--font-sans:${sans};--font-mono:${mono}}body{margin:0;padding:16px;background:var(--background,Canvas);color:var(--foreground,CanvasText);font-family:var(--font-sans)}`;
+  const theme = `:root{color-scheme:${dark ? 'dark' : 'light'};${roles}}`;
+  const base = `:root{--font-sans:${sans};--font-mono:${mono}}body{margin:0;padding:16px;background:var(--background,Canvas);color:var(--foreground,CanvasText);font-family:var(--font-sans)}`;
   const head = [
     '<!doctype html><html><head><meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${preview ? previewCsp(nonce ?? '') : PAGE_CSP}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    `<style>${style}</style>`,
+    `<style id="${PAGE_THEME_STYLE_ID}">${theme}</style>`,
+    `<style>${base}</style>`,
   ];
 
   if (preview) {

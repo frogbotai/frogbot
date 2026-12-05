@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { coreFileViewers } from '../../../../packages/ui/src/chat/panel/core-viewers';
 import { FileView } from '../../../../packages/ui/src/chat/panel/file-view';
 import { fileMediaType } from '../../../../packages/ui/src/chat/panel/file-viewers';
+import { formatNumber } from '../../../../packages/ui/src/chat/panel/viewers/excel-format';
 import {
   columnName,
   formatCell,
+  readWorkbook,
   trimSheet,
 } from '../../../../packages/ui/src/chat/panel/viewers/excel-read';
 import { sanitizeOfficeHtml } from '../../../../packages/ui/src/chat/panel/viewers/office-html';
@@ -209,11 +211,87 @@ describe('older and password-protected Office files', () => {
     expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
   });
 
+  it.each([
+    ['old-deck-2003.ppt', 'WordDocument'],
+    ['old-memo.doc', 'WordDocument'],
+    ['old-model.xls', 'Workbook'],
+    ['no-extension', 'WordDocument'],
+  ])(
+    'reads %s sniffed as application/x-cfb as an older Office file, with Download',
+    async (name, stream) => {
+      show(oleFile([stream]), name, 'application/x-cfb');
+
+      expect(await screen.findByText(/This is an older Office format/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
+    },
+  );
+
+  it('says a password-protected .xlsx sniffed as application/x-cfb is protected', async () => {
+    show(oleFile(['EncryptionInfo', 'EncryptedPackage']), 'locked.xlsx', 'application/x-cfb');
+
+    expect(
+      await screen.findByText('This file is password-protected. Download it to open it.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
+  });
+
   it('says an older file is protected when it has an encryption stream', async () => {
     show(oleFile(['EncryptionInfo']), 'locked.xls', 'application/vnd.ms-excel');
 
     expect(
       await screen.findByText('This file is password-protected. Download it to open it.'),
     ).toBeTruthy();
+  });
+});
+
+describe("Excel's number formats", () => {
+  const grouped = (value: number, decimals = 0) =>
+    new Intl.NumberFormat(undefined, {
+      maximumFractionDigits: decimals,
+      minimumFractionDigits: decimals,
+    }).format(value);
+
+  it('shows money, percentages, grouping and fixed decimals as the workbook does', () => {
+    expect(formatNumber(1_250_000, '"$"#,##0')).toBe(`$${grouped(1_250_000)}`);
+    expect(formatNumber(0.245, '0.0%')).toBe(`${grouped(24.5, 1)}%`);
+    expect(formatNumber(0.78, '0%')).toBe('78%');
+    expect(formatNumber(1234.5, '#,##0.00')).toBe(grouped(1234.5, 2));
+    expect(formatNumber(-1500, '"$"#,##0_);("$"#,##0)')).toBe(`($${grouped(1500)})`);
+    expect(formatNumber(-1500, '#,##0')).toBe(`-${grouped(1500)}`);
+    expect(formatNumber(99.5, '[$€-407]#,##0.00')).toBe(`€${grouped(99.5, 2)}`);
+    expect(formatNumber(2_500_000, '#,##0,"K"')).toBe(`${grouped(2500)}K`);
+    expect(formatNumber(5, 'General')).toBeUndefined();
+    expect(formatNumber(12345, '0.00E+00')).toBeUndefined();
+    expect(formatCell(1_250_000, '"$"#,##0')).toEqual([`$${grouped(1_250_000)}`, 'n']);
+    expect(formatCell(1_250_000)).toEqual(['1250000', 'n']);
+  });
+
+  it("reads each cell's number format from the workbook's styles", async () => {
+    const files: Record<string, string> = {
+      '[Content_Types].xml': `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+      '_rels/.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Revenue" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+      'xl/styles.xml': `<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts><cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf numFmtId="4" applyNumberFormat="1"/></cellXfs></styleSheet>`,
+      'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>ARR</t></is></c><c r="B1" s="1"><v>1250000</v></c><c r="C1" s="2"><v>0.245</v></c><c r="D1" s="3"><v>1234.5</v></c><c r="E1"><v>42</v></c></row></sheetData></worksheet>`,
+    };
+
+    const bytes = zipSync(
+      Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)])),
+    );
+
+    const result = await readWorkbook(bytes.buffer, { columns: 10, rows: 10 });
+
+    expect(result).toMatchObject({
+      sheets: [
+        {
+          name: 'Revenue',
+          rows: [
+            ['ARR', `$${grouped(1_250_000)}`, `${grouped(24.5, 1)}%`, grouped(1234.5, 2), '42'],
+          ],
+          kinds: ['snnnn'],
+        },
+      ],
+    });
   });
 });
