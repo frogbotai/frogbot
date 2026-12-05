@@ -1,11 +1,12 @@
+import { artifactInstructions } from '../artifacts/instructions.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { SanitizedAgentConfig } from './types.js';
 
 export async function resolveAgentInstructions(
-  config: Pick<SanitizedAgentConfig, 'slug' | 'instructions' | 'skillLines'>,
+  config: Pick<SanitizedAgentConfig, 'slug' | 'instructions' | 'skillLines' | 'artifacts'>,
   req: FrogBotRequest,
 ): Promise<string> {
-  const { slug, instructions, skillLines = [] } = config;
+  const { slug, instructions, skillLines = [], artifacts = [] } = config;
   const text = typeof instructions === 'function' ? await instructions({ req }) : instructions;
 
   if (typeof text !== 'string') {
@@ -16,5 +17,11 @@ export async function resolveAgentInstructions(
     throw new Error(`[frogbot] Agent '${slug}' instructions returned an empty string.`);
   }
 
-  return skillLines.length === 0 ? text : `${text}\n\n${skillLines.join('\n')}`;
+  const sections = [
+    text,
+    ...(skillLines.length === 0 ? [] : [skillLines.join('\n')]),
+    ...(artifacts.length === 0 ? [] : [await artifactInstructions({ kinds: artifacts, req })]),
+  ];
+
+  return sections.join('\n\n');
 }

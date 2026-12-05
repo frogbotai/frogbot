@@ -10,6 +10,7 @@ import {
   useSidePanelSheet,
 } from '../../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
+import { ArtifactPanel } from '../artifacts/artifact-panel.js';
 import { useChatProvider } from '../provider.js';
 import { coreFileViewers } from './core-viewers.js';
 import {
@@ -124,6 +125,8 @@ export function ChatPanel() {
   );
 
   if (!panel || !entry) return null;
+
+  if (entry.kind === 'artifact') return <ArtifactPanel key={entry.id} entry={entry} />;
 
   if (entry.kind !== 'file' && entry.kind !== 'record') return <CloseUnknown close={panel.close} />;
 

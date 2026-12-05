@@ -2260,9 +2260,30 @@ importers:
       '@frogbotai/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@lexical/code-core':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
+      '@lexical/extension':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
+      '@lexical/link':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
+      '@lexical/list':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
+      '@lexical/markdown':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
       '@lexical/react':
         specifier: 0.53.0
         version: 0.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.32)
+      '@lexical/rich-text':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
+      '@lexical/table':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
       '@lexical/utils':
         specifier: 0.53.0
         version: 0.53.0(typescript@6.0.3)
@@ -3012,6 +3033,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.13.7
         version: 1.19.14(hono@4.12.31)
+      '@lexical/headless':
+        specifier: 0.53.0
+        version: 0.53.0(bufferutil@4.1.0)(typescript@6.0.3)
       '@payloadcms/db-mongodb':
         specifier: 'catalog:'
         version: 4.0.0-beta.12(@aws-sdk/credential-providers@3.1097.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
@@ -3081,6 +3105,9 @@ importers:
       jimp:
         specifier: 0.22.12
         version: 0.22.12
+      lexical:
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
       mammoth:
         specifier: 1.13.0
         version: 1.13.0
@@ -9918,7 +9945,6 @@ packages:
 
   libsql@0.4.7:
     resolution: {integrity: sha512-T9eIRCs6b0J1SHKYIvD8+KCJMcWZ900iZyxdnSCdqxN12Z1ijzT+jY5nrk72Jw4B0HGzms2NgpryArlJqvc3Lw==}
-    cpu: [x64, arm64, wasm32]
     os: [darwin, linux, win32]
 
   lie@3.3.0:

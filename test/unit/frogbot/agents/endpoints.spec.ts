@@ -254,6 +254,27 @@ describe('agent endpoints', () => {
     expect(agents[0]?.toolLabels).toEqual({ fetch_url: 'Read web page' });
   });
 
+  it('names the tools that change an artifact in the manifest', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+
+    agent.config.tools = [
+      {
+        slug: 'slides_add_slide',
+        artifact: true,
+        description: 'Add a slide',
+        inputSchema: z.object({}),
+        execute,
+      },
+      { slug: 'plain', description: 'Plain', inputSchema: z.object({}), execute },
+    ];
+
+    const response = await listHandler()(makeRequest({ agent }));
+    const { agents } = (await response.json()) as { agents: { artifactTools?: unknown }[] };
+
+    expect(agents[0]?.artifactTools).toEqual(['slides_add_slide']);
+  });
+
   it('filters the manifest for a restricted user', async () => {
     const agent = makeAgent();
 

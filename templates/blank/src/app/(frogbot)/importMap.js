@@ -23,7 +23,9 @@ import { FrogBotNav as FrogBotNav_a9b31afd548db1251f21130da6e46588 } from '@frog
 import { FrogBotIcon as FrogBotIcon_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { FrogBotLogo as FrogBotLogo_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionsSection as CollectionsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { DocumentArtifact as DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
+import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { FolderIcon as FolderIcon_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { HierarchySidebarTabServer as HierarchySidebarTabServer_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -87,8 +89,12 @@ export const importMap = {
     FrogBotLogo_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#CollectionsSection':
     CollectionsSection_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/chat/artifacts#DocumentArtifact':
+    DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/chat#TodoToolRender':
     TodoToolRender_2c719b98e38ed5e4255b99adee478a55,
+  '@frogbotai/ui/chat/artifacts#ArtifactToolCard':
+    ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/admin#StepNavReset':
     StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#FolderIcon': FolderIcon_53ccb9913b2925da8adcdf5fd85e01f4,

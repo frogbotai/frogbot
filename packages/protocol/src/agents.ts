@@ -43,4 +43,6 @@ export type AgentManifestEntry<TModel extends string = string> = {
   approval?: true;
   /** The names people see for the agent's tools that set a `label`, by tool slug. */
   toolLabels?: Record<string, string>;
+  /** The agent's tools that change an artifact (`artifact: true`), drawn with the artifact card. */
+  artifactTools?: string[];
 };

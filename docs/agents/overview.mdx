@@ -36,6 +36,7 @@ export const supportAgent: AgentConfig = {
 | `profile` | `AgentProfile` | — | Client-facing identity. See [Profile options](#profile-options). |
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
+| `artifacts` | `ArtifactKind[]` | — | Kinds of [artifacts](/chat/artifacts) the agent creates and edits with the person in the chat's side panel. The `general` preset has `[documentArtifact]`. |
 | `memory` | `boolean` | `false` | Gives the agent the memory tools and its pinned memories in the prompt. Needs the root `memory` adapter. See [Memory](/memory/overview#agents). |
 | `tools` | `(Tool \| ClientTool \| PieceAction \| PieceInstance \| MCPServer)[]` | — | Tools for this agent. A piece instance adds all of its actions, and an [MCP server](/mcp/overview) adds its tools on each run. See [Add tools](#add-tools). |
 | `inheritTools` | `false` | Inherits root `tools` | Set `false` to skip the root `tools` list. |
@@ -232,6 +233,7 @@ export const lookupTicket: Tool<
 | `slug` | `string` | Required | Tool name the model sees. Must be unique in the agent's tool list. |
 | `label` | `string` | `slug` | The name people see, such as `Exa: Search` on a chat tool card or in a Slack typing status. A piece action's tool gets `<piece label>: <action label>`, falling back to the action slug in sentence case. |
 | `description` | `string` | Required | Tells the model when to use the tool. Must be non-empty. |
+| `artifact` | `boolean` | `false` | The tool changes an [artifact](/chat/artifacts#kind-tools): its input names it as `id` and its result returns `{ id, revision }`. The chat draws its calls with the artifact card, which keeps an open artifact on the revision it saved. |
 | `inputSchema` | `z.ZodType` | Required | Zod schema for the input. The model's arguments are validated against it before `execute` runs. |
 | `execute` | `(input, ctx: ToolCtx) => TResult \| Promise<TResult>` | Required | Runs the tool and returns its result to the model. `ctx` is described in [Tool context](#tool-context). |
 | `component` | `FrogBotComponent` | Generic tool render | Import-map component that renders the tool call in chat. See below. |
