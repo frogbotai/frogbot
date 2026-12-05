@@ -92,8 +92,9 @@ function columnWidths(rows: string[][], count: number): number[] {
 
   for (const row of rows.slice(0, WIDTH_SAMPLE + 1)) {
     row.forEach((cell, index) => {
-      if (index < count)
+      if (index < count) {
         widths[index] = Math.max(widths[index], Math.min(cell.length, MAX_COLUMN_CH));
+      }
     });
   }
 

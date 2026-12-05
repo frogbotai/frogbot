@@ -123,6 +123,7 @@ function useFitWidth(root: HTMLElement | null) {
 
     const measure = () =>
       setWidth(Math.max(0, (root.clientWidth || 800) - padding(root, 'inline')));
+
     const observer = new ResizeObserver(measure);
 
     measure();
