@@ -9,6 +9,7 @@ import { freeStalePorts } from './__helpers/freeStalePorts';
 import type { QuestionOptions } from './__helpers/questionTest';
 import { signedOut as signedOutState, type SignInOptions } from './__helpers/signIn';
 import { stopServersOnSignal } from './__helpers/stopServersOnSignal';
+import { researchPort as deepResearchModelPort } from './fixtures/deep-research/shared';
 import { dojoBuildEnv, dojoEnv } from './fixtures/dojo/shared';
 import { firstUserFields, signInOnly } from './fixtures/sign-in/shared';
 
@@ -79,6 +80,11 @@ const fixtures = {
     dir: path.join(repoRoot, 'test', 'e2e', 'fixtures', 'rich-text'),
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-test-secret' },
+  },
+  'deep-research': {
+    dir: path.join(dirname, 'fixtures', 'deep-research'),
+    cli: 'next',
+    env: { FROGBOT_SECRET: 'browser-deep-research-secret' },
   },
   'chat-assets': {
     dir: path.join(dirname, 'fixtures', 'chat-assets'),
@@ -198,6 +204,12 @@ const servers: Record<string, Server> = {
     env: { BROWSER_PROVIDER_URL: `http://localhost:${chatProviderPort}/v1` },
   },
   'live-preview': { fixture: 'live-preview', port: testPort(3114), database: 'frogbot.browser.db' },
+  'deep-research': {
+    fixture: 'deep-research',
+    port: testPort(3149),
+    database: 'frogbot.db',
+    modelPort: testPort(3150),
+  },
   'plugin-seo': {
     fixture: 'plugin-wrappers',
     port: testPort(3128),
@@ -267,6 +279,7 @@ if (!dev && process.env.TEST_WORKER_INDEX === undefined) {
   freeStalePorts(
     [
       chatProviderPort,
+      deepResearchModelPort,
       ...Object.values(servers).flatMap(({ port, modelPort }) =>
         modelPort ? [port, modelPort] : [port],
       ),
@@ -390,6 +403,7 @@ const testProjects = [
   project({ name: 'question-firefox', browser: 'firefox', testMatch: crossBrowserQuestionSpecs }),
   project({ name: 'question-webkit', browser: 'webkit', testMatch: crossBrowserQuestionSpecs }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
+  project({ name: 'deep-research', testMatch: 'deepResearch.browser.spec.ts' }),
   project({
     name: 'custom-field',
     testMatch: [

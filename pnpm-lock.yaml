@@ -1867,6 +1867,31 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-deep-research:
+    dependencies:
+      '@frogbotai/piece-http':
+        specifier: workspace:*
+        version: link:../../pieces/piece-http
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-dojo:
     dependencies:
       '@aws-sdk/client-s3':
@@ -3075,6 +3100,9 @@ importers:
       '@frogbotai/plugin-comments':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-comments
+      '@frogbotai/plugin-deep-research':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-deep-research
       '@frogbotai/plugin-dojo':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-dojo
