@@ -99,7 +99,7 @@ describe('tool views in the chat panel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Open browser' }));
 
-    expect(window.location.search).toBe('?panel=tool%3Ac1');
+    expect(window.location.search).toBe('?panel=tool:c1');
     expect(within(chatPanel()).getByText('panel https://frogbot.ai input-available')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open browser' })).toBeNull();
 
