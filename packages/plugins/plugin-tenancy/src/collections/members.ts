@@ -2,26 +2,39 @@ import type { CollectionConfig, FrogBotRequest, Where } from 'frogbot';
 import { APIError } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 
-import { forgetTenants, includesID, inTenants, myTenants, relationID } from '../access.js';
+import {
+  adminsTenant,
+  forgetTenants,
+  includesID,
+  inTenants,
+  isTenancySuperUser,
+  limitedTenant,
+  memberID,
+  myTenants,
+  orNothing,
+  relationID,
+  superUserOr,
+} from '../access.js';
 import { type TenancyResolvedOptions, tenantRoles } from '../types.js';
-import { deletingTenant, handingOver, keepOneOwner, lockTenant, ownerMessages } from './owner.js';
-import { mergeCollection, never, superUserOr, tenantNoun } from './utilities.js';
+import {
+  deletingTenant,
+  handingOver,
+  isFlagged,
+  keepOneOwner,
+  lockTenant,
+  ownerMessages,
+} from './owner.js';
+import { mergeCollection, never, tenantNoun } from './utilities.js';
 
 /** The members collection: who is in each tenant, at which role, with exactly one Owner per tenant. */
 export function membersCollection(options: TenancyResolvedOptions): CollectionConfig {
-  const {
-    authCollection,
-    membersSlug,
-    tenantsSlug,
-    tenantField,
-    isSuperUser,
-    requestTenant,
-    handover,
-  } = options;
+  const { authCollection, membersSlug, tenantsSlug, tenantField, handover } = options;
 
   const noun = tenantNoun(options);
   const refuse = (message: string, status: number) =>
     new APIError(message, status, undefined, true);
+
+  const me = (req: FrogBotRequest) => relationID(memberID(req, options));
 
   const rowsOf = async (req: FrogBotRequest, where: Where) => {
     const { docs } = await req.frogbot.find({
@@ -43,20 +56,22 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
   ) => {
     const owner = rows.find(({ role }) => role === 'owner');
     if (!owner) return;
+    const self = me(req);
     const own =
       overrideAccess ||
-      relationID(owner.user) === relationID(req.user?.id) ||
-      Boolean(await isSuperUser?.(req));
+      (self !== undefined && relationID(owner.user) === self) ||
+      (await isTenancySuperUser(req));
 
     if (own) throw refuse(ownerMessages.handOverFirst(noun), 409);
     throw refuse(ownerMessages.ownerOnly(noun), 403);
   };
 
   const guardLastMember = async (req: FrogBotRequest, rows: Record<string, unknown>[]) => {
-    const me = relationID(req.user?.id);
+    const self = me(req);
+    if (self === undefined) return;
 
     for (const row of rows) {
-      if (!me || relationID(row.user) !== me) continue;
+      if (relationID(row.user) !== self) continue;
       const others = await req.frogbot.count({
         collection: membersSlug,
         where: {
@@ -94,29 +109,34 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
     versions: false,
     admin: { useAsTitle: 'email', icon: 'people' },
     access: {
-      read: superUserOr(isSuperUser, inTenants(tenantField)),
-      create: async ({ req, data }) =>
-        Boolean(req.user) &&
-        (Boolean(await isSuperUser?.(req)) ||
-          includesID((await myTenants(req)).admin, data?.[tenantField])),
-      update: superUserOr(isSuperUser, inTenants(tenantField, { role: 'admin' })),
-      delete: superUserOr(isSuperUser, async ({ req }) => {
-        if (!req.user) return false;
+      read: superUserOr(orNothing(inTenants(tenantField))),
+      create: async ({ req, data }) => {
+        if (await isTenancySuperUser(req)) return true;
+        if (memberID(req, options) === undefined) return false;
+        const { admin } = await myTenants(req);
+        if (data === undefined) return admin.length > 0;
+
+        return includesID(admin, data?.[tenantField]);
+      },
+      update: superUserOr(inTenants(tenantField, { role: 'admin' })),
+      delete: superUserOr(async ({ req }) => {
+        const self = memberID(req, options);
+        if (self === undefined) return false;
         const admin = await inTenants(tenantField, { role: 'admin' })({ req });
 
-        const only = requestTenant?.(req);
-        const self: Where = { user: { equals: req.user.id } };
+        const only = await limitedTenant(req);
+        const own: Where = { user: { equals: self } };
         const leave: Where =
-          only === undefined ? self : { and: [self, { [tenantField]: { equals: only } }] };
+          only === undefined ? own : { and: [own, { [tenantField]: { equals: only } }] };
 
-        return admin && { or: [admin, leave] };
+        return admin ? { or: [admin, leave] } : leave;
       }),
     },
     indexes: [{ fields: [tenantField, 'email'], unique: true }],
     hooks: {
       beforeOperation: [
         async ({ args, collection, operation, overrideAccess, req }) => {
-          if (req.context[handingOver] === true) return args;
+          if (isFlagged(req, handingOver)) return args;
           const byID = 'id' in args && args.id;
           const bulk = 'where' in args && args.where && !byID;
           const role = operation === 'update' ? args.data?.role : undefined;
@@ -146,10 +166,10 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
           const rows = await rowsOf(req, where);
 
           for (const tenant of new Set(rows.map((row) => relationID(row[tenantField])))) {
-            await lockTenant(req, tenant, tenantsSlug);
+            await lockTenant(req, tenant, tenantsSlug, noun);
           }
 
-          if (req.context[deletingTenant] !== true) {
+          if (!(overrideAccess && isFlagged(req, deletingTenant))) {
             if (operation === 'delete' && !overrideAccess) await guardLastMember(req, rows);
             const changed = role === undefined ? rows : rows.filter((row) => row.role !== role);
             await guardOwnerRows(req, changed, Boolean(overrideAccess));
@@ -169,27 +189,9 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
       ],
       beforeChange: [
         async ({ data, operation, req }) => {
-          if (operation === 'create' && req.context[handingOver] !== true) {
+          if (operation === 'create' && !isFlagged(req, handingOver)) {
             await guardNewOwner(req, data);
           }
-
-          return data;
-        },
-        async ({ data, operation, req }) => {
-          if (operation !== 'create' || data.user || typeof data.email !== 'string') {
-            return data;
-          }
-
-          const { docs } = await req.frogbot.find({
-            collection: authCollection,
-            where: { email: { equals: data.email } },
-            depth: 0,
-            limit: 1,
-            overrideAccess: true,
-            req,
-          });
-
-          if (docs[0]) data.user = docs[0].id;
 
           return data;
         },
@@ -197,7 +199,7 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
       afterChange: [
         async ({ doc, previousDoc, req }) => {
           const touchesOwner = doc.role === 'owner' || previousDoc?.role === 'owner';
-          if (touchesOwner && req.context[handingOver] !== true) {
+          if (touchesOwner && !isFlagged(req, handingOver)) {
             await keepOneOwner(req, doc[tenantField], options, noun);
           }
 
@@ -208,7 +210,7 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
       ],
       afterDelete: [
         async ({ doc, req }) => {
-          if (doc.role === 'owner' && req.context[deletingTenant] !== true) {
+          if (doc.role === 'owner' && !isFlagged(req, deletingTenant)) {
             await keepOneOwner(req, doc[tenantField], options, noun);
           }
 
@@ -238,7 +240,14 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
         type: 'relationship',
         relationTo: authCollection,
         index: true,
-        access: { create: never, update: never },
+        access: {
+          create: never,
+          update: never,
+          read: async ({ req, doc }) =>
+            (await isTenancySuperUser(req)) ||
+            (me(req) !== undefined && relationID(doc?.user) === me(req)) ||
+            (await adminsTenant(req, doc?.[tenantField])),
+        },
         admin: { readOnly: true },
       },
       {
@@ -247,9 +256,15 @@ export function membersCollection(options: TenancyResolvedOptions): CollectionCo
         options: [...tenantRoles],
         defaultValue: 'viewer',
         required: true,
+        filterOptions: ({ data, options: choices }) =>
+          data?.role === 'owner'
+            ? choices
+            : choices.filter(
+                (choice) => (typeof choice === 'string' ? choice : choice.value) !== 'owner',
+              ),
       },
     ],
   };
 
-  return mergeCollection(base, options.members);
+  return mergeCollection(base, options.members, [], [tenantField, 'email', 'user', 'role']);
 }

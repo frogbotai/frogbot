@@ -1,8 +1,20 @@
-import type { CollectionConfig, Field, FrogBotRequest } from 'frogbot';
+import { randomBytes } from 'node:crypto';
 
-import { forgetTenants, inTenants } from '../access.js';
+import type { CollectionConfig, Field, FrogBotRequest } from 'frogbot';
+import { APIError } from 'frogbot';
+
+import {
+  forgetTenants,
+  inTenants,
+  isTenancySuperUser,
+  limitedTenant,
+  memberID,
+  orNothing,
+  superUserOr,
+} from '../access.js';
 import type { TenancyResolvedOptions } from '../types.js';
-import { mergeCollection, never, superUserOr, tenantNoun } from './utilities.js';
+import { trustedNewOwner } from './owner.js';
+import { mergeCollection, never, tenantNoun } from './utilities.js';
 
 export function slugify(name: unknown, fallback: string): string {
   const slug = String(name ?? '')
@@ -18,8 +30,8 @@ export function slugify(name: unknown, fallback: string): string {
 }
 
 async function uniqueSlug(req: FrogBotRequest, tenantsSlug: string, base: string): Promise<string> {
-  for (let suffix = 1; ; suffix++) {
-    const slug = suffix === 1 ? base : `${base}-${suffix}`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const slug = attempt === 0 ? base : `${base}-${randomBytes(3).toString('hex')}`;
 
     const { totalDocs } = await req.frogbot.count({
       collection: tenantsSlug,
@@ -30,10 +42,12 @@ async function uniqueSlug(req: FrogBotRequest, tenantsSlug: string, base: string
 
     if (totalDocs === 0) return slug;
   }
+
+  return `${base}-${randomBytes(6).toString('hex')}`;
 }
 
 export function tenantsCollection(options: TenancyResolvedOptions): CollectionConfig {
-  const { tenantsSlug, membersSlug, tenantField, isSuperUser } = options;
+  const { tenantsSlug, membersSlug, tenantField } = options;
   const fallbackSlug = slugify(tenantNoun(options), 'tenant');
 
   const fields: Field[] = [
@@ -61,9 +75,11 @@ export function tenantsCollection(options: TenancyResolvedOptions): CollectionCo
     versions: false,
     admin: { useAsTitle: 'name', icon: 'building' },
     access: {
-      read: superUserOr(isSuperUser, inTenants('id')),
-      create: ({ req }) => Boolean(req.user),
-      update: superUserOr(isSuperUser, inTenants('id', { role: 'admin' })),
+      read: superUserOr(orNothing(inTenants('id'))),
+      create: async ({ req }) =>
+        (await isTenancySuperUser(req)) ||
+        (memberID(req, options) !== undefined && (await limitedTenant(req)) === undefined),
+      update: superUserOr(inTenants('id', { role: 'admin' })),
       delete: never,
     },
     hooks: {
@@ -78,16 +94,28 @@ export function tenantsCollection(options: TenancyResolvedOptions): CollectionCo
       ],
       afterChange: [
         async ({ doc, operation, req }) => {
-          if (operation !== 'create' || !req.user) return doc;
+          if (operation !== 'create') return doc;
+
+          const id = memberID(req, options);
+          const owner =
+            id === undefined
+              ? trustedNewOwner(req)
+              : { id, email: (req.user as { email?: unknown }).email };
+
+          if (!owner) return doc;
+
+          if (typeof owner.email !== 'string' || !owner.email) {
+            throw new APIError(
+              `A ${tenantNoun(options)}'s Owner needs an email address.`,
+              400,
+              undefined,
+              true,
+            );
+          }
 
           await req.frogbot.create({
             collection: membersSlug,
-            data: {
-              [tenantField]: doc.id,
-              email: req.user.email,
-              user: req.user.id,
-              role: 'owner',
-            },
+            data: { [tenantField]: doc.id, email: owner.email, user: owner.id, role: 'owner' },
             overrideAccess: true,
             req,
           });
@@ -101,5 +129,5 @@ export function tenantsCollection(options: TenancyResolvedOptions): CollectionCo
     fields,
   };
 
-  return mergeCollection(base, options.tenants, [membersJoin]);
+  return mergeCollection(base, options.tenants, [membersJoin], ['slug']);
 }
