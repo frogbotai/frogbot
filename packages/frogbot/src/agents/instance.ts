@@ -53,7 +53,7 @@ import type { BuildSections } from './context/chat.js';
 import { rebuildBaseline, startChatContext } from './context/chat.js';
 import { noticeRule, promptSections, renderSections } from './context/sections.js';
 import type { ChatBaseline, TurnContextFilter } from './context/store.js';
-import { isTurnContext, resolveTurnContexts, turnContextsOf } from './context/store.js';
+import { isTurnContext, resolveTurnContexts, scopeKey, turnContextsOf } from './context/store.js';
 import type { CacheTtl } from './promptCache.js';
 import {
   cachedInstructions,
@@ -185,7 +185,7 @@ export function createAgentInstance(
 
       const history = chatId === undefined ? undefined : options.compaction?.history;
       const scopes = memory ? await (await memoryRun(memory)).resolved() : [];
-      const readable = scopes.map(({ scopeId }) => scopeId);
+      const readable = scopeKey(scopes);
       const contexts = turnContextsOf(call.messages ?? []);
       let filter: TurnContextFilter = { readable: new Set(readable) };
 
@@ -208,6 +208,7 @@ export function createAgentInstance(
       if (chatId !== undefined && history) {
         const chat = await startChatContext({
           req,
+          agent: agentConfig.slug,
           chatId,
           history,
           contexts,
@@ -220,13 +221,13 @@ export function createAgentInstance(
         run.turnContext = chat.turn;
         run.instructions = renderSections(chat.baseline.sections);
         run.instructionsTail = [noticeRule(chat.baseline.id)];
-        filter = { baseline: chat.baseline.id, readable: chat.readable };
+        filter = { baseline: chat.baseline.id, readable: chat.readable, stale: chat.stale };
 
         if (run.compaction) {
           const compaction = run.compaction;
 
           compaction.contexts = new Map(chat.saved ? [...contexts, chat.saved] : contexts);
-          compaction.readable = chat.readable;
+          compaction.replay = { readable: chat.readable, stale: chat.stale };
           compaction.rebuild = () => refresh(chatId, compactionEpoch(compaction.history));
         }
       } else {

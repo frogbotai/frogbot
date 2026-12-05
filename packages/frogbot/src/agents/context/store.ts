@@ -2,13 +2,14 @@ import type { ModelMessage, UIMessage } from 'ai';
 import { generateId } from 'ai';
 
 import { messagesConfig } from '../../chat/turn/messages.js';
+import type { TurnActor } from '../../chat/turn/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import { savedMemories } from '../../memory/prompt.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { PromptSections } from './sections.js';
 import { noticeText } from './sections.js';
 
-/** A chat's frozen system prompt, stored on the chat until the next compaction, a turn by another author, or a build that drops part of it. */
+/** One author's frozen system prompt for a chat, stored on the chat until the next compaction or a build that drops part of it. */
 export type ChatBaseline = {
   /** Unique per build. Notices count only against the baseline they were made for, and carry it as their token. */
   id: string;
@@ -18,7 +19,7 @@ export type ChatBaseline = {
   actor?: string;
   /** Whether the Memory section is the memory adapter's `context` text, which stays frozen with the baseline. */
   profile?: true;
-  /** The memory scope IDs the run could read when it was built, sorted. */
+  /** The memory scope IDs the run could read when it was built, from `scopeKey`. */
   scopes: string[];
   sections: PromptSections;
 };
@@ -29,16 +30,28 @@ export type TurnContext = {
   baseline?: string;
   /** Whose run made it, from `contextActor`. It is sent again only in that author's runs. */
   actor?: string;
-  /** Sections that changed since the baseline, as sent. */
+  /** The lines added to each section since the baseline, as sent. */
   notices?: PromptSections;
   /** The recalled memories, as their rendered lines. A line is sent again only while the run can read its scope. */
   recalled?: { id: string; scopeId: string; line: string }[];
 };
 
-/** What decides which parts of a stored turn context are sent: the chat's current baseline and the scope IDs the run can read. */
-export type TurnContextFilter = { baseline?: string; readable: ReadonlySet<string> };
+/** What decides which parts of a stored turn context are sent. */
+export type TurnContextFilter = {
+  /** The chat's current baseline: only notices made against it are sent. */
+  baseline?: string;
+  /** The memory scope IDs the run can read: only recalled lines from these are sent. */
+  readable: ReadonlySet<string>;
+  /** Memory IDs forgotten or updated in this chat, whose stored lines are stale. */
+  stale?: ReadonlySet<string>;
+};
 
-/** The field on chats that holds the baseline. Hidden, and never readable or writable by clients. */
+/** The scope IDs a baseline stores: deduped and sorted, so every build path compares the same list. */
+export function scopeKey(scopes: readonly { scopeId: string }[]): string[] {
+  return [...new Set(scopes.map(({ scopeId }) => scopeId))].sort();
+}
+
+/** The field on chats that holds each author's baseline, by `contextActor`. Hidden, and never readable or writable by clients. */
 export const BASELINE_FIELD = 'instructions';
 
 /** The field on messages that holds the turn context. Hidden, and never readable or writable by clients. */
@@ -51,17 +64,26 @@ export const TURN_CONTEXT_FIELD = 'context';
 export function contextActor(req: FrogBotRequest): string | undefined {
   const user: { collection?: string; id: DocID } | null = req.user;
 
-  if (user) return `user:${user.collection ?? ''}:${String(user.id)}`;
+  if (user) return actorKey({ user: { collection: user.collection ?? '', id: user.id } });
 
   const author = req.context.channel;
 
-  return author ? `channel:${author.piece}:${author.author.id}` : undefined;
+  return author
+    ? actorKey({ user: null, channel: { piece: author.piece, id: author.author.id } })
+    : undefined;
+}
+
+/** A stored message author as a `contextActor` key. */
+export function actorKey(author: TurnActor): string | undefined {
+  if (author.user) return `user:${author.user.collection}:${String(author.user.id)}`;
+
+  return author.channel ? `channel:${author.channel.piece}:${author.channel.id}` : undefined;
 }
 
 /** The turn context as one user message's text, or `undefined` when it adds nothing. */
 export function turnContextText(
   context: TurnContext,
-  { baseline, readable }: TurnContextFilter,
+  { baseline, readable, stale }: TurnContextFilter,
 ): string | undefined {
   const notices =
     baseline !== undefined &&
@@ -71,8 +93,8 @@ export function turnContextText(
       ? [noticeText(context.notices, baseline)]
       : [];
 
-  const lines = (context.recalled ?? []).flatMap(({ scopeId, line }) =>
-    readable.has(scopeId) ? [line] : [],
+  const lines = (context.recalled ?? []).flatMap(({ id, scopeId, line }) =>
+    readable.has(scopeId) && !stale?.has(id) ? [line] : [],
   );
 
   const blocks = [...notices, ...(lines.length === 0 ? [] : [savedMemories(lines)])];
@@ -136,6 +158,25 @@ export async function saveTurnContext({
   });
 }
 
+const MAX_BASELINES = 8;
+
+type StoredBaselines = Record<string, ChatBaseline>;
+
+async function loadBaselines(req: FrogBotRequest, chatId: DocID): Promise<StoredBaselines> {
+  const chat = (await req.frogbot.findByID({
+    collection: messagesConfig(req).chatsSlug,
+    id: chatId,
+    select: { [BASELINE_FIELD]: true },
+    depth: 0,
+    disableErrors: true,
+    req,
+    overrideAccess: true,
+  })) as { instructions?: StoredBaselines | null } | null;
+
+  return chat?.instructions ?? {};
+}
+
+/** The run's author's baseline for the chat. */
 export async function loadBaseline({
   req,
   chatId,
@@ -143,18 +184,13 @@ export async function loadBaseline({
   req: FrogBotRequest;
   chatId: DocID;
 }): Promise<ChatBaseline | undefined> {
-  const chat = (await req.frogbot.findByID({
-    collection: messagesConfig(req).chatsSlug,
-    id: chatId,
-    depth: 0,
-    disableErrors: true,
-    req,
-    overrideAccess: true,
-  })) as { instructions?: ChatBaseline | null } | null;
-
-  return chat?.instructions ?? undefined;
+  return (await loadBaselines(req, chatId))[contextActor(req) ?? ''];
 }
 
+/**
+ * Stores the baseline as its author's, keeping the 7 other authors' most recently built ones, so a thread's authors
+ * each keep a cached prefix.
+ */
 export async function saveBaseline({
   req,
   chatId,
@@ -164,10 +200,17 @@ export async function saveBaseline({
   chatId: DocID;
   baseline: ChatBaseline;
 }): Promise<void> {
+  const key = baseline.actor ?? '';
+  const others = Object.entries(await loadBaselines(req, chatId)).filter(
+    ([actor]) => actor !== key,
+  );
+
   await req.frogbot.update({
     collection: messagesConfig(req).chatsSlug,
     id: chatId,
-    data: { [BASELINE_FIELD]: baseline },
+    data: {
+      [BASELINE_FIELD]: Object.fromEntries([...others, [key, baseline]].slice(-MAX_BASELINES)),
+    },
     depth: 0,
     req,
     overrideAccess: true,

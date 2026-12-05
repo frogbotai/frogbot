@@ -148,11 +148,15 @@ export function textOf(message: ModelMessage): string {
   return message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
 }
 
-/** Memories that aren't pinned and match `query`, best first, leaving out the ids in `exclude`. A query with nothing to search for, such as "thanks", recalls nothing. */
+/**
+ * Memories that aren't pinned and match `query`, best first. A memory whose line `exclude` already holds under its ID
+ * is left out, so a memory whose text changed is recalled again. A query with nothing to search for, such as "thanks",
+ * recalls nothing.
+ */
 export async function recallHits(
   source: MemoryRunSource,
   query: string,
-  exclude: ReadonlySet<string> = new Set(),
+  exclude: ReadonlyMap<string, string> = new Map(),
 ): Promise<Memory[]> {
   if (memoryQueryWords(query).length === 0) return [];
 
@@ -172,7 +176,7 @@ export async function recallHits(
     )
   )
     .flat()
-    .filter(({ memory }) => !memory.pinned && !exclude.has(memory.id))
+    .filter(({ memory }) => !memory.pinned && exclude.get(memory.id) !== memoryLine(memory))
     .sort((a, b) => b.score - a.score)
     .slice(0, RECALL_LIMIT)
     .map(({ memory }) => memory);

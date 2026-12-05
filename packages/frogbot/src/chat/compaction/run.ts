@@ -2,8 +2,8 @@ import type { LanguageModelMiddleware, ModelMessage, ToolSet, UIMessage } from '
 import { generateId } from 'ai';
 import { convertToLanguageModelPrompt, createDefaultDownloadFunction } from 'ai/internal';
 
-import type { TurnContext } from '../../agents/context/store.js';
-import { resolveTurnContexts } from '../../agents/context/store.js';
+import type { TurnContext, TurnContextFilter } from '../../agents/context/store.js';
+import { actorKey, contextActor, resolveTurnContexts } from '../../agents/context/store.js';
 import type { CacheTtl } from '../../agents/promptCache.js';
 import {
   cacheTtl,
@@ -64,8 +64,8 @@ export type CompactionRun = {
   beforeCompaction?: (input: CompactionInput) => void;
   /** The turn contexts in the history, by message ID, so a compaction replays them without reading them again. */
   contexts?: Map<string, TurnContext>;
-  /** The memory scope IDs the run can read, so a compaction replays only recalled lines it may still send. */
-  readable?: ReadonlySet<string>;
+  /** Which recalled lines a compaction replays: only those from scopes the run can read, and not stale. */
+  replay?: Omit<TurnContextFilter, 'baseline'>;
   /** Builds the chat's new baseline after a compaction, returning the text of each system message, in order. */
   rebuild?: () => Promise<string[]>;
   step: number;
@@ -207,6 +207,7 @@ export async function compact(
 
     run.beforeCompaction?.({
       chatId: run.chatId,
+      ...(run.abortSignal ? { abortSignal: run.abortSignal } : {}),
       messages: older,
       turns: () => compactionTurns(run, split.older),
     });
@@ -239,7 +240,7 @@ export async function compact(
           ...(run.contexts ? { contexts: run.contexts } : {}),
         }),
       ),
-      { readable: run.readable ?? new Set() },
+      run.replay ?? { readable: new Set() },
     );
 
     run.prefixSent = false;
@@ -385,11 +386,18 @@ async function compactionTurns(
     return turns;
   }, []);
 
+  const actor = contextActor(run.req);
+
   return Promise.all(
-    groups.map(async (group) => ({
-      author: authors.get(group[0].id) ?? null,
-      messages: await convert(run, group),
-    })),
+    groups.map(async (group) => {
+      const author = authors.get(group[0].id) ?? null;
+
+      return {
+        author,
+        own: author !== null && actor !== undefined && actorKey(author) === actor,
+        messages: await convert(run, group),
+      };
+    }),
   );
 }
 

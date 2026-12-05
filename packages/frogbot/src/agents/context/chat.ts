@@ -1,5 +1,5 @@
 import type { ModelMessage, UIMessage } from 'ai';
-import { generateId } from 'ai';
+import { generateId, getToolName, isToolUIPart } from 'ai';
 
 import { compactedHistory, compactionEpoch } from '../../chat/compaction/history.js';
 import type { DocID } from '../../collections/config/types.js';
@@ -8,13 +8,14 @@ import type { MemoryResolvedScope } from '../../memory/run-context.js';
 import type { Memory } from '../../memory/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { BuiltSections, PromptSections } from './sections.js';
-import { changedSections, dropsContent } from './sections.js';
+import { addedLines, dropsContent, withAdded } from './sections.js';
 import type { ChatBaseline, TurnContext } from './store.js';
 import {
   contextActor,
   loadBaseline,
   saveBaseline,
   saveTurnContext,
+  scopeKey,
   turnContextText,
 } from './store.js';
 
@@ -25,6 +26,8 @@ export type ChatContext = {
   baseline: ChatBaseline;
   /** The memory scope IDs the run can read now. */
   readable: ReadonlySet<string>;
+  /** Memory IDs forgotten or updated in the chat, whose stored lines are no longer sent. */
+  stale: ReadonlySet<string>;
   /** The turn context made by this run, to put before the turn's user message. */
   turn?: ModelMessage;
   /** The turn's own context, stored or made by this run, by message ID. */
@@ -44,6 +47,37 @@ function userText(message: UIMessage): string {
 
 function sameScopes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((scope, index) => scope === b[index]);
+}
+
+const CHANGED = /^(Forgot memory|Updated) /;
+
+/** The IDs of memories a memory tool forgot or updated in these messages. */
+export function changedInChat(messages: readonly UIMessage[]): Set<string> {
+  return new Set(
+    messages.flatMap(({ parts }) =>
+      parts.flatMap((part) =>
+        isToolUIPart(part) &&
+        ['memory_forget', 'memory_update'].includes(getToolName(part)) &&
+        part.state === 'output-available' &&
+        typeof part.output === 'string' &&
+        CHANGED.test(part.output)
+          ? [String((part.input as { id: unknown }).id)]
+          : [],
+      ),
+    ),
+  );
+}
+
+const warned = new Set<string>();
+
+function warnRebuilt(req: FrogBotRequest, agent: string): void {
+  if (warned.has(agent)) return;
+
+  warned.add(agent);
+
+  req.frogbot.logger.warn(
+    `[frogbot] Agent '${agent}' instructions changed a line mid-chat, so the chat's system prompt was rebuilt and missed the cache. Keep per-turn values, such as the time, out of \`instructions\`.`,
+  );
 }
 
 /** Builds a new baseline from the current sections and stores it on the chat. */
@@ -79,18 +113,22 @@ export async function rebuildBaseline({
 function sentSections(baseline: ChatBaseline, earlier: readonly TurnContext[]): PromptSections {
   return earlier
     .filter((context) => context.baseline === baseline.id)
-    .reduce<PromptSections>((state, { notices }) => ({ ...state, ...notices }), baseline.sections);
+    .reduce<PromptSections>(
+      (state, { notices }) => withAdded(state, notices ?? {}),
+      baseline.sections,
+    );
 }
 
 /**
- * The chat's baseline, and the context for the turn's user message when it has none stored yet: sections that
- * changed since the baseline, and memories recalled for it that no stored turn context holds.
+ * The run's author's baseline for the chat, and the context for the turn's user message when it has none stored yet:
+ * lines added to the sections since the baseline, and recalled memories whose current line no stored turn context holds.
  *
- * The stored baseline is kept unless a compaction ran since, another author's run built it, the readable scopes
- * changed, or the current sections drop a line it, or a notice sent against it, holds. Access wins over the cache.
+ * The author's stored baseline is kept unless a compaction ran since, the readable scopes changed, or the current
+ * sections drop a line it, or a notice sent against it, holds. Access wins over the cache.
  */
 export async function startChatContext({
   req,
+  agent,
   chatId,
   history,
   contexts,
@@ -99,6 +137,8 @@ export async function startChatContext({
   recall,
 }: {
   req: FrogBotRequest;
+  /** The agent's slug, named in the warning when its instructions rebuild the prompt. */
+  agent: string;
   chatId: DocID;
   history: UIMessage[];
   /** The turn contexts stored in the history, by message ID. */
@@ -106,7 +146,8 @@ export async function startChatContext({
   /** The memory scopes the run can read. */
   scopes: readonly MemoryResolvedScope[];
   build: BuildSections;
-  recall?: (query: string, exclude: ReadonlySet<string>) => Promise<Memory[]>;
+  /** Recalls memories for the query, leaving out the ones whose line, by ID, is already in the chat. */
+  recall?: (query: string, exclude: ReadonlyMap<string, string>) => Promise<Memory[]>;
 }): Promise<ChatContext> {
   const compacted = compactedHistory(history);
   const compaction = compactionEpoch(compacted);
@@ -114,42 +155,52 @@ export async function startChatContext({
   const actor = contextActor(req);
   const earlier = compacted.messages.flatMap(({ id }) => contexts.get(id) ?? []);
   const scopeIds = new Map(scopes.map(({ scope, scopeId }) => [scope, scopeId]));
-  const readable = new Set(scopeIds.values());
+  const key = scopeKey(scopes);
+  const readable = new Set(key);
+  const stale = changedInChat(compacted.messages);
 
   const reusable =
     stored &&
     stored.compaction === compaction &&
     stored.actor === actor &&
-    sameScopes(stored.scopes ?? [], [...readable])
+    sameScopes(stored.scopes ?? [], key)
       ? stored
       : undefined;
 
   const built = await build(reusable?.profile ? reusable.sections.memory : undefined);
   const sections = built.sections;
+  const sent = reusable && sentSections(reusable, earlier);
+
+  if (sent && dropsContent({ agent: sent.agent ?? '' }, { agent: sections.agent ?? '' })) {
+    warnRebuilt(req, agent);
+  }
+
   const baseline =
-    reusable && !dropsContent(sentSections(reusable, earlier), sections)
+    reusable && sent && !dropsContent(sent, sections)
       ? reusable
       : await rebuildBaseline({
           req,
           chatId,
           compaction,
-          scopes: [...readable],
+          scopes: key,
           build: () => Promise.resolve(built),
         });
 
   const turn = lastUser(compacted.messages);
 
-  if (!turn) return { baseline, readable };
+  if (!turn) return { baseline, readable, stale };
 
   const existing = contexts.get(turn.id);
 
-  if (existing) return { baseline, readable, saved: [turn.id, existing] };
+  if (existing) return { baseline, readable, stale, saved: [turn.id, existing] };
 
-  const notices = changedSections(sentSections(baseline, earlier), sections);
+  const notices = addedLines(sentSections(baseline, earlier), sections);
   const recalled = recall
     ? await recall(
         userText(turn),
-        new Set(earlier.flatMap((context) => context.recalled?.map(({ id }) => id) ?? [])),
+        new Map(
+          earlier.flatMap((context) => context.recalled?.map(({ id, line }) => [id, line]) ?? []),
+        ),
       )
     : [];
 
@@ -170,15 +221,16 @@ export async function startChatContext({
         }),
   };
 
-  const text = turnContextText(context, { baseline: baseline.id, readable });
+  const text = turnContextText(context, { baseline: baseline.id, readable, stale });
 
-  if (text === undefined) return { baseline, readable };
+  if (text === undefined) return { baseline, readable, stale };
 
   await saveTurnContext({ req, messageId: turn.id, context });
 
   return {
     baseline,
     readable,
+    stale,
     turn: { role: 'user', content: text },
     saved: [turn.id, context],
   };

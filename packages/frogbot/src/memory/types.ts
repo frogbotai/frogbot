@@ -113,7 +113,12 @@ export type MemoryAfterTurnArgs = {
 };
 
 /** One turn of the messages about to be summarized: who wrote its user message, and the turn's messages. */
-export type MemoryCompactionTurn = { author: TurnActor | null; messages: ModelMessage[] };
+export type MemoryCompactionTurn = {
+  author: TurnActor | null;
+  /** Whether this turn's author is the person `scopes` belong to. Save only these turns to `me`. */
+  own: boolean;
+  messages: ModelMessage[];
+};
 
 export type MemoryBeforeCompactionArgs = MemoryAfterTurnArgs & {
   /** The chat being compacted. */
@@ -123,6 +128,8 @@ export type MemoryBeforeCompactionArgs = MemoryAfterTurnArgs & {
    * those of the person whose run started the compaction, so save a turn only to a scope its author owns.
    */
   turns: MemoryCompactionTurn[];
+  /** Aborted when the compaction is cancelled. */
+  abortSignal?: AbortSignal;
 };
 
 export type MemoryContextArgs = {
@@ -149,8 +156,10 @@ export type MemoryAdapter = MemoryOptions & {
    */
   beforeCompaction?: (args: MemoryBeforeCompactionArgs) => Promise<void> | void;
   /**
-   * The memory section of the system prompt, such as a profile, built when a chat starts and after each compaction.
-   * Return `undefined` to use the pinned memories.
+   * The memory section of the system prompt, such as a profile. Called once per turn, with every scope the run can
+   * read, until it returns text. That text is then frozen with the chat's system prompt, and `context` isn't called
+   * again until the next compaction, a change in readable scopes, or the author's own baseline being rebuilt. While it
+   * returns `undefined`, the pinned memories are listed. Cache slow lookups yourself.
    */
   context?: (args: MemoryContextArgs) => Promise<string | undefined> | string | undefined;
   sync?: MemorySync;

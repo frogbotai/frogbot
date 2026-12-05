@@ -137,7 +137,7 @@ export async function branchChat({
         user: ownerId,
         agent: source.agent,
         lastMessageAt: new Date().toISOString(),
-        ...(baseline ? { [BASELINE_FIELD]: baseline } : {}),
+        ...(baseline ? { [BASELINE_FIELD]: { [baseline.actor ?? '']: baseline } } : {}),
       },
       depth: 0,
       req,

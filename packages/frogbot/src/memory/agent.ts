@@ -42,6 +42,7 @@ export function withMemoryTools({
 /** The messages about to be summarized, and their turns with authors, read only when the adapter has `beforeCompaction`. */
 export type CompactionInput = {
   chatId: DocID;
+  abortSignal?: AbortSignal;
   messages: ModelMessage[];
   turns: () => Promise<MemoryCompactionTurn[]>;
 };
@@ -79,6 +80,7 @@ export function startBeforeCompaction(source: MemoryRunSource, input: Compaction
       namespace: adapter.namespace ?? '',
       scopes,
       chatId: input.chatId,
+      ...(input.abortSignal ? { abortSignal: input.abortSignal } : {}),
       messages: input.messages,
       turns: await input.turns(),
     }),
