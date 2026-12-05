@@ -199,7 +199,14 @@ describe('collection search configuration', () => {
           { name: 'blob', type: 'json' },
           { name: 'content', type: 'richText' },
           { name: 'computed', type: 'text', virtual: true },
-          { name: 'readers', type: 'text', hasMany: true, hidden: true },
+          {
+            name: 'readers',
+            type: 'text',
+            hasMany: true,
+            hidden: true,
+            custom: { frogbot: { accessFilter: true } },
+          },
+          { name: 'plainHidden', type: 'text', hidden: true },
           { name: 'hiddenComputed', type: 'text', virtual: true, hidden: true },
           { name: 'secret', type: 'text' },
           { name: 'password', type: 'text' },
@@ -230,6 +237,7 @@ describe('collection search configuration', () => {
       'content',
       'computed',
       'hiddenComputed',
+      'plainHidden',
       'secret',
       'password',
       'hash',
@@ -316,6 +324,40 @@ describe('collection search configuration', () => {
     ]);
     expect(descriptors?.exclude.lexical?.fields).toEqual([{ path: 'body', localized: false }]);
     expect(descriptors?.exclude.filterFields).not.toHaveProperty('body');
+  });
+
+  it('keeps access-filter fields in every index, even a narrowed one, and refuses excluding them', () => {
+    const fields: CollectionConfig['fields'] = [
+      { name: 'title', type: 'text' },
+      { name: 'createdBy', type: 'text' },
+      {
+        name: 'readers',
+        type: 'text',
+        hasMany: true,
+        hidden: true,
+        custom: { frogbot: { accessFilter: true } },
+      },
+    ];
+
+    const narrowed = sanitizeSearchIndexes(
+      articles({
+        fields,
+        search: { content: { lexical: { fields: ['title'] }, filters: { fields: ['createdBy'] } } },
+      }),
+    );
+
+    expect(narrowed?.content.filterFields).toHaveProperty('readers');
+
+    expect(() =>
+      sanitizeSearchIndexes(
+        articles({
+          fields,
+          search: {
+            content: { lexical: { fields: ['title'] }, filters: { exclude: ['readers'] } },
+          },
+        }),
+      ),
+    ).toThrow('required');
   });
 
   it('omits status, trash and timestamp filters when those storage features are disabled', () => {
