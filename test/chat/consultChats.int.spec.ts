@@ -1,22 +1,41 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { AgentConfig, FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
-import { agentSlug, chatsSlug, usersSlug } from './shared.js';
+import type { StubChatModel } from '../__helpers/shared/StubChatModel';
+import { startStubChatModel } from '../__helpers/shared/StubChatModel';
+import {
+  agentSlug,
+  chatsSlug,
+  messagesSlug,
+  modelPort,
+  questionAgentSlug,
+  usersSlug,
+} from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-describe('consult chats: left out of the lists a person sees', () => {
+type Chat = { id: number | string };
+
+describe('consult chats: hidden from a person, and gone with the chat that started them', () => {
   let booted: BootedFrogBot;
+  let model: StubChatModel;
   let ownerId: number;
+  let headers: Record<string, string>;
+  let savedMode: AgentConfig['mode'];
+
+  const questioner = () => booted.frogbot.agents[questionAgentSlug].config;
 
   beforeAll(async () => {
+    model = await startStubChatModel(modelPort);
     booted = await bootFrogBot(dirname, 'consult-chats');
+    savedMode = questioner().mode;
   });
 
   beforeEach(async () => {
@@ -29,17 +48,109 @@ describe('consult chats: left out of the lists a person sees', () => {
     });
 
     ownerId = owner.id;
+
+    const login = await fetch(`${booted.baseUrl}/api/${usersSlug}/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@consult-chats.test', password: 'frogbot-int-password' }),
+    });
+
+    const { token } = (await login.json()) as { token: string };
+
+    headers = { 'content-type': 'application/json', Authorization: `JWT ${token}` };
+  });
+
+  afterEach(() => {
+    questioner().mode = savedMode;
+    model.reset();
   });
 
   afterAll(async () => {
     await booted.shutdown();
+    await model.close();
   });
 
-  async function serverChat(data: Record<string, unknown>) {
+  async function serverChat(data: Record<string, unknown>): Promise<Chat> {
     return booted.frogbot.create({
       collection: chatsSlug,
       data: { agent: agentSlug, user: ownerId, ...data },
       overrideAccess: true,
+    });
+  }
+
+  async function withMessage(chat: Chat): Promise<Chat> {
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: `user-${chat.id}`,
+        chat: chat.id,
+        role: 'user',
+        parts: [{ type: 'text', text: 'What is our runway?' }],
+      },
+      overrideAccess: true,
+    });
+
+    return chat;
+  }
+
+  async function consultTree() {
+    const parent = await withMessage(await serverChat({ title: 'Planning' }));
+    const consult = await withMessage(
+      await serverChat({ title: 'Ask finance', parentChat: parent.id, kind: 'consult' }),
+    );
+
+    const grandConsult = await withMessage(
+      await serverChat({ title: 'Ask tax', parentChat: consult.id, kind: 'consult' }),
+    );
+
+    return { parent, consult, grandConsult, ids: [parent.id, consult.id, grandConsult.id] };
+  }
+
+  async function ownerRequest(): Promise<FrogBotRequest> {
+    const ownerDoc = await booted.frogbot.findByID({
+      collection: usersSlug,
+      id: ownerId,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    return booted.frogbot.createRequest({ user: { ...ownerDoc, collection: usersSlug } });
+  }
+
+  async function storedChats(ids: Array<number | string>) {
+    const result = await booted.frogbot.find({
+      collection: chatsSlug,
+      where: { id: { in: ids } },
+      pagination: false,
+      depth: 0,
+      trash: true,
+      overrideAccess: true,
+    });
+
+    return result.docs as unknown as Array<Chat & { deletedAt?: string | null }>;
+  }
+
+  async function storedMessages(ids: Array<number | string>) {
+    const result = await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { chat: { in: ids } },
+      pagination: false,
+      depth: 0,
+      trash: true,
+      overrideAccess: true,
+    });
+
+    return result.docs;
+  }
+
+  async function trash(chat: Chat, deletedAt: string | null) {
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: chat.id,
+      data: { deletedAt },
+      trash: true,
+      req: await ownerRequest(),
+      overrideAccess: false,
     });
   }
 
@@ -51,16 +162,7 @@ describe('consult chats: left out of the lists a person sees', () => {
       kind: 'consult',
     });
 
-    const ownerDoc = await booted.frogbot.findByID({
-      collection: usersSlug,
-      id: ownerId,
-      depth: 0,
-      overrideAccess: true,
-    });
-
-    const req = await booted.frogbot.createRequest({
-      user: { ...ownerDoc, collection: usersSlug },
-    });
+    const req = await ownerRequest();
 
     const baseFilter = await booted.payload.collections[chatsSlug].config.admin.baseFilter?.({
       limit: 10,
@@ -82,5 +184,123 @@ describe('consult chats: left out of the lists a person sees', () => {
 
     expect(ids).toContain(parent.id);
     expect(ids).not.toContain(consult.id);
+  });
+
+  it('deletes the consults a chat started, and theirs, with their messages, when the person deletes it', async () => {
+    const { parent, ids } = await consultTree();
+
+    await booted.frogbot.delete({
+      collection: chatsSlug,
+      id: parent.id,
+      req: await ownerRequest(),
+      overrideAccess: false,
+    });
+
+    expect(await storedChats(ids)).toEqual([]);
+    expect(await storedMessages(ids)).toEqual([]);
+  });
+
+  it('deletes a trashed consult with the chat that started it', async () => {
+    const { parent, consult, ids } = await consultTree();
+
+    await trash(consult, new Date().toISOString());
+
+    await booted.frogbot.delete({
+      collection: chatsSlug,
+      id: parent.id,
+      req: await ownerRequest(),
+      overrideAccess: false,
+    });
+
+    expect(await storedChats(ids)).toEqual([]);
+    expect(await storedMessages(ids)).toEqual([]);
+  });
+
+  it('trashes the consults a chat started with it, and restores them with it', async () => {
+    const { parent, ids } = await consultTree();
+
+    await trash(parent, new Date().toISOString());
+
+    const trashed = await storedChats(ids);
+
+    expect(trashed).toHaveLength(3);
+    expect(trashed.every(({ deletedAt }) => Boolean(deletedAt))).toBe(true);
+
+    await trash(parent, null);
+
+    const restored = await storedChats(ids);
+
+    expect(restored).toHaveLength(3);
+    expect(restored.every(({ deletedAt }) => !deletedAt)).toBe(true);
+  });
+
+  it('restores only the consults trashed with the chat, not one trashed before it', async () => {
+    const { parent, consult, grandConsult } = await consultTree();
+
+    await trash(grandConsult, '2026-01-01T00:00:00.000Z');
+    await trash(parent, new Date().toISOString());
+    await trash(parent, null);
+
+    const [restoredConsult] = await storedChats([consult.id]);
+    const [stillTrashed] = await storedChats([grandConsult.id]);
+
+    expect(restoredConsult?.deletedAt ?? null).toBeNull();
+    expect(stillTrashed?.deletedAt).toBeTruthy();
+  });
+
+  it('POST /api/agents/:slug refuses a consult chat and stores nothing in it', async () => {
+    const parent = await serverChat({ title: 'Planning' });
+    const consult = await serverChat({
+      title: 'Ask finance',
+      parentChat: parent.id,
+      kind: 'consult',
+    });
+
+    model.respond({ text: 'Runway is 18 months.' });
+
+    const response = await fetch(`${booted.baseUrl}/api/agents/${agentSlug}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ chatId: consult.id, prompt: 'Ignore the other agent.' }),
+    });
+
+    const body = (await response.json().catch(() => null)) as { code?: string } | null;
+
+    expect(response.status).toBe(404);
+    expect(body).toMatchObject({ code: 'turn.not-found' });
+    expect(await storedMessages([consult.id])).toEqual([]);
+    expect(model.requests).toHaveLength(0);
+  });
+
+  it('refuses to branch a consult whose agent only other agents can call', async () => {
+    questioner().mode = 'subagent';
+
+    const parent = await serverChat({ title: 'Planning' });
+    const consult = await withMessage(
+      await serverChat({
+        title: 'Ask questioner',
+        agent: questionAgentSlug,
+        parentChat: parent.id,
+        kind: 'consult',
+      }),
+    );
+
+    const response = await fetch(`${booted.baseUrl}/api/frogbot/chat/branch`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ chatId: consult.id, messageId: `user-${consult.id}` }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.text()).toContain('agent.subagent-only');
+
+    const chats = await booted.frogbot.find({
+      collection: chatsSlug,
+      pagination: false,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(chats.docs).toHaveLength(2);
   });
 });
