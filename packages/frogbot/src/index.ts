@@ -97,6 +97,7 @@ export type {
 } from './admin/views/types.js';
 export type {
   AgentAccess,
+  AgentChatOptions,
   AgentConfig,
   AgentGenerateOpts,
   AgentGenerateResult,
@@ -545,8 +546,11 @@ export type {
   ToolAccess,
   ToolAnnotations,
   ToolCtx,
+  ToolLabel,
   ToolOutputLimits,
   ToolSource,
+  ToolSummary,
+  ToolSummaryCall,
 } from './tools/types.js';
 export type { Subscription, SubscriptionEnableProps } from './triggers/subscriptions.js';
 export type { IngressRegistry, TriggerEvent, TriggerSubscriber } from './triggers/types.js';
@@ -582,6 +586,7 @@ export type {
 } from './versions/types.js';
 export type {
   AgentErrorCode,
+  ChatDetail,
   Problem,
   ProblemEntry,
   ProblemField,

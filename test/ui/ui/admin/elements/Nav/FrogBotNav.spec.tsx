@@ -36,7 +36,7 @@ const renderLog = vi.hoisted(() => [] as string[]);
 const attachRegisteredFrogBot = vi.hoisted(() =>
   vi.fn((req: { frogbot?: unknown }) => {
     renderLog.push('attach');
-    req.frogbot = { marker: 'frogbot' };
+    req.frogbot = { marker: 'frogbot', config: { chat: { enabled: false } } };
 
     return req;
   }),

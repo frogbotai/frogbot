@@ -7,7 +7,17 @@ export type MessageDocument = {
   metadata?: unknown;
   status?: 'active' | 'queued' | null;
   createdAt?: string;
+  /** The message's run summaries by run key, computed on read in the reader's language. */
+  summaries?: Record<string, string> | null;
 };
+
+/** Every run summary of `messages`, by run key. */
+export function messageSummaries(messages: readonly Pick<MessageDocument, 'summaries'>[]) {
+  return Object.assign({}, ...messages.map(({ summaries }) => summaries ?? {})) as Record<
+    string,
+    string
+  >;
+}
 
 function withCreatedAt(message: MessageDocument): unknown {
   if (!message.createdAt) return message.metadata;

@@ -7,6 +7,7 @@ import type { ComponentType } from 'react';
 import type { ChatDocument } from '../../../chat/adapter.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import type { GreetingProps } from '../../../chat/greeting.js';
+import { messageSummaries } from '../../../chat/messages.js';
 import type { ToolRenderer, ToolRendererProps } from '../../../chat/tool-registry.js';
 import { ChatViewClient, type ChatViewSelection } from './ChatView.client.js';
 
@@ -201,6 +202,9 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
         result.docs.map(({ id, metadata, parts, role }) => ({ id, metadata, parts, role })),
       )}
       initialSelection={initialSelection}
+      initialSummaries={messageSummaries(
+        result.docs as { summaries?: Record<string, string> | null }[],
+      )}
       {...componentProps}
     />
   );

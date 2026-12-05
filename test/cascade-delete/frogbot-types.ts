@@ -294,6 +294,7 @@ export interface Message {
     | number
     | boolean
     | null;
+  summaries?: Record<string, string>;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
@@ -508,6 +509,7 @@ export interface MessagesSelect {
   role?: boolean;
   parts?: boolean;
   metadata?: boolean;
+  summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
   model?: boolean;

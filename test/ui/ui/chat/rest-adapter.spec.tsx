@@ -121,6 +121,16 @@ describe('createRestChatAdapter', () => {
     );
   });
 
+  it('passes on the detail level the person saved', async () => {
+    const { adapter } = adapterFor({
+      'GET /frogbot': () => Response.json({ ...serverManifest, detail: 'focus' }),
+    });
+
+    await expect(
+      adapter.loadManifest({ signal: new AbortController().signal }),
+    ).resolves.toMatchObject({ detail: 'focus' });
+  });
+
   it('returns null when chat is disabled', async () => {
     const { adapter } = adapterFor({
       'GET /frogbot': () => Response.json({ ...serverManifest, chat: { enabled: false } }),
@@ -200,7 +210,12 @@ describe('createRestChatAdapter', () => {
       'GET /turns?depth=0&limit=0&sort=createdAt&where[chat][equals]=chat+1': () =>
         Response.json({
           docs: [
-            { id: 1, role: 'user', parts: [{ type: 'text', text: 'sent' }] },
+            {
+              id: 1,
+              role: 'assistant',
+              parts: [{ type: 'text', text: 'sent' }],
+              summaries: { 'call-1+2': 'Read 2 pages' },
+            },
             { id: 2, role: 'user', status: 'queued', parts: [{ type: 'text', text: 'later' }] },
           ],
         }),
@@ -210,8 +225,9 @@ describe('createRestChatAdapter', () => {
     await adapter.getChat('chat 1');
 
     await expect(adapter.loadMessages('chat 1')).resolves.toEqual({
-      messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'sent' }] }],
+      messages: [{ id: '1', role: 'assistant', parts: [{ type: 'text', text: 'sent' }] }],
       queued: [{ id: '2', role: 'user', parts: [{ type: 'text', text: 'later' }] }],
+      summaries: { 'call-1+2': 'Read 2 pages' },
     });
 
     await adapter.renameChat?.('chat 1', 'New');

@@ -1,3 +1,5 @@
+import { getTranslation } from '@payloadcms/translations';
+
 import { createDefaultRequest } from '../getFrogBot.js';
 import type { AnyTool, ToolAnnotations } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -442,7 +444,9 @@ export function definePiece<const T extends PieceDefinition>(
 
       const tool: AnyTool = {
         slug: `${slug}_${action.slug}`,
-        label: `${definition.label}: ${action.label ?? sentenceCase(action.slug)}`,
+        label: ({ i18n }) =>
+          `${definition.label}: ${action.label ? getTranslation(action.label, i18n) : sentenceCase(action.slug)}`,
+        ...(action.summary === undefined ? {} : { summary: action.summary }),
         description: action.description,
         inputSchema: action.input,
         execute: (input, context) =>

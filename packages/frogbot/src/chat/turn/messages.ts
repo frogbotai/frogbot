@@ -32,6 +32,7 @@ export type TurnMessageDocument = {
 
 const MAX_WRITE_ATTEMPTS = 5;
 
+/** The error the model reads for a call cut off by a stop or a crash. */
 export const INTERRUPTED_TOOL_ERROR = 'Interrupted before the tool call completed.';
 
 export function isToolPart(part: UIMessage['parts'][number]): part is ToolPart {
@@ -71,12 +72,23 @@ export function hasPendingParts(message: Pick<UIMessage, 'parts'>): boolean {
   return message.parts.some(isPendingPart({ settlements: null }));
 }
 
+/**
+ * Settles calls a stop or a crash cut off as `output-error`, so the model reads that they did not
+ * finish, and marks them `toolMetadata.interrupted`, so the chat shows them as stopped, not
+ * failed. `toolMetadata` stays in the UI message and never reaches the model.
+ */
 export function repairInterruptedParts(parts: UIMessage['parts']): UIMessage['parts'] {
   return parts.map((part) =>
     isToolPart(part) &&
     part.providerExecuted !== true &&
     (part.state === 'input-streaming' || part.state === 'input-available')
-      ? { ...part, state: 'output-error', input: part.input, errorText: INTERRUPTED_TOOL_ERROR }
+      ? {
+          ...part,
+          state: 'output-error',
+          input: part.input,
+          errorText: INTERRUPTED_TOOL_ERROR,
+          toolMetadata: { ...part.toolMetadata, interrupted: true },
+        }
       : part,
   );
 }

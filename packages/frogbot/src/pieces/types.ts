@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import type { ProviderName } from '../ai/providerNames.js';
 import type { PieceChannelQuestions } from '../channels/questions/types.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
-import type { Tool, ToolAnnotations } from '../tools/types.js';
+import type { Tool, ToolAnnotations, ToolLabel, ToolSummary } from '../tools/types.js';
 import type { TriggerEvent } from '../triggers/types.js';
 import type { TypedUser } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -65,7 +65,10 @@ export type PieceActionDefinition<
   TResult = TOutput extends z.ZodType ? z.output<TOutput> : PieceResult,
 > = {
   slug: string;
-  label?: string;
+  /** The action's name, such as `Search`. Its tool's label is the piece label and this one. */
+  label?: ToolLabel;
+  /** The words a folded chat line uses for the action's calls, such as `'searched the web'`. */
+  summary?: ToolSummary<z.output<TInput>, Awaited<TResult>>;
   description: string;
   input: TInput;
   output?: TOutput;

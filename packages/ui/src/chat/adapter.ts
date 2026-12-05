@@ -28,6 +28,8 @@ export type ChatPage = {
 export type ChatMessages = {
   messages: UIMessage[];
   queued: UIMessage[];
+  /** The summaries of the messages' folded runs, by run key. */
+  summaries?: Record<string, string>;
 };
 
 export type ChatRequestState = {

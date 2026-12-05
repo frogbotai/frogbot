@@ -1,7 +1,12 @@
 'use client';
 
 import { useChat } from '@ai-sdk/react';
-import type { AgentManifestEntry, ChatManifest, TurnErrorCode } from '@frogbotai/protocol';
+import type {
+  AgentManifestEntry,
+  ChatDetail,
+  ChatManifest,
+  TurnErrorCode,
+} from '@frogbotai/protocol';
 import {
   generateId,
   getToolName,
@@ -37,11 +42,13 @@ import type { ComposerCommand } from './composer/context.js';
 import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
+import { interruptCalls } from './interrupted.js';
 import { Message } from './message.js';
 import { MessageActions } from './message-actions.js';
 import { MessageEditor } from './message-editor.js';
 import { MessageList, type MessageListProps } from './message-list.js';
-import { MessagePart } from './message-part.js';
+import { ChatDetailContext, MessageParts } from './message-parts.js';
+import { hasOwnRow } from './part-runs.js';
 import { useChatProvider } from './provider.js';
 import { SourceList } from './source-list.js';
 import { speechText } from './speech-text.js';
@@ -50,6 +57,7 @@ import { ToolPart } from './tool-part.js';
 import { resolveToolRenderer, type ToolPartValue, type ToolRenderer } from './tool-registry.js';
 import { toChatError, turnErrorCode } from './turn-error.js';
 import { useChatMessages } from './use-chat.js';
+import { useChatDetail } from './use-chat-detail.js';
 import { emitChatMutation, useChatDocument, useChats } from './use-chats.js';
 import { useReadAloud } from './use-read-aloud.js';
 
@@ -104,6 +112,15 @@ export type ChatProps = {
   model?: string;
   reasoning?: string;
   initialMessages?: UIMessage[];
+  /** The summaries of `initialMessages`' folded runs, by run key. */
+  initialSummaries?: Record<string, string>;
+  /**
+   * How much of a turn's work the chat shows: `verbose` every step, `normal` each run folded into
+   * one line, `focus` only the answer. Wins over `<ChatProvider detail>` and the agent's
+   * `chat.detail`, but not over the level the person saved on their account page; `normal` when
+   * none is set.
+   */
+  detail?: ChatDetail;
   initialChat?: ChatDocument;
   chatId?: string | number;
   defaultChatId?: string | number;
@@ -187,6 +204,8 @@ export function Chat(props: ChatProps) {
       adapter={provider.adapter}
       agents={provider.manifest.agents}
       speak={provider.manifest.speak ? provider.adapter.speak : undefined}
+      providerDetail={provider.detail}
+      savedDetail={provider.manifest.detail}
       toolRenderers={provider.toolRenderers}
       commands={provider.commands}
     />
@@ -200,6 +219,8 @@ type ChatInnerProps = ChatProps & {
   commands?: readonly ComposerCommand[];
   modelInputs?: ComposerModelInput[];
   modelName?: string;
+  providerDetail?: ChatDetail;
+  savedDetail?: ChatDetail;
   speak?: ChatPlatformAdapter['speak'];
   toolRenderers: readonly ToolRenderer[];
 };
@@ -213,6 +234,7 @@ function ChatInner({
   composerEndSlot,
   composerStartSlot,
   defaultChatId,
+  detail: detailProp,
   dockBlocking = false,
   dockSlot,
   emptyContent,
@@ -223,6 +245,7 @@ function ChatInner({
   icon,
   initialChat,
   initialMessages,
+  initialSummaries,
   logo,
   assistantMessageActions: AssistantMessageActions,
   model,
@@ -240,6 +263,8 @@ function ChatInner({
   submitContent = 'Send',
   chatId: controlledChatId,
   chatIdControlled,
+  providerDetail,
+  savedDetail,
   speak,
   throttle,
   toolRenderers,
@@ -292,6 +317,14 @@ function ChatInner({
   const queuedRequest = useRef(false);
   const toolOutputAdded = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
+  const detail = useChatDetail({
+    saved: savedDetail,
+    detail: detailProp,
+    providerDetail,
+    agentDefault: agents.find(({ slug }) => slug === agent)?.detail,
+    loaded: { ...initialSummaries, ...history.summaries },
+  });
+
   const autoApprove =
     autoApproveChoice?.key === chatKey
       ? autoApproveChoice.value
@@ -344,6 +377,8 @@ function ChatInner({
         }
       : undefined,
     onData: (part) => {
+      detail.receive(part);
+
       if (part.type === 'data-queued') queueMessage((part.data as { messageId: string }).messageId);
 
       if (part.type === 'data-steered') {
@@ -352,8 +387,20 @@ function ChatInner({
         dropEntries((entry) => entry.id === messageId);
       }
     },
-    onFinish: ({ isAbort, isError }) => {
-      endTurn(isError || (isAbort && !stopped.current));
+    onFinish: ({ isAbort, isError, message }) => {
+      const stoppedByPerson = isAbort && stopped.current;
+
+      endTurn(isError || (isAbort && !stoppedByPerson));
+
+      if (stoppedByPerson && message.role === 'assistant') {
+        chat.setMessages((messages) =>
+          messages.map((candidate) =>
+            candidate.id === message.id
+              ? { ...candidate, parts: interruptCalls(candidate.parts) }
+              : candidate,
+          ),
+        );
+      }
 
       if (flushChatId()) window.setTimeout(emitChatMutation, 2_500);
 
@@ -1044,7 +1091,19 @@ function ChatInner({
     toolLabels: agentEntry?.toolLabels,
   };
 
-  const toolActions: ToolActions = { ...dockActions, dockedToolCallIds };
+  const toolActions: ToolActions = { ...dockActions, dockedToolCallIds, aborted };
+
+  const detailState = {
+    level: detail.level,
+    summaries: detail.summaries,
+    toolLabels: agentEntry?.toolLabels,
+    ownRow: (part: ToolPartValue) =>
+      hasOwnRow(part) ||
+      (aborted && (part.state === 'input-streaming' || part.state === 'input-available')) ||
+      pendingToolCallIds.has(part.toolCallId) ||
+      dockedToolCallIds.has(part.toolCallId) ||
+      (agentEntry?.ownRowTools?.includes(getToolName(part)) ?? false),
+  };
 
   const displayedChats = (chats.docs ?? []).map((chatDocument) =>
     String(chatDocument.id) === String(activeChatId) && !chatDocument.title
@@ -1133,13 +1192,12 @@ function ChatInner({
           />
         ) : (
           <>
-            {message.parts.map((part, index) => (
-              <MessagePart
-                key={`${message.id}-${index}`}
-                part={part}
-                renderData={isFlagPart(part) ? renderFlagPart : undefined}
-              />
-            ))}
+            <MessageParts
+              id={message.id}
+              parts={message.parts}
+              role={message.role}
+              dataRenderer={(part) => (isFlagPart(part) ? renderFlagPart : undefined)}
+            />
             <SourceList parts={message.parts} />
           </>
         )}
@@ -1172,12 +1230,14 @@ function ChatInner({
               ))}
           </div>
         ) : (
-          <MessageList
-            icon={profile?.avatar ? <img src={profile.avatar} alt="" /> : icon}
-            messages={chat.messages}
-            pending={pending}
-            renderMessage={renderMessage ?? defaultRenderMessage}
-          />
+          <ChatDetailContext value={detailState}>
+            <MessageList
+              icon={profile?.avatar ? <img src={profile.avatar} alt="" /> : icon}
+              messages={chat.messages}
+              pending={pending}
+              renderMessage={renderMessage ?? defaultRenderMessage}
+            />
+          </ChatDetailContext>
         )}
         <div ref={composerRef} className="fb-chat__composer">
           <ChatStatus

@@ -94,12 +94,12 @@
     margin-block: 0.125rem;
     margin-inline-end: -0.5rem;
     color: var(--color-icon-secondary);
-    transform: rotate(90deg);
+    transform: rotate(-90deg);
     transition: transform 150ms ease;
   }
 
   .fb-tool-card__chevron:dir(rtl) {
-    transform: rotate(-90deg);
+    transform: rotate(90deg);
   }
 
   .fb-tool-card__header:hover .fb-tool-card__chevron {

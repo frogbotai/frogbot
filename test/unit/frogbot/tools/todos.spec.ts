@@ -111,7 +111,10 @@ describe('todo tools', () => {
   it('labels the todo tools for people', async () => {
     const { todoTools } = await loadTools();
 
-    expect(todoTools.map(({ label }: AnyTool) => label)).toEqual(['Update to-dos', 'Read to-dos']);
+    expect(todoTools.map(({ label }: AnyTool) => label)).toEqual([
+      { en: 'Update to-dos' },
+      { en: 'Read to-dos' },
+    ]);
   });
 
   it('ships the todo renderer on both tools', async () => {
@@ -121,5 +124,12 @@ describe('todo tools', () => {
       '@frogbotai/ui/chat#TodoToolRender',
       '@frogbotai/ui/chat#TodoToolRender',
     ]);
+  });
+
+  it('keeps only the write card out of folded lines, so a read folds with its run', async () => {
+    const { write_todos, read_todos } = await loadTools();
+
+    expect(write_todos.ownRow).toBe(true);
+    expect(read_todos.ownRow).toBeUndefined();
   });
 });

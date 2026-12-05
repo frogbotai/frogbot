@@ -387,6 +387,71 @@ A chat with no messages shows a greeting above the composer. It renders the acti
 
 From the moment a message is sent until the reply ends, a logo pulses in a row below the thread. It is the active agent's avatar when the agent profile sets one, and otherwise the icon from `admin.components.graphics.Icon`, the FrogBot favicon by default. The row keeps its height when the agent is idle, so the thread doesn't shift, and the logo stays still when the user prefers reduced motion.
 
+## Detail levels
+
+A tool-heavy turn can make dozens of calls before it answers. The chat folds them so the answer stays in view. Each person picks how much it shows under **Chat detail** on their account page, next to Theme and Language, and you set the default in code. There is no picker in the chat:
+
+| Level | Shows |
+| --- | --- |
+| Verbose | Every tool call and thinking block, each as its own card. |
+| Normal | Each run of tool calls and thinking between two pieces of the answer as one line, such as "Read 3 pages, ran a command". Clicking the line opens the run's cards. |
+| Focus | Only the answer. A reply with no answer text, such as one stopped early, shows its runs as Normal does. |
+
+A failed, denied or stopped call, a call waiting for approval, and an interactive card, such as `write_todos` or a question, never fold: they show as their own rows at every level. A tool's card is interactive when it sets [`ownRow`](/agents/overview#tool-options); client tools do by default. Display cards, such as web search results or `read_todos`, fold with the run and show when the line opens. While a run streams, its last 2 steps show, with the older ones behind a line worded like the folded one (or "N earlier steps" until the first call ends); the run folds into its line once the answer starts or the turn ends. Folded steps, and runs Focus hides, stay mounted, so a card keeps its state when the line opens. A line too long for its row wraps to two lines and shows in full as a tooltip.
+
+When a person stops a turn, a call still running leaves its line and shows as its own **Stopped** row, at Focus too. The server stores it as a failed call, so after a reload it reads **Failed**.
+
+A person's pick is saved with their account preferences, so it follows them across devices, and the [manifest](/chat/manifest) returns it as `detail`. It wins over every default below, in the admin and in any `<Chat>` that uses the REST adapter. **Agent default**, the setting's starting value, or **Reset Preferences** on the account page clears it.
+
+Set the default for an agent's chats with the agent's `chat.detail`. It is `normal` when unset:
+
+```ts
+export const researcher: AgentConfig = {
+  slug: 'researcher',
+  instructions: 'Research the question, then answer with sources.',
+  chat: { detail: 'focus' },
+}
+```
+
+A custom React app can set the level for every chat with [`<ChatProvider detail>`](/chat/ui-provider#provider-props), or for one chat with [`<Chat detail>`](/chat/ui-chat). The person's saved pick wins over both, `<Chat detail>` wins over the provider, and the provider wins over the agent:
+
+```tsx
+import { Chat, ChatProvider, type ChatDetail } from '@frogbotai/ui/chat'
+
+export function SupportChat({ detail }: { detail?: ChatDetail }) {
+  return (
+    <ChatProvider adapter={adapter} detail={detail}>
+      <Chat agent="support" />
+    </ChatProvider>
+  )
+}
+```
+
+A new pick applies the next time a chat opens or its window regains focus. Folded steps stay mounted, so no card loses its state.
+
+### How a line is worded
+
+FrogBot sorts the run's calls into one pile per tool and asks each tool for its words with its [`summary`](/agents/overview#tool-options), giving it only that tool's finished calls, each with its `input` and `output`. Until one of them finishes, the tool reads as if it had no `summary`, so a call still running or stopped never claims it happened. The pieces are joined with commas, the tools with the most distinct calls first and ties in the order they first appear, each cut at 200 characters. The first letter is capitalized and every later piece starts lowercase. Past three tools, the rest read "and N more steps". A tool without a `summary` shows `used`, its label and its number of distinct calls: "Used Read page ×3". A run with one thought and no calls shows that thought's own line; several thoughts read "Thought". Text with nothing but whitespace, and thinking with no text, neither join nor end a run.
+
+```ts
+import type { Tool } from 'frogbot'
+import { z } from 'zod'
+
+const readPageInput = z.object({ url: z.string().url() })
+
+export const readPage: Tool<typeof readPageInput, string> = {
+  slug: 'read_page',
+  label: { en: 'Read page', de: 'Seite lesen' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? `read ${new URL(calls[0].input.url).hostname}` : `read ${calls.length} pages`,
+  description: 'Read a web page as text',
+  inputSchema: readPageInput,
+  execute: async ({ url }) => (await fetch(url)).text(),
+}
+```
+
+Write a summary lowercase, in the past tense, so it reads mid-line. A string, one string per language, or a function of `{ calls, i18n, t }` all work, like a field's `label`. Lines are worked out on the server in the reader's language each time messages load or a run closes, and are never stored, so a wording change reaches old chats too. Every built-in tool has a label and a summary.
+
 ## Override the chat views
 
 Set document view components under `admin.components.edit.views`. FrogBot only defaults the edit root view on the `chat: true` collection and preserves a configured override.

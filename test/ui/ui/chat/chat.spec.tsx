@@ -1096,6 +1096,55 @@ describe('Chat dock', () => {
     expect(composer(container)?.hidden).toBe(false);
   });
 
+  it('settles a call a stop cut off as the server stores it, so the next turn keeps it Stopped', () => {
+    const call = {
+      type: 'dynamic-tool',
+      toolName: 'bash',
+      toolCallId: 'call-1',
+      state: 'input-available',
+      input: { command: 'sleep 60' },
+    } as const;
+
+    const reply: UIMessage = { id: 'assistant-1', role: 'assistant', parts: [call] };
+
+    state.status = 'streaming';
+    state.messages = [message, reply];
+    state.setMessages.mockClear();
+
+    render(<Chat {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    act(() =>
+      state.options?.onFinish?.({
+        message: reply,
+        messages: [message, reply],
+        isAbort: true,
+        isDisconnect: false,
+        isError: false,
+      }),
+    );
+
+    const update = state.setMessages.mock.calls
+      .map(([argument]) => argument)
+      .find((argument) => typeof argument === 'function') as (messages: UIMessage[]) => UIMessage[];
+
+    expect(update([message, reply])).toEqual([
+      message,
+      {
+        ...reply,
+        parts: [
+          {
+            ...call,
+            state: 'output-error',
+            errorText: 'Interrupted before the tool call completed.',
+            toolMetadata: { interrupted: true },
+          },
+        ],
+      },
+    ]);
+  });
+
   it('keeps a call left waiting by a failed turn inline', () => {
     state.status = 'error';
     state.error = new Error('Turn failed');

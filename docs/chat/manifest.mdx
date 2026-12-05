@@ -64,6 +64,7 @@ When chat persistence is disabled, `chat` contains only `enabled`. This app also
 | `files.slug` | `string` | Slug of the [files collection](/upload/files). `files` is present only when a collection is marked `file: true`. |
 | `agents[].slug` | `string` | Slug of an agent the caller may use. |
 | `agents[].profile` | `{ name?: string; avatar?: string; description?: string }` | The agent's configured [profile](/agents/overview#profile-options), when it has one. |
+| `detail` | `'verbose' \| 'normal' \| 'focus'` | The [detail level](/chat/overview#detail-levels) the signed-in user picked on their account page. Omitted when they haven't picked one. |
 
 ## Agent manifest
 
@@ -81,7 +82,9 @@ When chat persistence is disabled, `chat` contains only `enabled`. This app also
 | `agents[].reasoning` | `Record<string, { key: string; label: string }[]>` | Reasoning options per model, for models that have any. |
 | `agents[].inputs` | `Record<string, ('text' \| 'image' \| 'audio' \| 'video' \| 'pdf')[]>` | Input types per model, for models whose types are known: built-in models from the model catalog, custom models that set [`modalities`](/ai/overview#custom-model-options). A model missing from `inputs` has unknown input types. Omitted when no listed model has known types. |
 | `agents[].approval` | `true` | Set when a tool of the agent, or an MCP server `tools` entry, sets [`approval`](/chat/tool-approval), so a client can show the Auto-approve switch. Omitted otherwise. |
-| `agents[].toolLabels` | `Record<string, string>` | The [`label`](/agents/overview) of each agent tool that sets one, by tool slug. The chat titles tool cards with it and falls back to the slug. Omitted when no tool sets a label. |
+| `agents[].toolLabels` | `Record<string, string>` | The [`label`](/agents/overview) of each agent tool that sets one, in the caller's language, by tool slug. The chat titles tool cards with it and falls back to the slug. Omitted when no tool sets a label. |
+| `agents[].detail` | `'verbose' \| 'normal' \| 'focus'` | The agent's [`chat.detail`](/agents/overview#agent-options). Omitted when it sets none. |
+| `agents[].ownRowTools` | `string[]` | Slugs of the agent's tools whose card stays out of folded lines: a `component` with [`ownRow`](/agents/overview#tool-options), which client tools have by default. Omitted when there are none. |
 
 Agents the caller can't access, and agents with no model the caller may use, are left out.
 

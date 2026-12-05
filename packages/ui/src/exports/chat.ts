@@ -84,6 +84,8 @@ export type { MessageListProps } from '../chat/message-list.js';
 export { MessageList } from '../chat/message-list.js';
 export type { MessagePartProps, MessagePartValue } from '../chat/message-part.js';
 export { MessagePart } from '../chat/message-part.js';
+export type { ChatDetailState, MessagePartsProps } from '../chat/message-parts.js';
+export { ChatDetailContext, MessageParts } from '../chat/message-parts.js';
 export type { MessageDocument } from '../chat/messages.js';
 export { messageDocumentToUIMessage, uiMessageToDocument } from '../chat/messages.js';
 export { MicControl } from '../chat/mic-control.js';
@@ -136,4 +138,4 @@ export {
 export type { TranscriptionStatus } from '../chat/use-transcription.js';
 export { useTranscription } from '../chat/use-transcription.js';
 export { FetchPageToolRender, WebSearchToolRender } from '../chat/web-tool-cards.js';
-export type { ChatManifest } from '@frogbotai/protocol';
+export type { ChatDetail, ChatManifest } from '@frogbotai/protocol';

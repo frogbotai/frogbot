@@ -15,6 +15,8 @@ export type ToolActions = {
   dockedToolCallIds?: ReadonlySet<string>;
   isReadonly?: boolean;
   channelLabel?: string;
+  /** The person stopped the turn: calls still running show as stopped, not running. */
+  aborted?: boolean;
   /** The names people see for tools, by tool slug, from the agent's manifest entry. */
   toolLabels?: Readonly<Record<string, string>>;
 };

@@ -1,5 +1,11 @@
 import type { AgentManifestEntry, AgentProfile } from './agents.js';
 
+/**
+ * How much of a turn's work the chat shows: `verbose` every tool call and thinking block,
+ * `normal` each run of them folded into one line, `focus` only the answer.
+ */
+export type ChatDetail = 'verbose' | 'normal' | 'focus';
+
 export type TurnState = 'idle' | 'running' | 'awaiting';
 
 export type TurnErrorCode =
@@ -25,4 +31,6 @@ export type ChatManifest<TModel extends string = string> = {
   transcribe: boolean;
   /** Read aloud is available: the adapter's `speak` may be called. */
   speak?: boolean;
+  /** The person's detail level, saved on their account page; it wins over every default set in code. */
+  detail?: ChatDetail;
 };

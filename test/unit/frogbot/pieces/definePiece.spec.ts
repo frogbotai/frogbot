@@ -17,6 +17,7 @@ import {
 import { generatePieceTypes } from '../../../../packages/frogbot/src/pieces/generateTypes.js';
 import { pieceCapabilities } from '../../../../packages/frogbot/src/pieces/types.js';
 import { sanitizeToolList } from '../../../../packages/frogbot/src/tools/config/sanitize.js';
+import type { AnyTool } from '../../../../packages/frogbot/src/tools/types.js';
 
 const tokenAuth = z.object({ token: z.string() });
 const accessTokenAuth = z.object({ accessToken: z.string() });
@@ -314,8 +315,12 @@ describe('definePiece', () => {
       ],
     })();
 
-    expect(pieceActionTool(exa.search)?.label).toBe('Exa: Search');
-    expect(pieceInstanceTools(slack)?.map(({ label }) => label)).toEqual([
+    const en = { language: 'en', fallbackLanguage: 'en', t: (key: string) => key } as never;
+    const name = (label: AnyTool['label']) =>
+      typeof label === 'function' ? label({ i18n: en, t: en }) : label;
+
+    expect(name(pieceActionTool(exa.search)?.label)).toBe('Exa: Search');
+    expect(pieceInstanceTools(slack)?.map(({ label }) => name(label))).toEqual([
       'Slack: Send message',
       'Slack: Add card attachment',
       'Slack: Send SMS',
@@ -324,14 +329,14 @@ describe('definePiece', () => {
       'Slack: List v2 items',
       'Slack: Get ID',
     ]);
-    expect({ ...exa.search }.label).toBe('Exa: Search');
+    expect(name({ ...exa.search }.label)).toBe('Exa: Search');
     expect(
       sanitizeToolList([{ ...exa.search, slug: 'exa_search_spread' }, exa.search], 'Agent').map(
-        ({ label }) => label,
+        ({ label }) => name(label),
       ),
     ).toEqual(['Exa: Search', 'Exa: Search']);
     expect(
-      sanitizeToolList([{ ...exa.search, approval: 'required' as const }], 'Agent')[0].label,
+      name(sanitizeToolList([{ ...exa.search, approval: 'required' as const }], 'Agent')[0].label),
     ).toBe('Exa: Search');
   });
 
