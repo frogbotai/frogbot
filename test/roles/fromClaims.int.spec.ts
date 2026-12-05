@@ -275,7 +275,7 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
     expect((await find('twice@example.com'))?.roles).toEqual(['admin', 'member']);
   });
 
-  it('leaves synced roles alone on a password login', async () => {
+  it('refuses a password login for a user a listed method manages, keeping the roles', async () => {
     await signIn('okta', 'pw@example.com', { groups: ['app-admins'] });
     const user = await find('pw@example.com');
 
@@ -286,9 +286,36 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
       overrideAccess: true,
     });
 
-    await frogbot.login({ collection: 'users', data: { email: 'pw@example.com', password } });
+    await expect(
+      frogbot.login({ collection: 'users', data: { email: 'pw@example.com', password } }),
+    ).rejects.toMatchObject({ code: 'auth.forbidden' });
 
+    const response = await frogbot.handleRequest(
+      new Request(new URL('/api/users/login', baseURL), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'pw@example.com', password }),
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.text()).toContain('sign in with Okta');
     expect((await find('pw@example.com'))?.roles).toEqual(['admin', 'member']);
+  });
+
+  it('lets an account made by hand log in with a password', async () => {
+    await frogbot.create({
+      collection: 'users',
+      data: { email: 'pw-hand@example.com', password, roles: ['admin'] },
+      overrideAccess: true,
+    });
+
+    const { token } = await frogbot.login({
+      collection: 'users',
+      data: { email: 'pw-hand@example.com', password },
+    });
+
+    expect(token).toEqual(expect.any(String));
   });
 
   it('writes roles before a later beforeSignIn hook pauses the sign-in', async () => {
@@ -455,6 +482,13 @@ describe(`rolesPlugin fromClaims [${process.env.FROGBOT_DATABASE || 'sqlite'}]`,
     })) as User & { rolesManagedBy?: string | null };
 
     expect(read.rolesManagedBy ?? null).toBeNull();
+
+    const { token } = await frogbot.login({
+      collection: 'users',
+      data: { email: 'retired@example.com', password },
+    });
+
+    expect(token).toEqual(expect.any(String));
   });
 
   it('shows the label of the method that synced the roles, read-only', async () => {
