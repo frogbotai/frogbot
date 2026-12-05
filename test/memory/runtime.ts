@@ -50,9 +50,16 @@ async function databaseAdapter(name: string, sqlitePath: string): Promise<FrogBo
 export function createMemoryHarness({
   agents,
   memory,
+  providers,
 }: {
   agents?: FrogBotConfig['agents'];
   memory: () => MemoryAdapter;
+  providers?: {
+    anthropic?: { apiKey: string };
+    openai?: { apiKey: string };
+    togetherai?: { apiKey: string };
+    bedrock?: { region: string; accessKeyId: string; secretAccessKey: string };
+  };
 }) {
   const name = `memory_${randomUUID().replaceAll('-', '')}`;
   const sqlitePath = fileURLToPath(new URL(`./${name}.db`, import.meta.url));
@@ -77,6 +84,7 @@ export function createMemoryHarness({
             apiKey: 'test-key',
             models: [{ id: 'chat', mode: 'chat' }],
           },
+          ...providers,
         },
       },
       ...(agents ? { agents } : {}),

@@ -146,6 +146,47 @@ export function forwardMessageProviderOptions(messages: unknown[], providerName:
   }
 }
 
+type ProviderOptionsRecord = Record<string, Record<string, unknown>>;
+
+/** Copies a `providerOptions` record two levels deep, so hooks can rewrite its namespaces without touching the caller's objects. */
+export function copyProviderOptions<T extends ProviderOptionsRecord | undefined>(
+  providerOptions: T,
+): T {
+  if (!providerOptions) return providerOptions;
+
+  return Object.fromEntries(
+    Object.entries(providerOptions).map(([namespace, options]) => [namespace, { ...options }]),
+  ) as T;
+}
+
+function ownProviderOptions<T extends { providerOptions?: ProviderOptionsRecord }>(value: T): T {
+  return value.providerOptions
+    ? { ...value, providerOptions: copyProviderOptions(value.providerOptions) }
+    : value;
+}
+
+/**
+ * Copies each message and content part that carries `providerOptions`. The AI SDK hands models the
+ * caller's own objects, and hooks rewrite `providerOptions` in place, so without the copy a cache
+ * marker forwarded on one step comes back on the next in its provider-specific form.
+ */
+export function copyPromptProviderOptions<
+  T extends { content: unknown; providerOptions?: ProviderOptionsRecord },
+>(prompt: T[]): T[] {
+  return prompt.map((message) => {
+    const copy = ownProviderOptions(message);
+
+    return Array.isArray(copy.content)
+      ? {
+          ...copy,
+          content: (copy.content as { providerOptions?: ProviderOptionsRecord }[]).map(
+            ownProviderOptions,
+          ),
+        }
+      : copy;
+  });
+}
+
 /** Forward a single value's `providerOptions.unknown` namespace, if present. */
 export function forwardProviderOptions(value: unknown, providerName: string) {
   if (!value || typeof value !== 'object') return;

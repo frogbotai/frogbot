@@ -32,6 +32,7 @@ import type { SkillConfig } from '../skills/types.js';
 import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
+import type { PromptCacheTtl } from './promptCache.js';
 
 export type AgentAccess = (args: {
   req: FrogBotRequest;
@@ -101,6 +102,11 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   skills?: readonly SkillConfig[];
   /** Gives the agent the memory tools and its memories in the prompt. Needs the root `memory` adapter. */
   memory?: boolean;
+  /**
+   * How long Claude keeps this agent's prompt cache. `'auto'` (the default) uses 1 hour for chat turns, where a person
+   * reads and replies, and 5 minutes for one-off, schedule and trigger runs, whose steps are seconds apart.
+   */
+  promptCache?: { ttl?: PromptCacheTtl };
   tools?: readonly (AnyTool | PieceAction | PieceInstance | MCPServer)[];
   inheritTools?: false;
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
@@ -190,6 +196,8 @@ export type AgentCallOptions = {
   autoApprove?: boolean;
   /** Set by chat turns: compacts the chat's history when it nears the model's window. */
   compaction?: CompactionOptions;
+  /** Set by chat turns a person paces, so `promptCache.ttl: 'auto'` keeps the cache for an hour. */
+  humanPaced?: boolean;
 };
 
 export type AgentInstance = {

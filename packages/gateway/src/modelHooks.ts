@@ -28,7 +28,12 @@ import type {
   GatewaySpeechModel,
   GatewayTranscriptionModel,
 } from './providers/registry.js';
-import { forwardLanguageParams, forwardMessageProviderOptions } from './utils/params.js';
+import {
+  copyPromptProviderOptions,
+  copyProviderOptions,
+  forwardLanguageParams,
+  forwardMessageProviderOptions,
+} from './utils/params.js';
 
 type ModelHookOptions = {
   hooks?: Hooks;
@@ -85,8 +90,10 @@ function createModelHooks(options: ModelHookOptions) {
       }
     }
 
-    const providerOptions = callOptions.providerOptions ?? {};
+    const providerOptions = copyProviderOptions(callOptions.providerOptions) ?? {};
     callOptions.providerOptions = providerOptions;
+
+    if (language) language.params.prompt = copyPromptProviderOptions(language.params.prompt);
     const params: LanguageParams | undefined = language
       ? {
           temperature: language.params.temperature,
