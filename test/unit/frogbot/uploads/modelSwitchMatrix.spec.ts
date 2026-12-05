@@ -1,7 +1,11 @@
 import type { ModelMessage, UIMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
 
-import { stepReasoning } from '../../../../packages/frogbot/src/uploads/foreignReasoning.js';
+import {
+  dropForeignReasoning,
+  reasoningAuthor,
+  stepReasoning,
+} from '../../../../packages/frogbot/src/uploads/foreignReasoning.js';
 import {
   asked,
   reasoningSent,
@@ -221,6 +225,133 @@ describe('a turn that more than one model wrote', () => {
     expect(reasoningSent(await sendTo(gpt, chat))).toEqual([]);
     expect(reasoningSent(await sendTo(opus, chat)).map(({ text }) => text)).toEqual([
       'Claude thinks.',
+    ]);
+  });
+});
+
+describe('a Gemini reasoning file', () => {
+  const pro = 'google/gemini-3.1-pro-preview';
+  const flash = 'google/gemini-3-flash-preview';
+  const resolve = (name: string) => name;
+
+  it('is left out when the chat switches to another Gemini id', () => {
+    const chat = [
+      asked('Draw a frog.'),
+      replied(
+        pro,
+        {
+          type: 'reasoning-file',
+          mediaType: 'image/png',
+          url: 'data:image/png;base64,AAAA',
+          providerMetadata: { google: { thoughtSignature: 'sig-1' } },
+        },
+        said('Here it is.'),
+      ),
+      asked('Again.'),
+    ];
+
+    const types = (model: string) =>
+      dropForeignReasoning({ messages: chat, model })[1].parts.map(({ type }) => type);
+
+    expect(types(flash)).toEqual(['text']);
+    expect(types(pro)).toEqual(['reasoning-file', 'text']);
+  });
+
+  it('is left out of a step a steer switched to another Gemini id', () => {
+    const sent = stepReasoning({
+      messages: [
+        { role: 'user', content: 'Draw a frog.' },
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'reasoning-file',
+              data: 'AAAA',
+              mediaType: 'image/png',
+              providerOptions: { google: { thoughtSignature: 'sig-1' } },
+            },
+            { type: 'tool-call', toolCallId: 'call-1', toolName: 'lookup', input: {} },
+          ],
+        },
+      ],
+      promptModel: pro,
+      model: flash,
+      resolve,
+    });
+
+    expect((sent[1].content as Array<{ type: string }>).map(({ type }) => type)).toEqual([
+      'tool-call',
+    ]);
+  });
+});
+
+describe('reasoningAuthor', () => {
+  const opus = 'bedrock/us.anthropic.claude-opus-5-5';
+  const middleware = reasoningAuthor(opus);
+  const params = {} as Parameters<NonNullable<typeof middleware.wrapGenerate>>[0]['params'];
+  const model = {} as Parameters<NonNullable<typeof middleware.wrapGenerate>>[0]['model'];
+
+  it('tags the reasoning a generate call returns', async () => {
+    const result = await middleware.wrapGenerate!({
+      doGenerate: () =>
+        Promise.resolve({
+          content: [
+            { type: 'reasoning', text: 'Plan.', providerMetadata: { bedrock: { signature: 's' } } },
+            { type: 'text', text: 'Done.' },
+          ],
+        } as never),
+      doStream: () => Promise.resolve({} as never),
+      params,
+      model,
+    });
+
+    expect(result.content).toEqual([
+      {
+        type: 'reasoning',
+        text: 'Plan.',
+        providerMetadata: { bedrock: { signature: 's' }, frogbot: { model: opus } },
+      },
+      { type: 'text', text: 'Done.' },
+    ]);
+  });
+
+  it('tags a streamed reasoning start and the signed end, and nothing else', async () => {
+    const parts = [
+      { type: 'reasoning-start', id: 'r' },
+      { type: 'reasoning-delta', id: 'r', delta: 'Plan.' },
+      { type: 'reasoning-end', id: 'r', providerMetadata: { bedrock: { signature: 's' } } },
+      { type: 'text-delta', id: 't', delta: 'Done.' },
+    ];
+
+    const { stream } = await middleware.wrapStream!({
+      doGenerate: () => Promise.resolve({} as never),
+      doStream: () =>
+        Promise.resolve({
+          stream: new ReadableStream({
+            start(controller) {
+              for (const part of parts) controller.enqueue(part);
+
+              controller.close();
+            },
+          }),
+        } as never),
+      params,
+      model,
+    });
+
+    const seen: unknown[] = [];
+
+    for await (const part of stream as unknown as AsyncIterable<unknown>) seen.push(part);
+
+    expect(seen).toEqual([
+      { type: 'reasoning-start', id: 'r', providerMetadata: { frogbot: { model: opus } } },
+      { type: 'reasoning-delta', id: 'r', delta: 'Plan.' },
+      {
+        type: 'reasoning-end',
+        id: 'r',
+        providerMetadata: { bedrock: { signature: 's' }, frogbot: { model: opus } },
+      },
+      { type: 'text-delta', id: 't', delta: 'Done.' },
     ]);
   });
 });

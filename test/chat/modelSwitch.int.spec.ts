@@ -227,6 +227,108 @@ describe('switching a chat between model families after a thinking turn', () => 
     expect(reasoningSentOn(2)).toEqual([]);
   });
 
+  it('tags reasoning on agent.generate too, so a steer to Claude keeps its own and GPT gets none', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((done) => (release = done));
+
+    model.respond(
+      { text: 'Hi.' },
+      { toolCalls: [{ id: 'call-read', name: 'read_todos', input: {} }], hold },
+      {
+        reasoning: 'Claude plans another read.',
+        toolCalls: [{ id: 'call-again', name: 'read_todos', input: {} }],
+      },
+      { text: 'Steered answer.' },
+      { text: 'Next.' },
+    );
+
+    const chatId = await send({ prompt: 'Hello.', model: gpt });
+    const req = await booted.frogbot.createRequest({});
+    const running = booted.frogbot.agents[wildcardAgentSlug].generate({
+      prompt: 'Read my todos.',
+      chatId,
+      model: gpt,
+      req,
+    });
+
+    await vi.waitFor(() => expect(model.requests).toHaveLength(2));
+
+    const steer = await post(`/agents/${wildcardAgentSlug}`, {
+      chatId,
+      prompt: 'Think about it.',
+      model: claude,
+      delivery: 'steer',
+    });
+
+    release();
+    await running;
+
+    expect(steer.status).toBe(202);
+    expect(model.requests.map((request) => request.model)).toEqual([
+      'us.openai.gpt-6.1-sol',
+      'us.openai.gpt-6.1-sol',
+      'us.anthropic.claude-opus-5-5',
+      'us.anthropic.claude-opus-5-5',
+    ]);
+    expect(reasoningSentOn(3)).toEqual(['Claude plans another read.']);
+
+    await send({ chatId, prompt: 'Go on.', model: gpt });
+
+    expect(await storedReasoning(chatId)).toEqual(['Claude plans another read.']);
+    expect(reasoningSentOn(4)).toEqual([]);
+  });
+
+  it('retries a "too long" step without the reasoning a steer’s earlier model wrote', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((done) => (release = done));
+
+    model.respond(
+      { text: 'Hi.' },
+      {
+        reasoning: 'Claude signed thinking.',
+        toolCalls: [{ id: 'call-read', name: 'read_todos', input: {} }],
+        hold,
+      },
+      {
+        error: {
+          status: 400,
+          body: { error: { code: 'context_length_exceeded', message: 'Too long.' } },
+        },
+      },
+      { text: 'Steered answer.' },
+    );
+
+    const chatId = await send({ prompt: 'Hello.', model: claude });
+    const running = post(`/agents/${wildcardAgentSlug}`, {
+      chatId,
+      prompt: 'Read my todos.',
+      model: claude,
+    });
+
+    await vi.waitFor(() => expect(model.requests).toHaveLength(2));
+
+    const steer = await post(`/agents/${wildcardAgentSlug}`, {
+      chatId,
+      prompt: 'Answer now.',
+      model: gpt,
+      delivery: 'steer',
+    });
+
+    release();
+
+    expect((await running).status).toBe(200);
+    expect(steer.status).toBe(202);
+    expect(model.summaryRequests).toHaveLength(1);
+    expect(model.requests.map((request) => request.model)).toEqual([
+      'us.anthropic.claude-opus-5-5',
+      'us.anthropic.claude-opus-5-5',
+      'us.openai.gpt-6.1-sol',
+      'us.openai.gpt-6.1-sol',
+    ]);
+    expect(reasoningSentOn(2)).toEqual([]);
+    expect(reasoningSentOn(3)).toEqual([]);
+  });
+
   it('keeps a paused step’s reasoning and counts its usage once after an approval', async () => {
     model.respond(
       {
