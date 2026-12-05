@@ -29,8 +29,6 @@ export type ArtifactState = {
   saveFailed?: boolean;
   /** A save of the person's edit went through since the panel opened it. */
   saved?: boolean;
-  /** The turn stopped while the agent was writing it, so its write never finished. */
-  stopped?: boolean;
   failed: boolean;
   notice?: string;
   /** The person's edit a conflict replaced, so they can copy it back. */
@@ -242,7 +240,6 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
       set(id, {
         content,
         streaming: true,
-        stopped: false,
         dirty: false,
         ...(record ? { record } : {}),
       });
@@ -270,7 +267,6 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
         record,
         content,
         streaming: false,
-        stopped: false,
         dirty: false,
         notice: undefined,
       });
@@ -278,10 +274,7 @@ export function createArtifactStore(adapter: ChatPlatformAdapter) {
     refresh,
     endStreams() {
       for (const [id, state] of states) {
-        if (!state.streaming) continue;
-
-        refresh(id);
-        set(id, { stopped: true });
+        if (state.streaming) refresh(id);
       }
     },
     setContext(key: string, context: ArtifactPanelContext | undefined) {

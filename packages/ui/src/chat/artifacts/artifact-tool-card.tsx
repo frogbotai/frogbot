@@ -228,9 +228,14 @@ export function ArtifactToolCard({ part }: ToolRendererProps) {
   const { id, input, key, label, name, conflict } = useArtifactCall(part);
   const state = useArtifact(key);
   const callStatus = toolCardStatus(part);
+  const [streamedHere, setStreamedHere] = useState(false);
   const [stoppedOnce, setStoppedOnce] = useState(false);
 
-  if (callStatus === 'running' && state.stopped && !stoppedOnce) setStoppedOnce(true);
+  if (callStatus === 'running' && state.streaming && !streamedHere) setStreamedHere(true);
+
+  if (callStatus === 'running' && streamedHere && !state.streaming && !stoppedOnce) {
+    setStoppedOnce(true);
+  }
 
   const stopped = callStatus === 'running' && stoppedOnce;
   const status: ToolCardStatus = stopped ? 'error' : callStatus;
