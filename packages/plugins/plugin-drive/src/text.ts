@@ -174,7 +174,14 @@ async function embedText(
     const source = embedFromText(options, doc);
 
     data[field.name] = source
-      ? (await req.frogbot.embed({ model: options.model, value: source, req })).embedding
+      ? (
+          await req.frogbot.embed({
+            model: options.model,
+            value: source,
+            req,
+            overrideAccess: true,
+          })
+        ).embedding
       : null;
   }
 
