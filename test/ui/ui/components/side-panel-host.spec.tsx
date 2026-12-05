@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -165,6 +167,28 @@ describe('SidePanelHost', () => {
     act(() => void panel.open(file));
 
     expect(screen.getByRole('complementary').className).not.toContain('--expanded');
+  });
+
+  it('layers the expanded panel above the chat composer and hides the chat under it', () => {
+    const zIndex = (css: string, selector: string) => {
+      const start = css.indexOf(`${selector} {`);
+      const body = css.slice(start, css.indexOf('}', start));
+
+      expect(start).toBeGreaterThan(-1);
+
+      return Number(body.match(/z-index: (\d+);/)?.[1]);
+    };
+
+    const host = readFileSync('packages/ui/src/components/side-panel-host.css', 'utf8');
+    const composer = readFileSync('packages/ui/src/chat/composer/composer.css', 'utf8');
+    const menu = readFileSync('packages/ui/src/chat/composer/menu.css', 'utf8');
+    const expanded = zIndex(host, '.fb-side-panel-host--expanded');
+
+    expect(expanded).toBeGreaterThan(zIndex(composer, '.fb-composer__gradient'));
+    expect(expanded).toBeGreaterThan(zIndex(menu, '.fb-composer-menu'));
+    expect(host).toMatch(
+      /\.fb-chat-shell:has\(> \.fb-side-panel-host--expanded\) > \.fb-chat-shell__main \{\s*visibility: hidden;/,
+    );
   });
 
   it('closes on Esc, but leaves it to an open menu inside first', () => {

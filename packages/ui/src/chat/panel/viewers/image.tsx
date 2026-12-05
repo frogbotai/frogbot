@@ -79,6 +79,7 @@ export default function ImageViewer({ file }: FileViewerProps) {
               })
             }
             src={file.url}
+            style={actual && size ? { height: size.height, width: size.width } : undefined}
           />
         </button>
       </div>

@@ -3,13 +3,13 @@
 import { Component, type ReactNode, Suspense, useEffect, useState } from 'react';
 
 import { type FileViewer, matchFileViewer, type PanelFile } from './file-viewers.js';
-import { ViewerLoading, ViewerNotice } from './viewers/notice.js';
+import { ViewerDownload, ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
 const HEAD_BYTES = 4096;
 
 const CANT_SHOW = "This file can't be shown. Download it to open it.";
 
-class ViewerBoundary extends Component<{ children: ReactNode }> {
+class ViewerBoundary extends Component<{ children: ReactNode; file: PanelFile }> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -17,7 +17,11 @@ class ViewerBoundary extends Component<{ children: ReactNode }> {
   }
 
   override render() {
-    return this.state.failed ? <ViewerNotice>{CANT_SHOW}</ViewerNotice> : this.props.children;
+    return this.state.failed ? (
+      <ViewerNotice action={<ViewerDownload file={this.props.file} />}>{CANT_SHOW}</ViewerNotice>
+    ) : (
+      this.props.children
+    );
   }
 }
 
@@ -60,7 +64,7 @@ export function FileView({ file, viewers }: { file: PanelFile; viewers: readonly
 
   if (!viewer) {
     return (
-      <ViewerNotice>
+      <ViewerNotice action={<ViewerDownload file={file} />}>
         There&apos;s no preview for this file type. Download it to open it.
       </ViewerNotice>
     );
@@ -68,12 +72,14 @@ export function FileView({ file, viewers }: { file: PanelFile; viewers: readonly
 
   if (!checked) return <ViewerLoading />;
 
-  if (problem) return <ViewerNotice>{problem}</ViewerNotice>;
+  if (problem) {
+    return <ViewerNotice action={<ViewerDownload file={file} />}>{problem}</ViewerNotice>;
+  }
 
   const View = viewer.component;
 
   return (
-    <ViewerBoundary key={file.url}>
+    <ViewerBoundary file={file} key={file.url}>
       <Suspense fallback={<ViewerLoading />}>
         <View caps={viewer.caps ?? {}} file={file} />
       </Suspense>

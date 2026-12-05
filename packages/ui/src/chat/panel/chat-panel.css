@@ -171,6 +171,11 @@
     outline-offset: 2px;
   }
 
+  /*
+   * Actual size: the image keeps its pixel size and the area scrolls both ways. Nothing in the
+   * row may shrink it, and auto margins center an image smaller than the panel without cutting
+   * off the start of a larger one, as centering with justify-content would.
+   */
   .fb-file-view__image--actual {
     align-items: flex-start;
     justify-content: flex-start;
@@ -178,11 +183,14 @@
 
   .fb-file-view__image--actual .fb-file-view__zoom {
     cursor: zoom-out;
+    flex: none;
+    margin: auto;
     max-height: none;
     max-width: none;
   }
 
   .fb-file-view__image--actual img {
+    flex: none;
     max-height: none;
     max-width: none;
   }

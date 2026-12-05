@@ -35,6 +35,27 @@ describe('FileView', () => {
     expect(
       await screen.findByText("This file can't be shown. Download it to open it."),
     ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
+  });
+
+  it('offers a Download when no viewer takes the file', () => {
+    render(<FileView file={file} viewers={[]} />);
+
+    expect(
+      screen.getByText("There's no preview for this file type. Download it to open it."),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
+  });
+
+  it("offers a Download when a viewer's check refuses the file", async () => {
+    const viewers: FileViewer[] = [
+      { component: FrogViewer, mime: 'application/x-frog', problem: () => 'This frog is locked.' },
+    ];
+
+    render(<FileView file={file} viewers={viewers} />);
+
+    expect(await screen.findByText('This frog is locked.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
   });
 
   it("matches an app viewer's media types in any case", () => {

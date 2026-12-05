@@ -11,12 +11,21 @@
     width: min(var(--fb-side-panel-width, 480px), 70%);
   }
 
+  /*
+   * The expanded panel covers the whole chat, so it sits above everything the conversation
+   * floats: the composer's glow (z-index 10) and its menus (20). Below that, the composer would
+   * cover the panel's lower part and take its clicks.
+   */
   .fb-side-panel-host--expanded {
     border-left: 0;
     inset: 0;
     position: absolute;
     width: auto;
-    z-index: 2;
+    z-index: 30;
+  }
+
+  .fb-chat-shell:has(> .fb-side-panel-host--expanded) > .fb-chat-shell__main {
+    visibility: hidden;
   }
 
   .fb-side-panel-host--sheet {

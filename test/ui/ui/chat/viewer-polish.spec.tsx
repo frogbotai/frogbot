@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,10 +59,24 @@ describe('viewer polish', () => {
     expect(screen.getByText('2,400 × 1,600')).toBeTruthy();
     expect(img.hasAttribute('data-loading')).toBe(false);
     expect(container.querySelector('.fb-file-view__image-loading')).toBeNull();
+    expect(img.style.width).toBe('2400px');
+    expect(img.style.height).toBe('1600px');
 
     fireEvent.click(fit);
 
     expect(container.querySelector('.fb-file-view__image--actual')).toBeNull();
+    expect(img.style.width).toBe('');
+  });
+
+  it("doesn't let the panel's width shrink an image shown at actual size", () => {
+    const css = readFileSync('packages/ui/src/chat/panel/chat-panel.css', 'utf8');
+    const rule = (selector: string) =>
+      css.match(new RegExp(`${selector.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
+
+    expect(rule('.fb-file-view__image--actual img')).toMatch(/flex: none;/);
+    expect(rule('.fb-file-view__image--actual img')).toMatch(/max-width: none;/);
+    expect(rule('.fb-file-view__image--actual .fb-file-view__zoom')).toMatch(/flex: none;/);
+    expect(rule('.fb-file-view__image--actual .fb-file-view__zoom')).toMatch(/margin: auto;/);
   });
 
   it("says an image can't be shown, with a download, when it fails to load", () => {
