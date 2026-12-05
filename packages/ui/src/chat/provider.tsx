@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChatManifest } from '@frogbotai/protocol';
-import { createContext, type ReactNode, use, useEffect, useState } from 'react';
+import { type ComponentType, createContext, type ReactNode, use, useEffect, useState } from 'react';
 
 import type { ChatPlatformAdapter } from './adapter.js';
 import { ArtifactProvider } from './artifact.js';
@@ -10,6 +10,8 @@ import type { ComposerCommand, MentionSource } from './composer/context.js';
 import type { ComposerFeature } from './composer/features.js';
 import type { ComposerHistoryStorage } from './composer/history.js';
 import type { DataRenderer } from './data-part.js';
+import type { ChatRecordPanelProps } from './panel/entries.js';
+import type { FileViewer } from './panel/file-viewers.js';
 import type { SourceRecord } from './source-part.js';
 import type { ToolRenderer } from './tool-registry.js';
 
@@ -25,11 +27,20 @@ export type ChatProviderValue = {
   composerFeatures?: readonly ComposerFeature[];
   composerHistory?: ComposerHistoryStorage;
   faviconUrl?: (pageUrl: string) => string | undefined;
+  fileViewers?: readonly FileViewer[];
+  recordPanel?: ComponentType<ChatRecordPanelProps>;
+  recordFromHref?: (href: string) => SourceRecord | undefined;
   sourceHref?: (source: SourceRecord) => string | undefined;
 };
 
 const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
 
+/**
+ * Gives the chat its adapter, manifest and renderers. A provider inside another inherits the
+ * side panel's props it doesn't set (`fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref`
+ * and `faviconUrl`), so a custom admin `Chat` that wraps its own provider to add mention sources
+ * keeps the admin's record panel, record links and file viewers.
+ */
 export function ChatProvider({
   adapter,
   artifactKinds = [],
@@ -40,7 +51,10 @@ export function ChatProvider({
   composerHistory,
   dataRenderers = [],
   faviconUrl,
+  fileViewers,
   mentionSources,
+  recordFromHref,
+  recordPanel,
   sourceHref,
   toolRenderers = [],
 }: {
@@ -54,11 +68,18 @@ export function ChatProvider({
   dataRenderers?: readonly DataRenderer[];
   /** The favicon to show for a page in `LinkList`; without it, no favicon is requested. */
   faviconUrl?: (pageUrl: string) => string | undefined;
+  /** Viewers for files opened in the side panel, tried before core's. */
+  fileViewers?: readonly FileViewer[];
   mentionSources?: readonly MentionSource[];
+  /** Shows a record in the side panel, with its own bar; without it, records open by `sourceHref`. */
+  recordPanel?: ComponentType<ChatRecordPanelProps>;
+  /** The record a link in an answer points at, if any; with `recordPanel`, a click opens it in the side panel. */
+  recordFromHref?: (href: string) => SourceRecord | undefined;
   /** The link for a record a tool cited, such as its admin edit page; without it, sources are plain text. */
   sourceHref?: (source: SourceRecord) => string | undefined;
   toolRenderers?: readonly ToolRenderer[];
 }) {
+  const parent = use(ChatContext);
   const [state, setState] = useState<Pick<ChatProviderValue, 'manifest' | 'error' | 'loading'>>({
     loading: true,
   });
@@ -118,8 +139,11 @@ export function ChatProvider({
         mentionSources,
         composerFeatures,
         composerHistory,
-        faviconUrl,
-        sourceHref,
+        faviconUrl: faviconUrl ?? parent?.faviconUrl,
+        fileViewers: fileViewers ?? parent?.fileViewers,
+        recordFromHref: recordFromHref ?? parent?.recordFromHref,
+        recordPanel: recordPanel ?? parent?.recordPanel,
+        sourceHref: sourceHref ?? parent?.sourceHref,
       }}
     >
       <ArtifactProvider persistence={artifactPersistence} registry={artifactKinds}>

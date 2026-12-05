@@ -8,7 +8,6 @@ import FileIcon from '../icons/icons/FileIcon.js';
 import InfoCircleIcon from '../icons/icons/InfoCircleIcon.js';
 import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import RefreshIcon from '../icons/icons/RefreshIcon.js';
-import { AttachmentViewer } from './attachment-viewer.js';
 
 export type AttachmentCardState =
   'uploading' | 'ready' | 'text' | 'refused' | 'failed' | 'too-large';
@@ -21,6 +20,8 @@ export type AttachmentCardProps = {
   text?: string;
   size?: number;
   reason?: string;
+  /** Opens the attachment, as in the chat's side panel; without it, the card doesn't open. */
+  onOpen?: () => void;
   onRemove?: () => void;
   onRetry?: () => void;
 };
@@ -75,10 +76,12 @@ function UploadOverlay({ name }: { name: string }) {
 
 function TextPreview({
   name,
+  onOpen,
   state,
   text,
 }: {
   name: string;
+  onOpen?: () => void;
   state: AttachmentCardState;
   text?: string;
 }) {
@@ -86,7 +89,7 @@ function TextPreview({
     <span className="fb-attachment-card__snippet">{text?.slice(0, PREVIEW_CHARACTERS)}</span>
   );
 
-  if (state !== 'text' || text === undefined) {
+  if (state !== 'text' || text === undefined || !onOpen) {
     return (
       <div className="fb-attachment-card__body">
         {snippet}
@@ -96,43 +99,71 @@ function TextPreview({
   }
 
   return (
-    <AttachmentViewer name={name} text={text}>
-      <button
-        type="button"
-        aria-label={`Open ${name}`}
-        className="fb-attachment-card__body fb-attachment-card__open"
-      >
-        {snippet}
-      </button>
-    </AttachmentViewer>
+    <button
+      type="button"
+      aria-label={`Open ${name}`}
+      className="fb-attachment-card__body fb-attachment-card__open fb-slide-up-1"
+      onClick={onOpen}
+    >
+      {snippet}
+    </button>
   );
 }
 
 function MediaPreview({
   name,
+  onOpen,
   preview,
   state,
 }: {
   name: string;
+  onOpen?: () => void;
   preview?: ReactNode;
   state: AttachmentCardState;
 }) {
   const uploading = state === 'uploading';
+  const open = onOpen && !uploading;
 
   if (preview) {
-    return (
-      <div className="fb-attachment-card__preview">
+    const body = (
+      <>
         {preview}
         {uploading && <UploadOverlay name={name} />}
-      </div>
+      </>
+    );
+
+    return open ? (
+      <button
+        type="button"
+        aria-label={`Open ${name}`}
+        className="fb-attachment-card__preview fb-attachment-card__open fb-slide-up-1"
+        onClick={onOpen}
+      >
+        {body}
+      </button>
+    ) : (
+      <div className="fb-attachment-card__preview">{body}</div>
     );
   }
 
-  return (
-    <div className="fb-attachment-card__body fb-attachment-card__file">
+  const body = (
+    <>
       {uploading ? <Spinner name={name} /> : <FileIcon className="fb-attachment-card__file-icon" />}
       <span className="fb-attachment-card__name">{name}</span>
-    </div>
+    </>
+  );
+
+  return open ? (
+    <button
+      type="button"
+      aria-label={`Open ${name}`}
+      className="fb-attachment-card__body fb-attachment-card__file fb-attachment-card__open fb-slide-up-1"
+      onClick={onOpen}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className="fb-attachment-card__body fb-attachment-card__file">{body}</div>
   );
 }
 
@@ -167,6 +198,7 @@ export function AttachmentCard({
   text,
   size,
   reason,
+  onOpen,
   onRemove,
   onRetry,
 }: AttachmentCardProps) {
@@ -223,9 +255,9 @@ export function AttachmentCard({
           )}
         </div>
       ) : state === 'text' || text !== undefined ? (
-        <TextPreview name={name} state={state} text={text} />
+        <TextPreview name={name} onOpen={onOpen} state={state} text={text} />
       ) : (
-        <MediaPreview name={name} preview={preview} state={state} />
+        <MediaPreview name={name} onOpen={onOpen} preview={preview} state={state} />
       )}
       {(typeLabel || hint) && (
         <div className="fb-attachment-card__tags">

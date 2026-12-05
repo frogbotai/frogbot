@@ -53,6 +53,7 @@
 @import "./components/sheet.css";
 @import "./components/shortcut.css";
 @import "./components/side-panel-bar.css";
+@import "./components/side-panel-host.css";
 @import "./components/sidebar.css";
 @import "./components/skeleton.css";
 @import "./components/slider.css";
@@ -67,7 +68,8 @@
 @import "./forms/form.css";
 @import "./chat/artifact.css";
 @import "./chat/attachment-card.css";
-@import "./chat/attachment-viewer.css";
+@import "./chat/panel/chat-panel.css";
+@import "./chat/context-chips.css";
 @import "./chat/attachments.css";
 @import "./chat/audio-waveform.css";
 @import "./chat/channel-conversation-notice.css";

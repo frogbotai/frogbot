@@ -1,5 +1,5 @@
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
-import { getCachedFrogBot, messagesToUIMessages } from 'frogbot';
+import { type ChatFileViewerConfig, getCachedFrogBot, messagesToUIMessages } from 'frogbot';
 import type { DocumentViewServerProps, PayloadComponent } from 'payload';
 import { formatAdminURL, getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
@@ -7,6 +7,7 @@ import type { ComponentType } from 'react';
 import type { ChatDocument } from '../../../chat/adapter.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import type { GreetingProps } from '../../../chat/greeting.js';
+import type { FileViewer, FileViewerProps } from '../../../chat/panel/file-viewers.js';
 import type { ToolRenderer, ToolRendererProps } from '../../../chat/tool-registry.js';
 import { ChatViewClient, type ChatViewSelection } from './ChatView.client.js';
 
@@ -45,6 +46,7 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
       chat?: {
         AssistantMessageActions?: PayloadComponent;
         Chat?: PayloadComponent;
+        fileViewers?: ChatFileViewerConfig[];
         Greeting?: PayloadComponent;
         toolComponents?: Record<string, Record<string, PayloadComponent>>;
         UserMessageActions?: PayloadComponent;
@@ -83,6 +85,20 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
     ]),
   );
 
+  const fileViewers = (chatComponents?.fileViewers ?? []).flatMap(
+    ({ caps, Component, mime }): FileViewer[] => {
+      const component = resolveChatComponent<FileViewerProps>(Component);
+
+      if (!component) {
+        payload.logger.warn(
+          `[frogbot] The chat file viewer for ${String(mime)} isn't in the import map, so it's left out. Run \`frogbot generate:importmap\`.`,
+        );
+      }
+
+      return component ? [{ ...(caps ? { caps } : {}), component, mime }] : [];
+    },
+  );
+
   const clientProps = (component: NonNullable<typeof chatComponents>['Chat']) =>
     component && typeof component === 'object' ? component.clientProps : undefined;
 
@@ -102,6 +118,7 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
     ...(ChatComponent ? { ChatComponent } : {}),
     ...(GreetingComponent ? { GreetingComponent } : {}),
     ...(faviconUrl === false ? {} : { faviconTemplate: faviconUrl ?? DEFAULT_FAVICON_URL }),
+    ...(fileViewers.length > 0 ? { fileViewers } : {}),
     ...(UserMessageActions ? { UserMessageActions } : {}),
     ...(AssistantMessageActions ? { AssistantMessageActions } : {}),
     ...(Object.keys(toolRenderersByAgent).length > 0 ? { toolRenderersByAgent } : {}),

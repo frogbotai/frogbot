@@ -130,7 +130,7 @@ describe('provider-free chat shell', () => {
     expect(screen.queryByRole('button', { name: 'Chat actions' })).toBeNull();
   });
 
-  it('renders shell and injected status content without a provider', () => {
+  it('renders shell and injected status content without a provider, the panel only once open', () => {
     render(
       <ChatShell sidebar="History" panel="Panel">
         <ChatStatus
@@ -142,7 +142,7 @@ describe('provider-free chat shell', () => {
     );
 
     expect(screen.getByText('History')).toBeTruthy();
-    expect(screen.getByText('Panel')).toBeTruthy();
+    expect(screen.queryByText('Panel')).toBeNull();
     expect(screen.getByText('failure')).toBeTruthy();
     expect(screen.getByText('Warning')).toBeTruthy();
   });

@@ -1,6 +1,7 @@
 export type * from './admin/fields/types.js';
 export type { IconName } from './admin/icons.js';
 export type {
+  ChatFileViewerConfig,
   NavItem,
   NavItemsArgs,
   NavItemsFunction,

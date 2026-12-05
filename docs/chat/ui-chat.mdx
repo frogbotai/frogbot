@@ -77,7 +77,8 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `renderMessage` | `(message: UIMessage) => ReactNode` | FrogBot's message rendering | Replaces how each message renders, including its actions and editor. |
 | `userMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Edit | Actions for user messages. See [Message actions](#message-actions). |
 | `assistantMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Branch | Actions for assistant messages. |
-| `panel` | `ReactNode` | — | A side panel rendered next to the conversation. |
+| `contextParts` | `ChatContextPart[]` | `[]` | Parts sent with every message, each a removable chip in the composer named by its `data.label`. The admin chat passes what the side panel shows. See [Context the agent gets](/chat/side-panel#context-the-agent-gets). |
+| `panel` | `ReactNode` | `ChatPanel` | What the side panel shows while something is open. See [Chat side panel](/chat/side-panel). |
 
 ## Dock
 
@@ -681,6 +682,7 @@ Chat renders these AI SDK v7 data part types:
 | `data-page-context` | `{ tabId: number, url: string, title: string, content: string, favicon?: string }` |
 | `data-prompt` | `{ id: string, title: string }` |
 | `data-mention` | `ComposerMention`: `{ source, id, label, start, end, data? }`. Renders nothing; see [Composer prompt](/chat/ui-custom-shell#composer-prompt). |
+| `data-panel-context` | `PanelContextPartData`: `{ kind, id, label, selection? }`, what the side panel showed. Renders nothing; see [Context the agent gets](/chat/side-panel#context-the-agent-gets). |
 
 Use a new `data-<name>` type for application-specific structured content. Register a renderer for it with [`dataRenderers`](/chat/ui-registries#data-renderer-options) on `ChatProvider`, or pass `renderData` to the lower-level `MessagePart` component; otherwise `DataPart` displays its JSON payload.
 

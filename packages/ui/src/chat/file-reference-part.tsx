@@ -3,10 +3,12 @@
 import type { FileUIPart } from 'ai';
 import { useEffect, useState } from 'react';
 
+import { useSidePanel } from '../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, isLargeFile, LargeFileHint } from './attachment-card.js';
 import { HEAD_BYTES, kindFrom, typeLabel } from './attachment-kind.js';
 import { FilePart } from './file-part.js';
+import { fileEntry } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
 
 type FileReferencePartProps = {
@@ -126,7 +128,9 @@ function FileReferencePartInner({
     };
   }, [adapter, id]);
 
+  const panel = useSidePanel();
   const attachment = state.adapter === adapter ? state.attachment : undefined;
+  const open = (name: string) => (panel ? () => panel.open(fileEntry({ id, name })) : undefined);
 
   if (attachment?.kind === 'text') {
     const name = filename || attachment.filename;
@@ -138,18 +142,20 @@ function FileReferencePartInner({
         typeLabel={typeLabel({ filename: name, mediaType: attachment.mediaType, origin })}
         text={attachment.text}
         size={attachment.size}
+        onOpen={open(name)}
       />
     );
   }
 
   if (attachment?.kind === 'file') {
     const part = { ...attachment.part, filename: filename || attachment.part.filename };
+    const onOpen = open(part.filename ?? 'Attachment');
 
-    if (!isLargeFile(attachment.size)) return <FilePart part={part} />;
+    if (!isLargeFile(attachment.size)) return <FilePart onOpen={onOpen} part={part} />;
 
     return (
       <div className="fb-file-reference">
-        <FilePart part={part} />
+        <FilePart onOpen={onOpen} part={part} />
         <LargeFileHint size={attachment.size} />
       </div>
     );

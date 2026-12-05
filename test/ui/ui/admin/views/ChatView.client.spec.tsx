@@ -36,26 +36,52 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn<(method: string, path: string) => Response | undefined>(),
   setPreference: vi.fn(),
   setStepNav: vi.fn(),
+  stepNav: { listeners: new Set<() => void>(), value: [] as unknown[] },
   startRouteTransition: vi.fn((transition: () => void) => transition()),
   toastError: vi.fn(),
 }));
 
-vi.mock('@payloadcms/ui', () => ({
-  usePathname: () => mocks.pathname,
-  useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
-  toast: { error: mocks.toastError },
-  useConfig: () => ({
-    config: { routes: { admin: '/admin' } },
-    getEntityConfig: mocks.getEntityConfig,
-  }),
-  usePreferences: () => ({
-    getPreference: mocks.getPreference,
-    setPreference: mocks.setPreference,
-  }),
-  useRouteTransition: () => ({ startRouteTransition: mocks.startRouteTransition }),
-  useStepNav: () => ({ setStepNav: mocks.setStepNav }),
-  useTranslation: () => ({ i18n: { language: 'en' } }),
-}));
+function writeStepNav(value: unknown[]) {
+  mocks.stepNav.value = value;
+
+  for (const listener of mocks.stepNav.listeners) listener();
+}
+
+function setStepNavStable(value: unknown[]) {
+  mocks.setStepNav(value);
+  writeStepNav(value);
+}
+
+vi.mock('@payloadcms/ui', async () => {
+  const { useSyncExternalStore } = await import('react');
+
+  return {
+    usePathname: () => mocks.pathname,
+    useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
+    toast: { error: mocks.toastError },
+    useConfig: () => ({
+      config: { routes: { admin: '/admin' } },
+      getEntityConfig: mocks.getEntityConfig,
+    }),
+    usePreferences: () => ({
+      getPreference: mocks.getPreference,
+      setPreference: mocks.setPreference,
+    }),
+    useRouteTransition: () => ({ startRouteTransition: mocks.startRouteTransition }),
+    useStepNav: () => ({
+      setStepNav: setStepNavStable,
+      stepNav: useSyncExternalStore(
+        (listener) => {
+          mocks.stepNav.listeners.add(listener);
+
+          return () => mocks.stepNav.listeners.delete(listener);
+        },
+        () => mocks.stepNav.value,
+      ),
+    }),
+    useTranslation: () => ({ i18n: { language: 'en' } }),
+  };
+});
 
 vi.mock('../../../../../packages/ui/src/chat/agent-selector.js', () => ({
   AgentSelector: ({ onAgentChange }: { onAgentChange: (agent: string) => void }) => (
@@ -206,6 +232,7 @@ describe('ChatViewClient', () => {
     mocks.request.mockReset();
     mocks.setPreference.mockClear();
     mocks.setStepNav.mockClear();
+    mocks.stepNav.value = [];
     mocks.startRouteTransition.mockClear();
     mocks.toastError.mockClear();
     mocks.getPreference.mockReset().mockResolvedValue(null);
@@ -835,6 +862,25 @@ describe('ChatViewClient', () => {
 
     expect(mocks.getEntityConfig).toHaveBeenCalledWith({ collectionSlug: 'conversations' });
     expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it('puts the chat breadcrumbs back when a record in the panel writes its own', async () => {
+    useManifest(agentEntry('general'));
+
+    renderChatView({
+      chatId: 'chat-1',
+      initialChat: { id: 'chat-1', agent: 'general', title: 'Quarterly plan' },
+    });
+
+    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Quarterly plan' }]));
+
+    act(() =>
+      writeStepNav([{ label: 'Posts', url: '/admin/collections/posts' }, { label: 'Launch plan' }]),
+    );
+
+    await waitFor(() =>
+      expect(mocks.stepNav.value).toEqual([chatsCrumb, { label: 'Quarterly plan' }]),
+    );
   });
 
   it.each([undefined, '', ' \n\t '])(

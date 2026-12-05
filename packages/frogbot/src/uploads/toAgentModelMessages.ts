@@ -20,6 +20,7 @@ import {
   unavailableMarker,
   unreadableFileMarker,
 } from './attachmentParts.js';
+import { mentionText, pageContextText, panelContextText } from './contextParts.js';
 import { type OfficeKind, officeKind, officeText } from './office/officeText.js';
 import { OfficeFileError } from './office/zipGuard.js';
 import type { AttachmentSlot } from './toModelInput.js';
@@ -103,14 +104,21 @@ export async function toAgentModelMessages({
   });
 }
 
+const DATA_TEXT: Record<string, (data: unknown) => string | undefined> = {
+  'data-mention': mentionText,
+  'data-page-context': pageContextText,
+  'data-panel-context': panelContextText,
+  'data-paste': (data) => {
+    const text = (data as { text?: unknown } | null)?.text;
+
+    return typeof text === 'string' ? textAttachment({ origin: 'paste', text }) : undefined;
+  },
+};
+
 function convertDataPart(part: { type: string; data: unknown }): TextPart | undefined {
-  if (part.type !== 'data-paste') return undefined;
+  const text = Object.hasOwn(DATA_TEXT, part.type) ? DATA_TEXT[part.type](part.data) : undefined;
 
-  const data = part.data as { text?: unknown } | null;
-
-  if (typeof data?.text !== 'string') return undefined;
-
-  return { type: 'text', text: textAttachment({ origin: 'paste', text: data.text }) };
+  return text === undefined ? undefined : { type: 'text', text };
 }
 
 async function resolveReferences({

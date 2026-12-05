@@ -56,6 +56,11 @@
     cursor: pointer;
   }
 
+  .fb-attachment-card__preview.fb-attachment-card__open {
+    width: 100%;
+    padding: 0;
+  }
+
   .fb-attachment-card__open:focus-visible,
   .fb-attachment-card__retry:focus-visible,
   .fb-attachment-card__remove:focus-visible {

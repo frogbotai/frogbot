@@ -14,6 +14,16 @@
     z-index: calc(var(--z-nav) + 1);
   }
 
+  .fb-record-panel.fb-record-panel--embedded {
+    border-left: 0;
+    flex: 1 1 0%;
+    inset: auto;
+    min-height: 0;
+    position: static;
+    width: auto;
+    z-index: auto;
+  }
+
   .collection-view--panel-open {
     padding-right: var(--fb-record-panel-width, 560px);
   }
