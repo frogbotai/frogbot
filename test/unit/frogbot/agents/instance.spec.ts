@@ -1430,6 +1430,7 @@ describe('agent default reasoning', () => {
   const BEDROCK_SONNET = 'bedrock/us.anthropic.claude-sonnet-5-5' as AgentModelId;
   const ANTHROPIC_SONNET = 'anthropic/claude-sonnet-5-5' as AgentModelId;
   const adaptive = { type: 'adaptive', display: 'summarized' };
+  const cacheKey = { promptCacheKey: 'chat:chat-1' };
 
   async function firstStep(model: AgentModelId, reasoning?: string) {
     const req = makeReq();
@@ -1453,20 +1454,23 @@ describe('agent default reasoning', () => {
     [BEDROCK_SONNET, { bedrock: { reasoningConfig: adaptive } }],
     [ANTHROPIC_SONNET, { anthropic: { thinking: adaptive } }],
   ])('asks %s for the thinking summary when no level is picked', async (model, expected) => {
-    expect((await firstStep(model)).providerOptions).toEqual(expected);
+    expect((await firstStep(model)).providerOptions).toEqual({ ...expected, openai: cacheKey });
   });
 
   it.each([
     [BEDROCK_SONNET, { bedrock: { reasoningConfig: { ...adaptive, maxReasoningEffort: 'low' } } }],
     [ANTHROPIC_SONNET, { anthropic: { thinking: adaptive, effort: 'low' } }],
   ])('sends the picked preset unchanged on %s', async (model, expected) => {
-    expect((await firstStep(model, 'low')).providerOptions).toEqual(expected);
+    expect((await firstStep(model, 'low')).providerOptions).toEqual({
+      ...expected,
+      openai: cacheKey,
+    });
   });
 
   it.each(['anthropic/claude-haiku-4-5', 'openai/gpt-6-sol'] as AgentModelId[])(
     'sends no reasoning options for %s when no level is picked',
     async (model) => {
-      expect(await firstStep(model)).not.toHaveProperty('providerOptions');
+      expect((await firstStep(model)).providerOptions).toEqual({ openai: cacheKey });
     },
   );
 });
@@ -1501,6 +1505,8 @@ describe('agent steer messages', () => {
 
     await expect(prepareStep({ messages })).resolves.toEqual({
       model: expect.anything(),
+      instructions: expect.objectContaining({ role: 'system', content: 'Help' }),
+      providerOptions: { openai: { promptCacheKey: 'chat:chat-1' } },
       messages: [...messages, { role: 'user', content: [{ type: 'text', text: 'Faster' }] }],
     });
     expect(turn.promoteSteerMessages).toHaveBeenCalledWith({
@@ -1531,7 +1537,12 @@ describe('agent steer messages', () => {
 
     const step = await prepareStep({ messages });
 
-    expect(step).toEqual({ model: expect.anything(), messages });
+    expect(step).toEqual({
+      model: expect.anything(),
+      instructions: expect.objectContaining({ role: 'system', content: 'Help' }),
+      providerOptions: { openai: { promptCacheKey: 'chat:chat-1' } },
+      messages,
+    });
     expect(step.messages).toEqual(messages);
   });
 
@@ -2099,7 +2110,11 @@ describe('agent setup', () => {
     });
     await expect(prepared.prepareStep({ messages: userMessage, stepNumber: 0 })).resolves.toEqual({
       model: expect.objectContaining({ modelId: THINKER, specificationVersion: 'v4' }),
-      providerOptions: { local: { reasoningEffort: 'high' } },
+      instructions: expect.objectContaining({ role: 'system' }),
+      providerOptions: {
+        local: { reasoningEffort: 'high' },
+        openai: { promptCacheKey: 'chat:chat-1' },
+      },
       messages: userMessage,
     });
   });
@@ -2136,6 +2151,8 @@ describe('agent setup', () => {
     });
     await expect(prepared.prepareStep({ messages: userMessage, stepNumber: 0 })).resolves.toEqual({
       model: { modelId: THINKER },
+      instructions: expect.objectContaining({ role: 'system' }),
+      providerOptions: { openai: { promptCacheKey: expect.stringMatching(/^agent:/) } },
       messages: userMessage,
     });
   });

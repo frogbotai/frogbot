@@ -37,6 +37,7 @@ export const supportAgent: AgentConfig = {
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
 | `memory` | `boolean` | `false` | Gives the agent the memory tools and its pinned memories in the prompt. Needs the root `memory` adapter. See [Memory](/memory/overview#agents). |
+| `promptCache` | `{ ttl?: 'auto' \| '5m' \| '1h' }` | `{ ttl: 'auto' }` | How long Claude keeps the prompt cache. `'auto'` uses 1 hour on chat turns and 5 minutes on other runs. See [Prompt caching](#prompt-caching). |
 | `tools` | `(Tool \| ClientTool \| PieceAction \| PieceInstance \| MCPServer)[]` | — | Tools for this agent. A piece instance adds all of its actions, and an [MCP server](/mcp/overview) adds its tools on each run. See [Add tools](#add-tools). |
 | `inheritTools` | `false` | Inherits root `tools` | Set `false` to skip the root `tools` list. |
 | `stopWhen` | `StopCondition<ToolSet> \| StopCondition<ToolSet>[]` | `isStepCount(20)` | When to stop the tool loop. An array must be non-empty. |
@@ -132,7 +133,26 @@ The function runs on every run, including schedule and trigger runs, so keep it 
 
 ### Prompt caching
 
-Each model call in a run marks two cache breakpoints: the end of the system prompt and the newest message. Claude on Anthropic, Bedrock and Vertex then reads the unchanged prefix from cache on every tool step, and the system prompt on the next turn. OpenAI caches prefixes on its own, and providers without prompt caching ignore the markers. If your messages already carry a 1-hour breakpoint (`anthropic.cacheControl` with `ttl: '1h'`), both markers use 1 hour too, because Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. FrogBot moves its own marker each step, so it removes `unknown.cache_control` from earlier messages and their parts; to keep a breakpoint of your own on an earlier message, set it with the provider's key, such as `anthropic.cacheControl`. Anthropic allows four breakpoints per request and FrogBot uses two, so set at most two of your own. Past four, the AI SDK keeps the first four it meets in request order, system prompt and messages before tool definitions: a marker on a tool definition is dropped first, and extra markers on earlier messages push out the newest message's marker. Text that differs on every run, such as the current time in `instructions`, changes the prefix and misses the cache, so put it in a tool or the user's message instead.
+Each model call in a run marks two cache breakpoints: the end of the system prompt and the newest message. Claude on Anthropic, Bedrock and Vertex then reads the unchanged prefix from cache on every tool step, and the system prompt on the next turn. OpenAI caches prefixes on its own; FrogBot sends it a `promptCacheKey` per chat (per agent for runs outside a chat), so a chat's turns reach the machine that holds its prefix. Providers without prompt caching ignore the markers. Text that differs on every run, such as the current time in `instructions`, changes the prefix and misses the cache, so put it in a tool or the user's message instead.
+
+`promptCache.ttl` sets how long Claude keeps the cache:
+
+```ts
+{
+  slug: 'support',
+  model: 'anthropic/claude-sonnet-4-6',
+  instructions: 'Answer support questions.',
+  promptCache: { ttl: 'auto' }
+}
+```
+
+- `'auto'` (the default): 1 hour on chat turns from the chat UI and channels, where a person reads a reply before answering, and 5 minutes for `generate()`, schedule and trigger runs, whose steps are seconds apart. A 1-hour write costs 2× the input price and a 5-minute one 1.25×, so the hour pays off once a person replies after more than 5 minutes.
+- `'1h'`: every run, for an agent whose runs reuse one long prompt over minutes.
+- `'5m'`: every run, for an agent whose chats are quick back-and-forth.
+
+If your messages already carry a 1-hour breakpoint (`anthropic.cacheControl` with `ttl: '1h'`), both markers use 1 hour too, because Anthropic rejects a 5-minute breakpoint ahead of a 1-hour one. FrogBot moves its own marker each step, so it removes `unknown.cache_control` from earlier messages and their parts; to keep a breakpoint of your own on an earlier message, set it with the provider's key, such as `anthropic.cacheControl` or `bedrock.cachePoint`. Claude allows four breakpoints per request. FrogBot counts the breakpoints you set under provider keys and fits its own around them: with three of yours, it drops its system-prompt marker (your earlier marker already caches the system prompt); with four, it adds none. Tool-definition markers aren't counted, and the AI SDK drops them first on Anthropic.
+
+**Check your hits.** Each model call's row in the AI usage collection records `cachedInputTokens` (read from cache) and `cacheWriteTokens` (written). On a working tool loop, steps after the first show most of the prompt under `cachedInputTokens`. If both stay at 0, the prefix before the breakpoint is probably below the model's minimum (1,024 tokens for most Claude models, 4,096 for Haiku 4.5 and Opus 4.5–4.7), and a shorter prompt is never cached. Claude also looks back only about 20 content blocks from a breakpoint, so a step that adds more than 20 tool-result, image or document blocks reads from the system breakpoint instead. `costUSD` prices cache writes at the model's catalog `cache_write` rate, which is the 5-minute rate, so it under-reports 1-hour writes.
 
 ### Use the general preset
 

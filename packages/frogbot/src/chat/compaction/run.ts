@@ -2,7 +2,13 @@ import type { LanguageModelMiddleware, ModelMessage, ToolSet, UIMessage } from '
 import { generateId } from 'ai';
 import { convertToLanguageModelPrompt, createDefaultDownloadFunction } from 'ai/internal';
 
-import { markLastMessage } from '../../agents/promptCache.js';
+import type { CacheTtl } from '../../agents/promptCache.js';
+import {
+  cacheTtl,
+  coreBreakpoints,
+  markLastMessage,
+  withoutAnyCacheControl,
+} from '../../agents/promptCache.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { resolveModelInputs } from '../../ai/modelInputs.js';
 import type { SanitizedAIConfig } from '../../ai/types.js';
@@ -53,6 +59,8 @@ export type CompactionRun = {
   step: number;
   model: string;
   overflowRetried: boolean;
+  /** The run's base prompt cache TTL, which the overflow retry's breakpoint keeps. */
+  cacheTtl: CacheTtl;
 };
 
 type MeasuredStep = {
@@ -67,6 +75,7 @@ export function createCompactionRun({
   tools,
   options,
   abortSignal,
+  cacheTtl = '5m',
 }: {
   req: FrogBotRequest;
   chatId: DocID;
@@ -74,6 +83,7 @@ export function createCompactionRun({
   tools: ToolSet;
   options: CompactionOptions;
   abortSignal?: AbortSignal;
+  cacheTtl?: CacheTtl;
 }): CompactionRun {
   return {
     req,
@@ -91,7 +101,16 @@ export function createCompactionRun({
     step: 0,
     model: '',
     overflowRetried: false,
+    cacheTtl,
   };
+}
+
+function retryMessages(run: CompactionRun): ModelMessage[] {
+  const shaped = run.shape([...run.prefix!, ...run.rest]);
+
+  return coreBreakpoints(shaped).tail
+    ? markLastMessage(shaped, cacheTtl(shaped, run.cacheTtl))
+    : shaped.map(withoutAnyCacheControl);
 }
 
 /**
@@ -248,7 +267,7 @@ export function overflowRetry(run: CompactionRun): LanguageModelMiddleware {
       const messages = await convertToLanguageModelPrompt({
         prompt: {
           instructions: undefined,
-          messages: markLastMessage(run.shape([...run.prefix!, ...run.rest])),
+          messages: retryMessages(run),
         },
         supportedUrls: await supportedUrls,
         download: createDefaultDownloadFunction(),
