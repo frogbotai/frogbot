@@ -477,7 +477,7 @@ describe('agent prompt cache markers', () => {
     const system = request.system as Block[];
     const messages = request.messages as Message[];
 
-    expect(system.at(-1)?.cache_control).toEqual(hour);
+    expect(cacheControls(system)).toEqual([hour]);
     expect(messages.at(-1)?.content.at(-1)?.cache_control).toEqual(hour);
   });
 
