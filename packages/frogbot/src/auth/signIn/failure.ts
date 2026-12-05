@@ -23,6 +23,7 @@ const failureForCode: Record<string, SignInFailure> = {
   'oauth.sign-up': 'sign_up_closed',
   'auth.unverified-email': 'unverified_email',
   'oauth.state': 'expired',
+  'oauth.claims': 'access_denied',
 };
 
 /** Whether a request is a browser navigation, which renders the answer as a page. */

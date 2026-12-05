@@ -122,6 +122,44 @@ To start sign-in from the Okta dashboard, set the app's **Initiate login URI** t
 | `oauth` | `{ clientId: string; clientSecret: string }` | Required | Your Okta app integration's client credentials. |
 | `slug` | `string` | `'okta'` | Instance slug used in the sign-in routes. |
 | `label` | `string` | `'Okta'` | Button text after "Continue with". |
+| `claims` | `string[]` | `[]` | Claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`, from the ID token or userinfo. On the org authorization server, `groups` also requests the `groups` scope. See [Pass groups to beforeSignIn](#pass-groups-to-beforesignin). |
+| `groupsClaim` | `string` | `'groups'` | The Okta claim read as `groups` when `claims` lists `groups`, for a groups claim you named otherwise. |
+| `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, such as `['groups']` on a custom authorization server that has a `groups` scope. |
+
+#### Pass groups to beforeSignIn
+
+`claims: ['groups']` passes the person's Okta groups to the collection's `beforeSignIn` hooks as `claims.groups`. Okta must put a `groups` claim in the ID token or userinfo:
+
+- **Org authorization server**: in the app integration's **Sign On** tab, set the **Groups claim** filter, for example *Matches regex* `.*` or *Starts with* `app-`. `createOkta()` requests the `groups` scope that this claim needs.
+- **Custom authorization server**: it has no `groups` scope, and requesting one fails every sign-in with `invalid_scope`. Under **Security → API → Authorization Servers → Claims**, add a claim named `groups` with token type **ID Token**, value type **Groups** and a filter, included in **Any scope**. FrogBot then needs no extra scope. If you create a `groups` scope instead, request it with `scopes: ['groups']`.
+
+```ts
+createOkta({
+  issuer: 'https://acme.okta.com/oauth2/default',
+  oauth: { clientId: process.env.OKTA_CLIENT_ID!, clientSecret: process.env.OKTA_CLIENT_SECRET! },
+  claims: ['groups'],
+})
+```
+
+Read the groups in a [`beforeSignIn`](/hooks/collections#beforesignin) hook. Throw `oauth.claims` to refuse someone, so they see the same message as a sign-in refused for a missing claim:
+
+```ts
+import { type CollectionBeforeSignInHook, frogbotError } from 'frogbot'
+
+// Only people in an app-* group may sign in with Okta.
+const requireAppGroup: CollectionBeforeSignInHook = ({ method, claims }) => {
+  if (method !== 'okta') return
+  if (!claims.groups?.some((group) => group.startsWith('app-'))) {
+    throw frogbotError('oauth.claims', { detail: 'The person is in no app-* Okta group.' })
+  }
+}
+```
+
+A hook that throws refuses the sign-in, and a user created for this sign-in is deleted (see [Add a sign-in method from a plugin](#add-a-sign-in-method-from-a-plugin)).
+
+A sign-in is refused when neither the ID token nor userinfo has a `groups` claim, or when it isn't a list of names, has more than 1,000 groups, or has a group name over 256 characters. Okta leaves the claim out when no group matches the filter, so someone in no matching group can't sign in. Assign the app through a group everyone who signs in belongs to, such as `app-users`, and include it in the filter. A browser refused this way lands on the [failure page](#when-sign-in-fails) with `access_denied`: "Your account isn't allowed to use this app. Ask an admin." The reason goes to the server log, with a warning that names the person's `sub`, the request id and how to fix the provider's setup.
+
+Okta puts at most 100 groups in the claim, and fails the sign-in when the filter matches more. Use a filter, such as *Starts with* `app-`, that matches fewer than 100 groups for anyone who signs in.
 
 ### Other OpenID Connect providers
 
@@ -146,14 +184,29 @@ createOidc({
 | `slug` | `string` | `'oidc'` | Instance slug used in the sign-in routes. Set one per provider to add several. |
 | `label` | `string` | `'SSO'` | Button text after "Continue with". |
 | `trustEmail` | `boolean` | `false` | Accept an email when the provider sends no `email_verified` claim. An email marked unverified is still refused. |
+| `claims` | `string[]` | `[]` | Claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`, from the ID token or userinfo. A sign-in that lacks a listed claim is refused, naming it. No scope is added on its own. |
+| `groupsClaim` | `string` | `'groups'` | The provider claim read as `groups` when `claims` lists `groups`, such as an Auth0 namespaced claim or Entra ID app roles (`roles`). It gets the same checks as `groups`. |
+| `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, for a provider whose claim needs one. Many providers have no `groups` scope and fail the sign-in with `invalid_scope` when asked for it. |
+
+Some providers send groups under another name. Auth0 requires a namespaced custom claim, and Microsoft recommends app roles over groups for Entra ID. `groupsClaim` reads that claim as `claims.groups`:
+
+```ts
+createOidc({ issuer: 'https://acme.us.auth0.com/', oauth, claims: ['groups'], groupsClaim: 'https://acme.com/groups' })
+createOidc({ issuer: 'https://login.microsoftonline.com/<tenant>/v2.0', oauth, claims: ['groups'], groupsClaim: 'roles' })
+```
 
 ### How OpenID Connect sign-in works
 
-Both request `openid email profile`, use PKCE, send the client secret with HTTP Basic auth, and read the person from the provider's userinfo endpoint. FrogBot refuses a sign-in when:
+Both request `openid email profile` plus `scopes` (and `groups` on the Okta org server when `claims` lists it), use PKCE, send the client secret with HTTP Basic auth, and read the person from the provider's userinfo endpoint. FrogBot refuses a sign-in when:
 
 - The discovery document names a different issuer, doesn't list `S256` in `code_challenge_methods_supported`, or, for an `https` issuer, has an endpoint that isn't `https`.
 - The token response has no Bearer access token, or no ID token that the issuer gave to your client ID (`aud`, and `azp` when present), that is unexpired, carries the sign-in's `nonce`, and names the same `sub` as userinfo.
-- Userinfo redirects, or its email isn't a plain ASCII address without surrounding spaces.
+- Userinfo redirects, isn't JSON, or its email isn't a plain ASCII address without surrounding spaces. Signed (`application/jwt`) userinfo isn't supported.
+- Neither the ID token nor userinfo has a claim listed in `claims`, or the `groups` claim isn't a list of at most 1,000 names of up to 256 characters. Each claim is read from the checked ID token first, then from userinfo; when both carry it, the ID token's value is used. A provider leaves out a `groups` claim with no groups in it, so give everyone who signs in a group, such as `app-users`, that the claim includes.
+
+Microsoft Entra ID sends groups only in the ID token: add them under **Token configuration → Add groups claim**. Entra sends group object IDs, not names, so match on IDs. Someone in more than 200 groups gets no `groups` claim, only a pointer to Microsoft Graph, and is refused; the server log says the claim was too large. Choose **Groups assigned to the application**, or use app roles with `groupsClaim: 'roles'`: they carry readable names and never overflow.
+
+`claims` and `scopes` must be lists of distinct, non-empty names without spaces, and `groupsClaim` a non-empty name without spaces, set only when `claims` lists `groups`; anything else fails at startup. A refused claim answers `oauth.claims` (`403`), and a browser sees the `access_denied` message, as [When sign-in fails](#when-sign-in-fails) describes. The server log names the claim, with a warning that carries the person's `sub`, the request id and how to fix the provider's setup.
 
 The issuer must be `https`, except on `localhost`. FrogBot keeps the discovery document for an hour.
 
@@ -161,7 +214,7 @@ The issuer must be `https`, except on `localhost`. FrogBot keeps the discovery d
 Okta doesn't reliably send `email_verified`, so when the claim is missing `createOkta()` trusts the email from your Okta org's directory. An email Okta marks unverified is still refused. Anyone who can change their email in that org can sign in as the FrogBot user with that email. Keep Okta's default, which makes people verify a new email. Turn on `trustEmail` for another provider only under the same condition.
 </Warning>
 
-Signing out ends the FrogBot session, not the Okta one. Okta groups don't map to FrogBot roles.
+Signing out ends the FrogBot session, not the Okta one. FrogBot doesn't turn Okta groups into roles on its own. Pass them with `claims: ['groups']` and read them in a [`beforeSignIn`](/hooks/collections#beforesignin) hook.
 
 ## Identity and local verification
 
@@ -169,7 +222,7 @@ Every login matches by email within the target collection. Provider account IDs 
 
 A piece recipe for an OpenID Connect provider can set `issuer` in place of `authorizationUrl` and `tokenUrl`; FrogBot reads both from the discovery document. `discoverOidc(issuer)` from `frogbot/pieces` returns that document, for example to find its `userinfo_endpoint`.
 
-For piece authors, `oauth.account({ tokens, client, req })` returns `{ id, label, email? }`. **Only return `email` when the provider has verified that identity.** Omit it or reject the lookup when verification cannot be established. Core validates the email's format; the recipe is responsible for proving provider verification. A missing email cannot sign a user in.
+For piece authors, `oauth.account({ tokens, client, req })` returns `{ id, label, email?, claims? }`. `claims` reaches the collection's `beforeSignIn` hooks, checked as [`completeSignIn`](#add-a-sign-in-method-from-a-plugin) checks it, and is never stored with a linked account. **Only return `email` when the provider has verified that identity.** Omit it or reject the lookup when verification cannot be established. Core validates the email's format; the recipe is responsible for proving provider verification. A missing email cannot sign a user in.
 
 | Local user state | Behavior |
 | --- | --- |
@@ -235,7 +288,7 @@ When the provider refuses someone, or FrogBot does, a person who clicked a sign-
 
 | `error`            | When                                                                  | Message                                                            |
 | ------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `access_denied`    | The provider answered `access_denied`, as Okta does for a person not assigned to the app | "Your account isn't allowed to use this app. Ask an admin."        |
+| `access_denied`    | The provider answered `access_denied`, as Okta does for a person not assigned to the app, or a requested claim such as `groups` is missing or refused (`oauth.claims`) | "Your account isn't allowed to use this app. Ask an admin."        |
 | `sign_up_closed`   | The person has no account and `access.create` refused them            | "This app doesn't let new people sign up. Ask an admin to add you." |
 | `unverified_email` | The account's email isn't verified                                    | "Verify your email with the provider, then try again."             |
 | `expired`          | The sign-in's `state` is missing, used or expired, or `returnTo` or `errorTo` is off this site       | "That sign-in took too long. Try again."                           |
@@ -349,6 +402,8 @@ export const myMethod = definePlugin({
 ```
 
 `returnTo` must be a path on the server's origin; anything else is refused before a user is touched. When `verifyUser` or a `beforeSignIn` hook throws, sign-in is refused, and a user that `completeSignIn` created for this sign-in is deleted, unless another sign-in found it in the meantime. Pass `headers` to add a `set-cookie` that clears the method's own cookie, whether a hook pauses or the session is issued.
+
+Pass `claims`, such as `{ groups: ['app-admins'] }` from the identity provider's assertion, to hand them to `beforeSignIn` hooks; hooks get `{}` without it. They are checked before a user is touched: `claims` must be an object of plain data, and `groups`, when present, a list of at most 1,000 names of up to 256 characters. A refusal answers `oauth.claims` (`403`), names the method, and logs a warning with the request id. Hooks get a deeply frozen copy, so one hook can't change what a later one sees, and claims are never stored.
 
 ## Share an app with Gmail connections
 

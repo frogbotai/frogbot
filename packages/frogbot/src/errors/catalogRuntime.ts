@@ -121,6 +121,12 @@ export const connectionErrors = {
     hint: 'Sign in with another account, or check `detail`.',
     docs: '/connections/overview#errors',
   },
+  'oauth.claims': {
+    status: 403,
+    title: "The provider's claims don't allow this sign-in.",
+    hint: 'Ask an admin to give your account access to this app.',
+    docs: '/authentication/sign-in#pass-groups-to-beforesignin',
+  },
   'oauth.refresh': {
     status: 409,
     title: "The linked account's sign-in couldn't be renewed.",

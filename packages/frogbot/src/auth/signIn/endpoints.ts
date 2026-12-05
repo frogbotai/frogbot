@@ -167,6 +167,7 @@ export function buildSignInEndpoints({
             collectionSlug,
             method: method.slug,
             email: account?.email,
+            claims: account?.claims,
             returnTo: intent.returnTo,
             headers,
           });
