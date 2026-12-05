@@ -4,6 +4,7 @@ import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createMemoryHarness } from '../memory/runtime.js';
+import { chatModel, chatPort } from '../memory/shared.js';
 
 type Body = Record<string, unknown>;
 
@@ -13,13 +14,26 @@ type Message = { role: string; content: Block[] };
 
 const anthropicModel = 'anthropic/claude-haiku-4-5';
 const bedrockModel = 'bedrock/anthropic.claude-haiku-4-5-20251001-v1:0';
+const openaiModel = 'openai/gpt-5.4';
+const togetherModel = 'togetherai/deepseek-ai/DeepSeek-V4.1-Flash';
 const ephemeral = { type: 'ephemeral' };
+const hour = { type: 'ephemeral', ttl: '1h' };
 const cachePoint = { cachePoint: { type: 'default' } };
 
 const agents = [
   { slug: 'anthropic', model: anthropicModel, instructions: 'Help the user.', memory: true },
   { slug: 'bedrock', model: bedrockModel, instructions: 'Help the user.', memory: true },
   { slug: 'plain', model: anthropicModel, instructions: 'Help the user.' },
+  {
+    slug: 'short',
+    model: anthropicModel,
+    instructions: 'Help the user.',
+    promptCache: { ttl: '5m' },
+  },
+  { slug: 'plainBedrock', model: bedrockModel, instructions: 'Help the user.' },
+  { slug: 'openai', model: openaiModel, instructions: 'Help the user.' },
+  { slug: 'together', model: togetherModel, instructions: 'Help the user.' },
+  { slug: 'custom', model: chatModel, instructions: 'Help the user.' },
 ] as never;
 
 const search = { name: 'memory_search', input: { query: 'invoice' } };
@@ -60,6 +74,33 @@ const bedrockReply = (step: number) => ({
   usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
   metrics: { latencyMs: 1 },
 });
+
+const openaiReply = {
+  id: 'resp_1',
+  object: 'response',
+  created_at: 0,
+  status: 'completed',
+  model: 'gpt-5.4',
+  output: [
+    {
+      type: 'message',
+      id: 'msg_1',
+      status: 'completed',
+      role: 'assistant',
+      content: [{ type: 'output_text', text: 'Done.', annotations: [] }],
+    },
+  ],
+  usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+};
+
+const completionReply = {
+  id: 'chatcmpl_1',
+  object: 'chat.completion',
+  created: 0,
+  model: 'chat',
+  choices: [{ index: 0, message: { role: 'assistant', content: 'Done.' }, finish_reason: 'stop' }],
+  usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+};
 
 function cacheControls(blocks: Block[]): unknown[] {
   return blocks.flatMap((block) => (block.cache_control ? [block.cache_control] : []));
@@ -130,12 +171,22 @@ describe('agent prompt cache markers', () => {
     providers: {
       anthropic: { apiKey: 'test-anthropic-key' },
       bedrock: { region: 'us-east-1', accessKeyId: 'test', secretAccessKey: 'test' },
+      openai: { apiKey: 'test-openai-key' },
+      togetherai: { apiKey: 'test-together-key' },
     },
   });
 
   const originalFetch = globalThis.fetch;
-  const upstream: { anthropic: Body[]; bedrock: Body[] } = { anthropic: [], bedrock: [] };
+  const upstream: Record<'anthropic' | 'bedrock' | 'openai' | 'together' | 'custom', Body[]> = {
+    anthropic: [],
+    bedrock: [],
+    openai: [],
+    together: [],
+    custom: [],
+  };
+
   let anthropicResponse: (step: number, body: Body) => Response;
+  let bedrockResponse: (step: number) => Response;
   let frogbot: FrogBotInstance;
   let user: Awaited<ReturnType<typeof harness.createUser>>;
 
@@ -146,6 +197,18 @@ describe('agent prompt cache markers', () => {
     });
 
     await result.consumeStream();
+  }
+
+  async function chatTurn(slug: 'plain' | 'short', prompt: string) {
+    const turn = (await frogbot.agents[slug].streamMessage({
+      req: await frogbot.createRequest({ user }),
+      prompt,
+      clientTools: { kinds: [], approval: true },
+    } as never)) as { persistence: Promise<void> };
+
+    await turn.persistence;
+
+    return sentWith(upstream.anthropic, prompt);
   }
 
   async function run(slug: 'anthropic' | 'bedrock') {
@@ -164,7 +227,13 @@ describe('agent prompt cache markers', () => {
         ? 'anthropic'
         : url.includes('bedrock-runtime.')
           ? 'bedrock'
-          : undefined;
+          : url.startsWith('https://api.openai.com/')
+            ? 'openai'
+            : url.startsWith('https://api.together.xyz/')
+              ? 'together'
+              : url.startsWith(`http://127.0.0.1:${chatPort}/`)
+                ? 'custom'
+                : undefined;
 
       if (!provider) return originalFetch(input, init);
 
@@ -173,7 +242,11 @@ describe('agent prompt cache markers', () => {
 
       upstream[provider].push(body);
 
-      if (provider === 'bedrock') return Response.json(bedrockReply(step));
+      if (provider === 'bedrock') return bedrockResponse(step);
+
+      if (provider === 'openai') return Response.json(openaiReply);
+
+      if (provider === 'together' || provider === 'custom') return Response.json(completionReply);
 
       return body.stream === true ? anthropicStream() : anthropicResponse(step, body);
     };
@@ -188,9 +261,10 @@ describe('agent prompt cache markers', () => {
   });
 
   beforeEach(() => {
-    upstream.anthropic = [];
-    upstream.bedrock = [];
+    for (const key of Object.keys(upstream) as (keyof typeof upstream)[]) upstream[key] = [];
+
     anthropicResponse = (step) => Response.json(anthropicReply(step));
+    bedrockResponse = (step) => Response.json(bedrockReply(step));
   });
 
   it('marks the system prompt and the last message for Anthropic on every step', async () => {
@@ -378,5 +452,112 @@ describe('agent prompt cache markers', () => {
 
     expect(system.at(-1)?.cache_control).toEqual(ephemeral);
     expect(messages.at(-1)?.content.at(-1)?.cache_control).toEqual(ephemeral);
+  });
+
+  it('keeps the cache for an hour on chat turns, where a person paces the run', async () => {
+    const request = await chatTurn('plain', 'Why do toads sing?');
+    const system = request.system as Block[];
+    const messages = request.messages as Message[];
+
+    expect(system.at(-1)?.cache_control).toEqual(hour);
+    expect(messages.at(-1)?.content.at(-1)?.cache_control).toEqual(hour);
+  });
+
+  it('keeps the 5-minute cache on one-off runs', async () => {
+    const requests = await run('anthropic');
+
+    expect(requests.flatMap(anthropicBreakpoints)).not.toContainEqual(hour);
+    expect(anthropicBreakpoints(requests[0])).toEqual([ephemeral, ephemeral]);
+  });
+
+  it("uses the agent's promptCache.ttl over the chat turn's hour", async () => {
+    const request = await chatTurn('short', 'Why do newts sing?');
+
+    expect(anthropicBreakpoints(request)).toEqual([ephemeral, ephemeral]);
+  });
+
+  it("fits its breakpoints within Bedrock's four around three of the caller's", async () => {
+    const marked = (text: string) => ({
+      role: 'user' as const,
+      content: text,
+      providerOptions: { bedrock: { cachePoint: { type: 'default' } } },
+    });
+
+    const reply = { role: 'assistant' as const, content: 'Read.' };
+
+    bedrockResponse = () => Response.json(bedrockReply(1));
+
+    await frogbot.agents.plainBedrock.aiAgent.generate({
+      messages: [
+        marked('Doc one.'),
+        reply,
+        marked('Doc two.'),
+        reply,
+        marked('Doc three.'),
+        reply,
+        { role: 'user', content: 'Summarize them.' },
+      ],
+      options: { req: await frogbot.createRequest({ user }) },
+    });
+
+    const request = sentWith(upstream.bedrock, 'Summarize them.');
+    const system = request.system as Block[];
+    const messages = request.messages as Message[];
+
+    expect(
+      cachePoints(system) +
+        messages.reduce((count, { content }) => count + cachePoints(content), 0),
+    ).toBe(4);
+    expect(cachePoints(system)).toBe(0);
+    expect(messages.at(-1)?.content.at(-1)).toEqual(cachePoint);
+  });
+
+  it("drops the system marker, not the newest message's, past three Anthropic caller markers", async () => {
+    const marked = (text: string) => ({
+      role: 'user' as const,
+      content: [
+        {
+          type: 'text' as const,
+          text,
+          providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+        },
+      ],
+    });
+
+    const reply = { role: 'assistant' as const, content: 'Read.' };
+
+    await streamPlain([
+      marked('Doc one.'),
+      reply,
+      marked('Doc two.'),
+      reply,
+      marked('Doc three.'),
+      reply,
+      { role: 'user', content: 'Summarize them.' },
+    ]);
+
+    const request = sentWith(upstream.anthropic, 'Summarize them.');
+    const messages = request.messages as Message[];
+
+    expect(anthropicBreakpoints(request)).toHaveLength(4);
+    expect(cacheControls(request.system as Block[])).toHaveLength(0);
+    expect(messages.at(-1)?.content.at(-1)?.cache_control).toEqual(ephemeral);
+  });
+
+  it('sends a prompt cache key to OpenAI and to no OpenAI-compatible provider', async () => {
+    const req = await frogbot.createRequest({ user });
+
+    await frogbot.agents.openai.generate({ req, prompt: 'Why do frogs sing?' });
+    await frogbot.agents.together.generate({ req, prompt: 'Why do frogs sing?' });
+    await frogbot.agents.custom.generate({ req, prompt: 'Why do frogs sing?' });
+
+    const openai = upstream.openai.find((body) => JSON.stringify(body.input).includes('frogs'));
+    const others = [sentWith(upstream.together, 'Why'), sentWith(upstream.custom, 'Why')];
+
+    expect(openai?.prompt_cache_key).toMatch(/^chat:/);
+
+    for (const body of others) {
+      expect(JSON.stringify(body)).not.toMatch(/prompt_?cache_?key/i);
+    }
   });
 });

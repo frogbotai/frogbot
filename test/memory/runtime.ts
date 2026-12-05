@@ -56,6 +56,8 @@ export function createMemoryHarness({
   memory: () => MemoryAdapter;
   providers?: {
     anthropic?: { apiKey: string };
+    openai?: { apiKey: string };
+    togetherai?: { apiKey: string };
     bedrock?: { region: string; accessKeyId: string; secretAccessKey: string };
   };
 }) {
