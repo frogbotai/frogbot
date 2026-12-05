@@ -340,4 +340,219 @@
     color: var(--color-text);
     font-weight: 500;
   }
+
+  /* PowerPoint: one slide on a stage that fits the panel both ways, thumbnails under it. */
+  .fb-file-view--deck {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    outline: none;
+  }
+
+  .fb-slide-stage {
+    background: var(--color-bg-secondary);
+    container-type: size;
+    display: grid;
+    flex: 1 1 0%;
+    min-height: 12rem;
+    padding: 1rem;
+    place-items: center;
+  }
+
+  .fb-slide-stage__slide {
+    border-radius: var(--fb-radius-sm);
+    box-shadow:
+      0 0 0 1px var(--color-border),
+      0 4px 16px rgb(0 0 0 / 0.08);
+    overflow: hidden;
+    width: min(100cqw - 2rem, (100cqh - 2rem) * var(--fb-slide-aspect, 1.7778));
+  }
+
+  .fb-slide-stage__slide:focus-visible {
+    outline: 2px solid var(--ring, var(--primary));
+    outline-offset: 3px;
+  }
+
+  /* A slide keeps its own colors in the dark theme, as a printed page would. */
+  .fb-slide {
+    color: #000000;
+    color-scheme: light;
+    container-type: inline-size;
+    font-family: var(--fb-font-sans, sans-serif);
+    line-height: 1.2;
+    overflow: hidden;
+    position: relative;
+    width: 100%;
+  }
+
+  .fb-slide
+    :is(
+      .fb-slide__shape,
+      .fb-slide__picture,
+      .fb-slide__missing,
+      .fb-slide__line,
+      .fb-slide__table,
+      .fb-slide__graphic
+    ) {
+    box-sizing: border-box;
+    position: absolute;
+  }
+
+  .fb-slide__picture {
+    max-width: none;
+    object-fit: fill;
+  }
+
+  .fb-slide__missing {
+    background: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.04) 0 6px, transparent 6px 12px);
+    outline: 1px dashed rgb(0 0 0 / 0.2);
+  }
+
+  .fb-slide__line {
+    overflow: visible;
+  }
+
+  .fb-slide__graphic {
+    align-items: center;
+    background: rgb(0 0 0 / 0.03);
+    color: rgb(0 0 0 / 0.5);
+    display: flex;
+    font-size: 2cqw;
+    justify-content: center;
+    outline: 1px dashed rgb(0 0 0 / 0.25);
+  }
+
+  .fb-slide__text {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    inset: 0;
+    overflow-wrap: break-word;
+    position: absolute;
+  }
+
+  .fb-slide__text[data-anchor="middle"] {
+    justify-content: center;
+  }
+
+  .fb-slide__text[data-anchor="bottom"] {
+    justify-content: flex-end;
+  }
+
+  .fb-slide__paragraph {
+    margin: 0;
+  }
+
+  .fb-slide__bullet {
+    display: inline-block;
+    text-indent: 0;
+  }
+
+  .fb-slide__table table {
+    border-collapse: collapse;
+    height: 100%;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .fb-slide__table td {
+    border: 1px solid rgb(255 255 255 / 0.9);
+    overflow: hidden;
+    padding: 0.6cqw 1cqw;
+    vertical-align: top;
+  }
+
+  .fb-slide__table tr[data-header] td {
+    font-weight: 700;
+  }
+
+  .fb-slide__flow {
+    display: flex;
+    flex-direction: column;
+    gap: 2cqw;
+    inset: 6%;
+    overflow: hidden;
+    position: absolute;
+  }
+
+  .fb-slide__flow .fb-slide__text {
+    position: static;
+  }
+
+  .fb-slide__flow img {
+    max-height: 40cqw;
+    max-width: 100%;
+    object-fit: contain;
+  }
+
+  .fb-slide-notes {
+    border-top: 1px solid var(--color-border);
+    flex: none;
+    font-size: var(--fb-text-sm);
+    max-height: 30%;
+    overflow: auto;
+  }
+
+  .fb-slide-notes summary {
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    padding: 0.5rem 1rem;
+    user-select: none;
+  }
+
+  .fb-slide-notes__body {
+    padding: 0 1rem 0.75rem;
+    white-space: pre-line;
+  }
+
+  .fb-slide-notes__body p {
+    margin: 0 0 0.4em;
+  }
+
+  .fb-slide-strip {
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0;
+    overflow-x: auto;
+    padding: 0.625rem 0.75rem;
+    scrollbar-width: thin;
+  }
+
+  .fb-slide-thumb {
+    background: none;
+    border: 0;
+    border-radius: var(--fb-radius-sm);
+    box-shadow: 0 0 0 1px var(--color-border);
+    cursor: pointer;
+    display: block;
+    flex: none;
+    overflow: hidden;
+    padding: 0;
+    position: relative;
+    width: 6.5rem;
+  }
+
+  .fb-slide-thumb[aria-current="true"] {
+    box-shadow: 0 0 0 2px var(--primary);
+  }
+
+  .fb-slide-thumb:focus-visible {
+    outline: 2px solid var(--ring, var(--primary));
+    outline-offset: 2px;
+  }
+
+  .fb-slide-thumb__number {
+    background: rgb(0 0 0 / 0.55);
+    border-radius: var(--fb-radius-sm);
+    bottom: 0.2rem;
+    color: #ffffff;
+    font-size: 0.625rem;
+    line-height: 1;
+    padding: 0.15rem 0.3rem;
+    position: absolute;
+    right: 0.2rem;
+  }
 }

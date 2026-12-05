@@ -246,7 +246,7 @@ describe('Office file viewers', () => {
     ).toBeTruthy();
   });
 
-  it('shows PowerPoint slides in presentation order with their images, and caps the slides', async () => {
+  it('shows PowerPoint slides in presentation order on a stage, and caps the slides', async () => {
     show(
       pptx([['First title', 'First body'], ['Second title'], ['Third title']], { image: true }),
       'deck.pptx',
@@ -254,21 +254,29 @@ describe('Office file viewers', () => {
       withCaps(PPTX, { pages: 2 }),
     );
 
-    const slides = await screen.findAllByRole('region');
+    const stage = await screen.findByRole('region', { name: 'Slide 1 of 2' });
 
-    expect(slides).toHaveLength(2);
-    expect(within(slides[0]).getByText('Third title')).toBeTruthy();
-    expect(within(slides[1]).getByText('Second title')).toBeTruthy();
+    expect(within(stage).getByText('Third title')).toBeTruthy();
+    expect(screen.getByText('Slide 1 / 2')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+
+    expect(
+      within(screen.getByRole('region', { name: 'Slide 2 of 2' })).getByText('Second title'),
+    ).toBeTruthy();
     expect(screen.getByText('Showing the first 2 of 3 slides.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Slide \d$/ })).toHaveLength(2);
   });
 
   it('shows a slide image as an object URL', async () => {
     show(pptx([['Only title', 'Body line']], { image: true }), 'one.pptx', PPTX);
 
-    const slide = await screen.findByRole('region', { name: 'Slide 1' });
+    const slide = await screen.findByRole('region', { name: 'Slide 1 of 1' });
 
     expect(within(slide).getByText('Body line')).toBeTruthy();
-    expect(within(slide).getByRole('img').getAttribute('src')).toMatch(/^blob:/);
+    expect(
+      (await within(slide).findByRole('img', { name: 'Picture' })).getAttribute('src'),
+    ).toMatch(/^blob:/);
   });
 
   it.each([

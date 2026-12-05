@@ -17,7 +17,14 @@ const END = 0x06054b50;
 const ZIP64_LOCATOR = 0x07064b50;
 const CHUNK = 16 * 1024;
 
-type ZipEntry = { compressed: number; method: number; name: string; offset: number; size: number };
+/** An entry as the central directory lists it. */
+export type ZipEntry = {
+  compressed: number;
+  method: number;
+  name: string;
+  offset: number;
+  size: number;
+};
 
 const names = new TextDecoder();
 
@@ -101,6 +108,7 @@ function entryData(bytes: Uint8Array, entry: ZipEntry): Uint8Array {
 export function readZip(
   bytes: Uint8Array,
   wanted: (name: string) => boolean,
+  counted?: (entry: ZipEntry, data: Uint8Array, size: number) => void,
 ): Record<string, Uint8Array> {
   const out = Object.create(null) as Record<string, Uint8Array>;
   let expanded = 0;
@@ -108,22 +116,69 @@ export function readZip(
   for (const entry of centralDirectory(bytes)) {
     const data = entryData(bytes, entry);
     const keep: Uint8Array[] | undefined = wanted(entry.name) ? [] : undefined;
+    let size = 0;
     const count = (chunk: Uint8Array) => {
       expanded += chunk.length;
+      size += chunk.length;
 
       if (expanded > MAX_EXPANDED_BYTES) throw new OfficeZipError('too-large');
 
       keep?.push(chunk);
     };
 
-    if (entry.method === 0) count(data.slice());
+    if (entry.method === 0) count(keep ? data.slice() : data);
     else if (entry.method === 8) inflate(data, count);
     else throw new OfficeZipError('invalid');
 
     if (keep) out[entry.name] = join(keep);
+
+    counted?.(entry, data, size);
   }
 
   return out;
+}
+
+/** An entry kept as it's stored in the archive, to inflate later with `inflateEntry`. */
+export type DeferredEntry = { data: Uint8Array; method: number; size: number };
+
+/**
+ * Like `readZip`, and every entry still counts against the limits, but the entries `deferred`
+ * picks are kept as stored rather than inflated, for a viewer to inflate only when it shows them,
+ * such as a deck's images for the slides on screen.
+ */
+export function readZipParts(
+  bytes: Uint8Array,
+  wanted: (name: string) => boolean,
+  deferred: (name: string) => boolean,
+): { files: Record<string, Uint8Array>; deferred: Record<string, DeferredEntry> } {
+  const kept = Object.create(null) as Record<string, DeferredEntry>;
+  const files = readZip(
+    bytes,
+    (name) => wanted(name) && !deferred(name),
+    (entry, data, size) => {
+      if (deferred(entry.name)) kept[entry.name] = { data, method: entry.method, size };
+    },
+  );
+
+  return { files, deferred: kept };
+}
+
+/** A deferred entry's bytes, inflated. It was counted when it was read, so its size is known. */
+export function inflateEntry(entry: DeferredEntry): Uint8Array<ArrayBuffer> {
+  if (entry.method === 0) return new Uint8Array(entry.data);
+
+  const out: Uint8Array[] = [];
+  let size = 0;
+
+  inflate(entry.data, (chunk) => {
+    size += chunk.length;
+
+    if (size > entry.size) throw new OfficeZipError('too-large');
+
+    out.push(chunk);
+  });
+
+  return new Uint8Array(join(out));
 }
 
 /** Entries from `readZip`, packed again as a stored archive, so a reader opens exactly what was counted. */

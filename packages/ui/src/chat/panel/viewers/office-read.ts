@@ -1,6 +1,6 @@
 import { type ExcelLimits, readWorkbook } from './excel-read.js';
-import { canonicalZip, OfficeZipError, readZip } from './office-zip.js';
-import { imageType, PRESENTATION_PART } from './pptx-parts.js';
+import { canonicalZip, type DeferredEntry, OfficeZipError, readZipParts } from './office-zip.js';
+import { MEDIA_PART, PRESENTATION_PART } from './pptx-parts.js';
 
 /** What the Office worker is asked to read. */
 export type OfficeRequest =
@@ -14,7 +14,7 @@ export type OfficeFailure = { error: 'invalid' | 'too-large' };
 /** What the Office worker posts back for each kind. */
 export type OfficeResult =
   | Awaited<ReturnType<typeof readWorkbook>>
-  | { files: Record<string, Uint8Array> }
+  | { files: Record<string, Uint8Array>; media: Record<string, DeferredEntry> }
   | { html: string }
   | OfficeFailure;
 
@@ -94,24 +94,29 @@ export async function readOffice(request: OfficeRequest): Promise<OfficeResult> 
 
     if (request.kind === 'word') return await convertWord(request.buffer);
 
-    return {
-      files: readZip(
-        new Uint8Array(request.buffer),
-        (name) => PRESENTATION_PART.test(name) || imageType(name) !== undefined,
-      ),
-    };
+    const { deferred, files } = readZipParts(
+      new Uint8Array(request.buffer),
+      (name) => PRESENTATION_PART.test(name),
+      (name) => MEDIA_PART.test(name),
+    );
+
+    return { files, media: deferred };
   } catch (error) {
     return failure(error);
   }
 }
 
-/** The buffers a result can hand back to the main thread without copying. */
+/**
+ * The buffers a result can hand back to the main thread without copying: each part's, and the
+ * archive's own for the media entries a deck keeps compressed until a slide shows them.
+ */
 export function transferables(result: OfficeResult): ArrayBuffer[] {
   if (!('files' in result)) return [];
 
-  const buffers = Object.values(result.files).flatMap(({ buffer }) =>
-    buffer instanceof ArrayBuffer ? [buffer] : [],
-  );
+  const buffers = [
+    ...Object.values(result.files),
+    ...Object.values(result.media).map(({ data }) => data),
+  ].flatMap(({ buffer }) => (buffer instanceof ArrayBuffer ? [buffer] : []));
 
   return [...new Set(buffers)];
 }
