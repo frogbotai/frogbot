@@ -734,14 +734,17 @@ describe('tenancyPlugin on teams', () => {
       };
     };
 
-    const canUpdate = (permission: unknown) =>
-      permission === true || (permission as { update?: unknown } | undefined)?.update === true;
+    const canUpdateRole = (fields: unknown) => {
+      const role = fields === true ? true : (fields as Record<string, unknown> | undefined)?.role;
+
+      return role === true || (role as { update?: unknown } | undefined)?.update === true;
+    };
 
     const asAdmin = await formState('alice', pat);
 
     expect(asAdmin.data.user).toBe(users.pat.id);
     expect(asAdmin.state.user).toMatchObject({ value: users.pat.id });
-    expect(canUpdate(asAdmin.permissions.fields.role)).toBe(true);
+    expect(canUpdateRole(asAdmin.permissions.fields)).toBe(true);
 
     const asEditor = await formState('ed', pat);
 
@@ -749,7 +752,7 @@ describe('tenancyPlugin on teams', () => {
 
     const ownerRow = await formState('colby', owner);
 
-    expect(canUpdate(ownerRow.permissions.fields.role)).toBe(false);
+    expect(canUpdateRole(ownerRow.permissions.fields)).toBe(false);
     expect(config.fields.find((field) => 'name' in field && field.name === 'role')).toMatchObject({
       options: expect.arrayContaining([{ label: 'Owner', value: 'owner' }]),
     });
