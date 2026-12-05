@@ -31,6 +31,18 @@ const agents = [
     promptCache: { ttl: '5m' },
   },
   { slug: 'plainBedrock', model: bedrockModel, instructions: 'Help the user.' },
+  {
+    slug: 'hour',
+    model: anthropicModel,
+    instructions: 'Help the user.',
+    promptCache: { ttl: '1h' },
+  },
+  {
+    slug: 'hourBedrock',
+    model: bedrockModel,
+    instructions: 'Help the user.',
+    promptCache: { ttl: '1h' },
+  },
   { slug: 'openai', model: openaiModel, instructions: 'Help the user.' },
   { slug: 'together', model: togetherModel, instructions: 'Help the user.' },
   { slug: 'custom', model: chatModel, instructions: 'Help the user.' },
@@ -158,6 +170,12 @@ function withoutMarkers(value: unknown): unknown {
   }
 
   return value;
+}
+
+function hourAfterShort(ttls: (string | undefined)[]): boolean {
+  const short = ttls.findIndex((ttl) => ttl !== '1h');
+
+  return short !== -1 && ttls.slice(short).includes('1h');
 }
 
 function cachePoints(blocks: Block[]): number {
@@ -559,5 +577,100 @@ describe('agent prompt cache markers', () => {
     for (const body of others) {
       expect(JSON.stringify(body)).not.toMatch(/prompt_?cache_?key/i);
     }
+  });
+
+  it("never puts the 1-hour base after the caller's 5-minute breakpoint on Anthropic", async () => {
+    const result = await frogbot.agents.hour.aiAgent.stream({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: 'Long doc.',
+              providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+            },
+          ],
+        },
+        { role: 'assistant', content: 'Read.' },
+        { role: 'user', content: 'Ordering check one.' },
+      ],
+      options: { req: await frogbot.createRequest({ user }) },
+    });
+
+    await result.consumeStream();
+
+    const request = sentWith(upstream.anthropic, 'Ordering check one.');
+    const ttls = anthropicBreakpoints(request).map(({ ttl }) => ttl as string | undefined);
+
+    expect(ttls).toHaveLength(3);
+    expect(ttls[0]).toBe('1h');
+    expect(hourAfterShort(ttls)).toBe(false);
+  });
+
+  it("never puts the 1-hour base after the caller's 5-minute cachePoint on Bedrock", async () => {
+    bedrockResponse = () => Response.json(bedrockReply(1));
+
+    await frogbot.agents.hourBedrock.aiAgent.generate({
+      messages: [
+        {
+          role: 'user',
+          content: 'Long doc.',
+          providerOptions: { bedrock: { cachePoint: { type: 'default' } } },
+        },
+        { role: 'assistant', content: 'Read.' },
+        { role: 'user', content: 'Ordering check three.' },
+      ],
+      options: { req: await frogbot.createRequest({ user }) },
+    });
+
+    const request = sentWith(upstream.bedrock, 'Ordering check three.');
+    const ttls = [
+      ...(request.system as Block[]),
+      ...(request.messages as Message[]).flatMap((m) => m.content),
+    ]
+      .filter((block) => 'cachePoint' in block)
+      .map((block) => (block.cachePoint as { ttl?: string }).ttl);
+
+    expect(ttls).toHaveLength(3);
+    expect(hourAfterShort(ttls)).toBe(false);
+  });
+
+  it('counts a Bedrock caller marker on a message and on its last part as two', async () => {
+    bedrockResponse = () => Response.json(bedrockReply(1));
+
+    const both = (text: string) => ({
+      role: 'user' as const,
+      content: [
+        {
+          type: 'text' as const,
+          text,
+          providerOptions: { bedrock: { cachePoint: { type: 'default' } } },
+        },
+      ],
+      providerOptions: { bedrock: { cachePoint: { type: 'default' } } },
+    });
+
+    const reply = { role: 'assistant' as const, content: 'Read.' };
+
+    await frogbot.agents.plainBedrock.aiAgent.generate({
+      messages: [
+        both('Doc one.'),
+        reply,
+        both('Doc two.'),
+        reply,
+        { role: 'user', content: 'Count check.' },
+      ],
+      options: { req: await frogbot.createRequest({ user }) },
+    });
+
+    const request = sentWith(upstream.bedrock, 'Count check.');
+    const messages = request.messages as Message[];
+
+    expect(
+      cachePoints(request.system as Block[]) +
+        messages.reduce((count, { content }) => count + cachePoints(content), 0),
+    ).toBe(4);
+    expect(messages.at(-1)?.content.at(-1)).toEqual(cachePoint);
   });
 });
