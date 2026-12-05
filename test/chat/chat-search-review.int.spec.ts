@@ -256,6 +256,51 @@ describe('agent chat search, second outside review', () => {
     expect(calls).toBeLessThanOrEqual(2);
   });
 
+  it('lists the chat that spoke before `to` when many chats went on after it', async () => {
+    const eve = await createUser('eve@frogbot.local');
+    const october = await createChat(
+      eve,
+      'October plan',
+      '2026-10-15T10:00:00.000Z',
+      '2026-10-15T10:00:00.000Z',
+    );
+
+    await addMessage(october, 'user', text('The October plan.'), '2026-10-15T10:00:00.000Z');
+    await harness.insertChats(eve.id, 31, new Date().toISOString());
+
+    const result = await run('chat_search', { from: '2026-06-01', to: '2026-10-31' }, eve);
+
+    expect(result).toContain(`chat ${october} `);
+  });
+
+  it('hides everything before a compaction with no keepFrom in this chat', async () => {
+    const fay = await createUser('fay@frogbot.local');
+    const chat = await createChat(fay, 'Long', '2026-11-08T10:00:00.000Z');
+
+    await addMessage(chat, 'user', text('We agreed the skua budget.'), '2026-11-08T10:00:00.000Z');
+
+    await addMessage(
+      chat,
+      'assistant',
+      [
+        {
+          type: 'data-compaction',
+          id: 'c1',
+          data: { status: 'completed', reason: 'auto', summary: 'Budget.' },
+        },
+      ],
+      '2026-11-08T10:03:00.000Z',
+    );
+
+    await addMessage(chat, 'user', text('Now the skua launch.'), '2026-11-08T10:04:00.000Z');
+
+    const here = await run('chat_search', { query: 'skua' }, fay, chat);
+
+    expect(here).toContain(`chat ${chat} (this chat) `);
+    expect(here).toContain('skua budget');
+    expect(here).not.toContain('skua launch');
+  });
+
   it('logs when the fill of older messages finishes', () => {
     expect(logged).toContain(FILLED);
   });
