@@ -1,4 +1,5 @@
 import {
+  type CollectionBeforeLoginHook,
   type CollectionBeforeSignInHook,
   type CollectionConfig,
   type Field,
@@ -123,6 +124,37 @@ function syncHook({
   };
 }
 
+/**
+ * Refuses a session for a user a listed method manages unless that session comes from a listed
+ * method's sign-in. A password login, a password reset that logs in, or a sign-in another plugin
+ * resumes as `'password'` would otherwise keep roles the identity provider has since removed.
+ */
+function refuseUnsyncedLogin({
+  fromClaims,
+  labels,
+}: {
+  fromClaims: RolesFromClaims;
+  labels: Labels;
+}): CollectionBeforeLoginHook {
+  return ({ req, user }) => {
+    const manager = managingMethod(fromClaims, (user as Record<string, unknown>)[syncedByField]);
+    if (manager === undefined) return;
+
+    const method = req.context.signIn?.method;
+    if (typeof method === 'string' && Object.hasOwn(fromClaims, method)) return;
+
+    const label = labels.get(manager) ?? manager;
+
+    req.frogbot.logger.warn(
+      `[plugin-roles] Refused a ${method ?? 'password'} login for user ${String(user.id)}: ${label} manages their roles.`,
+    );
+
+    throw frogbotError('auth.forbidden', {
+      detail: `This account's roles come from ${label}, so sign in with ${label}.`,
+    });
+  };
+}
+
 function sameRoles(a: readonly unknown[], b: readonly unknown[]) {
   const left = new Set(a);
   const right = new Set(b);
@@ -167,9 +199,10 @@ function refuseLockedChange({
 
 /**
  * Adds role sync to the auth collection: a `beforeSignIn` hook, a read-only `rolesSyncedBy` field
- * naming the method that last wrote the roles, and a lock on `roles` for users that method
- * manages, which refuses changes made without `overrideAccess`. The hook is put first in the list
- * when plugin-roles runs, so it runs before the app's hooks and those of plugins that ran earlier.
+ * naming the method that last wrote the roles, a lock on `roles` for users that method manages,
+ * which refuses changes made without `overrideAccess`, and a `beforeLogin` hook that refuses those
+ * users any session but a listed method's sign-in. Both hooks are put first in their lists when
+ * plugin-roles runs, so they run before the app's hooks and those of plugins that ran earlier.
  */
 export function withRolesFromClaims({
   collection,
@@ -245,6 +278,10 @@ export function withRolesFromClaims({
     fields,
     hooks: {
       ...collection.hooks,
+      beforeLogin: [
+        refuseUnsyncedLogin({ fromClaims, labels }),
+        ...(collection.hooks?.beforeLogin ?? []),
+      ],
       beforeSignIn: [
         syncHook({ collectionSlug: collection.slug, fromClaims, labels, roleSlugs }),
         ...(collection.hooks?.beforeSignIn ?? []),
