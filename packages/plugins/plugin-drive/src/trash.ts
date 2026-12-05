@@ -343,6 +343,16 @@ const PURGE_BATCH = 500;
 
 /** The `drive-purge` job: deletes for good everything trashed more than `TRASH_DAYS` days ago. */
 export async function purgeExpired(runtime: DriveRuntime, req: FrogBotRequest): Promise<number> {
+  req.context[PURGE_CONTEXT_KEY] = true;
+
+  try {
+    return await deleteExpired(runtime, req);
+  } finally {
+    delete req.context[PURGE_CONTEXT_KEY];
+  }
+}
+
+async function deleteExpired(runtime: DriveRuntime, req: FrogBotRequest): Promise<number> {
   const before = new Date(Date.now() - TRASH_DAYS * 24 * 60 * 60 * 1000).toISOString();
   let count = 0;
 

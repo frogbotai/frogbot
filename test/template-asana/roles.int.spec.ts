@@ -248,7 +248,7 @@ describe('asana template roles', () => {
     expect(await assignee()).toBe(other.id);
   });
 
-  it('lets the team read a member’s upload, and change it only once they share it through Drive', async () => {
+  it('lets the team read a member’s upload, and change it only once they share it through Drive, and delete it only themselves', async () => {
     const { manager, member, other } = await team();
     const data = Buffer.from('brief');
     const file = (await frogbot.create({
@@ -267,7 +267,11 @@ describe('asana template roles', () => {
       grants: [{ to: 'role', role: 'manager', level: 'edit' }],
     });
 
-    await expect(as(manager).delete('files', file.id)).resolves.toMatchObject({ id: file.id });
+    await expect(
+      as(manager).update('files', file.id, { name: 'brief-v2.txt' }),
+    ).resolves.toMatchObject({ name: 'brief-v2.txt' });
+    await expect(as(manager).delete('files', file.id)).rejects.toThrow();
+    await expect(as(member).delete('files', file.id)).resolves.toMatchObject({ id: file.id });
   });
 
   it('keeps roles and other people’s profiles out of a member’s reach', async () => {

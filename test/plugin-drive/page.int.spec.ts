@@ -322,7 +322,7 @@ describe('Drive page endpoints', () => {
     expect([renamed.status, renamed.body.code]).toEqual([404, 'drive.not-found']);
   });
 
-  it('deletes for good only what is already in the trash', async () => {
+  it('deletes for good only what is already in the trash, and only for its owner', async () => {
     const box = await folder(booted, ana, 'Shared box');
     const inside = await file(booted, ana, { name: 'live.txt', parent: box.id });
 
@@ -334,6 +334,10 @@ describe('Drive page endpoints', () => {
     expect(await deletedAt('files', inside.id)).toBeNull();
 
     await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
+
+    const editor = await post(sam, 'purge', { items: [item('folder', box)], mode: 'delete' });
+
+    expect([editor.status, editor.body.code]).toEqual([403, 'drive.forbidden']);
 
     const deleted = await post<{ count: number }>(ana, 'purge', {
       items: [item('folder', box)],
@@ -394,6 +398,7 @@ describe('Drive page endpoints', () => {
     const inner = await folder(booted, ana, 'Inner', box.id);
 
     await file(booted, ana, { name: 'deep.txt', parent: inner.id });
+    await runJobs(booted);
     await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
 
     const expired = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString();
