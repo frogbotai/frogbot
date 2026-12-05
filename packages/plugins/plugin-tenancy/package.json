@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/plugin-tenancy",
-  "version": "0.42.0",
+  "version": "0.44.0",
   "description": "Tenants and their members for FrogBot: teams, workspaces or client accounts people are invited to by email, each with a role.",
   "license": "MIT",
   "author": "Colby Gilbert",
