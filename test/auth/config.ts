@@ -1,5 +1,5 @@
 import { type CollectionConfig, completeSignIn, enableSignIn } from 'frogbot';
-import { getFieldsToSign, jwtSign } from 'payload';
+import { jwtSign } from 'payload';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import {
@@ -13,6 +13,8 @@ import {
   strippingSlug,
   usersSlug,
 } from './shared.js';
+
+const testSecret = 'test-secret';
 
 const Users: CollectionConfig = {
   slug: usersSlug,
@@ -84,15 +86,10 @@ const Minter: CollectionConfig = {
   slug: minterSlug,
   hooks: {
     refresh: [
-      async ({ args: { collection, req }, user }) => {
+      async ({ user }) => {
         const { exp, token } = await jwtSign({
-          fieldsToSign: getFieldsToSign({
-            collectionConfig: collection.config,
-            email: user.email as string,
-            sid: req.user?._sid,
-            user,
-          }),
-          secret: req.payload.secret,
+          fieldsToSign: { collection: minterSlug, email: user.email, id: user.id },
+          secret: testSecret,
           tokenExpiration: 7200,
         });
 
