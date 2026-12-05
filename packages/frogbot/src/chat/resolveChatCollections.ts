@@ -1,9 +1,11 @@
+import type { CollectionView } from '../admin/views/types.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
+import { cascadeTrash } from './cascadeTrash.js';
 import { CHAT_ASSETS_SLUG, defaultChatAssetsCollection } from './collections/assets.js';
-import { defaultChatsCollection } from './collections/chats.js';
+import { defaultChatsCollection, PERSON_CHATS } from './collections/chats.js';
 import { defaultMessagesCollection } from './collections/messages.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { resolveUserSlug } from './resolveUserSlug.js';
@@ -30,6 +32,40 @@ function findChatCollection(
   }
 
   return marked[0];
+}
+
+function chatLifecycle({
+  collection,
+  chatsSlug,
+  messagesSlug,
+}: {
+  collection: CollectionConfig;
+  chatsSlug: string;
+  messagesSlug: string;
+}): CollectionConfig {
+  const withMessages = cascadeDelete(collection, { collection: messagesSlug, field: 'chat' });
+  const withConsults = cascadeDelete(withMessages, { collection: chatsSlug, field: 'parentChat' });
+
+  return withoutConsults(cascadeTrash(withConsults, { field: 'parentChat' }));
+}
+
+function withoutConsults(collection: CollectionConfig): CollectionConfig {
+  const views: CollectionView[] = (collection.admin?.views ?? []).map((view) => ({
+    ...view,
+    filter: view.filter ? { and: [view.filter, PERSON_CHATS] } : PERSON_CHATS,
+  }));
+
+  return {
+    ...collection,
+    admin: {
+      ...collection.admin,
+      views: views.some(
+        (view) => view.type === 'list' || (view.type === 'custom' && view.shell === false),
+      )
+        ? views
+        : [...views, { type: 'list', filter: PERSON_CHATS }],
+    },
+  };
 }
 
 export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
@@ -64,6 +100,8 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     defaultCollection: defaultChatsCollection({ slug: chatsSlug, userSlug }),
     reservedFields: [
       'user',
+      'parentChat',
+      'kind',
       'channel',
       'externalId',
       'channelKey',
@@ -76,7 +114,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     collectionLabel: 'chat message',
     collections: withChats.map((collection) =>
       collection.slug === chatsSlug
-        ? cascadeDelete(collection, { collection: messagesSlug, field: 'chat' })
+        ? chatLifecycle({ collection, chatsSlug, messagesSlug })
         : collection,
     ),
     existing: messageCollection,

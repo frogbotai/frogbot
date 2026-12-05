@@ -312,6 +312,8 @@ export interface Chat {
   title?: string | null;
   user?: (number | null) | User;
   agent?: string | null;
+  parentChat?: (number | null) | Chat;
+  kind?: 'consult' | null;
   channel?: string | null;
   externalId?: string | null;
   channelKey?: string | null;
@@ -619,6 +621,8 @@ export interface ChatsSelect {
   title?: boolean;
   user?: boolean;
   agent?: boolean;
+  parentChat?: boolean;
+  kind?: boolean;
   channel?: boolean;
   externalId?: boolean;
   channelKey?: boolean;

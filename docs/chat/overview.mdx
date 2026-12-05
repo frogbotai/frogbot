@@ -17,11 +17,11 @@ FrogBot injects both collections when agents are configured and no collection cl
 
 | Collection | Stored fields |
 | --- | --- |
-| `chats` | `title`, `user`, `agent`, `lastMessageAt`, [`autoApprove`](/chat/tool-approval#auto-approve), and for a chat started in a channel, `channel`, `externalId`, `channelKey`, and `channelThread` |
+| `chats` | `title`, `user`, `agent`, `lastMessageAt`, [`autoApprove`](/chat/tool-approval#auto-approve), for a chat another chat's run started, `parentChat` and `kind`, and for a chat started in a channel, `channel`, `externalId`, `channelKey`, and `channelThread` |
 | `messages` | Text `id`, `chat`, `role`, `parts`, `metadata`, `usage`, `status`, `delivery`, `model`, `reasoning`, `author`, `settlements`, `version` |
 
-- **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages. Deleting a chat permanently also deletes all of its messages, trashed ones included, whatever the messages collection's `delete` access says.
-- **Admin.** Chats appear under **Collections** in the admin panel. Messages is hidden from the admin by default (see [show messages in the admin](#show-messages-in-the-admin)).
+- **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages, and also moves the consult chats its run started to the trash; restoring it restores them. Deleting a chat permanently also deletes all of its messages and the consult chats it started, with their messages, trashed ones included, whatever the collections' `delete` access says.
+- **Admin.** Chats appear under **Collections** in the admin panel. Every chats view leaves out consult chats, including the views of a collection you mark `chat: true`. Messages is hidden from the admin by default (see [show messages in the admin](#show-messages-in-the-admin)).
 - **Access.** Access is owner-scoped through the chat's `user` relationship, and a channel chat is written only from its channel. See [who can write a chat](#who-can-write-a-chat).
 
 Messages store the AI SDK `UIMessage.parts` array. Tool calls, tool results, reasoning, and custom data parts therefore remain available on later turns instead of being flattened into text.
@@ -86,7 +86,7 @@ The field needs `channel`, `channelKey`, and `channelThread` from the same docum
 | --- | --- | --- |
 | `chats` | Create | Any signed-in user |
 | `chats` | Read, update, delete | The chat's owner |
-| `chats` | `channel`, `externalId`, `channelKey`, `channelThread`, `channelLabel` | No one through the API. Written values are ignored |
+| `chats` | `parentChat`, `kind`, `channel`, `externalId`, `channelKey`, `channelThread`, `channelLabel` | No one through the API. Written values are ignored |
 | `messages` | Create | A signed-in user who can write the target `chat` under `canWriteChat`, which means the owner of a web chat |
 | `messages` | Read | The chat's owner |
 | `messages` | Update, delete | The owner, in their own web chats |
@@ -507,7 +507,7 @@ export const Turns: CollectionConfig = {
 
 Your field definitions win when they are compatible with the base schema. FrogBot appends missing base fields and combines hooks. It rejects incompatible field types and protects these fields:
 
-- `chats.user`, `chats.channel`, `chats.externalId`, `chats.channelKey`, `chats.channelThread`, and `chats.channelLabel`
+- `chats.user`, `chats.parentChat`, `chats.kind`, `chats.channel`, `chats.externalId`, `chats.channelKey`, `chats.channelThread`, and `chats.channelLabel`
 - `messages.id`
 - `messages.chat`
 - `messages.parts`
