@@ -17,7 +17,10 @@ import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useStat
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import { AgentSelector } from '../../../chat/agent-selector.js';
-import { AgentUnavailableNotice } from '../../../chat/channel-conversation-notice.js';
+import {
+  AgentUnavailableNotice,
+  NoAgentsNotice,
+} from '../../../chat/channel-conversation-notice.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import { Chat } from '../../../chat/chat.js';
 import { CompactionPart } from '../../../chat/compaction-part.js';
@@ -206,6 +209,7 @@ export function ChatViewClient({
           AssistantMessageActions={AssistantMessageActions}
           assistantMessageActionsProps={assistantMessageActionsProps}
           chatComponentProps={chatComponentProps}
+          newChatHref={`${documentPath}/create`}
           userMessageActionsProps={userMessageActionsProps}
         />
       </ChatProvider>
@@ -290,6 +294,7 @@ function ChatViewInner({
   initialSelection,
   icon,
   logo,
+  newChatHref,
   onChatIdChange,
   selectedAgent,
   setSelectedAgent,
@@ -298,6 +303,7 @@ function ChatViewInner({
   ChatViewClientProps,
   'chatsSlug' | 'documentPath' | 'faviconTemplate' | 'toolRenderersByAgent'
 > & {
+  newChatHref: string;
   onChatIdChange: (chatId: string | number | undefined) => void;
   selectedAgent: string;
   setSelectedAgent: (agent: string) => void;
@@ -397,16 +403,23 @@ function ChatViewInner({
   const changeAgent = async (nextAgent: string) => {
     const nextEntry = pickable.find(({ slug }) => slug === nextAgent);
     if (!nextEntry) return;
+
     if (chatId !== undefined) {
       if (!adapter.updateChatAgent) return;
 
       try {
         await adapter.updateChatAgent(chatId, nextAgent);
-      } catch {
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Could not switch the agent.');
+
         return;
       }
 
       emitChatMutation();
+      setSelectedAgent(nextAgent);
+      setSelectedModel(undefined);
+
+      return;
     }
 
     setSelectedAgent(nextAgent);
@@ -417,11 +430,13 @@ function ChatViewInner({
   if (!preferencesLoaded) return null;
 
   if (!entry || !activeModel) {
-    return chatId === undefined || !manifest ? null : (
+    if (!manifest) return null;
+
+    return (
       <ChatComponent
         {...chatComponentProps}
         agent={selectedAgent}
-        chatId={chatId}
+        {...(chatId === undefined ? {} : { chatId })}
         {...(initialChat === undefined ? {} : { initialChat })}
         initialMessages={initialMessages}
         icon={icon}
@@ -429,7 +444,13 @@ function ChatViewInner({
         errorContent={false}
         onError={(error) => toast.error(error.message)}
         onChatIdChange={onChatIdChange}
-        readonlyNotice={<AgentUnavailableNotice />}
+        readonlyNotice={
+          chatId === undefined ? (
+            <NoAgentsNotice />
+          ) : (
+            <AgentUnavailableNotice newChatHref={newChatHref} />
+          )
+        }
         userName={userName}
       />
     );
@@ -502,6 +523,7 @@ function ChatViewInner({
 
   return (
     <ChatComponent
+      {...(manifest?.pickers === false ? { placeholder: `Message ${entry.label}` } : {})}
       {...chatComponentProps}
       agent={activeAgent}
       model={activeModel}

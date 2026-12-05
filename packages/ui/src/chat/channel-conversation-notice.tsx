@@ -34,12 +34,30 @@ export function ChannelConversationNotice({
   );
 }
 
-export function AgentUnavailableNotice() {
+export function AgentUnavailableNotice({ newChatHref }: { newChatHref?: string }) {
   return (
     <div className="fb-channel-notice">
       <div className="fb-channel-notice__text">
-        <p className="fb-channel-notice__title">This agent is no longer offered in chat.</p>
-        <p className="fb-channel-notice__description">Start a new chat to continue.</p>
+        <p className="fb-channel-notice__title">You can read this chat, but not continue it.</p>
+        <p className="fb-channel-notice__description">
+          Its agent isn&apos;t available to you in chat anymore.
+        </p>
+      </div>
+      {newChatHref ? (
+        <Button asChild variant="secondary" size="sm">
+          <a href={newChatHref}>New chat</a>
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+export function NoAgentsNotice() {
+  return (
+    <div className="fb-channel-notice">
+      <div className="fb-channel-notice__text">
+        <p className="fb-channel-notice__title">No agents are available to you yet.</p>
+        <p className="fb-channel-notice__description">Ask an admin for access.</p>
       </div>
     </div>
   );

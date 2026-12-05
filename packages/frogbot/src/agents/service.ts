@@ -78,6 +78,16 @@ export function assertChattable({ agent }: { agent: AgentInstance }): void {
   );
 }
 
+/** Refuses another agent's call to a `primary` agent, which only people chat with. */
+export function assertCallable({ agent }: { agent: AgentInstance }): void {
+  if (agent.config.mode !== 'primary') return;
+
+  throw frogbotError(
+    'agent.primary-only',
+    `Agent '${agent.slug}' is mode 'primary': only people chat with it.`,
+  );
+}
+
 /** Whether `error` is `assertAgentAccess` refusing the caller, as opposed to failing. */
 export function isAgentAccessDenial(error: unknown): boolean {
   return (
@@ -138,7 +148,16 @@ export async function listAgents({
   const agents: ManifestResponse['agents'] = [];
 
   for (const agent of await listableAgents({ req })) {
-    if ((await userDefaultModel({ agent, req }).catch(() => undefined)) === undefined) continue;
+    const model = await userDefaultModel({ agent, req }).catch((error: unknown) => {
+      req.frogbot.logger.error(
+        { err: error, agent: agent.slug },
+        '[frogbot] Agent model access threw',
+      );
+
+      return undefined;
+    });
+
+    if (model === undefined) continue;
 
     agents.push({
       slug: agent.slug,

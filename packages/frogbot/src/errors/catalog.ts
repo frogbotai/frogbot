@@ -226,6 +226,12 @@ const agentErrors = {
     hint: 'Leave `reasoning` unset, or pick one of the options `detail` lists.',
     docs: '/agents/overview#invoke-over-http',
   },
+  'agent.primary-only': {
+    status: 403,
+    title: 'This agent only answers people.',
+    hint: "Call an agent with `mode: 'subagent'` or `'all'`. This one is `mode: 'primary'`.",
+    docs: '/agents/overview#set-a-mode',
+  },
   'agent.subagent-only': {
     status: 403,
     title: 'This agent only answers other agents.',
