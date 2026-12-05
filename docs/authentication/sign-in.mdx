@@ -206,7 +206,7 @@ Both request `openid email profile` plus `scopes` (and `groups` on the Okta org 
 
 Microsoft Entra ID sends groups only in the ID token: add them under **Token configuration → Add groups claim**. Entra sends group object IDs, not names, so match on IDs. Someone in more than 200 groups gets no `groups` claim, only a pointer to Microsoft Graph, and is refused; the server log says the claim was too large. Choose **Groups assigned to the application**, or use app roles with `groupsClaim: 'roles'`: they carry readable names and never overflow.
 
-`claims` and `scopes` must be lists of distinct, non-empty names without spaces, and `groupsClaim` a non-empty name without spaces; anything else fails at startup. A refused claim answers `oauth.claims` (`403`), and a browser sees the `access_denied` message, as [When sign-in fails](#when-sign-in-fails) describes. The server log names the claim, with a warning that carries the person's `sub`, the request id and how to fix the provider's setup.
+`claims` and `scopes` must be lists of distinct, non-empty names without spaces, and `groupsClaim` a non-empty name without spaces, set only when `claims` lists `groups`; anything else fails at startup. A refused claim answers `oauth.claims` (`403`), and a browser sees the `access_denied` message, as [When sign-in fails](#when-sign-in-fails) describes. The server log names the claim, with a warning that carries the person's `sub`, the request id and how to fix the provider's setup.
 
 The issuer must be `https`, except on `localhost`. FrogBot keeps the discovery document for an hour.
 

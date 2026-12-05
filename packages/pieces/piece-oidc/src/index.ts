@@ -250,6 +250,10 @@ export function defineOidc({
 }: Omit<OidcOptions, 'label'> & { piece: string; label: string; groupsScope?: boolean }) {
   const claims = names('claims', claimOption);
   const groupsClaim = name('groupsClaim', groupsClaimOption);
+  if (groupsClaim !== undefined && !claims.includes('groups')) {
+    throw new Error('`groupsClaim` needs `claims` to list `groups`.');
+  }
+
   const extra = names('scopes', scopeOption);
   const required = [
     ...new Set([
