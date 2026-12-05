@@ -210,6 +210,9 @@ export function ChatViewClient({
           assistantMessageActionsProps={assistantMessageActionsProps}
           chatComponentProps={chatComponentProps}
           newChatHref={`${documentPath}/create`}
+          onNewChat={() => {
+            void startRouteTransition(() => router.push(`${documentPath}/create`));
+          }}
           userMessageActionsProps={userMessageActionsProps}
         />
       </ChatProvider>
@@ -296,6 +299,7 @@ function ChatViewInner({
   logo,
   newChatHref,
   onChatIdChange,
+  onNewChat,
   selectedAgent,
   setSelectedAgent,
   userName,
@@ -305,6 +309,7 @@ function ChatViewInner({
 > & {
   newChatHref: string;
   onChatIdChange: (chatId: string | number | undefined) => void;
+  onNewChat: () => void;
   selectedAgent: string;
   setSelectedAgent: (agent: string) => void;
 }) {
@@ -429,6 +434,37 @@ function ChatViewInner({
 
   if (!preferencesLoaded) return null;
 
+  const UserActions = UserMessageActions
+    ? (props: MessageActionsSlotProps) => (
+        <UserMessageActions {...userMessageActionsProps} {...props} />
+      )
+    : undefined;
+
+  const AssistantActions = AssistantMessageActions
+    ? (props: MessageActionsSlotProps) => (
+        <AssistantMessageActions {...assistantMessageActionsProps} {...props} />
+      )
+    : undefined;
+
+  const ChatGreeting = GreetingComponent
+    ? (props: GreetingProps) => <GreetingComponent {...greetingProps} {...props} />
+    : undefined;
+
+  const sharedProps = {
+    ...(chatId === undefined ? {} : { chatId }),
+    ...(ChatGreeting ? { greeting: ChatGreeting } : {}),
+    ...(initialChat === undefined ? {} : { initialChat }),
+    initialMessages,
+    icon,
+    logo,
+    errorContent: false,
+    onError: (error: Error) => toast.error(error.message),
+    onChatIdChange,
+    userMessageActions: UserActions,
+    userName,
+    assistantMessageActions: AssistantActions,
+  } satisfies Partial<ChatProps>;
+
   if (!entry || !activeModel) {
     if (!manifest) return null;
 
@@ -436,22 +472,14 @@ function ChatViewInner({
       <ChatComponent
         {...chatComponentProps}
         agent={selectedAgent}
-        {...(chatId === undefined ? {} : { chatId })}
-        {...(initialChat === undefined ? {} : { initialChat })}
-        initialMessages={initialMessages}
-        icon={icon}
-        logo={logo}
-        errorContent={false}
-        onError={(error) => toast.error(error.message)}
-        onChatIdChange={onChatIdChange}
+        {...sharedProps}
         readonlyNotice={
           chatId === undefined ? (
             <NoAgentsNotice />
           ) : (
-            <AgentUnavailableNotice newChatHref={newChatHref} />
+            <AgentUnavailableNotice newChatHref={newChatHref} onNewChat={onNewChat} />
           )
         }
-        userName={userName}
       />
     );
   }
@@ -505,22 +533,6 @@ function ChatViewInner({
       </>
     );
 
-  const UserActions = UserMessageActions
-    ? (props: MessageActionsSlotProps) => (
-        <UserMessageActions {...userMessageActionsProps} {...props} />
-      )
-    : undefined;
-
-  const AssistantActions = AssistantMessageActions
-    ? (props: MessageActionsSlotProps) => (
-        <AssistantMessageActions {...assistantMessageActionsProps} {...props} />
-      )
-    : undefined;
-
-  const ChatGreeting = GreetingComponent
-    ? (props: GreetingProps) => <GreetingComponent {...greetingProps} {...props} />
-    : undefined;
-
   return (
     <ChatComponent
       {...(manifest?.pickers === false ? { placeholder: `Message ${entry.label}` } : {})}
@@ -528,19 +540,8 @@ function ChatViewInner({
       agent={activeAgent}
       model={activeModel}
       reasoning={activeReasoning}
-      {...(chatId === undefined ? {} : { chatId })}
-      {...(ChatGreeting ? { greeting: ChatGreeting } : {})}
-      {...(initialChat === undefined ? {} : { initialChat })}
-      initialMessages={initialMessages}
-      icon={icon}
-      logo={logo}
-      errorContent={false}
-      onError={(error) => toast.error(error.message)}
-      onChatIdChange={onChatIdChange}
+      {...sharedProps}
       composerStartSlot={controls}
-      userMessageActions={UserActions}
-      userName={userName}
-      assistantMessageActions={AssistantActions}
     />
   );
 }
