@@ -216,6 +216,13 @@ describe('agent modes: a chat stays with an agent the person may chat with', () 
     expect(JSON.stringify(response.body)).toContain('agent.subagent-only');
   });
 
+  it('POST /api/chats without an agent creates a chat on the default agent', async () => {
+    const response = await request('POST', `/${chatsSlug}`, { title: 'No agent named' });
+
+    expect(response.body).toMatchObject({ doc: { title: 'No agent named' } });
+    expect(response.status).toBe(201);
+  });
+
   it('PATCH /api/chats/:id moves a chat to an agent the person can chat with, and keeps a title edit on a subagent chat', async () => {
     const chat = await createChat(agentSlug);
 
