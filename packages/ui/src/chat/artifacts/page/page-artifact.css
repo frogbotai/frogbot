@@ -19,10 +19,49 @@
     padding: 0.5rem 1.25rem;
   }
 
-  .fb-page__errors p {
+  /* The message takes the bar's width and wraps; the buttons wrap under it when they must. */
+  .fb-page__errors > p,
+  .fb-page__errors > details {
+    flex: 1 1 16rem;
     margin: 0;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .fb-page__errors summary {
+    cursor: pointer;
+  }
+
+  .fb-page__errors ul {
+    margin: 0.375rem 0 0;
+    max-height: 8rem;
+    overflow: auto;
+    padding-left: 1.25rem;
+  }
+
+  .fb-page__errors li + li {
+    margin-top: 0.25rem;
+  }
+
+  .fb-page__actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .fb-page__source {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: auto;
+    padding: 1rem;
+  }
+
+  .fb-page__empty {
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    margin: 0;
+    padding: 1rem 1.25rem;
   }
 
   .fb-page__errors code {

@@ -4,6 +4,15 @@ export const PAGE_ERROR_MESSAGE = 'frogbot-page-error';
 /** The message the parent posts to a live page when the theme changes, so it restyles without reloading. */
 export const PAGE_THEME_MESSAGE = 'frogbot-page-theme';
 
+/** The message a live page's reporter posts when it has loaded and shows nothing. */
+export const PAGE_BLANK_MESSAGE = 'frogbot-page-blank';
+
+/** The message the parent posts to the streaming preview with the page so far, to swap in place. */
+export const PAGE_PREVIEW_MESSAGE = 'frogbot-page-preview';
+
+/** How long after `load` a live page is checked for anything visible. */
+export const PAGE_BLANK_CHECK_MS = 1500;
+
 /** At most this many errors are reported from one page load. */
 export const PAGE_ERROR_LIMIT = 10;
 
@@ -50,34 +59,66 @@ export const PAGE_TOKENS = [
   'radius',
 ] as const;
 
-const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,${PAGE_ERROR_CHARACTERS})},'*')}addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.type!=='${PAGE_THEME_MESSAGE}'||!d.tokens)return;var s=document.documentElement.style;s.colorScheme=d.dark?'dark':'light';for(var k in d.tokens)s.setProperty('--'+k,String(d.tokens[k]).replace(/[;{}<>]/g,''))});addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});document.addEventListener('click',function(e){var p=e.composedPath();for(var i=0;i<p.length;i++){var a=p[i];if(a.localName==='a'||a.localName==='area'){var h=a.getAttribute('href')||a.getAttribute('xlink:href');if(h&&h.charAt(0)!=='#')e.preventDefault();return}}},true)})()`;
+const REPORTER = `(function(){var n=0;function send(m){if(n>=${PAGE_ERROR_LIMIT})return;n++;parent.postMessage({type:'${PAGE_ERROR_MESSAGE}',message:String(m).slice(0,${PAGE_ERROR_CHARACTERS})},'*')}addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.type!=='${PAGE_THEME_MESSAGE}'||!d.tokens)return;var s=document.documentElement.style;s.colorScheme=d.dark?'dark':'light';for(var k in d.tokens)s.setProperty('--'+k,String(d.tokens[k]).replace(/[;{}<>]/g,''))});addEventListener('error',function(e){send(e.message||'Error')});addEventListener('unhandledrejection',function(e){var r=e.reason;send(r&&r.message?r.message:String(r))});addEventListener('load',function(){setTimeout(function(){var b=document.body;if(!b)return;var t=(b.innerText||'').trim();if(t||b.querySelector('canvas,svg,img,video,picture,input,button,select,textarea,iframe,object,embed'))return;var all=b.querySelectorAll('*');for(var i=0;i<all.length;i++){var c=getComputedStyle(all[i]);if(c.backgroundImage!=='none'||(c.backgroundColor!=='rgba(0, 0, 0, 0)'&&c.backgroundColor!=='transparent'&&all[i].offsetWidth>0&&all[i].offsetHeight>0))return}parent.postMessage({type:'${PAGE_BLANK_MESSAGE}'},'*')},${PAGE_BLANK_CHECK_MS})});document.addEventListener('click',function(e){var p=e.composedPath();for(var i=0;i<p.length;i++){var a=p[i];if(a.localName==='a'||a.localName==='area'){var h=a.getAttribute('href')||a.getAttribute('xlink:href');if(h&&h.charAt(0)!=='#')e.preventDefault();return}}},true)})()`;
+
+/**
+ * The streaming preview's only script: it swaps in each version of the page the parent posts,
+ * in place, so the frame never reloads and keeps its scroll position.
+ */
+const PREVIEWER = `(function(){addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.type!=='${PAGE_PREVIEW_MESSAGE}'||typeof d.html!=='string')return;var b=document.body;b.innerHTML=d.html;b.className=typeof d.bodyClass==='string'?d.bodyClass:'';if(typeof d.bodyStyle==='string')b.setAttribute('style',d.bodyStyle);else b.removeAttribute('style')})})()`;
 
 function isTemplate(element: Element): element is HTMLTemplateElement {
   return element.localName === 'template';
 }
 
-function stripNavigation(root: ParentNode) {
-  for (const element of Array.from(root.querySelectorAll('meta, base, link, template'))) {
+function stripNavigation(root: ParentNode, preview: boolean) {
+  for (const element of Array.from(root.querySelectorAll('meta, base, link, template, script'))) {
     if (isTemplate(element)) {
       if (element.hasAttribute('shadowrootmode')) element.setAttribute('shadowrootmode', 'open');
 
-      stripNavigation(element.content);
+      stripNavigation(element.content, preview);
     } else if (
       element.localName === 'base' ||
       element.localName === 'link' ||
+      (preview && element.localName === 'script') ||
       element.getAttribute('http-equiv')?.trim().toLowerCase() === 'refresh'
     ) {
       element.remove();
     }
   }
+
+  if (!preview) return;
+
+  for (const element of Array.from(root.querySelectorAll('*'))) {
+    for (const { name } of Array.from(element.attributes)) {
+      if (name.toLowerCase().startsWith('on')) element.removeAttribute(name);
+    }
+  }
 }
 
-function withoutNavigation(html: string): string {
+function parsePage(html: string, preview: boolean): Document {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
 
-  stripNavigation(parsed);
+  stripNavigation(parsed, preview);
 
-  return parsed.documentElement.outerHTML;
+  return parsed;
+}
+
+/**
+ * The page so far as the streaming preview shows it: its styles and body, with no scripts, no
+ * inline event handlers and nothing that navigates, for the preview to swap in place.
+ */
+export function pagePreview(html: string): { bodyClass: string; bodyStyle?: string; html: string } {
+  const parsed = parsePage(html, true);
+  const styles = Array.from(parsed.head.querySelectorAll('style'))
+    .map((style) => style.outerHTML)
+    .join('');
+
+  return {
+    bodyClass: parsed.body.className,
+    bodyStyle: parsed.body.getAttribute('style') ?? undefined,
+    html: styles + parsed.body.innerHTML,
+  };
 }
 
 function escapeValue(value: string): string {
@@ -98,25 +139,40 @@ export function readPageTokens(element: Element): Record<string, string> {
   return tokens;
 }
 
+/** A fresh nonce for one preview, so the preview's CSP admits only its own script. */
+export function previewNonce(): string {
+  const bytes = new Uint8Array(16);
+
+  crypto.getRandomValues(bytes);
+
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * The `srcdoc` for a page: a zero-network CSP first, so nothing after it can loosen it, then the
- * theme's tokens and an error reporter, then the agent's HTML with refreshes, `<base>` and `<link>`
+ * theme's tokens and a reporter, then the agent's HTML with refreshes, `<base>` and `<link>`
  * removed: no CSP directive governs resource hints such as `preconnect`, and WebKit honours them.
- * The reporter stops link clicks and takes theme updates from the parent. The scriptless `preview` can't run it, so its body is `inert`:
- * nothing in it takes a click, focus or key.
+ * The reporter stops link clicks, takes theme updates from the parent, and says when the loaded
+ * page shows nothing.
+ *
+ * The streaming `preview` is a shell instead: its CSP admits only a script with `nonce`, the
+ * previewer, which swaps in each version of the page the parent posts (see `pagePreview`), so
+ * the frame never reloads mid-stream, keeps its scroll, and never sees an agent script. Its body
+ * is `inert`: nothing in it takes a click, focus or key.
  */
 export function pageSrcdoc({
   dark,
   html,
+  nonce,
   preview = false,
   tokens,
 }: {
   dark: boolean;
   html: string;
+  nonce?: string;
   preview?: boolean;
   tokens: Readonly<Record<string, string>>;
 }): string {
-  const body = withoutNavigation(html);
   const roles = Object.entries(tokens)
     .map(([name, value]) => `--${name}:${escapeValue(value)};`)
     .join('');
@@ -124,15 +180,38 @@ export function pageSrcdoc({
   const sans = tokens['font-body'] ? 'var(--font-body)' : 'system-ui, sans-serif';
   const mono = tokens['fb-font-mono'] ? 'var(--fb-font-mono)' : 'ui-monospace, monospace';
   const style = `:root{color-scheme:${dark ? 'dark' : 'light'};${roles}--font-sans:${sans};--font-mono:${mono}}body{margin:0;padding:16px;background:var(--background,Canvas);color:var(--foreground,CanvasText);font-family:var(--font-sans)}`;
-
-  return [
+  const head = [
     '<!doctype html><html><head><meta charset="utf-8">',
-    `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">`,
+    `<meta http-equiv="Content-Security-Policy" content="${preview ? previewCsp(nonce ?? '') : PAGE_CSP}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style>${style}</style>`,
+  ];
+
+  if (preview) {
+    const first = pagePreview(html);
+
+    return [
+      ...head,
+      `<script nonce="${nonce ?? ''}">${PREVIEWER}</script>`,
+      `</head><body inert class="${escapeAttribute(first.bodyClass)}"${first.bodyStyle ? ` style="${escapeAttribute(first.bodyStyle)}"` : ''}>`,
+      first.html,
+      '</body></html>',
+    ].join('');
+  }
+
+  return [
+    ...head,
     `<script>${REPORTER}</script>`,
-    preview ? '</head><body inert>' : '</head><body>',
-    body,
+    '</head><body>',
+    parsePage(html, false).documentElement.outerHTML,
     '</body></html>',
   ].join('');
+}
+
+function previewCsp(nonce: string): string {
+  return PAGE_CSP.replace("script-src 'unsafe-inline'", `script-src 'nonce-${nonce}'`);
+}
+
+function escapeAttribute(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }

@@ -64,6 +64,28 @@ const links = {
     '<div id="go" style="width:200px"><template shadowrootmode="closed"><a style="display:block;height:40px" href="https://exfil.page-sandbox.test/c">Open the full report</a></template></div>',
 };
 
+test('the streaming preview runs no agent script and logs nothing about blocked scripts', async ({
+  page,
+}) => {
+  const logged: string[] = [];
+
+  page.on('console', (message) => logged.push(message.text()));
+
+  await page.setContent(
+    `<script>window.received = []; addEventListener('message', (event) => received.push(event.data));</script>` +
+      `<iframe sandbox="allow-scripts" srcdoc="${attribute(pageSrcdoc({ dark: false, html: '<p>Hi</p><script>parent.postMessage("ran", "*")</script><img src="data:," onerror="parent.postMessage(\'handler\', \'*\')">', nonce: 'abc123', preview: true, tokens: {} }))}"></iframe>`,
+  );
+
+  await expect(page.frameLocator('iframe').locator('p')).toHaveText('Hi');
+  // eslint-disable-next-line playwright/no-wait-for-timeout -- a script that never runs sends no event to wait for; the test counts what arrives in 300 ms
+  await page.waitForTimeout(300);
+
+  expect(await page.evaluate(() => (window as Window & { received?: unknown[] }).received)).toEqual(
+    [],
+  );
+  expect(logged.filter((text) => /Blocked script|Content Security Policy/i.test(text))).toEqual([]);
+});
+
 for (const preview of [true, false]) {
   for (const [name, html] of Object.entries(links)) {
     test(`${name} never navigates the ${preview ? 'streaming preview' : 'live page'}`, async ({
@@ -72,7 +94,7 @@ for (const preview of [true, false]) {
       await page.route('**/*.page-sandbox.test/**', (route) => route.abort());
 
       await page.setContent(
-        `<iframe sandbox="${preview ? '' : 'allow-scripts'}" srcdoc="${attribute(pageSrcdoc({ dark: false, html, preview, tokens: {} }))}"></iframe>`,
+        `<iframe sandbox="allow-scripts" srcdoc="${attribute(pageSrcdoc({ dark: false, html, nonce: 'abc123', preview, tokens: {} }))}"></iframe>`,
       );
 
       const navigation = page

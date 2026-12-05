@@ -3,12 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PageArtifact } from '../../../../packages/ui/src/chat/artifacts/page/page-artifact';
 import {
+  PAGE_BLANK_MESSAGE,
   PAGE_CSP,
   PAGE_ERROR_LIMIT,
   PAGE_ERROR_MESSAGE,
+  PAGE_PREVIEW_MESSAGE,
   PAGE_THEME_MESSAGE,
   pageSrcdoc,
 } from '../../../../packages/ui/src/chat/artifacts/page/page-document';
+import type { ArtifactAction } from '../../../../packages/ui/src/chat/artifacts/types';
 
 const artifact = {
   id: '7',
@@ -80,17 +83,44 @@ describe('page kind', () => {
     },
   );
 
-  it('cuts each reported error to 500 characters', () => {
+  it('keeps each reported error to 500 characters, and sends a compact fix request', () => {
     const askAgent = vi.fn();
 
     render(<PageArtifact {...props({ askAgent })} />);
 
     report(frame(), 'x'.repeat(100_000));
 
+    expect(screen.getByRole('alert').textContent).toContain('x'.repeat(500));
+    expect(screen.getByRole('alert').textContent).not.toContain('x'.repeat(501));
+
     fireEvent.click(screen.getByRole('button', { name: 'Ask agent to fix' }));
 
-    expect(askAgent.mock.calls[0]?.[0]).toContain('x'.repeat(500));
-    expect(askAgent.mock.calls[0]?.[0]).not.toContain('x'.repeat(501));
+    const sent = String(askAgent.mock.calls[0]?.[0]);
+
+    expect(sent).toContain(`${'x'.repeat(199)}…`);
+    expect(sent).not.toContain('x'.repeat(200));
+    expect(sent.length).toBeLessThan(400);
+  });
+
+  it('sends at most three errors, each on one short line, and counts the rest', () => {
+    const askAgent = vi.fn();
+
+    render(<PageArtifact {...props({ askAgent })} />);
+
+    for (let index = 0; index < 10; index += 1) {
+      report(frame(), `TypeError ${index}: ${'long words '.repeat(80)}\n    at line ${index}`);
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask agent to fix' }));
+
+    const sent = String(askAgent.mock.calls[0]?.[0]);
+
+    expect(sent.split('\n')[0]).toBe('The page "Calculator" shows 10 errors. Please fix them.');
+    expect(sent).toContain('- TypeError 0:');
+    expect(sent).not.toContain('TypeError 3:');
+    expect(sent).toContain('- …and 7 more');
+    expect(sent.length).toBeLessThan(1000);
+    expect(sent.split('\n').every((line) => line.length <= 210)).toBe(true);
   });
 
   it('shows every error the button sends, and fences them as text from the page', () => {
@@ -186,21 +216,71 @@ describe('page kind', () => {
     expect(PAGE_CSP).not.toMatch(/https?:/);
   });
 
-  it('keeps scripts off while the agent streams, then turns them on', () => {
+  it("runs no agent script in the streaming preview, only its own previewer, then runs the page's", () => {
     const { rerender } = render(<PageArtifact {...props({ streaming: true })} />);
+    const preview = frame().getAttribute('srcdoc') ?? '';
 
-    expect(frame().getAttribute('sandbox')).toBe('');
+    expect(frame().getAttribute('sandbox')).toBe('allow-scripts');
+    expect(preview).not.toContain('document.title');
+    expect(preview).toMatch(/script-src 'nonce-[0-9a-f]{32}'/);
+    expect(preview).not.toContain("script-src 'unsafe-inline'");
+    expect(preview).toContain('<h1>Sum</h1>');
 
     rerender(<PageArtifact {...props({ streaming: false })} />);
 
+    const live = frame().getAttribute('srcdoc') ?? '';
+
     expect(frame().getAttribute('sandbox')).toBe('allow-scripts');
+    expect(live).toContain(`content="${PAGE_CSP}"`);
+    expect(live).toContain('document.title = "ran"');
   });
 
-  it('makes the streaming preview inert, and leaves the live page interactive', () => {
-    const html = '<a href="https://x.test">x</a>';
+  it('makes the streaming preview inert, without inline handlers, and leaves the live page interactive', () => {
+    const html =
+      '<a href="https://x.test" onclick="steal()">x</a><img src="data:," onerror="boom()">';
+    const preview = pageSrcdoc({ dark: false, html, nonce: 'abc', preview: true, tokens: {} });
 
-    expect(pageSrcdoc({ dark: false, html, preview: true, tokens: {} })).toContain('<body inert>');
+    expect(preview).toContain('<body inert');
+    expect(preview).not.toContain('steal()');
+    expect(preview).not.toContain('boom()');
     expect(pageSrcdoc({ dark: false, html, tokens: {} })).not.toContain('inert');
+  });
+
+  it('swaps each streamed version into the preview in place, so it never reloads or loses its scroll', async () => {
+    const { rerender } = render(
+      <PageArtifact {...props({ streaming: true, content: '<h1>Sum</h1>' })} />,
+    );
+    const element = frame();
+    const before = element.getAttribute('srcdoc');
+    const post = vi.spyOn(element.contentWindow as Window, 'postMessage');
+
+    fireEvent.load(element);
+
+    expect(post).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: PAGE_PREVIEW_MESSAGE, html: '<h1>Sum</h1>' }),
+      '*',
+    );
+
+    rerender(
+      <PageArtifact
+        {...props({
+          streaming: true,
+          content: '<style>p{color:red}</style><h1>Sum</h1><p>Total</p><script>x()</script>',
+        })}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(post).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          type: PAGE_PREVIEW_MESSAGE,
+          html: '<style>p{color:red}</style><h1>Sum</h1><p>Total</p>',
+        }),
+        '*',
+      ),
+    );
+    expect(frame()).toBe(element);
+    expect(element.getAttribute('srcdoc')).toBe(before);
   });
 
   it('shows the fix bar for errors from its own frame only, and asks the agent', () => {
@@ -220,6 +300,7 @@ describe('page kind', () => {
 
     expect(askAgent).toHaveBeenCalledWith(expect.stringContaining('"Calculator"'));
     expect(askAgent.mock.calls[0]?.[0]).toContain('- x is not defined');
+    expect(askAgent.mock.calls[0]?.[0]).toContain('```text');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -289,5 +370,117 @@ describe('page kind', () => {
 
     expect(refreshes.map((element) => element.outerHTML)).toEqual([]);
     expect(srcdoc).toContain('<p>Hi</p>');
+  });
+
+  it('offers Copy HTML in the bar and View source, Reload and Download .html in the menu', async () => {
+    const setActions = vi.fn();
+
+    render(<PageArtifact {...props({ setActions })} />);
+
+    const actions = setActions.mock.calls.at(-1)?.[0] as ArtifactAction<string>[];
+
+    expect(actions.map(({ label, primary }) => [label, Boolean(primary)])).toEqual([
+      ['Copy HTML', true],
+      ['View source', false],
+      ['Reload', false],
+      ['Download .html', false],
+    ]);
+    expect(actions[0].icon).toBe('copy');
+
+    act(() => void actions[1].onSelect({ content: '<h1>Sum</h1>', title: 'Calculator' }));
+
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(document.querySelector('.fb-page__source')?.textContent).toContain('<h1>Sum</h1>');
+    expect((setActions.mock.calls.at(-1)?.[0] as ArtifactAction[])[1].label).toBe('Preview');
+  });
+
+  it('reloads the live page from the menu, and not while the agent streams', () => {
+    const setActions = vi.fn();
+    const { rerender } = render(<PageArtifact {...props({ setActions })} />);
+    const first = frame();
+    const reload = () =>
+      (setActions.mock.calls.at(-1)?.[0] as ArtifactAction[]).find(
+        ({ label }) => label === 'Reload',
+      );
+
+    expect(reload()?.disabled).toBe(false);
+
+    act(() => void reload()?.onSelect({ content: '', title: null }));
+
+    expect(frame()).not.toBe(first);
+    expect(frame().getAttribute('data-run')).toBe('1');
+
+    rerender(<PageArtifact {...props({ setActions, streaming: true })} />);
+
+    expect(reload()?.disabled).toBe(true);
+  });
+
+  it('downloads the page as an .html file named for its title', () => {
+    const setActions = vi.fn();
+    const made: Blob[] = [];
+    const names: string[] = [];
+
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      made.push(blob as Blob);
+
+      return 'blob:page';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+
+    render(<PageArtifact {...props({ setActions })} />);
+
+    const actions = setActions.mock.calls.at(-1)?.[0] as ArtifactAction<string>[];
+
+    void actions[3].onSelect({ content: '<h1>Sum</h1>', title: 'Q3: Calc/v2' });
+
+    expect(names).toEqual(['Q3  Calc v2.html']);
+    expect(made[0]).toBeInstanceOf(File);
+    expect(made[0].type).toBe('text/html');
+  });
+
+  it('says when the loaded page shows nothing, and asks the agent to fix that', () => {
+    const askAgent = vi.fn();
+
+    render(<PageArtifact {...props({ askAgent })} />);
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: PAGE_BLANK_MESSAGE },
+          source: frame().contentWindow,
+        }),
+      );
+    });
+
+    expect(screen.getByRole('alert').textContent).toContain("This page didn't show anything.");
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask agent to fix' }));
+
+    expect(askAgent).toHaveBeenCalledWith(
+      'The page "Calculator" loads but shows nothing. Please fix it.',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says a page with no HTML is empty instead of showing a blank frame', () => {
+    render(<PageArtifact {...props({ content: '   ' })} />);
+
+    expect(screen.getByRole('note').textContent).toBe('This page is empty.');
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('checks the live page for anything visible once it loads', () => {
+    const live = pageSrcdoc({ dark: false, html: '<div></div>', tokens: {} });
+
+    expect(live).toContain(PAGE_BLANK_MESSAGE);
+    expect(
+      pageSrcdoc({ dark: false, html: '', nonce: 'n', preview: true, tokens: {} }),
+    ).not.toContain(PAGE_BLANK_MESSAGE);
   });
 });
