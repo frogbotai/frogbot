@@ -141,8 +141,8 @@ function assertSameKind({ chat, kind }: { chat: ChatDocument; kind?: ChatKind })
   throw frogbotError(
     'turn.not-found',
     chat.kind === 'consult'
-      ? `Chat '${chat.id}' is a consult another chat started. Branch it to continue.`
-      : `Chat '${chat.id}' is not a consult.`,
+      ? `Chat '${chat.id}' is a consult another chat's run started, so only that run can continue it. Branch it into a new chat to keep going, unless its agent is mode 'subagent'.`
+      : `Chat '${chat.id}' is a person's chat, not a consult, so a consult can't continue it.`,
   );
 }
 
