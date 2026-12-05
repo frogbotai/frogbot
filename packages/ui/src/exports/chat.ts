@@ -105,7 +105,12 @@ export { PageContextButton } from '../chat/page-context-button.js';
 export { ChatPanel } from '../chat/panel/chat-panel.js';
 export { coreFileViewers } from '../chat/panel/core-viewers.js';
 export type { ChatPanelLocalFile, ChatRecordPanelProps } from '../chat/panel/entries.js';
-export { fileEntry, localFileEntry, recordEntry } from '../chat/panel/entries.js';
+export {
+  fileEntry,
+  localFileEntry,
+  recordEntry,
+  usePanelContextParts,
+} from '../chat/panel/entries.js';
 export { FileView } from '../chat/panel/file-view.js';
 export type {
   FileViewer,
