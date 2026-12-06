@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -7,6 +8,11 @@ import { message } from '../mail.js';
 
 export const searchEmails = defineAction({
   slug: 'searchEmails',
+  label: { en: 'Search emails' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(calls[0].input.query, (query) => `searched Outlook for ${query}`, 'searched Outlook')
+      : `searched Outlook ${calls.length} times`,
   description:
     'Search emails, newest first, with Outlook search syntax such as from:dana@acme.com, subject:invoice or hasAttachments:true.',
   input: z.object({

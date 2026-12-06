@@ -1,4 +1,5 @@
 import type { FrogBotRequest } from 'frogbot';
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { Monday } from './client.js';
@@ -157,6 +158,15 @@ function parseItem(item: { id: string; name: string; column_values: MondayColumn
 
 export const createColumn = defineAction({
   slug: 'createColumn',
+  label: { en: 'Create column' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created monday.com column ${title}`,
+          'created a monday.com column',
+        )
+      : `created ${calls.length} monday.com columns`,
   description: 'Create a column on a board.',
   input: z.object({ workspaceId, boardId, title: z.string().min(1), type: z.string().min(1) }),
   output: objectOutput,
@@ -175,6 +185,15 @@ export const createColumn = defineAction({
 
 export const createGroup = defineAction({
   slug: 'createGroup',
+  label: { en: 'Create group' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created monday.com group ${name}`,
+          'created a monday.com group',
+        )
+      : `created ${calls.length} monday.com groups`,
   description: 'Create a group on a board.',
   input: z.object({ workspaceId, boardId, name: z.string().min(1) }),
   output: objectOutput,
@@ -193,6 +212,15 @@ export const createGroup = defineAction({
 
 export const createItem = defineAction({
   slug: 'createItem',
+  label: { en: 'Create item' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created monday.com item ${name}`,
+          'created a monday.com item',
+        )
+      : `created ${calls.length} monday.com items`,
   description: 'Create an item on a board.',
   input: z.object({
     workspaceId,
@@ -219,6 +247,9 @@ export const createItem = defineAction({
 
 export const createUpdate = defineAction({
   slug: 'createUpdate',
+  label: { en: 'Create update' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'posted a monday.com update' : `posted ${calls.length} monday.com updates`,
   description: 'Create an update on an item.',
   input: z.object({ itemId, body: z.string().min(1) }),
   output: objectOutput,
@@ -236,6 +267,11 @@ export const createUpdate = defineAction({
 
 export const listBoardItems = defineAction({
   slug: 'listBoardItems',
+  label: { en: 'List board items' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed monday.com board items'
+      : `listed monday.com board items ${calls.length} times`,
   description: 'List a board’s items and column values.',
   input: z.object({ workspaceId, boardId, columnIds: z.array(id).optional() }),
   output: z.array(objectOutput),
@@ -261,6 +297,11 @@ export const listBoardItems = defineAction({
 
 export const getItemColumnValues = defineAction({
   slug: 'getItemColumnValues',
+  label: { en: 'Get item column values' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got monday.com item column values'
+      : `got column values for ${calls.length} monday.com items`,
   description: 'Get one item’s column values.',
   input: z.object({ workspaceId, boardId, itemId, columnIds: z.array(id).optional() }),
   output: objectOutput,
@@ -290,6 +331,11 @@ export const getItemColumnValues = defineAction({
 
 export const updateItemColumnValues = defineAction({
   slug: 'updateItemColumnValues',
+  label: { en: 'Update item column values' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'updated monday.com item column values'
+      : `updated column values on ${calls.length} monday.com items`,
   description: 'Update multiple column values on an item.',
   input: z.object({ workspaceId, boardId, itemId, columnValues }),
   output: objectOutput,
@@ -309,6 +355,15 @@ export const updateItemColumnValues = defineAction({
 
 export const updateItemName = defineAction({
   slug: 'updateItemName',
+  label: { en: 'Update item name' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `renamed a monday.com item to ${name}`,
+          'renamed a monday.com item',
+        )
+      : `renamed ${calls.length} monday.com items`,
   description: 'Update an item’s name.',
   input: z.object({ workspaceId, boardId, itemId, name: z.string().min(1) }),
   output: objectOutput,
@@ -327,6 +382,15 @@ export const updateItemName = defineAction({
 
 export const uploadFileToColumn = defineAction({
   slug: 'uploadFileToColumn',
+  label: { en: 'Upload file to column' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.fileName,
+          (name) => `uploaded ${name} to monday.com`,
+          'uploaded a file to monday.com',
+        )
+      : `uploaded ${calls.length} files to monday.com`,
   description: 'Upload a base64-encoded file to an item’s file column.',
   input: z.object({
     workspaceId,

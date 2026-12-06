@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { assertDataPath, signal } from '../client.js';
@@ -37,7 +38,11 @@ const nextPage = z.strictObject({
 
 export const query = defineAction({
   slug: 'query',
-  label: 'Run Query',
+  label: { en: 'Run query' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'ran a Salesforce SOQL query'
+      : `ran ${calls.length} Salesforce SOQL queries`,
   description:
     'Read one page of a SOQL query, or the next page with the previous nextRecordsUrl. Over 2,000 records, a Bulk query job is usually faster.',
   input: z.union([firstPage, nextPage]),
@@ -69,6 +74,11 @@ const objectSummary = z.object({
 
 export const listObjects = defineAction({
   slug: 'listObjects',
+  label: { en: 'List objects' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed Salesforce objects'
+      : `listed Salesforce objects ${calls.length} times`,
   description: "List the org's objects, standard and custom, with whether each can be queried.",
   input: z.object({}),
   output: z.object({ objects: z.array(objectSummary) }),
@@ -112,6 +122,15 @@ const description = z.object({
 
 export const describeObject = defineAction({
   slug: 'describeObject',
+  label: { en: 'Describe object' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.object,
+          (object) => `described Salesforce object ${object}`,
+          'described a Salesforce object',
+        )
+      : `described ${calls.length} Salesforce objects`,
   description:
     "Describe one object's fields: type, whether custom, and for lookups the objects they point to. Pass ifModifiedSince to skip an unchanged object.",
   input: z.object({

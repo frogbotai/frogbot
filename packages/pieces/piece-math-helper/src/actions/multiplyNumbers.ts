@@ -11,7 +11,11 @@ const output = z.number();
 
 export const multiplyNumbers = defineAction({
   slug: 'multiplyNumbers',
-  label: 'Multiply Numbers',
+  label: { en: 'Multiply numbers' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `multiplied ${calls[0].input.firstNumber} by ${calls[0].input.secondNumber}`
+      : `multiplied numbers ${calls.length} times`,
   description: 'Multiply the first number by the second number.',
   input: inputSchema,
   output,

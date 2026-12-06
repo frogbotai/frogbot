@@ -7,6 +7,9 @@ import { messagePath } from '../mail.js';
 
 export const sendDraft = defineAction({
   slug: 'sendDraft',
+  label: { en: 'Send draft' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'sent an Outlook draft' : `sent ${calls.length} Outlook drafts`,
   description: 'Send a saved draft.',
   input: z.object({ messageId: identifier.meta({ description: 'The draft message id.' }) }),
   output: z.object({ messageId: z.string(), sent: z.literal(true) }),

@@ -12,6 +12,7 @@ function listAction<
   TItem extends z.ZodType,
 >({
   slug,
+  noun,
   description,
   input,
   item,
@@ -20,6 +21,7 @@ function listAction<
   paginated = true,
 }: {
   slug: TSlug;
+  noun: string;
   description: string;
   input: TShape;
   item: TItem;
@@ -29,6 +31,11 @@ function listAction<
 }) {
   return defineAction({
     slug,
+    label: { en: `List ${noun}` },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? `listed Zendesk ${noun}`
+        : `listed Zendesk ${noun} ${calls.length} times`,
     description,
     input: z.object({ ...input, ...listInput }),
     output: listOutput(item),
@@ -51,6 +58,7 @@ function listAction<
 
 export const listTicketComments = listAction({
   slug: 'listTicketComments',
+  noun: 'ticket comments',
   description:
     'List one page of a ticket’s comments, oldest first: public replies and internal notes (public: false), each with its attachments.',
   input: { ticketId: zendeskId('Ticket ID') },
@@ -61,6 +69,7 @@ export const listTicketComments = listAction({
 
 export const listGroups = listAction({
   slug: 'listGroups',
+  noun: 'groups',
   description: 'List one page of the account’s agent groups.',
   input: {},
   item: group,
@@ -70,6 +79,7 @@ export const listGroups = listAction({
 
 export const listTicketFields = listAction({
   slug: 'listTicketFields',
+  noun: 'ticket fields',
   description: 'List one page of ticket field definitions, system and custom.',
   input: {},
   item: field,
@@ -79,6 +89,7 @@ export const listTicketFields = listAction({
 
 export const listUserFields = listAction({
   slug: 'listUserFields',
+  noun: 'user fields',
   description: 'List one page of custom user field definitions.',
   input: {},
   item: field,
@@ -88,6 +99,7 @@ export const listUserFields = listAction({
 
 export const listOrganizationFields = listAction({
   slug: 'listOrganizationFields',
+  noun: 'organization fields',
   description: 'List one page of custom organization field definitions.',
   input: {},
   item: field,
@@ -97,6 +109,7 @@ export const listOrganizationFields = listAction({
 
 export const listCategories = listAction({
   slug: 'listCategories',
+  noun: 'help center categories',
   description: 'List one page of help-center categories.',
   input: {},
   item: named,
@@ -106,6 +119,7 @@ export const listCategories = listAction({
 
 export const listSections = listAction({
   slug: 'listSections',
+  noun: 'help center sections',
   description: 'List one page of help-center sections; each has its category_id.',
   input: {},
   item: named,
@@ -115,6 +129,7 @@ export const listSections = listAction({
 
 export const listMacros = listAction({
   slug: 'listMacros',
+  noun: 'macros',
   description: 'List one page of macros, as Zendesk stores them, with their actions.',
   input: {},
   item: named,
@@ -124,6 +139,7 @@ export const listMacros = listAction({
 
 export const listViews = listAction({
   slug: 'listViews',
+  noun: 'views',
   description: 'List one page of views, as Zendesk stores them, with their conditions.',
   input: {},
   item: named,
@@ -133,6 +149,7 @@ export const listViews = listAction({
 
 export const listSlaPolicies = listAction({
   slug: 'listSlaPolicies',
+  noun: 'SLA policies',
   description:
     'List every SLA policy, as Zendesk stores them. Zendesk returns them all at once, so hasMore is always false.',
   input: {},

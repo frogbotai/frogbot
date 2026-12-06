@@ -22,6 +22,11 @@ const input = z.object({
 
 export const sendBatchEmails = defineAction({
   slug: 'sendBatchEmails',
+  label: { en: 'Send batch emails' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `sent a batch of ${calls[0].input.emails.length} Resend ${calls[0].input.emails.length === 1 ? 'email' : 'emails'}`
+      : `sent ${calls.length} batches of Resend emails`,
   description: 'Send up to 100 emails',
   idempotent: false,
   input,
