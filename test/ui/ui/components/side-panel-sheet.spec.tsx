@@ -37,7 +37,7 @@ function stubSheet(matches: boolean) {
   );
 }
 
-const file = { id: 'asset:12', kind: 'file', label: 'report.pdf' };
+const file = { id: '12', kind: 'asset', label: 'report.pdf' };
 
 describe('side panel host: sheet focus and resize bounds', () => {
   beforeEach(() => window.localStorage.clear());
@@ -145,9 +145,9 @@ describe('side panel host: sheet focus and resize bounds', () => {
     expect(window.location.search).toBe('?tab=a&panel=record:posts/1');
     expect(new URL(window.location.href).searchParams.get('panel')).toBe('record:posts/1');
 
-    act(() => void panel.open({ id: 'asset:5', kind: 'file', label: 'a b.ts' }));
+    act(() => void panel.open({ id: '5', kind: 'asset', label: 'a b.ts' }));
 
-    expect(window.location.search).toBe('?tab=a&panel=file:asset:5');
+    expect(window.location.search).toBe('?tab=a&panel=asset:5');
 
     act(() => panel.close());
 

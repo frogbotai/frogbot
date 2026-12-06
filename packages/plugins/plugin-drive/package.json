@@ -1,0 +1,50 @@
+{
+  "name": "@frogbotai/plugin-drive",
+  "version": "0.44.0",
+  "description": "Drive for FrogBot files: folders, sharing that flows down, versions, duplicate checks and full-text search.",
+  "license": "MIT",
+  "author": "Colby Gilbert",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/frogbotai/frogbot.git",
+    "directory": "packages/plugins/plugin-drive"
+  },
+  "homepage": "https://github.com/frogbotai/frogbot#readme",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node ../../../scripts/build-package.mjs",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=24.22.3"
+  },
+  "dependencies": {
+    "unpdf": "1.4.0"
+  },
+  "peerDependencies": {
+    "frogbot": "workspace:*",
+    "payload": "catalog:"
+  },
+  "devDependencies": {
+    "frogbot": "workspace:*",
+    "payload": "catalog:",
+    "typescript": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

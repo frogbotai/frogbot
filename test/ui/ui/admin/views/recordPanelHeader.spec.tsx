@@ -123,7 +123,7 @@ describe('record panel header', () => {
       </SidePanelProvider>,
     );
 
-    act(() => void panel?.open({ id: 'notes', kind: 'file', label: 'notes.md' }));
+    act(() => void panel?.open({ id: 'notes', kind: 'asset', label: 'notes.md' }));
 
     act(
       () => void panel?.open({ id: 'tasks/9', kind: 'record', label: 'Plan' }, { from: 'panel' }),

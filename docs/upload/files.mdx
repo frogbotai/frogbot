@@ -70,6 +70,8 @@ A collection marked `file: true` requires an authenticated user to create, read,
   Files do not have per-user ownership or sharing rules. Authenticated users can access every file allowed by the collection's access rules.
 </Warning>
 
+For owners, sharing that flows down from folders, file versions and search by a file's text, add the [Drive plugin](/plugins/drive). Its rules are joined with the collection's own `access`.
+
 ## Keep existing files
 
 FrogBot adds no files collection of its own. An app that stores files in `files` keeps them by declaring that collection with `file: true`:

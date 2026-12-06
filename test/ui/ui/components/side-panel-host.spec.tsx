@@ -49,7 +49,7 @@ function stubSheet(matches: boolean) {
   );
 }
 
-const file = { id: '12', kind: 'file', label: 'report.pdf' };
+const file = { id: '12', kind: 'asset', label: 'report.pdf' };
 const record = { id: 'posts/3', kind: 'record', label: 'Launch plan' };
 
 describe('SidePanelHost', () => {
@@ -71,7 +71,7 @@ describe('SidePanelHost', () => {
     expect(screen.getByRole('complementary', { name: 'Chat panel' }).textContent).toContain(
       'Shown',
     );
-    expect(window.location.search).toBe('?panel=file:12');
+    expect(window.location.search).toBe('?panel=asset:12');
 
     act(() => panel.close());
 
@@ -92,7 +92,8 @@ describe('SidePanelHost', () => {
     renderHost();
 
     act(
-      () => void panel.open({ data: { text: 'hi' }, id: 'local:1', kind: 'file', label: 'Pasted' }),
+      () =>
+        void panel.open({ data: { text: 'hi' }, id: 'local:1', kind: 'asset', label: 'Pasted' }),
     );
 
     expect(window.location.search).toBe('');

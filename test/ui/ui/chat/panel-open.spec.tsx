@@ -106,7 +106,7 @@ function chatPanel() {
 
 async function openFile(id: string) {
   await act(() => Promise.resolve());
-  act(() => void panel.open({ id, kind: 'file', label: files[id].filename }));
+  act(() => void panel.open({ id, kind: 'asset', label: files[id].filename }));
 
   return chatPanel();
 }
@@ -133,14 +133,14 @@ describe('opening things in the chat panel', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Open notes.md' }));
 
-    expect(window.location.search).toBe('?panel=file:asset:notes');
+    expect(window.location.search).toBe('?panel=asset:notes');
     expect(await within(chatPanel()).findByRole('heading', { name: 'Launch notes' })).toBeTruthy();
   });
 
-  it("reads a file entry's asset pointer and refuses another store's", async () => {
+  it("reads an asset entry's id and refuses one that isn't an asset id", async () => {
     const read = vi.spyOn(adapter, 'readAttachment');
 
-    window.history.replaceState(null, '', '/admin/chats/1?panel=file%3Aasset%3Anotes');
+    window.history.replaceState(null, '', '/admin/chats/1?panel=asset%3Anotes');
 
     const first = renderChat(null);
 
@@ -149,7 +149,7 @@ describe('opening things in the chat panel', () => {
 
     first.unmount();
     read.mockClear();
-    window.history.replaceState(null, '', '/admin/chats/1?panel=file%3Afile%3Anotes');
+    window.history.replaceState(null, '', '/admin/chats/1?panel=asset%3Afile%3Anotes');
     renderChat(null);
 
     expect(await within(chatPanel()).findByText("This file couldn't be loaded.")).toBeTruthy();
@@ -257,7 +257,7 @@ describe('opening things in the chat panel', () => {
   });
 
   it('names a file reopened from the URL by its stored name', async () => {
-    window.history.replaceState(null, '', '/admin/chats/1?panel=file%3Anotes');
+    window.history.replaceState(null, '', '/admin/chats/1?panel=asset%3Anotes');
 
     renderChat(null);
 

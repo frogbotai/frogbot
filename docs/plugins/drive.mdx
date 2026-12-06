@@ -1,0 +1,108 @@
+---
+title: Drive
+description: Folders, sharing that flows down from folders, file versions, duplicate checks and full-text search for FrogBot files.
+keywords: ["drive", "files", "folders", "sharing", "versions", "search"]
+---
+
+The Drive plugin turns the app's [files collection](/upload/files) into a drive. Every file and folder gets an owner, people and roles it is shared with, and a version history, and Drive keeps the text of Word, Excel, PowerPoint, PDF and text files so [search](/search/overview) finds a file by its words. Drive's rules are joined with the collections' own `access`: a person needs both to read or change a file.
+
+## Installation
+
+```bash
+pnpm add @frogbotai/plugin-drive
+```
+
+## Configuration
+
+```ts
+import { drivePlugin } from '@frogbotai/plugin-drive'
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  collections: [
+    {
+      slug: 'files',
+      file: true,
+      upload: true,
+      fields: [],
+      search: { content: { lexical: { fields: ['text'] } } },
+    },
+  ],
+  plugins: [drivePlugin()],
+})
+```
+
+Drive adopts the collection marked `file: true` and the collection with `folders: true`. Without them it adds `files` and `folders`. Both get [trash](/trash/overview), and files get versions unless the collection sets `versions` itself. Drive runs with `order: 300`, after [plugin-roles](/plugins/roles).
+
+## Options
+
+| Option           | Description                                                                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canShare`       | Decides whether the request's user may change an item's grants, from `{ req, item }`. Defaults to anyone who can edit the item.                                                                       |
+| `recomputeLimit` | How many items a move or grant change recomputes within the request. A bigger subtree is recomputed by the `drive-recompute` job, and is hidden from everyone the changed folder no longer shares with until the job ends. Defaults to `200`. |
+
+## Sharing
+
+Each file and folder has an `owner`, set to whoever creates it, and `grants`. A grant gives one person (`{ to: 'user', user }`), everyone with a role (`{ to: 'role', role }`) or everyone signed in (`{ to: 'everyone' }`) a `level`:
+
+- `view` reads the item.
+- `edit` also renames it, moves it, uploads a new version, restores an old one and changes its grants.
+
+Only the owner deletes an item for good, as in Google Drive.
+
+A folder's grants flow down to everything inside it, however deep. Drive stores the result on each item in two hidden lists, `readers` and `editors`, that hold the owner, the item's own grants and every parent folder's grants. Read access filters on `readers`, and update and delete check `editors`, so listing a folder is a single query. The lists never appear in API responses, and a request can't filter on them.
+
+Roles come from [plugin-roles](/plugins/roles) when it is installed, through its `resolveRoles`, else from the signed-in user's `roles` field.
+
+<Warning>
+Without plugin-roles, Drive trusts the user's `roles` field. Don't let people edit their own `roles`.
+</Warning>
+
+Admins have no bypass: they see only what is shared with them, like everyone else.
+
+A file a job or script creates with no signed-in user is owned by the `owner` in its data. Pass one, or nobody can see the file until it is shared.
+
+Moving an item, or changing a folder's grants, recomputes the lists of everything inside it. An item keeps its own grants when it moves. Moving into a folder needs edit access to that folder, and a folder can't move into itself or a folder inside it. A plain `DELETE` of a folder that isn't empty is refused: use `POST /api/drive/purge`.
+
+### Collections that already hold files
+
+When Drive adopts collections that already hold docs, those docs have no owner and empty lists, so nobody can see them. Run the `drive-backfill` job once. It gives each ownerless item the user in the field named by `owner`, then recomputes every item's lists from the root folders down:
+
+```ts
+await frogbot.jobs.queue({ task: 'drive-backfill', input: { owner: 'createdBy' } });
+```
+
+Leave out `owner` to keep ownerless items ownerless and only recompute their lists. The job is safe to rerun.
+
+When a restore brings back an older version of a file, the file keeps its current grants and folder, so restoring never brings back access someone removed.
+
+## Versions
+
+Every save of a file keeps a [version](/versions/overview). Anyone who can read the file can list its versions, and they follow the file's sharing. Restore through `POST /api/drive/restore-version`: the collection's own `POST /api/files/versions/<id>` is refused. Upload a new version with `PATCH /api/files/<id>` and a file in the body. FrogBot keeps a stored file, and its image sizes, while any version or the current file still uses it.
+
+`POST /api/drive/restore-version` restores a version only while the version the person saw is still the latest, so a restore never silently replaces a newer save.
+
+## Duplicates and text
+
+Drive stores each upload's sha256 in `sha256`. When the person can already read a file with the same bytes, the upload's response names it in `duplicateOf: { id, filename }`.
+
+After each upload, the `drive-text` job extracts the file's text into its `text` field: Word and Excel with FrogBot's `officeText`, up to 60,000 characters, then PowerPoint slides, PDF, and any `text/*`, JSON, XML, YAML or CSV file, up to 200,000 characters. A PowerPoint deck whose slides inflate past 50 MB gets no text. Add `text` to a [search index](/search/overview) or an [`embedFrom`](/fields/vector#embed-on-save) on the files collection to search it. Search returns only files the person can read. A write can't set `sha256`, `text` or `owner`.
+
+<Warning>
+A storage adapter that serves files from public bucket URLs, or with `disablePayloadAccessControl`, skips Drive's read rule for the bytes. Keep the files behind FrogBot's file route.
+</Warning>
+
+## Endpoints
+
+Every endpoint needs a signed-in user, and acts with that user's access.
+
+| Endpoint                          | Body or query                                      | Does                                                                                                                                                                                    |
+| --------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/drive/browse`           | `folder`, `sort`, `q`, `view=trash`, `cursor`, `limit` | A folder's child folders, then its files, in one page of up to 50, with the `breadcrumb` of folders above it the person can open. `sort` is `name`, `-name`, `updatedAt` or `-updatedAt`. `q` matches names across Drive. Pass `nextCursor` back as `cursor` for the next page. |
+| `POST /api/drive/move`            | `{ items: [{ kind, id }], to }`                    | Moves up to 500 files and folders into the folder `to`, or the root when `to` is `null`, in one transaction.                                                                            |
+| `POST /api/drive/move-preview`    | `{ items, to }`                                    | Lists the subjects who would gain and lose access, as `{ gains, loses }`. A subject is `user:<id>`, `role:<slug>` or `everyone`. Needs edit access to `to`, like the move.                                                         |
+| `POST /api/drive/share`           | `{ item: { kind, id }, grants }`                   | Replaces the item's grants.                                                                                                                                                             |
+| `POST /api/drive/purge`           | `{ folder, mode }`                                 | `mode: 'trash'` moves the folder and everything inside it to the trash. `mode: 'delete'` deletes them for good, stored files included. If your access refuses any item inside, nothing changes.                                                    |
+| `POST /api/drive/restore-version` | `{ id, version, expectedVersion }`                 | Restores file version `version` while `expectedVersion` is the file's latest version. Otherwise it answers `409` with `drive.version-conflict` and the `latestVersion`.                    |
+
+`kind` is `file` or `folder`. Failures are [Problems](/rest-api/overview#errors) with a `drive.*` code; Drive answers `drive.not-found` for an item the person can't read, so it never reveals that the item exists.
