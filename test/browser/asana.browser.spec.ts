@@ -377,8 +377,12 @@ test.describe('the task panel', () => {
       )
       .toHaveLength(1);
 
-    await file.hover();
-    await file.getByRole('button', { name: /^Remove logo-sheet/ }).click();
+    const remove = file.getByRole('button', { name: /^Remove logo-sheet/ });
+
+    await expect(async () => {
+      await file.hover();
+      await remove.click({ timeout: 2_000 });
+    }).toPass();
     await expect(section.locator('.fb-panel-upload__file')).toHaveCount(0);
     await expect
       .poll(
