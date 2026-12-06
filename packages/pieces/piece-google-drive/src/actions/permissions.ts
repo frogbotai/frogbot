@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestOptions } from '../client.js';
@@ -23,6 +24,15 @@ export type CreatePermissionInput = z.input<typeof createPermissionInput>;
 
 export const createPermission = defineAction({
   slug: 'createPermission',
+  label: { en: 'Share file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.email,
+          (email) => `shared a Google Drive file with ${email}`,
+          'shared a Google Drive file',
+        )
+      : `shared ${calls.length} Google Drive files`,
   description: 'Grant a role on a Drive file or folder to a user by email.',
   input: createPermissionInput,
   output: permissionOutput,
@@ -54,6 +64,15 @@ export type DeletePermissionOutput = z.output<typeof deletePermissionOutput>;
 
 export const deletePermission = defineAction({
   slug: 'deletePermission',
+  label: { en: 'Remove access' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.email,
+          (email) => `removed ${email} from a Google Drive file`,
+          'removed someone from a Google Drive file',
+        )
+      : `removed ${calls.length} Google Drive permissions`,
   description: 'Remove a Drive permission matching both user email and role.',
   input: deletePermissionInput,
   output: deletePermissionOutput,
@@ -120,6 +139,11 @@ export type SetPublicAccessOutput = z.output<typeof setPublicAccessOutput>;
 
 export const setPublicAccess = defineAction({
   slug: 'setPublicAccess',
+  label: { en: 'Set public access' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'made a Google Drive file public'
+      : `made ${calls.length} Google Drive files public`,
   description:
     'Grant anyone-with-link access and return the view link and a FrogBot file download.',
   input: setPublicAccessInput,

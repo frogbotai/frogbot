@@ -1,4 +1,5 @@
 import { decodeHTML } from 'entities';
+import { bare, host } from 'frogbot/pieces';
 import TurndownService from 'turndown';
 import { z } from 'zod';
 
@@ -171,6 +172,10 @@ async function readCapped(response: Response, url: string): Promise<string> {
 export const fetchPage = defineAction({
   slug: 'fetchPage',
   label: 'Fetch page',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? bare(host(calls[0].input.url), (site) => `read ${site}`, 'read a page')
+      : `read ${calls.length} pages`,
   description:
     'Read a web page and return its content as markdown (default), plain text or HTML. Use it to read a URL found by search or given by the user.',
   input: inputSchema,

@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -22,6 +23,15 @@ const uploaded = z.object({
 
 export const uploadFile = defineAction({
   slug: 'uploadFile',
+  label: { en: 'Upload file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.fileName,
+          (fileName) => `uploaded ${fileName} to HubSpot`,
+          'uploaded a file to HubSpot',
+        )
+      : `uploaded ${calls.length} files to HubSpot`,
   description: "Upload a FrogBot file to a folder in HubSpot's file manager.",
   input: z.object({
     folderId: z.string().regex(/^\d+$/).meta({ label: 'Folder' }),

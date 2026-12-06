@@ -10,6 +10,9 @@ const item = z
 
 export const listPriorities = defineAction({
   slug: 'listPriorities',
+  label: { en: 'List priorities' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira priorities' : `listed Jira priorities ${calls.length} times`,
   description: 'List one page of issue priorities.',
   input: z.object({ ...pageInput }),
   output: listOutput(item),

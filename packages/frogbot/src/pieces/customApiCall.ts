@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { bare } from '../tools/summary.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { createPieceFile, filesCollectionSlug } from './files.js';
 import type { PieceActionDefinition } from './types.js';
@@ -253,10 +254,17 @@ export function defineCustomApiCall<TOptions, TClient>(
   return {
     slug: 'customApiCall',
     label: { en: 'Custom API call' },
-    summary: ({ calls }) =>
-      calls.length === 1
-        ? `called the ${name} API (${calls[0].input.method} ${calls[0].input.path})`
-        : `called the ${name} API ${calls.length} times`,
+    summary: ({ calls }) => {
+      if (calls.length > 1) return `called the ${name} API ${calls.length} times`;
+
+      const { method, path } = calls[0].input;
+
+      return bare(
+        path.split(/[?#]/)[0],
+        (pathname) => `called the ${name} API (${method} ${pathname})`,
+        `called the ${name} API`,
+      );
+    },
     description:
       config.description ??
       `Call any ${name} API endpoint with the connected credential. Returns { status, headers, body }.`,

@@ -15,6 +15,8 @@ const inputSchema = z.object({
 export const generateHmac = defineAction({
   slug: 'generateHmac',
   label: 'Generate HMAC',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'generated an HMAC' : `generated ${calls.length} HMACs`,
   description: 'Generate a keyed hash-based message authentication code.',
   input: inputSchema,
   output: z.string().min(1),

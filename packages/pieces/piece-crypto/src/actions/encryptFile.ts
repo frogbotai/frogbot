@@ -25,6 +25,8 @@ async function loadFile(req: FrogBotRequest, id: string | number, overrideAccess
 export const encryptFile = defineAction({
   slug: 'encryptFile',
   label: 'Encrypt File',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'encrypted a file' : `encrypted ${calls.length} files`,
   description: 'Encrypt a file with an ASCII-armored OpenPGP public key.',
   input: inputSchema,
   output,

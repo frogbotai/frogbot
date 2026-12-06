@@ -13,6 +13,10 @@ const inputSchema = z.object({
 export const rotate = defineAction({
   slug: 'rotate',
   label: 'Rotate image',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `rotated an image ${calls[0].input.degrees}°`
+      : `rotated ${calls.length} images`,
   description: 'Rotate an image clockwise.',
   input: inputSchema,
   output: savedImage,

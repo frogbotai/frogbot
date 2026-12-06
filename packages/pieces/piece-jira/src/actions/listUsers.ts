@@ -9,6 +9,9 @@ const item = user;
 
 export const listUsers = defineAction({
   slug: 'listUsers',
+  label: { en: 'List users' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira users' : `listed Jira users ${calls.length} times`,
   description: 'List one page of the users on the Jira site, people and apps.',
   input: z.object({ ...pageInput }),
   output: listOutput(item),

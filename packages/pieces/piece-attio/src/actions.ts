@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { AttioClient } from './client.js';
@@ -114,6 +115,9 @@ const taskOptions = async ({ client }: { client: AttioClient }) =>
 export const attioActions = [
   defineAction({
     slug: 'createRecord',
+    label: { en: 'Create record' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'created an Attio record' : `created ${calls.length} Attio records`,
     description: 'Create an Attio record',
     input: z.object({ objectId, attributes }),
     output: resource,
@@ -131,6 +135,9 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'updateRecord',
+    label: { en: 'Update record' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'updated an Attio record' : `updated ${calls.length} Attio records`,
     description: 'Update an Attio record',
     input: z.object({ objectId, recordId: z.string(), attributes }),
     output: resource,
@@ -148,6 +155,11 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'findRecords',
+    label: { en: 'Find records' },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? 'searched Attio records'
+        : `searched Attio records ${calls.length} times`,
     description: 'Find Attio records by ID or attributes',
     input: z.object({ objectId, recordId: z.string().optional(), attributes }),
     output: resultList,
@@ -173,6 +185,9 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'getRecord',
+    label: { en: 'Get record' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'got an Attio record' : `got ${calls.length} Attio records`,
     description: 'Get an Attio record',
     input: z.object({ objectId, recordId: z.string() }),
     output: resource,
@@ -186,6 +201,11 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'createListEntry',
+    label: { en: 'Add to list' },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? 'added a record to an Attio list'
+        : `added ${calls.length} records to Attio lists`,
     description: 'Add a record to an Attio list',
     input: z.object({ listId, parentObjectId: z.string(), parentRecordId: z.string(), attributes }),
     output: resource,
@@ -206,6 +226,11 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'updateListEntry',
+    label: { en: 'Update list entry' },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? 'updated an Attio list entry'
+        : `updated ${calls.length} Attio list entries`,
     description: 'Update an Attio list entry',
     input: z.object({ listId, entryId: z.string(), attributes }),
     output: resource,
@@ -220,6 +245,9 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'findListEntries',
+    label: { en: 'Find list entries' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'searched an Attio list' : `searched Attio lists ${calls.length} times`,
     description: 'Find entries in an Attio list',
     input: z.object({ listId, attributes }),
     output: resultList,
@@ -237,6 +265,15 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'createNote',
+    label: { en: 'Create note' },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? quoted(
+            calls[0].input.title,
+            (title) => `created Attio note ${title}`,
+            'created an Attio note',
+          )
+        : `created ${calls.length} Attio notes`,
     description: 'Create a note on an Attio record',
     input: z.object({
       parentObject: z.string(),
@@ -265,6 +302,11 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'getCallTranscript',
+    label: { en: 'Get call transcript' },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? 'got an Attio call transcript'
+        : `got ${calls.length} Attio call transcripts`,
     description: 'Get an Attio call recording transcript',
     input: z.object({ meetingId: z.string(), callRecordingId: z.string() }),
     output: jsonObject,
@@ -276,6 +318,9 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'createTask',
+    label: { en: 'Create task' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'created an Attio task' : `created ${calls.length} Attio tasks`,
     description: 'Create an Attio task',
     input: z.object({
       content: z.string(),
@@ -311,6 +356,9 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'listTasks',
+    label: { en: 'List tasks' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'listed Attio tasks' : `listed Attio tasks ${calls.length} times`,
     description: 'List Attio tasks',
     input: z.object({
       linkedObject: z.string().optional(),
@@ -339,6 +387,9 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'getTask',
+    label: { en: 'Get task' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'got an Attio task' : `got ${calls.length} Attio tasks`,
     description: 'Get an Attio task',
     input: z.object({ taskId: z.string() }),
     output: resource,
@@ -348,6 +399,9 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'deleteTask',
+    label: { en: 'Delete task' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'deleted an Attio task' : `deleted ${calls.length} Attio tasks`,
     description: 'Delete an Attio task',
     input: z.object({ taskId: z.string() }),
     output: z.object({ success: z.literal(true) }),
@@ -361,6 +415,9 @@ export const attioActions = [
   }),
   defineAction({
     slug: 'updateTask',
+    label: { en: 'Update task' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'updated an Attio task' : `updated ${calls.length} Attio tasks`,
     description: 'Update an Attio task',
     input: z.object({
       taskId: z.string(),

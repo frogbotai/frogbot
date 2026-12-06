@@ -29,6 +29,10 @@ const formats: Record<RasterFormat, { extension: string; mimeType: string }> = {
 export const convertFormat = defineAction({
   slug: 'convertFormat',
   label: 'Convert image format',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `converted an image to ${calls[0].input.outputFormat}`
+      : `converted ${calls.length} images`,
   description: 'Convert an image to JPEG, PNG, TIFF, BMP, or AVIF.',
   input: inputSchema,
   output,

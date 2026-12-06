@@ -18,6 +18,11 @@ const item = z
 
 export const listIssueTypes = defineAction({
   slug: 'listIssueTypes',
+  label: { en: 'List issue types' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed Jira issue types'
+      : `listed Jira issue types ${calls.length} times`,
   description:
     "List one page of issue types, all of them or one project's. Jira returns them whole, so the cursor is an offset into that list.",
   input: z.object({ projectId: z.string().optional(), ...pageInput }),
