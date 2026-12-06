@@ -1,0 +1,449 @@
+import { readFileSync } from 'node:fs';
+
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { DeepResearchCard } from '../../../packages/plugins/plugin-deep-research/src/client/DeepResearchCard.js';
+
+const adminRoute = vi.hoisted(() => ({ value: '/admin' }));
+
+vi.mock('@frogbotai/ui/admin', () => ({
+  useConfig: () => ({
+    config: { serverURL: '', routes: { admin: adminRoute.value, api: '/api' } },
+  }),
+}));
+
+type Run = Record<string, unknown>;
+
+const runs: Run[] = [];
+
+function respond() {
+  const run = runs.length > 1 ? runs.shift() : runs[0];
+
+  return Promise.resolve(new Response(JSON.stringify(run ?? {}), { status: 200 }));
+}
+
+const fetchMock = vi.fn(respond);
+
+function part(state: string, extra: Record<string, unknown> = {}) {
+  return {
+    type: 'tool-deep_research',
+    toolCallId: 'call-1',
+    state,
+    input: { question: 'How far can frogs jump?', title: 'How far frogs jump' },
+    ...extra,
+  } as never;
+}
+
+const started = part('output-available', {
+  output: { runId: '7', title: 'How far frogs jump', status: 'queued', filesCollection: 'files' },
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  adminRoute.value = '/admin';
+  runs.length = 0;
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(respond);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('DeepResearchCard', () => {
+  it('shows the title while the tool call is starting, without polling', () => {
+    render(<DeepResearchCard part={part('input-available')} />);
+
+    expect(screen.getByText('How far frogs jump')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows live progress, then the report beside the chat once the run is done', async () => {
+    runs.push(
+      {
+        title: 'How far frogs jump',
+        status: 'running',
+        topics: ['frog jump distance records', 'frog leg muscles', 'tree frogs'],
+        sources: 4,
+      },
+      {
+        title: 'How far frogs jump',
+        status: 'done',
+        sources: 9,
+        markdown: '# How far frogs jump\n\nFrogs jump about 20 times their length [1].',
+        report: { id: 12 },
+      },
+    );
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText('Searching: frog jump distance records • frog leg muscles +1 more');
+
+    expect(screen.getByText('4 sources')).toBeTruthy();
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/deep-research-runs/7?depth=1', {
+      credentials: 'include',
+    });
+
+    await vi.advanceTimersByTimeAsync(3000);
+    await screen.findByText('9 sources');
+
+    expect(screen.getByRole('link', { name: 'Open in Files' }).getAttribute('href')).toBe(
+      '/admin/collections/files/12',
+    );
+
+    const calls = fetchMock.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(9000);
+
+    expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+
+  it('shows why a run failed', async () => {
+    runs.push({
+      title: 'Nothing',
+      status: 'failed',
+      error: 'The searches found nothing to learn from.',
+    });
+
+    render(<DeepResearchCard part={started} />);
+
+    await waitFor(() =>
+      expect(screen.getByText('The searches found nothing to learn from.')).toBeTruthy(),
+    );
+  });
+
+  it('stops polling once the run is gone', async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 404 })));
+
+    const { container } = render(<DeepResearchCard part={started} />);
+
+    await screen.findByText("This run isn't available. You may be signed out, or it was deleted.");
+
+    expect(container.querySelector('[data-status="error"]')).toBeTruthy();
+
+    await vi.advanceTimersByTimeAsync(9000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops polling when the viewer is signed out', async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 401 })));
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText('Sign in again to see this run.');
+    await vi.advanceTimersByTimeAsync(9000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('backs off after a server error instead of polling every 3 seconds', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(new Response('{}', { status: 500 })));
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText('Reconnecting… (error 500)');
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops a running run from its card', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+
+    render(<DeepResearchCard part={started} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop and discard' }));
+
+    await screen.findByText('Stopped:', { exact: false });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/deep-research-runs/7/cancel', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  it('opens the finished report beside the chat from its card', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+    const openPanel = vi.fn();
+
+    render(<DeepResearchCard part={started} openPanel={openPanel} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open report' }));
+
+    expect(openPanel).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the report in the side panel, with progress until it is written', async () => {
+    runs.push(
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 },
+      {
+        title: 'How far frogs jump',
+        status: 'done',
+        sources: 2,
+        markdown: '# How far frogs jump\n\nFrogs jump about 20 times their length.',
+      },
+    );
+
+    render(<DeepResearchCard part={started} placement="panel" />);
+
+    await screen.findByText('Researching: 1 source found so far');
+
+    expect(screen.getByText('frogs')).toBeTruthy();
+
+    await vi.advanceTimersByTimeAsync(3000);
+    await screen.findByText('Frogs jump about 20 times their length.');
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('saves a chat report to Files, then links to it', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+
+    render(<DeepResearchCard part={started} />);
+
+    const save = await screen.findByRole('button', { name: 'Save to Files' });
+
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve(new Response(JSON.stringify({ report: 31, file: 'file:31' }))),
+    );
+
+    fireEvent.click(save);
+
+    const link = await screen.findByRole('link', { name: 'Open in Files' });
+
+    expect(link.getAttribute('href')).toBe('/admin/collections/files/31');
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/deep-research-runs/7/save', {
+      method: 'POST',
+      credentials: 'include',
+    });
+  });
+
+  it.each([
+    ['/', '/collections/files/12'],
+    ['/admin', '/admin/collections/files/12'],
+    ['/admin/', '/admin/collections/files/12'],
+  ])(
+    'links Open in Files under the admin route %s without a protocol-relative //',
+    async (route, href) => {
+      adminRoute.value = route;
+
+      runs.push({
+        title: 'How far frogs jump',
+        status: 'done',
+        sources: 2,
+        markdown: '# Frogs',
+        report: { id: 12 },
+      });
+
+      render(
+        <>
+          <DeepResearchCard part={started} />
+          <DeepResearchCard part={started} placement="panel" />
+        </>,
+      );
+
+      await waitFor(() =>
+        expect(screen.getAllByRole('link', { name: 'Open in Files' })).toHaveLength(2),
+      );
+
+      for (const link of screen.getAllByRole('link', { name: 'Open in Files' })) {
+        expect(link.getAttribute('href')).toBe(href);
+      }
+    },
+  );
+
+  it('asks "Stop this research?" on the card and its panel at once', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+
+    render(
+      <>
+        <DeepResearchCard part={started} />
+        <DeepResearchCard part={started} placement="panel" />
+      </>,
+    );
+
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2));
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stop' })[0]);
+
+    expect(screen.getAllByText('Stop this research?')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Keep researching' })[1]);
+
+    expect(screen.queryByText('Stop this research?')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2);
+  });
+
+  it('keeps the source count beside a long title whole, wrapping it under the title instead', () => {
+    const css = readFileSync(
+      'packages/plugins/plugin-deep-research/src/client/DeepResearchCard.css',
+      'utf8',
+    );
+
+    render(<DeepResearchCard part={started} />);
+
+    expect(document.querySelector('.fb-tool-card.fb-deep-research__card')).toBeTruthy();
+    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__text \{\s*flex-wrap: wrap;/);
+    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__subtitle \{\s*flex: 0 0 auto;/);
+  });
+
+  it('tells the person when Save to Files fails', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+
+    render(<DeepResearchCard part={started} />);
+
+    const save = await screen.findByRole('button', { name: 'Save to Files' });
+
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 403 })));
+    fireEvent.click(save);
+
+    expect(await screen.findByText('Could not save the report to Files (error 403).')).toBeTruthy();
+  });
+
+  it('shows a save from the side panel on the card too', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+
+    render(
+      <>
+        <DeepResearchCard part={started} openPanel={() => undefined} />
+        <DeepResearchCard part={started} placement="panel" />
+      </>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Save to Files' })).toHaveLength(2),
+    );
+
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve(new Response(JSON.stringify({ report: 31, file: 'file:31' }))),
+    );
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save to Files' })[1]);
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: 'Open in Files' })).toHaveLength(2),
+    );
+  });
+
+  it('polls once for a card and its panel, and shows the queries and latest sources in the panel', async () => {
+    runs.push({
+      title: 'How far frogs jump',
+      status: 'running',
+      topics: ['frog jumps'],
+      sources: 2,
+      recent: [
+        { url: 'https://www.frogs.example/a', title: 'Frog facts' },
+        { url: 'https://leaps.example/b', title: 'Leap records' },
+      ],
+    });
+
+    render(
+      <>
+        <DeepResearchCard part={started} openPanel={() => undefined} />
+        <DeepResearchCard part={started} placement="panel" />
+      </>,
+    );
+
+    await screen.findByRole('link', { name: 'Leap records' });
+
+    expect(screen.getByText('frogs.example')).toBeTruthy();
+    expect(screen.getAllByText('frog jumps').length).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a failed save in the side panel', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+
+    render(<DeepResearchCard part={started} placement="panel" />);
+
+    const save = await screen.findByRole('button', { name: 'Save to Files' });
+
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 403 })));
+    fireEvent.click(save);
+
+    expect(await screen.findByText('Could not save the report to Files (error 403).')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Download .md' }).getAttribute('download')).toBe(
+      'How far frogs jump.md',
+    );
+  });
+
+  it('writes the report early instead of stopping, when the person picks it', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+
+    render(<DeepResearchCard part={started} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Write report now' }));
+
+    await screen.findByText('Wrapping up: writing the report from what it found.');
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/deep-research-runs/7/finish', {
+      method: 'POST',
+      credentials: 'include',
+    });
+  });
+
+  it('tries a stopped run again and shows it as stopped, not denied', async () => {
+    runs.push(
+      { title: 'How far frogs jump', status: 'cancelled' },
+      { id: '7', status: 'queued' },
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs again'], sources: 0 },
+    );
+
+    const { container } = render(<DeepResearchCard part={started} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(container.querySelector('[data-status="stopped"]')).toBeTruthy();
+
+    await screen.findByText('Searching: frogs again');
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/deep-research-runs/7/retry', {
+      method: 'POST',
+      credentials: 'include',
+    });
+  });
+
+  it('notifies a person who allowed it when the run finishes in a hidden tab', async () => {
+    const shown: string[] = [];
+
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(
+        function Notification(title: string) {
+          shown.push(title);
+        },
+        { permission: 'granted' },
+      ),
+    );
+
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+
+    runs.push(
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 },
+      { title: 'How far frogs jump', status: 'done', sources: 1, markdown: '# Frogs' },
+    );
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText('Searching: frogs');
+    await vi.advanceTimersByTimeAsync(3000);
+    await screen.findByText('1 source');
+
+    expect(shown).toEqual(['Research report is ready']);
+
+    hidden.mockRestore();
+  });
+});

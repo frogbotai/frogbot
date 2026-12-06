@@ -51,6 +51,10 @@
     color: var(--color-icon-danger);
   }
 
+  .fb-tool-card__icon--stopped {
+    color: var(--color-icon-component-tertiary);
+  }
+
   .fb-tool-card__icon--awaiting {
     color: var(--color-icon-warning);
   }

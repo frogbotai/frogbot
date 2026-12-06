@@ -16,7 +16,7 @@ import type { ToolPartValue, ToolRenderer, ToolRendererProps } from './tool-regi
 export type ToolCardStatus = 'running' | 'awaiting' | 'done' | 'error' | 'denied' | 'stopped';
 
 export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | 'children'> & {
-  /** The tool's icon, by its registry name; green when done, red when failed or denied. */
+  /** The tool's icon, by its registry name; green when done, red when failed or denied, muted when stopped. */
   icon: IconName;
   status: ToolCardStatus;
   title: ReactNode;
