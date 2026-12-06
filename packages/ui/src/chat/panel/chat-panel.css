@@ -6,6 +6,14 @@
     min-height: 0;
   }
 
+  .fb-chat-panel__saved {
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    line-height: var(--fb-text-sm--line-height);
+    margin: 0;
+    padding: 0.5rem 1.25rem;
+  }
+
   .fb-chat-panel__body {
     container-type: inline-size;
     flex: 1 1 0%;

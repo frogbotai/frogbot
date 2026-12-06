@@ -37,7 +37,19 @@ export type DrivePluginOptions = {
    * longer shares with until the job ends. Defaults to `200`.
    */
   recomputeLimit?: number;
+  /** `false` leaves out the Drive page, its sidebar link and the admin chat's Save to Drive. */
+  admin?: false;
+  /** `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools. */
+  tools?: false;
+  /**
+   * When the `drive-purge` job deletes items trashed over 30 days ago, as a cron expression.
+   * Defaults to daily at 03:17.
+   */
+  purgeCron?: string;
 };
+
+/** Which list `GET /api/drive/browse` shows: a folder of My Drive by default, or one of these. */
+export type DriveView = 'shared' | 'recent' | 'starred' | 'trash';
 
 /** A browse result row. */
 export type DriveEntry = {
@@ -47,8 +59,14 @@ export type DriveEntry = {
   mimeType?: string | null;
   filesize?: number | null;
   owner?: DocID | null;
+  /** The folder it sits in, or `null` at the root. */
+  parent?: DocID | null;
   updatedAt: string;
   deletedAt?: string | null;
+  /** Whether the person starred it. */
+  starred?: boolean;
+  /** When the person last opened it. */
+  openedAt?: string | null;
 };
 
 /** `GET /api/drive/browse`'s answer. */
@@ -62,4 +80,17 @@ export type DriveBrowseResult = {
 export type DriveMovePreview = {
   gains: string[];
   loses: string[];
+};
+
+/** `GET /api/drive/config`'s answer. */
+export type DriveClientConfig = {
+  filesSlug: string;
+  foldersSlug: string;
+  /** The field that files an item into its parent folder, such as `_h_folders`. */
+  folderField: string;
+  usersSlug: string;
+  /** The signed-in person. */
+  user: DocID;
+  /** Their roles, as Drive grants name them. */
+  roles: string[];
 };

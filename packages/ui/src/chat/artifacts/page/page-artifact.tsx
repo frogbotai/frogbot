@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
 import { CodeBlock } from '../../code-block.js';
+import { saveFileLabel, useChatExtensions } from '../../extensions.js';
 import { ViewerLoading } from '../../panel/viewers/notice.js';
 import { useChatProvider } from '../../provider.js';
 import type { ArtifactActionContext, ArtifactViewProps } from '../types.js';
@@ -215,6 +216,7 @@ export function PageArtifact({
   const [loadedRun, setLoadedRun] = useState<number>();
   const srcdoc = usePageDocument(html, streaming, theme, nonce);
   const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
+  const saveLabel = saveFileLabel(useChatExtensions());
   const empty = !streaming && html.trim() === '';
   const live = srcdoc !== undefined && !streaming && !empty && !source;
 
@@ -249,14 +251,14 @@ export function PageArtifact({
       ...(saveFile
         ? [
             {
-              label: 'Save to Files',
+              label: saveLabel,
               onSelect: (context: ArtifactActionContext<string>) =>
                 void saveFile(htmlFile(context)),
             },
           ]
         : []),
     ]);
-  }, [saveFile, setActions, source, streaming]);
+  }, [saveFile, saveLabel, setActions, source, streaming]);
 
   useEffect(() => {
     setErrors([]);

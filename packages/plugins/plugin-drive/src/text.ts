@@ -24,6 +24,16 @@ async function pdfText(bytes: Uint8Array): Promise<string> {
   return text;
 }
 
+/** Whether `extractText` reads a file of this name and media type. */
+export function canExtractText({ filename, mimeType }: { filename: string; mimeType: string }) {
+  return (
+    officeKind({ filename, mediaType: mimeType }) !== undefined ||
+    mimeType === 'application/pdf' ||
+    filename.toLowerCase().endsWith('.pdf') ||
+    PLAIN.test(mimeType)
+  );
+}
+
 /**
  * A file's text: Word, Excel and PowerPoint through core's `officeText`, which runs core's Office zip
  * guard first, then PDF and plain text.

@@ -67,10 +67,10 @@ FrogBot stores uploads on local disk unless you configure a storage adapter. For
 A collection marked `file: true` requires an authenticated user to create, read, update, or delete files unless you set your own `access` rules.
 
 <Warning>
-  Files do not have per-user ownership or sharing rules. Authenticated users can access every file allowed by the collection's access rules.
+  Without the Drive plugin, files have no per-user ownership or sharing rules: authenticated users can access every file the collection's access rules allow.
 </Warning>
 
-For owners, sharing that flows down from folders, file versions and search by a file's text, add the [Drive plugin](/plugins/drive). Its rules are joined with the collection's own `access`.
+For a Drive page, owners, sharing that flows down from folders, Starred, Recent and Trash, file versions, search by a file's text and agent tools, add the [Drive plugin](/plugins/drive). Its rules are joined with the collection's own `access`.
 
 ## Keep existing files
 

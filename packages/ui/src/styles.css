@@ -65,6 +65,9 @@
 @import "./components/tooltip.css";
 @import "./components/toggle.css";
 @import "./components/value.css";
+@import "./components/breadcrumb.css";
+@import "./components/dropzone.css";
+@import "./components/upload-progress.css";
 @import "./forms/form.css";
 @import "./chat/artifacts/artifact-panel.css";
 @import "./chat/artifacts/document/document-artifact.css";

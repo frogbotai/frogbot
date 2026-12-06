@@ -3,6 +3,7 @@
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useState } from 'react';
 
 import { useSidePanel } from '../../../components/side-panel-host.js';
+import { isAbort, saveFileLabel, useChatExtensions } from '../../extensions.js';
 import { Markdown } from '../../markdown.js';
 import { recordEntry } from '../../panel/entries.js';
 import { useChatProvider } from '../../provider.js';
@@ -60,6 +61,7 @@ export function DocumentArtifact({
   const [saved, setSaved] = useState<'saving' | 'saved' | 'failed'>();
   const markdown = markdownOf(content);
   const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
+  const saveLabel = saveFileLabel(useChatExtensions());
 
   useEffect(() => {
     setActions([
@@ -68,20 +70,20 @@ export function DocumentArtifact({
       ...(saveFile
         ? [
             {
-              label: 'Save to Files',
+              label: saveLabel,
               onSelect: (context: ArtifactActionContext<string>) => {
                 setSaved('saving');
 
                 saveFile(fileOf(context)).then(
                   () => setSaved('saved'),
-                  () => setSaved('failed'),
+                  (error: unknown) => setSaved(isAbort(error) ? undefined : 'failed'),
                 );
               },
             },
           ]
         : []),
     ]);
-  }, [saveFile, setActions, source]);
+  }, [saveFile, saveLabel, setActions, source]);
 
   useEffect(() => {
     if (saved !== 'saved' && saved !== 'failed') return;

@@ -1,5 +1,6 @@
 import { postgresAdapter } from '@frogbotai/db-postgres';
 import { dojo } from '@frogbotai/plugin-dojo';
+import { drivePlugin } from '@frogbotai/plugin-drive';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
@@ -16,7 +17,7 @@ const config: FrogBotConfig = {
   editor: lexicalEditor(),
   collections: [Users, Files],
   admin: { meta: { applicationName: 'my-app' } },
-  plugins: [dojo()],
+  plugins: [dojo(), drivePlugin()],
   upload: { transformers: [sharpTransformer()] },
 };
 
