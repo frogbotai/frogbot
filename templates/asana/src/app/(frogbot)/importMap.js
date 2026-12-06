@@ -58,6 +58,7 @@ import { FrogBotIcon as FrogBotIcon_a9b31afd548db1251f21130da6e46588 } from '@fr
 import { FrogBotLogo as FrogBotLogo_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionsSection as CollectionsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { DocumentArtifact as DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
+import { PageArtifact as PageArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
 import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { SeedPanel as SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b } from '../../components/SeedPanel';
@@ -196,6 +197,8 @@ export const importMap = {
     CollectionsSection_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/chat/artifacts#DocumentArtifact':
     DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd,
+  '@frogbotai/ui/chat/artifacts#PageArtifact':
+    PageArtifact_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/chat#TodoToolRender':
     TodoToolRender_2c719b98e38ed5e4255b99adee478a55,
   '@frogbotai/ui/chat/artifacts#ArtifactToolCard':

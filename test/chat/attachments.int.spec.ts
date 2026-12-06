@@ -21,8 +21,11 @@ import {
   budgetText,
   budgetXlsx,
   encryptedOfficeFile,
+  oleFile,
   reportDocx,
   reportText,
+  roadmapPptx,
+  roadmapText,
   xlsxFile,
 } from '../__helpers/shared/office.js';
 import type { StubChatModel, StubChatRequest } from '../__helpers/shared/StubChatModel';
@@ -54,6 +57,7 @@ const ZIP = Buffer.concat([Buffer.from('PK\x05\x06', 'latin1'), Buffer.alloc(18)
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PPTX_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const PPT_TYPE = 'application/vnd.ms-powerpoint';
 
 const questionInput = {
   questions: [
@@ -1015,11 +1019,11 @@ describe('chat attachments reach the agent model', () => {
     expect(response.status).toBe(200);
   });
 
-  it('replaces a PowerPoint file with the unsupported marker', async () => {
+  it('replaces a legacy PowerPoint file with the unsupported marker', async () => {
     const deck = await upload({
-      name: 'deck.pptx',
-      type: PPTX_TYPE,
-      data: Buffer.from(reportDocx()),
+      name: 'deck.ppt',
+      type: PPT_TYPE,
+      data: Buffer.from(oleFile({ streams: ['PowerPoint Document'] })),
     });
 
     const response = await post({
@@ -1031,6 +1035,29 @@ describe('chat attachments reach the agent model', () => {
     expect(userContent(model.requests[0])).toEqual([
       ['Present.', `[Can't read ${deck.filename}: this file type isn't supported]`],
     ]);
+  });
+
+  it('sends a PowerPoint file’s slide text and speaker notes', async () => {
+    const deck = await upload({
+      name: 'roadmap.pptx',
+      type: PPTX_TYPE,
+      data: Buffer.from(roadmapPptx()),
+    });
+
+    const response = await post({
+      messages: [userMessage({ type: 'text', text: 'Present.' }, reference(deck))],
+      model: 'test/text-only',
+    });
+
+    expect(response.status).toBe(200);
+    expect((await storedAsset(deck)).text).toBe(roadmapText);
+    expect(userContent(model.requests[0])).toEqual([['Present.', attached(deck, roadmapText)]]);
+  });
+
+  it('rejects a .pptx upload that holds no slides', async () => {
+    await expect(
+      upload({ name: 'deck.pptx', type: PPTX_TYPE, data: Buffer.from(reportDocx()) }),
+    ).rejects.toThrow(/Upload failed/);
   });
 
   it('sends a Word document’s stored text on three turns without reading the file', async () => {

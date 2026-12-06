@@ -323,6 +323,20 @@ export function buildPayloadConfig({
     }),
   );
 
+  const toolPanels = Object.fromEntries(
+    (config.agents ?? []).flatMap((agent) => {
+      const panels = Object.fromEntries(
+        (agent.tools ?? []).flatMap((tool) =>
+          'panel' in tool && tool.panel && tool.component !== undefined
+            ? [[tool.slug, tool.panel]]
+            : [],
+        ),
+      );
+
+      return Object.keys(panels).length > 0 ? [[agent.slug, panels]] : [];
+    }),
+  );
+
   const artifactKinds = Object.fromEntries(
     collectArtifactKinds(config.agents).map(({ slug, label, icon, component }) => [
       slug,
@@ -332,6 +346,7 @@ export function buildPayloadConfig({
 
   const chatAdditions = {
     ...(Object.keys(toolComponents).length > 0 ? { toolComponents } : {}),
+    ...(Object.keys(toolPanels).length > 0 ? { toolPanels } : {}),
     ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
   };
 

@@ -40,7 +40,7 @@ describe('browser attachment kinds', () => {
   );
 
   it.each(attachmentKindCases)(
-    'matches the server on whether $name is a Word or Excel file',
+    'matches the server on whether $name is a Word, Excel or PowerPoint file',
     ({ office, ...file }) => {
       expect(officeKind(file)).toBe(office);
       expect(serverOfficeKind(file)).toBe(office);

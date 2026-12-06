@@ -1,0 +1,44 @@
+{
+  "name": "frogbot-example-slides",
+  "version": "0.44.0",
+  "private": true,
+  "description": "FrogBot example: a slides artifact kind the agent and the person edit together in the chat panel.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "frogbot dev --webpack",
+    "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" next build --webpack",
+    "start": "frogbot start",
+    "generate:types": "frogbot generate:types",
+    "generate:importmap": "frogbot generate:importmap",
+    "migrate": "frogbot migrate",
+    "migrate:create": "frogbot migrate:create",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@frogbotai/db-sqlite": "workspace:*",
+    "@frogbotai/next": "workspace:*",
+    "@frogbotai/plugin-ai-policy": "workspace:*",
+    "@frogbotai/ui": "workspace:*",
+    "cross-env": "^7.0.3",
+    "drizzle-kit": "^0.31.7",
+    "frogbot": "workspace:*",
+    "graphql": "^16.8.1",
+    "json-schema-to-typescript": "^15.0.3",
+    "libsql": "^0.4.7",
+    "next": "catalog:",
+    "pino": "^9.14.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "prettier": "^3.2.5",
+    "typescript": "catalog:"
+  }
+}

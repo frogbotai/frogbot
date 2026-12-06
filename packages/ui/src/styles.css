@@ -68,8 +68,10 @@
 @import "./forms/form.css";
 @import "./chat/artifacts/artifact-panel.css";
 @import "./chat/artifacts/document/document-artifact.css";
+@import "./chat/artifacts/page/page-artifact.css";
 @import "./chat/attachment-card.css";
 @import "./chat/panel/chat-panel.css";
+@import "./chat/panel/viewers/office.css";
 @import "./chat/context-chips.css";
 @import "./chat/attachments.css";
 @import "./chat/audio-waveform.css";

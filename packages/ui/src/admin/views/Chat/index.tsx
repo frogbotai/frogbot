@@ -52,6 +52,7 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
         fileViewers?: ChatFileViewerConfig[];
         Greeting?: PayloadComponent;
         toolComponents?: Record<string, Record<string, PayloadComponent>>;
+        toolPanels?: Record<string, Record<string, true | 'auto'>>;
         UserMessageActions?: PayloadComponent;
       };
     }
@@ -81,10 +82,15 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
   const toolRenderersByAgent = Object.fromEntries(
     Object.entries(chatComponents?.toolComponents ?? {}).map(([agent, components]) => [
       agent,
-      Object.entries(components).map(([kind, component]) => ({
-        kind,
-        render: resolveChatComponent<ToolRendererProps>(component),
-      })) as ToolRenderer[],
+      Object.entries(components).map(([kind, component]) => {
+        const panel = chatComponents?.toolPanels?.[agent]?.[kind];
+
+        return {
+          kind,
+          render: resolveChatComponent<ToolRendererProps>(component),
+          ...(panel ? { panel } : {}),
+        };
+      }) as ToolRenderer[],
     ]),
   );
 

@@ -209,12 +209,15 @@ export function summarizeRun({
 
 /**
  * Whether a tool's card stays out of folded lines: a tool that changes an artifact always does, any
- * other one when it has a card and `ownRow` (client tools by default).
+ * other one when it has a card and `ownRow` (client tools and side panel views by default).
  */
 export function keepsOwnRow(tool: AnyTool): boolean {
   if (!isClientTool(tool) && tool.artifact) return true;
 
-  return tool.component !== undefined && (tool.ownRow ?? isClientTool(tool));
+  return (
+    tool.component !== undefined &&
+    (tool.ownRow ?? (isClientTool(tool) || ('panel' in tool && tool.panel !== undefined)))
+  );
 }
 
 function hasCard(tool: AnyTool | undefined, part: RunToolPart): boolean {

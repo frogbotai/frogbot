@@ -149,6 +149,13 @@ export const attachmentKindCases: AttachmentKindCase[] = [
     office: 'docx',
   },
   {
+    name: 'PowerPoint presentation with no extension',
+    mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    filename: 'slides',
+    kind: 'binary',
+    office: 'pptx',
+  },
+  {
     name: 'Excel workbook with no extension',
     mediaType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     filename: 'budget',
@@ -182,6 +189,7 @@ export const attachmentKindCases: AttachmentKindCase[] = [
     filename: 'slides.pptx',
     head: zip,
     kind: 'binary',
+    office: 'pptx',
   },
   {
     name: 'OpenDocument text',
@@ -238,6 +246,7 @@ export const attachmentKindCases: AttachmentKindCase[] = [
     filename: 'slides.pptx',
     head: zip,
     kind: 'binary',
+    office: 'pptx',
   },
   {
     name: '.odt sent with the Word type',

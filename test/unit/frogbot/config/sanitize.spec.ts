@@ -4833,6 +4833,30 @@ describe('frogbot sanitize', () => {
       });
     });
 
+    it('projects which tool components can open in the side panel', async () => {
+      const result = sanitize(
+        makeConfig({
+          ai,
+          agents: [
+            {
+              ...agent,
+              tools: [
+                makeTool('browser', { component: '/Browser', panel: 'auto' }),
+                makeTool('chart', { component: '/Chart', panel: true }),
+                makeTool('headless', { panel: true }),
+              ],
+            },
+          ],
+        }),
+      );
+
+      const payloadConfig = await result._internal.payloadConfig;
+
+      expect((payloadConfig.admin?.components as any).chat.toolPanels).toEqual({
+        support: { browser: 'auto', chart: true },
+      });
+    });
+
     it('projects the skill card for an agent with skills', async () => {
       const result = sanitize(
         makeConfig({

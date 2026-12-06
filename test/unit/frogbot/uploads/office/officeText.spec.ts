@@ -79,8 +79,9 @@ describe('officeKind', () => {
         filename: 'slides.pptx',
         mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       },
-      undefined,
+      'pptx',
     ],
+    [{ filename: 'macros.pptm' }, undefined],
     [{ filename: 'notes.odt', mediaType: 'application/vnd.oasis.opendocument.text' }, undefined],
     [
       { filename: 'sheet.ods', mediaType: 'application/vnd.oasis.opendocument.spreadsheet' },

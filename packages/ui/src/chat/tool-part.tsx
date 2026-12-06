@@ -1,5 +1,6 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
 
+import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolCard, toolCardStatus, useToolApprovalFooter } from './tool-card.js';
@@ -117,23 +118,29 @@ export function ToolPart({
   const renderer = resolveToolRenderer(renderers ?? provider?.toolRenderers ?? [], name);
 
   if (renderer) {
-    if (actions?.isReadonly) {
-      return <renderer.render part={part} isReadonly channelLabel={actions.channelLabel} />;
+    const dismissToolCall = actions?.dismissToolCall;
+    const props = actions?.isReadonly
+      ? { part, isReadonly: true, channelLabel: actions.channelLabel }
+      : !actions?.pendingToolCallIds.has(part.toolCallId)
+        ? { part }
+        : {
+            part,
+            addToolOutput: (output: unknown) =>
+              actions.addToolOutput({ tool: name, toolCallId: part.toolCallId, output }),
+            dismiss: dismissToolCall ? () => dismissToolCall(part.toolCallId) : undefined,
+          };
+
+    if (renderer.panel) {
+      return (
+        <PanelToolCard
+          label={actions?.toolLabels?.[name] ?? name}
+          props={props}
+          renderer={renderer}
+        />
+      );
     }
 
-    if (!actions?.pendingToolCallIds.has(part.toolCallId)) return <renderer.render part={part} />;
-
-    const { dismissToolCall } = actions;
-
-    return (
-      <renderer.render
-        part={part}
-        addToolOutput={(output) =>
-          actions.addToolOutput({ tool: name, toolCallId: part.toolCallId, output })
-        }
-        dismiss={dismissToolCall ? () => dismissToolCall(part.toolCallId) : undefined}
-      />
-    );
+    return <renderer.render {...props} />;
   }
 
   return <GenericToolPart name={name} part={part} />;

@@ -15,6 +15,7 @@ import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-h
 import { iconRegistry } from '../../icons/registry.js';
 import { useChatPanelNav } from '../panel/panel-nav.js';
 import { ViewerLoading, ViewerNotice } from '../panel/viewers/notice.js';
+import { useToolActions } from '../tool-actions.js';
 import { useArtifact, useArtifacts } from './context.js';
 import { artifactSaveStatus } from './store.js';
 import type {
@@ -53,6 +54,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   const nav = useChatPanelNav();
   const artifacts = useArtifacts();
   const state = useArtifact(entry.id);
+  const ask = useToolActions()?.ask;
   const [actions, setActions] = useState<readonly ArtifactAction[]>([]);
   const body = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -229,6 +231,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
                 revision: record.revision,
                 updatedBy: record.updatedBy,
               }}
+              {...(ask ? { askAgent: ask } : {})}
               setActions={setActions}
               setContent={setContent}
               setPanelContext={setPanelContext}
