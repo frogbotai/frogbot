@@ -36,3 +36,17 @@ export type ChatManifest<TModel extends string = string> = {
   /** The person's detail level, saved on their account page; it wins over every default set in code. */
   detail?: ChatDetail;
 };
+
+/**
+ * The `data-panel-context` part a chat message carries for what the side panel showed when it was
+ * sent: a pointer the model can read through its tools, never the content itself.
+ */
+export type PanelContextPartData = {
+  /** What it is, for example `file` or `record`. */
+  kind: string;
+  /** Its id within its kind; a record's is `<collection>/<id>`. */
+  id: string;
+  label: string;
+  /** Text the person selected in it, if any. */
+  selection?: string;
+};

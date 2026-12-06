@@ -29,6 +29,14 @@ describe('limitText', () => {
     );
   });
 
+  it('cuts at the limit when the last line break is far before it', () => {
+    const limited = limitText({ text: `Title\n${'a'.repeat(70_000)}`, filename });
+
+    expect(limited).toBe(
+      `Title\n${'a'.repeat(59_994)}\n[report.docx: showing the first 60,000 of 70,006 characters]`,
+    );
+  });
+
   it('never splits a surrogate pair at the limit', () => {
     const text = `${'a'.repeat(59_999)}😀${'b'.repeat(10)}`;
 

@@ -3,7 +3,6 @@ export {
   ArtifactProvider,
   ArtifactStreamPart,
   ArtifactView,
-  ArtifactViewer,
   useArtifact,
 } from '../chat/artifact.js';
 export type {

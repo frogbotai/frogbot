@@ -50,6 +50,7 @@ export type { ComposerMention, ComposerPrompt } from '../chat/composer/prompt.js
 export { composerParts } from '../chat/composer/prompt.js';
 export type { ComposerSelectOption, ComposerSelectProps } from '../chat/composer-select.js';
 export { ComposerSelect } from '../chat/composer-select.js';
+export type { ChatContextPart } from '../chat/context-chips.js';
 export { copyMarkdown } from '../chat/copy-markdown.js';
 export type { DataPartValue, DataRenderer } from '../chat/data-part.js';
 export { DataPart } from '../chat/data-part.js';
@@ -103,6 +104,24 @@ export type {
 export { ModelSelector } from '../chat/model-selector.js';
 export type { PageContextButtonProps, PageContextTab } from '../chat/page-context-button.js';
 export { PageContextButton } from '../chat/page-context-button.js';
+export { ChatPanel } from '../chat/panel/chat-panel.js';
+export { coreFileViewers } from '../chat/panel/core-viewers.js';
+export type { ChatPanelLocalFile, ChatRecordPanelProps } from '../chat/panel/entries.js';
+export {
+  fileEntry,
+  localFileEntry,
+  recordEntry,
+  usePanelContextParts,
+} from '../chat/panel/entries.js';
+export { FileView } from '../chat/panel/file-view.js';
+export type {
+  FileViewer,
+  FileViewerCaps,
+  FileViewerProps,
+  PanelFile,
+} from '../chat/panel/file-viewers.js';
+export { fileMediaType, matchFileViewer } from '../chat/panel/file-viewers.js';
+export { type ChatPanelNav, useChatPanelNav } from '../chat/panel/panel-nav.js';
 export type { ChatProviderValue } from '../chat/provider.js';
 export { ChatProvider, useChatProvider } from '../chat/provider.js';
 export type { ProviderLogoProps } from '../chat/provider-logo.js';

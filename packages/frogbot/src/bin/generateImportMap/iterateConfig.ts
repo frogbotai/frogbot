@@ -93,6 +93,7 @@ export function iterateConfig({
     chat?: {
       AssistantMessageActions?: string;
       Chat?: string;
+      fileViewers?: Array<{ Component?: string }>;
       Greeting?: string;
       toolComponents?: Record<string, Record<string, string>>;
       UserMessageActions?: string;
@@ -103,6 +104,8 @@ export function iterateConfig({
   addToImportMap(chatComponents.chat?.Greeting);
   addToImportMap(chatComponents.chat?.UserMessageActions);
   addToImportMap(chatComponents.chat?.AssistantMessageActions);
+
+  for (const viewer of chatComponents.chat?.fileViewers ?? []) addToImportMap(viewer.Component);
 
   for (const components of Object.values(chatComponents.chat?.toolComponents ?? {})) {
     for (const component of Object.values(components)) addToImportMap(component);

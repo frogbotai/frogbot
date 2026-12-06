@@ -95,7 +95,7 @@ Its `/` commands, `@` mention sources, features, and prompt history come from [`
 2. A `text` part.
 3. A `data-mention` part per chip, with its `ComposerMention` as `data`.
 
-FrogBot's server leaves `data-mention` parts out of the model's messages, so the model reads `@label` in the text. `MessagePart` renders nothing for them.
+The model reads `@label` in the text, and FrogBot's server turns each `data-mention` part into a pointer beside it, `Mentioned: {"source":"pages","id":"docs","label":"Docs"}`, with any other client data dropped; see [Context the agent gets](/chat/side-panel#context-the-agent-gets). `MessagePart` renders nothing for them.
 
 ## Composer attachments
 

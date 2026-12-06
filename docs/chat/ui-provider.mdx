@@ -55,6 +55,9 @@ The REST adapter reads renamed chat, message, and asset collection slugs from `/
 | `detail` | `'verbose' \| 'normal' \| 'focus'` | Each agent's `chat.detail` | How much of a turn's work every `<Chat>` under the provider shows. See [Detail levels](/chat/overview#detail-levels). A `<Chat detail>`, and the level the person saved on their account page, win over it. |
 | `composerHistory` | `ComposerHistoryStorage` | `localStorage` | Where sent prompts are kept for Up and Down. See [Composer history storage options](/chat/ui-registries#composer-history-storage-options). |
 | `faviconUrl` | `(pageUrl: string) => string \| undefined` | — | The site icon `LinkList` shows for a page when its row has no `favicon`, or that icon fails. Without either, or when this returns `undefined` or the image fails, the row shows the host's first letter. The admin chat sets it from [`admin.chat.faviconUrl`](/chat/overview#site-icons-in-link-rows). See [Link lists](/chat/ui-registries#link-lists). |
+| `fileViewers` | `FileViewer[]` | `[]` | Viewers for files opened in the side panel, tried before the built-in ones. See [File viewers](/chat/side-panel#file-viewers). |
+| `recordPanel` | `ComponentType<{ collection, id }>` | — | Shows a record in the side panel, with its own bar. With it, a cited record opens in the panel; the admin chat passes the record panel. See [Chat side panel](/chat/side-panel). |
+| `recordFromHref` | `(href: string) => { collection, id } \| undefined` | — | The record a link in an answer points at. With `recordPanel`, a plain click on such a link opens the record in the side panel. The admin chat reads its own edit page links. |
 | `sourceHref` | `({ collection, id }) => string \| undefined` | — | The link for a record a tool cited, such as a [`searchTool`](/search/overview#search-from-an-agent) hit. Each message lists its sources under the answer; a record's title links here, and without it the title is plain text. The admin chat links to the record's edit page. |
 
 `ChatProvider` calls the adapter's `loadManifest` once per adapter and aborts it on unmount.
@@ -65,7 +68,9 @@ The REST adapter reads renamed chat, message, and asset collection slugs from `/
 | Fails | `errorContent` |
 | Resolves to `null` | `disabledContent` |
 
-`useChatProvider()` returns `{ adapter, manifest, error, loading, toolRenderers, dataRenderers, commands, mentionSources, composerFeatures, composerHistory, faviconUrl, sourceHref }`.
+`useChatProvider()` returns `{ adapter, manifest, error, loading, toolRenderers, dataRenderers, commands, mentionSources, composerFeatures, composerHistory, faviconUrl, fileViewers, recordPanel, recordFromHref, sourceHref }`.
+
+A `ChatProvider` inside another inherits `fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref` and `faviconUrl` when it doesn't set them. A custom admin `Chat` that wraps `<Chat>` in its own provider to add `mentionSources` or `commands` keeps the admin's [side panel](/chat/side-panel) behaviour.
 
 ## REST adapter options
 

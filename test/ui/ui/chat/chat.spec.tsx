@@ -262,6 +262,41 @@ describe('Chat', () => {
     );
   });
 
+  it('sends context parts with each message until their chip is removed', async () => {
+    const context = {
+      type: 'data-panel-context' as const,
+      data: { kind: 'file', id: '12', label: 'report.pdf' },
+    };
+
+    render(<Chat agent="support" contextParts={[context]} />);
+
+    expect(screen.getByRole('list', { name: 'Context' }).textContent).toBe('report.pdf');
+
+    type('Summarise');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenCalledWith({
+        parts: [{ type: 'text', text: 'Summarise' }, context],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove report.pdf' }));
+
+    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+
+    type('Again');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Again' }],
+        metadata: { source: 'ui' },
+      }),
+    );
+  });
+
   it('uploads long pasted text and sends it as a pasted file reference', async () => {
     setAdapter('assets');
 
