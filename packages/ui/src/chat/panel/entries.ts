@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
+import { useArtifact } from '../artifacts/context.js';
 import type { ChatContextPart } from '../context-chips.js';
 
 /** The entry kinds the chat panel has a view for. */
@@ -21,18 +22,30 @@ export function isNamedPanelEntry(entry: SidePanelEntry): boolean {
  */
 export function usePanelContextParts(): ChatContextPart[] {
   const entry = useSidePanel()?.entry;
+  const artifact = useArtifact(entry?.kind === 'artifact' ? entry.id : undefined);
+  const context = artifact.context;
+  const label = context?.label ?? artifact.record?.title ?? entry?.label;
+  const selection = context?.selection;
 
-  return useMemo(
+  return useMemo<ChatContextPart[]>(
     () =>
-      entry && entry.data === undefined && isNamedPanelEntry(entry)
+      entry &&
+      entry.data === undefined &&
+      label &&
+      (entry.kind === 'artifact' ? artifact.record !== undefined : isNamedPanelEntry(entry))
         ? [
             {
               type: 'data-panel-context',
-              data: { kind: entry.kind, id: entry.id, label: entry.label },
+              data: {
+                kind: entry.kind,
+                id: entry.id,
+                label,
+                ...(selection ? { selection } : {}),
+              },
             },
           ]
         : [],
-    [entry],
+    [artifact.record, entry, label, selection],
   );
 }
 

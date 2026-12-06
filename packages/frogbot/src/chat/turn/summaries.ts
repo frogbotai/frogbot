@@ -207,8 +207,13 @@ export function summarizeRun({
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Whether a tool's card stays out of folded lines: it has one, and `ownRow` (client tools by default). */
+/**
+ * Whether a tool's card stays out of folded lines: a tool that changes an artifact always does, any
+ * other one when it has a card and `ownRow` (client tools by default).
+ */
 export function keepsOwnRow(tool: AnyTool): boolean {
+  if (!isClientTool(tool) && tool.artifact) return true;
+
   return tool.component !== undefined && (tool.ownRow ?? isClientTool(tool));
 }
 

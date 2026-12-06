@@ -35,6 +35,8 @@ export type ChatManifest<TModel extends string = string> = {
   speak?: boolean;
   /** The person's detail level, saved on their account page; it wins over every default set in code. */
   detail?: ChatDetail;
+  /** The app has a file store: the adapter's `saveFile` may be called. */
+  files?: boolean;
 };
 
 /**

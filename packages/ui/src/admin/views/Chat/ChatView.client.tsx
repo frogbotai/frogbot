@@ -14,6 +14,7 @@ import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useStat
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import { AgentSelector } from '../../../chat/agent-selector.js';
+import type { ArtifactKinds } from '../../../chat/artifacts/types.js';
 import {
   AgentUnavailableNotice,
   NoAgentsNotice,
@@ -80,6 +81,8 @@ export type ChatViewClientProps = {
   documentPath: string;
   /** An `https` URL with `{host}` that link rows load a site's icon from, or none for letters. */
   faviconTemplate?: string;
+  /** The component for each artifact kind the app's agents use, merged across agents. */
+  artifactKinds?: ArtifactKinds;
   /** The app's viewers for files opened in the side panel, from `admin.components.chat.fileViewers`. */
   fileViewers?: readonly FileViewer[];
   initialChat?: ChatDocument;
@@ -106,6 +109,7 @@ export function ChatViewClient({
   chatsSlug,
   documentPath,
   faviconTemplate,
+  artifactKinds,
   fileViewers,
   initialChat,
   initialMessages,
@@ -186,6 +190,7 @@ export function ChatViewClient({
         adapter={adapter}
         dataRenderers={DATA_RENDERERS}
         faviconUrl={faviconUrl}
+        artifactKinds={artifactKinds}
         fileViewers={fileViewers}
         recordFromHref={(href) =>
           recordFromAdminHref({
@@ -272,7 +277,12 @@ function ChatViewInner({
   userName,
 }: Omit<
   ChatViewClientProps,
-  'chatsSlug' | 'documentPath' | 'faviconTemplate' | 'fileViewers' | 'toolRenderersByAgent'
+  | 'artifactKinds'
+  | 'chatsSlug'
+  | 'documentPath'
+  | 'faviconTemplate'
+  | 'fileViewers'
+  | 'toolRenderersByAgent'
 > & {
   newChatHref: string;
   onChatIdChange: (chatId: string | number | undefined) => void;

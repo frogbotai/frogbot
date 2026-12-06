@@ -11,7 +11,13 @@ describe('ManifestResponse', () => {
       };
       chat:
         | { enabled: false }
-        | { enabled: true; chatsSlug: string; messagesSlug: string; assetsSlug: string };
+        | {
+            enabled: true;
+            chatsSlug: string;
+            messagesSlug: string;
+            assetsSlug: string;
+            artifactsSlug?: string;
+          };
       files?: { slug: string };
       agents: { slug: string; profile?: AgentProfile }[];
       detail?: 'verbose' | 'normal' | 'focus';

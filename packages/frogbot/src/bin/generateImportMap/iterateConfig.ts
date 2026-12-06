@@ -92,6 +92,7 @@ export function iterateConfig({
   const chatComponents = shellComponents as typeof shellComponents & {
     chat?: {
       AssistantMessageActions?: string;
+      artifactKinds?: Record<string, { Component?: string }>;
       Chat?: string;
       fileViewers?: Array<{ Component?: string }>;
       Greeting?: string;
@@ -106,6 +107,10 @@ export function iterateConfig({
   addToImportMap(chatComponents.chat?.AssistantMessageActions);
 
   for (const viewer of chatComponents.chat?.fileViewers ?? []) addToImportMap(viewer.Component);
+
+  for (const kind of Object.values(chatComponents.chat?.artifactKinds ?? {})) {
+    addToImportMap(kind.Component);
+  }
 
   for (const components of Object.values(chatComponents.chat?.toolComponents ?? {})) {
     for (const component of Object.values(components)) addToImportMap(component);

@@ -276,6 +276,26 @@ FrogBot couldn't reach the AI provider.
 
 **Read more:** [AI › Configure providers](/ai/overview#configure-providers)
 
+### <code id="artifact.not-found">artifact.not-found</code>
+
+`404` · Not retryable
+
+Artifact not found in this chat.
+
+**What to do:** Use an artifact ID from this chat, or create one with `artifact_create`.
+
+**Read more:** [Artifacts › Tools](/chat/artifacts#tools)
+
+### <code id="artifact.version-conflict">artifact.version-conflict</code>
+
+`409` · Not retryable
+
+The artifact changed since it was read.
+
+**What to do:** Read `latestContent` and `currentRevision` from `data`, merge your change into it, and save again with that revision.
+
+**Read more:** [Artifacts › Revisions](/chat/artifacts#revisions)
+
 ### <code id="auth.forbidden">auth.forbidden</code>
 
 `403` · Not retryable
