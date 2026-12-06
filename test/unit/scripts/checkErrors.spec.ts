@@ -8,6 +8,7 @@ import {
   docsPage,
   errorsPage,
   headingSlug,
+  mdxText,
 } from '../../../scripts/check-errors.mjs';
 
 const PAGES: Record<string, { title: string; headings: Map<string, string> }> = {
@@ -287,6 +288,14 @@ describe('errorsPage', () => {
         '',
         '**Read more:** [Authentication › Sign in](/authentication/overview#sign-in)',
       ].join('\n'),
+    );
+  });
+});
+
+describe('mdxText', () => {
+  it('escapes braces and angle brackets that MDX would parse as an expression, outside inline code', () => {
+    expect(mdxText('Send JSON, e.g. {"code":"123456"}, or `{ path }` as <body>.')).toBe(
+      'Send JSON, e.g. \\{"code":"123456"\\}, or `{ path }` as \\<body>.',
     );
   });
 });
