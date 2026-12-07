@@ -467,6 +467,22 @@ describe('frogbot deploy: the name', () => {
     await expect(stat(join(root, '.frogbot'))).rejects.toThrow();
   });
 
+  it('gives a taken name the name_taken code in the --json result', async () => {
+    const { dojo, run, signIn } = await setup();
+
+    await signIn();
+    dojo.createReply = { status: 409, body: { error: 'name_taken' } };
+
+    const result = await run(['--no-data', '--name', 'deals', '--json']);
+
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stdout().join('\n'))).toMatchObject({
+      ok: false,
+      code: 'name_taken',
+      error: 'The name "deals" is taken on Dojo. Rerun with --name <another name>.',
+    });
+  });
+
   it("keeps Payload's message for another field error on slug", async () => {
     const { dojo, run, signIn } = await setup();
 

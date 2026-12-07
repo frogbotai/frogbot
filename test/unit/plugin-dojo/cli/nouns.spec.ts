@@ -595,6 +595,26 @@ describe('frogbot dojo <noun> <verb>', () => {
     });
   });
 
+  it('treats a retired name as taken under --json', async () => {
+    const { dojo, env, cwd } = await setup();
+    const result = testIO({ cwd, env });
+    const retired =
+      '"deal-flow" belonged to a deleted app, so no app can use it again. Choose another name.';
+
+    dojo.createReply = {
+      status: 409,
+      body: { errors: [{ name: 'APIError', message: retired, data: { code: 'conflict' } }] },
+    };
+
+    expect(await runDojo(['apps', 'create', 'Deal Flow', '--json'], result.io)).toBe(1);
+    expect(JSON.parse(result.stdout().join('\n'))).toEqual({
+      ok: false,
+      code: 'name_taken',
+      error: 'The name "deal-flow" is taken on Dojo. Choose another.',
+      status: 409,
+    });
+  });
+
   it('lists a free preview that has a machine as started, as apps get does', async () => {
     const { dojo, env, cwd } = await setup();
     const result = testIO({ cwd, env });
