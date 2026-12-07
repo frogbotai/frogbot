@@ -3,7 +3,9 @@ import { linkedApp } from './command.js';
 import type { DojoClient } from './dojo.js';
 import { dojoJSON, segment } from './dojo.js';
 import { ShareError } from './error.js';
+import type { DojoIO } from './io.js';
 import { dojoProgram, done } from './io.js';
+import { folderAppStop } from './link.js';
 import { appAddress, whereEquals } from './nouns/resolve.js';
 
 type LiveApp = {
@@ -29,11 +31,15 @@ type Deploy = {
 
 const editorNeeded = 'editor or owner access to the app';
 
-async function readApp(dojo: DojoClient, ref: string): Promise<LiveApp & { url: string }> {
+async function readApp(
+  io: Pick<DojoIO, 'cwd'>,
+  dojo: DojoClient,
+  ref: string,
+): Promise<LiveApp & { url: string }> {
   const app = await dojoJSON<Partial<LiveApp>>(dojo, `/api/apps/${segment(ref)}/cli`, {
     what: `Couldn't find the app "${ref}"`,
     needs: editorNeeded,
-  });
+  }).catch((error: unknown) => folderAppStop(io.cwd, ref, error));
 
   if ((typeof app.id !== 'string' && typeof app.id !== 'number') || typeof app.slug !== 'string') {
     throw new ShareError("Couldn't read the app: Dojo sent no id or slug.");
@@ -67,7 +73,7 @@ const status: Verb = {
     "Show the app's address, whether it's running, and its last deploy. Exits 1 when that deploy failed.",
   args: '[app]',
   run: async ({ io, dojo, positionals: [ref = ''] }) => {
-    const app = await readApp(dojo(), ref);
+    const app = await readApp(io, dojo(), ref);
     const [last] = await recentDeploys(dojo(), app, 1);
     const state = app.status ?? (app.started ? 'live' : 'not_deployed');
 
@@ -111,7 +117,7 @@ const open: Verb = {
   summary: "Print the app's live address, and open it when there's a terminal.",
   args: '[app]',
   run: async ({ io, dojo, positionals: [ref = ''] }) => {
-    const app = await readApp(dojo(), ref);
+    const app = await readApp(io, dojo(), ref);
     const opened = io.isTTY && !io.json;
 
     done(io, { app: app.slug, url: app.url, opened }, [app.url]);
@@ -124,9 +130,25 @@ const rollback: Verb = {
   summary:
     'Put back the newest healthy version that went live before the current one, or the deployment you name. Prints the command that undoes it.',
   args: '[id]',
-  run: async ({ io, dojo, positionals: [id] }) => {
+  flags: {
+    app: {
+      type: 'string',
+      value: 'slug',
+      help: "The app to roll back. Default: the folder's app.",
+    },
+  },
+  run: async ({ io, dojo, values, positionals: [id] }) => {
     const program = dojoProgram(io.program);
-    const app = await readApp(dojo(), await linkedApp(io, `Usage: ${program} rollback [id]`));
+    const named = typeof values.app === 'string' ? values.app : undefined;
+    const ref =
+      named ??
+      (await linkedApp(
+        io,
+        `Usage: ${program} rollback [id] --app <slug>, or ${program} deployments rollback <app> <id>.`,
+      ));
+
+    const app = await readApp(io, dojo(), ref);
+    const appFlag = named === undefined ? '' : ` --app ${app.slug}`;
     const target = id ?? (await previousLive(dojo(), app, program));
     const replaced = app.deployment ?? null;
 
@@ -140,8 +162,8 @@ const rollback: Verb = {
 
     done(io, { app: app.slug, rolledBackTo: target, replaced, deploymentId }, [
       `[frogbot] Rolling ${app.slug} back${from} to ${target} as deployment ${deploymentId}. If it can't start, the current version keeps running.`,
-      `${program} status shows when it's live.`,
-      ...(replaced === null ? [] : [`Undo with ${program} rollback ${replaced}.`]),
+      `${program} status${named === undefined ? '' : ` ${app.slug}`} shows when it's live.`,
+      ...(replaced === null ? [] : [`Undo with ${program} rollback ${replaced}${appFlag}.`]),
     ]);
   },
 };
@@ -175,7 +197,9 @@ async function previousLive(dojo: DojoClient, app: LiveApp, program: string): Pr
     );
 
   if (!target) {
-    throw new ShareError(`${app.slug} has no earlier healthy version to go back to. ${listed}`, 2);
+    throw new ShareError(`${app.slug} has no earlier healthy version to go back to. ${listed}`, 1, {
+      code: 'NOTHING_TO_ROLL_BACK',
+    });
   }
 
   return String(target.id);

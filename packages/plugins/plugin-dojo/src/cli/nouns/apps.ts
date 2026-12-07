@@ -18,19 +18,20 @@ type App = {
   workspace: string | number | { id: string | number };
   domain?: string | null;
   startedAt?: string | null;
+  runtime?: { machine?: string | null } | null;
 };
 
 const ownerNeeded = 'owner access to the app';
 const adminNeeded = 'Admin access to the app';
 
-const shown = ({ id, name, slug, workspace, domain, startedAt }: App) => ({
+const shown = ({ id, name, slug, workspace, domain, startedAt, runtime }: App) => ({
   id,
   name,
   slug,
   workspace: typeof workspace === 'object' ? workspace.id : workspace,
   url: appAddress(slug),
   domain: domain ?? null,
-  started: Boolean(startedAt),
+  started: Boolean(startedAt || runtime?.machine),
 });
 
 /**
@@ -141,7 +142,10 @@ export const apps: Noun = {
           const stop = await dojoStop(created.clone(), "Dojo couldn't create the app");
 
           if (nameTaken(created.status, (await dojoError(created)).body)) {
-            throw new ShareError(`The name "${appSlug}" is taken on Dojo. Choose another.`);
+            throw new ShareError(`The name "${appSlug}" is taken on Dojo. Choose another.`, 1, {
+              code: 'name_taken',
+              status: created.status,
+            });
           }
 
           throw stop;

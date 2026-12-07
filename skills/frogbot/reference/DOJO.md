@@ -10,16 +10,16 @@ The commands come from `dojo()` (`@frogbotai/plugin-dojo`). `npx frogbot dojo <c
 
 Run these in the app's folder:
 
-| Command                                 | Does                                                                                                                                                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npx frogbot deploy`                    | Ships this folder, the first time and every time after.                                                                                                                                                      |
-| `npx frogbot dojo status`               | The address, the status (`live`, `paused`, `deploying`, `failed`, `not_deployed`, `removed`), and the last deploy; exits `1` when it failed.                                                                 |
-| `npx frogbot dojo logs [--follow]`      | The runtime log; when the last deploy failed, its build or start log instead, with the error. Exits `0` either way.                                                                                          |
-| `npx frogbot dojo open`                 | Prints the live address. It opens a browser only at a terminal, so it never opens one for you.                                                                                                               |
-| `npx frogbot dojo rollback [id]`        | Puts back the newest healthy version that went live before the current one, or the deployment you name. It doesn't ask; it prints `Undo with … rollback <id>`: pass that on. With nothing live it exits `1`. |
-| `npx frogbot dojo env set KEY=value...` | Sets keys; the app restarts once. The first argument is an app only when it has no `=`.                                                                                                                      |
+| Command                                 | Does                                                                                                                                                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx frogbot deploy`                    | Ships this folder, the first time and every time after.                                                                                                                                                                           |
+| `npx frogbot dojo status`               | The address, the status (`live`, `paused`, `deploying`, `failed`, `not_deployed`, `removed`), and the last deploy; exits `1` when it failed.                                                                                      |
+| `npx frogbot dojo logs [--follow]`      | The runtime log; when the last deploy failed, its build or start log instead, with the error. Exits `0` either way.                                                                                                               |
+| `npx frogbot dojo open`                 | Prints the live address. It opens a browser only at a terminal, so it never opens one for you.                                                                                                                                    |
+| `npx frogbot dojo rollback [id]`        | Puts back the newest healthy version that went live before the current one, or the deployment you name. It doesn't ask; it prints `Undo with … rollback <id>`: pass that on. With nothing live, or nothing earlier, it exits `1`. |
+| `npx frogbot dojo env set KEY=value...` | Sets keys; the app restarts once. The first argument is an app only when it has no `=`.                                                                                                                                           |
 
-Each also takes an app's slug to act on another app: `status deals`, `logs deals`, `open deals`. `rollback` acts on the folder's app only; `deployments rollback <app> <id>` names another.
+Each also takes an app's slug to act on another app: `status deals`, `logs deals`, `open deals`. `rollback` takes `--app <slug>` instead: `rollback --app deals`. A folder whose app was deleted gets `not_found` with the next step: delete `.frogbot/app.json` to deploy it as a new app.
 
 ## Rules
 
@@ -65,7 +65,7 @@ Add `--json` whenever you read a result to act on it: stdout then holds one JSON
 ## Signing In
 
 - `npx frogbot dojo login` signs in with a code the user confirms in the browser, and the first sign-in makes their Dojo account. It prints the link and `Code: <code>` on their own lines and waits, as `deploy` does: run it where you can read its output while it waits, and pass both on. Any command that needs a sign-in starts the same flow.
-- `npx frogbot dojo whoami` prints `[frogbot] Signed in to <url> as <email>.`, then one `<slug>  <name>` line per workspace. It exits `1` when nobody is signed in.
+- `npx frogbot dojo whoami` prints `[frogbot] Signed in to <url> as <email>.`, then one `<slug>  <name>` line per workspace. When nobody is signed in it exits `3` with `code: "NOT_SIGNED_IN"` and starts no sign-in, so it answers "am I signed in?".
 - `npx frogbot dojo logout` revokes the stored sign-in and forgets it.
 - `FROGBOT_DOJO_TOKEN`, a Dojo API key, signs every command in ahead of the stored sign-in. When Dojo refuses it, the command exits `3` instead of opening a browser sign-in. In CI with no token and no sign-in, commands exit `3` at once.
 
@@ -73,7 +73,7 @@ Add `--json` whenever you read a result to act on it: stdout then holds one JSON
 
 - `npx frogbot dojo apps list [--workspace <slug>]` prints `<slug>  <url>` for every app the user can see.
 - `npx frogbot dojo apps get <app>` prints the address, `Started: yes` or `Started: not yet`, and `Your access: use|editor|owner`.
-- `npx frogbot dojo apps create <name> [--workspace <slug>]` makes an empty app to deploy to later. When the name is taken, ask for another. When the workspace's plan doesn't cover another app, it prints the upgrade link and waits for the payment; pass the link on.
+- `npx frogbot dojo apps create <name> [--workspace <slug>]` makes an empty app to deploy to later. When the name is taken (`code: "name_taken"`), ask for another. When the workspace's plan doesn't cover another app, it prints the upgrade link and waits for the payment; pass the link on.
 - `npx frogbot dojo apps rename <app> <name>` changes the name; the slug and address stay. Owners only.
 - `npx frogbot dojo apps create <name> --template <template>` builds the new app from a template, named by id or name, and prints its first deployment's id; a template saved in a workspace makes the app in that workspace. Follow it with `deployments logs <id> --follow`. `npx frogbot dojo templates list` prints `<id>  <name>  <summary>` for FrogBot's templates and the ones saved in the user's workspaces.
 - `npx frogbot dojo apps delete <app> --yes` moves the app to Trash: it stops at once and Dojo deletes it, its versions and its data for good after 30 days. Owners only, and only after the user says yes to the question above.
@@ -114,7 +114,7 @@ An app's environment keys on Dojo. Owners only.
 - `npx frogbot dojo env set <app> KEY=value...` sets one or more keys. Values go only as `KEY=value` arguments; there is no file or stdin option. Tell the user first that the live app restarts once. It prints `[frogbot] Set 1 key on <app>. It restarts once.`
 - `npx frogbot dojo env unset <app> KEY... --yes` removes keys, after the question above; the app restarts once. In the app's folder every argument is a key: leave `<app>` out, and name another app with `--app <slug>`. Outside one, the first argument is the app.
 
-Keys in the local `.env` reach Dojo on the first `deploy`; on later deploys, pass `--update-keys` to send local values that differ from live, or use `env set`.
+Keys in the local `.env` reach Dojo on the first `deploy`; on later deploys, pass `--update-keys` to send local values that differ from live, or use `env set`. A later deploy without it keeps the live values, and `deploy --json` lists their names in `result.keysKeptLive`.
 
 ## Custom Domain
 
