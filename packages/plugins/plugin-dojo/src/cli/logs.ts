@@ -6,6 +6,7 @@ import { createDojo, dojoJSON, segment } from './dojo.js';
 import { dojoStop, reportStop, ShareError } from './error.js';
 import type { DojoIO } from './io.js';
 import { done, say } from './io.js';
+import { folderAppStop } from './link.js';
 import { findApp, whereEquals } from './nouns/resolve.js';
 
 const usage = (program: string, short?: boolean) =>
@@ -71,9 +72,15 @@ async function logs(
 
   await dojo.signIn();
 
-  if (build && (await failedBuild(dojo, app, io))) return 0;
+  const fromFolder = async (error: unknown): Promise<never> => {
+    if (named === undefined) return folderAppStop(io.cwd, app, error);
 
-  const first = await read(dojo, app, null);
+    throw error;
+  };
+
+  if (build && (await failedBuild(dojo, app, io).catch(fromFolder))) return 0;
+
+  const first = await read(dojo, app, null).catch(fromFolder);
 
   if (io.json) {
     done(io, { source: 'runtime', ...first });
