@@ -73,14 +73,28 @@ describe('signing in', () => {
     ]);
   });
 
-  it('tells whoami to log in instead of signing in itself', async () => {
+  it('tells whoami to log in instead of signing in itself, with the sign-in exit', async () => {
     const { dojo, run } = await setup();
     const result = await run(['whoami']);
 
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(3);
     expect(result.stderr()).toEqual([
       `[frogbot] Not signed in to ${dojo.url}. Run frogbot dojo login.`,
     ]);
+    expect(dojo.requests).toEqual([]);
+  });
+
+  it('answers whoami --json with NOT_SIGNED_IN and needs sign-in', async () => {
+    const { dojo, run } = await setup();
+    const result = await run(['whoami', '--json']);
+
+    expect(result.code).toBe(3);
+    expect(JSON.parse(result.stdout().join('\n'))).toEqual({
+      ok: false,
+      code: 'NOT_SIGNED_IN',
+      error: `Not signed in to ${dojo.url}. Run frogbot dojo login.`,
+      needs: 'sign-in',
+    });
     expect(dojo.requests).toEqual([]);
   });
 

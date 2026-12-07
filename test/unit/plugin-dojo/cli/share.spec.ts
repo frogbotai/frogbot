@@ -492,6 +492,27 @@ describe('frogbot deploy: the name', () => {
       "[frogbot] Dojo couldn't create the app: The following field is invalid: slug",
     ]);
   });
+
+  it("adds the --name hint to Dojo's words for a retired name", async () => {
+    const { root, dojo, run, signIn } = await setup();
+    const retired =
+      '"deals" belonged to a deleted app, so no app can use it again. Choose another name.';
+
+    await signIn();
+
+    dojo.createReply = {
+      status: 409,
+      body: { errors: [{ name: 'APIError', message: retired, data: { code: 'conflict' } }] },
+    };
+
+    const result = await run(['--no-data', '--name', 'deals']);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr()).toEqual([
+      `[frogbot] Dojo couldn't create the app: ${retired} Rerun with --name <another name>.`,
+    ]);
+    await expect(stat(join(root, '.frogbot'))).rejects.toThrow();
+  });
 });
 
 describe('frogbot deploy: as an editor', () => {
