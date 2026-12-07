@@ -141,7 +141,10 @@ export const apps: Noun = {
         if (!created.ok) {
           const stop = await dojoStop(created.clone(), "Dojo couldn't create the app");
 
-          if (nameTaken(created.status, (await dojoError(created)).body)) {
+          if (
+            created.status === 409 ||
+            nameTaken(created.status, (await dojoError(created)).body)
+          ) {
             throw new ShareError(`The name "${appSlug}" is taken on Dojo. Choose another.`, 1, {
               code: 'name_taken',
               status: created.status,

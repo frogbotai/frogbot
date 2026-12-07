@@ -357,6 +357,8 @@ async function createApp({
     if (nameTaken(created.status, (await dojoError(created)).body)) {
       throw new ShareError(
         `The name "${slug}" is taken on Dojo. Rerun with --name <another name>.`,
+        1,
+        { code: 'name_taken', status: created.status },
       );
     }
 

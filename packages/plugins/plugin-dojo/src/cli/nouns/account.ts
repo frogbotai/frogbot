@@ -31,7 +31,14 @@ export const account: Record<string, Verb | RawVerb> = {
       const user = await dojo().currentUser();
 
       if (!user && io.env.FROGBOT_DOJO_TOKEN) {
-        throw new ShareError(`Dojo didn't accept FROGBOT_DOJO_TOKEN at ${dojo().url}.`);
+        throw new ShareError(
+          `Dojo didn't accept FROGBOT_DOJO_TOKEN at ${dojo().url}.`,
+          needsSignIn,
+          {
+            code: 'NOT_SIGNED_IN',
+            needs: 'sign-in',
+          },
+        );
       }
 
       if (!user) {
