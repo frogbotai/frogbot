@@ -138,8 +138,9 @@ export async function CollectionQueryWidget(props: Props) {
                       ))}
                       {dateSort ? (
                         <RowDate
-                          done={useAsDone ? getPath(doc, useAsDone) === true : false}
+                          done={useAsDone ? getPath(doc, useAsDone) === true : undefined}
                           field={dateField}
+                          savedTimeZone={sortField ? doc[`${sortField}_tz`] : undefined}
                           value={sortField ? doc[sortField] : (doc.updatedAt ?? doc.createdAt)}
                         />
                       ) : null}

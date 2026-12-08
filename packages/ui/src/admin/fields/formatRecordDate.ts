@@ -5,6 +5,8 @@ import { hourCycleFor, plainSpaces, type WeekDay } from '../../calendar/core/loc
 
 /** The parts of a date field that decide how its value reads. */
 export type RecordDateField = {
+  /** The field's path in the row, such as `schedule.startsAt` inside a group. */
+  accessor?: string;
   admin?: { date?: { displayFormat?: string; pickerAppearance?: string } };
   name?: string;
   timezone?: unknown;
@@ -53,13 +55,32 @@ export function readDateSettings(admin: { custom?: unknown; dateFormat?: string 
   };
 }
 
-/** The zone a timezone date field was saved in, from its `<name>_tz` sibling, as Payload's `DateCell` reads it. */
+/**
+ * The zone a timezone date field was saved in, from its `<path>_tz` sibling, as Payload's
+ * `DateCell` reads it. The path is the field's `accessor` (`schedule.startsAt`), else its name.
+ */
 export function savedTimeZone(field: RecordDateField, row: unknown): string | undefined {
-  if (!field.timezone || !field.name || typeof row !== 'object' || row === null) return undefined;
+  const path = field.accessor || field.name;
 
-  const zone = (row as Record<string, unknown>)[`${field.name}_tz`];
+  if (!field.timezone || !path || typeof row !== 'object' || row === null) return undefined;
+
+  const zone = `${path}_tz`
+    .split('.')
+    .reduce<unknown>(
+      (parent, key) =>
+        typeof parent === 'object' && parent !== null
+          ? (parent as Record<string, unknown>)[key]
+          : undefined,
+      row,
+    );
 
   return typeof zone === 'string' && zone ? zone : undefined;
+}
+
+function isDateOnly(field: RecordDateField): boolean {
+  const appearance = field.admin?.date?.pickerAppearance;
+
+  return appearance === 'dayOnly' || appearance === 'monthOnly';
 }
 
 /** The date-fns pattern a field asks for: its own `displayFormat`, else the app's `dateFormat`. */
@@ -89,7 +110,11 @@ function toWall(value: unknown, timeZone: string | undefined): TZDate | undefine
   if (typeof value === 'string') {
     const day = DATE_ONLY.exec(value);
 
-    if (day) return new TZDate(Number(day[1]), Number(day[2]) - 1, Number(day[3]), timeZone);
+    if (day) {
+      const [year, month, date] = [Number(day[1]), Number(day[2]) - 1, Number(day[3])];
+
+      return timeZone ? new TZDate(year, month, date, timeZone) : new TZDate(year, month, date);
+    }
 
     if (!ISO_DATE.test(value)) return undefined;
   }
@@ -213,7 +238,8 @@ function defaultText({
  * then the app's `admin.dateFormat` when it set one, then FrogBot's default: "Today",
  * "Tomorrow" and "Yesterday" for near days, "Dec 11" otherwise ("Dec 11, 2027" in another year),
  * with the time for date-and-time fields ("Tomorrow 9:30 AM") and "5m ago" for `createdAt` and
- * `updatedAt`. The zone is the field's saved zone, else the viewer's, so the server and the
+ * `updatedAt`. The zone is the field's saved zone, else UTC for a day-only or month-only field
+ * (Payload stores those at 12:00 UTC, so the day is the same in every zone), else the viewer's, so the server and the
  * browser write the same text for the same `timeZone` and `now`. `overdue` is set for a day or
  * date-and-time value before today on a record that isn't done (`done: false`). Returns
  * `undefined` for a value that isn't a date.
@@ -227,8 +253,9 @@ export function formatRecordDate(
     ...context
   }: RecordDateContext & { done?: boolean; field: RecordDateField; row?: unknown },
 ): RecordDate | undefined {
-  const timeZone = savedTimeZone(field, row) ?? context.timeZone;
-  const wall = toWall(value, timeZone);
+  const saved = savedTimeZone(field, row);
+  const timeZone = saved ?? context.timeZone;
+  const wall = toWall(value, saved ?? (isDateOnly(field) ? 'UTC' : timeZone));
 
   if (!wall) return undefined;
 
