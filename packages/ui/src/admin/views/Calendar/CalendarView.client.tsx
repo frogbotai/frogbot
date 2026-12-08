@@ -14,7 +14,7 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ClientCollectionConfig, Column } from 'payload';
 import type { ComponentType, CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import {
@@ -117,7 +117,6 @@ function CalendarDocumentEvent({
 
   return (
     <div
-      aria-current={selected || undefined}
       className={recordClassName({ done, selected })}
       data-record-id={String(row.id)}
       onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
@@ -198,7 +197,7 @@ export function CalendarViewClient({
   endDateOnly,
   Event,
   filter,
-  mode,
+  mode: resolvedMode,
   modes,
   optionColors,
   searchIndex,
@@ -246,6 +245,21 @@ export function CalendarViewClient({
 
   const panel = useRecordPanel();
   const saveRecord = useSaveRecord();
+  const viewWidth = useViewWidth();
+  const [autoDay, setAutoDay] = useState<boolean>();
+
+  if (viewWidth !== undefined && autoDay === undefined) {
+    setAutoDay(
+      viewWidth === 'phone' &&
+        panel.openId === undefined &&
+        !searchParams.has('mode') &&
+        (modes ?? ['day']).includes('day'),
+    );
+  } else if (autoDay && viewWidth === 'wide') {
+    setAutoDay(false);
+  }
+
+  const mode: CalendarMode = autoDay && !searchParams.has('mode') ? 'day' : resolvedMode;
   const timeZone = useBrowserTimeZone();
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
@@ -291,7 +305,12 @@ export function CalendarViewClient({
   });
 
   const { setRows } = records;
-  const rows = records.data?.rows ?? [];
+  const rows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
+  const events = useMemo(
+    () => rows.map((row) => (row.id === panel.openId ? { ...row, current: true } : row)),
+    [panel.openId, rows],
+  );
+
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
@@ -334,18 +353,6 @@ export function CalendarViewClient({
   const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
   const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
-
-  const viewWidth = useViewWidth();
-  const opensOnDay =
-    viewWidth === 'phone' &&
-    !searchParams.has('mode') &&
-    mode !== 'day' &&
-    (modes ?? ['day']).includes('day');
-
-  useEffect(() => {
-    if (opensOnDay) navigate('mode', 'day');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when a phone-wide view is first measured
-  }, [opensOnDay]);
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -446,7 +453,7 @@ export function CalendarViewClient({
             date={date}
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
-            events={rows}
+            events={events}
             loading={states.loading}
             mode={mode}
             modes={modes}
