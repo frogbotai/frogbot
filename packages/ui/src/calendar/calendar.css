@@ -222,7 +222,6 @@
     -webkit-line-clamp: var(--collection-calendar-lines, 1);
     line-height: 16px;
     overflow: hidden;
-    overflow-wrap: anywhere;
   }
   .collection-calendar__line {
     align-items: baseline;
@@ -296,7 +295,7 @@
     left: 2px;
     pointer-events: none;
     position: absolute;
-    right: 2px;
+    right: calc(var(--frog-calendar-create-gap) + 2px);
     z-index: 50;
   }
   .frog-calendar__overlay .frog-calendar__event {

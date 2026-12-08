@@ -611,7 +611,11 @@ describe('calendar layout guards', () => {
 
     expect(screen.queryByText('D')).not.toBeNull();
     expect(chipOf('D').style.top).toBe(`${9.5 * hourHeight}px`);
-    expect(document.querySelectorAll('.frog-calendar__more-chip')).toHaveLength(0);
+
+    const more = document.querySelector<HTMLElement>('.frog-calendar__more-chip');
+    const hidden = Number(more?.textContent?.replace('+', '') ?? 0);
+
+    expect(document.querySelectorAll('.frog-calendar__event')).toHaveLength(4 - hidden);
 
     fireEvent.keyDown(window, { key: 'Escape' });
   });

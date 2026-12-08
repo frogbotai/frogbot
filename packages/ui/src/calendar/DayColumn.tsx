@@ -216,7 +216,12 @@ export function DayColumn<T extends CalendarEvent>({
     return { end: bottom, id: event.id, start: top };
   });
 
-  const layout = layoutTimed(items, { columnPx: usablePx, hourPx: hourHeight, selectedId });
+  const layout = layoutTimed(items, {
+    columnPx: usablePx,
+    hourPx: hourHeight,
+    selectedId: preview?.event.id ?? selectedId,
+  });
+
   const placed = items.flatMap(({ id, start }) => {
     const found = layout.boxes.get(id);
 
@@ -299,6 +304,7 @@ export function DayColumn<T extends CalendarEvent>({
       })}
       {layout.more.map((run) => (
         <CalendarMore
+          canEdit={canEdit}
           cell={key}
           cells={shown
             .filter(({ event }) => run.ids.includes(event.id))

@@ -13,6 +13,7 @@ import { type CalendarEventLayout, EventChip } from './EventChip.js';
  * time-grid chips. The chips drag like the grid's own, and starting a drag closes the popover.
  */
 export function CalendarMore<T extends CalendarEvent>({
+  canEdit,
   cell,
   cells,
   children,
@@ -24,6 +25,7 @@ export function CalendarMore<T extends CalendarEvent>({
   style,
   variant,
 }: {
+  canEdit: (event: T) => boolean;
   /** The day the events are drawn in, so a drag shifts them by the right amount. */
   cell: string;
   cells: CalendarCellEvent<T>[];
@@ -68,6 +70,7 @@ export function CalendarMore<T extends CalendarEvent>({
         {cells.map(({ event }) => (
           <EventChip
             cell={cell}
+            disabled={!canEdit(event)}
             dragId={`more:${event.id}:${cell}`}
             event={event}
             key={event.id}

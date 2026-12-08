@@ -27,6 +27,7 @@ import { type CalendarPlacement, useCalendar, type UseCalendarProps } from './us
 
 function MonthCell<T extends CalendarEvent>({
   activeId,
+  canEdit,
   cells,
   date,
   loading,
@@ -34,6 +35,7 @@ function MonthCell<T extends CalendarEvent>({
   renderEvent,
 }: {
   activeId: string | null;
+  canEdit: (event: T) => boolean;
   cells: CalendarCellEvent<T>[];
   date: Date;
   loading?: boolean;
@@ -69,6 +71,7 @@ function MonthCell<T extends CalendarEvent>({
       {visible.map(({ event }) => (
         <EventChip
           cell={key}
+          disabled={!canEdit(event)}
           dragId={`${event.id}:${key}`}
           event={event}
           hidden={activeId === event.id}
@@ -78,6 +81,7 @@ function MonthCell<T extends CalendarEvent>({
       ))}
       {cells.length > visible.length ? (
         <CalendarMore
+          canEdit={canEdit}
           cell={key}
           cells={cells}
           variant="link"
@@ -127,6 +131,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
             <div className={key.startsWith(month) ? '' : 'frog-calendar__month-outside'} key={key}>
               <MonthCell
                 activeId={calendar.activeId}
+                canEdit={props.canEdit ?? (() => true)}
                 cells={calendar.cells.filter((cell) => cell.cell === key)}
                 date={day}
                 loading={props.loading}

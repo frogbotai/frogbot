@@ -69,6 +69,8 @@ function mergePaths(...values: Record<string, unknown>[]): Record<string, unknow
   }, {});
 }
 
+type CalendarEventProps = { row: Row } & Partial<CalendarEventLayout>;
+
 function CalendarDocumentEvent({
   cardColumns,
   collectionConfig,
@@ -81,7 +83,7 @@ function CalendarDocumentEvent({
   cardColumns: Column[];
   collectionConfig: ClientCollectionConfig;
   collectionSlug: string;
-  Event?: ComponentType<{ row: Row }>;
+  Event?: ComponentType<CalendarEventProps>;
   layout?: CalendarEventLayout;
   row: Row;
   timeZone: string;
@@ -122,7 +124,7 @@ function CalendarDocumentEvent({
       title={time ? `${title}, ${time.range}` : undefined}
     >
       {Event ? (
-        <Event row={row} />
+        <Event row={row} {...layout} />
       ) : layout?.density === 'compact' ? (
         <div className="collection-calendar__line">
           <span className="collection-calendar__title">
@@ -195,7 +197,7 @@ export function CalendarViewClient({
   dateOnly?: boolean;
   end?: string;
   endDateOnly?: boolean;
-  Event?: ComponentType<{ row: Row }>;
+  Event?: ComponentType<CalendarEventProps>;
   filter?: Record<string, unknown>;
   mode: CalendarMode;
   modes?: CalendarMode[];
