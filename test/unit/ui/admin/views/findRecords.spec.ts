@@ -9,7 +9,7 @@ const ids = Array.from(
 );
 
 function capture() {
-  const fetch = vi.fn((_url: string, _init: RequestInit) =>
+  const fetch = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) =>
     Promise.resolve({ json: () => Promise.resolve({ docs: [] }), ok: true } as Response),
   );
 
@@ -30,12 +30,12 @@ describe('findRecords', () => {
     const [url, init] = fetch.mock.calls[0];
 
     expect(url).toBe('/api/tasks');
-    expect(init.method).toBe('POST');
-    expect(init.headers).toMatchObject({
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toMatchObject({
       'Content-Type': 'application/x-www-form-urlencoded',
       'X-HTTP-Method-Override': 'GET',
     });
-    expect(Object.fromEntries(new URLSearchParams(String(init.body)))).toEqual({
+    expect(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual({
       depth: '1',
       'where[title][like]': 'standup',
     });
@@ -60,7 +60,7 @@ describe('findRecords', () => {
       },
     });
 
-    const params = new URLSearchParams(String(fetch.mock.calls[0][1].body));
+    const params = new URLSearchParams(String(fetch.mock.calls[0][1]?.body));
 
     expect([...params.keys()].length).toBeLessThan(10);
     expect(params.get('where[and][0][or][1][id][in]')?.split(',')).toEqual(ids);
@@ -79,7 +79,7 @@ describe('findRecords', () => {
       query: { where: { and: [{ tag: { in: ['a,b', 'c'] } }, { id: { not_in: [] } }] } },
     });
 
-    const params = new URLSearchParams(String(fetch.mock.calls[0][1].body));
+    const params = new URLSearchParams(String(fetch.mock.calls[0][1]?.body));
 
     expect(params.get('where[and][0][tag][in][0]')).toBe('a,b');
     expect(params.get('where[and][0][tag][in][1]')).toBe('c');
