@@ -71,7 +71,7 @@ export function formatBarDates({
 
   const to = format(row.end, dateOnly.end, span.last);
 
-  return `${from} – ${to} · ${length} ${length === 1 ? 'day' : 'days'}`;
+  return `${from} – ${to}\u00a0·\u00a0${length}\u00a0${length === 1 ? 'day' : 'days'}`;
 }
 
 /** One field's value as a board card shows it: a user as initials, a date short, the rest as in the list. */
