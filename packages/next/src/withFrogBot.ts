@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { withPayload } from '@payloadcms/next/withPayload';
 import type { NextConfig } from 'next';
 
+import { writeDevTsconfig } from './devTsconfig.js';
 import { writeSlotTsconfig } from './slotTsconfig.js';
 
 type WithFrogBotOptions = {
@@ -184,7 +185,9 @@ export function withFrogBot(
   const supervised = process.env.FROGBOT_SUPERVISED === '1';
   const tsconfigPath = distDir
     ? writeSlotTsconfig(distDir, nextConfig.typescript?.tsconfigPath)
-    : undefined;
+    : process.env.NODE_ENV === 'development'
+      ? writeDevTsconfig(nextConfig.typescript?.tsconfigPath)
+      : undefined;
 
   const buildId =
     process.env.NODE_ENV === 'development'
