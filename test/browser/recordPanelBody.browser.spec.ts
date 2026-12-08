@@ -235,7 +235,9 @@ test('the header sits above the scrolling body, outside what Payload renders', a
   await expect.poll(async () => (await readTodo(page, id)).title).toBe('Pinned header saved');
 });
 
-test('Esc leaves the title first and keeps the panel, a second Esc closes it', async ({ page }) => {
+test('Esc leaves the title first and keeps the panel, a second Esc closes it through the leave guard', async ({
+  page,
+}) => {
   const id = await todo(page, { title: 'Budget feature' });
 
   await openTodo(page, id, 'Budget feature');
@@ -248,9 +250,8 @@ test('Esc leaves the title first and keeps the panel, a second Esc closes it', a
   await expect(title(page)).toHaveValue('Budget feature v2');
   expect(await page.evaluate(() => document.activeElement?.matches('.fb-record-panel'))).toBe(true);
 
-  await title(page).fill('Budget feature');
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave anyway' }).click();
   await expect(panel(page)).toHaveCount(0);
 });
 

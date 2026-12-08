@@ -21,8 +21,9 @@ import { clampPanelWidth, getPanelPreferenceKey, PANEL_WIDTH } from './config.js
 import { PanelConfig } from './PanelConfig.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
 import { useRecordPanel } from './RecordPanelProvider.client.js';
-import { adjacentRecord, viewRecordIds } from './recordSteps.js';
+import { adjacentRecord, revealRecord, viewRecordIds } from './recordSteps.js';
 import type { RenderRecordPanelArgs, RenderRecordPanelResult } from './renderRecordPanel.js';
+import { claimMatches, type TitleFocus, TitleFocusContext } from './titleFocus.js';
 
 const RENDER_RECORD_PANEL = 'frogbot-render-record-panel';
 const PANEL_DRAWER_SLUG = 'fb-record-panel';
@@ -58,17 +59,53 @@ function isInsideOpenModal(target: Element | null): boolean {
   return Boolean(target?.closest('.payload__modal-item, [role="dialog"], .popup__content'));
 }
 
-function isTyping(target: EventTarget | null): boolean {
+function isTyping(target: EventTarget | null): target is HTMLElement {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable || Boolean(target.closest('input, textarea, select')))
   );
 }
 
+function isPlainKey(event: KeyboardEvent) {
+  return !event.metaKey && !event.ctrlKey && !event.altKey && !event.isComposing;
+}
+
+function useTitleFocusRequests(recordKey: string, mode: string) {
+  const ref = useRef<{ key: string; select: boolean; text: string }>(undefined);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (mode === 'create') ref.current = { key: recordKey, select: false, text: '' };
+  }, [mode, recordKey]);
+
+  const request = (key: string, select: boolean) => {
+    ref.current = { key, select, text: '' };
+    setTick((last) => last + 1);
+  };
+
+  const value = useMemo<TitleFocus>(
+    () => ({
+      claim: (id) => {
+        const pending = ref.current;
+        if (!pending || !claimMatches(pending.key, id)) return;
+        ref.current = undefined;
+
+        return { select: pending.select, text: pending.text };
+      },
+      tick,
+    }),
+    [tick],
+  );
+
+  return { pending: ref, request, value };
+}
+
 /**
  * The record side panel beside a collection view: Payload's edit view for the open record,
  * rendered on the server, in a resizable column whose width is saved per user and collection.
- * Below 768 px it covers the view.
+ * Below 768 px it covers the view. Esc leaves a field inside the panel first and closes the panel
+ * second; `r` or F2 with the panel focused selects the title; `j` and `k` step through the view's
+ * records and keep the open one in sight.
  */
 export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement | null> }) {
   const panel = useRecordPanel();
@@ -107,6 +144,36 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
 
   const requestKey = state.mode === 'edit' ? `${recordKey}:${state.version ?? 0}` : recordKey;
   const shownRecord = content?.record;
+  const titleFocus = useTitleFocusRequests(recordKey, state.mode);
+  const { titleFocus: focusRequest } = panel;
+  const requestTitle = useRef(titleFocus.request);
+
+  useEffect(() => {
+    requestTitle.current = titleFocus.request;
+  });
+
+  useEffect(() => {
+    if (focusRequest) requestTitle.current(`edit:${focusRequest.id}`, true);
+  }, [focusRequest]);
+
+  const typingAhead = state.mode === 'create' && shownRecord !== recordKey;
+
+  useEffect(() => {
+    if (!typingAhead) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const pending = titleFocus.pending.current;
+
+      if (event.key.length !== 1 || !isPlainKey(event) || isTyping(event.target)) return;
+      if (pending?.key !== recordKey) return;
+      event.preventDefault();
+      pending.text += event.key;
+    };
+
+    document.addEventListener('keydown', onKeyDown, true);
+
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [recordKey, titleFocus.pending, typingAhead]);
 
   useLayoutEffect(() => {
     const saved = savedRecord.current;
@@ -174,6 +241,11 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
 
     if (isCreate) {
       savedRecord.current = `edit:${id}`;
+
+      if (document.activeElement?.matches('.fb-record-panel-title__input')) {
+        titleFocus.pending.current = { key: `edit:${id}`, select: false, text: '' };
+      }
+
       current.switchTo(id);
     }
 
@@ -194,7 +266,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           });
         }
       });
-  }, [collectionSlug, config.routes.api, drafts, mostRecentUpdate]);
+  }, [collectionSlug, config.routes.api, drafts, mostRecentUpdate, titleFocus.pending]);
 
   const open = state.mode !== 'closed';
   const modalStateRef = useRef(modalState);
@@ -210,11 +282,27 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     return Boolean(target?.closest('.rs__menu, .react-datepicker')) || isInsideOpenModal(target);
   };
 
+  const leavesField = (event: KeyboardEvent) => {
+    if (isLayerOpen(event) || document.querySelector('.react-datepicker-popper')) return true;
+    const { target } = event;
+    if (!isTyping(target)) return false;
+
+    const aside = asideRef.current;
+
+    if (aside?.contains(target)) {
+      target.blur();
+      aside.focus({ preventScroll: true });
+      event.preventDefault();
+    }
+
+    return true;
+  };
+
   useSidePanelEscape(
     open && !panel.embedded
       ? () => window.setTimeout(() => panelRef.current.close(), 0)
       : undefined,
-    isLayerOpen,
+    leavesField,
   );
 
   const isLayerOpenRef = useRef(isLayerOpen);
@@ -240,12 +328,33 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       if (!next) return;
       event.preventDefault();
       panelRef.current.open(next);
+      requestAnimationFrame(() => revealRecord(view, next, asideRef.current));
     };
 
     document.addEventListener('keydown', onKeyDown);
 
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open, viewRef]);
+
+  const linkedRecord = useRef(panel.openId);
+
+  useEffect(() => {
+    const id = linkedRecord.current;
+    const view = viewRef.current;
+    if (!id || !view) return;
+
+    const reveal = () => revealRecord(view, id, asideRef.current);
+
+    if (reveal()) return;
+
+    const observer = new MutationObserver(() => {
+      if (panelRef.current.openId !== id || reveal()) observer.disconnect();
+    });
+
+    observer.observe(view, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  }, [viewRef]);
 
   useEffect(() => {
     if (!open) return;
@@ -272,6 +381,27 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     return () => view.classList.remove('collection-view--panel-open');
   }, [open, viewRef, width]);
 
+  const focusTitleKey = useRef((_event: KeyboardEvent) => {});
+
+  focusTitleKey.current = (event) => {
+    if (event.key !== 'r' && event.key !== 'F2') return;
+    if (!isPlainKey(event) || event.shiftKey || isTyping(event.target)) return;
+    if (isInOpenMenu(event.target) || isLayerOpen(event)) return;
+    event.preventDefault();
+    titleFocus.request(recordKey, true);
+  };
+
+  useEffect(() => {
+    const aside = asideRef.current;
+    if (!open || !aside) return;
+
+    const onKeyDown = (event: KeyboardEvent) => focusTitleKey.current(event);
+
+    aside.addEventListener('keydown', onKeyDown);
+
+    return () => aside.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   const resize = useResizeHandle({
     clamp: clampPanelWidth,
     onCommit: save,
@@ -288,9 +418,11 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       <div className={`${baseClass}__body`} ref={bodyRef}>
         {content ? (
           <PanelTargets value={targets}>
-            <PanelConfig collectionSlug={collectionSlug} key={content.key}>
-              {content.Panel}
-            </PanelConfig>
+            <TitleFocusContext value={titleFocus.value}>
+              <PanelConfig collectionSlug={collectionSlug} key={content.key}>
+                {content.Panel}
+              </PanelConfig>
+            </TitleFocusContext>
           </PanelTargets>
         ) : null}
         {loading ? <LoadingOverlay /> : null}
@@ -301,7 +433,12 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
 
   if (panel.embedded) {
     return (
-      <section aria-label="Record" className={`${baseClass} ${baseClass}--embedded`} ref={asideRef}>
+      <section
+        aria-label="Record"
+        className={`${baseClass} ${baseClass}--embedded`}
+        ref={asideRef}
+        tabIndex={-1}
+      >
         {sections}
       </section>
     );
@@ -313,6 +450,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       className={baseClass}
       ref={asideRef}
       style={{ '--fb-record-panel-width': `${width}px` } as React.CSSProperties}
+      tabIndex={-1}
     >
       <button
         aria-label={`Resize panel, ${width} px`}

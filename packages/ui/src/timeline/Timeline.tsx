@@ -318,6 +318,7 @@ export function Timeline<T extends TimelineItem>({
         aria-current={isCurrent?.(item) || undefined}
         className={classes.filter(Boolean).join(' ')}
         data-id={item.id}
+        data-record-id={item.id}
         key={item.id}
         onClick={open(item)}
         onKeyDown={onKeyDown(item)}

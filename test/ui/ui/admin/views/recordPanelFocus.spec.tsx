@@ -28,6 +28,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentEvents: () => ({ mostRecentUpdate: mocks.mostRecentUpdate }),
   useDocumentInfo: () => mocks.docInfo,
+  useFormInitializing: () => false,
   useField: () => ({ setValue: mocks.setValue, value: mocks.value }),
   useModal: () => ({ closeModal: vi.fn(), modalState: {}, openModal: vi.fn() }),
   usePreferences: () => ({
@@ -98,7 +99,7 @@ async function openRecord(id = '1') {
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/admin/collections/tasks');
-  mocks.docInfo = {};
+  mocks.docInfo = { hasSavePermission: true };
   mocks.mostRecentUpdate = undefined;
   mocks.search = new URLSearchParams();
   mocks.save.mockReset();
@@ -214,11 +215,7 @@ describe('title focus', () => {
     fireEvent.keyDown(document.body, { key: 'u' });
     fireEvent.keyDown(document.body, { key: 'p' });
 
-    await act(async () => {
-      resolve({ data: {}, Panel: Form });
-      await Promise.resolve();
-    });
-
+    resolve({ data: {}, Panel: Form });
     await waitFor(() => expect(title()).not.toBeNull());
 
     expect(mocks.setValue).toHaveBeenCalledWith('Sup');

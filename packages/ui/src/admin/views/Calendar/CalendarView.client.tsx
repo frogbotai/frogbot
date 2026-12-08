@@ -37,6 +37,7 @@ import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
@@ -72,12 +73,14 @@ function CalendarDocumentEvent({
   collectionConfig,
   collectionSlug,
   Event,
+  order,
   row,
 }: {
   cardColumns: Column[];
   collectionConfig: ClientCollectionConfig;
   collectionSlug: string;
   Event?: ComponentType<{ row: Row }>;
+  order?: number;
   row: Row;
 }) {
   const panel = useRecordPanel();
@@ -96,6 +99,7 @@ function CalendarDocumentEvent({
     <div
       className={recordClassName({ done, selected })}
       data-record-id={String(row.id)}
+      data-record-order={order}
       onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
       onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
       role="presentation"
@@ -238,6 +242,24 @@ export function CalendarViewClient({
     [panel.openId, rows],
   );
 
+  const useAsTitle = collectionConfig.admin?.useAsTitle;
+  const order = new Map(
+    rows
+      .map((row) => ({
+        end: row.end ?? '',
+        id: row.id,
+        start: row.start,
+        title: String(useAsTitle ? (getPath(row, useAsTitle) ?? '') : ''),
+      }))
+      .sort(
+        (a, b) =>
+          Date.parse(a.start) - Date.parse(b.start) ||
+          Date.parse(a.end || a.start) - Date.parse(b.end || b.start) ||
+          a.title.localeCompare(b.title),
+      )
+      .map(({ id }, index) => [id, index]),
+  );
+
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
@@ -273,6 +295,14 @@ export function CalendarViewClient({
     params.set(key, value);
     void router.replace(`${pathname}?${params}`);
   };
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
+  });
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -403,6 +433,7 @@ export function CalendarViewClient({
                 cardColumns={cardColumns}
                 collectionConfig={collectionConfig}
                 collectionSlug={collectionSlug}
+                order={order.get(row.id)}
                 row={row}
               />
             )}

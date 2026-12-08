@@ -13,10 +13,16 @@ export type RecordPanelForm = { modified: boolean; title?: string };
 /** A record the panel was drilled into from, which its back link returns to. */
 export type RecordPanelParent = { collection: string; id: string; title: string };
 
-/** Options for `open`: a click's modifier keys, and `from: 'panel'` when a record opens from inside the panel. */
+/**
+ * Options for `open`: a click's modifier keys and click count, `from: 'panel'` when a record opens
+ * from inside the panel, and `focus: 'title'` to select its title, as a double click (`detail` 2) does.
+ */
 export type RecordPanelOpenOptions = Partial<
-  Pick<MouseEvent, 'button' | 'ctrlKey' | 'metaKey' | 'shiftKey'>
-> & { from?: 'panel' };
+  Pick<MouseEvent, 'button' | 'ctrlKey' | 'detail' | 'metaKey' | 'shiftKey'>
+> & { focus?: 'title'; from?: 'panel' };
+
+/** A request for the open record's title to take focus with its text selected. */
+export type RecordPanelTitleFocus = { id: string; key: number };
 
 /** Options for `create`: `from: 'panel'` when the record is created from inside the panel. */
 export type RecordPanelCreateOptions = { from?: 'panel' };
@@ -58,7 +64,8 @@ export type RecordPanelContextValue = {
   /**
    * Opens a record in the panel, switching from the open one. A Cmd, Ctrl, Shift or middle click
    * opens its edit page in a new tab instead. With `from: 'panel'` the open record becomes the
-   * parent its back link returns to; any other open starts fresh.
+   * parent its back link returns to; any other open starts fresh. A double click, or
+   * `focus: 'title'`, also selects the record's title, even when it is already open.
    */
   open: (id: number | string, options?: RecordPanelOpenOptions) => void;
   /** The open record's id, while one is open. */
@@ -77,6 +84,8 @@ export type RecordPanelContextValue = {
   setForm: (form: RecordPanelForm | undefined) => void;
   state: RecordPanelState;
   subscribe: (listener: (event: RecordPanelEvent) => void) => () => void;
+  /** The latest request for the open record's title to take focus, from `open`. */
+  titleFocus?: RecordPanelTitleFocus;
   /**
    * Shows another record in place without asking, as after a duplicate. With `from`, it does so
    * only while the panel still shows that record.

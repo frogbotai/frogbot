@@ -35,6 +35,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentEvents: () => ({ mostRecentUpdate: mocks.mostRecentUpdate }),
   useDocumentInfo: () => mocks.docInfo,
+  useFormInitializing: () => false,
   useField: () => ({ setValue: vi.fn(), value: 'Hello' }),
   useModal: () => ({ closeModal: vi.fn(), modalState: {}, openModal: mocks.openModal }),
   usePreferences: () => ({

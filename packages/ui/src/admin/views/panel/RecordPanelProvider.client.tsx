@@ -31,6 +31,7 @@ import type {
   RecordPanelOpenOptions,
   RecordPanelParent,
   RecordPanelState,
+  RecordPanelTitleFocus,
 } from './types.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
@@ -41,6 +42,7 @@ export type {
   RecordPanelForm,
   RecordPanelOpenOptions,
   RecordPanelParent,
+  RecordPanelTitleFocus,
 } from './types.js';
 
 const RecordPanelContext = createContext<RecordPanelContextValue | undefined>(undefined);
@@ -67,17 +69,22 @@ function isNewTabClick(event?: RecordPanelOpenOptions) {
   return Boolean(event && (event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1));
 }
 
+function wantsTitle(options?: RecordPanelOpenOptions) {
+  return options?.focus === 'title' || (options?.detail ?? 0) > 1;
+}
+
 /**
  * Opens a record from a card, chip or bar, or closes the panel when that record is already open,
- * so a second click on the open record puts it away. A Cmd, Ctrl, Shift or middle click still
- * opens the full page in a new tab. List rows open with `open` only: a second click there edits.
+ * so a second click on the open record puts it away. The second click of a double click opens it
+ * with its title selected instead. A Cmd, Ctrl, Shift or middle click still opens the full page in
+ * a new tab. List rows open with `open` only: a second click there edits.
  */
 export function toggleRecord(
   panel: Pick<RecordPanelContextValue, 'close' | 'open' | 'openId'>,
   id: number | string,
   event?: RecordPanelOpenOptions,
 ): void {
-  if (panel.openId === String(id) && !isNewTabClick(event)) panel.close();
+  if (panel.openId === String(id) && !isNewTabClick(event) && !wantsTitle(event)) panel.close();
   else panel.open(id, event);
 }
 
@@ -124,6 +131,7 @@ export function RecordPanelProvider({
   const { follow, rename } = useSidePanelRecord(collectionSlug);
 
   const [stack, setStack] = useState<RecordPanelParent[]>([]);
+  const [titleFocus, setTitleFocus] = useState<RecordPanelTitleFocus>();
   const formRef = useRef<RecordPanelForm | undefined>(undefined);
   const pendingRef = useRef<(() => void) | undefined>(undefined);
   const listenersRef = useRef(new Set<(event: RecordPanelEvent) => void>());
@@ -253,10 +261,20 @@ export function RecordPanelProvider({
       }
 
       const current = stateRef.current;
+      const focus = () => {
+        if (wantsTitle(options)) setTitleFocus((last) => ({ id, key: (last?.key ?? 0) + 1 }));
+      };
 
-      if (current.mode === 'edit' && current.id === id) return;
+      if (current.mode === 'edit' && current.id === id) {
+        focus();
 
-      guard(() => go({ id, mode: 'edit' }, parentsFor(options?.from)));
+        return;
+      }
+
+      guard(() => {
+        go({ id, mode: 'edit' }, parentsFor(options?.from));
+        focus();
+      });
     },
     [adminRoute, collectionSlug, enabled, go, guard, parentsFor, router],
   );
@@ -413,6 +431,7 @@ export function RecordPanelProvider({
       state,
       subscribe,
       switchTo,
+      titleFocus,
     }),
     [
       back,
@@ -433,6 +452,7 @@ export function RecordPanelProvider({
       state,
       subscribe,
       switchTo,
+      titleFocus,
     ],
   );
 
