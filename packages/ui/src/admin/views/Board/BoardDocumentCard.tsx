@@ -5,7 +5,7 @@ import type { ClientCollectionConfig, Column, PopulateType } from 'payload';
 import { BoardCard } from '../../../board/BoardCard.js';
 import { type CardRow, RecordCard } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 
 /** A document as the board holds it. */
@@ -50,7 +50,8 @@ export function BoardDocumentCard({
       disabled={disabled}
       edge={edge}
       id={String(row.id)}
-      onClick={(event) => panel.open(row.id, event?.nativeEvent)}
+      current={selected}
+      onClick={(event) => toggleRecord(panel, row.id, event?.nativeEvent)}
     >
       <RecordCard
         canToggleDone={canToggleDone}

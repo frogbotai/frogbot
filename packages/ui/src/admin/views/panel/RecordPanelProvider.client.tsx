@@ -68,6 +68,20 @@ function isNewTabClick(event?: RecordPanelOpenOptions) {
 }
 
 /**
+ * Opens a record from a card, chip or bar, or closes the panel when that record is already open,
+ * so a second click on the open record puts it away. A Cmd, Ctrl, Shift or middle click still
+ * opens the full page in a new tab. List rows open with `open` only: a second click there edits.
+ */
+export function toggleRecord(
+  panel: Pick<RecordPanelContextValue, 'close' | 'open' | 'openId'>,
+  id: number | string,
+  event?: RecordPanelOpenOptions,
+): void {
+  if (panel.openId === String(id) && !isNewTabClick(event)) panel.close();
+  else panel.open(id, event);
+}
+
+/**
  * Holds the record a collection view has open in the side panel, once for the whole view: the
  * open id lives in `?record=<id>`, so reload, Back and shared links reopen it, and opening or
  * switching replaces the history entry. Records opened from inside the panel stack up in memory

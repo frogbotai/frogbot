@@ -1,0 +1,34 @@
+---
+title: Phones
+description: How collection views behave in a phone-sized browser, and the checklist every view meets at 390 px.
+---
+
+Every collection view works in a phone's browser with no configuration. A view switches to its phone layout when its own container is narrower than 640 px, not when the device is a phone: a narrow window on a desktop gets the phone layout, and a phone turned to landscape gets the desktop one.
+
+The view's container carries `data-width="phone"` or `data-width="wide"`, so app CSS can follow the same rule:
+
+```css
+.collection-view__view[data-width='phone'] .my-card {
+  padding: 8px;
+}
+```
+
+In a custom view component, `useViewWidth()` from `@frogbotai/ui/admin` returns `'phone'`, `'wide'`, or `undefined` before the first measure.
+
+## What changes on a phone
+
+- **Calendar** opens on Day when its `modes` include `day` and the URL names no mode. Picking Day on a phone isn't saved, so a desktop keeps opening on the last mode you picked there.
+- **The record panel** fills the screen.
+- **Undo toasts** stay inside the screen, and their Undo button is a 32 px target.
+
+## The 390 px checklist
+
+Each view meets these at 390 × 844, and nothing breaks at 320 px wide:
+
+1. No sideways page scroll, and nothing is cut off.
+2. The feature works in the phone layout, not only on a desktop.
+3. Tap targets are at least 44 × 44 px, and nothing depends on hover.
+4. Text is at least 12 px; labels end in "…" rather than wrapping one word per line.
+5. Menus, popovers, toasts and pickers fit on the screen and close with a tap outside or Back.
+6. The view has one vertical scroll area; the page doesn't scroll behind it.
+7. A swipe scrolls. Dragging on a phone is off unless a view's page says otherwise.

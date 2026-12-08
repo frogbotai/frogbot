@@ -94,6 +94,9 @@ function useRecordRows(doneIds: string[] | undefined) {
           const id = rowRecordId(row);
           row.toggleAttribute('data-done', id !== undefined && done.has(id));
           row.toggleAttribute('data-selected', id !== undefined && id === openId);
+
+          if (id !== undefined && id === openId) row.setAttribute('aria-current', 'true');
+          else row.removeAttribute('aria-current');
         });
     };
 

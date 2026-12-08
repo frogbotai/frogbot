@@ -96,6 +96,6 @@ Calendar queries are limited to the visible range and include the collection vie
 
 Dragging or resizing an event performs a normal collection update, including access checks, validation, and hooks. When a day has more events than fit in month view, **+N more** opens a list of all of them. Creating a range opens the document drawer with the configured date fields prefilled. Users without update access can view events but cannot move or resize them.
 
-The selected mode, date, event fields, filters and sort are saved per user and view. URL values take precedence over saved preferences, which take precedence over the configured defaults. **Reset to default** in the view menu clears the saved filters, sort and fields.
+The selected mode, date, event fields, filters and sort are saved per user and view. URL values take precedence over saved preferences, which take precedence over the configured defaults. On a phone, or in any view narrower than 640 px, the calendar opens on Day when `modes` includes it and the URL names no mode; that Day isn't saved, so a desktop keeps opening on your last mode. **Reset to default** in the view menu clears the saved filters, sort and fields.
 
 With the collection's [`admin.useAsDone`](/configuration/collections#done-records) set, done events show a green check and a muted title. The event open in the document drawer shows the shared selected style.

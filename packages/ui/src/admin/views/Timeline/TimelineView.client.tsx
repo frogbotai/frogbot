@@ -28,7 +28,11 @@ import { getPath, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { type Translate } from '../notify.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import {
+  toggleRecord,
+  useRecordPanel,
+  useRecordPanelEvents,
+} from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
@@ -336,6 +340,7 @@ export function TimelineViewClient({
                 : undefined
             }
             canEdit={() => canUpdate}
+            isCurrent={(row) => panel.openId === row.id}
             canResize={Boolean(end)}
             date={date}
             dateOnly={dateOnly}
@@ -345,7 +350,8 @@ export function TimelineViewClient({
             onMove={save('moved')}
             onNavigate={(value) => navigate('date', value)}
             onOpen={(row, event) =>
-              panel.open(
+              toggleRecord(
+                panel,
                 row.id,
                 event.nativeEvent instanceof MouseEvent ? event.nativeEvent : undefined,
               )

@@ -166,6 +166,14 @@ for (const theme of ['light', 'dark'] satisfies AdminTheme[]) {
       );
     }
 
+    await expect(
+      labelsCell.locator('.fb-option-pill--gray'),
+      `gray keeps its hairline ring in ${theme}`,
+    ).toHaveCSS(
+      'box-shadow',
+      `${await readAdminColor(page, '--color-border')} 0px 0px 0px 1px inset`,
+    );
+
     const byColor = Object.fromEntries(labels.map((color, index) => [color, pills[index]]));
 
     for (const [index, a] of labels.entries()) {

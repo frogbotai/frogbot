@@ -1,0 +1,98 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+
+import { tasksSlug } from './fixtures/question/shared';
+
+const now = '2026-09-08T21:30:00.000Z';
+const title = 'Plan the launch';
+
+const views: Record<string, { path: string; record: (page: Page) => Locator }> = {
+  board: {
+    path: `/collections/${tasksSlug}/board`,
+    record: (page) => page.locator('.frog-board__card', { hasText: title }),
+  },
+  calendar: {
+    path: `/collections/${tasksSlug}/calendar?mode=week&date=${now}`,
+    record: (page) => page.locator('.frog-calendar__event .fb-record', { hasText: title }),
+  },
+  timeline: {
+    path: `/collections/${tasksSlug}/timeline?mode=week&date=${now}`,
+    record: (page) => page.locator('.frog-timeline__bar', { hasText: title }),
+  },
+};
+
+let id: string;
+let problems: string[];
+
+test.use({ timezoneId: 'America/Los_Angeles' });
+
+test.beforeEach(async ({ page }) => {
+  problems = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
+
+  await page.clock.setFixedTime(now);
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
+  expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
+
+  const response = await page.request.post(`/api/${tasksSlug}`, {
+    data: { status: 'backlog', title, dueAt: '2026-09-08T16:00:00.000Z' },
+  });
+
+  expect(response.ok()).toBe(true);
+  id = String((await response.json()).doc.id);
+});
+
+test.afterEach(async ({ page }) => {
+  expect(problems).toEqual([]);
+  expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
+});
+
+for (const [name, view] of Object.entries(views)) {
+  test(`${name}: a click opens the record and marks it current, a second click closes it`, async ({
+    page,
+  }) => {
+    await page.goto(view.path);
+
+    const record = view.record(page);
+
+    await record.click();
+    await expect(page).toHaveURL(new RegExp(`record=${id}`));
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+    await expect(record).toHaveClass(/fb-record--selected/);
+    await expect(record).toHaveAttribute('aria-current', 'true');
+
+    await record.click();
+    await expect(page).not.toHaveURL(/record=/);
+    await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+    await expect(record).not.toHaveClass(/fb-record--selected/);
+    await expect(record).not.toHaveAttribute('aria-current', /.*/);
+  });
+}
+
+test('list: the open record’s row is current and tinted', async ({ page }) => {
+  await page.goto(`/collections/${tasksSlug}?record=${id}`);
+
+  const row = page.getByRole('row').filter({ hasText: title });
+
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await expect(row).toHaveAttribute('data-selected', '');
+
+  await page.keyboard.press('Escape');
+  await expect(row).not.toHaveAttribute('aria-current', /.*/);
+});
+
+test('calendar: Tab reaches an event and Enter opens it', async ({ page }) => {
+  await page.goto(views.calendar.path);
+
+  const chip = page.locator('.frog-calendar__event', { hasText: title });
+
+  await chip.focus();
+  await expect(chip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`record=${id}`));
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+});

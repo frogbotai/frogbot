@@ -44,6 +44,8 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   bands?: TimelineBand[];
   /** Extra class names for a bar, such as a done or selected state. */
   barClassName?: (item: T) => string | undefined;
+  /** Whether a bar's record is the one open, for screen readers (`aria-current`). */
+  isCurrent?: (item: T) => boolean;
   /** A bar's tooltip, such as the fields it doesn't show. */
   barTitle?: (item: T) => string | undefined;
   /** Whether bars can be resized. Turn it off when there is no end date to save. */
@@ -225,6 +227,7 @@ function useOutsideLabels(grid: RefObject<HTMLElement | null>) {
 export function Timeline<T extends TimelineItem>({
   bands = SINGLE_BAND,
   barClassName,
+  isCurrent,
   barTitle,
   canEdit = () => true,
   canResize = true,
@@ -312,6 +315,7 @@ export function Timeline<T extends TimelineItem>({
 
     return (
       <div
+        aria-current={isCurrent?.(item) || undefined}
         className={classes.filter(Boolean).join(' ')}
         data-id={item.id}
         key={item.id}
