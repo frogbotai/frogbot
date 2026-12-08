@@ -1,4 +1,5 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const toast = vi.hoisted(() =>
@@ -94,5 +95,65 @@ describe('useUndoableChange', () => {
 
     expect(calls[0]).toMatchObject({ body: { deletedAt: expect.any(String) }, method: 'PATCH' });
     expect(calls[1]).toMatchObject({ method: 'DELETE', url: '/api/notes/4' });
+  });
+
+  it('a merged undo with one conflict and one offline failure still offers Retry for the offline one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes('/events/1')) {
+          return Promise.resolve(Response.json({ updatedAt: 'someone else' }));
+        }
+
+        if (init?.method === 'PATCH') return Promise.reject(new TypeError('Failed to fetch'));
+
+        return Promise.resolve(Response.json({ updatedAt: 'ours' }));
+      }),
+    );
+
+    const { result } = renderHook(() => useUndoableChange());
+
+    act(() => {
+      result.current.offer({
+        changes: [
+          result.current.record({
+            before: { start: 'mon' },
+            collectionSlug: 'events',
+            id: 1,
+            since: 'ours',
+          }),
+          result.current.record({
+            before: { start: 'tue' },
+            collectionSlug: 'events',
+            id: 2,
+            since: 'ours',
+          }),
+        ],
+        kind: 'moved',
+        label: (n) => `${n} moved`,
+        view: 'breakit:events',
+      });
+    });
+
+    const [, options] = toast.mock.calls.at(-1) as [
+      string,
+      { action: ReactElement<{ onUndo: () => void }> },
+    ];
+
+    act(() => options.action.props.onUndo());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          action: expect.objectContaining({ label: 'frogbot:toastRetry' }),
+        }),
+      ),
+    );
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringMatching(/^.rogbot:toastUndoConflict$/),
+      expect.anything(),
+    );
   });
 });

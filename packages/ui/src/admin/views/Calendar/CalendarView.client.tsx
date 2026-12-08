@@ -1,6 +1,5 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
   RelationshipProvider,
   useConfig,
@@ -12,9 +11,8 @@ import {
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
-import type { ClientCollectionConfig, Column } from 'payload';
-import type { ComponentType, CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import type { ComponentType } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import {
@@ -22,38 +20,27 @@ import {
   getVisibleRange,
   stepCalendarDate,
 } from '../../../calendar/core/index.js';
-import { formatEventTime, type WeekDay } from '../../../calendar/core/locale.js';
-import type { CalendarEventLayout } from '../../../calendar/EventChip.js';
+import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
-import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
-import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath, setPath } from '../cells.js';
 import { type Translate } from '../notify.js';
-import {
-  toggleRecord,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
-import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
+import {
+  CalendarDocumentEvent,
+  type CalendarEventProps,
+  type Row,
+} from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
-import { timeLabelFor } from './timeLabel.js';
 
 const LIMIT = 1000;
-
-type Row = Record<string, unknown> & {
-  color?: string;
-  end?: string;
-  id: string;
-  start: string;
-};
 
 function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
   return values.reduce<Record<string, unknown>>((result, value) => {
@@ -71,145 +58,6 @@ function mergePaths(...values: Record<string, unknown>[]): Record<string, unknow
   }, {});
 }
 
-/** What a view's custom `components.Event` receives for each chip. */
-export type CalendarEventProps = {
-  /** How the chip is drawn: a `grid` chip in week and day, a month `line`, or an all-day `bar`. */
-  layout?: CalendarEventLayout;
-  /** The document, with its start, end and color resolved. */
-  row: Row;
-  /** The event's time in the viewer's clock: `9 – 9:30a`, or `11p ↦` and `↦ 2a` across midnight. */
-  timeLabel: string;
-};
-
-const isEmptyArray = (value: unknown) => Array.isArray(value) && value.length === 0;
-
-function CalendarDocumentEvent({
-  cardColumns,
-  collectionConfig,
-  collectionSlug,
-  Event,
-  layout,
-  row,
-  timeZone,
-}: {
-  cardColumns: Column[];
-  collectionConfig: ClientCollectionConfig;
-  collectionSlug: string;
-  Event?: ComponentType<CalendarEventProps>;
-  layout?: CalendarEventLayout;
-  row: Row;
-  timeZone: string;
-}) {
-  const panel = useRecordPanel();
-  const selected = panel.openId === String(row.id);
-  const done = isRecordDone(row, getUseAsDone(collectionConfig));
-  const { i18n } = useTranslation();
-  const { config } = useConfig();
-  const title = formatDocTitle({
-    collectionConfig,
-    data: row,
-    dateFormat: config.admin.dateFormat,
-    i18n,
-  });
-
-  const grid = layout?.variant === 'grid' ? layout : undefined;
-  const options = { locale: i18n.language, timeZone };
-  const timeLabel = timeLabelFor(row, layout, options);
-  const range = formatEventTime(row.start, row.end, options);
-  const filled = cardColumns.filter(({ accessor }) => {
-    const value = getPath(row, accessor);
-
-    return value !== null && value !== undefined && value !== '' && !isEmptyArray(value);
-  });
-
-  const fields = grid ? (grid.fieldRows > 0 ? filled : []) : layout ? [] : cardColumns;
-  const labelOf = ({ accessor, field }: Column) =>
-    getTranslation(('label' in field ? field.label : undefined) || accessor, i18n);
-
-  const icon =
-    done && !grid?.narrow ? (
-      <CheckmarkCircleIcon className="fb-record__done-icon" size={14} />
-    ) : null;
-
-  return (
-    <div
-      aria-current={selected || undefined}
-      className={recordClassName({ done, selected })}
-      data-record-id={String(row.id)}
-      onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
-      onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
-      role="presentation"
-      title={[title, layout?.variant === 'bar' ? undefined : range, ...fields.map(labelOf)]
-        .filter(Boolean)
-        .join(', ')}
-    >
-      {Event ? (
-        <Event layout={layout} row={row} timeLabel={timeLabel} />
-      ) : layout?.variant === 'line' ? (
-        <div className="collection-calendar__line">
-          <span aria-hidden className="collection-calendar__dot" />
-          <span className="collection-calendar__time">{timeLabel}</span>
-          <span className="collection-calendar__title">
-            {icon} {title}
-          </span>
-        </div>
-      ) : layout?.variant === 'bar' ? (
-        <div className="collection-calendar__line">
-          <span className="collection-calendar__title">
-            {icon} {title}
-          </span>
-        </div>
-      ) : grid?.density === 'compact' ? (
-        <div className="collection-calendar__line">
-          <span className="collection-calendar__title">
-            {icon} {title}
-          </span>
-          <span className="collection-calendar__time">· {timeLabel}</span>
-        </div>
-      ) : (
-        <>
-          <div
-            className={`collection-calendar__title${grid ? ' collection-calendar__title--clamp' : ''}`}
-            style={
-              grid
-                ? ({
-                    '--collection-calendar-lines': Math.max(
-                      1,
-                      grid.lines - (fields.length ? 1 : 0),
-                    ),
-                  } as CSSProperties)
-                : undefined
-            }
-          >
-            {icon} {title}
-          </div>
-          {layout ? <div className="collection-calendar__range">{timeLabel}</div> : null}
-          {fields.length ? (
-            <div className="collection-calendar__fields">
-              {fields.map((column) => (
-                <span
-                  className="collection-calendar__field-value"
-                  key={column.accessor}
-                  title={labelOf(column)}
-                >
-                  <FieldCell
-                    cellData={getPath(row, column.accessor)}
-                    collectionSlug={collectionSlug}
-                    field={column.field}
-                    link={false}
-                    rowData={row}
-                    viewType="calendar"
-                  />
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </>
-      )}
-    </div>
-  );
-}
-
 export function CalendarViewClient({
   allDayExpanded: initialAllDayExpanded,
   canCreate,
@@ -223,7 +71,7 @@ export function CalendarViewClient({
   Event,
   filter,
   hourHeight,
-  mode,
+  mode: resolvedMode,
   modes,
   optionColors,
   searchIndex,
@@ -278,6 +126,21 @@ export function CalendarViewClient({
 
   const panel = useRecordPanel();
   const saveRecord = useSaveRecord();
+  const viewWidth = useViewWidth();
+  const [autoDay, setAutoDay] = useState<boolean>();
+
+  if (viewWidth !== undefined && autoDay === undefined) {
+    setAutoDay(
+      viewWidth === 'phone' &&
+        panel.openId === undefined &&
+        !searchParams.has('mode') &&
+        (modes ?? ['day']).includes('day'),
+    );
+  } else if (autoDay && viewWidth === 'wide') {
+    setAutoDay(false);
+  }
+
+  const mode: CalendarMode = autoDay && !searchParams.has('mode') ? 'day' : resolvedMode;
   const timeZone = useBrowserTimeZone();
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
@@ -323,7 +186,12 @@ export function CalendarViewClient({
   });
 
   const { setRows } = records;
-  const rows = records.data?.rows ?? [];
+  const rows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
+  const events = useMemo(
+    () => rows.map((row) => (row.id === panel.openId ? { ...row, current: true } : row)),
+    [panel.openId, rows],
+  );
+
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
@@ -367,18 +235,6 @@ export function CalendarViewClient({
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
   const [zoom, setZoom] = useState(initialZoom ?? 0);
   const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
-
-  const viewWidth = useViewWidth();
-  const opensOnDay =
-    viewWidth === 'phone' &&
-    !searchParams.has('mode') &&
-    mode !== 'day' &&
-    (modes ?? ['day']).includes('day');
-
-  useEffect(() => {
-    if (opensOnDay) navigate('mode', 'day');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when a phone-wide view is first measured
-  }, [opensOnDay]);
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -491,7 +347,7 @@ export function CalendarViewClient({
             date={date}
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
-            events={rows}
+            events={events}
             loading={states.loading}
             mode={mode}
             modes={modes}

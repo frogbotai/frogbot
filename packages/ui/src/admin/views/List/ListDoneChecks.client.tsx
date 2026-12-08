@@ -124,8 +124,8 @@ export function ListDoneChecks({
         onToggle={(next) => {
           setPending((current) => ({ ...current, [id]: next }));
 
-          void toggle({ id }, next).then((saved) => {
-            if (saved) return;
+          void toggle({ id }, next).then((result) => {
+            if (result !== 'failed') return;
             setPending(({ [id]: _failed, ...rest }) => rest);
           });
         }}

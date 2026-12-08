@@ -119,6 +119,7 @@ export function EventChip<T extends CalendarEvent>({
     <div
       {...drag.attributes}
       {...drag.listeners}
+      aria-current={event.current || undefined}
       className={[
         'frog-calendar__event',
         past && 'frog-calendar__event--past',

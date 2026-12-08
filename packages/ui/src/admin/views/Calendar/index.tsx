@@ -11,8 +11,9 @@ import { canUpdateField } from '../fieldPermissions.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
 import { resolveWeekStart } from '../weekStart.js';
+import type { CalendarEventProps } from './CalendarEvent.client.js';
 import { CalendarPreference } from './CalendarPreference.client.js';
-import { type CalendarEventProps, CalendarViewClient } from './CalendarView.client.js';
+import { CalendarViewClient } from './CalendarView.client.js';
 import {
   CALENDAR_MODES,
   type CalendarPreferenceValue,
