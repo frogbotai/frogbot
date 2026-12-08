@@ -39,7 +39,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `beforeCalendar` | `FrogBotComponent[]` | No; `[]` | Renders before the calendar. |
 | `afterCalendar` | `FrogBotComponent[]` | No; `[]` | Renders after the calendar. |
 | `Event` | `FrogBotComponent` | No; built-in event | Replaces each event body and receives the document as its `row` prop. |
-| `NoResults` | `FrogBotComponent` | No; built-in empty state | Shown above the grid when the calendar's filters match no records. The grid stays. |
+| `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the grid when the range, search or filters leave nothing to show. The grid stays usable around it. |
 
 ```ts
 export const Pipelines: CollectionConfig = {
@@ -69,6 +69,10 @@ export const Pipelines: CollectionConfig = {
 ```
 
 The `start` and `end` paths must resolve to date fields. Nested date fields use dot paths such as `schedule.startsAt`.
+
+## Loading, empty and error states
+
+While events load, the grid shows placeholder blocks. Paging to another range keeps the events that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note in the middle of the grid, which stays usable around it: **Nothing scheduled this week** with a **Next** button to the next event's date, **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**, or **New** when the collection has no records yet. A failed load shows over the grid with **Retry**; a failed refresh keeps the events and shows **Couldn't refresh** above the grid.
 
 ## Time zones and all-day dates
 

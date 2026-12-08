@@ -96,7 +96,7 @@ export async function TimelineView(input: AdminViewServerProps) {
     <CollectionViewShell
       {...props}
       enableSort={false}
-      keepViewWhenEmpty
+      showEmptyState={false}
       preference={setup.preference}
       preferenceKey={setup.preferenceKey}
       query={{ ...setup.query, date, scale }}

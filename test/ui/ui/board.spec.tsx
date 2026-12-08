@@ -200,3 +200,65 @@ describe('InlineAddCard', () => {
     expect(onSubmit).toHaveBeenCalledWith(true);
   });
 });
+
+describe('Board column load states', () => {
+  const renderStates = (props: Partial<BoardProps<Row>>) =>
+    render(
+      <Board<Row>
+        columns={columns}
+        getId={(row) => row.id}
+        groupBy={(row) => row.status}
+        renderCard={(row) => row.id}
+        renderColumnError={({ label }) => `${label} failed`}
+        rows={[]}
+        {...props}
+      />,
+    );
+
+  it('draws skeleton cards while loading, never "No cards", sized by the total', () => {
+    const { container } = renderStates({
+      columnStatus: { backlog: 'loading', done: 'loading' },
+      totals: { backlog: 9, done: 2 },
+    });
+
+    const [done, backlog] = Array.from(container.querySelectorAll('.frog-board__column'));
+
+    expect(done.querySelectorAll('.frog-board__skeleton')).toHaveLength(2);
+    expect(backlog.querySelectorAll('.frog-board__skeleton')).toHaveLength(4);
+    expect(done.textContent).not.toContain('No cards');
+    expect(done.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('draws no skeleton for a column whose total is 0', () => {
+    const { container } = renderStates({
+      columnStatus: { done: 'loading' },
+      totals: { done: 0 },
+    });
+
+    const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
+
+    expect(done.querySelector('.frog-board__skeleton')).toBeNull();
+    expect(done.textContent).toContain('No cards');
+  });
+
+  it("shows a failed column's error in its body and leaves the others alone", () => {
+    const { container, getByText } = renderStates({ columnStatus: { done: 'error' } });
+
+    const [done, backlog] = Array.from(container.querySelectorAll('.frog-board__column'));
+
+    expect(getByText('Done failed')).toBeTruthy();
+    expect(done.textContent).not.toContain('No cards');
+    expect(backlog.textContent).toContain('No cards');
+  });
+
+  it('adds one skeleton card under the cards while the next page loads', () => {
+    const { container } = renderStates({
+      columnStatus: { done: 'loading-more' },
+      rows: [{ id: 'a', status: 'done' }],
+    });
+
+    const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
+
+    expect(done.querySelectorAll('.frog-board__skeleton')).toHaveLength(1);
+  });
+});

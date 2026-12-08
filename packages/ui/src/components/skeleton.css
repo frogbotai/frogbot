@@ -5,6 +5,12 @@
     background-color: var(--color-bg-secondary);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .fb-skeleton {
+      animation: none;
+    }
+  }
+
   @keyframes fb-skeleton-pulse {
     50% {
       opacity: 0.5;

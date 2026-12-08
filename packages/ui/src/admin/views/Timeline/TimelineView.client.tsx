@@ -4,7 +4,6 @@ import {
   RelationshipProvider,
   toast,
   useConfig,
-  useListQuery,
   usePathname,
   useRouter,
   useSearchParams,
@@ -13,21 +12,25 @@ import {
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor, TimelineScale } from 'frogbot';
 import type { ComponentType } from 'react';
-import { useEffect, useRef, useState } from 'react';
 
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
-import { getTimelineRange, type TimelineDateOnly } from '../../../timeline/core.js';
+import {
+  formatTimelineRange,
+  getTimelineRange,
+  stepTimelineDate,
+  type TimelineDateOnly,
+} from '../../../timeline/core.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
 import { getPath, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
-import { findRecords } from '../records/findRecords.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
-import { buildViewSearchWhere } from '../records/viewSearch.js';
+import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useViewStates } from '../states/useViewStates.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -110,7 +113,6 @@ export function TimelineViewClient({
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
-  const { query } = useListQuery();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -118,10 +120,6 @@ export function TimelineViewClient({
   const useAsDone = getUseAsDone(collectionConfig);
   const panel = useRecordPanel();
   const timeZone = useBrowserTimeZone();
-  const [rows, setRows] = useState<TimelineRow[]>([]);
-  const [truncated, setTruncated] = useState(false);
-  const whereKey = JSON.stringify(query.where ?? null);
-  const searchKey = String(query.search ?? '');
 
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
     ...row,
@@ -131,58 +129,48 @@ export function TimelineViewClient({
     start: readDate(row, start),
   });
 
-  const load = async (signal?: AbortSignal) => {
-    if (!timeZone) return;
-    const visible = getTimelineRange({ date, scale, timeZone });
-    const range = {
+  const toRange = (value: string, zone: string): RecordRange => {
+    const visible = getTimelineRange({ date: value, scale, timeZone: zone });
+
+    return {
       end: new Date(Date.parse(visible.end) + DAY).toISOString(),
+      key: `${scale}:${visible.start}`,
       start: new Date(Date.parse(visible.start) - DAY).toISOString(),
     };
-
-    const rangeWhere = getRangeWhere({ end, endOnly: true, range, start });
-    const searchWhere = await buildViewSearchWhere({
-      apiRoute: config.routes.api,
-      collectionConfig,
-      index: searchIndex,
-      search: query.search,
-      signal,
-    });
-
-    const result = await findRecords<{ docs: TimelineRow[]; totalDocs?: number }>({
-      api: config.routes.api,
-      collectionSlug,
-      query: {
-        depth: 1,
-        limit: LIMIT,
-        pagination: false,
-        where: { and: [filter, query.where, rangeWhere, searchWhere].filter(Boolean) },
-      },
-      signal,
-    });
-
-    setRows(result.docs.map(normalizeRow));
-
-    setTruncated(
-      (result.totalDocs ?? result.docs.length) > result.docs.length || result.docs.length >= LIMIT,
-    );
   };
 
-  const loadRef = useRef(load);
-
-  useEffect(() => {
-    loadRef.current = load;
+  const records = useRangeRecords({
+    collectionSlug,
+    filter,
+    limit: LIMIT,
+    neighbours: timeZone
+      ? ([-1, 1] as const).map((direction) =>
+          toRange(stepTimelineDate({ date, direction, scale, timeZone }), timeZone),
+        )
+      : [],
+    normalize: normalizeRow,
+    range: timeZone ? toRange(date, timeZone) : undefined,
+    rangeWhere: (range) => getRangeWhere({ end, endOnly: true, range, start }),
+    searchIndex,
+    start,
   });
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void loadRef.current(controller.signal).catch((error) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      toast.error(error instanceof Error ? error.message : 'Failed to load timeline');
-    });
-
-    return () => controller.abort();
-  }, [collectionSlug, date, scale, searchKey, timeZone, whereKey]);
+  const { setRows } = records;
+  const rows = records.data?.rows ?? [];
+  const states = useViewStates({
+    collectionConfig,
+    isEmpty: rows.length === 0,
+    next: records.data?.next
+      ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
+      : undefined,
+    rangeLabel: timeZone
+      ? `in ${formatTimelineRange(getTimelineRange({ date, scale, timeZone }))}`
+      : undefined,
+    ranged: records.data?.hasAny,
+    records,
+    timeZone: timeZone ?? undefined,
+    variant: 'pill',
+  });
 
   useRecordPanelEvents((event) => {
     if (event.type === 'deleted') {
@@ -281,7 +269,7 @@ export function TimelineViewClient({
   return (
     <RelationshipProvider>
       <div className="collection-timeline">
-        {truncated ? (
+        {records.data?.truncated ? (
           <div className="collection-calendar__notice">
             Showing the first {LIMIT} records in this range.
           </div>
@@ -301,6 +289,7 @@ export function TimelineViewClient({
             dateOnly={dateOnly}
             getBand={getBand}
             items={rows}
+            loading={states.loading}
             onMove={save}
             onNavigate={(value) => navigate('date', value)}
             onOpen={(row, event) =>
@@ -311,6 +300,8 @@ export function TimelineViewClient({
             }
             onResize={save}
             onSetScale={(value) => navigate('scale', value)}
+            overlay={states.error ?? states.empty}
+            refreshing={states.refreshing}
             renderBar={(row) =>
               Bar ? (
                 <Bar row={row} />
@@ -328,6 +319,7 @@ export function TimelineViewClient({
             }
             scale={scale}
             scales={scales}
+            status={states.status}
             timeZone={timeZone}
           />
         ) : null}

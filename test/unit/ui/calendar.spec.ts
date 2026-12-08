@@ -8,6 +8,7 @@ import {
   getVisibleRange,
   layoutLanes,
   snapTo,
+  stepCalendarDate,
 } from '../../../packages/ui/src/calendar/core/index.js';
 import {
   createCalendarRange,
@@ -332,5 +333,22 @@ describe('useCalendar interactions', () => {
         timeZone: 'UTC',
       }),
     ).toEqual({ end: '2026-09-10T18:30:00.000Z', event, start: '2026-09-09T12:00:00.000Z' });
+  });
+});
+
+describe('stepCalendarDate', () => {
+  it('pages a day, a week or a month in the calendar time zone', () => {
+    const date = '2026-09-08T21:30:00.000Z';
+    const timeZone = 'America/Los_Angeles';
+
+    expect(stepCalendarDate({ date, direction: 1, mode: 'day', timeZone })).toBe(
+      '2026-09-09T21:30:00.000Z',
+    );
+    expect(stepCalendarDate({ date, direction: -1, mode: 'week', timeZone })).toBe(
+      '2026-09-01T21:30:00.000Z',
+    );
+    expect(stepCalendarDate({ date, direction: 1, mode: 'month', timeZone })).toBe(
+      '2026-10-08T21:30:00.000Z',
+    );
   });
 });

@@ -2,7 +2,7 @@
 
 import { TZDate } from '@date-fns/tz';
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core';
-import { addDays, addMonths } from 'date-fns';
+import { addDays } from 'date-fns';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -13,8 +13,8 @@ import {
   getFloatingRange,
   getVisibleRange,
   layoutLanes,
-  parseCalendarDate,
   snapTo,
+  stepCalendarDate,
 } from './core/index.js';
 
 /** Where a drop lands: a `day` cell keeps the event's time of day, a `time` slot sets its start. */
@@ -316,14 +316,10 @@ export function useCalendar<T extends CalendarEvent>({
 
   const navigate = (direction: 'next' | 'previous' | 'today') => {
     if (direction === 'today') return onNavigate?.(new Date().toISOString());
-    const amount = direction === 'next' ? 1 : -1;
-    const zoned = parseCalendarDate(date, timeZone);
-    const next =
-      mode === 'month'
-        ? addMonths(zoned, amount)
-        : addDays(zoned, amount * (mode === 'week' ? 7 : 1));
 
-    onNavigate?.(new Date(next.getTime()).toISOString());
+    onNavigate?.(
+      stepCalendarDate({ date, direction: direction === 'next' ? 1 : -1, mode, timeZone }),
+    );
   };
 
   return {

@@ -2,6 +2,7 @@ import { TZDate, tzOffset } from '@date-fns/tz';
 import {
   addDays,
   addMinutes,
+  addMonths,
   differenceInCalendarDays,
   format,
   startOfDay,
@@ -74,6 +75,27 @@ export function getVisibleRange({
   }
 
   return { end: end.toISOString(), start: start.toISOString(), timeZone };
+}
+
+/** The date one page before or after `date`: a day, a week or a month, by mode. */
+export function stepCalendarDate({
+  date,
+  direction,
+  mode,
+  timeZone = 'UTC',
+}: {
+  date: string;
+  direction: 1 | -1;
+  mode: CalendarMode;
+  timeZone?: string;
+}): string {
+  const zoned = parseCalendarDate(date, timeZone);
+  const next =
+    mode === 'month'
+      ? addMonths(zoned, direction)
+      : addDays(zoned, direction * (mode === 'week' ? 7 : 1));
+
+  return new Date(next.getTime()).toISOString();
 }
 
 /** The calendar day of an instant in a time zone, as `yyyy-MM-dd`. */

@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { adjustGroupCount, type GroupCountRow, toGroupCounts } from '../groups/keys.js';
 
-/** Every column's true total from one aggregate query, with optimistic adjustments. */
+/**
+ * Every column's true total from one aggregate query, with optimistic adjustments. `refresh` takes
+ * the query a new load uses, ahead of the `where` the next render passes.
+ */
 export function useBoardTotals({
   api,
   collectionSlug,
@@ -24,27 +27,31 @@ export function useBoardTotals({
     whereRef.current = where;
   });
 
-  const refresh = useCallback(async () => {
-    const request = ++latest.current;
-    const response = await fetch(`${api}/${collectionSlug}/aggregate`, {
-      body: JSON.stringify({
-        depth: 0,
-        draft: true,
-        groupBy,
-        values: { count: { count: true } },
-        ...(whereRef.current ? { where: whereRef.current } : {}),
-      }),
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-    });
+  const refresh = useCallback(
+    async (scope?: { where: unknown }) => {
+      if (scope) whereRef.current = scope.where;
+      const request = ++latest.current;
+      const response = await fetch(`${api}/${collectionSlug}/aggregate`, {
+        body: JSON.stringify({
+          depth: 0,
+          draft: true,
+          groupBy,
+          values: { count: { count: true } },
+          ...(whereRef.current ? { where: whereRef.current } : {}),
+        }),
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      });
 
-    const result = response.ok
-      ? ((await response.json()) as { groups: GroupCountRow[] })
-      : undefined;
+      const result = response.ok
+        ? ((await response.json()) as { groups: GroupCountRow[] })
+        : undefined;
 
-    if (request === latest.current) setTotals(result && toGroupCounts(result.groups, groupBy));
-  }, [api, collectionSlug, groupBy]);
+      if (request === latest.current) setTotals(result && toGroupCounts(result.groups, groupBy));
+    },
+    [api, collectionSlug, groupBy],
+  );
 
   const adjust = useCallback((key: string, delta: number) => {
     latest.current += 1;

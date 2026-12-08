@@ -13,6 +13,7 @@ import { ViewControls, type ViewControlsProps } from './controls/ViewControls.cl
 import { RecordPanel } from './panel/RecordPanel.client.js';
 import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider.client.js';
 import { useRecordLinks } from './panel/useRecordLinks.js';
+import { ViewNoResultsContext } from './states/ViewNoResults.js';
 
 const baseClass = 'collection-view';
 
@@ -35,9 +36,9 @@ export type CollectionViewFrameProps = {
   hasDeletePermission: boolean;
   /** In the header's action area, such as the list's selection. */
   HeaderActions?: ReactNode[];
+  /** The view's own `NoResults` component, for client views that say why they're empty. */
+  CustomNoResults?: ReactNode;
   isEmpty: boolean;
-  /** Keeps the view under its empty state instead of replacing it, as the calendar's grid. */
-  keepViewWhenEmpty?: boolean;
   listMenuItems?: ReactNode[];
   manualSortField?: string;
   newDocumentURL: string;
@@ -91,7 +92,7 @@ function Frame(props: CollectionViewFrameProps) {
 
   useRecordLinks({ collectionSlug: props.collectionSlug, disabled: isTrash, viewRef });
 
-  const showView = !props.isEmpty || props.keepViewWhenEmpty;
+  const showView = !props.isEmpty;
 
   return (
     <>
@@ -149,7 +150,9 @@ function Frame(props: CollectionViewFrameProps) {
             data-record-panel={enabled ? '' : undefined}
             ref={viewRef}
           >
-            {props.children}
+            <ViewNoResultsContext value={props.CustomNoResults}>
+              {props.children}
+            </ViewNoResultsContext>
           </div>
         ) : null}
         {props.AfterListTable}

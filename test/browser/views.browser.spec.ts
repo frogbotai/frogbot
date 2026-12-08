@@ -163,20 +163,21 @@ test("saves each view's columns and filters per user, and resets them to the con
   await expect(page.locator('#heading-priority')).toBeVisible();
 });
 
-test('shows the empty state on every view, and keeps the calendar grid under it', async ({
+test('says filters hide everything on every view, and keeps the board and calendar under it', async ({
   page,
 }) => {
   const nothing = 'where[title][equals]=No%20such%20task';
+  const filtered = page.getByRole('status').filter({ hasText: 'No tasks match' });
 
   await page.goto(`/collections/tasks?${nothing}`);
   await expect(page.locator('main.collection-view .no-results')).toBeVisible();
 
   await page.goto(`/collections/tasks/board?${nothing}`);
-  await expect(page.locator('main.collection-view .no-results')).toBeVisible();
-  await expect(page.locator('.collection-board')).toHaveCount(0);
+  await expect(filtered.getByRole('button', { name: 'Clear filters' })).toBeVisible();
+  await expect(page.locator('.frog-board__column').first()).toBeVisible();
 
   await page.goto(`/collections/tasks/calendar?date=${todayDate}&${nothing}`);
-  await expect(page.locator('main.collection-view .no-results')).toBeVisible();
+  await expect(filtered.getByRole('button', { name: 'Clear filters' })).toBeVisible();
   await expect(page.locator('.frog-calendar')).toBeVisible();
 });
 

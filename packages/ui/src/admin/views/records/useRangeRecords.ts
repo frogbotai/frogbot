@@ -1,0 +1,164 @@
+'use client';
+
+import { useConfig, useListQuery } from '@payloadcms/ui';
+import { useCallback } from 'react';
+
+import { getPath, setPath } from '../cells.js';
+import { findRecords } from './findRecords.js';
+import { useViewRecords, type ViewRecords } from './useViewRecords.js';
+import { buildViewSearchWhere } from './viewSearch.js';
+
+/** A date range a view shows, keyed by what it is, such as `week:2026-09-06`. */
+export type RecordRange = { end: string; key: string; start: string };
+
+/** What a ranged view loads: its rows, whether the limit cut them, and the next record's date. */
+export type RangeRecords<T> = {
+  /** When the range is empty with no search or filters: whether the collection has any record. */
+  hasAny?: boolean;
+  /** When the range is empty with no search or filters: when the next record starts. */
+  next?: string;
+  rows: T[];
+  truncated: boolean;
+};
+
+type Dated = { end?: string; start?: string };
+
+export type UseRangeRecordsProps<T extends Dated> = {
+  collectionSlug: string;
+  /** The view's own fixed filter, ANDed into every load. */
+  filter?: Record<string, unknown>;
+  limit: number;
+  /** Ranges beside the one on screen, loaded at idle time so paging is instant. */
+  neighbours?: RecordRange[];
+  normalize: (doc: Record<string, unknown>) => T;
+  /** The range on screen; nothing loads until it is known, such as before the time zone resolves. */
+  range?: RecordRange;
+  rangeWhere: (range: RecordRange) => Record<string, unknown>;
+  /** The collection's lexical search index, ORed into search as ranked matches. */
+  searchIndex?: string;
+  /** The start date's path, used to find the next record after an empty range. */
+  start: string;
+};
+
+export type RangeRecordsResult<T extends Dated> = ViewRecords<RangeRecords<T>> & {
+  setRows: (update: (rows: T[]) => T[]) => void;
+};
+
+/** Whether a row's dates touch a range, so a range change keeps only what still belongs. */
+export function overlaps({ end, start }: Dated, range: RecordRange): boolean {
+  const first = start ? Date.parse(start) : Number.NaN;
+  const last = end ? Date.parse(end) : first;
+
+  if (Number.isNaN(first)) return false;
+
+  return (
+    first < Date.parse(range.end) && (Number.isNaN(last) ? first : last) >= Date.parse(range.start)
+  );
+}
+
+/** The records of a calendar or timeline range, through `useViewRecords`, with search applied. */
+export function useRangeRecords<T extends Dated>({
+  collectionSlug,
+  filter,
+  limit,
+  neighbours = [],
+  normalize,
+  range,
+  rangeWhere,
+  searchIndex,
+  start,
+}: UseRangeRecordsProps<T>): RangeRecordsResult<T> {
+  const { config, getEntityConfig } = useConfig();
+  const { hasActiveFilters, query } = useListQuery();
+  const collectionConfig = getEntityConfig({ collectionSlug });
+  const api = config.routes.api;
+  const queryKey = JSON.stringify([
+    collectionSlug,
+    filter ?? null,
+    query.where ?? null,
+    query.search ?? '',
+  ]);
+
+  const fetchDocs = (query: Record<string, unknown>, signal: AbortSignal) =>
+    findRecords<{ docs: Record<string, unknown>[]; totalDocs?: number }>({
+      api,
+      collectionSlug,
+      query,
+      signal,
+    });
+
+  const findNext = async (after: string, signal: AbortSignal) => {
+    const result = await fetchDocs(
+      {
+        depth: 0,
+        limit: 1,
+        select: setPath(start, true),
+        sort: start,
+        where: { and: [filter, { [start]: { greater_than: after } }].filter(Boolean) },
+      },
+      signal,
+    ).catch(() => undefined);
+
+    const value = result?.docs[0] ? getPath(result.docs[0], start) : undefined;
+
+    if (typeof value === 'string') return { hasAny: true, next: value };
+
+    const any = await fetchDocs({ depth: 0, limit: 1, select: { id: true } }, signal)
+      .then((found) => found.docs.length > 0)
+      .catch(() => true);
+
+    return { hasAny: any, next: undefined };
+  };
+
+  const loadRange = (target: RecordRange) => async (signal: AbortSignal) => {
+    const searchWhere = await buildViewSearchWhere({
+      apiRoute: api,
+      collectionConfig,
+      index: searchIndex,
+      search: query.search,
+      signal,
+    });
+
+    const result = await fetchDocs(
+      {
+        depth: 1,
+        limit,
+        pagination: false,
+        where: { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) },
+      },
+      signal,
+    );
+
+    const quiet = !searchWhere && !hasActiveFilters;
+
+    return {
+      ...(result.docs.length === 0 && quiet ? await findNext(target.end, signal) : {}),
+      rows: result.docs.map(normalize),
+      truncated:
+        (result.totalDocs ?? result.docs.length) > result.docs.length ||
+        result.docs.length >= limit,
+    };
+  };
+
+  const records = useViewRecords<RangeRecords<T>>({
+    enabled: Boolean(range),
+    key: `${range?.key ?? ''}|${queryKey}`,
+    load: (signal) =>
+      range ? loadRange(range)(signal) : Promise.resolve({ rows: [], truncated: false }),
+    placeholder: ({ rows }) => {
+      const kept = range ? rows.filter((row) => overlaps(row, range)) : [];
+
+      return kept.length ? { rows: kept, truncated: false } : undefined;
+    },
+    prefetch: neighbours.map((item) => ({ key: `${item.key}|${queryKey}`, load: loadRange(item) })),
+  });
+
+  const { setData } = records;
+  const setRows = useCallback(
+    (update: (rows: T[]) => T[]) =>
+      setData((current) => ({ ...current, rows: update(current.rows) })),
+    [setData],
+  );
+
+  return { ...records, setRows };
+}

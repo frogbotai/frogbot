@@ -39,7 +39,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `beforeTimeline` | `FrogBotComponent[]` | No; `[]` | Renders before the timeline. |
 | `afterTimeline` | `FrogBotComponent[]` | No; `[]` | Renders after the timeline. |
 | `Bar` | `FrogBotComponent` | No; the document's title | Replaces each bar's body and receives the document as its `row` prop. |
-| `NoResults` | `FrogBotComponent` | No; built-in empty state | Shown above the timeline when its filters match no records. The timeline stays. |
+| `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the tracks when the range, search or filters leave nothing to show. The timeline stays. |
 
 ```ts
 export const Tasks: CollectionConfig = {
@@ -89,6 +89,10 @@ Nested fields use dot paths such as `schedule.startsAt`.
 **Today** comes back to the current date. On a narrow screen, the band names stay pinned on the left and the bars scroll sideways inside the timeline.
 
 With `groupBy`, bands follow the board's rules: a select, radio or checkbox field shows every option in its declared order, even with no records, and other fields show the values records have. Records with no value sit in a last **No value** band, shown when it has any. Bars that overlap within a band stack into rows; bars that don't share a row.
+
+## Loading, empty and error states
+
+While records load, every band shows placeholder bars. Paging keeps the bars that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note over the tracks: **Nothing scheduled in** the range, with a **Next** button to the next record's date, or **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**. A failed load shows over the tracks with **Retry**; a failed refresh keeps the bars and shows **Couldn't refresh** above them.
 
 ## Dates and time zones
 

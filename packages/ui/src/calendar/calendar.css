@@ -334,4 +334,34 @@
       justify-content: center;
     }
   }
+
+  .frog-calendar__body {
+    position: relative;
+  }
+
+  .frog-calendar__day-columns,
+  .frog-calendar__skeleton {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .frog-calendar__skeleton {
+    display: grid;
+    pointer-events: none;
+  }
+
+  .frog-calendar__skeleton-day {
+    position: relative;
+  }
+
+  .frog-calendar__skeleton-chip {
+    position: absolute;
+    left: 6%;
+    width: 80%;
+  }
+
+  .frog-calendar__skeleton-bar {
+    height: 18px;
+    margin-top: 4px;
+  }
 }

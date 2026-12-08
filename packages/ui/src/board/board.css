@@ -131,6 +131,40 @@
     display: none;
   }
 
+  .frog-board__skeleton {
+    background: var(--card);
+    border: 1px solid var(--special-border-translucent);
+    border-radius: 6px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 72px;
+    margin-bottom: 8px;
+    padding: 14px 12px;
+  }
+
+  .frog-board__skeleton-title {
+    background: var(--color-bg-tertiary);
+    height: 14px;
+    width: 70%;
+  }
+
+  .frog-board__skeleton-meta {
+    background: var(--color-bg-tertiary);
+    height: 10px;
+    width: 40%;
+  }
+
+  .frog-board__column-error {
+    border: 1px dashed var(--special-border-translucent-strong);
+    border-radius: 6px;
+  }
+
+  .frog-board__column--refreshing .frog-board__card {
+    opacity: 0.6;
+  }
+
   .frog-board__column-footer {
     padding: 0 8px 8px;
   }

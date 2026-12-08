@@ -5,7 +5,6 @@ import {
   RelationshipProvider,
   toast,
   useConfig,
-  useListQuery,
   usePathname,
   useRouter,
   useSearchParams,
@@ -16,20 +15,26 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ClientCollectionConfig, Column } from 'payload';
 import type { ComponentType } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
-import { getFloatingRange, getVisibleRange } from '../../../calendar/core/index.js';
+import {
+  getFloatingRange,
+  getVisibleRange,
+  stepCalendarDate,
+} from '../../../calendar/core/index.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath, setPath } from '../cells.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
-import { findRecords } from '../records/findRecords.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
-import { buildViewSearchWhere } from '../records/viewSearch.js';
+import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useViewStates } from '../states/useViewStates.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
+
+const LIMIT = 1000;
 
 type Row = Record<string, unknown> & {
   color?: string;
@@ -155,7 +160,6 @@ export function CalendarViewClient({
   start: string;
 }) {
   const { config, getEntityConfig } = useConfig();
-  const { query } = useListQuery();
   const { columns } = useTableColumns();
   const pathname = usePathname();
   const router = useRouter();
@@ -166,14 +170,8 @@ export function CalendarViewClient({
     [collectionConfig.admin?.useAsTitle, columns],
   );
 
-  const [rows, setRows] = useState<Row[]>([]);
-  const [truncated, setTruncated] = useState(false);
   const panel = useRecordPanel();
   const timeZone = useBrowserTimeZone();
-  const zonedRange = timeZone ? getVisibleRange({ date, mode, timeZone }) : undefined;
-  const range = zonedRange && dateOnly ? getFloatingRange(zonedRange) : zonedRange;
-  const whereKey = JSON.stringify(query.where ?? null);
-  const searchKey = String(query.search ?? '');
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
     color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
@@ -182,52 +180,44 @@ export function CalendarViewClient({
     start: String(getPath(row, start)),
   });
 
-  const load = async (signal?: AbortSignal) => {
-    if (!range) return;
-    const rangeWhere = getRangeWhere({ end, range, start });
-    const searchWhere = await buildViewSearchWhere({
-      apiRoute: config.routes.api,
-      collectionConfig,
-      index: searchIndex,
-      search: query.search,
-      signal,
-    });
+  const toRange = (value: string, zone: string): RecordRange => {
+    const zoned = getVisibleRange({ date: value, mode, timeZone: zone });
+    const range = dateOnly ? getFloatingRange(zoned) : zoned;
 
-    const result = await findRecords<{ docs: Row[]; totalDocs?: number }>({
-      api: config.routes.api,
-      collectionSlug,
-      query: {
-        depth: 1,
-        limit: 1000,
-        pagination: false,
-        where: { and: [filter, query.where, rangeWhere, searchWhere].filter(Boolean) },
-      },
-      signal,
-    });
-
-    setRows(result.docs.map(normalizeRow));
-
-    setTruncated(
-      (result.totalDocs ?? result.docs.length) > result.docs.length || result.docs.length >= 1000,
-    );
+    return { end: range.end, key: `${mode}:${range.start}`, start: range.start };
   };
 
-  const loadRef = useRef(load);
-
-  useEffect(() => {
-    loadRef.current = load;
+  const records = useRangeRecords({
+    collectionSlug,
+    filter,
+    limit: LIMIT,
+    neighbours: timeZone
+      ? ([-1, 1] as const).map((direction) =>
+          toRange(stepCalendarDate({ date, direction, mode, timeZone }), timeZone),
+        )
+      : [],
+    normalize: normalizeRow,
+    range: timeZone ? toRange(date, timeZone) : undefined,
+    rangeWhere: (range) => getRangeWhere({ end, range, start }),
+    searchIndex,
+    start,
   });
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void loadRef.current(controller.signal).catch((error) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      toast.error(error instanceof Error ? error.message : 'Failed to load calendar');
-    });
-
-    return () => controller.abort();
-  }, [collectionSlug, date, mode, searchKey, timeZone, whereKey]);
+  const { setRows } = records;
+  const rows = records.data?.rows ?? [];
+  const states = useViewStates({
+    collectionConfig,
+    isEmpty: rows.length === 0,
+    next: records.data?.next
+      ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
+      : undefined,
+    onCreate: canCreate ? () => panel.create({}) : undefined,
+    rangeLabel: `this ${mode}`,
+    ranged: records.data?.hasAny,
+    records,
+    timeZone: timeZone ?? undefined,
+    variant: 'pill',
+  });
 
   useRecordPanelEvents((event) => {
     if (event.type === 'deleted') {
@@ -281,9 +271,9 @@ export function CalendarViewClient({
   return (
     <RelationshipProvider>
       <div className="collection-calendar">
-        {truncated ? (
+        {records.data?.truncated ? (
           <div className="collection-calendar__notice">
-            Showing the first 1000 events in this range.
+            Showing the first {LIMIT} events in this range.
           </div>
         ) : null}
         {timeZone ? (
@@ -294,6 +284,7 @@ export function CalendarViewClient({
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
             events={rows}
+            loading={states.loading}
             mode={mode}
             modes={modes}
             onCreate={
@@ -315,6 +306,8 @@ export function CalendarViewClient({
               request(event, nextStart, nextEnd)
             }
             onSetMode={(value) => navigate('mode', value)}
+            overlay={states.error ?? states.empty}
+            refreshing={states.refreshing}
             renderEvent={(row) => (
               <CalendarDocumentEvent
                 Event={Event}
@@ -325,6 +318,7 @@ export function CalendarViewClient({
               />
             )}
             snap={snap}
+            status={states.status}
             timeZone={timeZone}
           />
         ) : null}
