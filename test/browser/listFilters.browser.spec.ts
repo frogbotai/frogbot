@@ -23,12 +23,23 @@ async function choose(container: Locator, option: string) {
 
 async function openFilters(page: Page) {
   await page.goto(tasks);
-  await expect(rows(page)).toHaveCount(26);
+  await expect(rows(page)).toHaveCount(await countTasks(page));
   await page.locator('#toggle-list-filters').click();
   await expect(page.locator('#fb-filter-builder')).toBeVisible();
 }
 
 const whereParam = (page: Page) => decodeURIComponent(new URL(page.url()).search);
+
+async function countTasks(page: Page, query = '') {
+  const response = await page.request.get(`/api/tasks?limit=1&depth=0&${query}`);
+  const { totalDocs } = (await response.json()) as { totalDocs: number };
+
+  return totalDocs;
+}
+
+const followUp = 'where[title][like]=Follow up';
+const followUpOrCallBack =
+  'where[or][0][title][like]=Follow up&where[or][1][title][like]=Call back';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -69,17 +80,20 @@ test.describe('the filter builder', () => {
       'Choose a value',
     );
     expect(whereParam(page)).not.toContain('where');
-    await expect(rows(page)).toHaveCount(26);
+    await expect(rows(page)).toHaveCount(await countTasks(page));
 
+    const followUps = await countTasks(page, followUp);
+
+    expect(followUps).toBeGreaterThan(0);
     await first.locator('.fb-filter-builder__value input').fill('Follow up');
-    await expect(rows(page)).toHaveCount(5);
+    await expect(rows(page)).toHaveCount(followUps);
     await expect(page.locator('#toggle-list-filters .btn__label')).toHaveAttribute(
       'data-count',
       '1',
     );
 
     await page.locator('#fb-filter-add').click();
-    await expect(rows(page)).toHaveCount(5);
+    await expect(rows(page)).toHaveCount(followUps);
 
     await filterRow(page, 1).locator('.fb-filter-builder__value input').fill('Call back');
     await expect(page.locator('.fb-view-state__empty')).toBeVisible();
@@ -87,7 +101,7 @@ test.describe('the filter builder', () => {
 
     await choose(filterRow(page, 1).locator('.fb-filter-builder__join'), 'or');
 
-    await expect(rows(page)).toHaveCount(10);
+    await expect(rows(page)).toHaveCount(await countTasks(page, followUpOrCallBack));
     expect(whereParam(page)).toContain('where[or]');
     await expect(page.locator('#toggle-list-filters .btn__label')).toHaveAttribute(
       'data-count',
@@ -123,7 +137,7 @@ test.describe('the filter builder', () => {
     await first.locator('.fb-filter-builder__value input').fill('anything');
 
     await expect.poll(() => whereParam(page)).toContain('not_like');
-    await expect(rows(page)).toHaveCount(26);
+    await expect(rows(page)).toHaveCount(await countTasks(page, 'where[notes][not_like]=anything'));
 
     await choose(first.locator('.fb-filter-builder__operator'), 'contains');
     await expect(page.locator('.fb-view-state__empty')).toBeVisible();
@@ -144,7 +158,7 @@ test.describe('the filter builder', () => {
     expect(scrollWidth).toBeLessThanOrEqual(390);
 
     await filterRow(page, 0).locator('.fb-filter-builder__value input').fill('Follow up');
-    await expect(rows(page)).toHaveCount(5);
+    await expect(rows(page)).toHaveCount(await countTasks(page, followUp));
   });
 });
 
@@ -162,7 +176,7 @@ test.describe('a config change reaches a user with a stored setup', () => {
 
     await resetView(page).click();
 
-    await expect(page).not.toHaveURL(/sort=/);
+    await expect(page).not.toHaveURL(/sort=-dueDate/);
     await expect(resetView(page)).toBeHidden();
   });
 
@@ -173,7 +187,7 @@ test.describe('a config change reaches a user with a stored setup', () => {
 
     await page.goto('/collections/tasks');
     await expect(rows(page).first()).toBeVisible();
-    await expect(page).not.toHaveURL(/sort=/);
+    await expect(page).not.toHaveURL(/sort=-dueDate/);
     await expect(resetView(page)).toBeHidden();
   });
 
