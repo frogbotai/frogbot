@@ -47,7 +47,7 @@ export const anthropicAwsProvider = {
       ...(workspaceId && { workspaceId }),
     };
   },
-  build: (cfg) => {
+  build: (cfg): AnthropicAwsProvider => {
     const provider = createAnthropicAws(cfg);
 
     return Object.assign(provider, { countTokens: anthropicTokenCounter(provider) });

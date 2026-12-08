@@ -27,7 +27,7 @@ export const anthropicProvider = {
       ...(env.ANTHROPIC_BASE_URL && { baseURL: env.ANTHROPIC_BASE_URL }),
     };
   },
-  build: (cfg) => {
+  build: (cfg): AnthropicProvider => {
     const provider = createAnthropic(cfg);
 
     return Object.assign(provider, { countTokens: anthropicTokenCounter(provider) });
