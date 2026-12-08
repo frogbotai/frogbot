@@ -18,6 +18,7 @@ vi.mock('@payloadcms/ui', () => {
     TableColumnsProvider: Pass,
     useAuth: () => ({ permissions: {} }),
     useConfig: () => ({
+      config: { routes: { api: '/api' } },
       getEntityConfig: () => ({
         admin: { custom: { frogbot: { useAsDone: 'completed' } } },
         fields: [],
