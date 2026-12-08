@@ -2,6 +2,7 @@
   .frog-calendar__days-header,
   .frog-calendar__all-day {
     display: grid;
+    flex: none;
     grid-template-columns: 64px repeat(var(--frog-calendar-days, 7), minmax(0, 1fr));
   }
   .frog-calendar__all-day {

@@ -80,6 +80,8 @@ export type CalendarEventProps = {
   timeLabel: string;
 };
 
+const isEmptyArray = (value: unknown) => Array.isArray(value) && value.length === 0;
+
 function timeLabelFor(
   row: Row,
   layout: CalendarEventLayout | undefined,
@@ -96,6 +98,8 @@ function timeLabelFor(
   if (grid?.startsBefore && row.end) return `↦ ${formatEventTime(row.end, undefined, options)}`;
 
   if (grid?.endsAfter) return `${start} ↦`;
+
+  if (grid?.density === 'compact') return start;
 
   return formatEventTime(row.start, row.end, options);
 }
@@ -133,7 +137,13 @@ function CalendarDocumentEvent({
   const options = { locale: i18n.language, timeZone };
   const timeLabel = timeLabelFor(row, layout, options);
   const range = formatEventTime(row.start, row.end, options);
-  const fields = grid ? (grid.fieldRows > 0 ? cardColumns : []) : layout ? [] : cardColumns;
+  const filled = cardColumns.filter(({ accessor }) => {
+    const value = getPath(row, accessor);
+
+    return value !== null && value !== undefined && value !== '' && !isEmptyArray(value);
+  });
+
+  const fields = grid ? (grid.fieldRows > 0 ? filled : []) : layout ? [] : cardColumns;
   const labelOf = ({ accessor, field }: Column) =>
     getTranslation(('label' in field ? field.label : undefined) || accessor, i18n);
 
