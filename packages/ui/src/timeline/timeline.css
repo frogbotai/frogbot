@@ -179,7 +179,8 @@
       to right,
       var(--frog-timeline-faint-line) var(--frog-timeline-minor-from)
         calc(var(--frog-timeline-minor-from) + 1px),
-      transparent 0 calc(var(--frog-timeline-minor-offset) * var(--frog-timeline-day))
+      transparent calc(var(--frog-timeline-minor-from) + 1px)
+        calc(var(--frog-timeline-minor-offset) * var(--frog-timeline-day))
     );
   }
   .frog-timeline__line {
