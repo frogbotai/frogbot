@@ -226,6 +226,44 @@ describe('timeline UI', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('moves the card to each bar tabbed to, not only every other one', async () => {
+    const matches = Element.prototype.matches;
+
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? document.activeElement === this
+        : matches.call(this, selector);
+    });
+
+    renderTimeline({ renderHover: (task) => `Card for ${task.title}` });
+
+    const seen: string[] = [];
+
+    for (const title of ['Write copy', 'Design pricing', 'Invite testers']) {
+      act(() => bar(title).focus());
+      await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+      seen.push(screen.queryByRole('tooltip')?.textContent ?? 'none');
+    }
+
+    expect(seen).toEqual([
+      'Card for Write copy',
+      'Card for Design pricing',
+      'Card for Invite testers',
+    ]);
+  });
+
+  it('points aria-describedby at a card only when one renders', async () => {
+    renderTimeline();
+
+    hover(bar('Write copy'), 'mouse');
+    await act(() => new Promise((resolve) => window.setTimeout(resolve, 450)));
+
+    expect(bar('Write copy').getAttribute('aria-describedby')).toBeNull();
+  });
+
   it('moves a bar by whole days and saves both dates once', async () => {
     const onMove = vi.fn();
     const onOpen = vi.fn();
