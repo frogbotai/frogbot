@@ -263,6 +263,26 @@ describe('record panel drill-in', () => {
     act(() => panel.setForm({ modified: false, title }));
   }
 
+  it('moves with push into a record opened from the panel, pop on back, and switch otherwise', async () => {
+    render(<Tree />);
+    await openFromView('1', 'Budget feature');
+
+    expect(panel.lastNav).toBe('switch');
+
+    act(() => panel.open('2', { from: 'panel' }));
+
+    expect(panel.lastNav).toBe('push');
+
+    act(() => panel.back());
+    await waitFor(() => expect(panel.openId).toBe('1'));
+
+    expect(panel.lastNav).toBe('pop');
+
+    act(() => panel.open('3'));
+
+    expect(panel.lastNav).toBe('switch');
+  });
+
   it('remembers the parent of a record opened from inside the panel, in memory only', async () => {
     render(<Tree />);
     await openFromView('1', 'Budget feature');
@@ -511,5 +531,54 @@ describe('record panel drill-in', () => {
 
     expect(mocks.openModal).toHaveBeenCalledTimes(1);
     expect(panel.openId).toBe('1');
+  });
+});
+
+describe('record panel motion', () => {
+  const aside = () => document.querySelector<HTMLElement>('aside.fb-record-panel');
+
+  it('stays mounted while it slides out, then leaves and gives the view its width back', async () => {
+    render(<Tree />);
+    act(() => panel.open('1'));
+    await waitFor(() => expect(document.getElementById('form')).not.toBeNull());
+
+    expect(aside()?.dataset.phase).toBe('open');
+    expect(document.querySelector('main')?.classList).toContain('collection-view--panel-open');
+
+    act(() => panel.close());
+
+    expect(aside()?.dataset.phase).toBe('closing');
+    expect(document.querySelector('main')?.classList).toContain('collection-view--panel-open');
+
+    act(() => {
+      aside()!.dispatchEvent(new Event('animationend', { bubbles: true }));
+    });
+
+    expect(aside()).toBeNull();
+    expect(document.querySelector('main')?.classList).not.toContain('collection-view--panel-open');
+  });
+
+  it('slides a copy of the parent out of the way when a record opens from inside the panel', async () => {
+    render(<Tree />);
+    act(() => panel.open('1'));
+    await waitFor(() => expect(document.getElementById('form')).not.toBeNull());
+
+    act(() => panel.open('2', { from: 'panel' }));
+
+    await waitFor(() =>
+      expect(document.querySelector('.fb-record-panel__layer')?.getAttribute('data-record')).toBe(
+        'edit:2',
+      ),
+    );
+
+    const copy = document.querySelector<HTMLElement>('.fb-record-panel__copy');
+
+    expect(document.querySelector('.fb-record-panel__layer')?.getAttribute('data-nav')).toBe(
+      'push',
+    );
+    expect(copy?.dataset.nav).toBe('push');
+    expect(copy?.inert).toBe(true);
+    expect(copy?.querySelector('[id]')).toBeNull();
+    expect(document.querySelectorAll('#form')).toHaveLength(1);
   });
 });

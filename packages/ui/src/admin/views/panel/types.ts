@@ -27,6 +27,9 @@ export type RecordPanelTitleFocus = { id: string; key: number };
 /** Options for `create`: `from: 'panel'` when the record is created from inside the panel. */
 export type RecordPanelCreateOptions = { from?: 'panel' };
 
+/** How the panel last moved: into a record opened from inside it, back to its parent, or to another record. */
+export type RecordPanelNav = 'pop' | 'push' | 'switch';
+
 export type RecordPanelState =
   | { id: string; mode: 'edit'; version?: number }
   | { initialData?: Data; key: number; mode: 'create' }
@@ -51,6 +54,8 @@ export type RecordPanelContextValue = {
   embedded: boolean;
   /** Whether the collection has the panel. With `panel: false` records open their edit page. */
   enabled: boolean;
+  /** How the panel last moved, which picks its slide: `push`, `pop` or `switch`. */
+  lastNav: RecordPanelNav;
   /**
    * Runs `action`, first asking with the leave-without-saving confirm when the form has unsaved
    * edits. With `record`, it asks only when that record is open, and leaving renders the record

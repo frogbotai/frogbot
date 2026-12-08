@@ -28,6 +28,7 @@ import type {
   RecordPanelContextValue,
   RecordPanelEvent,
   RecordPanelForm,
+  RecordPanelNav,
   RecordPanelOpenOptions,
   RecordPanelParent,
   RecordPanelState,
@@ -40,6 +41,7 @@ export type {
   RecordPanelCreateOptions,
   RecordPanelEvent,
   RecordPanelForm,
+  RecordPanelNav,
   RecordPanelOpenOptions,
   RecordPanelParent,
   RecordPanelTitleFocus,
@@ -146,6 +148,7 @@ export function RecordPanelProvider({
 
   const [stack, setStack] = useState<RecordPanelParent[]>([]);
   const [titleFocus, setTitleFocus] = useState<RecordPanelTitleFocus>();
+  const [lastNav, setLastNav] = useState<RecordPanelNav>('switch');
   const formRef = useRef<RecordPanelForm | undefined>(undefined);
   const pendingRef = useRef<(() => void) | undefined>(undefined);
   const listenersRef = useRef(new Set<(event: RecordPanelEvent) => void>());
@@ -199,9 +202,14 @@ export function RecordPanelProvider({
   }, [embedded, enabled, recordParam]);
 
   const go = useCallback(
-    (next: RecordPanelState, parents: RecordPanelParent[] = [], label?: string) => {
+    (
+      next: RecordPanelState,
+      parents: RecordPanelParent[] = [],
+      { label, nav = 'switch' }: { label?: string; nav?: RecordPanelNav } = {},
+    ) => {
       navigationRef.current += 1;
       formRef.current = undefined;
+      setLastNav(nav);
       setStack(parents);
       setState(next);
 
@@ -286,7 +294,10 @@ export function RecordPanelProvider({
       }
 
       guard(() => {
-        go({ id, mode: 'edit' }, parentsFor(options?.from));
+        go({ id, mode: 'edit' }, parentsFor(options?.from), {
+          nav: options?.from === 'panel' ? 'push' : 'switch',
+        });
+
         focus();
       });
     },
@@ -316,7 +327,8 @@ export function RecordPanelProvider({
           if (navigationRef.current !== navigation) return;
 
           if (response?.ok) {
-            const next = () => go({ id: parent.id, mode: 'edit' }, remaining, parent.title);
+            const next = () =>
+              go({ id: parent.id, mode: 'edit' }, remaining, { label: parent.title, nav: 'pop' });
 
             if (confirmed) next();
             else guard(next);
@@ -346,7 +358,10 @@ export function RecordPanelProvider({
 
       guard(() => {
         createKeyRef.current += 1;
-        go({ initialData, key: createKeyRef.current, mode: 'create' }, parentsFor(options?.from));
+
+        go({ initialData, key: createKeyRef.current, mode: 'create' }, parentsFor(options?.from), {
+          nav: options?.from === 'panel' ? 'push' : 'switch',
+        });
       });
     },
     [adminRoute, collectionSlug, enabled, go, guard, parentsFor, router],
@@ -434,6 +449,7 @@ export function RecordPanelProvider({
       enabled,
       expand,
       guard,
+      lastNav,
       notify,
       open,
       openId: state.mode === 'edit' ? state.id : undefined,
@@ -456,6 +472,7 @@ export function RecordPanelProvider({
       enabled,
       expand,
       guard,
+      lastNav,
       notify,
       open,
       reload,
@@ -505,6 +522,7 @@ const CLOSED: RecordPanelContextValue = {
   enabled: false,
   expand: noop,
   guard: (action) => action(),
+  lastNav: 'switch',
   notify: noop,
   open: noop,
   reload: noop,
