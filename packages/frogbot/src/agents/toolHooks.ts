@@ -291,9 +291,9 @@ export async function decideToolCall({
     }
   }
 
-  const grantKey = askKeys.length > 1 ? JSON.stringify(askKeys) : askKeys[0];
+  const grantKey = askKeys.some((key) => key !== null) ? JSON.stringify(askKeys) : undefined;
 
-  return grantKey === undefined || grantKey === null ? verdict : { ...verdict, grantKey };
+  return grantKey === undefined ? verdict : { ...verdict, grantKey };
 }
 
 function isDecision(value: unknown): value is ToolCallDecision {
