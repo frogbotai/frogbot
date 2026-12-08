@@ -13,7 +13,10 @@ export type TurnWatchdog = {
   signal: AbortSignal;
   /** Records a model stream part: model output, or a tool call starting or settling. */
   part: (part: TextStreamPart<ToolSet>) => void;
-  /** Records a tool call's `ctx.output` or `ctx.heartbeat()`. */
+  /**
+   * Records a tool call starting or ending, or its `ctx.output` or `ctx.heartbeat()`. An approved
+   * call runs without a `tool-call` part, so its `start` is the only sign it runs.
+   */
   tool: (activity: ToolActivity) => void;
   stop: () => void;
 };
@@ -82,8 +85,9 @@ export function turnWatchdog({
         );
       } else if (part.type === 'finish-step') tools.clear();
     },
-    tool: ({ toolCallId }) => {
-      if (tools.has(toolCallId)) tools.set(toolCallId, Date.now());
+    tool: ({ toolCallId, state }) => {
+      if (state === 'end') tools.delete(toolCallId);
+      else if (state === 'start' || tools.has(toolCallId)) tools.set(toolCallId, Date.now());
     },
     stop: () => clearInterval(timer),
   };

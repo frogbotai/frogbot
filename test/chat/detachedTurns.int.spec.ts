@@ -354,6 +354,29 @@ describe('chat turns: detached turns, Stop and timeouts', () => {
       expect((await assistantParts(chatId)).map(({ text }) => text)).toContain('Done.');
     });
 
+    it('holds the queue when a Stop from another instance lands just before the turn ends', async () => {
+      const build = await startBuild();
+
+      model.respond({ text: 'Queued reply.' });
+
+      await post(`/agents/${builderAgentSlug}`, { prompt: 'And then this.', chatId: build.chatId });
+
+      await booted.frogbot.update({
+        collection: turnsSlug,
+        where: { and: [{ id: { equals: build.chatId } }, { attempt: { equals: build.turnId } }] },
+        data: { stopRequestedAt: new Date().toISOString() },
+        overrideAccess: true,
+      });
+
+      build.gate.resolve();
+      await build.readUntil(() => false);
+      await vi.waitFor(async () => expect(await turnState(build.chatId)).toBe('idle'));
+      await serverCaughtUp();
+
+      expect(await queuedCount(build.chatId)).toBe(1);
+      expect(model.requests.length).toBeLessThan(3);
+    });
+
     it('holds the queue after a stopped turn', async () => {
       const build = await startBuild();
 
@@ -403,6 +426,30 @@ describe('chat turns: detached turns, Stop and timeouts', () => {
         'no output or heartbeat',
       );
       expect(model.requests).toHaveLength(1);
+    });
+
+    it('keeps an approved tool that calls ctx.heartbeat() past idleTimeoutMs', async () => {
+      model.respond({
+        toolCalls: [
+          { id: 'call-wait', name: 'approved_wait', input: { ms: 2_500, heartbeat: true } },
+        ],
+      });
+
+      const paused = (await (
+        await post(`/agents/${waiterAgentSlug}`, { prompt: 'Wait.' })
+      ).json()) as { chatId: string; status: string };
+
+      expect(paused.status).toBe('awaiting-input');
+
+      model.respond({ text: 'Done waiting.' });
+
+      const settled = await post(`/agents/${waiterAgentSlug}/chats/${paused.chatId}/settle`, {
+        toolCallId: 'call-wait',
+        approved: true,
+      });
+
+      expect(settled.status).toBe(200);
+      expect(await settled.json()).toMatchObject({ status: 'completed', text: 'Done waiting.' });
     });
 
     it('keeps a turn whose tool calls ctx.heartbeat()', async () => {

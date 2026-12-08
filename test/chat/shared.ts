@@ -37,5 +37,5 @@ export const buildGate: { hold?: Promise<void>; started?: () => void } = {};
 export const buildSignals: boolean[] = [];
 /** Like `builder`, but `stopOnDisconnect: true`. */
 export const attachedBuilderAgentSlug = 'attached-builder';
-/** Runs `wait`, with `turn.toolIdleTimeoutMs` at 1 s. */
+/** Runs `wait` and the approval-gated `approved_wait`, with both `turn` idle timeouts at 1 s. */
 export const waiterAgentSlug = 'waiter';

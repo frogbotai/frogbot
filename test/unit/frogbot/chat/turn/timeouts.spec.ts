@@ -67,6 +67,26 @@ describe('turnWatchdog', () => {
     watchdog.stop();
   });
 
+  it('tracks an approved call, which starts without a tool-call part, by its own start', async () => {
+    const watchdog = turnWatchdog({ idleTimeoutMs: 60_000, toolIdleTimeoutMs: 600_000 });
+
+    watchdog.tool({ toolCallId: 'approved-1', state: 'start' });
+
+    for (let minute = 0; minute < 3; minute++) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      watchdog.tool({ toolCallId: 'approved-1' });
+    }
+
+    expect(watchdog.signal.aborted).toBe(false);
+
+    watchdog.tool({ toolCallId: 'approved-1', state: 'end' });
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    expect(watchdog.signal.reason).toMatchObject({ message: 'The model sent nothing for 1 min.' });
+
+    watchdog.stop();
+  });
+
   it('returns to the model timeout once the tool settles', async () => {
     const watchdog = turnWatchdog({ idleTimeoutMs: 2_000, toolIdleTimeoutMs: 10_000 });
 

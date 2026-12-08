@@ -189,7 +189,7 @@ defineAgent({
 | `toolIdleTimeoutMs` | 10 minutes | a running tool calls neither [`ctx.output`](/agents/overview#show-output-while-a-tool-runs) nor `ctx.heartbeat()` for this long |
 | `maxDurationMs` | `false` | the turn has run this long, however busy it is |
 
-A tool that works quietly for longer than `toolIdleTimeoutMs`, such as a long download, calls `ctx.heartbeat()` now and then. JSON requests and turns with `stopOnDisconnect: true` end with their request, so these timeouts don't apply to them.
+A tool that works quietly for longer than `toolIdleTimeoutMs`, such as a long download, calls `ctx.heartbeat()` now and then. A JSON request to the agent endpoint, and any turn of an agent with `stopOnDisconnect: true`, ends with its request, so these timeouts don't apply to it. A `settle` continuation outlives its request, so they do.
 
 ## Crash recovery
 

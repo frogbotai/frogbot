@@ -182,6 +182,7 @@ vi.mock('../../../../packages/frogbot/src/chat/messagePersistence.js', async (im
 vi.mock('../../../../packages/frogbot/src/chat/turn/state.js', async (importOriginal) => ({
   ...(await importOriginal<typeof State>()),
   holdTurn: turn.holdTurn,
+  isStopRequested: () => Promise.resolve(false),
   releaseTurn: turn.releaseTurn,
 }));
 

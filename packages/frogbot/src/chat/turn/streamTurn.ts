@@ -21,7 +21,7 @@ import {
 import { promoteQueuedMessage } from './queue.js';
 import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
-import { holdTurn, releaseTurn } from './state.js';
+import { holdTurn, isStopRequested, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import { turnWatchdog } from './timeouts.js';
 import { liveToolOutput } from './toolOutput.js';
@@ -107,7 +107,9 @@ export async function streamTurn({
   };
 
   const releaseIdle = async () => {
-    if ((await releaseTurn({ req: turnReq, claim, state: 'idle' })) && !lease.stopped()) {
+    const stopped = lease.stopped() || (await isStopRequested({ req: turnReq, claim }));
+
+    if ((await releaseTurn({ req: turnReq, claim, state: 'idle' })) && !stopped) {
       await promoteQueuedMessage({ req: turnReq, chatId });
     }
   };

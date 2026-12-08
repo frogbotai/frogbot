@@ -141,6 +141,13 @@ const wait: Tool<typeof waitInput, string> = {
   },
 };
 
+const approvedWait: Tool<typeof waitInput, string> = {
+  ...wait,
+  slug: 'approved_wait',
+  description: 'Wait once a person approves, optionally sending heartbeats.',
+  approval: 'ask',
+};
+
 const Chats: CollectionConfig = {
   slug: chatsSlug,
   chat: true,
@@ -355,8 +362,8 @@ export default await buildTestConfig({
       model: 'test/gpt-4.1-mini',
       instructions: 'Wait.',
       access: () => true,
-      turn: { toolIdleTimeoutMs: 1_000 },
-      tools: [wait],
+      turn: { idleTimeoutMs: 1_000, toolIdleTimeoutMs: 1_000 },
+      tools: [wait, approvedWait],
     },
     generalAgent,
   ],
