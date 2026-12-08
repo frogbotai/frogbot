@@ -7,9 +7,12 @@ vi.mock(
   () => import('../../../packages/frogbot/src/exports/pieces-test.js'),
 );
 
+import type { FrogBotRequest } from 'frogbot';
 import { pieceConformance } from 'frogbot/pieces/test';
 
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { createGitlabClient } from '../../../packages/pieces/piece-gitlab/src/client.js';
+import { gitlabRoot } from '../../../packages/pieces/piece-gitlab/src/config.js';
 import { createGitlab, defineGitlab } from '../../../packages/pieces/piece-gitlab/src/index.js';
 import { baseUrl, fixture, installGitlab, projectPath } from './transport.js';
 
@@ -20,6 +23,16 @@ const discussionId = '6a9c1750b37d513a43987b574953fceb50b03ce7';
 
 function page(name: string) {
   return { items: [fixture(name)], nextPage: null };
+}
+
+function oauthRecipe(factory: Parameters<typeof pieceFactoryDefinition>[0]) {
+  const { oauth } = pieceFactoryDefinition(factory);
+
+  if (!oauth || !('tokenUrl' in oauth) || !oauth.tokenUrl || !oauth.toAuth || !oauth.account) {
+    throw new Error('No OAuth recipe.');
+  }
+
+  return { ...oauth, toAuth: oauth.toAuth, account: oauth.account };
 }
 
 afterEach(() => {
@@ -263,14 +276,7 @@ describe('@frogbotai/piece-gitlab', () => {
   it('builds OAuth URLs from the install root and maps the stored token and account', async () => {
     installGitlab();
 
-    const definition = pieceFactoryDefinition(defineGitlab({ baseUrl: `${baseUrl}/` }));
-    const oauth = definition.oauth as {
-      authorizationUrl: string;
-      tokenUrl: string;
-      scopes: { defaults: string[]; required: string[] };
-      toAuth(args: { tokens: Record<string, unknown> }): unknown;
-      account(args: { client: unknown; tokens: object; req: object }): Promise<unknown>;
-    };
+    const oauth = oauthRecipe(defineGitlab({ baseUrl: `${baseUrl}/` }));
 
     expect(oauth.authorizationUrl).toBe('https://gitlab.example.com/gitlab/oauth/authorize');
     expect(oauth.tokenUrl).toBe('https://gitlab.example.com/gitlab/oauth/token');
@@ -280,13 +286,15 @@ describe('@frogbotai/piece-gitlab', () => {
     });
     expect(() => oauth.toAuth({ tokens: {} })).toThrow('did not return an access token');
 
-    const client = await definition.client({ auth, options: {} });
+    const client = createGitlabClient({ auth, root: gitlabRoot(baseUrl) });
 
-    await expect(oauth.account({ client, tokens: {}, req: {} })).resolves.toEqual({
-      id: '1',
-      label: 'Raymond Smith',
-      email: 'raymond@example.com',
-    });
+    await expect(oauth.account({ client, tokens: {}, req: {} as FrogBotRequest })).resolves.toEqual(
+      {
+        id: '1',
+        label: 'Raymond Smith',
+        email: 'raymond@example.com',
+      },
+    );
 
     expect(pieceFactoryDefinition(createGitlab).oauth).toMatchObject({
       authorizationUrl: 'https://gitlab.com/oauth/authorize',

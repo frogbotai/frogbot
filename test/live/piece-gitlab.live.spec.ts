@@ -39,7 +39,7 @@ describeLive('GitLab piece (live)', { keys: ['GITLAB_TOKEN', 'GITLAB_TEST_PROJEC
     const mergeRequests = await gitlab.listMergeRequests({ input: { project, perPage: 5 }, req });
     const pipelines = await gitlab.listPipelines({ input: { project, perPage: 1 }, req });
     const jobs = await Promise.all(
-      pipelines.items.map((pipeline) =>
+      pipelines.items.map((pipeline: { id: number }) =>
         gitlab.listPipelineJobs({ input: { project, pipelineId: pipeline.id }, req }),
       ),
     );
