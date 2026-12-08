@@ -71,7 +71,7 @@ export async function listedFor(
   req: FrogBotRequest,
   list: 'readers' | 'editors',
 ): Promise<AccessResult> {
-  const subjects = requestSubjects(runtime, req);
+  const subjects = await requestSubjects(runtime, req);
 
   if (subjects.length === 0) return false;
 

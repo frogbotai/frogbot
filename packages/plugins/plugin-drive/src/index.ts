@@ -128,7 +128,7 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     }
 
     const rolesOptions = plugins['plugin-roles']?.options as
-      { resolveRoles?: (req: FrogBotRequest) => string[] } | undefined;
+      { resolveRoles?: DriveRuntime['resolveRoles'] } | undefined;
 
     const usersSlug = typeof config.admin?.user === 'string' ? config.admin.user : 'users';
 

@@ -14,7 +14,8 @@ export type DriveRuntime = {
   usersSlug: string;
   /** The users collection's title field, kept with the name and email when Drive trims a person it returns. */
   userTitle?: string;
-  resolveRoles: (req: FrogBotRequest) => string[];
+  /** The request user's roles, from plugin-roles' resolver when it's installed; may be async. */
+  resolveRoles: (req: FrogBotRequest) => readonly string[] | Promise<readonly string[]>;
   canShare?: DriveCanShare;
   recomputeLimit: number;
   /** Each kind's access as Drive built it: the app's own rule joined with Drive's. */
@@ -75,12 +76,15 @@ export function parentOf(runtime: DriveRuntime, doc: Record<string, unknown>): D
 }
 
 /** Everything the request's user is known as in `readers` and `editors`. Empty when signed out. */
-export function requestSubjects(runtime: DriveRuntime, req: FrogBotRequest): string[] {
+export async function requestSubjects(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+): Promise<string[]> {
   const user = req.user as { id?: DocID; collection?: string } | null | undefined;
 
   if (!user || user.id === undefined) return [];
 
-  const subjects = [EVERYONE, ...runtime.resolveRoles(req).map((role) => `role:${role}`)];
+  const subjects = [EVERYONE, ...(await runtime.resolveRoles(req)).map((role) => `role:${role}`)];
 
   if (user.collection === undefined || user.collection === runtime.usersSlug) {
     subjects.unshift(`user:${user.id}`);

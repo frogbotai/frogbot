@@ -304,7 +304,7 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
           });
         }
 
-        const roles = runtime.resolveRoles(req);
+        const roles = await runtime.resolveRoles(req);
         const sharedWithMe: Where[] = [
           { owner: { not_equals: me } },
           {

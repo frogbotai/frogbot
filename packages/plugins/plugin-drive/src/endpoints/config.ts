@@ -12,7 +12,7 @@ export function configEndpoint(runtime: DriveRuntime): Endpoint {
   return {
     path: '/drive/config',
     method: 'get',
-    handler: (req) => {
+    handler: async (req) => {
       try {
         requireUser(req);
 
@@ -22,7 +22,7 @@ export function configEndpoint(runtime: DriveRuntime): Endpoint {
           folderField: runtime.folderField,
           usersSlug: runtime.usersSlug,
           user: (req.user as { id: string | number }).id,
-          roles: runtime.resolveRoles(req),
+          roles: [...(await runtime.resolveRoles(req))],
         };
 
         return Response.json(result);
