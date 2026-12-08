@@ -204,14 +204,14 @@ describe('timeline UI', () => {
 
     const monday = renderTimeline({ mode: 'week', weekStartsOn: 1 });
     const weeks = monday.container.querySelectorAll<HTMLElement>(
-      '.frog-timeline__scale-row--bottom .frog-timeline__tick',
+      '.frog-timeline__scale-row--top .frog-timeline__tick',
     );
 
-    expect(weeks[0].textContent).toMatch(/^Jun 8\s–\s14$/);
+    expect(weeks[0].textContent).toMatch(/^Jun 8\s–\s14, 2026$/);
     expect(weeks[1].style.left).toBe(`${(1 / 56) * 100}%`);
   });
 
-  it('draws a two-row header: month over days, quarters over months, years over quarters', () => {
+  it('draws a two-row header: month over days, quarters over month names at quarter', () => {
     const rows = (container: HTMLElement) =>
       ['top', 'bottom'].map((row) =>
         [
@@ -232,8 +232,8 @@ describe('timeline UI', () => {
     const quarter = renderTimeline({ date: '2026-10-01', mode: 'quarter' });
 
     expect(rows(quarter.container)).toEqual([
-      ['2026', '2027'],
-      ['Q4', 'Q1', 'Q2', 'Q3'],
+      ['Q4 2026', 'Q1 2027', 'Q2 2027', 'Q3 2027'],
+      ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'],
     ]);
     expect(
       quarter.container.querySelectorAll('[data-band="web"] .frog-timeline__line[data-faint]'),
@@ -439,7 +439,7 @@ describe('timeline UI', () => {
     const { container } = renderTimeline({ onNavigate, onSetMode, mode: 'week' });
 
     expect(
-      container.querySelectorAll('.frog-timeline__scale-row--bottom .frog-timeline__tick'),
+      container.querySelectorAll('.frog-timeline__scale-row--top .frog-timeline__tick'),
     ).toHaveLength(8);
 
     fireEvent.click(screen.getByLabelText('Next'));
