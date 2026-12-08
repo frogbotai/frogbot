@@ -15,9 +15,27 @@ vi.mock('@payloadcms/ui/elements/RenderServerComponent', () => ({
   RenderServerComponent: renderServerComponent,
 }));
 
-vi.mock('../../../../../../packages/ui/src/nav/NavSection', () => ({
-  NavSection: ({ children, title }: React.PropsWithChildren<{ title: string }>) => (
-    <section aria-label={title}>{children}</section>
+vi.mock('../../../../../../packages/ui/src/admin/elements/Nav/CollectionGroup.client', () => ({
+  CollectionGroup: ({
+    children,
+    defaultCollapsed,
+    id,
+    paths,
+    title,
+  }: React.PropsWithChildren<{
+    defaultCollapsed?: boolean;
+    id: string;
+    paths: string[];
+    title: string;
+  }>) => (
+    <section
+      aria-label={title}
+      data-default-collapsed={defaultCollapsed ? 'true' : 'false'}
+      data-id={id}
+      data-paths={paths.join(',')}
+    >
+      {children}
+    </section>
   ),
 }));
 
@@ -60,6 +78,12 @@ function props(): ServerProps {
           { admin: {}, labels: { plural: 'Files' }, slug: 'files' },
           { admin: { icon: 'key-round' }, labels: { plural: 'API Keys' }, slug: 'api-keys' },
           { admin: { group: 'Content' }, labels: { plural: 'Secret' }, slug: 'secret' },
+          {
+            admin: {},
+            custom: { frogbot: { internal: true } },
+            labels: { plural: 'Audit Logs' },
+            slug: 'audit-logs',
+          },
         ],
         globals: [],
         routes: { admin: '/admin' },
@@ -69,6 +93,7 @@ function props(): ServerProps {
     permissions: {
       collections: {
         'api-keys': { read: true },
+        'audit-logs': { read: true },
         chats: { read: true },
         drafts: { read: false },
         files: { read: true },
@@ -80,7 +105,16 @@ function props(): ServerProps {
       globals: {},
     },
     visibleEntities: {
-      collections: ['posts', 'chats', 'pages', 'drafts', 'hidden', 'files', 'api-keys'],
+      collections: [
+        'posts',
+        'chats',
+        'pages',
+        'drafts',
+        'hidden',
+        'files',
+        'api-keys',
+        'audit-logs',
+      ],
       globals: [],
     },
   } as unknown as ServerProps;
@@ -95,7 +129,7 @@ describe('CollectionsSection', () => {
     render(<CollectionsSection {...props()} />);
 
     expect(screen.getByRole('region', { name: 'Collections' })).not.toBeNull();
-    expect(screen.getByText('Content')).not.toBeNull();
+    expect(screen.getByRole('region', { name: 'Content' })).not.toBeNull();
     expect(screen.getByRole('link', { name: 'Posts' }).getAttribute('href')).toBe(
       '/admin/collections/posts',
     );
@@ -104,17 +138,38 @@ describe('CollectionsSection', () => {
     expect(screen.queryByText('Secret')).toBeNull();
   });
 
-  it('lists ungrouped entities directly under the section without a group label', () => {
-    const { container } = render(<CollectionsSection {...props()} />);
+  it('lists ungrouped entities first, then each named group as a foldable section', () => {
+    render(<CollectionsSection {...props()} />);
 
-    const labels = [...container.querySelectorAll('.frogbot-collections-section__group-label')];
+    const collections = screen.getByRole('region', { name: 'Collections' });
+    const content = screen.getByRole('region', { name: 'Content' });
+    const system = screen.getByRole('region', { name: 'System' });
     const files = screen.getByRole('link', { name: 'Files' });
 
-    expect(labels.map((label) => label.textContent)).toEqual(['Content']);
-    expect(files.closest('.frogbot-collections-section__group')).toBeNull();
-    expect(
-      files.compareDocumentPosition(labels[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(files.closest('section')).toBe(collections);
+    expect(files.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(content.dataset.id).toBe('collections-content');
+    expect(content.dataset.paths).toBe(
+      '/admin/collections/posts,/admin/collections/chats,/admin/collections/pages',
+    );
+    expect(system.dataset.id).toBe('collections-system');
+    expect(content.compareDocumentPosition(system) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('folds System by default, and admin.nav.collapsedGroups replaces that list', () => {
+    const { rerender } = render(<CollectionsSection {...props()} />);
+
+    expect(screen.getByRole('region', { name: 'System' }).dataset.defaultCollapsed).toBe('true');
+    expect(screen.getByRole('region', { name: 'Content' }).dataset.defaultCollapsed).toBe('false');
+
+    const configured = props();
+
+    Object.assign(configured.payload.config, { admin: { nav: { collapsedGroups: ['Content'] } } });
+
+    rerender(<CollectionsSection {...configured} />);
+
+    expect(screen.getByRole('region', { name: 'System' }).dataset.defaultCollapsed).toBe('false');
+    expect(screen.getByRole('region', { name: 'Content' }).dataset.defaultCollapsed).toBe('true');
   });
 
   it('renders a built-in icon name from the icon registry', () => {

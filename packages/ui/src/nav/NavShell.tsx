@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useIsMobile } from '../hooks/use-mobile.js';
 import { useNavAdapter } from './adapter.js';
@@ -8,6 +8,7 @@ import { AppSidebar, type AppSidebarProps } from './AppSidebar.js';
 import { MobileNavToggle } from './MobileNavToggle.js';
 import { getNavShellState } from './navShellState.js';
 import { SidebarDrawerContext } from './sidebarState.js';
+import { useDrawerModal } from './useDrawerModal.js';
 
 /** The key the shell saves its desktop open state under, as `{ open }`. */
 export const NAV_PREFERENCE_KEY = 'nav';
@@ -29,7 +30,8 @@ export type NavShellProps = Omit<
 
 /**
  * `AppSidebar`, or the `children` that replace it, in a shell: a rail that collapses on desktop,
- * and a drawer with a backdrop and Escape below 768px. The shell renders its own drawer toggle
+ * and below 768px a modal drawer that traps focus, locks page scroll, and closes on Escape, a
+ * backdrop tap or a left swipe. The shell renders its own drawer toggle
  * unless the host supplies `drawer`.
  */
 export function NavShell({ children, initialOpen, scrollClassName, ...sidebar }: NavShellProps) {
@@ -59,16 +61,10 @@ export function NavShell({ children, initialOpen, scrollClassName, ...sidebar }:
     if (isMobile) setDrawerOpen(false);
   }, [isMobile, pathname, setDrawerOpen]);
 
-  useEffect(() => {
-    if (navState !== 'mobile-nav-open') return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDrawerOpen(false);
-    };
+  const drawerRef = useRef<HTMLElement>(null);
+  const modal = navState === 'mobile-nav-open';
 
-    document.addEventListener('keydown', closeOnEscape);
-
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [navState, setDrawerOpen]);
+  useDrawerModal(drawerRef, modal, () => setDrawerOpen(false));
 
   const closeDrawer = useCallback(() => {
     if (isMobile) setDrawerOpen(false);
@@ -77,13 +73,22 @@ export function NavShell({ children, initialOpen, scrollClassName, ...sidebar }:
   return (
     <SidebarDrawerContext.Provider value={closeDrawer}>
       {!hostDrawer && <MobileNavToggle navState={navState} onOpen={() => setDrawerOpen(true)} />}
-      {navState === 'mobile-nav-open' && (
-        <div aria-hidden className="fb-nav-backdrop" onClick={() => setDrawerOpen(false)} />
+      {isMobile && (
+        <div
+          aria-hidden
+          className="fb-nav-backdrop"
+          data-open={modal || undefined}
+          onClick={() => setDrawerOpen(false)}
+        />
       )}
       <aside
+        aria-label={modal ? 'Navigation' : undefined}
+        aria-modal={modal || undefined}
         className="fb-nav-shell"
         data-nav-hydrated={hydrated || undefined}
         data-nav-state={navState}
+        ref={drawerRef}
+        role={modal ? 'dialog' : undefined}
       >
         <div
           className={['fb-nav-shell__scroll', scrollClassName].filter(Boolean).join(' ')}

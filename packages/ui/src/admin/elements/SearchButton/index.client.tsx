@@ -11,8 +11,8 @@ import { useSidebarState } from '../../../nav/sidebarState.js';
 const subscribeNever = () => () => {};
 
 /**
- * A sidebar item that opens the command palette, for `admin.components.beforeNavLinks` or
- * `afterNavLinks`. It shows its label and the Cmd+K hint while the sidebar is open, an icon with a
+ * The sidebar item that opens the command palette. FrogBot's sidebar shows it first unless
+ * `admin.nav.search` is `false`; a custom sidebar can place it itself. It shows its label and the Cmd+K hint while the sidebar is open, an icon with a
  * tooltip while it is collapsed, and closes the phone drawer when it opens the palette.
  */
 export function SearchButton() {
@@ -25,11 +25,11 @@ export function SearchButton() {
   );
 
   return (
-    <Tooltip delay={0} disabled={open} label="Search" side="right">
+    <Tooltip delay={0} disabled={open} label="Search ⌘K" side="right">
       <button
         aria-keyshortcuts="Meta+K Control+K"
         aria-label="Search"
-        className="fb-app-sidebar__item fb-slide-right-1"
+        className="fb-app-sidebar__item fb-slide-none"
         onClick={(event) => {
           event.stopPropagation();
           closeDrawer();

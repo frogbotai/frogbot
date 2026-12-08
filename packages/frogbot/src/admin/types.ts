@@ -159,6 +159,23 @@ export interface RootAdminConfig {
     autoGenerate?: boolean;
   };
   livePreview?: RootLivePreviewConfig;
+  /** Options for FrogBot's default sidebar. */
+  nav?: {
+    /**
+     * Sidebar groups that start folded until a person opens them, by label. A visit to a page in
+     * a folded group opens it for that visit.
+     *
+     * @default ['System']
+     */
+    collapsedGroups?: string[];
+    /**
+     * Shows "Search ⌘K" as the sidebar's first row. `false` hides the row; Cmd+K still opens the
+     * palette.
+     *
+     * @default true
+     */
+    search?: boolean;
+  };
   /**
    * Collection slug that powers admin access. FrogBot may derive this from
    * a role-marked auth collection later; explicit slug stays as the override.

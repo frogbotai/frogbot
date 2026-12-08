@@ -30,7 +30,7 @@
   }
 
   .template-default:has(.fb-nav-shell) {
-    --frogbot-nav-width: 17rem;
+    --frogbot-nav-width: 15rem;
     grid-template-columns: var(--frogbot-nav-width) minmax(0, 1fr);
   }
 

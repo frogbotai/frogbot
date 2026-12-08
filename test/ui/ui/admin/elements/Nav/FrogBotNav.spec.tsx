@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionsSection } from '../../../../../../packages/ui/src/admin/elements/Nav/CollectionsSection';
 import { FrogBotNav } from '../../../../../../packages/ui/src/admin/elements/Nav/index';
+import { SearchButton } from '../../../../../../packages/ui/src/admin/elements/SearchButton/index.client';
 
 type NavClientProps = {
   CustomAvatar?: ReactNode;
@@ -336,6 +337,32 @@ describe('FrogBotNav', () => {
     render(await FrogBotNav(props()));
 
     expect(screen.getByText('posts, chats')).not.toBeNull();
+  });
+
+  it('puts Search before the app’s own beforeNavLinks, unless admin.nav.search is false', async () => {
+    const base = props();
+    const withNav = (nav: object) =>
+      ({
+        ...base,
+        payload: {
+          ...base.payload,
+          config: { ...base.payload.config, admin: { ...base.payload.config.admin, nav } },
+        },
+      }) as unknown as typeof base;
+
+    render(await FrogBotNav(base));
+
+    const links = navClient.mock.calls[0]?.[0] as { beforeNavLinks?: ReactNode[] };
+
+    expect(links.beforeNavLinks?.map((node) => (node as { type?: unknown }).type)).toEqual([
+      SearchButton,
+    ]);
+
+    render(await FrogBotNav(withNav({ search: false })));
+
+    expect(
+      (navClient.mock.calls[1]?.[0] as { beforeNavLinks?: ReactNode[] }).beforeNavLinks,
+    ).toEqual([]);
   });
 
   it('renders no New Chat item when navItems is unset', async () => {

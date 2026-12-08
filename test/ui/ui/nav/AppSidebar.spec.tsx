@@ -30,7 +30,7 @@ describe('AppSidebar', () => {
   it('marks the active nav item', () => {
     render(<AppSidebar {...props} open />);
 
-    expect(screen.getByRole('button', { name: 'Users' }).className).toContain(
+    expect(screen.getByRole('link', { name: 'Users' }).className).toContain(
       'fb-app-sidebar__item--active',
     );
   });
@@ -69,9 +69,9 @@ describe('AppSidebar', () => {
 
     const activeLabels = () =>
       screen
-        .getAllByRole('button')
+        .getAllByRole('link')
         .filter(({ className }) => className.includes('fb-app-sidebar__item--active'))
-        .map((button) => button.getAttribute('aria-label'));
+        .map((link) => link.getAttribute('aria-label'));
 
     const { rerender } = render(
       <AppSidebar
@@ -112,10 +112,10 @@ describe('AppSidebar', () => {
     );
 
     const active = screen
-      .getAllByRole('button')
+      .getAllByRole('link')
       .filter(({ className }) => className.includes('fb-app-sidebar__item--active'));
 
-    expect(active.map((button) => button.getAttribute('aria-label'))).toEqual(['My posts']);
+    expect(active.map((link) => link.getAttribute('aria-label'))).toEqual(['My posts']);
   });
 
   it('marks no nav item active when none matches, and the home item only on its exact path', () => {
@@ -145,7 +145,7 @@ describe('AppSidebar', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Overview' }).className).toContain(
+    expect(screen.getByRole('link', { name: 'Overview' }).className).toContain(
       'fb-app-sidebar__item--active',
     );
   });
@@ -174,7 +174,7 @@ describe('AppSidebar', () => {
       />,
     );
 
-    const icon = screen.getByRole('button', { name: 'API Keys' }).querySelector('svg');
+    const icon = screen.getByRole('link', { name: 'API Keys' }).querySelector('svg');
 
     expect(icon?.getAttribute('class')).toContain('lucide-key-round-icon');
     expect(icon?.getAttribute('class')).not.toContain('lucide-folder-icon');
@@ -219,16 +219,89 @@ describe('AppSidebar', () => {
     render(sidebar);
 
     expect(
-      screen.getByRole('button', { name: 'Robot' }).querySelector('img[alt="robot"]'),
+      screen.getByRole('link', { name: 'Robot' }).querySelector('img[alt="robot"]'),
     ).not.toBeNull();
   });
 
-  it('opens when a collapsed sidebar is clicked anywhere', () => {
+  it('opens from the collapsed logo', () => {
     const onToggle = vi.fn();
     render(<AppSidebar {...props} onToggle={onToggle} open={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }));
 
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens when empty rail space is clicked, but not when a rail item is', () => {
+    const onNavigate = vi.fn();
+    const onToggle = vi.fn();
+
+    render(
+      <AppSidebar
+        {...props}
+        onNavigate={onNavigate}
+        onToggle={onToggle}
+        open={false}
+        sections={<NavItem label="Tasks" path="/admin/collections/tasks" />}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Users' }));
+
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledWith('/admin/collections/users');
+
+    fireEvent.click(document.querySelector('.fb-app-sidebar__spacer')!);
+
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps sections on the collapsed rail with label tooltips', async () => {
+    render(
+      <AppSidebar
+        {...props}
+        open={false}
+        sections={<NavItem label="Tasks" path="/admin/collections/tasks" />}
+      />,
+    );
+
+    const tasks = screen.getByRole('link', { name: 'Tasks' });
+
+    fireEvent.focus(tasks);
+
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Tasks');
+  });
+
+  it('renders nav items as links with aria-current, leaving modifier clicks to the browser', () => {
+    const onNavigate = vi.fn();
+    render(<AppSidebar {...props} onNavigate={onNavigate} open />);
+
+    const users = screen.getByRole('link', { name: 'Users' });
+
+    expect(users.getAttribute('href')).toBe('/admin/collections/users');
+    expect(users.getAttribute('aria-current')).toBe('page');
+
+    for (const init of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { button: 1 }]) {
+      const allowed = fireEvent.click(users, init);
+
+      expect(allowed).toBe(true);
+    }
+
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    expect(fireEvent.click(users)).toBe(false);
+    expect(onNavigate).toHaveBeenCalledWith('/admin/collections/users');
+  });
+
+  it('renders the logo as a Home link while open and an Open sidebar button while collapsed', () => {
+    const { rerender } = render(<AppSidebar {...props} open />);
+
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/admin');
+
+    rerender(<AppSidebar {...props} open={false} />);
+
+    expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open sidebar' })).toBeTruthy();
   });
 
   it('draws the same sidebar icon on the close button and on strip hover', () => {
@@ -253,14 +326,14 @@ describe('AppSidebar', () => {
   it('navigates home from the logo only while open', () => {
     const onNavigate = vi.fn();
     render(<AppSidebar {...props} onNavigate={onNavigate} open />);
-    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Home' }));
 
     expect(onNavigate).toHaveBeenCalledWith('/admin');
   });
 
   it('shows a label tooltip while collapsed', async () => {
     render(<AppSidebar {...props} open={false} />);
-    fireEvent.focus(screen.getByRole('button', { name: 'Users' }));
+    fireEvent.focus(screen.getByRole('link', { name: 'Users' }));
 
     expect((await screen.findByRole('tooltip')).textContent).toBe('Users');
 
@@ -271,8 +344,8 @@ describe('AppSidebar', () => {
 
   it('shows no tooltip while open', () => {
     render(<AppSidebar {...props} open />);
-    fireEvent.focus(screen.getByRole('button', { name: 'Users' }));
-    fireEvent.focus(screen.getByRole('button', { name: 'Home' }));
+    fireEvent.focus(screen.getByRole('link', { name: 'Users' }));
+    fireEvent.focus(screen.getByRole('link', { name: 'Home' }));
 
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
@@ -406,7 +479,7 @@ describe('AppSidebar', () => {
 
     expect(screen.queryByText('Header action')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Close sidebar' })).toBeNull();
-    expect(screen.queryByText('Sections')).toBeNull();
+    expect(screen.getByText('Sections')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open sidebar' })).toBeTruthy();
   });
 });

@@ -9,10 +9,11 @@ export type MobileNavToggleProps = {
 };
 
 export function MobileNavToggle({ navState, onOpen }: MobileNavToggleProps) {
-  if (navState !== 'mobile-nav-closed') return null;
+  if (!navState.startsWith('mobile')) return null;
 
   return (
     <button
+      aria-expanded={navState === 'mobile-nav-open'}
       aria-label="Open navigation"
       className="fb-mobile-nav-toggle fb-slide-right-1"
       onClick={onOpen}

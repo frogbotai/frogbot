@@ -36,11 +36,14 @@ export const iconStroke = (icon: Locator) =>
     };
   });
 
-export async function expectTwoPixelStroke(icon: Locator) {
+/** The stroke a sidebar icon draws at its 18px size: 10% of the drawn box. */
+export const sidebarIconStroke = 1.8;
+
+export async function expectStroke(icon: Locator, expected = 2) {
   const { px, root, widths, effects } = await iconStroke(icon);
   const label = String(icon);
 
-  expect(px, label).toBeCloseTo(2, 2);
+  expect(px, label).toBeCloseTo(expected, 2);
   expect(widths, label).toEqual(widths.map(() => root));
   expect(effects, label).toEqual(effects.map(() => 'none'));
 }
@@ -48,6 +51,15 @@ export async function expectTwoPixelStroke(icon: Locator) {
 export async function setNavPreference(page: Page, open: boolean) {
   const response = await page.request.post('/api/payload-preferences/nav', {
     data: { value: { open } },
+  });
+
+  expect(response.ok()).toBe(true);
+}
+
+export async function setNavSectionPreference(page: Page, id: string, collapsed: boolean) {
+  const key = encodeURIComponent(`frogbot-nav-section:${id}`);
+  const response = await page.request.post(`/api/payload-preferences/${key}`, {
+    data: { value: { collapsed } },
   });
 
   expect(response.ok()).toBe(true);

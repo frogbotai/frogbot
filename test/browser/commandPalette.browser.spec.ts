@@ -117,7 +117,7 @@ test('Cmd+Enter on a collection row opens its create page', async ({ page }) => 
   await expect(page).toHaveURL(new RegExp(`/collections/${projectsSlug}/create$`));
 });
 
-test.describe('SearchButton in beforeNavLinks', () => {
+test.describe('the sidebar Search row', () => {
   const shell = (page: Page) => page.locator('.fb-nav-shell');
   const search = (page: Page) =>
     page.locator('.fb-app-sidebar').getByRole('button', {
@@ -151,12 +151,12 @@ test.describe('SearchButton in beforeNavLinks', () => {
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-closed');
 
     await search(page).hover();
-    await expect(page.getByRole('tooltip')).toHaveText('Search');
+    await expect(page.getByRole('tooltip')).toHaveText('Search ⌘K');
 
     await expectPaletteFromSearch(page);
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-closed');
 
-    await page.locator('.fb-app-sidebar').click({ position: { x: 20, y: 400 } });
+    await page.getByRole('button', { name: 'Open sidebar' }).click();
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-open');
   });
 

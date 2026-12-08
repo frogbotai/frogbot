@@ -39,7 +39,7 @@ test('the sidebar renders and sizes itself with no Payload code or CSS', async (
   await open(page);
 
   await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-open');
-  await expect(shell(page)).toHaveCSS('width', '272px');
+  await expect(shell(page)).toHaveCSS('width', '240px');
   await expect(page.locator('.fb-app-sidebar__label').first()).toHaveCSS('font-family', /^Inter/);
 
   await page.getByRole('button', { name: 'Close sidebar' }).click();
@@ -103,7 +103,7 @@ test('the collapsed rail opens from the keyboard and labels its icons on hover',
   await page.getByRole('button', { name: 'Close sidebar' }).click();
   await page.mouse.move(800, 400);
 
-  await page.getByRole('button', { name: 'Providers' }).hover();
+  await page.getByRole('link', { name: 'Providers' }).hover();
   await expect(page.getByRole('tooltip')).toHaveText('Providers');
   await page.mouse.move(800, 400);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
@@ -124,10 +124,10 @@ test('below 768px the sidebar is a drawer that Escape closes', async ({ page }) 
 
   await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-open');
   await expect(shell(page)).toHaveCSS('position', 'fixed');
-  await expect(page.locator('.fb-nav-backdrop')).toHaveCount(1);
+  await expect(page.locator('.fb-nav-backdrop')).toBeVisible();
 
   await page.keyboard.press('Escape');
 
   await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
-  await expect(page.locator('.fb-nav-backdrop')).toHaveCount(0);
+  await expect(page.locator('.fb-nav-backdrop')).toBeHidden();
 });

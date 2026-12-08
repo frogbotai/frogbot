@@ -28,6 +28,11 @@ const openModal = vi.fn((slug: string) => {
 vi.mock('@payloadcms/ui', () => ({
   Account: () => <svg data-testid="payload-account" />,
   commandPaletteSlug: 'command-palette',
+  Link: ({
+    children,
+    prefetch: _prefetch,
+    ...props
+  }: React.ComponentProps<'a'> & { prefetch?: boolean }) => <a {...props}>{children}</a>,
   useConfig: () => ({ config: { routes: { admin: '/admin', api: '/api' } } }),
   useModal: () => ({ closeModal, modalState, openModal }),
   useTranslation: () => ({ t: (key: string) => key }),
@@ -101,7 +106,7 @@ describe('FrogBotNavClient', () => {
     expect(screen.getByRole('option', { name: 'Users' })).not.toBeNull();
   });
 
-  it('has no Search item unless a slot adds SearchButton', () => {
+  it('has no Search item unless the server passes SearchButton', () => {
     render(<Harness initialNavOpen />);
 
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
@@ -137,7 +142,7 @@ describe('FrogBotNavClient', () => {
 
     fireEvent.focus(search);
 
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Search');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Search ⌘K');
 
     fireEvent.click(search);
 
@@ -204,13 +209,13 @@ describe('FrogBotNavClient', () => {
     render(<Harness initialNavOpen />);
 
     expect(shell().dataset.navState).toBe('mobile-nav-closed');
-    expect(backdrop()).toBeNull();
+    expect(backdrop()?.hasAttribute('data-open')).toBe(false);
     expect(screen.queryByRole('button', { name: 'Open navigation' })).toBeNull();
 
     openFromPayloadHeader();
 
     expect(shell().dataset.navState).toBe('mobile-nav-open');
-    expect(backdrop()).not.toBeNull();
+    expect(backdrop()?.hasAttribute('data-open')).toBe(true);
   });
 
   it('closes the drawer from the backdrop, Escape, and navigation', () => {
