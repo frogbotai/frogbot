@@ -159,7 +159,7 @@ describe('view setups', () => {
     expect(setup.preference).toEqual({ sort: 'title' });
   });
 
-  it('leaves a refused saved filter stored when the caller only needs the query', async () => {
+  it('reports a refused saved filter but leaves it stored when the caller clears it later', async () => {
     count.mockRejectedValue(queryError());
 
     mocks.getPreferences.mockResolvedValue({
@@ -176,7 +176,7 @@ describe('view setups', () => {
     });
 
     expect(mocks.upsertPreferences).not.toHaveBeenCalled();
-    expect(setup.refusedWhere).toBeUndefined();
+    expect(setup.refusedWhere).toEqual(['renamed']);
     expect(setup.query).toEqual({ sort: 'title' });
   });
 

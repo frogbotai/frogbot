@@ -158,9 +158,11 @@ export async function resolveViewSetup({
   viewSlug,
 }: {
   /**
-   * Whether a saved filter that no longer applies is cleared from storage and reported. A caller
-   * that only needs the query, such as the route that fetches Payload's list data, leaves it in
-   * place for the view to clear and announce.
+   * Whether a saved filter that no longer applies is also deleted from storage; either way it is
+   * left out of the query and reported. A view that announces it keeps it stored and deletes it
+   * from the browser once shown: a browser can throw a rendered page away and request it again,
+   * as Chrome does to send its Critical-CH hints, and a filter deleted by the lost render would
+   * never be announced.
    */
   clearRefused?: boolean;
   collectionSlug: string;
@@ -175,7 +177,7 @@ export async function resolveViewSetup({
   query: ListQuery;
   /** Payload's message when the URL's filter can't run, so the list shows an error in place. */
   queryError?: string;
-  /** The fields of a saved filter that no longer applies and was cleared, for a notice. */
+  /** The fields of a saved filter that no longer applies and was left out, for a notice. */
   refusedWhere?: string[];
   saved: ViewSetup;
 }> {
@@ -205,7 +207,7 @@ export async function resolveViewSetup({
       preference,
       preferenceKey,
       query: fresh ? { ...saved, ...query } : query,
-      ...(refused && clearRefused ? { refusedWhere: wherePaths(stored?.where) } : {}),
+      ...(refused ? { refusedWhere: wherePaths(stored?.where) } : {}),
       saved,
     };
   }

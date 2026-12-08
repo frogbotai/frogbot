@@ -229,6 +229,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     }
 
     const setup = await resolveViewSetup({
+      clearRefused: false,
       collectionSlug,
       defaultLimit,
       query,

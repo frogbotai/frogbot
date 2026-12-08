@@ -7,6 +7,11 @@ const state = vi.hoisted(() => ({
   isGroupingBy: false,
 }));
 
+const { setPreference, toast } = vi.hoisted(() => ({
+  setPreference: vi.fn(),
+  toast: { info: vi.fn() },
+}));
+
 vi.mock('@payloadcms/ui', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
 
@@ -29,7 +34,8 @@ vi.mock('@payloadcms/ui', () => {
     useListDrawerContext: () => ({ isInDrawer: false }),
     useListQuery: () => state,
     usePathname: () => '/admin/collections/tasks',
-    usePreferences: () => ({ syncPreference: () => undefined }),
+    toast,
+    usePreferences: () => ({ setPreference, syncPreference: () => undefined }),
     useRouter: () => ({ refresh: () => undefined }),
     useRouteTransition: () => ({ isTransitioning: false }),
     useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k } }),
@@ -172,5 +178,31 @@ describe('ListFrameClient done rows', () => {
     tbody?.append(row);
 
     await waitFor(() => expect(row.hasAttribute('data-done')).toBe(true));
+  });
+});
+
+describe('ListFrameClient dropped filter', () => {
+  it('announces a saved filter that no longer applies and deletes only its filter from storage', async () => {
+    state.data = { docs: [] };
+    state.isGroupingBy = false;
+
+    render(<ListFrameClient {...frame(table([]), [])} droppedFilter="Nope" viewSlug="list" />);
+
+    await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+
+    expect(toast.info).toHaveBeenCalledWith(
+      'Your saved filter on "Nope" no longer applies and was cleared.',
+      expect.anything(),
+    );
+    expect(setPreference).toHaveBeenCalledTimes(1);
+
+    const [key, update] = setPreference.mock.calls[0] as [
+      string,
+      (current: Record<string, unknown> | null) => Record<string, unknown>,
+    ];
+
+    expect(key).toBe('collection-tasks-view-list');
+    expect(update({ sort: 'title', where: { nope: { equals: '1' } } })).toEqual({ sort: 'title' });
+    expect(update(null)).toEqual({});
   });
 });

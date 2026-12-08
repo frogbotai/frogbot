@@ -11,6 +11,7 @@ import {
   useConfig,
   useListDrawerContext,
   useListQuery,
+  usePreferences,
   useRouter,
   useRouteTransition,
   useTranslation,
@@ -26,6 +27,7 @@ import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
 import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';
+import { getViewPreferenceKey } from '../preferences.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
 import { useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
@@ -195,14 +197,21 @@ function RefreshOnPanelSave() {
   return null;
 }
 
-function useDroppedFilterNotice(field: string | undefined) {
+function useDroppedFilterNotice(field: string | undefined, preferenceKey: string) {
   const notify = useNotify();
+  const { setPreference } = usePreferences();
   const shown = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!field || shown.current === field) return;
 
     shown.current = field;
+
+    void setPreference<Record<string, unknown>>(preferenceKey, (current) => {
+      const { where: _where, ...rest } = current ?? {};
+
+      return rest;
+    });
 
     window.requestAnimationFrame(() =>
       notify.info(`Your saved filter on "${field}" no longer applies and was cleared.`),
@@ -214,7 +223,7 @@ function useDroppedFilterNotice(field: string | undefined) {
       url.searchParams.delete('droppedFilter');
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
     }
-  }, [field, notify]);
+  }, [field, notify, preferenceKey, setPreference]);
 }
 
 function ListEmptyState({
@@ -303,7 +312,7 @@ function ListFrameInner({
 
   const ownStates = Boolean(ownEmpty || loadError);
 
-  useDroppedFilterNotice(droppedFilter);
+  useDroppedFilterNotice(droppedFilter, getViewPreferenceKey(collectionSlug, viewSlug ?? 'list'));
   const docs = data?.docs ?? [];
   const upload = collectionConfig.upload;
   const canBulkUpload =
