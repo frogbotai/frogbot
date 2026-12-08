@@ -163,3 +163,45 @@ describe('ListDoneChecks', () => {
     expect(b.getAttribute('aria-pressed')).toBe('true');
   });
 });
+
+describe('list done check, three quick clicks', () => {
+  it('keeps showing the last click while the merged save lands', async () => {
+    permissions = allowed;
+
+    const answers: ((response: Response) => void)[] = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve))),
+    );
+
+    const { container, findAllByRole } = render(<Harness doneIds={[]} />);
+    const [button] = await findAllByRole('button', { name: 'Mark complete' });
+    const check = () => container.querySelector('tr[data-id="1"] .fb-done-check')!;
+
+    fireEvent.click(button);
+    fireEvent.click(check());
+    fireEvent.click(check());
+
+    expect(check().getAttribute('aria-pressed')).toBe('true');
+    expect(answers).toHaveLength(1);
+
+    const doc = (completed: boolean) =>
+      new Response(JSON.stringify({ doc: { completed, id: '1' } }), { status: 200 });
+
+    act(() => {
+      answers[0]?.(doc(true));
+    });
+
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    act(() => {
+      answers[1]?.(doc(true));
+    });
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(3));
+    await act(() => Promise.resolve());
+
+    expect(check().getAttribute('aria-pressed')).toBe('true');
+  });
+});

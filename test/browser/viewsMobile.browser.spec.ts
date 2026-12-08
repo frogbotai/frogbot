@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { tasksSlug } from './fixtures/question/shared';
 
@@ -11,6 +11,21 @@ const views = {
   timeline: `/collections/${tasksSlug}/timeline?mode=week&date=${now}`,
 };
 
+const title = 'Plan the launch';
+
+const pressedMode = (page: Page) =>
+  page.locator('.frog-calendar__modes button[aria-pressed="true"]');
+
+const savedMode = async (page: Page) => {
+  const response = await page.request.get(
+    `/api/payload-preferences/collection-${tasksSlug}-view-calendar`,
+  );
+
+  return response.ok() ? (await response.json()).value?.mode : undefined;
+};
+
+let id: string;
+
 test.use({ timezoneId: 'America/Los_Angeles' });
 
 test.beforeEach(async ({ page }) => {
@@ -18,10 +33,13 @@ test.beforeEach(async ({ page }) => {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
   for (const data of [
-    { status: 'backlog', title: 'Plan the launch', dueAt: '2026-09-08T16:00:00.000Z' },
+    { status: 'backlog', title, dueAt: '2026-09-08T16:00:00.000Z' },
     { status: 'done', title: 'Evening review', dueAt: '2026-09-09T02:00:00.000Z' },
   ]) {
-    expect((await page.request.post(`/api/${tasksSlug}`, { data })).ok()).toBe(true);
+    const response = await page.request.post(`/api/${tasksSlug}`, { data });
+
+    expect(response.ok()).toBe(true);
+    if (data.title === title) id = String((await response.json()).doc.id);
   }
 });
 
@@ -51,13 +69,94 @@ test.describe('at 390px', () => {
 
   test('the calendar opens on Day, and an explicit mode wins', async ({ page }) => {
     await page.goto(views.calendar);
-    await expect(page).toHaveURL(/mode=day/);
-    await expect(page.getByText('Plan the launch').first()).toBeVisible();
+    await expect(pressedMode(page)).toHaveText('day');
+    await expect(page).not.toHaveURL(/mode=/);
+    await expect(page.getByText(title).first()).toBeVisible();
 
     await page.goto(`${views.calendar}&mode=week`);
     await expect(page.locator('.collection-view__view')).toHaveAttribute('data-width', 'phone');
     await expect(page).toHaveURL(/mode=week/);
+    await expect(pressedMode(page)).toHaveText('week');
   });
+
+  test('a list first loaded empty is measured once results appear', async ({ page }) => {
+    await page.goto(`/collections/${tasksSlug}?search=zzznothing`);
+    await expect(page.locator('.collection-view__view')).toHaveCount(0);
+
+    await page
+      .locator('main.collection-view')
+      .getByPlaceholder(/search/i)
+      .first()
+      .fill('');
+
+    await expect(page.getByRole('row').filter({ hasText: title })).toBeVisible();
+    await expect(page.locator('.collection-view__view')).toHaveAttribute('data-width', 'phone');
+  });
+});
+
+for (const [name, path] of Object.entries(views)) {
+  test(`landscape 844x390 gives the ${name} the wide layout`, async ({ page }) => {
+    await page.setViewportSize({ height: 390, width: 844 });
+    await page.goto(path);
+    await expect(page.locator('.collection-view__view')).toHaveAttribute('data-width', 'wide');
+  });
+}
+
+for (const width of [1280, 1440]) {
+  test(`at ${width}px, opening and closing a record keeps Week`, async ({ page }) => {
+    await page.setViewportSize({ height: 720, width });
+    await page.goto(`${views.calendar}&mode=week`);
+    await expect.poll(() => savedMode(page)).toBe('week');
+    await page.goto(views.calendar);
+    await expect(pressedMode(page)).toHaveText('week');
+
+    await page.locator('.frog-calendar__event .fb-record', { hasText: title }).click();
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+    await expect(pressedMode(page)).toHaveText('week');
+    await expect(page).not.toHaveURL(/mode=day/);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+    await expect(pressedMode(page)).toHaveText('week');
+  });
+}
+
+test('at 1280px with the panel open, picking Day is saved', async ({ page }) => {
+  await page.setViewportSize({ height: 720, width: 1280 });
+  await page.goto(`${views.calendar}&mode=week&record=${id}`);
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await expect.poll(() => savedMode(page)).toBe('week');
+
+  await page.locator('.frog-calendar__modes button', { hasText: 'day' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/mode=day/);
+  await expect.poll(() => savedMode(page)).toBe('day');
+});
+
+test('a phone’s automatic Day, then widening, never saves Day', async ({ page }) => {
+  const savedModes: unknown[] = [];
+
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('-view-calendar')) {
+      savedModes.push(request.postDataJSON()?.value?.mode);
+    }
+  });
+
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await page.goto(`${views.calendar}&mode=week`);
+  await expect.poll(() => savedMode(page)).toBe('week');
+
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.goto(views.calendar);
+  await expect(pressedMode(page)).toHaveText('day');
+
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await expect(page.locator('.collection-view__view')).toHaveAttribute('data-width', 'wide');
+  await expect(pressedMode(page)).toHaveText('week');
+
+  await page.locator('.frog-calendar__modes button', { hasText: 'month' }).click();
+  await expect.poll(() => savedMode(page)).toBe('month');
+  expect(savedModes).not.toContain('day');
 });
 
 test('a wide calendar keeps its saved mode', async ({ page }) => {

@@ -5,13 +5,17 @@ import { tasksSlug } from './fixtures/question/shared';
 const now = '2026-09-08T21:30:00.000Z';
 const title = 'Plan the launch';
 
-const views: Record<string, { path: string; record: (page: Page) => Locator }> = {
+const views: Record<
+  string,
+  { current?: (page: Page) => Locator; path: string; record: (page: Page) => Locator }
+> = {
   board: {
     path: `/collections/${tasksSlug}/board`,
     record: (page) => page.locator('.frog-board__card', { hasText: title }),
   },
   calendar: {
     path: `/collections/${tasksSlug}/calendar?mode=week&date=${now}`,
+    current: (page) => page.locator('.frog-calendar__event', { hasText: title }),
     record: (page) => page.locator('.frog-calendar__event .fb-record', { hasText: title }),
   },
   timeline: {
@@ -57,18 +61,20 @@ for (const [name, view] of Object.entries(views)) {
     await page.goto(view.path);
 
     const record = view.record(page);
+    const current = (view.current ?? view.record)(page);
 
     await record.click();
     await expect(page).toHaveURL(new RegExp(`record=${id}`));
     await expect(page.locator('.fb-record-panel')).toBeVisible();
     await expect(record).toHaveClass(/fb-record--selected/);
-    await expect(record).toHaveAttribute('aria-current', 'true');
+    await expect(current).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('[aria-current="true"]')).toHaveCount(1);
 
     await record.click();
     await expect(page).not.toHaveURL(/record=/);
     await expect(page.locator('.fb-record-panel')).toHaveCount(0);
     await expect(record).not.toHaveClass(/fb-record--selected/);
-    await expect(record).not.toHaveAttribute('aria-current', /.*/);
+    await expect(current).not.toHaveAttribute('aria-current', /.*/);
   });
 }
 
@@ -95,4 +101,15 @@ test('calendar: Tab reaches an event and Enter opens it', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`record=${id}`));
   await expect(page.locator('.fb-record-panel')).toBeVisible();
+});
+
+test('calendar: the focusable chip of the open record is current', async ({ page }) => {
+  await page.goto(`${views.calendar.path}&record=${id}`);
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+
+  const chip = page.locator('.frog-calendar__event', { hasText: title });
+
+  await chip.focus();
+  await expect(chip).toBeFocused();
+  await expect(chip).toHaveAttribute('aria-current', 'true');
 });

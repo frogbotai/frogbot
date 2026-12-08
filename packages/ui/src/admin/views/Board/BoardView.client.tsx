@@ -402,7 +402,12 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
     const { doc } = event;
 
-    void refreshRow(doc.id).catch(() => upsertRow(doc));
+    if (event.operation !== 'create' && !rows.some((row) => String(row.id) === String(doc.id))) {
+      void records.refetchColumns([groupKey(doc)], doc.id);
+    } else {
+      void refreshRow(doc.id).catch(() => upsertRow(doc));
+    }
+
     if (event.operation === 'create' && pendingDraft.current) {
       inline.remove(pendingDraft.current);
       pendingDraft.current = undefined;
