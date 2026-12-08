@@ -160,7 +160,8 @@ function hasConditions(where: unknown): boolean {
 
 /**
  * Whether the person has adjusted the view: a stored key that differs from its config value, or
- * stored column widths. A saved grouping equal to the view's `groupBy` is not an adjustment.
+ * stored column widths. A saved grouping equal to the view's `groupBy` is not an adjustment;
+ * ungrouping a view whose config groups it is.
  */
 export function isAdjusted(value: unknown, config: ViewConfigValues): boolean {
   if (!isRecord(value)) return false;
@@ -169,6 +170,7 @@ export function isAdjusted(value: unknown, config: ViewConfigValues): boolean {
   return CONFIG_KEYS.some((key) => {
     const stored = value[key];
 
+    if (key === 'groupBy' && stored === '') return Boolean(config.groupBy);
     if (stored === undefined || stored === null || stored === '') return false;
 
     switch (key) {

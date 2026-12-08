@@ -229,7 +229,10 @@ export async function resolveViewSetup({
   adjusted: boolean;
   /** The config's fingerprints, for client patches to save with their values. */
   base?: ConfigBase;
-  /** The stored keys a fresh visit dropped because the view's config changed since they were saved. */
+  /**
+   * The stored keys dropped because the view's config changed since they were saved, leaving out
+   * those the URL sets itself.
+   */
   dropped?: ConfigKey[];
   fresh: boolean;
   preference?: StoredViewPreference;
@@ -309,8 +312,10 @@ export async function resolveViewSetup({
       : undefined;
 
   const incoming = pickViewSetup(query);
+  let dropped: ConfigKey[] = [];
   const preference = await upsertPreferences<StoredViewPreference>({
     customMerge: (existing) => {
+      dropped = base ? staleKeys(existing, base).filter((key) => !(key in incoming)) : [];
       const kept = current(existing);
       const merged = mergeViewSetup(kept, incoming, defaultLimit, base);
 
@@ -323,6 +328,7 @@ export async function resolveViewSetup({
 
   return {
     ...done(preference),
+    ...(dropped.length ? { dropped } : {}),
     fresh,
     preference,
     preferenceKey,

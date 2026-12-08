@@ -142,6 +142,10 @@ function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== '';
 }
 
+const isTrue = (value: unknown) => value === true || value === 'true';
+
+const isFalse = (value: unknown) => value === false || value === 'false';
+
 /** A `YYYY-MM-DD` day as the ISO time of its local midnight, `days` later. */
 export function dayStart(day: string, days = 0): string | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
@@ -273,10 +277,19 @@ function dateRow(field: string, condition: Record<string, unknown>): FilterRow |
 
   if (operator && day) return { field, operator, value: day };
   if (payloadOp === 'exists' && keys === 'exists') {
-    return { field, operator: value === false || value === 'false' ? 'empty' : 'notEmpty' };
+    return { field, operator: isFalse(value) ? 'empty' : 'notEmpty' };
   }
 
   return undefined;
+}
+
+function fitRow(
+  row: FilterRow,
+  kindOf: (field: string) => FilterKind | undefined,
+): FilterRow | undefined {
+  const kind = kindOf(row.field);
+
+  return kind && OPERATORS[kind].some(({ id }) => id === row.operator) ? row : undefined;
 }
 
 function conditionRow(
@@ -292,17 +305,19 @@ function conditionRow(
   if (isRecord(where) && Array.isArray(where.or) && where.or.length === 2) {
     const [first, second] = where.or.map(single);
 
-    if (first && second && first[0] === second[0] && second[1].exists === false) {
+    if (first && second && first[0] === second[0] && isFalse(second[1].exists)) {
       const [field, condition] = first;
       const [payloadOp, value] = Object.entries(condition)[0] ?? [];
 
-      if (payloadOp === 'not_equals' && value === true && kindOf(field) === 'checkbox') {
+      if (payloadOp === 'not_equals' && isTrue(value) && kindOf(field) === 'checkbox') {
         return { field, operator: 'unchecked' as const };
       }
 
       const operator = payloadOp ? NEGATIVE_BY_PAYLOAD[payloadOp] : undefined;
 
-      if (operator && Object.keys(condition).length === 1) return { field, operator, value };
+      if (operator && Object.keys(condition).length === 1) {
+        return fitRow({ field, operator, value }, kindOf);
+      }
     }
 
     return undefined;
@@ -322,19 +337,16 @@ function conditionRow(
   const [payloadOp, value] = entries[0];
 
   if (payloadOp === 'exists') {
-    return {
-      field,
-      operator: value === false || value === 'false' ? 'empty' : 'notEmpty',
-    } as const;
+    return fitRow({ field, operator: isFalse(value) ? 'empty' : 'notEmpty' }, kindOf);
   }
 
-  if (kind === 'checkbox' && payloadOp === 'equals' && (value === true || value === 'true')) {
+  if (kind === 'checkbox' && payloadOp === 'equals' && isTrue(value)) {
     return { field, operator: 'checked' as const };
   }
 
-  const operator = OPS_BY_PAYLOAD[payloadOp] ?? (payloadOp === 'contains' ? 'contains' : undefined);
+  const operator = OPS_BY_PAYLOAD[payloadOp];
 
-  return operator ? { field, operator, value } : undefined;
+  return operator ? fitRow({ field, operator, value }, kindOf) : undefined;
 }
 
 function rowsOf(items: unknown[], kindOf: (field: string) => FilterKind | undefined): FilterRow[] {
