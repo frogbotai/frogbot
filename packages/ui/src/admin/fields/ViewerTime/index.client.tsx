@@ -1,6 +1,6 @@
 'use client';
 
-import { useConfig, useRouter, useTranslation } from '@payloadcms/ui';
+import { useConfig, useTranslation } from '@payloadcms/ui';
 import { createContext, type ReactNode, use, useEffect, useSyncExternalStore } from 'react';
 
 import { readDateSettings, type RecordDateContext } from '../formatRecordDate.js';
@@ -77,7 +77,9 @@ export function useRecordDateContext(): RecordDateContext {
 
 /**
  * Hands the viewer's zone and the request time from the server to every date below, and saves
- * the browser's zone in the `frogbot-tz` cookie, refreshing once when the server guessed wrong.
+ * the browser's zone in the `frogbot-tz` cookie so the next server render already uses it. Dates
+ * switch to the browser's zone after hydration, so a wrong first guess needs no refresh, which
+ * would remount the page and drop what the viewer had started, such as a row selection.
  */
 export function ViewerTimeClient({
   children,
@@ -88,17 +90,13 @@ export function ViewerTimeClient({
   now: number;
   timeZone: string;
 }) {
-  const router = useRouter();
-
   useEffect(() => {
     const zone = browserZone();
 
     if (!zone || readTimeZoneCookie(document.cookie) === zone) return;
 
     document.cookie = `${TIME_ZONE_COOKIE}=${zone}; Path=/; Max-Age=${YEAR}; SameSite=Lax`;
-
-    if (zone !== timeZone) router.refresh();
-  }, [router, timeZone]);
+  }, []);
 
   return <ViewerTimeContext value={{ now, timeZone }}>{children}</ViewerTimeContext>;
 }
