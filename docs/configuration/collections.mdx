@@ -499,7 +499,7 @@ See [Collection calendar](/admin/collection-calendar) for modes, date fields, lo
 | `groupBy` | `string` | No | Dot path to the field that splits the timeline into bands, as on a board. |
 | `color` | `string` | No | Dot path to a select or radio field whose value colors each bar. |
 | `modes` | `TimelineMode[]` | No; `['day', 'week', 'month']` | Zoom levels people can switch between, in button order. |
-| `defaultMode` | `TimelineMode` | No; `'week'` | The zoom level a person who hasn't picked one opens on. Must be one of `modes`; button order doesn't change it. |
+| `defaultMode` | `TimelineMode \| 'auto'` | No; `'auto'` | The zoom level a person who hasn't picked one opens on. `'auto'` fits the next five upcoming records. Otherwise it must be one of `modes`; button order doesn't change it. |
 | `components` | `ViewComponents & TimelineComponents` | No | Adds shared shell slots and timeline-specific components. |
 
 **Timeline components**
