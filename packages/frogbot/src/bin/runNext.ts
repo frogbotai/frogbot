@@ -52,7 +52,7 @@ export function resolveNextBin(cwd: string): string {
  * imports of FrogBot's workspace packages, which export TypeScript source, so every admin page would
  * answer 500; `--turbopack` or `TURBOPACK=1` still opts in.
  */
-export function nextDevArgs(args: string[], env: NodeJS.ProcessEnv): string[] {
+export function nextDevArgs(args: string[], env: Record<string, string | undefined>): string[] {
   const picked =
     args.some((arg) => BUNDLER_FLAGS.includes(arg)) || BUNDLER_ENV.some((name) => env[name]);
 
