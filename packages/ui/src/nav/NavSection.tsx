@@ -1,22 +1,13 @@
 'use client';
 
-import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import { useNavAdapter } from './adapter.js';
-import { SidebarOpenContext } from './sidebarState.js';
 
 export type NavSectionProps = {
   children: ReactNode;
-  /** Shown after the title while the section is folded, as `System · 4`. */
-  count?: number;
-  /** Starts folded until the person opens it; their saved choice wins after that. */
-  defaultCollapsed?: boolean;
-  /** Opens the section for this visit without saving, such as when the current page is in it. */
-  forceOpen?: boolean;
   id: string;
-  /** Renders the children on the collapsed rail. Turn it off when they have no icon form. @default true */
-  rail?: boolean;
   title: string;
 };
 
@@ -28,33 +19,16 @@ const baseClass = 'fb-nav-section';
 
 const duration = 200;
 
-export function NavSection({
-  children,
-  count,
-  defaultCollapsed = false,
-  forceOpen = false,
-  id,
-  rail = true,
-  title,
-}: NavSectionProps) {
-  const [saved, setSaved] = useState(defaultCollapsed);
+export function NavSection({ children, id, title }: NavSectionProps) {
+  const [collapsed, setCollapsed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-  const [forcedFor, setForcedFor] = useState(forceOpen);
-  const collapsed = saved && !(forceOpen && !dismissed);
   const [animating, setAnimating] = useState(false);
-  const [contentHidden, setContentHidden] = useState(collapsed);
+  const [contentHidden, setContentHidden] = useState(false);
   const previous = useRef(collapsed);
   const { preferences } = useNavAdapter();
-  const { open: sidebarOpen } = useContext(SidebarOpenContext);
   const latestPreferences = useRef(preferences);
   const contentId = `frogbot-nav-section-${id}`;
   const preferenceKey = `frogbot-nav-section:${id}`;
-
-  if (forcedFor !== forceOpen) {
-    setForcedFor(forceOpen);
-    setDismissed(false);
-  }
 
   useEffect(() => {
     latestPreferences.current = preferences;
@@ -65,10 +39,7 @@ export function NavSection({
 
     void latestPreferences.current.get<NavSectionPreference>(preferenceKey).then((preference) => {
       if (current) {
-        setSaved(
-          typeof preference?.collapsed === 'boolean' ? preference.collapsed : defaultCollapsed,
-        );
-
+        setCollapsed(preference?.collapsed === true);
         setHydrated(true);
       }
     });
@@ -76,7 +47,7 @@ export function NavSection({
     return () => {
       current = false;
     };
-  }, [defaultCollapsed, preferenceKey]);
+  }, [preferenceKey]);
 
   useEffect(() => {
     if (previous.current === collapsed) return;
@@ -98,18 +69,9 @@ export function NavSection({
 
   const toggle = () => {
     const nextCollapsed = !collapsed;
-
-    if (nextCollapsed && forceOpen) setDismissed(true);
-
-    setSaved(nextCollapsed);
+    setCollapsed(nextCollapsed);
     void preferences.set<NavSectionPreference>(preferenceKey, { collapsed: nextCollapsed });
   };
-
-  if (!sidebarOpen) {
-    if (!rail || collapsed) return null;
-
-    return <section className={`${baseClass} ${baseClass}--rail`}>{children}</section>;
-  }
 
   return (
     <section
@@ -118,17 +80,12 @@ export function NavSection({
       <button
         aria-controls={contentId}
         aria-expanded={!collapsed}
-        className={`${baseClass}__toggle fb-slide-none`}
+        className={`${baseClass}__toggle fb-slide-right-1`}
         disabled={!hydrated}
         onClick={toggle}
         type="button"
       >
-        <span className={`${baseClass}__title`}>
-          {title}
-          {collapsed && count !== undefined && (
-            <span className={`${baseClass}__count`}> · {count}</span>
-          )}
-        </span>
+        <span className={`${baseClass}__title`}>{title}</span>
         <ChevronDownIcon className={`${baseClass}__indicator`} size={16} />
       </button>
       <div

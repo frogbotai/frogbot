@@ -7,7 +7,6 @@ import {
   expandSidebar,
   expectStroke,
   iconStroke,
-  setNavSectionPreference,
   sidebarIconStroke,
 } from './__helpers/sidebar';
 
@@ -78,10 +77,6 @@ test('renders built-in and component nav item icons', async ({ page }) => {
 test('lists ungrouped collections under one Collections heading, with internal ones in System', async ({
   page,
 }) => {
-  await page.request.delete(
-    `/api/payload-preferences/${encodeURIComponent('frogbot-nav-section:collections-system')}`,
-  );
-
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
 
@@ -92,15 +87,13 @@ test('lists ungrouped collections under one Collections heading, with internal o
   const collections = page.locator('#frogbot-nav-section-collections');
 
   await expect(shell.getByText('Collections', { exact: true })).toHaveCount(1);
-  await expect(
-    collections.locator(':scope > div > .fb-nav-section__scroll > .fb-nav-item'),
-  ).toHaveText(['Users']);
-  await expect(collections.locator('.fb-nav-section__title')).toHaveText([
+  await expect(collections.locator('.fb-nav-section__scroll > .fb-nav-item')).toHaveText(['Users']);
+  await expect(collections.locator('.frogbot-collections-section__group-label')).toHaveText([
     'Content',
     'Panel lab',
-    /^System · 2$/,
+    'System',
   ]);
-  await expect(collections.locator('.fb-nav-section .fb-nav-item')).toHaveText([
+  await expect(collections.locator('.frogbot-collections-section__group .fb-nav-item')).toHaveText([
     'Posts',
     'Notes',
     'Journals',
@@ -139,14 +132,13 @@ test('lists ungrouped collection cards directly under the Collections settings p
 });
 
 test('renders the API Keys collection with the key icon in the System group', async ({ page }) => {
-  await setNavSectionPreference(page, 'collections-system', false);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
 
   await expandSidebar(page);
 
   const apiKeys = page
-    .locator('[id="frogbot-nav-section-collections-system"] .fb-nav-item')
+    .locator('#frogbot-nav-section-collections .frogbot-collections-section__group .fb-nav-item')
     .filter({ hasText: 'API Keys' });
 
   await expect(apiKeys.locator('svg.lucide-key-round-icon')).toBeVisible();
@@ -327,7 +319,6 @@ test.describe('sidebar icon line weight', () => {
       page,
     }) => {
       await setAdminTheme(page, theme);
-      await setNavSectionPreference(page, 'collections-system', false);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/');
 

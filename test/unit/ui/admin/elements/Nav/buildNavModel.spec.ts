@@ -121,11 +121,7 @@ describe('buildCollectionGroups', () => {
 
     expect(result.items).toEqual([{ label: 'Posts', path: '/control/collections/posts' }]);
     expect(result.groups).toEqual([
-      {
-        items: [{ label: 'Users', path: '/control/collections/users' }],
-        label: 'Accounts',
-        name: 'Accounts',
-      },
+      { items: [{ label: 'Users', path: '/control/collections/users' }], label: 'Accounts' },
     ]);
   });
 

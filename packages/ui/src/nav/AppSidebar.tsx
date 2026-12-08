@@ -92,7 +92,7 @@ function SidebarNavItem({
         aria-label={item.label}
         className={classes(
           `${baseClass}__item`,
-          'fb-slide-none',
+          'fb-slide-right-1',
           active && `${baseClass}__item--active`,
         )}
         href={item.path}
@@ -179,15 +179,7 @@ export function AppSidebar({
       <div
         className={classes(baseClass, !open && `${baseClass}--collapsed`)}
         data-collapsed={!open}
-        onClick={
-          open
-            ? undefined
-            : (event) => {
-                if ((event.target as Element).closest('a, button')) return;
-
-                onToggle();
-              }
-        }
+        onClick={!open ? onToggle : undefined}
         onMouseEnter={() => setStripHovered(true)}
         onMouseLeave={() => setStripHovered(false)}
         role="presentation"
@@ -196,7 +188,7 @@ export function AppSidebar({
           {open ? (
             <Link
               aria-label="Home"
-              className={`${baseClass}__logo`}
+              className={`${baseClass}__logo fb-slide-right-1`}
               href={homePath}
               onClick={(event) => {
                 if (!isPlainClick(event)) return;
@@ -213,13 +205,9 @@ export function AppSidebar({
                 aria-label="Open sidebar"
                 className={classes(
                   `${baseClass}__logo`,
-                  'fb-slide-none',
+                  'fb-slide-right-1',
                   showToggleIcon && `${baseClass}__logo--toggle`,
                 )}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onToggle();
-                }}
                 type="button"
               >
                 {showToggleIcon ? (
@@ -251,7 +239,7 @@ export function AppSidebar({
         <nav className={`${baseClass}__nav`}>
           {beforeNavLinks}
           {navItems.map(renderItem)}
-          {sections}
+          {open && sections}
           {afterNavLinks}
         </nav>
 
@@ -278,7 +266,7 @@ export function AppSidebar({
               <Tooltip delay={0} disabled={open} label="Account" side="right">
                 <button
                   aria-label="Account"
-                  className={`${baseClass}__item fb-slide-none`}
+                  className={classes(`${baseClass}__item`, 'fb-slide-right-1')}
                   onClick={(event) => event.stopPropagation()}
                   type="button"
                 >

@@ -15,35 +15,9 @@ vi.mock('@payloadcms/ui/elements/RenderServerComponent', () => ({
   RenderServerComponent: renderServerComponent,
 }));
 
-vi.mock('../../../../../../packages/ui/src/admin/elements/Nav/CollectionGroup.client', () => ({
-  CollectionGroup: ({
-    children,
-    defaultCollapsed,
-    id,
-    paths,
-    title,
-  }: React.PropsWithChildren<{
-    defaultCollapsed?: boolean;
-    id: string;
-    paths: string[];
-    title: string;
-  }>) => (
-    <section
-      aria-label={title}
-      data-default-collapsed={defaultCollapsed ? 'true' : 'false'}
-      data-id={id}
-      data-paths={paths.join(',')}
-    >
-      {children}
-    </section>
-  ),
-}));
-
 vi.mock('../../../../../../packages/ui/src/nav/NavSection', () => ({
-  NavSection: ({ children, id, title }: React.PropsWithChildren<{ id: string; title: string }>) => (
-    <section aria-label={title} data-id={id}>
-      {children}
-    </section>
+  NavSection: ({ children, title }: React.PropsWithChildren<{ title: string }>) => (
+    <section aria-label={title}>{children}</section>
   ),
 }));
 
@@ -86,12 +60,6 @@ function props(): ServerProps {
           { admin: {}, labels: { plural: 'Files' }, slug: 'files' },
           { admin: { icon: 'key-round' }, labels: { plural: 'API Keys' }, slug: 'api-keys' },
           { admin: { group: 'Content' }, labels: { plural: 'Secret' }, slug: 'secret' },
-          {
-            admin: {},
-            custom: { frogbot: { internal: true } },
-            labels: { plural: 'Audit Logs' },
-            slug: 'audit-logs',
-          },
         ],
         globals: [],
         routes: { admin: '/admin' },
@@ -101,7 +69,6 @@ function props(): ServerProps {
     permissions: {
       collections: {
         'api-keys': { read: true },
-        'audit-logs': { read: true },
         chats: { read: true },
         drafts: { read: false },
         files: { read: true },
@@ -113,16 +80,7 @@ function props(): ServerProps {
       globals: {},
     },
     visibleEntities: {
-      collections: [
-        'posts',
-        'chats',
-        'pages',
-        'drafts',
-        'hidden',
-        'files',
-        'api-keys',
-        'audit-logs',
-      ],
+      collections: ['posts', 'chats', 'pages', 'drafts', 'hidden', 'files', 'api-keys'],
       globals: [],
     },
   } as unknown as ServerProps;
@@ -137,7 +95,7 @@ describe('CollectionsSection', () => {
     render(<CollectionsSection {...props()} />);
 
     expect(screen.getByRole('region', { name: 'Collections' })).not.toBeNull();
-    expect(screen.getByRole('region', { name: 'Content' })).not.toBeNull();
+    expect(screen.getByText('Content')).not.toBeNull();
     expect(screen.getByRole('link', { name: 'Posts' }).getAttribute('href')).toBe(
       '/admin/collections/posts',
     );
@@ -146,40 +104,17 @@ describe('CollectionsSection', () => {
     expect(screen.queryByText('Secret')).toBeNull();
   });
 
-  it('lists ungrouped entities first, then each named group as a foldable section', () => {
-    render(<CollectionsSection {...props()} />);
+  it('lists ungrouped entities directly under the section without a group label', () => {
+    const { container } = render(<CollectionsSection {...props()} />);
 
-    const collections = screen.getByRole('region', { name: 'Collections' });
-    const content = screen.getByRole('region', { name: 'Content' });
-    const system = screen.getByRole('region', { name: 'System' });
+    const labels = [...container.querySelectorAll('.frogbot-collections-section__group-label')];
     const files = screen.getByRole('link', { name: 'Files' });
 
-    expect(files.closest('section')).toBe(collections);
-    expect(collections.dataset.id).toBe('collections');
-    expect(collections.dataset.paths).toBeUndefined();
-    expect(files.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(content.dataset.id).toBe('collections-content');
-    expect(content.dataset.paths).toBe(
-      '/admin/collections/posts,/admin/collections/chats,/admin/collections/pages',
-    );
-    expect(system.dataset.id).toBe('collections-system');
-    expect(content.compareDocumentPosition(system) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('folds System by default, and admin.nav.collapsedGroups replaces that list', () => {
-    const { rerender } = render(<CollectionsSection {...props()} />);
-
-    expect(screen.getByRole('region', { name: 'System' }).dataset.defaultCollapsed).toBe('true');
-    expect(screen.getByRole('region', { name: 'Content' }).dataset.defaultCollapsed).toBe('false');
-
-    const configured = props();
-
-    Object.assign(configured.payload.config, { admin: { nav: { collapsedGroups: ['Content'] } } });
-
-    rerender(<CollectionsSection {...configured} />);
-
-    expect(screen.getByRole('region', { name: 'System' }).dataset.defaultCollapsed).toBe('false');
-    expect(screen.getByRole('region', { name: 'Content' }).dataset.defaultCollapsed).toBe('true');
+    expect(labels.map((label) => label.textContent)).toEqual(['Content']);
+    expect(files.closest('.frogbot-collections-section__group')).toBeNull();
+    expect(
+      files.compareDocumentPosition(labels[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('renders a built-in icon name from the icon registry', () => {
@@ -225,55 +160,5 @@ describe('CollectionsSection', () => {
     const { container } = render(<CollectionsSection {...props()} visibleEntities={undefined} />);
 
     expect(container.innerHTML).toBe('');
-  });
-
-  it('builds a group id from its untranslated name, so it holds across languages', () => {
-    const base = props();
-
-    Object.assign(base.payload.config.collections[0], {
-      admin: { group: { de: 'Berichte', en: 'Reports' } },
-    });
-
-    render(<CollectionsSection {...base} i18n={{ ...i18n, language: 'en' }} />);
-
-    expect(screen.getByRole('region', { name: 'Reports' }).dataset.id).toBe('collections-berichte');
-  });
-
-  it('gives every named group its own fold-state id, whatever the script of its label', () => {
-    const labels = ['設定', 'レポート', 'Ventas', 'Café', 'A & B', 'A B', '!!'];
-    const base = props();
-    const config = {
-      ...base.payload.config,
-      collections: labels.map((group, index) => ({
-        admin: { group },
-        labels: { plural: `C${index}` },
-        slug: `c${index}`,
-      })),
-    };
-
-    const grouped = {
-      ...base,
-      payload: { ...base.payload, config },
-      permissions: {
-        collections: Object.fromEntries(labels.map((_, index) => [`c${index}`, { read: true }])),
-        globals: {},
-      },
-      visibleEntities: { collections: labels.map((_, index) => `c${index}`), globals: [] },
-    } as unknown as ServerProps;
-
-    render(<CollectionsSection {...grouped} />);
-
-    const ids = labels.map((label) => screen.getByRole('region', { name: label }).dataset.id);
-
-    expect(new Set(ids).size).toBe(labels.length);
-    expect(ids).toEqual([
-      'collections-設定',
-      'collections-レポート',
-      'collections-ventas',
-      'collections-café',
-      'collections-a-b',
-      'collections-a-b-nfb7oy',
-      'collections-1321dpz',
-    ]);
   });
 });

@@ -9,7 +9,6 @@ import {
   navStates,
   recordNavStates,
   setNavPreference,
-  setNavSectionPreference,
   sidebarIconStroke,
   waitForNavPreferenceSave,
   waitForNavSettled,
@@ -19,8 +18,7 @@ import { signedOut } from './__helpers/signIn';
 const desktop = { width: 1440, height: 900 };
 const laptop = { width: 1280, height: 800 };
 const mobile = { width: 390, height: 844 };
-const expandedRem = 15;
-const drawerWidth = 272;
+const expandedRem = 17;
 const collapsedWidth = 60;
 
 const shell = (page: Page) => page.locator('.fb-nav-shell');
@@ -61,12 +59,8 @@ const drawnBounds = (icon: Locator) =>
     return { centreX: (left + right) / 2, centreY: (top + bottom) / 2, width: right - left };
   });
 
-const groupTitle = '.fb-nav-section__title';
-const systemGroup = (page: Page) => page.locator('[id="frogbot-nav-section-collections-system"]');
-
 const loadWithSidebarOpen = async (page: Page) => {
   await setNavPreference(page, true);
-  await setNavSectionPreference(page, 'collections-system', false);
   await page.goto('/');
   await waitForNavSettled(page);
 
@@ -83,14 +77,16 @@ test.describe('nav shell on desktop', () => {
     await expect(shell(page)).toHaveCSS('opacity', '1');
     await expect.poll(() => shellWidth(page)).toBe(sidebarWidth);
     await expect.poll(() => contentWidth(page)).toBe(desktop.width - sidebarWidth);
-    await expect(backdrop(page)).toBeHidden();
+    await expect(backdrop(page)).toHaveCount(0);
     await noHorizontalOverflow(page);
   });
 
-  test('shows Search as the first sidebar row by default', async ({ page }) => {
+  test('has no Search item by default', async ({ page }) => {
     await loadWithSidebarOpen(page);
 
-    await expect(page.locator('.fb-app-sidebar__nav > *').first()).toHaveAccessibleName('Search');
+    await expect(
+      page.locator('.fb-app-sidebar').getByRole('button', { name: 'Search' }),
+    ).toHaveCount(0);
   });
 
   test('collections section links to the configured collections, without Users', async ({
@@ -148,8 +144,14 @@ test.describe('nav shell on desktop', () => {
 
     await expect(chats).toHaveAttribute('href', '/collections/chats');
     await expect(chats.locator('svg')).toHaveCount(1);
-    await expect(collections.locator(groupTitle)).toHaveText(['System']);
-    await expect(systemGroup(page).getByRole('link', { name: 'Chats' })).toHaveCount(1);
+    await expect(collections.locator('.frogbot-collections-section__group-label')).toHaveText([
+      'System',
+    ]);
+    await expect(
+      collections
+        .locator('.frogbot-collections-section__group')
+        .getByRole('link', { name: 'Chats' }),
+    ).toHaveCount(1);
     await expect(shell(page).getByText('Collections', { exact: true })).toHaveCount(1);
     await expect(shell(page).getByRole('link', { name: 'New Chat' })).toHaveCount(0);
     await expect(page.locator('#frogbot-nav-section-recents')).toHaveCount(0);
@@ -231,15 +233,19 @@ test.describe('nav shell on desktop', () => {
       }));
 
     const labelText = section
-      .locator('.fb-nav-section .fb-nav-section__toggle')
+      .locator('.frogbot-collections-section__group-label')
       .evaluate((label) =>
         Math.round(
           label.getBoundingClientRect().left + parseFloat(getComputedStyle(label).paddingLeft),
         ),
       );
 
-    await expect(systemGroup(page).getByRole('link', { name: 'Files' })).toHaveCount(0);
-    await expect(systemGroup(page).getByRole('link', { name: 'Chats' })).toHaveCount(1);
+    await expect(
+      section.locator('.frogbot-collections-section__group').getByRole('link', { name: 'Files' }),
+    ).toHaveCount(0);
+    await expect(
+      section.locator('.frogbot-collections-section__group').getByRole('link', { name: 'Chats' }),
+    ).toHaveCount(1);
 
     const ungrouped = await edges('Files');
 
@@ -258,9 +264,7 @@ test.describe('nav shell on desktop', () => {
     await expect(page.locator('.fb-app-sidebar__logo')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
     await expect(page.locator('#frogbot-nav-section-collections')).toHaveCount(0);
-    await expect(page.locator('.fb-nav-section__toggle')).toHaveCount(0);
-    await expect(page.locator('.fb-nav-section--rail a[href="/collections/files"]')).toBeVisible();
-    await expect(page.locator('.fb-nav-section--rail a[href="/collections/chats"]')).toBeVisible();
+    await expect(collectionNavIcon(page, 'chats')).toHaveCount(0);
     await noHorizontalOverflow(page);
 
     await page.locator('button[aria-label="Open sidebar"]').click();
@@ -543,14 +547,14 @@ test.describe('nav shell across breakpoints and fast toggles', () => {
     await waitForNavSettled(page);
 
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-closed');
-    await expect(backdrop(page)).toBeHidden();
+    await expect(backdrop(page)).toHaveCount(0);
     await expect(page.locator('.template-default')).not.toHaveClass(/template-default--nav-open/);
 
     await page.setViewportSize(mobile);
     await waitForNavSettled(page);
 
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
-    await expect(backdrop(page)).toBeHidden();
+    await expect(backdrop(page)).toHaveCount(0);
     expect(savedValues, "Payload's header toggle saves the open it makes").toEqual([
       { open: true },
     ]);
@@ -571,7 +575,7 @@ test.describe('nav shell across breakpoints and fast toggles', () => {
     await waitForNavSettled(page);
 
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
-    await expect(backdrop(page)).toBeHidden();
+    await expect(backdrop(page)).toHaveCount(0);
 
     await page.setViewportSize(laptop);
     await waitForNavSettled(page);
@@ -710,7 +714,7 @@ test.describe('nav shell on mobile', () => {
     await expect(shell(page)).toBeHidden();
     await expect(headerToggle(page)).toBeVisible();
     await expect.poll(() => contentWidth(page)).toBe(mobile.width);
-    await expect(backdrop(page)).toBeHidden();
+    await expect(backdrop(page)).toHaveCount(0);
     await noHorizontalOverflow(page);
   });
 
@@ -721,15 +725,15 @@ test.describe('nav shell on mobile', () => {
     await headerToggle(page).click();
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-open');
     await expect(shell(page)).toHaveCSS('position', 'fixed');
-    await expect.poll(() => shellWidth(page)).toBe(drawerWidth);
+    await expect.poll(() => shellWidth(page)).toBe(await expandedWidth(page));
     await expect.poll(() => contentWidth(page)).toBe(mobile.width);
-    await expect(backdrop(page)).toBeVisible();
+    await expect(backdrop(page)).toHaveCount(1);
     await expect(headerToggle(page)).toBeHidden();
     await noHorizontalOverflow(page);
 
     await backdrop(page).click({ position: { x: mobile.width - 10, y: mobile.height / 2 } });
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
-    await expect(backdrop(page)).toBeHidden();
+    await expect(backdrop(page)).toHaveCount(0);
   });
 
   test('open drawer closes with Escape', async ({ page }) => {

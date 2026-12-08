@@ -5,15 +5,6 @@ import { type RefObject, useEffect, useRef } from 'react';
 const focusable =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-const swipeDistance = 60;
-
-const swipeSlope = Math.tan(Math.PI / 6);
-
-const swallowClick = (event: MouseEvent) => {
-  event.preventDefault();
-  event.stopPropagation();
-};
-
 const focusableIn = (root: HTMLElement) =>
   [...root.querySelectorAll<HTMLElement>(focusable)].filter(
     (element) => !element.closest('[hidden], [aria-hidden="true"], [inert]'),
@@ -29,7 +20,7 @@ export type DrawerModalProps = {
 
 /**
  * Makes `ref` a modal while `active`: focuses its first nav link, keeps Tab inside, locks page
- * scroll, closes on Escape or a left swipe, and returns focus to the element that opened it, or
+ * scroll, closes on Escape, and returns focus to the element that opened it, or
  * to `toggle` when the opening tap left focus on the page, as Safari does.
  */
 export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProps) {
@@ -55,7 +46,6 @@ export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProp
 
     const root = document.documentElement;
     const overflow = root.style.overflow;
-    let start: { x: number; y: number } | null = null;
 
     root.style.overflow = 'hidden';
 
@@ -90,42 +80,10 @@ export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProp
       }
     };
 
-    const onPointerDown = (event: PointerEvent) => {
-      start = { x: event.clientX, y: event.clientY };
-    };
-
-    const onPointerUp = (event: PointerEvent) => {
-      if (!start) return;
-
-      const dx = event.clientX - start.x;
-      const dy = Math.abs(event.clientY - start.y);
-
-      start = null;
-
-      const rtl = getComputedStyle(drawer).direction === 'rtl';
-      const distance = rtl ? dx : -dx;
-
-      if (distance < swipeDistance || dy >= distance * swipeSlope) return;
-
-      document.addEventListener('click', swallowClick, { capture: true, once: true });
-      setTimeout(() => document.removeEventListener('click', swallowClick, { capture: true }), 0);
-      latestClose.current();
-    };
-
-    const onPointerCancel = () => {
-      start = null;
-    };
-
     document.addEventListener('keydown', onKeyDown);
-    drawer.addEventListener('pointerdown', onPointerDown);
-    drawer.addEventListener('pointerup', onPointerUp);
-    drawer.addEventListener('pointercancel', onPointerCancel);
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      drawer.removeEventListener('pointerdown', onPointerDown);
-      drawer.removeEventListener('pointerup', onPointerUp);
-      drawer.removeEventListener('pointercancel', onPointerCancel);
       root.style.overflow = overflow;
       const focus = document.activeElement;
       const unclaimed = !focus || focus === document.body || drawer.contains(focus);

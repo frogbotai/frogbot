@@ -30,9 +30,8 @@ export type NavShellProps = Omit<
 
 /**
  * `AppSidebar`, or the `children` that replace it, in a shell: a rail that collapses on desktop,
- * and below 768px a modal drawer that traps focus, locks page scroll, and closes on Escape, a
- * backdrop tap or a left swipe. The shell renders its own drawer toggle
- * unless the host supplies `drawer`.
+ * and below 768px a modal drawer that traps focus, locks page scroll, and closes on Escape or a
+ * backdrop tap. The shell renders its own drawer toggle unless the host supplies `drawer`.
  */
 export function NavShell({ children, initialOpen, scrollClassName, ...sidebar }: NavShellProps) {
   const { drawer: hostDrawer, navigate, pathname, preferences } = useNavAdapter();
@@ -82,13 +81,8 @@ export function NavShell({ children, initialOpen, scrollClassName, ...sidebar }:
       {!hostDrawer && (
         <MobileNavToggle navState={navState} onOpen={() => setDrawerOpen(true)} ref={toggleRef} />
       )}
-      {isMobile && (
-        <div
-          aria-hidden
-          className="fb-nav-backdrop"
-          data-open={modal || undefined}
-          onClick={() => setDrawerOpen(false)}
-        />
+      {modal && (
+        <div aria-hidden className="fb-nav-backdrop" onClick={() => setDrawerOpen(false)} />
       )}
       <aside
         aria-label={modal ? 'Navigation' : undefined}

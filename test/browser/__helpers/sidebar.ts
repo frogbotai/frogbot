@@ -56,15 +56,6 @@ export async function setNavPreference(page: Page, open: boolean) {
   expect(response.ok()).toBe(true);
 }
 
-export async function setNavSectionPreference(page: Page, id: string, collapsed: boolean) {
-  const key = encodeURIComponent(`frogbot-nav-section:${id}`);
-  const response = await page.request.post(`/api/payload-preferences/${key}`, {
-    data: { value: { collapsed } },
-  });
-
-  expect(response.ok()).toBe(true);
-}
-
 export const waitForNavPreferenceSave = (page: Page) =>
   page.waitForResponse(
     (response) =>

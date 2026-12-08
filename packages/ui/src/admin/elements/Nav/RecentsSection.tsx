@@ -41,7 +41,7 @@ export async function RecentsSection({ payload, req }: RecentsSectionProps) {
   }
 
   return (
-    <NavSection id="recents" rail={false} title="Recents">
+    <NavSection id="recents" title="Recents">
       <RecentsSectionClient
         chatsSlug={chatsSlug}
         collectionPath={collectionPath}

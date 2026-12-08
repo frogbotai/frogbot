@@ -223,53 +223,12 @@ describe('AppSidebar', () => {
     ).not.toBeNull();
   });
 
-  it('opens from the collapsed logo', () => {
+  it('opens when a collapsed sidebar is clicked anywhere', () => {
     const onToggle = vi.fn();
     render(<AppSidebar {...props} onToggle={onToggle} open={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }));
 
     expect(onToggle).toHaveBeenCalledTimes(1);
-  });
-
-  it('opens when empty rail space is clicked, but not when a rail item is', () => {
-    const onNavigate = vi.fn();
-    const onToggle = vi.fn();
-
-    render(
-      <AppSidebar
-        {...props}
-        onNavigate={onNavigate}
-        onToggle={onToggle}
-        open={false}
-        sections={<NavItem label="Tasks" path="/admin/collections/tasks" />}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
-    fireEvent.click(screen.getByRole('link', { name: 'Users' }));
-
-    expect(onToggle).not.toHaveBeenCalled();
-    expect(onNavigate).toHaveBeenCalledWith('/admin/collections/users');
-
-    fireEvent.click(document.querySelector('.fb-app-sidebar__spacer')!);
-
-    expect(onToggle).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps sections on the collapsed rail with label tooltips', async () => {
-    render(
-      <AppSidebar
-        {...props}
-        open={false}
-        sections={<NavItem label="Tasks" path="/admin/collections/tasks" />}
-      />,
-    );
-
-    const tasks = screen.getByRole('link', { name: 'Tasks' });
-
-    fireEvent.focus(tasks);
-
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Tasks');
   });
 
   it('renders nav items as links with aria-current, leaving modifier clicks to the browser', () => {
@@ -479,7 +438,7 @@ describe('AppSidebar', () => {
 
     expect(screen.queryByText('Header action')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Close sidebar' })).toBeNull();
-    expect(screen.getByText('Sections')).toBeTruthy();
+    expect(screen.queryByText('Sections')).toBeNull();
     expect(screen.getByRole('button', { name: 'Open sidebar' })).toBeTruthy();
   });
 });

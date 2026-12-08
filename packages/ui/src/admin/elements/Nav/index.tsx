@@ -15,7 +15,6 @@ import {
   usesFrogBotSettings,
 } from '../../views/Settings/resolveSection.js';
 import { buildPaletteModel } from '../CommandPalette/buildPaletteModel.js';
-import { SearchButton } from '../SearchButton/index.client.js';
 import { buildSettingsNav } from '../SettingsNav/buildSettingsNav.js';
 import { buildNavModel } from './buildNavModel.js';
 import { FrogBotNavClient, FrogBotSettingsNavClient } from './index.client.js';
@@ -218,13 +217,9 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     }),
   }));
 
-  const search = (admin as { nav?: { search?: boolean } }).nav?.search !== false;
-  const beforeNavLinks = [
-    ...(search ? [<SearchButton key="search" />] : []),
-    ...(admin.components.beforeNavLinks?.map((component, index) =>
-      render(component, `before-nav-${index}`),
-    ) ?? []),
-  ];
+  const beforeNavLinks = admin.components.beforeNavLinks?.map((component, index) =>
+    render(component, `before-nav-${index}`),
+  );
 
   const afterNavLinks = admin.components.afterNavLinks?.map((component, index) =>
     render(component, `after-nav-${index}`),

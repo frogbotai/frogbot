@@ -106,7 +106,7 @@ describe('FrogBotNavClient', () => {
     expect(screen.getByRole('option', { name: 'Users' })).not.toBeNull();
   });
 
-  it('has no Search item unless the server passes SearchButton', () => {
+  it('has no Search item unless a slot adds SearchButton', () => {
     render(<Harness initialNavOpen />);
 
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
@@ -142,7 +142,7 @@ describe('FrogBotNavClient', () => {
 
     fireEvent.focus(search);
 
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Search ⌘K');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Search');
 
     fireEvent.click(search);
 
@@ -209,13 +209,13 @@ describe('FrogBotNavClient', () => {
     render(<Harness initialNavOpen />);
 
     expect(shell().dataset.navState).toBe('mobile-nav-closed');
-    expect(backdrop()?.hasAttribute('data-open')).toBe(false);
+    expect(backdrop()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open navigation' })).toBeNull();
 
     openFromPayloadHeader();
 
     expect(shell().dataset.navState).toBe('mobile-nav-open');
-    expect(backdrop()?.hasAttribute('data-open')).toBe(true);
+    expect(backdrop()).not.toBeNull();
   });
 
   it('closes the drawer from the backdrop, Escape, and navigation', () => {

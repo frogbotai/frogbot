@@ -503,7 +503,11 @@ const testProjects = [
   }),
   project({
     name: 'asana',
-    testMatch: ['asana.browser.spec.ts', 'asanaPolish.browser.spec.ts', 'navRail.browser.spec.ts'],
+    testMatch: [
+      'asana.browser.spec.ts',
+      'asanaPolish.browser.spec.ts',
+      'navSidebar.browser.spec.ts',
+    ],
   }),
   project({
     name: 'dojo',

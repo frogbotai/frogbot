@@ -1,4 +1,8 @@
 @layer frogbot {
+  .fb-app-sidebar--collapsed .frogbot-collections-section__group-label {
+    display: none;
+  }
+
   .fb-app-sidebar__bottom .nav__log-out {
     align-items: center;
     background: transparent;
@@ -12,11 +16,18 @@
     font-weight: 500;
     justify-content: flex-start;
     line-height: 20px;
-    min-height: var(--frogbot-nav-row-height, 32px);
+    min-height: 32px;
     padding: 6px 8px;
     text-align: start;
-    transition: background-color 120ms ease-out;
+    transition:
+      background 200ms ease-out,
+      color 200ms ease-out,
+      transform 200ms ease-out;
     width: 100%;
+  }
+
+  .fb-app-sidebar__bottom .nav__log-out:hover {
+    transform: translateX(4px);
   }
 
   .fb-app-sidebar__bottom .nav__log-out:hover {
@@ -25,11 +36,8 @@
   }
 
   .fb-app-sidebar--collapsed .fb-app-sidebar__bottom .nav__log-out {
-    height: 40px;
     justify-content: center;
-    margin-inline: auto;
-    padding: 0;
-    width: 40px;
+    padding: 8px;
   }
 
   .fb-app-sidebar__bottom .nav__log-out svg {
@@ -69,5 +77,23 @@
   .fb-account-menu .nav__log-out:hover {
     background: var(--color-bg-hover);
     color: var(--color-text);
+  }
+
+  .frogbot-collections-section__group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .frogbot-collections-section__group-label {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 8px 10px 2px;
+  }
+
+  .frogbot-collections-section__items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 }
