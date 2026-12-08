@@ -68,6 +68,7 @@ export function InlineAddCard({
       event.preventDefault();
       onCancel();
     } else if (event.key === 'Enter') {
+      if (event.target instanceof HTMLButtonElement) return;
       event.preventDefault();
 
       if (!value.trim() && event.target === input.current) onCancel();

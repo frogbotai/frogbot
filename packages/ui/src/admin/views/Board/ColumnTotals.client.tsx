@@ -11,12 +11,13 @@ import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 import { useCardContext } from '../cards/blocks/CardContext.client.js';
 import { findCardField } from '../cards/blocks/cardFields.js';
 import { formatSummary, getSummaryLabel } from '../List/summary/summary.js';
+import { totalKey } from './useBoardTotals.js';
 
 /** The totals the board's one aggregate request returns, and how `ColumnTotal`s join it. */
 export type ColumnTotalsValue = {
   /** Adds a total for a field to the board's aggregate request; returns the undo. */
   register: (field: string, op: SummaryOperation) => () => void;
-  /** Each column's value for a field, by column key, once loaded. */
+  /** Each column's totals by column key, then by `totalKey` (`amount:sum`), once loaded. */
   values: Record<string, Record<string, number | null | undefined>> | undefined;
 };
 
@@ -55,7 +56,9 @@ export function ColumnTotal({
     i18n,
     kind,
     operation: op,
-    value: totals?.values?.[column.key]?.[path] ?? (op === 'count' || op === 'sum' ? 0 : null),
+    value:
+      totals?.values?.[column.key]?.[totalKey({ field: path, op })] ??
+      (op === 'count' || op === 'sum' ? 0 : null),
   });
 
   if (!text) return null;

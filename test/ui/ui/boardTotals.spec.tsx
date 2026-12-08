@@ -85,8 +85,8 @@ describe('useBoardTotals with ColumnTotals', () => {
     const fetch = vi.fn().mockResolvedValue(
       json({
         groups: [
-          { group: { status: 'todo' }, values: { amount: 12_400, count: 15 } },
-          { group: { status: 'done' }, values: { amount: 0, count: 0 } },
+          { group: { status: 'todo' }, values: { 'amount:sum': 12_400, count: 15 } },
+          { group: { status: 'done' }, values: { 'amount:sum': 0, count: 0 } },
         ],
       }),
     );
@@ -94,15 +94,16 @@ describe('useBoardTotals with ColumnTotals', () => {
     vi.stubGlobal('fetch', fetch);
     const { result } = renderTotals();
 
-    await act(async () => {
+    act(() => {
       result.current.register('amount', 'sum');
-      await Promise.resolve();
     });
+
+    await act(() => result.current.refresh({ where: undefined }));
 
     await vi.waitFor(() => expect(result.current.values).toBeDefined());
 
     expect(JSON.parse(fetch.mock.calls.at(-1)?.[1]?.body).values).toEqual({
-      amount: { sum: 'amount' },
+      'amount:sum': { sum: 'amount' },
       count: { count: true },
     });
 
@@ -114,8 +115,8 @@ describe('useBoardTotals with ColumnTotals', () => {
       result.current.adjust(doneKey, 1, { amount: 5000 });
     });
 
-    expect(result.current.values?.[todoKey]?.amount).toBe(7400);
-    expect(result.current.values?.[doneKey]?.amount).toBe(5000);
+    expect(result.current.values?.[todoKey]?.['amount:sum']).toBe(7400);
+    expect(result.current.values?.[doneKey]?.['amount:sum']).toBe(5000);
     expect(result.current.totals?.[todoKey]).toBe(14);
   });
 });
@@ -140,6 +141,6 @@ describe('useBoardTotals registrations', () => {
     act(() => undo());
     await act(() => result.current.refresh());
 
-    expect(JSON.parse(fetch.mock.calls.at(-1)?.[1]?.body).values).toHaveProperty('amount');
+    expect(JSON.parse(fetch.mock.calls.at(-1)?.[1]?.body).values).toHaveProperty(['amount:sum']);
   });
 });

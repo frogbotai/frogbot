@@ -23,21 +23,26 @@ export type BoardDraft = {
  * Inline cards for every column, saved through one queue per board so rapid adds keep the order
  * they were typed in: the collection's create hook reads the last order key, and parallel creates
  * would share it. `isReady` says whether a draft has every required value. The next draft keeps
- * the values picked for the last one, so several cards for one project need one pick.
+ * the values picked for the last one, so several cards for one project need one pick. With
+ * `keepSavedAbove`, `savedAbove` names the card a top draft just saved while the next one is open,
+ * so the board draws it above that draft.
  */
 export function useInlineAdd({
   create,
   isReady = () => true,
+  keepSavedAbove = false,
   onCreated,
 }: {
   create: (draft: BoardDraft) => Promise<BoardRow>;
   isReady?: (draft: BoardDraft) => boolean;
+  keepSavedAbove?: boolean;
   onCreated: (doc: BoardRow, draft: BoardDraft) => Promise<void> | void;
 }) {
   const [drafts, setDrafts] = useState<BoardDraft[]>([]);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextId = useRef(0);
   const current = useRef(drafts);
+  const [saved, setSaved] = useState<Record<string, BoardRow['id']>>({});
 
   const update = (next: (value: BoardDraft[]) => BoardDraft[]) => {
     current.current = next(current.current);
@@ -62,6 +67,12 @@ export function useInlineAdd({
     );
 
     if (editing) return;
+
+    if (
+      !current.current.some((draft) => draft.columnKey === columnKey && draft.position === 'top')
+    ) {
+      setSaved(({ [columnKey]: _last, ...rest }) => rest);
+    }
 
     nextId.current += 1;
 
@@ -101,6 +112,10 @@ export function useInlineAdd({
         const doc = await create(saving);
 
         remove(id);
+        if (keepSavedAbove && draft.position === 'top') {
+          setSaved((list) => ({ ...list, [draft.columnKey]: doc.id }));
+        }
+
         await Promise.resolve(onCreated(doc, saving)).catch(() => undefined);
       } catch (error) {
         patch(id, {
@@ -123,6 +138,10 @@ export function useInlineAdd({
     open,
     pending,
     remove,
+    savedAbove: (columnKey: string) =>
+      drafts.some((draft) => draft.columnKey === columnKey && draft.position === 'top')
+        ? saved[columnKey]
+        : undefined,
     setValue: (id: string, path: string, value: unknown) => {
       const draft = current.current.find((candidate) => candidate.id === id);
 

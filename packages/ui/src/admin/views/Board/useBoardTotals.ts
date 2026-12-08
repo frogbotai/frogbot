@@ -11,8 +11,14 @@ import {
   toGroupCounts,
 } from '../groups/keys.js';
 
-/** Each column's totals by field, from the aggregate response, keyed by `getGroupValueKey`. */
+/** Each column's totals by `totalKey`, from the aggregate response, keyed by `getGroupValueKey`. */
 export type BoardColumnValues = Record<string, Record<string, number | null | undefined>>;
+
+/** One total a `ColumnTotal` asks for. */
+export type BoardTotal = { field: string; op: SummaryOperation };
+
+/** Where a total lives in the aggregate request and in `BoardColumnValues`: `amount:sum`. */
+export const totalKey = ({ field, op }: BoardTotal) => `${field}:${op}`;
 
 /** The aggregate body: every column's count, plus each total a `ColumnTotal` registered. */
 export function buildBoardTotalsBody({
@@ -21,15 +27,15 @@ export function buildBoardTotalsBody({
   where,
 }: {
   groupBy: string;
-  summaries: Record<string, SummaryOperation>;
+  summaries: BoardTotal[];
   where: unknown;
 }) {
   const values: Record<string, { count: true } | Partial<Record<SummaryOperation, string>>> = {
     count: { count: true },
   };
 
-  for (const [field, op] of Object.entries(summaries)) {
-    if (field !== 'count') values[field] = op === 'count' ? { count: true } : { [op]: field };
+  for (const total of summaries) {
+    values[totalKey(total)] = total.op === 'count' ? { count: true } : { [total.op]: total.field };
   }
 
   return { depth: 0, draft: true, groupBy, values, ...(where ? { where } : {}) };
@@ -38,19 +44,18 @@ export function buildBoardTotalsBody({
 function toColumnValues(
   rows: { group: Record<string, unknown>; values: Record<string, unknown> }[],
   groupBy: string,
-  fields: string[],
+  keys: string[],
 ): BoardColumnValues {
   const result: BoardColumnValues = {};
 
   for (const { group, values } of rows) {
     const value = Object.hasOwn(group, groupBy) ? group[groupBy] : getPath(group, groupBy);
-    const key = getGroupValueKey(value);
-    const column = (result[key] ??= {});
+    const column = (result[getGroupValueKey(value)] ??= {});
 
-    for (const field of fields) {
-      const total = values[field];
+    for (const key of keys) {
+      const total = values[key];
 
-      column[field] = typeof total === 'number' ? (column[field] ?? 0) + total : null;
+      column[key] = typeof total === 'number' ? (column[key] ?? 0) + total : null;
     }
   }
 
@@ -59,8 +64,9 @@ function toColumnValues(
 
 /**
  * Every column's true total from one aggregate query, with optimistic adjustments, plus the
- * totals `ColumnTotal`s `register`, which refetch as they change. `refresh` takes the query a new
- * load uses, ahead of the `where` the next render passes. `adjust` moves `delta` cards into a
+ * totals `ColumnTotal`s `register`. Totals registered before the first load join its request; later
+ * ones refetch once loaded. `refresh` takes the query a new load uses, ahead of the `where` the
+ * next render passes. `adjust` moves `delta` cards into a
  * column, so its count, and its sums by the row's values, change at once.
  */
 export function useBoardTotals({
@@ -74,31 +80,34 @@ export function useBoardTotals({
   groupBy: string;
   where: unknown;
 }) {
-  const [summaries, setSummaries] = useState<Record<string, SummaryOperation>>({});
+  const [summaryKey, setSummaryKey] = useState('');
   const [totals, setTotals] = useState<Record<string, number>>();
   const [values, setValues] = useState<BoardColumnValues>();
   const latest = useRef(0);
   const whereRef = useRef(where);
-  const summariesRef = useRef(summaries);
+  const loaded = useRef(false);
+  const sentKey = useRef('');
+  const registered = useRef(new Map<string, BoardTotal & { count: number }>());
+  const registeredKey = () => [...registered.current.keys()].join(',');
 
   useEffect(() => {
-    whereRef.current = where;
-    summariesRef.current = summaries;
+    if (where !== undefined) whereRef.current = where;
   });
 
   const refresh = useCallback(
     async (scope?: { where: unknown }) => {
-      if (scope) whereRef.current = scope.where;
+      if (scope) {
+        whereRef.current = scope.where;
+        loaded.current = true;
+      }
+
       const request = ++latest.current;
-      const fields = Object.keys(summariesRef.current);
+      const summaries = [...registered.current.values()];
+      const keys = summaries.map(totalKey);
+
+      sentKey.current = keys.join(',');
       const response = await fetch(`${api}/${collectionSlug}/aggregate`, {
-        body: JSON.stringify(
-          buildBoardTotalsBody({
-            groupBy,
-            summaries: summariesRef.current,
-            where: whereRef.current,
-          }),
-        ),
+        body: JSON.stringify(buildBoardTotalsBody({ groupBy, summaries, where: whereRef.current })),
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
@@ -113,7 +122,7 @@ export function useBoardTotals({
       if (request !== latest.current) return;
 
       setTotals(result && toGroupCounts(result.groups, groupBy));
-      setValues(result && toColumnValues(result.groups, groupBy, fields));
+      setValues(result && toColumnValues(result.groups, groupBy, keys));
     },
     [api, collectionSlug, groupBy],
   );
@@ -129,12 +138,13 @@ export function useBoardTotals({
 
       const column = { ...current[key] };
 
-      for (const [field, op] of Object.entries(summariesRef.current)) {
-        const amount = getPath(row, field);
+      for (const total of registered.current.values()) {
+        const key = totalKey(total);
+        const amount = getPath(row, total.field);
 
-        if (op === 'count') column[field] = Math.max(0, (column[field] ?? 0) + delta);
-        else if (op === 'sum' && typeof amount === 'number') {
-          column[field] = (column[field] ?? 0) + amount * delta;
+        if (total.op === 'count') column[key] = Math.max(0, (column[key] ?? 0) + delta);
+        else if (total.op === 'sum' && typeof amount === 'number') {
+          column[key] = (column[key] ?? 0) + amount * delta;
         }
       }
 
@@ -142,31 +152,27 @@ export function useBoardTotals({
     });
   }, []);
 
-  const registered = useRef(new Map<string, { count: number; op: SummaryOperation }>());
   const register = useCallback((field: string, op: SummaryOperation) => {
-    const sync = () =>
-      setSummaries(
-        Object.fromEntries([...registered.current].map(([path, entry]) => [path, entry.op])),
-      );
+    const key = totalKey({ field, op });
+    const sync = () => setSummaryKey(registeredKey());
+    const entry = registered.current.get(key);
 
-    const entry = registered.current.get(field);
-
-    registered.current.set(field, { count: (entry?.count ?? 0) + 1, op });
+    registered.current.set(key, { count: (entry?.count ?? 0) + 1, field, op });
     sync();
 
     return () => {
-      const current = registered.current.get(field);
+      const current = registered.current.get(key);
 
-      if (!current || current.count <= 1) registered.current.delete(field);
-      else registered.current.set(field, { ...current, count: current.count - 1 });
+      if (!current || current.count <= 1) registered.current.delete(key);
+      else registered.current.set(key, { ...current, count: current.count - 1 });
       sync();
     };
   }, []);
 
-  const summaryKey = JSON.stringify(summaries);
-
   useEffect(() => {
-    if (summaryKey !== '{}') void refresh().catch(() => undefined);
+    if (loaded.current && registeredKey() !== sentKey.current) {
+      void refresh().catch(() => undefined);
+    }
   }, [refresh, summaryKey]);
 
   return { adjust, refresh, register, totals, values };

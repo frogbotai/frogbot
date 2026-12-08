@@ -29,6 +29,33 @@ export function nestValues(values: Record<string, unknown>): Record<string, unkn
 }
 
 /**
+ * A new card's document: the filter's pinned values, then the picked ones, then the column's
+ * value, which wins, and the title. One nesting, so `meta.owner` survives a `meta.status` group.
+ */
+export function newCardData({
+  groupBy,
+  pinned,
+  title,
+  titleField,
+  value,
+  values,
+}: {
+  groupBy: string;
+  pinned: Record<string, unknown>;
+  title?: string;
+  titleField: string;
+  value: unknown;
+  values: Record<string, unknown>;
+}): Record<string, unknown> {
+  return nestValues({
+    ...pinned,
+    ...values,
+    [groupBy]: value ?? null,
+    ...(title === undefined ? {} : { [titleField]: title }),
+  });
+}
+
+/**
  * The values a filter pins for a new card, by dot path, from the view's own filter and then the
  * person's. Only the collection's own fields count: not `id` or timestamps, and not a related
  * document's field (`project.name`). A number id from the URL becomes a number for a relationship.

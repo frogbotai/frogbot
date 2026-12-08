@@ -35,11 +35,11 @@ import { ColumnTotalsProvider } from './ColumnTotals.client.js';
 import { buildBoardReorderBody } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
 import { buildInlinePickers } from './inlinePickers.client.js';
-import { groupLabels, isSet, nestValues, pinnedCardValues, planNewCard } from './newCard.js';
+import { groupLabels, isSet, newCardData, pinnedCardValues, planNewCard } from './newCard.js';
 import { useBoardColumnState } from './useBoardColumnState.js';
 import { useBoardRecords } from './useBoardRecords.js';
 import { useBoardTotals } from './useBoardTotals.js';
-import { useInlineAdd } from './useInlineAdd.js';
+import { type BoardDraft, useInlineAdd } from './useInlineAdd.js';
 
 type Row = BoardRow;
 
@@ -311,11 +311,15 @@ export function BoardViewClient(props: BoardViewClientProps) {
     void totals.refresh();
   };
 
-  const groupData = (key: string) => {
-    const value = props.columns.find((column) => column.key === key)?.value;
-
-    return setPath(props.groupBy, value ?? null);
-  };
+  const cardData = (key: string, values: Record<string, unknown>, title?: string) =>
+    newCardData({
+      groupBy: props.groupBy,
+      pinned,
+      title,
+      titleField: useAsTitle ?? 'id',
+      value: props.columns.find((column) => column.key === key)?.value,
+      values,
+    });
 
   const pinned = useMemo(() => {
     const { [props.groupBy]: _column, ...values } = pinnedCardValues(collectionConfig.fields, [
@@ -336,11 +340,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
       const result = await request(
         `/${props.collectionSlug}?${params}`,
         {
-          body: JSON.stringify({
-            ...nestValues({ ...pinned, ...values }),
-            ...groupData(columnKey),
-            [useAsTitle ?? 'id']: title,
-          }),
+          body: JSON.stringify(cardData(columnKey, values, title)),
           method: 'POST',
         },
         false,
@@ -349,6 +349,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
       return result.doc as Row;
     },
     isReady: (draft) => plan.pickers.every((path) => isSet(draft.values[path])),
+    keepSavedAbove: isManual,
     onCreated: async (doc, draft) => {
       const top = draft.position === 'top';
       const first = latestRows.current.find(
@@ -360,10 +361,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
       totals.adjust(draft.columnKey, 1, doc);
       offerRemove(doc);
 
-      if (top && isManual && first) {
-        await reorder(doc, first, false).catch(() => undefined);
-        await records.refetchColumns([draft.columnKey], doc.id);
-      }
+      if (top && isManual && first) await reorder(doc, first, false).catch(() => undefined);
+      if (top && (!isManual || first)) await records.refetchColumns([draft.columnKey], doc.id);
 
       void totals.refresh();
     },
@@ -416,45 +415,72 @@ export function BoardViewClient(props: BoardViewClientProps) {
     void totals.refresh();
   });
 
-  const openForm = (key: string, data: Record<string, unknown> = {}, draftId?: string) => {
-    pendingDraft.current = draftId;
-    panel.create({ ...data, ...groupData(key) });
+  const openForm = (key: string, draft?: BoardDraft) => {
+    pendingDraft.current = draft?.id;
+    panel.create(cardData(key, draft?.values ?? {}, draft?.title));
   };
 
   const add = (key: string, position: 'bottom' | 'top' = 'bottom') => {
     if (plan.inline && !(key === '' && props.inlineAdd.groupRequired)) inline.open(key, position);
-    else openForm(key, nestValues(pinned));
+    else openForm(key);
   };
 
-  const renderDrafts = (key: string, position: 'bottom' | 'top') =>
-    inline.drafts
-      .filter((draft) => draft.columnKey === key && draft.position === position)
-      .map((draft) => (
-        <InlineAddCard
-          error={draft.error}
-          key={draft.id}
-          onCancel={() => inline.remove(draft.id)}
-          onChange={(title) => inline.change(draft.id, title)}
-          onOpenForm={() =>
-            openForm(
-              draft.columnKey,
-              { ...nestValues({ ...pinned, ...draft.values }), [useAsTitle ?? 'id']: draft.title },
-              draft.id,
-            )
-          }
-          onSubmit={(next) => inline.submit(draft.id, next)}
-          pickers={buildInlinePickers({
-            fields: collectionConfig.fields,
-            i18n,
-            onChange: (path, value) => inline.setValue(draft.id, path, value),
-            paths: plan.pickers,
-            values: draft.values,
-          })}
-          saving={draft.saving}
-          tried={draft.tried}
-          value={draft.title}
-        />
-      ));
+  const savedAbove = new Set(
+    inline.drafts.flatMap(({ columnKey }) => inline.savedAbove(columnKey) ?? []).map(String),
+  );
+
+  const renderCard = (row: Row, disabled = !props.canUpdate) => (
+    <BoardDocumentCard
+      cardColumns={cardColumns}
+      collectionConfig={collectionConfig}
+      columnLabel={columnLabel(groupKey(row) || null)}
+      disabled={disabled}
+      edge={
+        props.color
+          ? resolveEventColor({
+              optionColors: props.optionColors,
+              value: getPath(row, props.color),
+            })
+          : undefined
+      }
+      key={String(row.id)}
+      row={row}
+      thumbnail={props.thumbnail}
+    >
+      {Card ? <Card disabled={disabled} row={row} /> : undefined}
+    </BoardDocumentCard>
+  );
+
+  const renderDrafts = (key: string, position: 'bottom' | 'top') => {
+    const id = position === 'top' ? inline.savedAbove(key) : undefined;
+    const saved = id === undefined ? undefined : rows.find((row) => row.id === id);
+
+    return [
+      saved ? renderCard(saved, true) : null,
+      ...inline.drafts
+        .filter((draft) => draft.columnKey === key && draft.position === position)
+        .map((draft) => (
+          <InlineAddCard
+            error={draft.error}
+            key={draft.id}
+            onCancel={() => inline.remove(draft.id)}
+            onChange={(title) => inline.change(draft.id, title)}
+            onOpenForm={() => openForm(draft.columnKey, draft)}
+            onSubmit={(next) => inline.submit(draft.id, next)}
+            pickers={buildInlinePickers({
+              fields: collectionConfig.fields,
+              i18n,
+              onChange: (path, value) => inline.setValue(draft.id, path, value),
+              paths: plan.pickers,
+              values: draft.values,
+            })}
+            saving={draft.saving}
+            tried={draft.tried}
+            value={draft.title}
+          />
+        )),
+    ];
+  };
 
   return (
     <RelationshipProvider>
@@ -521,26 +547,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
                     () => undefined,
                   )
                 }
-                renderCard={(row) => (
-                  <BoardDocumentCard
-                    cardColumns={cardColumns}
-                    collectionConfig={collectionConfig}
-                    columnLabel={columnLabel(groupKey(row) || null)}
-                    disabled={!props.canUpdate}
-                    edge={
-                      props.color
-                        ? resolveEventColor({
-                            optionColors: props.optionColors,
-                            value: getPath(row, props.color),
-                          })
-                        : undefined
-                    }
-                    row={row}
-                    thumbnail={props.thumbnail}
-                  >
-                    {Card ? <Card disabled={!props.canUpdate} row={row} /> : undefined}
-                  </BoardDocumentCard>
-                )}
+                renderCard={(row) => renderCard(row)}
                 renderColumnError={({ key }) => (
                   <ViewError
                     error={records.data?.columns[key]?.error}
@@ -548,7 +555,9 @@ export function BoardViewClient(props: BoardViewClientProps) {
                     plural="cards"
                   />
                 )}
-                rows={rows}
+                rows={
+                  savedAbove.size ? rows.filter((row) => !savedAbove.has(String(row.id))) : rows
+                }
                 uncategorizedLabel={noValueLabel}
                 totals={
                   totals.totals &&

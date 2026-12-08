@@ -90,7 +90,11 @@ describe('board totals body', () => {
     expect(
       buildBoardTotalsBody({
         groupBy: 'stage',
-        summaries: { amount: 'sum', closeDate: 'max' },
+        summaries: [
+          { field: 'amount', op: 'sum' },
+          { field: 'closeDate', op: 'max' },
+          { field: 'amount', op: 'avg' },
+        ],
         where: { owner: { equals: 1 } },
       }),
     ).toEqual({
@@ -98,8 +102,9 @@ describe('board totals body', () => {
       draft: true,
       groupBy: 'stage',
       values: {
-        amount: { sum: 'amount' },
-        closeDate: { max: 'closeDate' },
+        'amount:avg': { avg: 'amount' },
+        'amount:sum': { sum: 'amount' },
+        'closeDate:max': { max: 'closeDate' },
         count: { count: true },
       },
       where: { owner: { equals: 1 } },

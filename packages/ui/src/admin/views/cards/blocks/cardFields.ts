@@ -5,15 +5,21 @@ type AnyField = ClientField | Field;
 const DUE = new Set(['deadline', 'due', 'end', 'ends']);
 const START = new Set(['begin', 'begins', 'start', 'starts']);
 
-function named(fields: readonly AnyField[], name: string): AnyField | undefined {
+type NamedTab = { fields: readonly AnyField[] };
+
+function named(fields: readonly AnyField[], name: string): AnyField | NamedTab | undefined {
   for (const field of fields) {
     if ('name' in field && field.name) {
       if (field.name === name) return field;
     } else if (field.type === 'tabs') {
       for (const tab of field.tabs) {
-        const found = 'name' in tab && tab.name ? undefined : named(tab.fields, name);
+        if ('name' in tab && tab.name) {
+          if (tab.name === name) return { fields: tab.fields };
+        } else {
+          const found = named(tab.fields, name);
 
-        if (found) return found;
+          if (found) return found;
+        }
       }
     } else if ('fields' in field && Array.isArray(field.fields)) {
       const found = named(field.fields, name);
@@ -29,14 +35,15 @@ function findIn(fields: readonly AnyField[], path: string): AnyField | undefined
   const [name, ...rest] = path.split('.');
   const field = named(fields, name);
 
-  if (!field || rest.length === 0) return field;
+  if (!field) return undefined;
+  if (rest.length === 0) return 'type' in field ? field : undefined;
 
   return 'fields' in field && Array.isArray(field.fields)
     ? findIn(field.fields, rest.join('.'))
     : undefined;
 }
 
-/** The field at a dot path, through named groups and unnamed rows, tabs and collapsibles. */
+/** The field at a dot path, through named groups and tabs, and unnamed rows, tabs and collapsibles. */
 export function findCardField(
   fields: readonly ClientField[],
   path: string,
