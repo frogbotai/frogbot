@@ -146,9 +146,13 @@ test('filters with no match list the filters, and Clear filters brings rows back
 });
 
 test('a collection with no records says so and offers a new one', async ({ page }) => {
+  await page.request.delete('/api/comments?where[id][exists]=true');
   await page.goto('/collections/comments');
 
-  await expect(page.getByRole('status').filter({ hasText: 'No comments yet' })).toBeVisible();
+  const empty = page.getByRole('status').filter({ hasText: 'No comments yet' });
+
+  await expect(empty).toBeVisible();
+  await expect(empty.getByRole('button', { name: 'New comment' })).toBeVisible();
 });
 
 test('a failed list query keeps the frame, and Reset view brings the rows back', async ({
@@ -239,7 +243,7 @@ test('screenshots the list states for the PR @shots', async ({ page }) => {
     await shot.locator('.fb-view-tabs__tab, .fb-view-tabs__menu-button').first().click();
 
     if (await shot.locator('.fb-view-tabs--menu').count()) {
-      await shot.getByRole('button', { name: 'List' }).click();
+      await shot.getByRole('menuitem', { name: 'List' }).click();
     }
 
     await shot.locator('.fb-list-grid[data-pending], .fb-list-skeleton').first().waitFor();

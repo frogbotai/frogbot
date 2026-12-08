@@ -197,11 +197,14 @@ function RefreshOnPanelSave() {
 
 function useDroppedFilterNotice(field: string | undefined) {
   const notify = useNotify();
+  const shown = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (!field) return;
+    if (!field || shown.current === field) return;
 
-    const frame = window.requestAnimationFrame(() =>
+    shown.current = field;
+
+    window.requestAnimationFrame(() =>
       notify.info(`Your saved filter on "${field}" no longer applies and was cleared.`),
     );
 
@@ -211,8 +214,6 @@ function useDroppedFilterNotice(field: string | undefined) {
       url.searchParams.delete('droppedFilter');
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
     }
-
-    return () => window.cancelAnimationFrame(frame);
   }, [field, notify]);
 }
 
