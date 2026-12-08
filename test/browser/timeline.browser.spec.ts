@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 
+import { readBackground, setAdminTheme } from './__helpers/adminTheme';
+import { contrast, flatten, shownBackground } from './__helpers/color';
 import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T21:30:00.000Z';
@@ -626,6 +628,21 @@ test.describe('readable bars', () => {
       /rgba\(.*, 0\)/,
     );
     expect((await boxOf(chip)).width).toBeLessThanOrEqual(24);
+  });
+
+  test('an uncoloured chip keeps 3:1 contrast with the dark band background', async ({ page }) => {
+    await setAdminTheme(page, 'dark');
+    await page.goto(timeline('week'));
+
+    const chip = bar(page, 'Team lunch');
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(chip).toHaveAttribute('data-label-outside', 'end');
+
+    const background = await shownBackground(page.locator('.frog-timeline__track').first());
+    const fill = flatten(await readBackground(chip), background);
+
+    expect(contrast({ text: fill, background })).toBeGreaterThanOrEqual(3);
   });
 
   test('a long bar keeps its title at the visible edge while its start scrolls off', async ({
