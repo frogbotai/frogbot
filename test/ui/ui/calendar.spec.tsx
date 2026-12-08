@@ -629,6 +629,7 @@ describe('calendar layout guards', () => {
           timed('C', '09:00', '10:00'),
           timed('D', '10:00', '10:30'),
         ]}
+        hourHeight={hourHeight}
         mode="week"
         onResize={vi.fn()}
         renderEvent={(item) => item.title}
@@ -747,7 +748,7 @@ describe('calendar layout guards', () => {
 
     expect(chipOf('Busy 0').getAttribute('aria-disabled')).toBe('true');
 
-    await user.click(screen.getByRole('button', { name: '+2 more' }));
+    await user.click(screen.getByRole('button', { name: '+3 more' }));
     const list = await screen.findByRole('dialog');
     const chips = list.querySelectorAll('.frog-calendar__event');
 
