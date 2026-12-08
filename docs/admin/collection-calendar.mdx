@@ -40,7 +40,7 @@ Each visible range loads at most 1000 events, so a calendar takes no `pagination
 | `afterView` | `FrogBotComponent[]` | No; `[]` | Renders inside the view frame after the calendar body. |
 | `beforeCalendar` | `FrogBotComponent[]` | No; `[]` | Renders before the calendar. |
 | `afterCalendar` | `FrogBotComponent[]` | No; `[]` | Renders after the calendar. |
-| `Event` | `FrogBotComponent` | No; built-in event | Replaces each event body and receives the document as its `row` prop. In week and day it also gets `density` (`compact` or `regular`), `lines`, `fieldRows` and `narrow`, from the chip's drawn size. |
+| `Event` | `FrogBotComponent` | No; built-in event | Replaces each event body and receives the document as its `row` prop. On timed events in week and day it also gets `density` (`compact` or `regular`), `lines`, `fieldRows` and `narrow`, from the chip's drawn size. |
 | `Loading` | `FrogBotComponent` | No; skeleton events | Replaces the skeleton events while the range's first records load. |
 | `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the grid when the range, search or filters leave nothing to show. The grid stays usable around it. |
 

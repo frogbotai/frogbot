@@ -620,6 +620,58 @@ describe('calendar layout guards', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
   });
 
+  it('keeps the open record on screen while another chip is resized into its overlap', () => {
+    const hourHeight = 56;
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const width = this.classList.contains('frog-calendar__day-columns') ? 1400 : 0;
+      const height = this.classList.contains('frog-calendar__day-column') ? 24 * hourHeight : 0;
+
+      return {
+        bottom: height,
+        height,
+        left: 0,
+        right: width,
+        toJSON() {},
+        top: 0,
+        width,
+        x: 0,
+        y: 0,
+      };
+    });
+
+    render(
+      <TimeGrid
+        date={at('12:00')}
+        events={[
+          timed('A', '09:00', '10:00'),
+          timed('B', '09:00', '10:00'),
+          timed('C', '09:00', '10:00'),
+          timed('D', '10:00', '10:30'),
+        ]}
+        mode="week"
+        onResize={vi.fn()}
+        renderEvent={(item) => item.title}
+        selectedId="C"
+        timeZone="UTC"
+      />,
+    );
+
+    const handle = chipOf('D').querySelector<HTMLElement>('.frog-calendar__resize--start')!;
+    fireEvent.pointerDown(handle, { button: 0, clientY: 10 * hourHeight });
+
+    act(() => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientY: 9.5 * hourHeight }));
+    });
+
+    expect(screen.queryByText('C')).not.toBeNull();
+    expect(screen.queryByText('D')).not.toBeNull();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+  });
+
   it('keeps read-only records undraggable inside a "+N" popover', async () => {
     const user = userEvent.setup();
 

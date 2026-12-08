@@ -28,8 +28,8 @@ export type TimedLayoutOptions = {
   /** The column's usable width in px, after the create gap. */
   columnPx: number;
   hourPx: number;
-  /** The open record: never folded into a "+N". */
-  selectedId?: string | null;
+  /** Ids never folded into a "+N": the open record and the chip being resized. */
+  pinned?: string[];
 };
 
 type Slot = { depth: number; item: TimedItem };
@@ -81,7 +81,7 @@ function clusterItems(sorted: TimedItem[], collide: (a: TimedItem, b: TimedItem)
  */
 export function layoutTimed(
   items: TimedItem[],
-  { columnPx, hourPx, selectedId }: TimedLayoutOptions,
+  { columnPx, hourPx, pinned = [] }: TimedLayoutOptions,
 ): TimedLayout {
   const minMinutes = minChipMinutes(hourPx);
   const drawnEnd = (item: TimedItem) => Math.max(item.end, item.start + minMinutes);
@@ -152,7 +152,7 @@ export function layoutTimed(
     const visiblePx = folded ? columnPx - STRIP_PX : columnPx;
     const unitPx = visiblePx / shown;
 
-    if (folded && selectedId) keepSelected(columns, shown, selectedId, collide);
+    if (folded) pinned.forEach((id) => keepPinned(columns, shown, id, pinned, collide));
 
     const hidden = columns.slice(shown).flatMap((column) => column.map((slot) => slot.item));
 
@@ -202,25 +202,32 @@ export function layoutTimed(
   return { boxes, more };
 }
 
-function keepSelected(
+function keepPinned(
   columns: Slot[][],
   shown: number,
-  selectedId: string,
+  id: string,
+  pinned: string[],
   collide: (a: TimedItem, b: TimedItem) => boolean,
 ) {
   const from = columns.findIndex(
-    (column, index) => index >= shown && column.some((slot) => slot.item.id === selectedId),
+    (column, index) => index >= shown && column.some((slot) => slot.item.id === id),
   );
 
   if (from === -1) return;
 
-  const selected = columns[from].find((slot) => slot.item.id === selectedId)!.item;
-  const target = columns[shown - 1];
-  const displaced = target.filter((slot) => collide(slot.item, selected));
+  const kept = columns[from].find((slot) => slot.item.id === id)!.item;
+  const displacedIn = (column: Slot[]) => column.filter((slot) => collide(slot.item, kept));
+  let to = shown - 1;
 
-  columns[from] = columns[from].filter((slot) => slot.item !== selected).concat(displaced);
+  while (to >= 0 && displacedIn(columns[to]).some((slot) => pinned.includes(slot.item.id))) to--;
 
-  columns[shown - 1] = target
+  if (to === -1) return;
+
+  const displaced = displacedIn(columns[to]);
+
+  columns[from] = columns[from].filter((slot) => slot.item !== kept).concat(displaced);
+
+  columns[to] = columns[to]
     .filter((slot) => !displaced.includes(slot))
-    .concat({ depth: 0, item: selected });
+    .concat({ depth: 0, item: kept });
 }

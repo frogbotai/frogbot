@@ -442,10 +442,17 @@ describe('layoutTimed fold', () => {
   });
 
   it('never folds the selected record', () => {
-    const layout = layoutTimed(mutual(4), { columnPx: 188, hourPx: 48, selectedId: 'e4' });
+    const layout = layoutTimed(mutual(4), { columnPx: 188, hourPx: 48, pinned: ['e4'] });
 
     expect(layout.boxes.has('e4')).toBe(true);
     expect(layout.boxes.size).toBe(2);
     expect(layout.more.flatMap((run) => run.ids).sort()).toEqual(['e2', 'e3']);
+  });
+
+  it('keeps every pinned record when two would fold', () => {
+    const layout = layoutTimed(mutual(4), { columnPx: 188, hourPx: 48, pinned: ['e4', 'e3'] });
+
+    expect([...layout.boxes.keys()].sort()).toEqual(['e3', 'e4']);
+    expect(layout.more.flatMap((run) => run.ids).sort()).toEqual(['e1', 'e2']);
   });
 });

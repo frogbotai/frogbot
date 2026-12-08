@@ -219,7 +219,7 @@ export function DayColumn<T extends CalendarEvent>({
   const layout = layoutTimed(items, {
     columnPx: usablePx,
     hourPx: hourHeight,
-    selectedId: preview?.event.id ?? selectedId,
+    pinned: [preview?.event.id, selectedId].filter((id): id is string => Boolean(id)),
   });
 
   const placed = items.flatMap(({ id, start }) => {
