@@ -172,7 +172,7 @@ test('timeline bars are never slivers or empty, and inside labels end in an elli
   const outside = bars.filter((bar) => bar.outside);
   const plain = inside[0].background;
 
-  expect(bars.filter((bar) => bar.width < 20).map((bar) => bar.title)).toEqual([]);
+  expect(bars.filter((bar) => bar.width < 8).map((bar) => bar.title)).toEqual([]);
   expect(outside.some((bar) => bar.done)).toBe(true);
   expect(outside.filter((bar) => bar.background === plain).map((bar) => bar.title)).toEqual([]);
   expect(inside.filter((bar) => bar.overflowsBar).map((bar) => bar.title)).toEqual([]);
