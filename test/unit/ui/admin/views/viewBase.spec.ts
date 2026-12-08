@@ -58,6 +58,14 @@ describe('view config fingerprints', () => {
     expect(dropStale(stored, base)).toBe(stored);
   });
 
+  it('shows a new groupBy to someone who grouped by another field', () => {
+    const stored = { base: { groupBy: base.groupBy }, groupBy: 'assignee' };
+    const next = configBase({ ...config, groupBy: 'project' });
+
+    expect(staleKeys(stored, next)).toEqual(['groupBy']);
+    expect(dropStale(stored, next)).toEqual({});
+  });
+
   it('resets nobody whose stored keys have no fingerprint yet', () => {
     const old = { columns: '["title"]', groupBy: 'assignee', rowHeight: 'tall' };
 
