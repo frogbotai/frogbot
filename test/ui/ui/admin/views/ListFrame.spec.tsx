@@ -22,13 +22,16 @@ vi.mock('@payloadcms/ui', () => {
       getEntityConfig: () => ({
         admin: { custom: { frogbot: { useAsDone: 'completed' } } },
         fields: [],
-        labels: { plural: 'Tasks' },
+        labels: { plural: 'Tasks', singular: 'Task' },
         slug: 'tasks',
       }),
     }),
     useListDrawerContext: () => ({ isInDrawer: false }),
     useListQuery: () => state,
+    usePathname: () => '/admin/collections/tasks',
+    usePreferences: () => ({ syncPreference: () => undefined }),
     useRouter: () => ({ refresh: () => undefined }),
+    useRouteTransition: () => ({ isTransitioning: false }),
     useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k } }),
     useWindowInfo: () => ({ breakpoints: { s: false } }),
   };
