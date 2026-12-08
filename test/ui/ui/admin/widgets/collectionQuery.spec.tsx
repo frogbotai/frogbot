@@ -6,8 +6,8 @@ import { CollectionQueryWidget } from '../../../../../packages/ui/src/admin/widg
 
 vi.mock('@payloadcms/ui', () => ({
   toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
-  useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
+  useConfig: () => ({ config: { admin: {}, routes: { api: '/api' } } }),
+  useTranslation: () => ({ i18n: { language: 'en-US', t: (key: string) => key } }),
 }));
 
 vi.mock('@payloadcms/ui/rsc', () => ({

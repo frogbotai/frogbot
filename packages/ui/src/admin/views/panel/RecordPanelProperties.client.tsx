@@ -1,6 +1,12 @@
 'use client';
 
-import { RenderFields, useDocumentInfo, useFormFields } from '@payloadcms/ui';
+import {
+  RenderFields,
+  useConfig,
+  useDocumentInfo,
+  useFormFields,
+  useTranslation,
+} from '@payloadcms/ui';
 import type {
   ClientField,
   DateFieldClient,
@@ -8,7 +14,12 @@ import type {
   SanitizedFieldsPermissions,
 } from 'payload';
 
-import { isShortDate, shortDateDisplayFormat } from '../../fields/shortDate.js';
+import { weekStartFor } from '../../../calendar/core/locale.js';
+import {
+  readDateSettings,
+  type RecordDateField,
+  recordDatePattern,
+} from '../../fields/formatRecordDate.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 
 function permissionsAt(
@@ -25,16 +36,37 @@ function permissionsAt(
   }, fields);
 }
 
-function useShortDate(field: ClientField, path: string): ClientField {
+function useDateField(field: ClientField, path: string): ClientField {
   const value = useFormFields(([fields]) => (field.type === 'date' ? fields[path]?.value : null));
+  const { config } = useConfig();
+  const { i18n } = useTranslation();
 
-  if (field.type !== 'date' || !isShortDate(field)) return field;
+  if (field.type !== 'date') return field;
 
-  const date: object = field.admin?.date ?? {};
+  const { dateFormat, weekStartsOn } = readDateSettings(config.admin);
+  const date = (field.admin?.date ?? {}) as { overrides?: object };
 
   return {
     ...field,
-    admin: { ...field.admin, date: { ...date, displayFormat: shortDateDisplayFormat(value) } },
+    admin: {
+      ...field.admin,
+      date: {
+        ...date,
+        displayFormat: recordDatePattern(field as RecordDateField, {
+          dateFormat,
+          locale: i18n.language,
+          now: new Date(),
+          value,
+        }),
+        overrides: {
+          calendarStartDay: weekStartFor(i18n.language, {
+            configured: weekStartsOn,
+            dateFNS: i18n.dateFNS,
+          }),
+          ...date.overrides,
+        },
+      },
+    },
   } as DateFieldClient;
 }
 
@@ -53,7 +85,7 @@ function PanelProperty({
   readOnly: boolean;
   slug: string;
 }) {
-  const shown = useShortDate(field, path);
+  const shown = useDateField(field, path);
 
   return (
     <RenderFields

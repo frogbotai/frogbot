@@ -79,6 +79,8 @@ While events load, the grid shows placeholder blocks. Paging to another range ke
 
 ## Time zones and all-day dates
 
+The first column of each week follows the root [`admin.weekStartsOn`](/admin/overview#dates), else the admin language. Date fields shown on an event follow the app's [date settings](/admin/overview#dates); the calendar's own time and date labels use fixed, locale-aware forms, and `components.Event` replaces them.
+
 The calendar shows events in the viewer's browser time zone: a meeting saved at `2026-09-06T02:00:00Z` shows at 7pm on September 5 for someone in Los Angeles. An event that crosses midnight shows in every day it touches. Dragging an event to another day in month view, or in the all-day row, keeps its time of day, even across a daylight-saving change.
 
 The `start` field's `pickerAppearance` decides how the calendar reads it:
