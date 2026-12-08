@@ -3,7 +3,7 @@ title: Phones
 description: How collection views behave in a phone-sized browser, and the checklist every view meets at 390 px.
 ---
 
-Every collection view works in a phone's browser with no configuration. A view switches to its phone layout when its own container is narrower than 640 px, not when the device is a phone: a narrow window on a desktop gets the phone layout, and a phone turned to landscape gets the desktop one.
+Every collection view works in a phone's browser with no configuration. A view switches to its phone layout when its own container is narrower than 560 px, not when the device is a phone: a narrow window on a desktop gets the phone layout, and a phone turned to landscape gets the desktop one.
 
 The view's container carries `data-width="phone"` or `data-width="wide"`, so app CSS can follow the same rule:
 
@@ -17,7 +17,7 @@ In a custom view component, `useViewWidth()` from `@frogbotai/ui/admin` returns 
 
 ## What changes on a phone
 
-- **Calendar** opens on Day when its `modes` include `day` and the URL names no mode. Picking Day on a phone isn't saved, so a desktop keeps opening on the last mode you picked there.
+- **Calendar** opens on Day when its `modes` include `day` and the URL names no mode. That automatic Day isn't saved or put in the URL, so a desktop keeps opening on the last mode you picked there, and widening the window returns to it.
 - **The record panel** fills the screen.
 - **Undo toasts** stay inside the screen, and their Undo button is a 32 px target.
 

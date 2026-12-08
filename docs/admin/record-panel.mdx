@@ -3,7 +3,7 @@ title: Record panel
 description: Open a record beside any collection view, with its edit form.
 ---
 
-Clicking a row in the list, a card on a board, an event on a calendar or a record link in a custom view opens the record in a panel beside the view. The panel is the edit page's own form, so every field type, hook, validation rule and access rule works as it does on the edit page. Clicking another record switches the panel to it. Clicking the open card, event or bar again closes the panel; in the list a second click edits the cell instead. The open record is marked the same way in every view, with a ring and a light tint, and screen readers hear it as the current one (`aria-current`).
+Clicking a row in the list, a card on a board, an event on a calendar or a record link in a custom view opens the record in a panel beside the view. The panel is the edit page's own form, so every field type, hook, validation rule and access rule works as it does on the edit page. Clicking another record switches the panel to it. Clicking the open card, event or bar again closes the panel; in an editable list a second click on a row edits the cell instead. The open record is marked the same way in every view, with a ring and a light tint, and screen readers hear it as the current one (`aria-current`).
 
 The panel is on for every collection. Set `admin.panel: false` to open records on their edit page instead.
 

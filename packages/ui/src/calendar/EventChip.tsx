@@ -70,6 +70,7 @@ export function EventChip<T extends CalendarEvent>({
     <div
       {...drag.attributes}
       {...drag.listeners}
+      aria-current={event.current || undefined}
       className={`frog-calendar__event${hidden || drag.isDragging ? ' frog-calendar__event--dragging' : ''}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
