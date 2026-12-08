@@ -38,6 +38,12 @@ export function fitMetaItems(
   return count;
 }
 
+function sameOverflow(a: Overflow | undefined, b: Overflow | undefined): boolean {
+  if (!a || !b) return a === b;
+
+  return a.from === b.from && a.left === b.left && a.hidden.join('\n') === b.hidden.join('\n');
+}
+
 /**
  * The card's one-line meta row. Children are card blocks (`AssigneeAvatars`, `DueDate`,
  * `CardField`, …), drawn in order; those that don't fit fold into "+2", whose tooltip lists them.
@@ -45,12 +51,20 @@ export function fitMetaItems(
 export function CardMeta({ children }: { children: ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState<Overflow | undefined>();
+  const shown = useRef(overflow);
   const items = Children.toArray(children);
 
   useLayoutEffect(() => {
     const element = row.current;
 
     if (!element) return;
+
+    const show = (next: Overflow | undefined) => {
+      if (sameOverflow(shown.current, next)) return;
+
+      shown.current = next;
+      setOverflow(next);
+    };
 
     const measure = () => {
       const nodes = [
@@ -61,7 +75,7 @@ export function CardMeta({ children }: { children: ReactNode }) {
       const visible = fitMetaItems(widths, element.clientWidth);
 
       if (visible >= nodes.length) {
-        setOverflow((current) => (current ? undefined : current));
+        show(undefined);
 
         return;
       }
@@ -73,14 +87,7 @@ export function CardMeta({ children }: { children: ReactNode }) {
         left: last ? last.left + last.width + GAP : 0,
       };
 
-      setOverflow((current) =>
-        current &&
-        current.from === next.from &&
-        current.left === next.left &&
-        current.hidden.join('\n') === next.hidden.join('\n')
-          ? current
-          : next,
-      );
+      show(next);
     };
 
     measure();
