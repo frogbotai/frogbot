@@ -78,7 +78,7 @@ describe('config — buildConfig validation', () => {
       const payloadConfig = await sanitized._internal.payloadConfig;
       const tasks = payloadConfig.collections.find(({ slug }) => slug === 'tasks');
 
-      expect(tasks?.admin.pagination.defaultLimit).toBe(50);
+      expect(tasks?.admin.pagination?.defaultLimit).toBe(50);
     });
 
     it('rejects a misspelled view key in development, naming the closest one', async () => {
