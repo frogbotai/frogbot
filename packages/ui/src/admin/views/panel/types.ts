@@ -77,6 +77,9 @@ export type RecordPanelContextValue = {
   setForm: (form: RecordPanelForm | undefined) => void;
   state: RecordPanelState;
   subscribe: (listener: (event: RecordPanelEvent) => void) => () => void;
-  /** Re-renders the open record, as after a duplicate. */
-  switchTo: (id: number | string) => void;
+  /**
+   * Shows another record in place without asking, as after a duplicate. With `from`, it does so
+   * only while the panel still shows that record.
+   */
+  switchTo: (id: number | string, options?: { from?: number | string }) => void;
 };

@@ -39,7 +39,7 @@ function validationMessages(body: unknown): string[] {
 /**
  * What a failure says, by the one table every view uses. A save the server refused shows
  * Payload's field messages for a validation error, an access or conflict answer by status, and
- * otherwise "Couldn't save"; a request that never reached the server says offline or
+ * otherwise `fallback` or "Couldn't save"; a request that never reached the server says offline or
  * unreachable; any other error shows its own message, or `fallback`. Never the raw status text.
  */
 export function describeError(
@@ -63,7 +63,9 @@ export function describeError(
 
     const fields = validationMessages(error.body);
 
-    return fields.length ? fields.join(' ') : t('frogbot:toastCouldNotSave', { object });
+    if (fields.length) return fields.join(' ');
+
+    return fallback ?? t('frogbot:toastCouldNotSave', { object });
   }
 
   if (error instanceof Error && error.message) return error.message;

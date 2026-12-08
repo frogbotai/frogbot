@@ -10,13 +10,14 @@ import {
 import { RowDoneCheck } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/RowDoneCheck.client.js';
 
 vi.mock('@payloadcms/ui', () => ({
-  toast: { error: vi.fn() },
+  toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
   useConfig: () => ({
     config: { routes: { api: '/api' } },
     getEntityConfig: () => ({ slug: 'tasks', versions: undefined }),
   }),
   useLocale: () => ({ code: 'en' }),
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+  useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({

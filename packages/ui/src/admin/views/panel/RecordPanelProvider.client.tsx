@@ -187,7 +187,8 @@ export function RecordPanelProvider({
   const guard = useCallback<RecordPanelContextValue['guard']>(
     (action, record) => {
       const id = record === undefined ? undefined : String(record);
-      const isOpen = id === undefined || (state.mode === 'edit' && state.id === id);
+      const current = stateRef.current;
+      const isOpen = id === undefined || (current.mode === 'edit' && current.id === id);
 
       if (!formRef.current?.modified || !isOpen) {
         action();
@@ -206,7 +207,7 @@ export function RecordPanelProvider({
 
       openModal(LEAVE_MODAL);
     },
-    [openModal, rerender, state],
+    [openModal, rerender],
   );
 
   const parentsFor = useCallback(
@@ -319,9 +320,17 @@ export function RecordPanelProvider({
     [rerender],
   );
 
-  const switchTo = useCallback(
-    (rawId: number | string) => {
+  const switchTo = useCallback<RecordPanelContextValue['switchTo']>(
+    (rawId, options) => {
       const id = String(rawId);
+      const current = stateRef.current;
+
+      if (
+        options?.from !== undefined &&
+        !(current.mode === 'edit' && current.id === String(options.from))
+      ) {
+        return;
+      }
 
       navigationRef.current += 1;
       formRef.current = undefined;
