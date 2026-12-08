@@ -46,6 +46,7 @@ test.afterEach(async ({ page }) => {
   }
 
   taskId = undefined;
+  await page.request.delete('/api/payload-preferences/collection-tasks-view-list');
 });
 
 const listPath = `/collections/tasks?where[title][equals]=${encodeURIComponent(title)}`;
@@ -69,6 +70,31 @@ for (const width of [1280, 390]) {
     await expect(page.locator('td.cell-dueDate time').first()).toHaveAttribute('datetime', dueDate);
   });
 }
+
+test('a past date on a done task stays plain in the list, which leaves out the done field', async ({
+  page,
+}) => {
+  const projects = await page.request.get('/api/projects?limit=1&depth=0');
+  const project = ((await projects.json()) as { docs: { id: number }[] }).docs[0];
+  const doneTitle = 'Finished evening handoff';
+  const created = await page.request.post('/api/tasks', {
+    data: {
+      completed: true,
+      dueDate: '2020-03-10T02:30:00.000Z',
+      project: project.id,
+      title: doneTitle,
+    },
+  });
+
+  extraTasks.push(((await created.json()) as { doc: { id: number } }).doc.id);
+
+  await page.goto(`/collections/tasks?where[title][equals]=${encodeURIComponent(doneTitle)}`);
+
+  const time = page.locator('td.cell-dueDate time').first();
+
+  await expect(time).toHaveText('Mar 9, 2020');
+  await expect(time).not.toHaveClass(/fb-record-date--overdue/);
+});
 
 test('the board card and the panel show the same day as the list, with no hydration error', async ({
   page,

@@ -27,6 +27,9 @@ vi.mock('@payloadcms/ui', () => ({
 const { RecordDateCell } =
   await import('../../../../../packages/ui/src/admin/fields/RecordDate/index.client.js');
 
+const { DoneRecordsProvider } =
+  await import('../../../../../packages/ui/src/admin/views/records/DoneRecords.client.js');
+
 const { ViewerTimeClient } =
   await import('../../../../../packages/ui/src/admin/fields/ViewerTime/index.client.js');
 
@@ -88,6 +91,20 @@ describe('RecordDateCell', () => {
 
     expect(draw(false)).toBe('fb-record-date fb-record-date--overdue');
     expect(draw(true)).toBe('fb-record-date');
+  });
+
+  it('leaves a past date plain on a row the list marked done, though the row leaves out the done field', () => {
+    process.env.TZ = 'UTC';
+
+    const { container } = render(
+      <ViewerTimeClient now={serverNow} timeZone="UTC">
+        <DoneRecordsProvider value={new Set(['1'])}>
+          <RecordDateCell {...props('2026-12-01T12:00:00.000Z')} />
+        </DoneRecordsProvider>
+      </ViewerTimeClient>,
+    );
+
+    expect(container.querySelector('time')?.className).toBe('fb-record-date');
   });
 
   it('draws nothing for no date', () => {

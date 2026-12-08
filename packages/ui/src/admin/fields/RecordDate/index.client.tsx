@@ -5,6 +5,7 @@ import './index.css';
 import { DefaultCell, useConfig } from '@payloadcms/ui';
 import type { ClientField, DefaultCellComponentProps } from 'payload';
 
+import { useDoneRecord } from '../../views/records/DoneRecords.client.js';
 import { getUseAsDone, isRecordDone } from '../../views/records/state.js';
 import { formatRecordDate, type RecordDateField } from '../formatRecordDate.js';
 import { useRecordDateContext } from '../ViewerTime/index.client.js';
@@ -16,6 +17,7 @@ import { useRecordDateContext } from '../ViewerTime/index.client.js';
 export function RecordDateCell(props: DefaultCellComponentProps) {
   const { getEntityConfig } = useConfig();
   const context = useRecordDateContext();
+  const markedDone = useDoneRecord(props.rowData?.id);
   const collectionConfig = props.collectionSlug
     ? getEntityConfig({ collectionSlug: props.collectionSlug })
     : undefined;
@@ -24,7 +26,7 @@ export function RecordDateCell(props: DefaultCellComponentProps) {
 
   const date = formatRecordDate(props.cellData, {
     ...context,
-    done: useAsDone ? isRecordDone(props.rowData, useAsDone) : undefined,
+    done: useAsDone ? markedDone || isRecordDone(props.rowData, useAsDone) : undefined,
     field: props.field as RecordDateField,
     row: props.rowData,
   });
