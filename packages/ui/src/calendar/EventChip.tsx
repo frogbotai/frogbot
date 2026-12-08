@@ -82,6 +82,7 @@ export function EventChip<T extends CalendarEvent>({
     <div
       {...drag.attributes}
       {...drag.listeners}
+      aria-current={event.current || undefined}
       className={[
         'frog-calendar__event',
         layout?.density === 'compact' && 'frog-calendar__event--compact',

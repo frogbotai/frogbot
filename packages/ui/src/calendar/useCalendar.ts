@@ -249,7 +249,7 @@ export function useCalendar<T extends CalendarEvent>({
 
   const onDragStart = ({ active }: DragStartEvent) => {
     const id = String(active.data.current?.eventId ?? active.id);
-    const event = events.find((candidate) => getId(candidate) === id);
+    const event = displayedEvents.find((candidate) => getId(candidate) === id);
     if (!event || !canEdit(event)) return;
     const rect = active.rect.current.initial ?? active.rect.current.translated;
     setActiveId(id);
@@ -258,7 +258,7 @@ export function useCalendar<T extends CalendarEvent>({
 
   const onDragMove = (drag: DragMoveEvent) => {
     const id = String(drag.active.data.current?.eventId ?? drag.active.id);
-    const event = events.find((candidate) => getId(candidate) === id);
+    const event = displayedEvents.find((candidate) => getId(candidate) === id);
     const next = resolveCalendarDrop(drag.over?.data.current, getCalendarPointerPosition(drag));
     if (!event || !canEdit(event)) return place(null);
     const options = moveOptions(drag.active.data.current?.cell);
@@ -274,7 +274,7 @@ export function useCalendar<T extends CalendarEvent>({
   const onDragEnd = async (drag: DragEndEvent) => {
     const { active, over } = drag;
     const id = String(active.data.current?.eventId ?? active.id);
-    const event = events.find((candidate) => getId(candidate) === id);
+    const event = displayedEvents.find((candidate) => getId(candidate) === id);
     const resolved = resolveCalendarDrop(over?.data.current, getCalendarPointerPosition(drag));
     const dropped = placementRef.current ?? resolved;
     const options = moveOptions(active.data.current?.cell);
