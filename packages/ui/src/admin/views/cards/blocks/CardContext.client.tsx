@@ -5,7 +5,7 @@ import type { ClientCollectionConfig, PopulateType } from 'payload';
 import { createContext, type ReactNode, useContext } from 'react';
 
 import { getUseAsDone } from '../../records/state.js';
-import { useToggleDone } from '../../records/useRecordState.js';
+import { type ToggleResult, useToggleDone } from '../../records/useRecordState.js';
 import type { CardRow } from '../RecordCard.js';
 
 /** What every card block reads from the view around it. */
@@ -19,7 +19,7 @@ export type CardContextValue = {
   groupBy?: string;
   /** Whether a record is done, counting a done toggle still saving. */
   isDone: (row: CardRow) => boolean;
-  toggleDone: (row: CardRow, done: boolean) => Promise<boolean>;
+  toggleDone: (row: CardRow, done: boolean) => Promise<ToggleResult>;
   useAsDone?: string;
   userSlug: string;
 };
