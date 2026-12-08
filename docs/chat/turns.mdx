@@ -174,7 +174,7 @@ A stopped turn doesn't start the chat's queued messages. They wait until the per
 
 ## Timeouts
 
-A turn that outlives its request stops on its own when it goes quiet, with an error part whose code is `turn.timed-out`. Set the limits per agent under `turn`, in milliseconds, or `false` for none:
+A turn that outlives its request stops on its own when it goes quiet. Its stream ends with an `error` part that carries `code: "turn.timed-out"` beside `errorText`. Set the limits per agent under `turn`, in milliseconds, or `false` for none:
 
 ```ts
 defineAgent({

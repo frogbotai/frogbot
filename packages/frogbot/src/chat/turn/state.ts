@@ -215,7 +215,12 @@ export async function requestStop({
   const requested = await compareAndSet({
     req,
     collection: CHAT_TURNS_SLUG,
-    where: runningWhere({ chatId, attempt: turnId }),
+    where: {
+      and: [
+        runningWhere({ chatId, attempt: turnId }),
+        { leaseUntil: { greater_than: new Date().toISOString() } },
+      ],
+    },
     data: { stopRequestedAt: new Date().toISOString() },
   });
 

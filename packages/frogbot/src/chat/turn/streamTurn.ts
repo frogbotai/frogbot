@@ -18,10 +18,10 @@ import {
   persistTurnMessage,
   repairInterruptedParts,
 } from './messages.js';
-import { promoteQueuedMessage } from './queue.js';
+import { releaseIdleTurn } from './queue.js';
 import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
-import { holdTurn, isStopRequested, releaseTurn } from './state.js';
+import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import { turnWatchdog } from './timeouts.js';
 import { liveToolOutput } from './toolOutput.js';
@@ -106,13 +106,7 @@ export async function streamTurn({
     watchdog?.stop();
   };
 
-  const releaseIdle = async () => {
-    const stopped = lease.stopped() || (await isStopRequested({ req: turnReq, claim }));
-
-    if ((await releaseTurn({ req: turnReq, claim, state: 'idle' })) && !stopped) {
-      await promoteQueuedMessage({ req: turnReq, chatId });
-    }
-  };
+  const releaseIdle = () => releaseIdleTurn({ req: turnReq, claim, lease });
 
   const last = uiMessages.at(-1);
   const messageId = last?.role === 'assistant' ? last.id : generateId();
@@ -214,11 +208,21 @@ export async function streamTurn({
 
   let awaiting = false;
 
-  const errorText =
+  const describeError =
     onError ??
     ((error: unknown) =>
       aiErrorText({ error, model: mainModel, config: req.frogbot.config.ai }) ??
       (isFrogBotError(error) && error.code !== 'internal' ? error.message : TURN_ERROR_MESSAGE));
+
+  const errorCodes = new Map<string, string>();
+
+  const errorText = (error: unknown) => {
+    const text = describeError(error);
+
+    if (isFrogBotError(error) && error.code !== 'internal') errorCodes.set(text, error.code);
+
+    return text;
+  };
 
   const stream = createUIMessageStream({
     originalMessages: uiMessages,
@@ -293,7 +297,18 @@ export async function streamTurn({
     },
   });
 
-  const [uiMessageStream, persisted] = stream.tee();
+  const [streamed, persisted] = stream.tee();
+
+  const uiMessageStream = streamed.pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      transform: (chunk, controller) => {
+        const code = chunk.type === 'error' ? errorCodes.get(chunk.errorText) : undefined;
+        const coded = code ? { ...chunk, code } : chunk;
+
+        controller.enqueue(coded);
+      },
+    }),
+  );
 
   const persistence = consumeStream({
     stream: persisted,
