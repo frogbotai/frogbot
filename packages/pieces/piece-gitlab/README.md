@@ -1,6 +1,6 @@
 # `@frogbotai/piece-gitlab`
 
-Review merge requests, comment on diff lines, manage issues, read and rerun pipelines, commit files, and react to GitLab events, on gitlab.com or a self-managed GitLab.
+Review merge requests, comment on diff lines, manage issues, read and rerun pipelines, commit files, and react to GitLab events, on gitlab.com or a self-managed GitLab. Mention the bot in a merge request or issue comment to chat with an agent.
 
 ## Usage
 
@@ -40,3 +40,7 @@ Written for agents that review and ship code, not ported one to one: Activepiece
 | `pipelineFinished`     | `webhook` | Optional `ref` filter.                      |
 
 Each trigger adds a project webhook with its own secret token and removes it when disabled. `commentCreated` leaves out internal notes and comments on confidential issues.
+
+## Channel
+
+Add the instance to an agent's `channels`, with `webhookSecret` or `webhookSigningToken` and, ideally, `botUsername` and `botUserId`. A mention in a merge request or issue comment starts a chat in that discussion, and the agent replies there. Questions and approvals are answered with `/answer` and `/dismiss` replies; `/approve` is a GitLab quick action and is never read or offered. Lines of the agent's replies that would run a quick action are escaped. The channel reads no `GITLAB_*` environment variables and sends every call through the pinned client.

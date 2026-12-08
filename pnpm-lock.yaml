@@ -1102,6 +1102,9 @@ importers:
 
   packages/pieces/piece-gitlab:
     dependencies:
+      '@chat-adapter/gitlab':
+        specifier: 4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -4282,6 +4285,10 @@ packages:
 
   '@chat-adapter/github@4.45.0':
     resolution: {integrity: sha512-uquEZWDsHfQL2uo9QnW97yhivOSCpFdkB63cT5YzyZlchGhGMFOyzYPvyXbEMY6j4p5pL1HBqy4tIVB/dnEsxw==}
+    engines: {node: '>=20'}
+
+  '@chat-adapter/gitlab@4.45.0':
+    resolution: {integrity: sha512-GvAMadKVbnDTGiiM89dEU7fbNMOn0GbITn7JNKPHRNsIDZhiuLELeP7Iin35TehGCghlIbEdlityaEsokVK3DQ==}
     engines: {node: '>=20'}
 
   '@chat-adapter/linear@4.45.0':
@@ -13507,6 +13514,16 @@ snapshots:
       '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@octokit/auth-app': 8.3.1
       '@octokit/rest': 22.0.1
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+    transitivePeerDependencies:
+      - ai
+      - supports-color
+      - workflow
+      - zod
+
+  '@chat-adapter/gitlab@4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
+    dependencies:
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
     transitivePeerDependencies:
       - ai
