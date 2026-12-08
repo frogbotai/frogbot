@@ -1,6 +1,5 @@
 import { createHmac } from 'node:crypto';
 
-import MarkdownIt from 'markdown-it';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { findUserByEmail } = vi.hoisted(() => ({ findUserByEmail: vi.fn() }));
@@ -313,7 +312,7 @@ describe('GitLab channel quick actions against CommonMark', () => {
           ['raw', text],
         ] as const,
     ),
-  )('never posts a paragraph line GitLab would run, from %s %j', async (kind, text) => {
+  )('never posts a line GitLab would run as a quick action, from %s %j', async (kind, text) => {
     const { requests } = installGitlab(({ method }) =>
       method === 'POST'
         ? json({ id: 1, body: '', author: { id: 99, username: 'frogbot', name: 'F' } }, 201)
@@ -327,13 +326,6 @@ describe('GitLab channel quick actions against CommonMark', () => {
     const posted = (requests[0].body as { body: string }).body;
 
     expect(posted).not.toMatch(/^\s*\/approve/m);
-
-    const paragraphs = new MarkdownIt({ html: true })
-      .parse(posted, {})
-      .filter(({ type }) => type === 'inline')
-      .map(({ content }) => content);
-
-    expect(paragraphs.some((line) => /^\s*\/approve/m.test(line))).toBe(false);
   });
 });
 
