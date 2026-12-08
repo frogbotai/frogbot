@@ -15,6 +15,7 @@ import type {
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { Field, TabAsField } from '../fields/config/types.js';
 import { flattenTopLevelFields } from '../seams/config.js';
+import { getFieldNodes } from '../search/getEligibleFields.js';
 
 const DEFAULT_VIEW: CollectionView = { type: 'list' };
 /** The field types a list or board view can group by: Payload's groupable types. */
@@ -62,6 +63,27 @@ function normalizeSlug(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+/**
+ * The fields every search box in the admin matches with "contains": `useAsTitle` plus the fields of
+ * the collection's first lexical search index that has no field-level read access. Without one,
+ * Payload's default applies (`useAsTitle`).
+ */
+export function getSearchableFields(collection: CollectionConfig): string[] | undefined {
+  const nodes = getFieldNodes(collection.fields);
+  const lexical = Object.values(collection.search ?? {})
+    .map((index) => index.lexical)
+    .find(
+      (index) =>
+        index && !index.fields.some((path) => nodes.get(path)?.some((node) => node.readGuarded)),
+    );
+
+  if (!lexical) return undefined;
+
+  const title = collection.admin?.useAsTitle;
+
+  return [...new Set([...(title ? [title] : []), ...lexical.fields])];
 }
 
 /** The field every board orders by: Payload's `orderable` `_order`. */
@@ -460,6 +482,7 @@ export function compileCollectionViews({
   }
 
   const list = views.find((view) => view.type === 'list');
+  const searchableFields = getSearchableFields(collection);
   const listComponents = list?.components;
   const components = {
     ...componentSource,
@@ -489,7 +512,7 @@ export function compileCollectionViews({
     ...(list?.defaultSort ? { defaultSort: list.defaultSort } : {}),
     ...(list?.filter ? { baseFilter: () => list.filter } : {}),
     ...(list?.pagination ? { pagination: list.pagination } : {}),
-    ...(list?.searchableFields ? { listSearchableFields: list.searchableFields } : {}),
+    ...(searchableFields ? { listSearchableFields: searchableFields } : {}),
     components,
     custom: {
       ...adminSource.custom,

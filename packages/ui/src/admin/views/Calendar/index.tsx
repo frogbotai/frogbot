@@ -3,6 +3,7 @@ import { type AdminViewServerProps, getFieldByPath } from 'payload';
 import { getFromImportMap, transformColumnsToSearchParams } from 'payload/shared';
 import type { ComponentType } from 'react';
 
+import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
@@ -160,6 +161,7 @@ export async function CalendarView(input: AdminViewServerProps) {
         mode={mode}
         modes={calendar.modes}
         optionColors={optionColors}
+        searchIndex={pickLexicalIndex(collectionConfig)}
         snap={calendar.snap}
         start={calendar.start}
         end={calendar.end}

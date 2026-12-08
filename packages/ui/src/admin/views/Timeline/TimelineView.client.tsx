@@ -26,6 +26,7 @@ import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
+import { buildViewSearchWhere } from '../records/viewSearch.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -85,6 +86,7 @@ export function TimelineViewClient({
   optionColors,
   scale,
   scales,
+  searchIndex,
   start,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
@@ -101,6 +103,8 @@ export function TimelineViewClient({
   optionColors?: Record<string, OptionColor>;
   scale: TimelineScale;
   scales: TimelineScale[];
+  /** The collection's lexical search index, ORed into search as ranked matches. */
+  searchIndex?: string;
   start: string;
 }) {
   const { config, getEntityConfig } = useConfig();
@@ -136,9 +140,18 @@ export function TimelineViewClient({
 
     const params = new URLSearchParams({ depth: '1', limit: String(LIMIT), pagination: 'false' });
     const rangeWhere = getRangeWhere({ end, endOnly: true, range, start });
+    const searchWhere = await buildViewSearchWhere({
+      apiRoute: config.routes.api,
+      collectionConfig,
+      index: searchIndex,
+      search: query.search,
+      signal,
+    });
 
-    appendQuery(params, 'where', { and: [filter, query.where, rangeWhere].filter(Boolean) });
-    appendQuery(params, 'search', query.search);
+    appendQuery(params, 'where', {
+      and: [filter, query.where, rangeWhere, searchWhere].filter(Boolean),
+    });
+
     const response = await fetch(`${config.routes.api}/${collectionSlug}?${params}`, {
       credentials: 'include',
       signal,

@@ -40,7 +40,6 @@ type ViewConfig = {
   icon?: AdminIcon;
   label?: string;
   pagination?: ViewPagination;
-  searchableFields?: string[];
   slug?: string;
 };
 

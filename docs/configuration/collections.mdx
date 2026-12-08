@@ -305,7 +305,6 @@ export const Projects: CollectionConfig = {
 | `defaultFields` | `string[]` | No | Ordered field dot paths initially displayed as list columns or board and gallery card fields. Users can change list columns through normal list controls. |
 | `filter` | `Where` | No | Invisible base filter applied to the view, as plain data. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial field sort or ordered list of sorts. Prefix a field with `-` for descending order. |
-| `searchableFields` | `string[]` | No | List views only. Adds field dot paths to the normal search behavior, and the collection's `useAsTitle` field remains included. Other views ignore it and search with the list view's `searchableFields`. |
 | `pagination` | `ViewPagination` | No | Configures query limits. Defaults depend on the view type. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; defaults to collection access | Controls whether the current user can open the view. It does not replace collection operation access. |
 | `components` | View-specific components | No | Supplies shared shell slots and slots for the selected view type. |
@@ -679,33 +678,30 @@ The following options are available:
 | `defaultLimit` | Integer that specifies the initial per-page limit. When omitted, the List View uses FrogBot's list default. |
 | `limits`       | Integers offered as List View page-size choices. This does not configure Board View loading.             |
 
-### List Searchable Fields
+### Search
 
-In the List View, there is a "search" box that allows you to quickly find a document through a simple text search. Normal search behavior includes the ID and, when defined, `admin.useAsTitle`. `searchableFields` adds fields to that behavior rather than replacing the title field.
+Every search box in the admin matches the same fields: the list's, the board's, calendar's, timeline's and gallery's, and records in [Cmd+K](/admin/admin-navigation#search-with-cmd-k). It takes them from the collection's [search config](/search/overview), never from a view:
 
-To define which fields should be searched, use `searchableFields` on a list entry in `admin.views`:
+- **Contains:** records whose `admin.useAsTitle` field, or a field of the collection's first `lexical` search index, contains the text. Partial words match, so "acm" finds "Acme Corp". Without a lexical index, only `admin.useAsTitle` is searched.
+- **Search index:** board, calendar, timeline and Cmd+K also add the index's ranked whole-word matches, so "plans" finds a record that says "plan" in its notes.
+
+The search narrows the view's own query: it combines with the view's `filter`, the person's filters and, on a calendar or timeline, the visible range. Indexes whose fields have field-level `access.read` are skipped.
 
 ```ts
 import type { CollectionConfig } from 'frogbot'
 
-export const Posts: CollectionConfig = {
-  // ...
+export const Tasks: CollectionConfig = {
+  slug: 'tasks',
   admin: {
-    views: [
-      {
-        type: 'list',
-        defaultFields: ['title', 'slug'],
-        searchableFields: ['title', 'slug'],
-      },
-    ],
+    useAsTitle: 'title',
+    views: [{ type: 'list' }, { type: 'board', groupBy: 'status' }],
   },
+  search: { content: { lexical: { fields: ['title', 'key', 'notes'] } } },
+  fields: [
+    // ...
+  ],
 }
 ```
-
-<Warning>
-  **Tip:** If you are adding searchable fields, make sure you index each of
-  these fields so your admin queries can remain performant.
-</Warning>
 
 ## List View Select API
 

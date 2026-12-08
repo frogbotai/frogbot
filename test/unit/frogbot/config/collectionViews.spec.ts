@@ -1,4 +1,4 @@
-import type { CollectionView } from 'frogbot';
+import type { CollectionConfig, CollectionView } from 'frogbot';
 import { InvalidConfiguration } from 'payload';
 import { describe, expect, it } from 'vitest';
 
@@ -792,7 +792,6 @@ describe('collection views', () => {
   });
 
   it('maps list defaults and pagination to the native list contract', () => {
-    const searchableFields = ['title', 'summary'];
     const pagination = { defaultLimit: 25, limits: [25, 50] };
     const admin = compileCollectionViews({
       collection: {
@@ -805,7 +804,6 @@ describe('collection views', () => {
               type: 'list',
               defaultFields: ['title', 'status'],
               defaultSort: ['-publishedAt', 'title'],
-              searchableFields,
               pagination,
             },
           ],
@@ -816,10 +814,35 @@ describe('collection views', () => {
     expect(admin).toMatchObject({
       defaultColumns: ['title', 'status'],
       defaultSort: ['-publishedAt', 'title'],
-      listSearchableFields: searchableFields,
       pagination,
     });
-    expect(admin?.listSearchableFields).toBe(searchableFields);
+  });
+
+  it("searches useAsTitle plus the first readable lexical index's fields in every view", () => {
+    const compile = (search: CollectionConfig['search']) =>
+      compileCollectionViews({
+        collection: {
+          slug: 'tasks',
+          admin: { useAsTitle: 'title' },
+          fields: [
+            { name: 'title', type: 'text' },
+            { name: 'key', type: 'text' },
+            { name: 'notes', type: 'textarea' },
+            { name: 'secret', type: 'text', access: { read: () => true } },
+            { name: 'embedding', type: 'vector', dimensions: 3 },
+          ],
+          search,
+        },
+      })?.listSearchableFields;
+
+    expect(compile(undefined)).toBeUndefined();
+    expect(compile({ semantic: { vector: { field: 'embedding' } } })).toBeUndefined();
+    expect(
+      compile({
+        guarded: { lexical: { fields: ['secret'] } },
+        content: { lexical: { fields: ['key', 'title', 'notes'] } },
+      }),
+    ).toEqual(['title', 'key', 'notes']);
   });
 
   it('moves edit views to the runtime components contract and preserves Description', () => {
@@ -983,7 +1006,6 @@ describe('collection views', () => {
                 defaultSort: '-startsAt',
                 filter: { status: { exists: true } },
                 pagination: { defaultLimit: 25 },
-                searchableFields: ['status'],
                 components: { beforeView: ['./Before#Before'], actions: ['./B#B'] },
               },
             ],
@@ -1003,7 +1025,6 @@ describe('collection views', () => {
         defaultColumns: ['status'],
         defaultSort: '-startsAt',
         pagination: { defaultLimit: 25 },
-        listSearchableFields: ['status'],
       });
       expect(admin?.baseFilter?.({} as never)).toEqual({ status: { exists: true } });
       expect(admin?.components?.beforeList).toEqual(['./Before#Before']);

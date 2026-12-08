@@ -27,6 +27,7 @@ import { appendQuery, getPath, setPath } from '../cells.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
+import { buildViewSearchWhere } from '../records/viewSearch.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
 
 type Row = Record<string, unknown> & {
@@ -130,6 +131,7 @@ export function CalendarViewClient({
   mode,
   modes,
   optionColors,
+  searchIndex,
   snap,
   start,
 }: {
@@ -146,6 +148,8 @@ export function CalendarViewClient({
   mode: CalendarMode;
   modes?: CalendarMode[];
   optionColors?: Record<string, OptionColor>;
+  /** The collection's lexical search index, ORed into search as ranked matches. */
+  searchIndex?: string;
   snap?: number;
   start: string;
 }) {
@@ -181,9 +185,18 @@ export function CalendarViewClient({
     if (!range) return;
     const params = new URLSearchParams({ depth: '1', limit: '1000', pagination: 'false' });
     const rangeWhere = getRangeWhere({ end, range, start });
+    const searchWhere = await buildViewSearchWhere({
+      apiRoute: config.routes.api,
+      collectionConfig,
+      index: searchIndex,
+      search: query.search,
+      signal,
+    });
 
-    appendQuery(params, 'where', { and: [filter, query.where, rangeWhere].filter(Boolean) });
-    appendQuery(params, 'search', query.search);
+    appendQuery(params, 'where', {
+      and: [filter, query.where, rangeWhere, searchWhere].filter(Boolean),
+    });
+
     const response = await fetch(`${config.routes.api}/${collectionSlug}?${params}`, {
       credentials: 'include',
       signal,

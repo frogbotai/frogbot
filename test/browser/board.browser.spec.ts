@@ -363,3 +363,48 @@ test('keeps the total right when a move refreshes it during an inline save', asy
   await expect(count(page, 'Todo')).toHaveText('2');
   await expect(count(page, 'Doing')).toHaveText('1');
 });
+
+test('search filters every column, its count and its next page, and clearing brings all back', async ({
+  page,
+}) => {
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
+
+  for (let index = 0; index < 7; index += 1) {
+    await create(page, { status: 'todo', title: `Pricing ${index}` });
+  }
+
+  await create(page, { status: 'todo', title: 'Roadmap' });
+  await create(page, { status: 'done', title: 'Pricing page' });
+  await create(page, { status: 'done', title: 'Launch notes' });
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(count(page, 'Todo')).toHaveText('8');
+  await expect(count(page, 'Done')).toHaveText('2');
+
+  await page
+    .locator('main.collection-view')
+    .getByPlaceholder(/search/i)
+    .first()
+    .fill('pricing');
+
+  await page.waitForURL(/search=pricing/);
+
+  await expect(count(page, 'Todo')).toHaveText('7');
+  await expect(count(page, 'Done')).toHaveText('1');
+  await expect(titles(page, 'Done')).toHaveText(['Pricing page']);
+
+  const body = column(page, 'Todo').locator('.frog-board__column-scroll');
+
+  await body.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(titles(page, 'Todo')).toHaveCount(7);
+  await expect(titles(page, 'Todo').filter({ hasText: 'Roadmap' })).toHaveCount(0);
+
+  await page
+    .locator('main.collection-view')
+    .getByPlaceholder(/search/i)
+    .first()
+    .fill('');
+
+  await expect(count(page, 'Todo')).toHaveText('8');
+  await expect(titles(page, 'Done')).toHaveText(['Pricing page', 'Launch notes']);
+});

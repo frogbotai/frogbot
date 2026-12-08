@@ -367,3 +367,63 @@ test.describe('editing', () => {
     await shoot(page, testInfo, 'timeline-390');
   });
 });
+
+test.describe('search', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  const searchBox = (page: Page) =>
+    page
+      .locator('main.collection-view')
+      .getByPlaceholder(/search/i)
+      .first();
+
+  const views = {
+    calendar: {
+      item: (page: Page, title: string) =>
+        page
+          .locator('.frog-calendar__event', { has: page.getByText(title, { exact: true }) })
+          .first(),
+      path: calendar,
+    },
+    timeline: { item: bar, path: timeline('week') },
+  };
+
+  for (const [view, { item, path }] of Object.entries(views)) {
+    test(`the ${view} search box narrows the records in the range`, async ({ page }) => {
+      const requests: string[] = [];
+
+      page.on('request', (request) => {
+        if (request.method() === 'GET' && request.url().includes(`/api/${tasksSlug}?`)) {
+          requests.push(decodeURIComponent(request.url()));
+        }
+      });
+
+      await page.goto(path);
+      await expect(item(page, tasks.plan.title)).toBeVisible();
+      await expect(item(page, tasks.evening.title)).toBeVisible();
+
+      await searchBox(page).fill('launch');
+      await page.waitForURL(/search=launch/);
+      await expect(item(page, tasks.evening.title)).toHaveCount(0);
+      await expect(item(page, tasks.plan.title)).toBeVisible();
+
+      expect(requests.filter((url) => url.includes('[like]=launch')).length).toBeGreaterThan(0);
+      expect(requests.filter((url) => /[?&]search=/.test(url))).toEqual([]);
+
+      await searchBox(page).fill('');
+      await expect(item(page, tasks.evening.title)).toBeVisible();
+    });
+  }
+
+  test("search matches a field of the collection's search index, not only the title", async ({
+    page,
+  }) => {
+    await page.request.patch(`/api/${tasksSlug}/${ids.evening}`, {
+      data: { notes: 'Pricing questions for the standup' },
+    });
+
+    await page.goto(`${timeline('week')}&search=pricing`);
+    await expect(bar(page, tasks.evening.title)).toBeVisible();
+    await expect(bar(page, tasks.plan.title)).toHaveCount(0);
+  });
+});
