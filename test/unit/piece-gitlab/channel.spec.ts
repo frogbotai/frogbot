@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 
+import MarkdownIt from 'markdown-it';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { findUserByEmail } = vi.hoisted(() => ({ findUserByEmail: vi.fn() }));
@@ -297,5 +298,63 @@ describe('GitLab channel identity', () => {
       channel.identity({ author: { ...author, userId: '../admin' }, client, req }),
     ).resolves.toBeNull();
     expect(requests).toHaveLength(0);
+  });
+});
+
+describe('GitLab channel quick actions against CommonMark', () => {
+  const bodies = [
+    '```a`b\n/approve\n```',
+    '~~~a~b\n/approve\n~~~',
+    '```\ncode\n````x\n/approve\n',
+    '1. Steps:\n   ```sh\n   make\n/approve\n```',
+    '<pre>\n\n/approve\n</pre>',
+    '\t/approve',
+  ];
+
+  it.each(
+    bodies.flatMap(
+      (text) =>
+        [
+          ['markdown', text],
+          ['raw', text],
+        ] as const,
+    ),
+  )('never posts a paragraph line GitLab would run, from %s %j', async (kind, text) => {
+    const { requests } = installGitlab(({ method }) =>
+      method === 'POST'
+        ? json({ id: 1, body: '', author: { id: 99, username: 'frogbot', name: 'F' } }, 201)
+        : undefined,
+    );
+
+    const built = adapter({ webhookSecret: 's', botUsername: 'frogbot', botUserId: 99 });
+
+    await built.postMessage(threadId, { [kind]: text } as never);
+
+    const posted = (requests[0].body as { body: string }).body;
+
+    expect(posted).not.toMatch(/^\s*\/approve/m);
+
+    const paragraphs = new MarkdownIt({ html: true })
+      .parse(posted, {})
+      .filter(({ type }) => type === 'inline')
+      .map(({ content }) => content);
+
+    expect(paragraphs.some((line) => /^\s*\/approve/m.test(line))).toBe(false);
+  });
+});
+
+describe('GitLab channel mentions with an unknown username', () => {
+  it('treats nothing as a mention while the bot username is unknown', async () => {
+    installGitlab(() => json({ message: 'down' }, 500));
+
+    const built = adapter({ webhookSecret: 's', botUserId: 99 });
+    const chat = await initialize(built);
+    const body = JSON.parse(noteBody()) as { object_attributes: { note: string } };
+
+    body.object_attributes.note = 'meet @ 5pm';
+
+    await built.handleWebhook(noteHook({ 'x-gitlab-token': 's' }, JSON.stringify(body)));
+
+    expect(chat.processMessage.mock.calls[0]?.[2]).toMatchObject({ isMention: false });
   });
 });
