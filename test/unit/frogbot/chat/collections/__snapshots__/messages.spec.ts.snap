@@ -130,6 +130,18 @@ exports[`defaultMessagesCollection > produces the base config shape 1`] = `
         "create": [Function],
         "update": [Function],
       },
+      "admin": {
+        "hidden": true,
+      },
+      "index": true,
+      "name": "clientNonce",
+      "type": "text",
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
       "name": "model",
       "type": "text",
     },
