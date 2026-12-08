@@ -147,7 +147,7 @@ test('drags a column edge, steps it with the arrow keys, and keeps it after relo
 test('clamps a drag to 60 pixels and keeps the sort and filters it was saved beside', async ({
   page,
 }) => {
-  await page.goto('/collections/deals?limit=10&sort=name&where[stage][equals]=lead');
+  await page.goto('/collections/deals?limit=50&sort=name&where[stage][equals]=lead');
   await expect(page.locator('.fb-list-grid tbody tr').first()).toBeVisible();
 
   await drag(page, 'stage', -400);
