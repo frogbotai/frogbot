@@ -4,7 +4,7 @@ import type { OptionColor } from '@frogbotai/protocol';
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, useField, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../../components/option-pill.js';
 import { getOptionColor } from '../../../fields/optionColor.js';
@@ -125,7 +125,7 @@ export function OptionMenu({
   const [query, setQuery] = useState(initialQuery ?? '');
   const [active, setActive] = useState(0);
   const [picked, setPicked] = useState<Choice>();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const listId = useId();
   const found = useChoices(optionField, query);
   const choices: Choice[] = [
@@ -135,9 +135,13 @@ export function OptionMenu({
 
   const current = value === undefined || value === '' ? null : value;
 
-  useEffect(() => {
-    if (!settling) inputRef.current?.focus();
-  }, [settling]);
+  const focusInput = useCallback(
+    (node: HTMLInputElement | null) => {
+      inputRef.current = node;
+      if (node && !settling) node.focus();
+    },
+    [settling],
+  );
 
   useEffect(() => {
     if (initialQuery) setQuery(initialQuery);
@@ -195,7 +199,7 @@ export function OptionMenu({
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={onKeyDown}
         placeholder="Find an option"
-        ref={inputRef}
+        ref={focusInput}
         role="combobox"
         value={query}
       />

@@ -277,6 +277,7 @@ export function ListGrid({
     });
   }
 
+  const sticky = controls + (columns[0] ? (resolved[columns[0]] ?? 0) : 0);
   const css = columnWidthsCss(resolved);
   const custom = typeof rowHeight === 'number';
   const lines = Math.max(1, Math.floor((rowHeightPx(rowHeight) - 28) / 28) + 1);
@@ -290,7 +291,12 @@ export function ListGrid({
       data-row-wrap={lines > 1 ? '' : undefined}
       onKeyDownCapture={tabToHandle}
       ref={ref}
-      style={custom ? ({ '--fb-row-height': `${rowHeight}px` } as CSSProperties) : undefined}
+      style={
+        {
+          '--fb-list-grid-sticky': `${sticky}px`,
+          ...(custom ? { '--fb-row-height': `${rowHeight}px` } : {}),
+        } as CSSProperties
+      }
     >
       {css ? <style>{css}</style> : null}
       {children}

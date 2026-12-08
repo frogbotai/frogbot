@@ -2,7 +2,7 @@
 
 import { useField, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { formatShortDate } from '../../../fields/shortDate.js';
 import { CellPopover } from './CellPopover.client.js';
@@ -68,16 +68,20 @@ export function DateMenu({
   const [text, setText] = useState(initialQuery ?? '');
   const [invalid, setInvalid] = useState(false);
   const [time, setTime] = useState(() => timeOf(selected));
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const today = new Date();
   const monthLabel = new Intl.DateTimeFormat(i18n.language, {
     month: 'long',
     year: 'numeric',
   }).format(month);
 
-  useEffect(() => {
-    if (!settling) inputRef.current?.focus();
-  }, [settling]);
+  const focusInput = useCallback(
+    (node: HTMLInputElement | null) => {
+      inputRef.current = node;
+      if (node && !settling) node.focus();
+    },
+    [settling],
+  );
 
   useEffect(() => {
     if (initialQuery) setText(initialQuery);
@@ -169,7 +173,7 @@ export function DateMenu({
           onAnimationEnd={() => setInvalid(false)}
           onChange={(event) => setText(event.target.value)}
           placeholder="dec 12, tomorrow or +3"
-          ref={inputRef}
+          ref={focusInput}
           value={text}
         />
         <div className="fb-date-menu__month">
