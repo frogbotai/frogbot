@@ -157,8 +157,8 @@ describe('useBoardTotals filters', () => {
     await act(() => result.current.refresh());
 
     expect(
-      fetch.mock.calls.map(([, init]: [string, RequestInit]) => {
-        const body = JSON.parse(String(init.body)) as { where?: unknown };
+      fetch.mock.calls.map((call) => {
+        const body = JSON.parse(String((call[1] as RequestInit).body)) as { where?: unknown };
 
         return body.where ?? null;
       }),
