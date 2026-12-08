@@ -25,8 +25,15 @@ type AgentJSON = {
 };
 
 type StoredMessage = {
+  id: string;
   role: string;
-  parts: Array<{ toolCallId?: string; state?: string; input?: unknown; output?: unknown }>;
+  parts: Array<{
+    toolCallId?: string;
+    state?: string;
+    input?: unknown;
+    output?: unknown;
+    approval?: object;
+  }>;
 };
 
 const call = (name: string, ticket = 't-1', id = `call-${name}`) => ({
@@ -76,7 +83,7 @@ describe('tool and turn hooks', () => {
     return post(`/agents/${hookedAgentSlug}/chats/${chatId}/settle`, { toolCallId, approved });
   }
 
-  async function assistantPart(chatId: number | string, toolCallId: string) {
+  async function stored(chatId: number | string) {
     const { docs } = (await booted.frogbot.find({
       collection: messagesSlug,
       where: { chat: { equals: chatId } },
@@ -86,7 +93,11 @@ describe('tool and turn hooks', () => {
       overrideAccess: true,
     })) as { docs: StoredMessage[] };
 
-    return docs
+    return docs;
+  }
+
+  async function assistantPart(chatId: number | string, toolCallId: string) {
+    return (await stored(chatId))
       .filter(({ role }) => role === 'assistant')
       .flatMap(({ parts }) => parts)
       .find((part) => part.toolCallId === toolCallId);
@@ -393,5 +404,126 @@ describe('tool and turn hooks', () => {
     await vi.waitFor(() =>
       expect(turnLog.at(-1)).toMatchObject({ hook: 'afterTurn', outcome: 'stopped' }),
     );
+  });
+
+  it('approves a transformed call through the chat request, as the chat UI does', async () => {
+    control.upperCase = true;
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start();
+    const assistant = (await stored(paused.body.chatId)).find(({ role }) => role === 'assistant')!;
+
+    model.respond({ text: 'Closed.' });
+
+    const resumed = await post(`/agents/${hookedAgentSlug}`, {
+      chatId: paused.body.chatId,
+      messages: [
+        {
+          id: assistant.id,
+          role: 'assistant',
+          parts: assistant.parts.map((part) =>
+            part.toolCallId === 'call-close_ticket'
+              ? {
+                  ...part,
+                  state: 'approval-responded',
+                  approval: { ...part.approval, approved: true },
+                }
+              : part,
+          ),
+        },
+      ],
+    });
+
+    expect(resumed.status).toBe(200);
+    expect(toolRuns).toEqual([
+      expect.objectContaining({ tool: 'close_ticket', input: { ticket: 'T-1' } }),
+    ]);
+  });
+
+  it('keeps a chat loading after a transform changes, on a tool whose schema transforms input', async () => {
+    control.transform = ({ tool, input }) =>
+      tool.slug === 'count' ? { n: Math.min((input as { n: number }).n, 3) } : undefined;
+
+    model.respond({ toolCalls: [{ id: 'call-count', name: 'count', input: { n: '5' } }] });
+
+    const paused = await start();
+
+    expect(paused.body.pending).toEqual([
+      expect.objectContaining({ toolName: 'count', input: { n: 3 } }),
+    ]);
+
+    model.respond({ text: 'Counted.' });
+
+    await expect(settle(paused.body.chatId, 'call-count')).resolves.toMatchObject({
+      status: 200,
+      body: { status: 'completed' },
+    });
+
+    delete control.transform;
+    model.respond({ text: 'Anything else?' });
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
+      status: 200,
+    });
+  });
+
+  it('keeps a chat loading after a transform returns input outside the tool schema', async () => {
+    control.transform = ({ tool, input }) =>
+      tool.slug === 'search' ? { ...(input as object), limit: 10 } : undefined;
+
+    model.respond(
+      { toolCalls: [{ id: 'call-search', name: 'search', input: { limit: 2 } }] },
+      { text: 'Found.' },
+    );
+
+    const first = await start();
+
+    expect(toolRuns).toEqual([expect.objectContaining({ tool: 'search', input: { limit: 10 } })]);
+
+    model.respond({ text: 'Anything else?' });
+
+    await expect(start({ chatId: first.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
+      status: 200,
+    });
+  });
+
+  it('runs afterTurn with a final outcome when a denial without a reason ends the turn', async () => {
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start();
+
+    await vi.waitFor(() => expect(turnLog.at(-1)).toMatchObject({ outcome: 'awaiting' }));
+
+    await expect(settle(paused.body.chatId, 'call-close_ticket', false)).resolves.toMatchObject({
+      status: 200,
+    });
+
+    await vi.waitFor(() =>
+      expect(turnLog.at(-1)).toMatchObject({
+        hook: 'afterTurn',
+        turnId: turnLog[0].turnId,
+        outcome: 'stopped',
+      }),
+    );
+  });
+
+  it('sends the new beforeTurn context when a person edits and resends their last message', async () => {
+    control.context = 'CTX-A-OLD';
+    model.respond({ text: 'First.' });
+
+    const first = await start();
+    const user = (await stored(first.body.chatId)).find(({ role }) => role === 'user')!;
+
+    control.context = 'CTX-B-NEW';
+    model.respond({ text: 'Edited.' });
+
+    const edited = await post(`/agents/${hookedAgentSlug}`, {
+      chatId: first.body.chatId,
+      messages: [{ id: user.id, role: 'user', parts: [{ type: 'text', text: 'Handle t-2.' }] }],
+    });
+
+    expect(edited.status).toBe(200);
+    expect(lastRequest()).toContain('CTX-B-NEW');
+    expect(lastRequest()).not.toContain('CTX-A-OLD');
   });
 });

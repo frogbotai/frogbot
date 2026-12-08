@@ -1,4 +1,4 @@
-import type { AfterToolCallHook, BeforeToolCallHook } from 'frogbot';
+import type { AfterToolCallHook, BeforeToolCallHook, TransformToolInputHook } from 'frogbot';
 
 export const hookedAgentSlug = 'hooked';
 
@@ -17,6 +17,7 @@ export const control: {
   trace?: boolean;
   upperCase?: boolean;
   transformThrows?: boolean;
+  transform?: TransformToolInputHook;
   decide?: BeforeToolCallHook;
   decideLater?: BeforeToolCallHook;
   after?: AfterToolCallHook;

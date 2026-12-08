@@ -83,6 +83,19 @@ const count: Tool<typeof countInput, string> = {
   },
 };
 
+const searchInput = z.object({ limit: z.number().max(5) });
+
+const search: Tool<typeof searchInput, string> = {
+  slug: 'search',
+  description: 'Search tickets.',
+  inputSchema: searchInput,
+  execute: (input) => {
+    toolRuns.push({ tool: 'search', input });
+
+    return `Found ${input.limit}.`;
+  },
+};
+
 const agentTrace = traced('agent');
 
 export default await buildTestConfig({
@@ -109,6 +122,7 @@ export default await buildTestConfig({
         ticketTool('close_ticket', 'ask'),
         ticketTool('delete_ticket', 'required'),
         count,
+        search,
       ],
       hooks: {
         transformToolInput: [
@@ -122,6 +136,7 @@ export default await buildTestConfig({
 
             return { ticket: ticket.toUpperCase() };
           },
+          (args) => control.transform?.(args),
         ],
         beforeToolCall: [
           ...(agentTrace.beforeToolCall ?? []),
