@@ -234,9 +234,9 @@ test('day view shows the local day', async ({ page }, testInfo) => {
   await expect(chip(page, tasks.evening.title)).toHaveCSS('top', `${19 * hourHeight}px`);
   await expect(chip(page, tasks.standup.title)).toHaveCSS('top', `${9 * hourHeight}px`);
 
-  await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
-    scroll.scrollTop = 8 * hourHeight;
-  });
+  await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
+    scroll.scrollTop = top;
+  }, 8 * hourHeight);
 
   await attach(page, testInfo, 'day', [1280, 375]);
 });
@@ -287,9 +287,9 @@ test('a resize previews while dragging and saves the new end', async ({ page }, 
   await page.goto(calendar('week'));
   const hourHeight = await hourOf(page);
 
-  await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
-    scroll.scrollTop = 8 * hourHeight;
-  });
+  await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
+    scroll.scrollTop = top;
+  }, 8 * hourHeight);
 
   const standup = chip(page, tasks.standup.title);
   const handle = standup.getByLabel('Resize end');
@@ -312,7 +312,6 @@ test('a resize previews while dragging and saves the new end', async ({ page }, 
 });
 
 test('"+N more" opens the whole day', async ({ page }, testInfo) => {
-  await page.setViewportSize(tall);
   await page.goto(calendar('month'));
 
   const more = page.getByRole('button', { name: /^\+\d+ more$/ });
@@ -332,31 +331,31 @@ test("events take their status option's color", async ({ page }, testInfo) => {
   await page.goto(calendar('day'));
   const hourHeight = await hourOf(page);
 
-  const token = (name: string) =>
-    page.locator('.frog-calendar').evaluate((calendar, variable) => {
+  const token = (value: string) =>
+    page.locator('.frog-calendar').evaluate((calendar, css) => {
       const probe = document.createElement('div');
 
-      probe.style.color = `var(${variable})`;
+      probe.style.color = css;
       calendar.append(probe);
       const color = getComputedStyle(probe).color;
 
       probe.remove();
 
       return color;
-    }, name);
+    }, value);
 
   await expect(chip(page, tasks.standup.title)).toHaveCSS(
     'border-left-color',
-    await token('--color-border-success-strong'),
+    await token('color-mix(in srgb, var(--color-border-success-strong) 50%, var(--color-bg))'),
   );
   await expect(chip(page, tasks.planning.title)).toHaveCSS(
     'border-left-color',
-    await token('--color-border-strong'),
+    await token('var(--color-border-strong)'),
   );
 
-  await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
-    scroll.scrollTop = 8 * hourHeight;
-  });
+  await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
+    scroll.scrollTop = top;
+  }, 8 * hourHeight);
 
   await attach(page, testInfo, 'day-colors', [1280, 375]);
 });

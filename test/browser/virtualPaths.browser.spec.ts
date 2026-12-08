@@ -4,7 +4,7 @@ import { projectsSlug, tagsSlug, tasksSlug } from './fixtures/question/shared';
 
 const day = '2026-01-15';
 
-const calendarPath = `/collections/${tasksSlug}/calendar?mode=month&date=${day}T00:00:00.000Z`;
+const calendarPath = `/collections/${tasksSlug}/calendar?mode=day&date=${day}T00:00:00.000Z`;
 
 const titles = { apollo: 'Ship Apollo', zephyr: 'Plan Zephyr', loose: 'Loose task' };
 
@@ -41,12 +41,14 @@ test.beforeEach(async ({ page }) => {
     project: apollo,
     tags: [urgent, backend],
     dueAt: `${day}T12:00:00.000Z`,
+    endsAt: `${day}T14:00:00.000Z`,
   });
 
   await create(page, tasksSlug, {
     title: titles.zephyr,
     project: zephyr,
     dueAt: `${day}T15:00:00.000Z`,
+    endsAt: `${day}T17:00:00.000Z`,
   });
 
   await create(page, tasksSlug, { title: titles.loose });
@@ -92,7 +94,7 @@ test('a Calendar event shows virtual path fields like their source', async ({ pa
   const event = page.locator('.frog-calendar__event', { hasText: titles.apollo });
 
   await expectApollo((_name, label) =>
-    event.locator('.collection-calendar__field', { hasText: label }),
+    event.locator(`.collection-calendar__field-value[title="${label}"]`),
   );
 });
 

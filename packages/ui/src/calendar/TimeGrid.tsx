@@ -153,7 +153,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const allDayPx = allDayHeight(allDayLayout.rows, { cap, expanded });
   const topMinute = useRef<number | null>(null);
   const shownHour = useRef(hour);
-  const opening = `${calendar.range.start}|${props.mode}|${!todayShown && timed.length > 0}`;
+  const opening = `${calendar.range.start}|${props.mode}|${timed.length > 0}`;
 
   useLayoutEffect(() => {
     let tries = 0;
