@@ -64,7 +64,7 @@ export class FrogBotTeamsAdapter extends TeamsAdapter {
 
     void this.chat.processAction(
       { ...action, user, messageId, threadId, adapter: this, raw: activity },
-      this.bridgeAdapter.getWebhookOptions(activity.id),
+      this.bridgeAdapter.getWebhookOptions(),
     );
   }
 

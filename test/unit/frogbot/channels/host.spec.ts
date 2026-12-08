@@ -255,6 +255,41 @@ describe('ChannelHost conversation loop', () => {
     await second.host.shutdown();
   });
 
+  it('ignores a message the adapter marks as not a mention even when its text names the agent', async () => {
+    const fixture = channelFixture();
+
+    await fixture.host.initialize(false);
+    await fixture.deliver('message-1', 'channel:thread-1', { mention: false, text: '@support hi' });
+
+    expect(fixture.queue).not.toHaveBeenCalled();
+
+    await fixture.host.shutdown();
+  });
+
+  it('posts only the reply text when the model streams reasoning first', async () => {
+    const fixture = channelFixture();
+
+    fixture.streamMessage.mockResolvedValueOnce({
+      stream: asyncChunks(
+        { type: 'reasoning-start', id: 'r1' },
+        { type: 'reasoning-delta', id: 'r1', text: 'Thinking it over' },
+        { type: 'reasoning-end', id: 'r1' },
+        { type: 'text-start', id: 't1' },
+        { type: 'text-delta', id: 't1', text: 'Hello back' },
+        { type: 'text-end', id: 't1' },
+      ),
+      persistence: Promise.resolve(),
+    } as never);
+
+    await fixture.host.initialize(false);
+    await fixture.deliver();
+    await fixture.host.run(fixture.inputs[0]);
+
+    expect(fixture.posted).toEqual([{ threadId: 'channel:thread-1', text: 'Hello back' }]);
+
+    await fixture.host.shutdown();
+  });
+
   it('keeps distinct DM threads and peers isolated', async () => {
     const fixture = channelFixture();
 

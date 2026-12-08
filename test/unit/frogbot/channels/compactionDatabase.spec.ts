@@ -68,7 +68,7 @@ function mention({ message, thread, ts }: { message: string; thread: string; ts:
       channel: 'C1',
       ts,
       ...(ts === thread ? {} : { thread_ts: thread }),
-      text: message,
+      text: `<@UBOT> ${message}`,
       user: 'U1',
     },
   });

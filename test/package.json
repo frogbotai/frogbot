@@ -125,7 +125,7 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vercel/blob": "^2.5.0",
-    "chat": "^4.40.0",
+    "chat": "^4.45.0",
     "date-fns": "^4.1.0",
     "drizzle-orm": "0.45.2",
     "fflate": "0.8.3",
