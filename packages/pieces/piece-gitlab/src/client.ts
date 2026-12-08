@@ -63,19 +63,15 @@ export function createGitlabClient({ auth, root }: { auth: unknown; root: URL })
       throw refused;
     }
 
-    let decoded = path;
-
-    for (let index = 0; index < 3; index++) {
+    for (let decoded = path, previous = ''; decoded !== previous;) {
       if (decoded.split('/').some((part) => part === '.' || part === '..')) throw refused;
+      if (/[\\\p{Cc}]/u.test(decoded)) throw refused;
 
-      const next = decoded.replace(/%[\da-f]{2}/gi, (escape) =>
+      previous = decoded;
+
+      decoded = decoded.replace(/%[\da-f]{2}/gi, (escape) =>
         String.fromCharCode(Number.parseInt(escape.slice(1), 16)),
       );
-
-      if (/[\\\p{Cc}]/u.test(next)) throw refused;
-      if (next === decoded) break;
-
-      decoded = next;
     }
 
     const url = new URL(`${api}${path}`);

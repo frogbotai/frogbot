@@ -97,6 +97,8 @@ describe('GitLab client', () => {
     '/projects/../../../other',
     '/%2e%2e/%2e%2e/other',
     '/projects/%252e%252e/%252e%252e/%252e%252e',
+    '/projects/%25252e%25252e/%25252e%25252e/user',
+    '/projects/x%25252F..%25252F..%25252Fuser',
     '/projects\\..\\..',
     '/projects?private_token=x',
     '/projects#x',
