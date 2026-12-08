@@ -101,7 +101,7 @@ describe('useBoardTotals with ColumnTotals', () => {
 
     await vi.waitFor(() => expect(result.current.values).toBeDefined());
 
-    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).values).toEqual({
+    expect(JSON.parse(fetch.mock.calls.at(-1)?.[1]?.body).values).toEqual({
       amount: { sum: 'amount' },
       count: { count: true },
     });
