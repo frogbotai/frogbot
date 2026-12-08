@@ -122,3 +122,14 @@ describe('isAdjusted', () => {
     expect(isAdjusted({ rowHeight: 'tall' }, config)).toBe(true);
   });
 });
+
+describe('Reset view after ungrouping', () => {
+  it('counts an ungrouped view as adjusted when config groups it', () => {
+    const grouped = viewConfigValues(
+      { groupBy: 'status' },
+      { defaultLimit: 50, defaultSort: 'title' },
+    );
+
+    expect(isAdjusted({ groupBy: '' }, grouped)).toBe(true);
+  });
+});

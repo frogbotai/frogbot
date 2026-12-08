@@ -1,3 +1,4 @@
+import * as qs from 'qs-esm';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -17,12 +18,16 @@ const kinds: Record<string, FilterKind> = {
   assignee: 'relationship',
   done: 'checkbox',
   due: 'date',
+  estimate: 'number',
   points: 'number',
   status: 'select',
   title: 'text',
 };
 
 const kindOf = (field: string) => kinds[field];
+
+const throughUrl = (where: unknown) =>
+  (qs.parse(qs.stringify({ where }), { depth: 10 }) as { where: unknown }).where;
 
 describe('filter rows', () => {
   it('offers operators in words, never Payload names', () => {
@@ -158,6 +163,53 @@ describe('filter rows', () => {
     expect(changeOperator({ field: 'status', operator: 'is', value: 'x' }, 'empty')).toEqual({
       field: 'status',
       operator: 'empty',
+    });
+  });
+
+  describe('filters read back from a URL', () => {
+    it('keeps a condition on a field the builder cannot filter as a Custom filter', () => {
+      const shared = throughUrl({
+        or: [{ and: [{ 'author.name': { equals: 'Ana' } }, { title: { like: 'x' } }] }],
+      });
+
+      expect(JSON.stringify(stateWhere(whereState(shared, kindOf), kindOf))).toContain(
+        'author.name',
+      );
+      expect(countFilters(shared, kindOf)).toBe(2);
+      expect(stateWhere(whereState({ body: { like: 'foo' } }, kindOf), kindOf)).toEqual({
+        and: [{ body: { like: 'foo' } }],
+      });
+    });
+
+    it("keeps a condition whose operator doesn't fit the field as a Custom filter", () => {
+      const where = throughUrl({ estimate: { in: '1,2' } });
+
+      expect(stateWhere(whereState(where, kindOf), kindOf)).toEqual({ and: [where] });
+    });
+
+    it('reads negative rows back as rows after qs turns their values into strings', () => {
+      const notContains = {
+        conjunction: 'and' as const,
+        rows: [{ field: 'title', operator: 'notContains' as const, value: 'x' }],
+      };
+
+      const unchecked = {
+        conjunction: 'and' as const,
+        rows: [{ field: 'done', operator: 'unchecked' as const }],
+      };
+
+      expect(whereState(throughUrl(stateWhere(notContains, kindOf)), kindOf).rows).toEqual(
+        notContains.rows,
+      );
+      expect(whereState(throughUrl(stateWhere(unchecked, kindOf)), kindOf).rows).toEqual(
+        unchecked.rows,
+      );
+    });
+
+    it("keeps Payload's contains as contains, since like matches each word separately", () => {
+      const where = { title: { contains: 'foo bar' } };
+
+      expect(stateWhere(whereState(where, kindOf), kindOf)).toEqual({ and: [where] });
     });
   });
 });

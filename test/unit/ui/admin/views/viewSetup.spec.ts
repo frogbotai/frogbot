@@ -431,5 +431,25 @@ describe('view setups', () => {
       expect(setup.adjusted).toBe(false);
       expect(setup.dropped).toBeUndefined();
     });
+
+    it('reports a stale key dropped on a visit with a query string', async () => {
+      const existing = { base: { sort: configBase({ sort: '-dueDate' }).sort }, sort: '-dueDate' };
+
+      mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
+        Promise.resolve(customMerge(existing, value)),
+      );
+
+      const setup = await resolveViewSetup({
+        clearRefused: false,
+        collectionSlug: 'tasks',
+        config: { columns: ['title', 'estimate'], groupBy: 'project', sort: 'title' },
+        query: { where: { title: { like: 'x' } } },
+        req,
+        viewSlug: 'list',
+      });
+
+      expect(setup.preference).not.toHaveProperty('sort');
+      expect(setup.dropped).toEqual(['sort']);
+    });
   });
 });
