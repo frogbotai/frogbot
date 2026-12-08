@@ -59,7 +59,8 @@ const closedLog: TurnEventLog = {
 /**
  * Opens the replay log of the reply `messageId`. A continuation extends the reply's log, so a
  * replay rebuilds the whole reply. One whose earlier log is gone, such as after a pod was killed,
- * logs nothing: a partial log would rebuild the reply wrong.
+ * logs nothing: a partial log would rebuild the reply wrong. Other replies' logs are left to
+ * their expiry, so a tab still replaying the turn before this one reads it to the end.
  */
 export async function openTurnEventLog({
   req,
@@ -75,15 +76,15 @@ export async function openTurnEventLog({
   const chat = String(claim.chatId);
   const logReq = await req.frogbot.createRequest({});
 
-  await logReq.frogbot.delete({
-    collection: CHAT_TURN_EVENTS_SLUG,
-    where: continues
-      ? { and: [{ chat: { equals: chat } }, { messageId: { not_equals: messageId } }] }
-      : { chat: { equals: chat } },
-    req: logReq,
-    overrideAccess: true,
-    disableTransaction: true,
-  });
+  if (!continues) {
+    await logReq.frogbot.delete({
+      collection: CHAT_TURN_EVENTS_SLUG,
+      where: { and: [{ chat: { equals: chat } }, { messageId: { equals: messageId } }] },
+      req: logReq,
+      overrideAccess: true,
+      disableTransaction: true,
+    });
+  }
 
   const last = continues ? await lastBatch({ req: logReq, chat, messageId }) : undefined;
 

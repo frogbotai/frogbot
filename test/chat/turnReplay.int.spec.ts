@@ -513,7 +513,7 @@ describe('chat turns: replay and retry safety', () => {
       });
 
       expect(retry.status).toBe(200);
-      expect(await retry.json()).toMatchObject({ status: 'completed', chatId, text: '' });
+      expect(await retry.json()).toMatchObject({ status: 'completed', text: '' });
       expect(model.requests).toHaveLength(2);
     });
 

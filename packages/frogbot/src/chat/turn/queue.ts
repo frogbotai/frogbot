@@ -148,6 +148,14 @@ export async function runQueuedTurn({
   }
 }
 
+/**
+ * Where a steer lands in the history: just before the reply it joined (created at
+ * `replyCreatedAt`), so it reads as part of that reply's turn rather than a send of its own.
+ */
+export function steerCreatedAt(replyCreatedAt: string): string {
+  return new Date(new Date(replyCreatedAt).getTime() - 1).toISOString();
+}
+
 export async function promoteSteerMessages({
   req,
   chatId,
@@ -165,9 +173,7 @@ export async function promoteSteerMessages({
 
   if (messages.length === 0) return [];
 
-  const createdAt = before
-    ? new Date(new Date(before).getTime() - 1).toISOString()
-    : new Date().toISOString();
+  const createdAt = before ? steerCreatedAt(before) : new Date().toISOString();
 
   const promoted: TurnMessageDocument[] = [];
 
