@@ -199,7 +199,7 @@ A client that resends a message after a dropped connection can't tell whether th
 { "prompt": "Run the build.", "chatId": "CHAT_ID", "clientNonce": "4f6c2a5e-send-1" }
 ```
 
-When this caller already sent a message with that nonce, FrogBot answers with that send's turn and changes nothing. A retried first send, without `chatId`, gets the chat the first send created.
+When this caller already sent a message with that nonce to that agent, FrogBot answers with that send's turn and changes nothing. A retried first send, without `chatId`, gets the chat the first send created.
 
 | The first send's turn | Event-stream response | JSON response |
 | --- | --- | --- |
@@ -238,6 +238,7 @@ A running turn holds a lease that is renewed while the agent works. If the proce
 - Queued messages are promoted when a turn ends, unless it was stopped. A message queued behind a turn that was interrupted by a crash runs after the next turn in that chat ends.
 - The chat UI shows a promoted turn when it has been saved. It does not stream a promoted turn live into an open chat, and a tab only notices a turn started elsewhere when it reloads. A tab that reopens a chat whose turn is still running [replays it](#pick-up-a-reply-in-another-tab) and follows it live.
 - A reply that continues a paused message after its process stopped can't be replayed, because the earlier part of its log is gone. Reconnecting gets `204`, and the reply appears when it is saved.
+- A `clientNonce` protects a retry sent after the first send reached the server. Two sends with the same nonce that arrive at the same moment can both run.
 - A turn runs in the server process that started it. If that process stops, the turn stops with it, as in [Crash recovery](#crash-recovery).
 - Chats without an owner are shared by every anonymous caller who knows the chat ID. Any of them can answer or dismiss its questions, steer its turns, and edit its queued messages.
 - Turn coordination requires the SQLite, PostgreSQL, or MongoDB adapter.

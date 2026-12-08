@@ -167,6 +167,7 @@ export async function findSentMessage({
       and: [
         { clientNonce: { equals: clientNonce } },
         { role: { equals: 'user' } },
+        { 'chat.agent': { equals: agentSlug } },
         ...(chatId === undefined ? [] : [{ chat: { equals: chatId } }]),
       ],
     },

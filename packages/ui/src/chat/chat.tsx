@@ -461,9 +461,16 @@ function ChatInner({
   });
 
   noReply.current = () => {
-    if (chat.status !== 'error') return;
+    if (history.loading) return;
 
-    void recoverTurn().then(() => chat.clearError());
+    const failed = chat.status === 'error';
+
+    void reloadMessages().then(
+      () => {
+        if (failed) chat.clearError();
+      },
+      (error: unknown) => failAction(error, 'Failed to reload chat'),
+    );
   };
 
   async function addToolOutput(options: Parameters<ToolActions['addToolOutput']>[0]) {

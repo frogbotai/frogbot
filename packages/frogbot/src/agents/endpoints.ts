@@ -270,10 +270,28 @@ async function sentResponse({
     });
   }
 
-  if (eventStream) {
-    const replay = await replayResponse({ req, chatId, headers });
+  const { totalDocs: later } = await req.frogbot.find({
+    collection: messagesConfig(req).messagesSlug,
+    where: {
+      and: [
+        { chat: { equals: chatId } },
+        { role: { equals: 'user' } },
+        { status: { not_equals: 'queued' } },
+        { createdAt: { greater_than: message.createdAt } },
+      ],
+    },
+    limit: 1,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
 
-    if (replay.status !== 204) return replay;
+  const latest = later === 0;
+
+  if (eventStream) {
+    const replay = latest ? await replayResponse({ req, chatId, headers }) : undefined;
+
+    if (replay && replay.status !== 204) return replay;
 
     return createUIMessageStreamResponse({
       stream: createUIMessageStream({ execute: () => {} }),
@@ -281,7 +299,7 @@ async function sentResponse({
     });
   }
 
-  if ((await findTurnState({ req, chatId })) === 'running') {
+  if (latest && (await findTurnState({ req, chatId })) === 'running') {
     return Response.json({ status: 'running', chatId }, { status: 202, headers });
   }
 
@@ -303,7 +321,7 @@ async function sentResponse({
     })
   ).docs as Array<{ text?: string | null }>;
 
-  const pending = await listPendingCalls({ req, chatId });
+  const pending = latest ? await listPendingCalls({ req, chatId }) : [];
 
   return Response.json(
     {
