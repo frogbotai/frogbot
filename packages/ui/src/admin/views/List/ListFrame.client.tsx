@@ -49,6 +49,11 @@ export type ListFrameClientProps = {
   AfterListTable?: ReactNode;
   BeforeList?: ReactNode;
   BeforeListTable?: ReactNode;
+  /**
+   * The view's own `NoResults`, which replaces FrogBot's empty state. A collection with its own
+   * `CreateButton` also keeps Payload's empty state when it has no records, so it offers that button.
+   */
+  CustomNoResults?: ReactNode;
   Description?: ReactNode;
   /** The rows whose done field this person can update, when that depends on the record. */
   doneEditable?: string[];
@@ -290,7 +295,12 @@ function ListFrameInner({
     viewSlug: viewSlug ?? 'list',
   });
 
-  const ownStates = Boolean(empty || loadError);
+  const ownEmpty =
+    empty && !frame.CustomNoResults && !(empty.reason === 'none' && frame.hasCreateButton)
+      ? empty
+      : undefined;
+
+  const ownStates = Boolean(ownEmpty || loadError);
 
   useDroppedFilterNotice(droppedFilter);
   const docs = data?.docs ?? [];
@@ -348,10 +358,10 @@ function ListFrameInner({
       plural={plural}
     >
       <RelationshipProvider>{Table}</RelationshipProvider>
-      {empty ? (
+      {ownEmpty ? (
         <ListEmptyState
           canCreate={listProps.hasCreatePermission}
-          empty={empty}
+          empty={ownEmpty}
           plural={plural}
           singular={singular}
         />

@@ -172,7 +172,7 @@ function CellEditorFields({
   savedRef: RefObject<boolean>;
   setError: (error: CellEditorError | undefined) => void;
 }) {
-  const { getFields, submit, validateForm } = useForm();
+  const { getFields, setSubmitted, submit, validateForm } = useForm();
   const [cell, setCell] = useState<HTMLTableCellElement | null>(null);
   const modified = useFormModified();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -199,6 +199,7 @@ function CellEditorFields({
       }
 
       if (!(await validateForm())) {
+        setSubmitted(true);
         setError({ message: fieldError(getFields(), paths) ?? 'Check this value.' });
 
         return false;
@@ -231,7 +232,18 @@ function CellEditorFields({
     });
 
     return pendingRef.current;
-  }, [action, drafts, getFields, paths, refusedRef, savedRef, setError, submit, validateForm]);
+  }, [
+    action,
+    drafts,
+    getFields,
+    paths,
+    refusedRef,
+    savedRef,
+    setError,
+    setSubmitted,
+    submit,
+    validateForm,
+  ]);
 
   useEffect(() => {
     if (!modified && !error) return;
