@@ -70,7 +70,35 @@ function mergePaths(...values: Record<string, unknown>[]): Record<string, unknow
   }, {});
 }
 
-type CalendarEventProps = { row: Row } & Partial<CalendarEventLayout>;
+/** What a view's custom `components.Event` receives for each chip. */
+export type CalendarEventProps = {
+  /** How the chip is drawn: a `grid` chip in week and day, a month `line`, or an all-day `bar`. */
+  layout?: CalendarEventLayout;
+  /** The document, with its start, end and color resolved. */
+  row: Row;
+  /** The event's time in the viewer's clock: `9 – 9:30a`, or `11p ↦` and `↦ 2a` across midnight. */
+  timeLabel: string;
+};
+
+function timeLabelFor(
+  row: Row,
+  layout: CalendarEventLayout | undefined,
+  options: { locale: string; timeZone: string },
+) {
+  const start = formatEventTime(row.start, undefined, options);
+
+  if (layout?.variant === 'line') return start;
+
+  const grid = layout?.variant === 'grid' ? layout : undefined;
+
+  if (grid?.startsBefore && grid.endsAfter) return '↦';
+
+  if (grid?.startsBefore && row.end) return `↦ ${formatEventTime(row.end, undefined, options)}`;
+
+  if (grid?.endsAfter) return `${start} ↦`;
+
+  return formatEventTime(row.start, row.end, options);
+}
 
 function CalendarDocumentEvent({
   cardColumns,
@@ -102,14 +130,13 @@ function CalendarDocumentEvent({
   });
 
   const grid = layout?.variant === 'grid' ? layout : undefined;
-  const time = layout
-    ? {
-        range: formatEventTime(row.start, row.end, { locale: i18n.language, timeZone }),
-        start: formatEventTime(row.start, undefined, { locale: i18n.language, timeZone }),
-      }
-    : undefined;
+  const options = { locale: i18n.language, timeZone };
+  const timeLabel = timeLabelFor(row, layout, options);
+  const range = formatEventTime(row.start, row.end, options);
+  const fields = grid ? (grid.fieldRows > 0 ? cardColumns : []) : layout ? [] : cardColumns;
+  const labelOf = ({ accessor, field }: Column) =>
+    getTranslation(('label' in field ? field.label : undefined) || accessor, i18n);
 
-  const fields = grid ? cardColumns.slice(0, grid.fieldRows) : layout ? [] : cardColumns;
   const icon =
     done && !grid?.narrow ? (
       <CheckmarkCircleIcon className="fb-record__done-icon" size={14} />
@@ -123,14 +150,16 @@ function CalendarDocumentEvent({
       onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
       onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
       role="presentation"
-      title={time ? `${title}, ${time.range}` : undefined}
+      title={[title, layout?.variant === 'bar' ? undefined : range, ...fields.map(labelOf)]
+        .filter(Boolean)
+        .join(', ')}
     >
       {Event ? (
-        <Event row={row} {...layout} />
+        <Event layout={layout} row={row} timeLabel={timeLabel} />
       ) : layout?.variant === 'line' ? (
         <div className="collection-calendar__line">
           <span aria-hidden className="collection-calendar__dot" />
-          <span className="collection-calendar__time">{time?.start}</span>
+          <span className="collection-calendar__time">{timeLabel}</span>
           <span className="collection-calendar__title">
             {icon} {title}
           </span>
@@ -146,7 +175,7 @@ function CalendarDocumentEvent({
           <span className="collection-calendar__title">
             {icon} {title}
           </span>
-          <span className="collection-calendar__time">· {time?.start}</span>
+          <span className="collection-calendar__time">· {timeLabel}</span>
         </div>
       ) : (
         <>
@@ -155,31 +184,37 @@ function CalendarDocumentEvent({
             style={
               grid
                 ? ({
-                    '--collection-calendar-lines': Math.max(1, grid.lines - fields.length),
+                    '--collection-calendar-lines': Math.max(
+                      1,
+                      grid.lines - (fields.length ? 1 : 0),
+                    ),
                   } as CSSProperties)
                 : undefined
             }
           >
             {icon} {title}
           </div>
-          {time ? <div className="collection-calendar__range">{time.range}</div> : null}
-          {fields.map(({ accessor, field }) => (
-            <div className="collection-calendar__field" key={accessor}>
-              <span className="collection-calendar__field-label">
-                {getTranslation(('label' in field ? field.label : undefined) || accessor, i18n)}
-              </span>
-              <span className="collection-calendar__field-value">
-                <FieldCell
-                  cellData={getPath(row, accessor)}
-                  collectionSlug={collectionSlug}
-                  field={field}
-                  link={false}
-                  rowData={row}
-                  viewType="calendar"
-                />
-              </span>
+          {layout ? <div className="collection-calendar__range">{timeLabel}</div> : null}
+          {fields.length ? (
+            <div className="collection-calendar__fields">
+              {fields.map((column) => (
+                <span
+                  className="collection-calendar__field-value"
+                  key={column.accessor}
+                  title={labelOf(column)}
+                >
+                  <FieldCell
+                    cellData={getPath(row, column.accessor)}
+                    collectionSlug={collectionSlug}
+                    field={column.field}
+                    link={false}
+                    rowData={row}
+                    viewType="calendar"
+                  />
+                </span>
+              ))}
             </div>
-          ))}
+          ) : null}
         </>
       )}
     </div>
@@ -198,6 +233,7 @@ export function CalendarViewClient({
   endDateOnly,
   Event,
   filter,
+  hourHeight,
   mode,
   modes,
   optionColors,
@@ -206,6 +242,8 @@ export function CalendarViewClient({
   start,
   viewSlug,
   weekStartsOn,
+  workHours,
+  zoom: initialZoom,
 }: {
   /** Whether the all-day row opened expanded, from the user's saved preference. */
   allDayExpanded?: boolean;
@@ -219,6 +257,8 @@ export function CalendarViewClient({
   endDateOnly?: boolean;
   Event?: ComponentType<CalendarEventProps>;
   filter?: Record<string, unknown>;
+  /** The view's starting hour height in px, already clamped to 24–160. */
+  hourHeight: number;
   mode: CalendarMode;
   modes?: CalendarMode[];
   optionColors?: Record<string, OptionColor>;
@@ -228,6 +268,9 @@ export function CalendarViewClient({
   start: string;
   viewSlug: string;
   weekStartsOn: WeekDay;
+  workHours?: { end: number; start: number };
+  /** The user's saved zoom steps for this `hourHeight`. */
+  zoom?: number;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n, t: translate } = useTranslation();
@@ -333,6 +376,7 @@ export function CalendarViewClient({
 
   const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
+  const [zoom, setZoom] = useState(initialZoom ?? 0);
   const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
 
   const viewWidth = useViewWidth();
@@ -441,6 +485,18 @@ export function CalendarViewClient({
         {timeZone ? (
           <Calendar
             allDayExpanded={allDayExpanded}
+            hourHeight={hourHeight}
+            labels={{
+              modes: {
+                day: t('frogbot:calendarDay'),
+                month: t('frogbot:calendarMonth'),
+                week: t('frogbot:calendarWeek'),
+              },
+              next: t('frogbot:calendarNext'),
+              previous: t('frogbot:calendarPrevious'),
+              today: t('frogbot:calendarToday'),
+            }}
+            locale={i18n.language}
             canEdit={() => canUpdate}
             canResize={Boolean(end)}
             date={date}
@@ -474,6 +530,10 @@ export function CalendarViewClient({
               change('resized', event, nextStart, nextEnd)
             }
             onSetMode={(value) => navigate('mode', value)}
+            onZoomChange={(next) => {
+              setZoom(next);
+              savePreference({ zoom: { hourHeight, steps: next } });
+            }}
             overlay={states.overlay}
             refreshing={states.refreshing}
             renderEvent={(row, layout) => (
@@ -492,6 +552,8 @@ export function CalendarViewClient({
             status={states.status}
             timeZone={timeZone}
             weekStartsOn={weekStartsOn}
+            workHours={workHours}
+            zoom={zoom}
           />
         ) : null}
       </div>

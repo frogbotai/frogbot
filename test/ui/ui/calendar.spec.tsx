@@ -162,9 +162,9 @@ describe('calendar UI', () => {
     );
 
     expect(container.querySelectorAll('.frog-calendar__month-cell')).toHaveLength(42);
-    expect(screen.getAllByText(/^Event [012] \(bar\)$/)).toHaveLength(3);
-    expect(screen.queryByText(/^Event [345]/)).toBeNull();
-    expect(screen.getAllByText('+3 more')).toHaveLength(3);
+    expect(screen.getAllByText(/^Event [01] \(bar\)$/)).toHaveLength(2);
+    expect(screen.queryByText(/^Event [2-5]/)).toBeNull();
+    expect(screen.getAllByText('+4 more')).toHaveLength(3);
     expect(barOf('Event 0 (bar)')).toEqual({ span: 3, startCol: 0 });
     expect(
       screen
@@ -275,10 +275,14 @@ describe('calendar in Los Angeles', () => {
     vi.setSystemTime(new Date('2026-09-06T03:30:00.000Z'));
     renderWeek([], { date: '2026-09-05T20:00:00.000Z' });
 
-    const lines = document.querySelectorAll<HTMLElement>('.frog-calendar__now');
+    const lines = document.querySelectorAll<HTMLElement>(
+      '.frog-calendar__now:not(.frog-calendar__now--faint)',
+    );
+
     const columns = [...document.querySelectorAll('.frog-calendar__day-column')];
 
     expect(lines).toHaveLength(1);
+    expect(document.querySelectorAll('.frog-calendar__now--faint')).toHaveLength(6);
     expect(columns.indexOf(lines[0].closest('.frog-calendar__day-column')!)).toBe(6);
     expect(lines[0].style.top).toBe(`${20.5 * hourHeight}px`);
   });
@@ -444,7 +448,7 @@ describe('calendar in Los Angeles', () => {
 
     expect(screen.queryByText('Busy 4')).toBeNull();
 
-    const more = screen.getByRole('button', { name: '+2 more' });
+    const more = screen.getByRole('button', { name: '+3 more' });
     more.focus();
     await user.keyboard('{Enter}');
 
@@ -566,7 +570,7 @@ describe('calendar edges in Los Angeles', () => {
     const onCreate = vi.fn();
     renderGrid([], { date: '2026-09-08', dateOnly: true, onCreate, timeZone: 'Pacific/Auckland' });
     const columns = [...document.querySelectorAll<HTMLElement>('.frog-calendar__day-column')];
-    const header = [...document.querySelectorAll('.frog-calendar__days-header strong')].map(
+    const header = [...document.querySelectorAll('.frog-calendar__day-name')].map(
       (node) => node.textContent,
     );
 

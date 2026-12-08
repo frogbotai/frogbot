@@ -52,6 +52,8 @@ export type UseCalendarProps<T extends CalendarEvent> = {
   endDateOnly?: boolean;
   events: T[];
   getId?: (event: T) => string;
+  /** The language for titles, day names and times, such as the admin's `en-US`; default `en-US`. */
+  locale?: string;
   mode: CalendarMode;
   onCreate?: (range: CalendarCreate) => Promise<void> | void;
   onMove?: (change: CalendarChange<T>) => Promise<void> | void;

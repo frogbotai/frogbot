@@ -31,6 +31,7 @@ export function CalendarBars<T extends CalendarEvent>({
   days,
   events,
   isBar,
+  now = null,
   renderEvent,
   selectedId,
   top,
@@ -42,6 +43,8 @@ export function CalendarBars<T extends CalendarEvent>({
   events: Map<string, T>;
   /** Filled bars for all-day and multi-day events; a one-line chip for the rest. */
   isBar: (event: T) => boolean;
+  /** The current time in ms: bars that ended before it are dimmed. */
+  now?: number | null;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   selectedId?: string | null;
   top: number;
@@ -71,6 +74,7 @@ export function CalendarBars<T extends CalendarEvent>({
         hidden={activeId === event.id}
         key={`${event.id}:${bar.startCol}`}
         layout={isBar(event) ? BAR : LINE}
+        past={now !== null && Date.parse(event.end ?? event.start) < now}
         renderEvent={renderEvent}
         style={{
           height: DAY_BAR_HEIGHT,

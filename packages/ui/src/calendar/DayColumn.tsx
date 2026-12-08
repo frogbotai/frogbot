@@ -9,10 +9,9 @@ import { useRef, useState } from 'react';
 import { CalendarMore } from './CalendarMore.js';
 import type { CalendarCellEvent, CalendarEvent } from './core/index.js';
 import { chipMetrics } from './core/layout/chipMetrics.js';
+import type { WorkHours } from './core/layout/scroll.js';
 import { layoutTimed, type TimedBox } from './core/layout/timed.js';
-import { CurrentTimeIndicator } from './CurrentTimeIndicator.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
-import { TimeSlot } from './TimeSlot.js';
 import {
   type CalendarChange,
   type CalendarPlacement,
@@ -51,6 +50,7 @@ export function DayColumn<T extends CalendarEvent>({
   create,
   date,
   hourHeight,
+  now,
   nowTimeZone,
   placement,
   renderEvent,
@@ -60,6 +60,8 @@ export function DayColumn<T extends CalendarEvent>({
   selectedId,
   snap,
   timeZone,
+  todayShown,
+  workHours,
 }: {
   activeId: string | null;
   canCreate: boolean;
@@ -69,6 +71,9 @@ export function DayColumn<T extends CalendarEvent>({
   create: (start: string, end: string) => void;
   date: Date;
   hourHeight: number;
+  /** The current time in ms, for the now line and past chips; `null` before the first tick. */
+  now: number | null;
+  /** The display zone, which says which day is today even when the grid floats on UTC days. */
   nowTimeZone: string;
   placement: CalendarPlacement | null;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
@@ -78,6 +83,9 @@ export function DayColumn<T extends CalendarEvent>({
   selectedId?: string | null;
   snap: number;
   timeZone: string;
+  /** Whether today is one of the visible days: other days then draw a faint now line. */
+  todayShown: boolean;
+  workHours?: WorkHours;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<CalendarChange<T> | null>(null);
@@ -87,6 +95,9 @@ export function DayColumn<T extends CalendarEvent>({
   const dayStart = startOfDay(new TZDate(date.getTime(), timeZone));
   const dayEnd = addDays(dayStart, 1);
   const key = format(dayStart, 'yyyy-MM-dd');
+  const zonedNow = now === null ? null : new TZDate(now, nowTimeZone);
+  const isToday = zonedNow !== null && format(zonedNow, 'yyyy-MM-dd') === key;
+  const nowMinute = zonedNow === null ? null : zonedNow.getHours() * 60 + zonedNow.getMinutes();
   const minuteOf = (instant: number) => {
     const zoned = new TZDate(instant, timeZone);
     if (differenceInCalendarDays(zoned, dayStart) > 0) return MINUTES_PER_DAY;
@@ -244,12 +255,35 @@ export function DayColumn<T extends CalendarEvent>({
       className={`frog-calendar__day-column${canCreate ? ' frog-calendar__day-column--creatable' : ''}`}
       onPointerDown={beginCreate}
       ref={setRef}
-      style={{ '--frog-calendar-create-gap': `${gap}px`, height: hourHeight * 24 } as CSSProperties}
+      style={{ '--frog-calendar-create-gap': `${gap}px` } as CSSProperties}
     >
       {Array.from({ length: 24 }, (_, hour) => (
-        <TimeSlot key={hour} style={{ height: hourHeight }} />
+        <div className="frog-calendar__slot" key={hour} />
       ))}
-      <CurrentTimeIndicator day={key} hourHeight={hourHeight} timeZone={nowTimeZone} />
+      {workHours
+        ? [
+            [0, workHours.start],
+            [workHours.end, 24],
+          ]
+            .filter(([from, to]) => to > from)
+            .map(([from, to]) => (
+              <div
+                aria-hidden
+                className="frog-calendar__offhours"
+                key={from}
+                style={{ height: (to - from) * hourHeight, top: from * hourHeight }}
+              />
+            ))
+        : null}
+      {nowMinute !== null && (isToday || todayShown) ? (
+        <div
+          aria-hidden
+          className={`frog-calendar__now${isToday ? '' : ' frog-calendar__now--faint'}`}
+          style={{ top: (nowMinute / 60) * hourHeight }}
+        >
+          {isToday ? <span /> : null}
+        </div>
+      ) : null}
       <div
         aria-hidden
         className="frog-calendar__create-strip"
@@ -287,11 +321,14 @@ export function DayColumn<T extends CalendarEvent>({
             key={event.id}
             layout={{
               density: metrics.compact ? 'compact' : 'regular',
+              endsAfter: endsAfterCell,
               fieldRows: metrics.fieldRows,
               lines: metrics.lines,
               narrow: widthPx < NARROW_CHIP_PX,
+              startsBefore: startsBeforeCell,
               variant: 'grid',
             }}
+            past={now !== null && Date.parse(event.end ?? event.start) < now}
             onResizeStart={resizable ? (edge) => beginResize(event, edge) : undefined}
             renderEvent={renderEvent}
             resizeEdges={edges}

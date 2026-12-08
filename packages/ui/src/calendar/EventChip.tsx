@@ -18,12 +18,16 @@ export type CalendarEventLayout =
   | {
       /** `compact` is one row, `Title · 9a`; `regular` has a title, a time line and field rows. */
       density: 'compact' | 'regular';
+      /** The event goes on past this day's midnight: its time reads `11p ↦`. */
+      endsAfter?: boolean;
       /** Whole field rows that fit under a one-line title and the time line. */
       fieldRows: number;
       /** Title lines that fit above the time line. */
       lines: number;
       /** Under 90 px wide: drop icons and keep the text. */
       narrow: boolean;
+      /** The event began before this day: its time reads `↦ 2a`. */
+      startsBefore?: boolean;
       variant: 'grid';
     }
   | { variant: 'bar' | 'line' };
@@ -44,6 +48,7 @@ export function EventChip<T extends CalendarEvent>({
   layout,
   onClick,
   onResizeStart,
+  past,
   renderEvent,
   resizeEdges = EDGES,
   style,
@@ -60,6 +65,8 @@ export function EventChip<T extends CalendarEvent>({
   layout?: CalendarEventLayout;
   onClick?: () => void;
   onResizeStart?: (edge: CalendarResizeEdge, event: PointerEvent) => void;
+  /** The event ended before now: drawn with a dimmed tint. */
+  past?: boolean;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   resizeEdges?: CalendarResizeEdge[];
   style?: CSSProperties;
@@ -114,6 +121,7 @@ export function EventChip<T extends CalendarEvent>({
       {...drag.listeners}
       className={[
         'frog-calendar__event',
+        past && 'frog-calendar__event--past',
         layout?.variant === 'grid' &&
           layout.density === 'compact' &&
           'frog-calendar__event--compact',

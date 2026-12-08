@@ -9,7 +9,7 @@ export {
   type UseBoardProps,
 } from './board/useBoard.js';
 export { Calendar, type CalendarProps } from './calendar/Calendar.js';
-export { CalendarHeader } from './calendar/CalendarHeader.js';
+export { CalendarHeader, type CalendarHeaderLabels } from './calendar/CalendarHeader.js';
 export {
   type CalendarCellEvent,
   type CalendarEvent,
@@ -42,6 +42,15 @@ export {
   monthSlots,
 } from './calendar/core/layout/month.js';
 export {
+  clampHourHeight,
+  HOUR_PX,
+  hourPx,
+  initialScrollTop,
+  isNearNow,
+  stepZoom,
+  type WorkHours,
+} from './calendar/core/layout/scroll.js';
+export {
   layoutTimed,
   type TimedBox,
   type TimedItem,
@@ -50,6 +59,7 @@ export {
   type TimedMore,
 } from './calendar/core/layout/timed.js';
 export {
+  calendarTitle,
   formatEventTime,
   hourCycleFor,
   type WeekDay,

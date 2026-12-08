@@ -2,7 +2,7 @@
 
 import { useDroppable } from '@dnd-kit/core';
 import { addDays, format } from 'date-fns';
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { CalendarBars, columnLeft, columnWidth } from './CalendarBars.js';
 import type { CalendarEvent } from './core/index.js';
@@ -46,10 +46,10 @@ export function AllDayRow<T extends CalendarEvent>({
   expanded,
   height,
   layout,
+  now,
   onExpandedChange,
   placing,
   renderEvent,
-  rowRef,
   selectedId,
 }: {
   activeId: string | null;
@@ -59,17 +59,15 @@ export function AllDayRow<T extends CalendarEvent>({
   expanded: boolean;
   height: number;
   layout: WeekRowLayout;
+  now: number | null;
   onExpandedChange: (expanded: boolean) => void;
   placing: Set<string>;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
-  /** The row's element, so the grid can move by the height actually drawn. */
-  rowRef?: Ref<HTMLDivElement>;
   selectedId?: string | null;
 }) {
   return (
     <div
       className={`frog-calendar__all-day${expanded ? ' frog-calendar__all-day--expanded' : ''}`}
-      ref={rowRef}
       style={{ '--frog-calendar-all-day-height': `${height}px` } as CSSProperties}
     >
       <div className="frog-calendar__all-day-label">
@@ -99,6 +97,7 @@ export function AllDayRow<T extends CalendarEvent>({
           days={days}
           events={events}
           isBar={() => true}
+          now={now}
           renderEvent={renderEvent}
           selectedId={selectedId}
           top={TOP_PAD}

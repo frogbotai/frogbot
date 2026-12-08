@@ -1,10 +1,20 @@
 @layer frogbot {
   .frog-calendar {
+    --frog-calendar-hour: 48px;
+    --frog-calendar-now: var(--color-text-danger);
+    --frog-calendar-tint: 14%;
     background: var(--color-bg);
     border: 1px solid var(--color-border);
     border-radius: 8px;
     color: var(--color-text);
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
     overflow: hidden;
+  }
+  :where([data-theme="dark"]) .frog-calendar {
+    --frog-calendar-tint: 22%;
   }
 
   .frog-calendar__header {
@@ -13,11 +23,12 @@
     display: grid;
     gap: 12px;
     grid-template-columns: 1fr auto 1fr;
-    min-height: 56px;
+    min-height: 48px;
     padding: 0 12px;
   }
   .frog-calendar__header > strong {
-    font-size: 15px;
+    font-size: 17px;
+    font-weight: 600;
     text-align: center;
   }
   .frog-calendar__navigation,
@@ -44,158 +55,89 @@
     background: var(--color-bg-secondary-hover);
     border-color: var(--special-border-translucent-strong);
   }
+  .frog-calendar__header .frog-calendar__today[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.4;
+  }
+  .frog-calendar__modes {
+    gap: 0;
+  }
+  .frog-calendar__modes button {
+    border-radius: 0;
+    margin-left: -1px;
+  }
+  .frog-calendar__modes button:first-child {
+    border-radius: 5px 0 0 5px;
+  }
+  .frog-calendar__modes button:last-child {
+    border-radius: 0 5px 5px 0;
+  }
+  .frog-calendar__modes button[aria-pressed="true"] {
+    position: relative;
+    z-index: 1;
+  }
 
   .frog-calendar__time-grid {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
     min-width: 680px;
   }
   .frog-calendar__time-grid--day {
     min-width: 0;
   }
-  .frog-calendar__days-header,
-  .frog-calendar__all-day {
-    display: grid;
-    grid-template-columns: 64px repeat(var(--frog-calendar-days, 7), minmax(0, 1fr));
-  }
   .frog-calendar__days-header {
     border-bottom: 1px solid var(--color-border);
     min-height: 48px;
   }
-  .frog-calendar__days-header strong {
+  .frog-calendar__day-name {
     align-items: center;
+    background: transparent;
+    border: 0;
     border-left: 1px solid var(--color-border);
+    color: inherit;
+    cursor: pointer;
     display: flex;
+    font: inherit;
     font-size: 13px;
+    gap: 4px;
     justify-content: center;
-  }
-  .frog-calendar__all-day {
-    border-bottom: 1px solid var(--color-border);
-    height: var(--frog-calendar-all-day-height, 26px);
-    position: relative;
-  }
-  .frog-calendar__all-day.frog-calendar__all-day--expanded {
-    max-height: 50vh;
-    overflow-y: auto;
-  }
-  .frog-calendar__all-day-label {
-    align-items: center;
-    color: var(--color-text-tertiary);
-    display: flex;
-    flex-direction: column;
-    font-size: 11px;
-    gap: 2px;
-    padding-top: 5px;
-    text-transform: uppercase;
-  }
-  .frog-calendar__all-day-less {
-    background: transparent;
-    border: 0;
-    border-radius: 4px;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    font: inherit;
-    font-size: 11px;
-    padding: 1px 4px;
-    text-transform: none;
-  }
-  .frog-calendar__all-day-less:hover {
-    color: var(--color-text);
-  }
-  .frog-calendar__all-day-cell {
-    border-left: 1px solid var(--color-border);
     min-width: 0;
+    padding: 0;
   }
-  .frog-calendar__all-day-cell--placing,
-  .frog-calendar__month-cell--placing {
+  .frog-calendar__day-name:hover {
     background: var(--color-bg-transparent-pressed);
-    outline: 1px dashed var(--special-border-translucent-strong);
-    outline-offset: -2px;
   }
-  .frog-calendar__all-day .frog-calendar__bars {
-    left: 64px;
-  }
-  .frog-calendar__bars {
-    left: 0;
-    pointer-events: none;
-    position: absolute;
-    right: 0;
-    top: 0;
-  }
-  .frog-calendar__bars > * {
-    pointer-events: auto;
-  }
-  .frog-calendar__all-day-more {
-    background: transparent;
-    border: 0;
-    border-radius: 4px;
+  .frog-calendar__day-name--past {
     color: var(--color-text-secondary);
-    cursor: pointer;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 0 6px;
-    position: absolute;
-    text-align: left;
   }
-  .frog-calendar__all-day-more:hover {
-    background: var(--color-bg-transparent-pressed);
-    color: var(--color-text);
-  }
-  .frog-calendar__event.frog-calendar__event--bar,
-  .frog-calendar__event.frog-calendar__event--line {
+  .frog-calendar__day-number {
     align-items: center;
-    display: flex;
-    font-size: 12px;
-    padding-block: 0;
+    border-radius: 11px;
+    display: inline-flex;
+    font-weight: 600;
+    height: 22px;
+    justify-content: center;
+    min-width: 22px;
   }
-  .frog-calendar__event.frog-calendar__event--bar > *,
-  .frog-calendar__event.frog-calendar__event--line > * {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .frog-calendar__event.frog-calendar__event--line {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-  }
-  .frog-calendar__event.frog-calendar__event--line:hover {
-    background: var(--color-bg-transparent-pressed);
-  }
-  .frog-calendar__event.frog-calendar__event--clipped-left {
-    border-bottom-left-radius: 0;
-    border-left-width: 1px;
-    border-top-left-radius: 0;
-    clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%);
-    padding-left: 10px;
-  }
-  .frog-calendar__event.frog-calendar__event--clipped-right {
-    border-bottom-right-radius: 0;
-    border-top-right-radius: 0;
-    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%);
-  }
-  .frog-calendar__event.frog-calendar__event--clipped-left.frog-calendar__event--clipped-right {
-    clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
-  }
-  .collection-calendar__dot {
-    align-self: center;
-    background: var(--frog-calendar-event-color, var(--color-border-strong));
-    border-radius: 50%;
-    flex: none;
-    height: 6px;
-    width: 6px;
+  .frog-calendar__day-name[aria-current="date"] .frog-calendar__day-number {
+    background: var(--color-bg-brand);
+    color: var(--color-text-onbrand);
   }
   .frog-calendar__time-scroll {
     display: grid;
+    flex: 1 1 auto;
     grid-template-columns: 64px 1fr;
-    max-height: 70vh;
+    min-height: 0;
     overflow-y: auto;
     scrollbar-gutter: stable;
   }
-  .frog-calendar__days-header,
-  .frog-calendar__all-day {
-    scrollbar-gutter: stable;
-    overflow-y: hidden;
+  .frog-calendar__time-scroll:focus {
+    outline: none;
   }
   .frog-calendar__times {
+    height: calc(var(--frog-calendar-hour) * 24);
     position: relative;
   }
   .frog-calendar__times span {
@@ -204,33 +146,66 @@
     position: absolute;
     right: 8px;
     transform: translateY(-50%);
+    transition: opacity 0.15s ease;
+    white-space: nowrap;
+  }
+  .frog-calendar__times span[data-near-now] {
+    opacity: 0;
+  }
+  .frog-calendar__now-label {
+    background: var(--frog-calendar-now);
+    border-radius: 9px;
+    color: var(--color-bg);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: 18px;
+    padding: 0 6px;
+    position: absolute;
+    right: 4px;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    z-index: 1;
   }
   .frog-calendar__day-columns {
     display: grid;
   }
   .frog-calendar__day-column {
     border-left: 1px solid var(--color-border);
-    height: 1344px;
+    height: calc(var(--frog-calendar-hour) * 24);
     position: relative;
   }
   .frog-calendar__slot {
     border-bottom: 1px solid var(--color-border);
     box-sizing: border-box;
-    height: 56px;
+    height: var(--frog-calendar-hour);
+  }
+  .frog-calendar__offhours {
+    background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    left: 0;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
   }
   .frog-calendar__event {
-    /* The option color at 16% over the base, with the full color on the 3px left edge (715). */
+    /* The option color tinted over the base (14% light, 22% dark), full color on the left bar (125). */
+    --frog-calendar-event-fill: var(--frog-calendar-tint);
     background: color-mix(
       in srgb,
-      var(--frog-calendar-event-color, var(--color-bg-secondary)) 16%,
-      var(--color-bg-secondary)
+      var(--frog-calendar-event-color, var(--color-bg-secondary)) var(--frog-calendar-event-fill),
+      var(--color-bg)
     );
     border: 1px solid var(--color-border);
     border-left: 3px solid var(--frog-calendar-event-color, var(--color-border-strong));
     border-radius: 5px;
     box-shadow: 0 0 0 1px var(--color-bg);
     box-sizing: border-box;
-    cursor: grab;
+    color: color-mix(
+      in srgb,
+      var(--frog-calendar-event-color, var(--color-text)) 30%,
+      var(--color-text)
+    );
+    cursor: pointer;
     font-size: 13px;
     min-height: 18px;
     overflow: hidden;
@@ -294,9 +269,39 @@
     outline: 2px solid var(--color-border-strong);
     outline-offset: 1px;
   }
+  .frog-calendar__event:hover {
+    --frog-calendar-event-fill: calc(var(--frog-calendar-tint) + 6%);
+  }
+  .frog-calendar__event--past {
+    --frog-calendar-event-fill: 7%;
+    border-left-color: color-mix(
+      in srgb,
+      var(--frog-calendar-event-color, var(--color-border-strong)) 50%,
+      var(--color-bg)
+    );
+    color: var(--color-text-secondary);
+  }
+  .frog-calendar__event--past:hover {
+    --frog-calendar-event-fill: 13%;
+  }
+  .frog-calendar__event:has(> .fb-record--done) {
+    --frog-calendar-event-fill: 7%;
+    color: var(--color-text-secondary);
+  }
+  .frog-calendar__event:has(> .fb-record--done) .collection-calendar__title {
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+  .frog-calendar .frog-calendar__event:has(> .fb-record--selected) {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+    outline: 2px solid var(--frog-calendar-event-color, var(--color-bg-brand));
+    outline-offset: 0;
+  }
   .collection-calendar {
     color: var(--color-text);
+    display: flex;
     flex: 1 1 auto;
+    flex-direction: column;
     min-height: 0;
     min-width: 0;
   }
@@ -346,22 +351,27 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .collection-calendar__field {
+  .collection-calendar__fields {
+    align-items: center;
     display: flex;
-    gap: 4px;
     font-size: 11px;
+    gap: 4px;
     line-height: 16px;
+    margin-top: 2px;
+    min-width: 0;
     overflow: hidden;
     white-space: nowrap;
   }
-  .collection-calendar__field-label {
-    color: var(--color-text-tertiary);
-    min-width: 0;
+  .collection-calendar__field-value {
+    flex: none;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .collection-calendar__field-value {
-    flex: none;
+  .collection-calendar__field-value + .collection-calendar__field-value::before {
+    color: var(--color-text-tertiary);
+    content: "·";
+    margin-right: 4px;
   }
   .frog-calendar__event--dragging {
     opacity: 0;
@@ -402,85 +412,29 @@
     position: relative;
   }
   .frog-calendar__now {
-    border-top: 2px solid var(--color-border-strong);
+    background: var(--frog-calendar-now);
+    box-shadow: 0 0 0 1px var(--color-bg);
+    height: 2px;
     left: 0;
     pointer-events: none;
     position: absolute;
     right: 0;
-    z-index: 3;
+    transform: translateY(-1px);
+    z-index: 50;
+  }
+  .frog-calendar__now--faint {
+    box-shadow: none;
+    height: 1px;
+    opacity: 0.3;
   }
   .frog-calendar__now span {
-    background: var(--color-bg-inverse);
+    background: var(--frog-calendar-now);
     border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--color-bg);
     display: block;
     height: 8px;
-    transform: translate(-4px, -5px);
+    transform: translate(-4px, -3px);
     width: 8px;
-  }
-  .frog-calendar__month-weekdays,
-  .frog-calendar__month-week {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-  .frog-calendar__month-weekdays,
-  .frog-calendar__month-grid {
-    min-width: 700px;
-  }
-  .frog-calendar__month-weekdays {
-    border-bottom: 1px solid var(--color-border);
-  }
-  .frog-calendar__month-weekdays strong {
-    color: var(--color-text-tertiary);
-    font-size: 11px;
-    padding: 8px;
-    text-align: center;
-    text-transform: uppercase;
-  }
-  .frog-calendar__month-grid {
-    display: grid;
-    grid-template-rows: repeat(6, minmax(120px, 1fr));
-  }
-  .frog-calendar__month-week {
-    border-bottom: 1px solid var(--color-border);
-    position: relative;
-  }
-  .frog-calendar__month-week .frog-calendar__bars {
-    bottom: 0;
-  }
-  .frog-calendar__month-cell {
-    border-right: 1px solid var(--color-border);
-    box-sizing: border-box;
-    min-width: 0;
-    padding: 2px 4px;
-  }
-  .frog-calendar__month-weekend {
-    background: color-mix(in srgb, var(--color-text) 2%, transparent);
-  }
-  .frog-calendar__month-date {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-radius: 10px;
-    color: inherit;
-    cursor: pointer;
-    display: inline-flex;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    height: 20px;
-    justify-content: center;
-    min-width: 20px;
-    padding: 0 5px;
-  }
-  .frog-calendar__month-date:hover {
-    background: var(--color-bg-transparent-pressed);
-  }
-  .frog-calendar__month-date[aria-current="date"] {
-    background: var(--color-bg-brand);
-    color: var(--color-text-onbrand);
-  }
-  .frog-calendar__month-outside .frog-calendar__month-date {
-    opacity: 0.4;
   }
   .frog-calendar__more {
     background: transparent;
@@ -557,6 +511,10 @@
   }
 
   .frog-calendar__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
     position: relative;
   }
 

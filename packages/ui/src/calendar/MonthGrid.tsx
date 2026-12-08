@@ -38,22 +38,35 @@ import {
 } from './useCalendar.js';
 import { useNow } from './useNow.js';
 
-const DEFAULT_ROW_PX = 120;
+const DEFAULT_ROW_PX = 96;
 const LINE: CalendarEventLayout = { variant: 'line' };
+
+function dayLabel(date: Date, locale: string, timeZone: string) {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    timeZone,
+    weekday: 'long',
+  }).format(date);
+}
 
 function MonthCell({
   date,
   inMonth,
   loading,
+  locale,
   onOpenDay,
   placing,
+  timeZone,
   today,
 }: {
   date: Date;
   inMonth: boolean;
   loading?: boolean;
+  locale: string;
   onOpenDay: () => void;
   placing: boolean;
+  timeZone: string;
   today: boolean;
 }) {
   const key = format(date, 'yyyy-MM-dd');
@@ -84,12 +97,16 @@ function MonthCell({
     >
       <button
         aria-current={today ? 'date' : undefined}
-        aria-label={format(date, 'EEEE, MMMM d')}
+        aria-label={dayLabel(date, locale, timeZone)}
         className="frog-calendar__month-date fb-slide-none"
         onClick={onOpenDay}
         type="button"
       >
-        {date.getDate() === 1 ? format(date, 'MMM d') : format(date, 'd')}
+        {date.getDate() === 1
+          ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone }).format(
+              date,
+            )
+          : date.getDate()}
       </button>
       {loading
         ? Array.from({ length: SKELETON_MONTH_BARS }, (_, index) => (
@@ -185,7 +202,12 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
     >
       <div className="frog-calendar__month-weekdays">
         {days.slice(0, 7).map((day) => (
-          <strong key={day.toISOString()}>{format(day, 'EEE')}</strong>
+          <strong key={day.toISOString()}>
+            {new Intl.DateTimeFormat(props.locale ?? 'en-US', {
+              timeZone: calendar.range.timeZone,
+              weekday: 'short',
+            }).format(day)}
+          </strong>
         ))}
       </div>
       <div className="frog-calendar__month-grid" ref={grid.ref}>
@@ -208,8 +230,10 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                     inMonth={key.startsWith(month)}
                     key={key}
                     loading={props.loading}
+                    locale={props.locale ?? 'en-US'}
                     onOpenDay={() => calendar.openDay(key)}
                     placing={placing.has(key)}
+                    timeZone={calendar.range.timeZone}
                     today={key === today}
                   />
                 );
@@ -222,6 +246,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                   days={weekDays}
                   events={events}
                   isBar={isBar}
+                  now={now}
                   renderEvent={props.renderEvent}
                   selectedId={props.selectedId}
                   top={MONTH_SLOT_METRICS.dateHeader}
@@ -235,8 +260,8 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                       canEdit={canEdit}
                       cell={key}
                       cells={cellsOn(key)}
-                      dialogLabel={format(day, 'EEEE, MMMM d')}
-                      heading={format(day, 'EEEE, MMMM d')}
+                      dialogLabel={dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
+                      heading={dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
                       key={key}
                       layout={LINE}
                       onOpenDay={() => calendar.openDay(key)}

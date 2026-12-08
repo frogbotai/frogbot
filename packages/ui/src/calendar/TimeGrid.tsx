@@ -1,5 +1,6 @@
 'use client';
 
+import { TZDate } from '@date-fns/tz';
 import {
   DndContext,
   DragOverlay,
@@ -10,40 +11,56 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { format } from 'date-fns';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
 import { AllDayRow } from './AllDayRow.js';
-import { type CalendarEvent, getRangeDays, toDayItems } from './core/index.js';
+import { type CalendarEvent, dayKey, getRangeDays, toDayItems } from './core/index.js';
 import { allDayHeight, layoutWeekRow, packRows } from './core/layout/allDay.js';
+import {
+  hourPx,
+  initialScrollTop,
+  isNearNow,
+  stepZoom,
+  type WorkHours,
+} from './core/layout/scroll.js';
+import { formatEventTime, hourCycleFor, plainSpaces } from './core/locale.js';
 import { DayColumn } from './DayColumn.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_HOURS } from './skeleton.js';
 import { isAllDayEvent, placementDays, useCalendar, type UseCalendarProps } from './useCalendar.js';
+import { useNow } from './useNow.js';
 
 export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
+  /** Whether the all-day row shows every row instead of its cap; saved per user by the admin. */
+  allDayExpanded?: boolean;
+  /** The starting px of one hour (24–160, default 48); hours still grow to fill a tall grid. */
   hourHeight?: number;
   isAllDay?: (event: T) => boolean;
   /** Draws skeleton chips in every day while the first events load. */
   loading?: boolean;
+  onAllDayExpandedChange?: (expanded: boolean) => void;
+  /** Called with the new zoom step count when the user zooms with ⇧⌘. / ⇧⌘, / ⇧⌘0. */
+  onZoomChange?: (zoom: number) => void;
   /** Week and day pass the chip's layout; month and the all-day row pass none. */
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   /** The open record: drawn above the others and never folded into a "+N". */
   selectedId?: string | null;
-  /** Whether the all-day row shows every row instead of its cap; saved per user by the admin. */
-  allDayExpanded?: boolean;
-  onAllDayExpandedChange?: (expanded: boolean) => void;
+  /** Working hours in the display zone: shades the rest and sets where the grid opens. */
+  workHours?: WorkHours;
+  /** The user's zoom, in 8 px steps from `hourHeight`. */
+  zoom?: number;
 };
 
 const TIMES_PX = 64;
 const NARROW_CALENDAR_PX = 600;
-
 const DEFAULT_COLUMN_PX = 200;
+const MAX_SCROLL_TRIES = 30;
 
-function useColumnWidth(dayCount: number) {
+function useSize(axis: 'height' | 'width', fallback: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState<number | null>(null);
+  const [size, setSize] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const node = ref.current;
@@ -51,9 +68,9 @@ function useColumnWidth(dayCount: number) {
     if (!node) return;
 
     const measure = () => {
-      const total = node.getBoundingClientRect().width;
+      const px = axis === 'width' ? node.getBoundingClientRect().width : node.clientHeight;
 
-      if (total > 0) setWidth(total / dayCount);
+      if (px > 0) setSize(px);
     };
 
     measure();
@@ -65,9 +82,27 @@ function useColumnWidth(dayCount: number) {
     observer.observe(node);
 
     return () => observer.disconnect();
-  }, [dayCount]);
+  }, [axis]);
 
-  return { ref, width: width ?? DEFAULT_COLUMN_PX };
+  return { measured: size !== null, ref, size: size ?? fallback };
+}
+
+function minutesIn(instant: number, timeZone: string) {
+  const zoned = new TZDate(instant, timeZone);
+
+  return zoned.getHours() * 60 + zoned.getMinutes();
+}
+
+function hourLabel(hour: number, locale: string) {
+  return hourCycleFor(locale) === 'h12'
+    ? plainSpaces(
+        new Intl.DateTimeFormat(locale, {
+          hour: 'numeric',
+          hourCycle: 'h12',
+          timeZone: 'UTC',
+        }).format(Date.UTC(2000, 0, 1, hour)),
+      )
+    : String(hour).padStart(2, '0');
 }
 
 export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
@@ -75,6 +110,8 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const dayCount = props.mode === 'day' ? 1 : 7;
   const days = getRangeDays(calendar.range, dayCount);
+  const locale = props.locale ?? 'en-US';
+  const displayZone = props.timeZone ?? 'UTC';
   const isAllDay =
     props.isAllDay ??
     ((event: T) =>
@@ -82,8 +119,17 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
 
   const timed = calendar.cells.filter(({ event }) => !isAllDay(event));
   const active = calendar.events.find((event) => event.id === calendar.activeId);
-  const hourHeight = props.hourHeight ?? 56;
-  const columns = useColumnWidth(dayCount);
+  const columns = useSize('width', DEFAULT_COLUMN_PX * dayCount);
+  const columnPx = columns.size / dayCount;
+  const scroll = useSize('height', 0);
+  const [ownZoom, setOwnZoom] = useState(0);
+  const zoom = props.zoom ?? ownZoom;
+  const hour = hourPx({ availableHeight: scroll.size, hourHeight: props.hourHeight, zoom });
+  const now = useNow();
+  const today = now === null ? null : dayKey(now, displayZone);
+  const keys = days.map((day) => format(day, 'yyyy-MM-dd'));
+  const todayShown = today !== null && keys.includes(today);
+  const nowMinute = now === null || !todayShown ? null : minutesIn(now, displayZone);
   const [ownExpanded, setOwnExpanded] = useState(false);
   const expanded = props.allDayExpanded ?? ownExpanded;
   const setExpanded = (next: boolean) => {
@@ -96,7 +142,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   );
 
   const allDayItems = toDayItems([...allDayEvents.values()], calendar.range);
-  const cap = columns.width * dayCount + TIMES_PX < NARROW_CALENDAR_PX ? 3 : 4;
+  const cap = columns.size + TIMES_PX < NARROW_CALENDAR_PX ? 3 : 4;
   const allDayLayout = layoutWeekRow(allDayItems, packRows(allDayItems), {
     cap: expanded ? Infinity : cap,
     days: dayCount,
@@ -105,20 +151,89 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   });
 
   const allDayPx = allDayHeight(allDayLayout.rows, { cap, expanded });
-  const scroller = useRef<HTMLDivElement>(null);
-  const allDayRow = useRef<HTMLDivElement>(null);
-  const drawnAllDayPx = useRef<number | null>(null);
+  const topMinute = useRef<number | null>(null);
+  const shownHour = useRef(hour);
+  const opening = `${calendar.range.start}|${props.mode}|${!todayShown && timed.length > 0}`;
 
   useLayoutEffect(() => {
-    const drawn = allDayRow.current?.getBoundingClientRect().height ?? 0;
-    const change = drawnAllDayPx.current === null ? 0 : drawn - drawnAllDayPx.current;
+    let tries = 0;
+    let frame = 0;
 
-    drawnAllDayPx.current = drawn;
+    const open = () => {
+      const node = scroll.ref.current;
 
-    if (change && scroller.current && calendar.activeId === null) {
-      scroller.current.scrollTop += change;
+      if (!node) return;
+
+      if (node.clientHeight === 0 && tries++ < MAX_SCROLL_TRIES) {
+        frame = requestAnimationFrame(open);
+
+        return;
+      }
+
+      const current = Date.now();
+      const zoneToday = dayKey(current, displayZone);
+      const firstEventMinutes = timed.length
+        ? Math.min(
+            ...timed.map(({ start }) => minutesIn(Date.parse(start), calendar.range.timeZone)),
+          )
+        : undefined;
+
+      const px = hourPx({
+        availableHeight: node.clientHeight,
+        hourHeight: props.hourHeight,
+        zoom,
+      });
+
+      const target = initialScrollTop({
+        firstEventMinutes,
+        hourPx: px,
+        nowMinutes: keys.includes(zoneToday) ? minutesIn(current, displayZone) : null,
+        visibleHeight: node.clientHeight,
+        workStart: props.workHours?.start,
+      });
+
+      node.scrollTop = target;
+      topMinute.current = (target / px) * 60;
+    };
+
+    open();
+
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reopens when the date or mode changes, or once when a range's first events arrive; never after a save or a drag
+  }, [opening]);
+
+  useLayoutEffect(() => {
+    const node = scroll.ref.current;
+
+    if (node && topMinute.current !== null && shownHour.current !== hour) {
+      node.scrollTop = (topMinute.current / 60) * hour;
     }
-  }, [allDayPx, calendar.activeId]);
+
+    shownHour.current = hour;
+  }, [hour, scroll.ref]);
+
+  const zoomBy = (direction: -1 | 0 | 1) => {
+    const next = stepZoom(zoom, direction, {
+      availableHeight: scroll.size,
+      hourHeight: props.hourHeight,
+    });
+
+    if (next === zoom) return;
+
+    setOwnZoom(next);
+    props.onZoomChange?.(next);
+  };
+
+  const onKeyDown = (keyboard: KeyboardEvent) => {
+    if (!keyboard.shiftKey || !(keyboard.metaKey || keyboard.ctrlKey)) return;
+
+    const direction = { Comma: -1, Digit0: 0, Period: 1 }[keyboard.code] as -1 | 0 | 1 | undefined;
+
+    if (direction === undefined) return;
+
+    keyboard.preventDefault();
+    zoomBy(direction);
+  };
 
   return (
     <DndContext
@@ -130,13 +245,44 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
     >
       <div
         className={`frog-calendar__time-grid${dayCount === 1 ? ' frog-calendar__time-grid--day' : ''}`}
-        style={{ '--frog-calendar-days': dayCount } as CSSProperties}
+        onKeyDown={onKeyDown}
+        style={
+          { '--frog-calendar-days': dayCount, '--frog-calendar-hour': `${hour}px` } as CSSProperties
+        }
       >
         <div className="frog-calendar__days-header">
           <span />
-          {days.map((day) => (
-            <strong key={day.toISOString()}>{format(day, 'EEE d')}</strong>
-          ))}
+          {days.map((day, index) => {
+            const key = keys[index];
+            const isToday = key === today;
+
+            return (
+              <button
+                aria-current={isToday ? 'date' : undefined}
+                aria-label={new Intl.DateTimeFormat(locale, {
+                  day: 'numeric',
+                  month: 'long',
+                  timeZone: calendar.range.timeZone,
+                  weekday: 'long',
+                }).format(day)}
+                className={[
+                  'frog-calendar__day-name fb-slide-none',
+                  today !== null && key < today && 'frog-calendar__day-name--past',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                key={key}
+                onClick={() => calendar.openDay(key)}
+                type="button"
+              >
+                {new Intl.DateTimeFormat(locale, {
+                  timeZone: calendar.range.timeZone,
+                  weekday: 'short',
+                }).format(day)}{' '}
+                <span className="frog-calendar__day-number">{day.getDate()}</span>
+              </button>
+            );
+          })}
         </div>
         <AllDayRow
           activeId={calendar.activeId}
@@ -146,6 +292,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
           expanded={expanded && allDayLayout.rows > cap}
           height={allDayPx}
           layout={allDayLayout}
+          now={now}
           onExpandedChange={setExpanded}
           placing={
             calendar.placement?.kind === 'day'
@@ -153,36 +300,52 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
               : new Set()
           }
           renderEvent={props.renderEvent}
-          rowRef={allDayRow}
           selectedId={props.selectedId}
         />
-        <div className="frog-calendar__time-scroll" ref={scroller}>
-          <div className="frog-calendar__times" style={{ height: hourHeight * 24 }}>
-            {Array.from({ length: 24 }, (_, hour) => (
-              <span key={hour} style={{ top: hour * hourHeight }}>
-                {format(new Date(2000, 0, 1, hour), 'ha')}
+        <div
+          className="frog-calendar__time-scroll"
+          onScroll={(scrolled) => {
+            topMinute.current = (scrolled.currentTarget.scrollTop / hour) * 60;
+          }}
+          ref={scroll.ref}
+          tabIndex={-1}
+        >
+          <div className="frog-calendar__times">
+            {Array.from({ length: 23 }, (_, index) => index + 1).map((label) => (
+              <span
+                data-near-now={isNearNow(label, nowMinute) || undefined}
+                key={label}
+                style={{ top: label * hour }}
+              >
+                {hourLabel(label, locale)}
               </span>
             ))}
+            {nowMinute !== null && now !== null ? (
+              <time className="frog-calendar__now-label" style={{ top: (nowMinute / 60) * hour }}>
+                {formatEventTime(now, undefined, { locale, timeZone: displayZone })}
+              </time>
+            ) : null}
           </div>
           <div
             className="frog-calendar__day-columns"
             ref={columns.ref}
             style={{ gridTemplateColumns: `repeat(${dayCount}, minmax(0, 1fr))` }}
           >
-            {days.map((day) => {
-              const key = format(day, 'yyyy-MM-dd');
+            {days.map((day, index) => {
+              const key = keys[index];
 
               return (
                 <DayColumn
                   activeId={calendar.activeId}
                   canCreate={Boolean(props.onCreate)}
                   canEdit={props.canEdit ?? (() => true)}
-                  columnPx={columns.width}
+                  columnPx={columnPx}
                   create={calendar.handlers.create}
                   date={day}
-                  hourHeight={hourHeight}
+                  hourHeight={hour}
                   key={key}
-                  nowTimeZone={props.timeZone ?? 'UTC'}
+                  now={now}
+                  nowTimeZone={displayZone}
                   placement={calendar.placement}
                   renderEvent={props.renderEvent}
                   resizable={calendar.resizable}
@@ -191,6 +354,8 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
                   selectedId={props.selectedId}
                   snap={props.snap ?? 30}
                   timeZone={calendar.range.timeZone}
+                  todayShown={todayShown}
+                  workHours={props.workHours}
                 />
               );
             })}
@@ -203,11 +368,11 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
             >
               {days.map((day, index) => (
                 <div className="frog-calendar__skeleton-day" key={day.toISOString()}>
-                  {SKELETON_HOURS.filter((_, slot) => (slot + index) % 2 === 0).map((hour) => (
+                  {SKELETON_HOURS.filter((_, slot) => (slot + index) % 2 === 0).map((at) => (
                     <Skeleton
                       className="frog-calendar__skeleton-chip"
-                      key={hour}
-                      style={{ height: hourHeight, top: hour * hourHeight }}
+                      key={at}
+                      style={{ height: hour, top: at * hour }}
                     />
                   ))}
                 </div>
