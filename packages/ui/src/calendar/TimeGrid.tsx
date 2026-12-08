@@ -154,6 +154,18 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const topMinute = useRef<number | null>(null);
   const shownHour = useRef(hour);
   const opening = `${calendar.range.start}|${props.mode}|${timed.length > 0}`;
+  const allDayRow = useRef<HTMLDivElement>(null);
+  const drawnAllDayPx = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const drawn = allDayRow.current?.getBoundingClientRect().height ?? 0;
+    const change = drawnAllDayPx.current === null ? 0 : drawn - drawnAllDayPx.current;
+    const node = scroll.ref.current;
+
+    drawnAllDayPx.current = drawn;
+
+    if (change && node && calendar.activeId === null) node.scrollTop += change;
+  }, [allDayPx, calendar.activeId, scroll.ref]);
 
   useLayoutEffect(() => {
     let tries = 0;
@@ -300,6 +312,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
               : new Set()
           }
           renderEvent={props.renderEvent}
+          rowRef={allDayRow}
           selectedId={props.selectedId}
         />
         <div

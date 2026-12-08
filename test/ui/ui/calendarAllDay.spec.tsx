@@ -10,7 +10,10 @@ import { TimeGrid } from '../../../packages/ui/src/calendar/TimeGrid.js';
 
 type Event = { end?: string; id: string; start: string; title: string };
 
-const css = readFileSync('packages/ui/src/calendar/calendar.css', 'utf8');
+const css = ['calendar.css', 'calendar-days.css']
+  .map((file) => readFileSync(`packages/ui/src/calendar/${file}`, 'utf8'))
+  .join('\n');
+
 const rules = (selector: string) =>
   [...css.matchAll(new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*{([^}]*)}`, 'g'))].map(
     (match) => match[1],

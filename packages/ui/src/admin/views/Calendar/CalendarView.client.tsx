@@ -44,6 +44,7 @@ import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
+import { timeLabelFor } from './timeLabel.js';
 
 const LIMIT = 1000;
 
@@ -81,28 +82,6 @@ export type CalendarEventProps = {
 };
 
 const isEmptyArray = (value: unknown) => Array.isArray(value) && value.length === 0;
-
-function timeLabelFor(
-  row: Row,
-  layout: CalendarEventLayout | undefined,
-  options: { locale: string; timeZone: string },
-) {
-  const start = formatEventTime(row.start, undefined, options);
-
-  if (layout?.variant === 'line') return start;
-
-  const grid = layout?.variant === 'grid' ? layout : undefined;
-
-  if (grid?.startsBefore && grid.endsAfter) return '↦';
-
-  if (grid?.startsBefore && row.end) return `↦ ${formatEventTime(row.end, undefined, options)}`;
-
-  if (grid?.endsAfter) return `${start} ↦`;
-
-  if (grid?.density === 'compact') return start;
-
-  return formatEventTime(row.start, row.end, options);
-}
 
 function CalendarDocumentEvent({
   cardColumns,
