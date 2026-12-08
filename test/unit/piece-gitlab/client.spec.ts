@@ -89,6 +89,46 @@ describe('GitLab client', () => {
     ]);
   });
 
+  it.each(['docs/日本語.md', 'emoji😀.md', 'café/naïve.md'])(
+    'reads and commits the non-ASCII path %s',
+    async (filePath) => {
+      const { requests } = installGitlab((request) =>
+        request.method === 'GET' && request.url.pathname.endsWith('/raw')
+          ? new Response('x')
+          : undefined,
+      );
+
+      const encoded = `/gitlab/api/v4/projects/3/repository/files/${encodeURIComponent(filePath)}`;
+
+      await gitlab.getRawFile({ input: { project: 3, filePath }, req });
+
+      await expect(
+        gitlab.createOrUpdateFile({
+          input: { project: 3, filePath, branch: 'main', content: 'x', commitMessage: 'Add' },
+          req,
+        }),
+      ).resolves.toMatchObject({ created: true });
+
+      expect(requests.map(({ method, url }) => `${method} ${url.pathname}`)).toEqual([
+        `GET ${encoded}/raw`,
+        `GET ${encoded}`,
+        `POST ${encoded}`,
+      ]);
+    },
+  );
+
+  it.each(['/projects/%00', '/projects/%1f', '/projects/%7f', '/projects/%5c..'])(
+    'refuses the escaped control or backslash in %s',
+    async (path) => {
+      const { transport } = installGitlab();
+
+      await expect(client().request(path, {} as never)).rejects.toThrow(
+        'URL must target the GitLab API.',
+      );
+      expect(transport).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     'https://evil.example/projects',
     '//evil.example/projects',
