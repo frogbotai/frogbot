@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CollectionQueryWidget } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/index.js';
 
 vi.mock('@payloadcms/ui', () => ({
-  toast: { error: vi.fn() },
+  toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
+  useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   useConfig: () => ({ config: { routes: { api: '/api' } } }),
 }));
 

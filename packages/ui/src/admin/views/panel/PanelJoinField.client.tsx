@@ -3,14 +3,7 @@
 import '../records/records.css';
 
 import { getTranslation } from '@payloadcms/translations';
-import {
-  toast,
-  useAuth,
-  useConfig,
-  useDocumentInfo,
-  useTranslation,
-  withCondition,
-} from '@payloadcms/ui';
+import { useAuth, useConfig, useDocumentInfo, useTranslation, withCondition } from '@payloadcms/ui';
 import type { ClientField, JoinFieldClient, Where } from 'payload';
 import { flattenTopLevelFields, formatAdminURL } from 'payload/shared';
 import * as qs from 'qs-esm';
@@ -18,6 +11,7 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 're
 
 import { PanelSection } from '../../elements/PanelSection/index.client.js';
 import { getPath, setPath } from '../cells.js';
+import { useNotify } from '../notify.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
 import { useToggleDone } from '../records/useRecordState.js';
@@ -71,6 +65,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
   const { config, getEntityConfig } = useConfig();
   const { permissions } = useAuth();
   const { i18n } = useTranslation();
+  const report = useNotify();
   const collectionConfig =
     usePanelLayout()?.collectionConfig ?? getEntityConfig({ collectionSlug });
 
@@ -142,8 +137,8 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
   }, [drafting]);
 
   useEffect(() => {
-    void load(1).catch(() => toast.error('Could not load the related records'));
-  }, [load]);
+    void load(1).catch((error: unknown) => report.error(error));
+  }, [load, report]);
 
   const { isDone, toggle } = useToggleDone<Row>({
     collectionSlug,
@@ -187,7 +182,12 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
 
       if (!response?.ok || !result?.doc) {
         setDraft(undefined);
-        toast.error(result?.errors?.[0]?.message ?? `Could not add the ${singular.toLowerCase()}`);
+
+        report.error(
+          result?.errors?.[0]?.message ??
+            report.t('frogbot:toastCouldNotAdd', { object: singular.toLowerCase() }),
+        );
+
         create(data, { from: 'panel' });
 
         return;

@@ -206,6 +206,7 @@ test('day view shows the local day', async ({ page }, testInfo) => {
 });
 
 test('a month drag keeps the time of day', async ({ page }, testInfo) => {
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await page.setViewportSize(tall);
   await page.goto(calendar('month'));
 
@@ -232,6 +233,18 @@ test('a month drag keeps the time of day', async ({ page }, testInfo) => {
       dueAt: '2026-09-10T21:00:00.000Z',
       endsAt: '2026-09-10T22:00:00.000Z',
     });
+
+  const toast = page.locator('.payload-toast-item.fb-undo-toast', {
+    hasText: 'Moved Planning to Thu, Sep 10',
+  });
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+
+  await expect
+    .poll(() => task(page, 'planning'))
+    .toMatchObject({ dueAt: tasks.planning.dueAt, endsAt: tasks.planning.endsAt });
+  await expect(toast).toHaveCount(0);
+  await expect(page.locator('.fb-record-panel #field-title')).toHaveValue(tasks.planning.title);
 });
 
 test('a resize previews while dragging and saves the new end', async ({ page }, testInfo) => {

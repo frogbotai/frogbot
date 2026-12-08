@@ -1,28 +1,18 @@
 'use client';
 
-import { toast, useConfig } from '@payloadcms/ui';
+import { useConfig } from '@payloadcms/ui';
 import type { PopulateType } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 import { useCallback } from 'react';
 
 import { appendQuery } from '../cells.js';
+import { useNotify } from '../notify.js';
+import { useRecordLabels } from './recordLabels.js';
 import { createSaveQueue, type SavePatch } from './saveQueue.js';
+import { SaveRecordError } from './saveRecordError.js';
 
 /** A record as a view holds it. */
 export type SavedDoc = Record<string, unknown> & { id: number | string };
-
-/** A save the server refused, with its HTTP status and the body it answered with. */
-export class SaveRecordError extends Error {
-  body?: unknown;
-  status?: number;
-
-  constructor(message: string, status?: number, body?: unknown) {
-    super(message);
-    this.name = 'SaveRecordError';
-    this.status = status;
-    this.body = body;
-  }
-}
 
 /** Every view save on the page goes through this one queue. */
 export const pendingSaves = createSaveQueue<SavedDoc>();
@@ -75,6 +65,8 @@ export type SaveRecordProps = {
   patch: SavePatch;
   /** Payload's `populate`, so a card keeps its image and relationships. */
   populate?: PopulateType;
+  /** Reports nothing on failure, for a caller that reports it itself, such as an undo. */
+  quiet?: boolean;
   /** Runs the change again from the failure toast's Retry. Without it the toast has no Retry. */
   retry?: () => void;
 };
@@ -101,6 +93,8 @@ async function readFailure(response: Response): Promise<SaveRecordError> {
  */
 export function useSaveRecord() {
   const { config } = useConfig();
+  const notify = useNotify();
+  const labels = useRecordLabels();
   const api = config.routes.api;
 
   return useCallback(
@@ -111,6 +105,7 @@ export function useSaveRecord() {
       id,
       patch,
       populate,
+      quiet = false,
       retry,
     }: SaveRecordProps): Promise<SavedDoc> => {
       const params = new URLSearchParams({ depth: String(depth) });
@@ -142,18 +137,14 @@ export function useSaveRecord() {
       try {
         return await pendingSaves.save({ key: `${collectionSlug}:${String(id)}`, patch, send });
       } catch (error) {
-        if (error instanceof Error && !toasted.has(error)) {
+        if (!quiet && error instanceof Error && !toasted.has(error)) {
           toasted.add(error);
-
-          toast.error(
-            error.message,
-            retry ? { action: { label: 'Retry', onClick: retry } } : undefined,
-          );
+          notify.error(error, { object: labels(collectionSlug).singular, retry });
         }
 
         throw error;
       }
     },
-    [api],
+    [api, labels, notify],
   );
 }

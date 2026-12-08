@@ -193,6 +193,27 @@ test.describe('editing', () => {
     await shoot(page, testInfo, 'timeline-moved');
   });
 
+  test('a drag offers Undo, which puts the bar back', async ({ page }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline());
+
+    const box = await boxOf(bar(page, tasks.plan.title));
+
+    await dragBy(page, box.x + box.width / 2, box.y + box.height / 2, (await dayWidth(page)) * 3);
+
+    await expect
+      .poll(async () => (await task(page, 'plan')).dueAt)
+      .toBe(new Date(Date.parse(tasks.plan.dueAt) + 3 * DAY).toISOString());
+
+    await page
+      .locator('.payload-toast-item.fb-undo-toast', { hasText: `Moved ${tasks.plan.title}` })
+      .getByRole('button', { name: 'Undo' })
+      .click();
+
+    await expect.poll(async () => (await task(page, 'plan')).dueAt).toBe(tasks.plan.dueAt);
+    expect((await task(page, 'plan')).endsAt).toBe(tasks.plan.endsAt);
+  });
+
   test('dragging the right edge changes only the end', async ({ page }) => {
     await page.goto(timeline());
 

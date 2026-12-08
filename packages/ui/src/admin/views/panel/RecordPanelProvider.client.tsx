@@ -2,7 +2,6 @@
 
 import {
   ConfirmationModal,
-  toast,
   useConfig,
   useModal,
   useRouter,
@@ -23,6 +22,7 @@ import {
 } from 'react';
 
 import { shallowRouteState } from '../../utilities/shallowRoute.js';
+import { useNotify } from '../notify.js';
 import { getPanelSettings } from './config.js';
 import type {
   RecordPanelContextValue,
@@ -94,6 +94,7 @@ export function RecordPanelProvider({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation();
+  const report = useNotify();
   const { closeModal, openModal } = useModal();
   const adminRoute = config.routes.admin;
   const settings = getPanelSettings(getEntityConfig({ collectionSlug }));
@@ -236,11 +237,13 @@ export function RecordPanelProvider({
         return;
       }
 
-      if (state.mode === 'edit' && state.id === id) return;
+      const current = stateRef.current;
+
+      if (current.mode === 'edit' && current.id === id) return;
 
       guard(() => go({ id, mode: 'edit' }, parentsFor(options?.from)));
     },
-    [adminRoute, collectionSlug, enabled, go, guard, parentsFor, router, state],
+    [adminRoute, collectionSlug, enabled, go, guard, parentsFor, router],
   );
 
   const back = useCallback(() => {
@@ -275,7 +278,7 @@ export function RecordPanelProvider({
           }
 
           if (response?.status !== 403 && response?.status !== 404) {
-            toast.error(t('error:unspecific'));
+            report.error(t('error:unspecific'));
 
             return;
           }
@@ -284,7 +287,7 @@ export function RecordPanelProvider({
         setStack([]);
       })();
     });
-  }, [config.routes.api, go, guard, stack, t]);
+  }, [config.routes.api, go, guard, report, stack, t]);
 
   const create = useCallback<RecordPanelContextValue['create']>(
     (initialData, options) => {

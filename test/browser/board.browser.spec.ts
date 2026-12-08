@@ -613,7 +613,7 @@ test('a failed save returns the card to its column with the error and Retry', as
 
   await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
 
-  const toast = page.locator('.payload-toast-item', { hasText: 'Not today' });
+  const toast = page.locator('.payload-toast-item', { hasText: "Couldn't save" });
 
   await expect(toast).toBeVisible();
   await expect(titles(page, 'Todo')).toHaveText(['Refused']);
@@ -623,6 +623,97 @@ test('a failed save returns the card to its column with the error and Retry', as
   await toast.getByRole('button', { name: 'Retry' }).click();
   await expect(titles(page, 'Done')).toHaveText(['Refused']);
   await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
+const undoToast = (page: Page, text: string | RegExp) =>
+  page.locator('.payload-toast-item.fb-undo-toast', { hasText: text });
+
+test('a move offers Undo, and quick moves merge into one toast that puts every card back', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'First' });
+  await create(page, { status: 'todo', title: 'Second' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+  await expect(undoToast(page, 'Moved First to Done')).toBeVisible();
+
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+
+  const merged = undoToast(page, '2 stories moved');
+
+  await expect(merged).toBeVisible();
+  await expect(page.locator('.fb-undo-toast')).toHaveCount(1);
+
+  await merged.getByRole('button', { name: 'Undo' }).click();
+  await expect(titles(page, 'Todo')).toHaveText(['First', 'Second']);
+  await expect(titles(page, 'Done')).toHaveCount(0);
+  await expect(merged).toHaveCount(0);
+  await expect
+    .poll(async () => (await stored(page)).map(({ status }) => status))
+    .toEqual(['todo', 'todo']);
+});
+
+test('deleting from the panel in a trash collection skips the confirm, and Undo restores it', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Keep me' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await titles(page, 'Todo').first().click();
+
+  const panel = page.locator('.fb-record-panel');
+
+  await expect(panel.locator('#field-title')).toHaveValue('Keep me');
+  await panel.getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
+
+  await expect(page.locator(`#fb-record-panel-delete-${storiesSlug}`)).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  await expect(titles(page, 'Todo')).toHaveCount(0);
+  await expect.poll(async () => (await stored(page)).length).toBe(0);
+
+  const toast = undoToast(page, 'Story deleted');
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(titles(page, 'Todo')).toHaveText(['Keep me']);
+  await expect(panel.locator('#field-title')).toHaveValue('Keep me');
+  await expect
+    .poll(async () => (await stored(page)).map(({ title }) => title))
+    .toEqual(['Keep me']);
+});
+
+test('an undo toast stays while hovered, closes 5 s after leaving, and fits a phone', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setViewportSize({ height: 844, width: 390 });
+  await create(page, { status: 'todo', title: 'Phone' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await titles(page, 'Todo').first().click();
+  await page.locator('.fb-record-panel').getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
+
+  const toast = undoToast(page, 'Story deleted');
+
+  await toast.hover();
+  await page.clock.runFor(10_000);
+  await expect(toast).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(toast).toBeVisible();
+
+  const box = (await toast.boundingBox())!;
+  const undo = (await toast.getByRole('button', { name: 'Undo' }).boundingBox())!;
+
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(undo.height).toBeGreaterThanOrEqual(24);
+
+  await page.mouse.move(195, 100);
+  await page.clock.runFor(4_000);
+  await expect(toast).toBeVisible();
+  await page.clock.runFor(1_500);
+  await expect(toast).toHaveCount(0);
 });
 
 test('asks before closing the tab while a save is pending', async ({ page }) => {

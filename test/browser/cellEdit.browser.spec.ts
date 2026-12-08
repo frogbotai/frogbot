@@ -337,7 +337,15 @@ test('a failed checkbox save shows the error and puts the box back', async ({ pa
   await page.route('**/api/tasks/*', (route) =>
     route.request().method() === 'PATCH'
       ? route.fulfill({
-          body: JSON.stringify({ errors: [{ message: 'Tasks are frozen' }] }),
+          body: JSON.stringify({
+            errors: [
+              {
+                data: { errors: [{ message: 'Tasks are frozen', path: 'completed' }] },
+                message: 'The following field is invalid: completed',
+                name: 'ValidationError',
+              },
+            ],
+          }),
           contentType: 'application/json',
           status: 400,
         })
@@ -478,4 +486,27 @@ test('shoots the deals list editing a money and a select cell', async ({ page })
       await expect(editor(stage)).toHaveCount(0);
     }
   }
+});
+
+test('a cell edit offers Undo, which puts the old value back', async ({ page }) => {
+  const name = `Undo ${stamp()}`;
+  const deal = await create(page, 'deals', { name, amount: 1000, stage: 'lead' });
+
+  await openDeals(page, name);
+
+  const stage = cell(page, name, 'stage');
+  await stage.click();
+  await page.keyboard.type('Won');
+  await expect(page.locator('.rs__menu')).toContainText('Won');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+
+  const toast = page.locator('.payload-toast-item.fb-undo-toast', {
+    hasText: 'Stage changed to Won',
+  });
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await stored(page, 'deals', deal.id)).stage).toBe('lead');
+  await expect(stage).toContainText('Lead');
+  await expect(toast).toHaveCount(0);
 });

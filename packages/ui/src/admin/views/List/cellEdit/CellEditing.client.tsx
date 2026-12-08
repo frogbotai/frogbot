@@ -1,13 +1,23 @@
 'use client';
 
-import { useAuth, useConfig, useRouter } from '@payloadcms/ui';
+import { getTranslation } from '@payloadcms/translations';
+import { useAuth, useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 
+import { type Translate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
-import { CellEditor, type CellEditorDone, type CellEditorHandle } from './CellEditor.client.js';
+import { useRecordLabels } from '../../records/recordLabels.js';
+import { useUndoableChange } from '../../undo/useUndoableChange.js';
+import { cellChangeLabel } from './cellChangeLabel.js';
+import {
+  CellEditor,
+  type CellEditorDone,
+  type CellEditorHandle,
+  type CellEditorSaved,
+} from './CellEditor.client.js';
 import { resolveFieldAtPath } from './fieldPath.js';
 
 type ActiveCell = {
@@ -77,7 +87,7 @@ function focusCell(td: HTMLTableCellElement | undefined) {
  * server-rendered cells; only the cell being edited mounts a `CellEditor`. Click, Enter, F2 or
  * typing on a focused cell starts an edit; Tab saves and moves on, wrapping to the next row. A
  * saved cell keeps its editor, read-only, until the refreshed rows arrive, so the new value never
- * flashes back to the old one.
+ * flashes back to the old one. Each save offers Undo, which puts the cell's old value back.
  */
 export function CellEditing({
   cells,
@@ -95,6 +105,11 @@ export function CellEditing({
   const { permissions } = useAuth();
   const router = useRouter();
   const panel = useRecordPanel();
+  const locale = useLocale();
+  const { i18n } = useTranslation();
+  const t = i18n.t as Translate;
+  const undo = useUndoableChange();
+  const labels = useRecordLabels();
   const [active, setActive] = useState<ActiveCell>();
   const [settling, setSettling] = useState<ActiveCell[]>([]);
   const [refreshing, startTransition] = useTransition();
@@ -102,7 +117,9 @@ export function CellEditing({
   const handleRef = useRef<CellEditorHandle | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
-  const fields = getEntityConfig({ collectionSlug })?.fields ?? [];
+  const collection = getEntityConfig({ collectionSlug });
+  const fields = collection?.fields ?? [];
+  const drafts = Boolean(collection?.versions?.drafts);
   const columnsKey = columns
     .filter((path) => resolveFieldAtPath<ClientField>(fields, path)?.field.type !== 'checkbox')
     .join('\n');
@@ -280,23 +297,63 @@ export function CellEditing({
     setSettling([]);
   }, [refreshing]);
 
-  const onSaved = useCallback(() => {
-    const saved = activeRef.current;
-    const id = saved?.rowId;
+  const refresh = useCallback(
+    (id: string | undefined) => {
+      if (id) panelRef.current.reload(id);
 
-    if (saved) {
-      setSettling((current) => [
-        ...current.filter((cell) => cellKey(cell) !== cellKey(saved)),
-        saved,
-      ]);
-    }
+      const { pathname, search } = window.location;
 
-    if (id) panelRef.current.reload(id);
+      startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+    },
+    [router],
+  );
 
-    const { pathname, search } = window.location;
+  const onSaved = useCallback(
+    ({ after, before, id, path }: CellEditorSaved) => {
+      const saved = activeRef.current;
 
-    startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
-  }, [router]);
+      if (saved) {
+        setSettling((current) => [
+          ...current.filter((cell) => cellKey(cell) !== cellKey(saved)),
+          saved,
+        ]);
+      }
+
+      refresh(id);
+
+      const field = resolveFieldAtPath<ClientField>(
+        getEntityConfig({ collectionSlug })?.fields ?? [],
+        path,
+      )?.field;
+
+      if (!field) return;
+
+      undo.offer({
+        changes: [
+          undo.record({
+            before: { ...before, ...(drafts ? { _status: 'draft' } : {}) },
+            collectionSlug,
+            id,
+            onReverted: () => refresh(id),
+            save: { extraQuery: { locale: locale?.code, ...(drafts ? { draft: true } : {}) } },
+          }),
+        ],
+        kind: 'edited',
+        label: (count) =>
+          count > 1
+            ? t('frogbot:toastChangedMany', { count, objects: labels(collectionSlug).plural })
+            : cellChangeLabel({
+                after,
+                field,
+                label: (value) => getTranslation(value, i18n),
+                path,
+                t,
+              }),
+        view: `list:${collectionSlug}`,
+      });
+    },
+    [collectionSlug, drafts, getEntityConfig, i18n, labels, locale?.code, refresh, t, undo],
+  );
 
   const onDone = useCallback(
     (done: CellEditorDone) => {
