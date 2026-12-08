@@ -19,7 +19,7 @@ export const devRuntime: DevRuntime = {
   start(app, _slot, port) {
     const child = spawn(
       process.execPath,
-      [resolveNextBin(app.dir), 'dev', ...nextDevArgs(['-p', String(port), '-H', HOST])],
+      [resolveNextBin(app.dir), 'dev', ...nextDevArgs(['-p', String(port), '-H', HOST], app.env)],
       {
         cwd: app.dir,
         detached: true,
