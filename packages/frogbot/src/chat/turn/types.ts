@@ -37,9 +37,10 @@ export type PendingCall = {
   input: unknown;
   /**
    * Set when the call waits for a person to approve it, with the reason shown to them. `grant` is
-   * set when they may allow it for the whole chat (`scope: 'chat'`), not only once.
+   * set when they may allow it for the whole chat (`scope: 'chat'`), not only once. `switchMode`
+   * is the mode a hook offers to switch to when they approve, sent back as the answer's `mode`.
    */
-  approval?: { reason?: string; grant?: ToolGrant };
+  approval?: { reason?: string; grant?: ToolGrant; switchMode?: string };
   messageId: string;
   chatId: DocID;
   agentSlug: string;

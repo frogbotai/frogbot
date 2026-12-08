@@ -11,7 +11,7 @@ import { withAgentAccessChecked } from '../../agents/service.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
-import type { ToolApprovalDescriptor, ToolGrant } from '../../tools/approval.js';
+import type { ToolApprovalDescriptor, ToolApprovalOffer } from '../../tools/approval.js';
 import { readApprovalMode } from '../../tools/approval.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -73,7 +73,7 @@ function describeApprovals({
   offers,
   mode,
 }: {
-  offers: ReadonlyMap<string, ToolGrant>;
+  offers: ReadonlyMap<string, ToolApprovalOffer>;
   mode: string | undefined;
 }) {
   return new TransformStream<UIMessageChunk, UIMessageChunk>({
@@ -84,9 +84,8 @@ function describeApprovals({
         return;
       }
 
-      const grant = offers.get(chunk.toolCallId);
       const descriptor: ToolApprovalDescriptor = {
-        ...(grant ? { grant } : {}),
+        ...offers.get(chunk.toolCallId),
         ...(mode === undefined ? {} : { mode }),
       };
 
@@ -147,7 +146,7 @@ export async function streamTurn({
     ...mode,
   };
 
-  const grantOffers = new Map<string, ToolGrant>();
+  const approvalOffers = new Map<string, ToolApprovalOffer>();
 
   const afterTurn = (outcome: TurnOutcome, message?: UIMessage) =>
     runAfterTurn({
@@ -195,7 +194,7 @@ export async function streamTurn({
         replyCreatedAt,
         selection,
         clientTools,
-        grantOffers,
+        approvalOffers,
         ...(resumed ? { resumed } : {}),
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
@@ -282,7 +281,7 @@ export async function streamTurn({
                 part.type === 'finish'
                   ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
                   : undefined,
-            }).pipeThrough(describeApprovals({ offers: grantOffers, mode: selection.mode })),
+            }).pipeThrough(describeApprovals({ offers: approvalOffers, mode: selection.mode })),
           )
           .pipeThrough(
             runSummaries({

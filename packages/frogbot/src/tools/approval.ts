@@ -31,10 +31,16 @@ export type ToolApproval = (
 export type ToolGrant = { tool: string; key?: string };
 
 /**
- * What a call's approval request carries as its `descriptor`: the grant a person may allow for
- * the whole chat, if any, and the mode the call was made in.
+ * What a run offers the person answering one call: the grant they may allow for the whole chat,
+ * and the mode approving switches the chat to.
  */
-export type ToolApprovalDescriptor = { grant?: ToolGrant; mode?: string };
+export type ToolApprovalOffer = { grant?: ToolGrant; switchMode?: string };
+
+/**
+ * What a call's approval request carries as its `descriptor`: its offer, and the mode the call
+ * was made in.
+ */
+export type ToolApprovalDescriptor = ToolApprovalOffer & { mode?: string };
 
 export type ToolApprovalOption = false | ToolApprovalMode | ToolApproval;
 
@@ -134,6 +140,13 @@ export function readGrantOffer(descriptor: unknown): ToolGrant | undefined {
   return typeof grant.key === 'string'
     ? { tool: grant.tool, key: grant.key }
     : { tool: grant.tool };
+}
+
+/** The mode approving the call switches the chat to, from its approval request's `descriptor`. */
+export function readSwitchMode(descriptor: unknown): string | undefined {
+  return isRecord(descriptor) && typeof descriptor.switchMode === 'string'
+    ? descriptor.switchMode
+    : undefined;
 }
 
 /** The mode an approval request's `descriptor` says its call was made in. */

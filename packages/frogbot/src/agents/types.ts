@@ -32,7 +32,7 @@ import type {
   PieceTriggerReference,
 } from '../pieces/types.js';
 import type { SkillConfig } from '../skills/types.js';
-import type { ToolGrant } from '../tools/approval.js';
+import type { ToolApprovalOffer } from '../tools/approval.js';
 import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -236,8 +236,11 @@ export type AgentCallOptions = {
   selection?: AgentSelection;
   clientTools?: ClientToolsOption;
   autoApprove?: boolean;
-  /** Set by chat turns: collects each call a person may allow for the chat, by tool call id. */
-  grantOffers?: Map<string, ToolGrant>;
+  /**
+   * Set by chat turns: collects what each call waiting for a person offers them (a chat grant, a
+   * mode switch), by tool call id.
+   */
+  approvalOffers?: Map<string, ToolApprovalOffer>;
   /**
    * Set by a chat turn that resumes after approvals: the mode those calls were made in. Their
    * `transformToolInput` reruns in it when the run checks the approved input.

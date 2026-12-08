@@ -219,6 +219,70 @@ describe('chat mode and chat grants', () => {
     );
   });
 
+  it('offers a hook ask a mode switch, without a chat grant, and the approval carries it', async () => {
+    control.decide = ({ tool, mode }) =>
+      tool.slug === 'note' && mode === 'plan'
+        ? { decision: 'ask', reason: 'Start building?', switchMode: 'build' }
+        : undefined;
+
+    control.decideLater = ({ tool }) =>
+      tool.slug === 'note' ? { decision: 'ask', switchMode: 'build' } : undefined;
+
+    model.respond({ toolCalls: [call('note')] });
+
+    const paused = await start({ mode: 'plan' });
+
+    expect(paused.body.pending?.[0]?.approval).toEqual({
+      reason: 'Start building?',
+      switchMode: 'build',
+    });
+
+    const refused = await settle(paused.body.chatId, {
+      toolCallId: 'call-note',
+      approved: true,
+      scope: 'chat',
+    });
+
+    expect([refused.status, refused.body.code]).toEqual([400, 'request.invalid']);
+
+    model.respond({ toolCalls: [call('lookup', 't-2')] }, { text: 'Building.' });
+
+    await expect(
+      settle(paused.body.chatId, { toolCallId: 'call-note', approved: true, mode: 'build' }),
+    ).resolves.toMatchObject({ status: 200, body: { status: 'completed' } });
+
+    expect(toolRuns.map(({ tool, mode }) => [tool, mode])).toEqual([
+      ['note', 'build'],
+      ['lookup', 'build'],
+    ]);
+    await expect(grants(paused.body.chatId)).resolves.toBeNull();
+  });
+
+  it('offers no mode switch when asking hooks disagree, or on allow', async () => {
+    control.decide = ({ tool }) =>
+      tool.slug === 'note' ? { decision: 'ask', switchMode: 'build' } : undefined;
+
+    control.decideLater = ({ tool }) =>
+      tool.slug === 'note' ? { decision: 'ask', switchMode: 'plan' } : undefined;
+
+    model.respond({ toolCalls: [call('note')] });
+
+    const split = await start({ mode: 'plan' });
+
+    expect(split.body.pending?.[0]?.approval).toEqual({ grant: { tool: 'note' } });
+
+    control.decide = ({ tool }) =>
+      tool.slug === 'close_ticket' ? { decision: 'allow', switchMode: 'build' } : undefined;
+
+    control.decideLater = undefined;
+    model.respond({ toolCalls: [call('close_ticket')] }, { text: 'Closed.' });
+
+    await expect(start({ mode: 'plan' })).resolves.toMatchObject({
+      body: { status: 'completed' },
+    });
+    expect(toolRuns.map(({ tool, mode }) => [tool, mode])).toEqual([['close_ticket', 'plan']]);
+  });
+
   it('runs an approved call whose transform reads mode after the approval switches mode', async () => {
     control.upperCaseIn = 'build';
     model.respond({ toolCalls: [call('close_ticket')] });

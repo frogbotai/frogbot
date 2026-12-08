@@ -8,7 +8,7 @@ import { chatToolRefiners, type toolRefiners } from '../../agents/toolHooks.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { readApprovalMode, readGrantOffer } from '../../tools/approval.js';
+import { readApprovalMode, readGrantOffer, readSwitchMode } from '../../tools/approval.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
@@ -75,10 +75,12 @@ function pendingApproval({
   descriptor?: unknown;
 }): NonNullable<PendingCall['approval']> {
   const grant = readGrantOffer(descriptor);
+  const switchMode = readSwitchMode(descriptor);
 
   return {
     ...(requestReason ? { reason: requestReason } : {}),
     ...(grant ? { grant } : {}),
+    ...(switchMode ? { switchMode } : {}),
   };
 }
 

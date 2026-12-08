@@ -144,6 +144,34 @@ describe('decideToolCall', () => {
     expect(logger.error).toHaveBeenCalledOnce();
   });
 
+  it('offers the mode switch that every asking hook agrees on, and rejects an empty one', async () => {
+    await expect(
+      decide({
+        beforeToolCall: [
+          () => ({ decision: 'allow', switchMode: 'plan' }),
+          () => ({ decision: 'ask', switchMode: 'build' }),
+          () => ({ decision: 'ask' }),
+        ],
+      }).verdict,
+    ).resolves.toEqual({ decision: 'ask', switchMode: 'build' });
+
+    await expect(
+      decide({
+        beforeToolCall: [
+          () => ({ decision: 'ask', switchMode: 'build' }),
+          () => ({ decision: 'ask', switchMode: 'auto' }),
+        ],
+      }).verdict,
+    ).resolves.toEqual({ decision: 'ask' });
+
+    const { verdict, logger } = decide({
+      beforeToolCall: [() => ({ decision: 'ask', switchMode: '' })],
+    });
+
+    await expect(verdict).resolves.toEqual({ decision: 'deny', reason: HOOK_DENIED });
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+
   it('leaves the call alone when every hook returns nothing', async () => {
     await expect(decide({ beforeToolCall: [() => undefined] }).verdict).resolves.toEqual({});
   });

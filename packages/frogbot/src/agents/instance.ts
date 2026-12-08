@@ -390,8 +390,17 @@ export function createAgentInstance(
             canAsk: options.clientTools?.approval === true,
           });
 
-          if (status.type === 'user-approval' && resolved.mode !== 'required') {
-            options.grantOffers?.set(toolCall.toolCallId, grant);
+          const switchMode = verdict?.decision === 'ask' ? verdict.switchMode : undefined;
+
+          if (status.type === 'user-approval') {
+            options.approvalOffers?.set(
+              toolCall.toolCallId,
+              switchMode !== undefined
+                ? { switchMode }
+                : resolved.mode === 'required'
+                  ? {}
+                  : { grant },
+            );
           }
 
           return status;

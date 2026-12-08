@@ -41,6 +41,12 @@ export type ToolCallDecision = {
    * asking hooks give the same keys run unasked in that chat. Default: the whole tool.
    */
   grantKey?: string;
+  /**
+   * On `ask`: approving the call also switches the chat to this mode, such as `build` when a
+   * person accepts a plan. Only the person's approval switches it; denying keeps the mode, and
+   * the call can't be allowed for the whole chat.
+   */
+  switchMode?: string;
 };
 
 /** Decides one call. Its input is read-only. Returning nothing leaves the call to the others. */
@@ -66,6 +72,7 @@ export type ToolCallVerdict = {
   decision?: ToolCallDecision['decision'];
   reason?: string;
   grantKey?: string;
+  switchMode?: string;
 };
 
 /** What the model reads when a hook denies a call without a reason, or a hook fails. */
@@ -251,6 +258,7 @@ export async function decideToolCall({
   const args = { ...base, tool: { slug: tool }, input: frozen(input) };
   let verdict: ToolCallVerdict = {};
   const askKeys: Array<string | null> = [];
+  const switchModes = new Set<string>();
 
   for (const hook of hooks.beforeToolCall ?? []) {
     let result: unknown;
@@ -281,7 +289,11 @@ export async function decideToolCall({
       return { decision: 'deny', reason: result.reason?.trim() || HOOK_DENIED };
     }
 
-    if (result.decision === 'ask') askKeys.push(result.grantKey ?? null);
+    if (result.decision === 'ask') {
+      askKeys.push(result.grantKey ?? null);
+
+      if (result.switchMode) switchModes.add(result.switchMode);
+    }
 
     if (!verdict.decision || RANK[result.decision] > RANK[verdict.decision]) {
       verdict = {
@@ -292,8 +304,13 @@ export async function decideToolCall({
   }
 
   const grantKey = askKeys.some((key) => key !== null) ? JSON.stringify(askKeys) : undefined;
+  const [switchMode] = switchModes.size === 1 ? switchModes : [];
 
-  return grantKey === undefined ? verdict : { ...verdict, grantKey };
+  return {
+    ...verdict,
+    ...(grantKey === undefined ? {} : { grantKey }),
+    ...(switchMode === undefined ? {} : { switchMode }),
+  };
 }
 
 function isDecision(value: unknown): value is ToolCallDecision {
@@ -302,7 +319,9 @@ function isDecision(value: unknown): value is ToolCallDecision {
     typeof value.decision === 'string' &&
     Object.hasOwn(RANK, value.decision) &&
     (value.reason === undefined || typeof value.reason === 'string') &&
-    (value.grantKey === undefined || typeof value.grantKey === 'string')
+    (value.grantKey === undefined || typeof value.grantKey === 'string') &&
+    (value.switchMode === undefined ||
+      (typeof value.switchMode === 'string' && value.switchMode.length > 0))
   );
 }
 
