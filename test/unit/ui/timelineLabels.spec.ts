@@ -48,7 +48,7 @@ describe('timeline labels', () => {
     ['month', 12],
   ] as const) {
     it(`keeps a one-day chip inside its day column at ${mode}, on the range's last day too`, () => {
-      const range = getTimelineRange({ date: '2026-12-08', scale: mode, timeZone: 'UTC' });
+      const range = getTimelineRange({ date: '2026-12-08', mode, timeZone: 'UTC' });
 
       for (const day of ['2026-12-09', range.days.at(-1) as string]) {
         const index = range.days.indexOf(day);
