@@ -526,7 +526,10 @@ test.describe('the task panel', () => {
       column('In progress').locator('.frog-board__card', { hasText: 'Book the launch review' }),
     ).toBeVisible();
     await expect(row(page, 'status').locator('.rs__single-value')).toHaveText('In progress');
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    const toasts = page.locator('[data-sonner-toast]');
+    await expect(toasts).toHaveCount(1);
+    await expect(toasts).toContainText('Task completed');
+    await expect(toasts.getByRole('button', { name: 'Undo' })).toBeVisible();
     await shootPanel(page, '06-completed-task-full');
   });
 
