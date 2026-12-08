@@ -175,7 +175,7 @@ export function toApprovalStatus({
 }: ResolvedToolApproval & {
   verdict?: ToolCallVerdict;
   autoApprove: boolean;
-  /** A person allowed this call's grant for the chat. */
+  /** A person allowed this call's grant for the chat. Never set for a call offering a mode switch. */
   granted?: boolean;
   canAsk: boolean;
 }): Exclude<ToolApprovalStatus, string | undefined> {
