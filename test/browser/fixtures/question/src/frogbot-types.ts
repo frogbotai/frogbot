@@ -1408,6 +1408,7 @@ export interface Message {
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
+  mode?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
   context?: import('frogbot').TurnContext;
@@ -1444,6 +1445,7 @@ export interface Chat {
   channelLabel?: string | null;
   lastMessageAt?: string | null;
   autoApprove?: boolean | null;
+  toolGrants?: import('frogbot').ToolGrant[];
   instructions?: import('frogbot').ChatBaseline;
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
@@ -2061,6 +2063,7 @@ export interface MessagesSelect {
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
+  mode?: boolean;
   author?: boolean;
   settlements?: boolean;
   context?: boolean;
@@ -2402,6 +2405,7 @@ export interface ChatsSelect {
   channelLabel?: boolean;
   lastMessageAt?: boolean;
   autoApprove?: boolean;
+  toolGrants?: boolean;
   instructions?: boolean;
   todos?: boolean;
   updatedAt?: boolean;
