@@ -4,6 +4,8 @@ import { addDays, addMonths, format, startOfDay } from 'date-fns';
 import { dayKey, parseCalendarDate } from '../calendar/core/index.js';
 import { moveCalendarEvent } from '../calendar/useCalendar.js';
 
+const DAY_MS = 86_400_000;
+
 /** A timeline zoom level: how much time the track shows at once. */
 export type TimelineMode = 'day' | 'month' | 'quarter' | 'week';
 
@@ -137,16 +139,20 @@ export function stepTimelineDate({
  */
 export function centerTimelineDate(center: string, mode: TimelineMode): string {
   const { length } = MODE_SPEC[mode];
-  const day = new TZDate(Date.parse(`${center}T00:00:00Z`), 'UTC');
+  const day = new Date(`${center}T12:00:00Z`);
 
-  return format(
-    addLength(
-      day,
-      'months' in length ? { months: length.months / 2 } : { days: Math.floor(length.days / 2) },
-      -1,
-    ),
-    'yyyy-MM-dd',
-  );
+  if (!('months' in length)) {
+    return new Date(day.getTime() - Math.floor(length.days / 2) * DAY_MS)
+      .toISOString()
+      .slice(0, 10);
+  }
+
+  const month = day.getUTCMonth() - length.months / 2;
+  const lastDay = new Date(Date.UTC(day.getUTCFullYear(), month + 1, 0)).getUTCDate();
+
+  return new Date(Date.UTC(day.getUTCFullYear(), month, Math.min(day.getUTCDate(), lastDay), 12))
+    .toISOString()
+    .slice(0, 10);
 }
 
 /** The day in the middle of a range, which a mode switch keeps in view. */

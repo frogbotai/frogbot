@@ -66,6 +66,7 @@ describe('timeline range', () => {
     expect(centerTimelineDate('2026-06-17', 'week')).toBe('2026-05-20');
     expect(centerTimelineDate('2026-06-17', 'month')).toBe('2026-03-17');
     expect(centerTimelineDate('2026-06-17', 'quarter')).toBe('2025-12-17');
+    expect(centerTimelineDate('2026-05-31', 'month')).toBe('2026-02-28');
   });
 
   it('keeps mid-January in view from week to month and back', () => {
