@@ -25,13 +25,11 @@ export function readUsers(value: unknown): UserDoc[] {
 }
 
 function Person({
-  gravatar,
   photos,
   size,
   user,
   userTitle,
 }: {
-  gravatar: boolean;
   photos: boolean;
   size: number;
   user: UserDoc;
@@ -56,7 +54,6 @@ function Person({
         <UserAvatar
           colorSeed={String(user.id ?? label)}
           email={email}
-          gravatar={gravatar}
           name={name}
           size={size}
           src={src}
@@ -68,7 +65,7 @@ function Person({
 
 /**
  * The people in a relationship to the users collection: colored initials at 22px, or their
- * picture when the users collection is an upload collection or the app's avatar is `gravatar`, with the name and email on hover. Several overlap, three at most, then "+2".
+ * picture when the users collection is an upload collection, with the name and email on hover. Several overlap, three at most, then "+2".
  */
 export function AssigneeAvatars({
   field: path,
@@ -81,7 +78,7 @@ export function AssigneeAvatars({
   size?: number;
 }) {
   const { collectionConfig, userSlug } = useCardContext();
-  const { config, getEntityConfig } = useConfig();
+  const { getEntityConfig } = useConfig();
   const field = findCardField(collectionConfig.fields, path);
 
   if (field?.type !== 'relationship' || field.relationTo !== userSlug) return null;
@@ -92,7 +89,6 @@ export function AssigneeAvatars({
 
   const usersConfig = getEntityConfig({ collectionSlug: userSlug });
   const userTitle = usersConfig?.admin?.useAsTitle || 'email';
-  const gravatar = config.admin.avatar === 'gravatar';
   const photos = Boolean(usersConfig?.upload);
   const rest = users.length - SHOWN;
 
@@ -100,7 +96,6 @@ export function AssigneeAvatars({
     <span className="fb-card__avatars" data-field={path}>
       {users.slice(0, rest > 0 ? SHOWN : users.length).map((user, index) => (
         <Person
-          gravatar={gravatar}
           key={String(user.id ?? index)}
           photos={photos}
           size={size}
