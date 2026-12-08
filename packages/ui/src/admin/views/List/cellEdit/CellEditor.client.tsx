@@ -276,6 +276,7 @@ function CellEditorFields({
   );
 
   const queuedRef = useRef(pendingDone);
+  const pickedRef = useRef(false);
   const [picks, setPicks] = useState(0);
   const Menu = menu === 'date' ? DateMenu : OptionMenu;
 
@@ -286,7 +287,7 @@ function CellEditorFields({
   useEffect(() => {
     const done = queuedRef.current;
 
-    if (!done || (initialText && !modified)) return;
+    if (!done || (initialText && !modified && !pickedRef.current)) return;
     queuedRef.current = undefined;
     finish(done);
   }, [finish, initialText, modified, pendingDone, picks]);
@@ -341,6 +342,7 @@ function CellEditorFields({
           field={field}
           initialQuery={initialText}
           onPick={(done) => {
+            pickedRef.current = true;
             queuedRef.current = done;
             setPicks((count) => count + 1);
           }}

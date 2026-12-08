@@ -7,8 +7,8 @@ import { useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import { getOptionColor } from '../../fields/optionColor.js';
-import { formatShortDate } from '../../fields/shortDate.js';
-import { DateMenu } from '../List/cellEdit/DateMenu.client.js';
+import { formatShortDate, isDayOnly } from '../../fields/shortDate.js';
+import { DateMenu, isDateMenuField } from '../List/cellEdit/DateMenu.client.js';
 import { OptionMenu } from '../List/cellEdit/OptionMenu.client.js';
 
 type MenuField = ClientField & {
@@ -18,12 +18,15 @@ type MenuField = ClientField & {
   options?: Array<string | { label: unknown; value: string }>;
 };
 
-/** Whether a panel property edits through the list's cell menus: a single select, radio or date. */
+/**
+ * Whether a panel property edits through the list's cell menus: a single select, radio or a date
+ * `DateMenu` takes. The caller checks for a custom `Field` component, which only form state knows.
+ */
 export function isPanelMenuField(field: ClientField): boolean {
-  if (field.admin?.hidden) return false;
+  if (field.admin?.hidden || field.admin?.disabled) return false;
 
   return (
-    (field.type === 'date' && !field.timezone) ||
+    isDateMenuField(field) ||
     field.type === 'radio' ||
     (field.type === 'select' && !(field as { hasMany?: boolean }).hasMany)
   );
@@ -40,7 +43,9 @@ function OptionValue({ field, value }: { field: MenuField; value: unknown }) {
       ? String(value)
       : getTranslation(option.label as Record<string, string> | string, i18n) || option.value;
 
-  return <OptionPill color={getOptionColor({ field, value }) ?? 'gray'}>{label}</OptionPill>;
+  const color = getOptionColor({ field, value });
+
+  return color ? <OptionPill color={color}>{label}</OptionPill> : label;
 }
 
 function PanelMenuPropertyComponent({
@@ -89,7 +94,10 @@ function PanelMenuPropertyComponent({
           {empty ? (
             <span className="fb-panel-menu-property__placeholder">{placeholder}</span>
           ) : field.type === 'date' ? (
-            formatShortDate(value, { locale: i18n.language })
+            formatShortDate(value, {
+              locale: i18n.language,
+              timeZone: isDayOnly(field) ? 'UTC' : undefined,
+            })
           ) : (
             <OptionValue field={menuField} value={value} />
           )}

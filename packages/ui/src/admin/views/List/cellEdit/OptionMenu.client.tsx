@@ -7,13 +7,19 @@ import type { ClientField } from 'payload';
 import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../../components/option-pill.js';
+import { UserAvatar } from '../../../../components/user-avatar.js';
 import { getOptionColor } from '../../../fields/optionColor.js';
 import { CellPopover } from './CellPopover.client.js';
 
 /** How a cell menu ends: saved where it is, or saved and moved to the next or previous cell. */
 export type CellMenuDone = 'next' | 'prev' | 'saved';
 
-type Choice = { color?: OptionColor; label: string; value: null | number | string };
+type Choice = {
+  color?: OptionColor;
+  label: string;
+  user?: { email?: string; name?: string };
+  value: null | number | string;
+};
 
 type OptionField = ClientField & {
   hasMany?: boolean;
@@ -36,6 +42,7 @@ function useChoices(field: OptionField, query: string): Choice[] {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
   const relationTo = typeof field.relationTo === 'string' ? field.relationTo : undefined;
+  const isUser = relationTo !== undefined && relationTo === config.admin.user;
   const titleField = relationTo
     ? (getEntityConfig({ collectionSlug: relationTo })?.admin?.useAsTitle ?? 'id')
     : undefined;
@@ -49,6 +56,7 @@ function useChoices(field: OptionField, query: string): Choice[] {
     const params = new URLSearchParams({ depth: '0', limit: '50', sort: titleField });
 
     params.set(`select[${titleField}]`, 'true');
+    if (isUser) params.set('select[email]', 'true');
     if (query) params.set(`where[${titleField}][like]`, query);
 
     void fetch(`${config.routes.api}/${relationTo}?${params}`, {
@@ -58,16 +66,24 @@ function useChoices(field: OptionField, query: string): Choice[] {
       .then((response) => (response.ok ? response.json() : { docs: [] }))
       .then(({ docs }: { docs: Array<Record<string, unknown>> }) =>
         setRelated(
-          docs.map((doc) => ({
-            label: String(doc[titleField] ?? doc.id),
-            value: doc.id as number | string,
-          })),
+          docs.map((doc) => {
+            const label = String(doc[titleField] ?? doc.id);
+            const email = typeof doc.email === 'string' ? doc.email : undefined;
+
+            return {
+              label,
+              user: isUser
+                ? { email, name: titleField === 'email' ? undefined : label }
+                : undefined,
+              value: doc.id as number | string,
+            };
+          }),
         ),
       )
       .catch(() => undefined);
 
     return () => controller.abort();
-  }, [config.routes.api, query, relationTo, titleField]);
+  }, [config.routes.api, isUser, query, relationTo, titleField]);
 
   if (relationTo) return related;
 
@@ -81,7 +97,7 @@ function useChoices(field: OptionField, query: string): Choice[] {
           ? option
           : getTranslation(option.label as Record<string, string> | string, i18n) || value;
 
-      return { color: getOptionColor({ field, value }) ?? 'gray', label, value };
+      return { color: getOptionColor({ field, value }), label, value };
     })
     .filter(({ label }) => !needle || label.toLowerCase().includes(needle));
 }
@@ -90,13 +106,22 @@ function ChoiceLabel({ choice }: { choice: Choice }) {
   if (choice.value === null) return <span className="fb-cell-menu__muted">{choice.label}</span>;
   if (choice.color) return <OptionPill color={choice.color}>{choice.label}</OptionPill>;
 
+  if (choice.user) {
+    return (
+      <span className="fb-cell-menu__label fb-cell-menu__user">
+        <UserAvatar email={choice.user.email} name={choice.user.name} size={20} />
+        {choice.label}
+      </span>
+    );
+  }
+
   return <span className="fb-cell-menu__label">{choice.label}</span>;
 }
 
 /**
  * The menu a select, radio or single relationship cell edits with: the cell keeps its pill and a
  * focus ring, and a list opens below it (above when the cell sits low) with each option as the
- * pill the cell shows and a check on the current one. Typing filters; ↑ and ↓ move; Enter picks;
+ * pill the cell shows and a check on the current one. It opens on the current value, so Enter keeps it. Typing filters; ↑ and ↓ move; Enter picks;
  * Tab picks and moves on; Esc leaves the value alone. "No value" comes last when the field isn't
  * required.
  */
@@ -123,7 +148,7 @@ export function OptionMenu({
   const { i18n } = useTranslation();
   const { setValue, value } = useField<unknown>({ path });
   const [query, setQuery] = useState(initialQuery ?? '');
-  const [active, setActive] = useState(0);
+  const [moved, setMoved] = useState<number>();
   const [picked, setPicked] = useState<Choice>();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listId = useId();
@@ -134,6 +159,12 @@ export function OptionMenu({
   ];
 
   const current = value === undefined || value === '' ? null : value;
+  const active =
+    moved ??
+    Math.max(
+      choices.findIndex((choice) => choice.value === current),
+      0,
+    );
 
   const focusInput = useCallback(
     (node: HTMLInputElement | null) => {
@@ -147,7 +178,7 @@ export function OptionMenu({
     if (initialQuery) setQuery(initialQuery);
   }, [initialQuery]);
 
-  useEffect(() => setActive(0), [query]);
+  useEffect(() => setMoved(undefined), [query]);
 
   const pick = (choice: Choice | undefined, done: CellMenuDone) => {
     if (!choice) return;
@@ -162,7 +193,7 @@ export function OptionMenu({
 
     if (step) {
       event.preventDefault();
-      setActive((index) => (index + step + choices.length) % Math.max(choices.length, 1));
+      setMoved((active + step + choices.length) % Math.max(choices.length, 1));
 
       return;
     }
@@ -214,7 +245,7 @@ export function OptionMenu({
             key={String(choice.value)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => pick(choice, 'saved')}
-            onMouseEnter={() => setActive(index)}
+            onMouseEnter={() => setMoved(index)}
             role="option"
             tabIndex={-1}
           >

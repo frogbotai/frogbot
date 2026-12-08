@@ -1,12 +1,13 @@
 'use client';
 
-import { RenderFields, useDocumentInfo, useFormFields } from '@payloadcms/ui';
+import { RenderFields, useDocumentInfo, useFormFields, useOperation } from '@payloadcms/ui';
 import type {
   ClientField,
   DateFieldClient,
   SanitizedFieldPermissions,
   SanitizedFieldsPermissions,
 } from 'payload';
+import { getFieldPermissions } from 'payload/shared';
 
 import { isShortDate, shortDateDisplayFormat } from '../../fields/shortDate.js';
 import { usePanelLayout } from './PanelConfig.client.js';
@@ -55,9 +56,28 @@ function PanelProperty({
   slug: string;
 }) {
   const shown = useShortDate(field, path);
+  const operation = useOperation();
+  const customField = useFormFields(([fields]) => fields[path]?.customComponents?.Field);
 
-  if (isPanelMenuField(field)) {
-    return <PanelMenuProperty field={field} path={path} readOnly={readOnly} />;
+  if (isPanelMenuField(field) && customField === undefined) {
+    const access = getFieldPermissions({
+      field,
+      operation: operation ?? 'update',
+      parentName: parentPath.split('.').at(-1) ?? '',
+      permissions,
+    });
+
+    if (!access.read) return null;
+
+    const locked = (readOnly || field.admin?.readOnly) && field.admin?.readOnly !== false;
+
+    return (
+      <PanelMenuProperty
+        field={field}
+        path={path}
+        readOnly={Boolean(locked) || !access.operation}
+      />
+    );
   }
 
   return (

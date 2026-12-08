@@ -54,11 +54,23 @@ export function shortDateDisplayFormat(value: unknown, now = new Date()): string
     : 'MMM d';
 }
 
-/** Whether a field is a day-only date with no `displayFormat` of its own, so a short date fits. */
-export function isShortDate(field: ClientField): boolean {
+type DateAdmin = { displayFormat?: string; pickerAppearance?: string };
+
+/**
+ * Whether a field is a date with no time of day: Payload's `default` and `dayOnly` appearances,
+ * which store the day at noon UTC, so it reads back in UTC.
+ */
+export function isDayOnly(field: ClientField): boolean {
   if (field.type !== 'date') return false;
 
-  const date = (field.admin?.date ?? {}) as { displayFormat?: string; pickerAppearance?: string };
+  const date = (field.admin?.date ?? {}) as DateAdmin;
 
-  return !date.displayFormat && [undefined, 'default', 'dayOnly'].includes(date.pickerAppearance);
+  return [undefined, 'default', 'dayOnly'].includes(date.pickerAppearance);
+}
+
+/** Whether a field is a day-only date with no `displayFormat` of its own, so a short date fits. */
+export function isShortDate(field: ClientField): boolean {
+  return (
+    isDayOnly(field) && !(field.admin as { date?: DateAdmin } | undefined)?.date?.displayFormat
+  );
 }

@@ -8,6 +8,7 @@ import type {
 
 import { getPath, setPath } from '../../cells.js';
 import { mergePatch } from '../../records/saveQueue.js';
+import { isDateMenuField } from './DateMenu.client.js';
 import { isOptionField } from './OptionMenu.client.js';
 
 export function cellPaths(field: ClientField, path: string): string[] {
@@ -66,7 +67,7 @@ export function fieldError(state: FormState, paths: string[]): string | undefine
 }
 
 export function menuKind(field: ClientField): 'date' | 'option' | undefined {
-  if (field.type === 'date') return 'date';
+  if (isDateMenuField(field)) return 'date';
 
   return isOptionField(field) ? 'option' : undefined;
 }

@@ -252,6 +252,12 @@
     white-space: nowrap;
   }
 
+  .fb-cell-menu__user {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacer-2);
+  }
+
   .fb-date-menu {
     width: 17.5rem;
   }

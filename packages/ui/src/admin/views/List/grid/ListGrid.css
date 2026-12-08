@@ -41,7 +41,11 @@
     mask-image: linear-gradient(to left, transparent, #000 var(--spacer-3));
   }
 
-  .fb-list-grid .table td.cell--linked:not([data-cell-edit-click="false"], [data-title-cell]) > a {
+  .fb-list-grid
+    .table
+    tr:has(> [data-title-cell])
+    > td.cell--linked:not([data-cell-edit-click="false"], [data-title-cell])
+    > a {
     color: inherit;
     font-weight: inherit;
     text-decoration: none;

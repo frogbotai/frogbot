@@ -4,7 +4,7 @@ import { useField, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 
-import { formatShortDate } from '../../../fields/shortDate.js';
+import { formatShortDate, isDayOnly } from '../../../fields/shortDate.js';
 import { CellPopover } from './CellPopover.client.js';
 import { dateValue, dayKey, parseDateInput, readDay } from './dateInput.js';
 import type { CellMenuDone } from './OptionMenu.client.js';
@@ -12,7 +12,22 @@ import type { CellMenuDone } from './OptionMenu.client.js';
 type DateField = ClientField & {
   admin?: { date?: { pickerAppearance?: string } };
   required?: boolean;
+  timezone?: unknown;
 };
+
+/**
+ * Whether a date field edits through `DateMenu`: a day, or a day and time, saved in the viewer's
+ * zone. `timeOnly`, `monthOnly` and timezone fields keep Payload's own picker.
+ */
+export function isDateMenuField(field: ClientField): boolean {
+  const { admin, timezone, type } = field as DateField;
+
+  return (
+    type === 'date' &&
+    !timezone &&
+    (isDayOnly(field) || admin?.date?.pickerAppearance === 'dayAndTime')
+  );
+}
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -122,7 +137,10 @@ export function DateMenu({
   if (settling) {
     return (
       <span className="fb-cell-menu__value">
-        {formatShortDate(value, { locale: i18n.language }) ?? ''}
+        {formatShortDate(value, {
+          locale: i18n.language,
+          timeZone: withTime ? undefined : 'UTC',
+        }) ?? ''}
       </span>
     );
   }
