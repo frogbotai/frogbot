@@ -12,6 +12,7 @@ import {
   type TimelineScale,
 } from './core.js';
 import {
+  BAR_GAP,
   BAR_INSET,
   DONE_ICON_WIDTH,
   footprintPx,
@@ -23,9 +24,6 @@ import {
   measureTitle,
   minBarWidth,
 } from './labels.js';
-
-/** Space between bars in a row, in px: each bar starts 2px into its day and ends 2px early. */
-export const BAR_GAP = 4;
 
 const ASIDE_MIN = 64;
 

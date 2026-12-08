@@ -31,15 +31,10 @@ import {
   type TimelineScale,
 } from './core.js';
 import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
-import { minBarWidth } from './labels.js';
+import { BAR_GAP, minBarWidth } from './labels.js';
 import { TimelineHoverCard, useBarHoverCard } from './TimelineHoverCard.js';
 import { useTimeline, type UseTimelineProps } from './useTimeline.js';
-import {
-  BAR_GAP,
-  type TimelineBarLayout,
-  useTimelineLayout,
-  useTrackMetrics,
-} from './useTimelineLayout.js';
+import { type TimelineBarLayout, useTimelineLayout, useTrackMetrics } from './useTimelineLayout.js';
 
 /** One horizontal band of the timeline: a group, or the whole timeline when there is no grouping. */
 export type TimelineBand = {
@@ -220,7 +215,11 @@ export function Timeline<T extends TimelineItem>({
     range,
   });
 
-  const card = useBarHoverCard(Boolean(timeline.drag));
+  const card = useBarHoverCard({
+    dragging: Boolean(timeline.drag),
+    hasCard: Boolean(renderHover),
+  });
+
   const hovered = card.hover
     ? timeline.items.find((item) => item.id === card.hover?.id)
     : undefined;

@@ -234,7 +234,7 @@
     margin-left: 0;
   }
   .frog-timeline__chip-check {
-    color: var(--color-bg);
+    color: #fff;
     flex: none;
   }
   .frog-timeline__bar[data-label-outside] > .frog-timeline__bar-content {

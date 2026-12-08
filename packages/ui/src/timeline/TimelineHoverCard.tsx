@@ -30,8 +30,9 @@ function isFocusVisible(element: HTMLElement): boolean {
  * Hover state for a timeline's bar card: it opens after 400ms of mouse hover, at once when the
  * pointer moves to another bar while a card is open or when a bar gets keyboard focus, and closes
  * 100ms after the pointer leaves, on Esc, on a press, and during a drag. Touch never opens it.
+ * Bars point `aria-describedby` at the card only when `hasCard` says one renders.
  */
-export function useBarHoverCard(dragging: boolean) {
+export function useBarHoverCard({ dragging, hasCard }: { dragging: boolean; hasCard: boolean }) {
   const [hover, setHover] = useState<Hover | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const id = useId();
@@ -48,7 +49,7 @@ export function useBarHoverCard(dragging: boolean) {
   const close = () => schedule(null, 0);
 
   const barProps = (itemId: string) => ({
-    'aria-describedby': hover?.id === itemId && !dragging ? id : undefined,
+    'aria-describedby': hasCard && hover?.id === itemId && !dragging ? id : undefined,
     onBlur: (event: FocusEvent<HTMLElement>) => {
       if (event.target === event.currentTarget) close();
     },
@@ -96,6 +97,7 @@ export function TimelineHoverCard({
         collisionPadding={8}
         id={id}
         onCloseAutoFocus={(event) => event.preventDefault()}
+        onFocusOutside={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => event.preventDefault()}
         role="tooltip"
         side="top"

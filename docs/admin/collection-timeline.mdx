@@ -99,7 +99,7 @@ Nested fields use dot paths such as `schedule.startsAt`.
 - **Labels never overlap.** A bar too short for its title becomes a solid chip in its color, with the title to its right. The timeline keeps that room free in the bar's row, so the next bar moves to another row instead of drawing under the label. A label is at most 180px wide and ends in "…"; one with 28px of room or less, such as at the end of the range, isn't drawn, and the hover card shows the title.
 - **Done chips.** A done record's chip shows a white check, or is drawn at half strength when it's too narrow for one.
 - **Today.** One line in the now color runs down every band: at the current time of day in Day mode, and through the middle of today's column otherwise. A pill in the header shows "Today" in Day mode and the day's number otherwise, and today's column is tinted in Day and Week.
-- **Weekends** are shaded wherever a day is 6px or wider. They are Saturday and Sunday, or Friday and Saturday when weeks start on Saturday, and they're never hidden, so moving a bar onto a weekend day saves that day.
+- **Weekends**, Saturday and Sunday, are shaded wherever a day is 6px or wider. They're never hidden, so moving a bar onto a weekend day saves that day.
 - **Long bars** keep their title at the visible left edge while their start scrolls out of view, stopping 100px before the bar ends.
 - **Hover card.** Resting the pointer on a bar for a moment, or focusing it with the keyboard, shows its full title, its dates and length (`Mon, Sep 7 – Wed, Sep 9 · 3 days`) and the view's `defaultFields`. Esc hides it. On a touch screen a tap opens the record instead. On a narrow screen, the band names stay pinned on the left and the bars scroll sideways inside the timeline.
 
