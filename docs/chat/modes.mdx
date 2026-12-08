@@ -90,7 +90,7 @@ curl http://localhost:3000/api/agents/support/chats/CHAT_ID/settle \
   --data '{ "toolCallId": "call_1", "approved": true, "mode": "build" }'
 ```
 
-A `beforeToolCall` hook can offer the switch itself: an `ask` that returns `switchMode` puts it on the waiting call as `approval.switchMode`, and the chat's approval card reads **Approve and switch to** that mode. Approving sends it as `mode`; denying keeps the mode. Such a call can't be allowed for the whole chat. The hook only offers: the person's approval is what switches.
+A `beforeToolCall` hook can offer the switch itself: an `ask` that returns `switchMode` puts it on the waiting call as `approval.switchMode`, and the chat's approval card reads **Approve and switch to** that mode. Approving sends it as `mode`; denying keeps the mode. Such a call can't be allowed for the whole chat, and an earlier Allow for this chat doesn't settle it. The switch must be one of `ai.chat.modes`: with no modes listed, or another mode, FrogBot drops it and logs why. The hook only offers: the person's approval is what switches.
 
 ```ts
 beforeToolCall: [

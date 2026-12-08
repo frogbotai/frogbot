@@ -1,5 +1,6 @@
 import type { Tool, ToolExecutionOptions, ToolSet } from 'ai';
 
+import type { AIChatMode } from '../ai/types.js';
 import type { AfterTurnHook, BeforeTurnHook } from '../chat/turn/turnHooks.js';
 import type { DocID } from '../collections/config/types.js';
 import type { Logger } from '../frogbot.js';
@@ -431,4 +432,33 @@ function deepFreeze(value: unknown): unknown {
   for (const child of Object.values(value)) deepFreeze(child);
 
   return Object.freeze(value);
+}
+
+/**
+ * The mode switch a verdict offers the person, when `ai.chat.modes` lists it. Any other is dropped
+ * and logged, so an app without modes never offers one.
+ */
+export function offeredSwitchMode({
+  verdict,
+  modes,
+  tool,
+  logger,
+}: {
+  verdict: ToolCallVerdict | undefined;
+  modes: readonly Pick<AIChatMode, 'value'>[] | undefined;
+  tool: string;
+  logger: Pick<Logger, 'error'>;
+}): string | undefined {
+  const switchMode = verdict?.decision === 'ask' ? verdict.switchMode : undefined;
+
+  if (switchMode === undefined || modes?.some(({ value }) => value === switchMode)) {
+    return switchMode;
+  }
+
+  logger.error(
+    { tool, switchMode },
+    `[frogbot] A beforeToolCall hook offered switchMode '${switchMode}' on '${tool}', which ${modes ? "isn't in ai.chat.modes" : 'needs ai.chat.modes'}; the offer is dropped.`,
+  );
+
+  return undefined;
 }

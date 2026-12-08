@@ -135,14 +135,15 @@ export function useToolApprovalFooter(part: ToolPartValue): ReactNode {
   }
 
   const offer = approvalOffer(part.approval.descriptor);
-  const switchMode = offer.switchMode;
+  const switchTo = offer.switchMode ? actions.modeLabels?.[offer.switchMode] : undefined;
+  const switchMode = switchTo === undefined ? undefined : offer.switchMode;
 
   return (
     <ToolApproval
       reason={part.approval.requestReason}
       reasonRequired={!actions.denyWithoutReason}
       allowForChat={offer.grant}
-      switchTo={switchMode && (actions.modeLabels?.[switchMode] ?? switchMode)}
+      switchTo={switchTo}
       onAnswer={(answer) =>
         answerApproval(
           part.toolCallId,
