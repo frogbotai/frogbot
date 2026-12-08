@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { AgentInstance } from 'frogbot';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot';
@@ -267,7 +268,7 @@ describe('chat mode and chat grants', () => {
 
     model.respond({ toolCalls: [call('lookup', 't-2')] }, { text: 'Open.' });
 
-    await booted.frogbot.agents[hookedAgentSlug]!.generate({
+    await (booted.frogbot.agents as Record<string, AgentInstance>)[hookedAgentSlug].generate({
       chatId: first.body.chatId,
       prompt: 'Look up t-2',
       overrideAccess: true,
