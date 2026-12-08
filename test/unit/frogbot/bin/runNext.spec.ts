@@ -70,14 +70,28 @@ describe('canResolveFromProject', () => {
 
 describe('nextDevArgs', () => {
   it('adds --webpack when no bundler is named', () => {
-    expect(nextDevArgs(['-p', '4000'])).toEqual(['--webpack', '-p', '4000']);
-    expect(nextDevArgs([])).toEqual(['--webpack']);
+    expect(nextDevArgs(['-p', '4000'], {})).toEqual(['--webpack', '-p', '4000']);
+    expect(nextDevArgs([], {})).toEqual(['--webpack']);
   });
 
   it.each(['--webpack', '--turbopack', '--turbo'])('keeps the args unchanged with %s', (flag) => {
     const args = ['-p', '4000', flag];
 
-    expect(nextDevArgs(args)).toEqual(args);
+    expect(nextDevArgs(args, {})).toEqual(args);
+  });
+
+  it.each([
+    'TURBOPACK',
+    'IS_TURBOPACK_TEST',
+    'IS_WEBPACK_TEST',
+    'NEXT_RSPACK',
+    'NEXT_TEST_USE_RSPACK',
+  ])('keeps the args unchanged when %s picks the bundler', (name) => {
+    expect(nextDevArgs(['-p', '4000'], { [name]: '1' })).toEqual(['-p', '4000']);
+  });
+
+  it('ignores an empty bundler variable, as Next.js does', () => {
+    expect(nextDevArgs([], { TURBOPACK: '' })).toEqual(['--webpack']);
   });
 });
 
@@ -96,6 +110,7 @@ describe('runNext', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     mocks.spawn.mockReset();
     mocks.existsSync.mockReset();
     mocks.resolve.mockReset();
@@ -167,6 +182,20 @@ describe('runNext', () => {
     const [, spawnArgs] = mocks.spawn.mock.calls[0] as [string, string[]];
 
     expect(spawnArgs.slice(1)).toEqual(['dev', '--turbopack']);
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it('leaves the bundler to Next.js when TURBOPACK is set', () => {
+    vi.stubEnv('TURBOPACK', '1');
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    mocks.existsSync.mockReturnValue(true);
+    mocks.spawn.mockReturnValue(mockChild());
+
+    runNext('dev', ['-p', '4000']);
+
+    const [, spawnArgs] = mocks.spawn.mock.calls[0] as [string, string[]];
+
+    expect(spawnArgs.slice(1)).toEqual(['dev', '-p', '4000']);
     expect(logSpy).not.toHaveBeenCalled();
   });
 

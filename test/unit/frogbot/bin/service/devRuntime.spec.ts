@@ -1,6 +1,6 @@
 import type * as ChildProcess from 'node:child_process';
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as RunNext from '../../../../../packages/frogbot/src/bin/runNext.js';
 
@@ -24,15 +24,15 @@ vi.mock('../../../../../packages/frogbot/src/bin/runNext.js', async (importOrigi
 import { devRuntime } from '../../../../../packages/frogbot/src/bin/service/devRuntime.js';
 import type { App } from '../../../../../packages/frogbot/src/bin/service/runtime.js';
 
-describe('devRuntime', () => {
-  it('runs `next dev` with webpack on the given port', () => {
-    const app: App = {
-      dir: '/app',
-      env: process.env,
-      log: { write: () => {}, stream: () => () => {} },
-    };
+function app(env: NodeJS.ProcessEnv): App {
+  return { dir: '/app', env, log: { write: () => {}, stream: () => () => {} } };
+}
 
-    devRuntime.start(app, 'a', 4100);
+describe('devRuntime', () => {
+  beforeEach(() => mocks.spawn.mockClear());
+
+  it('runs `next dev` with webpack on the given port', () => {
+    devRuntime.start(app({ NODE_ENV: 'development' }), 'a', 4100);
 
     const [, args] = mocks.spawn.mock.calls[0];
 
@@ -45,5 +45,13 @@ describe('devRuntime', () => {
       '-H',
       '127.0.0.1',
     ]);
+  });
+
+  it("leaves the bundler to Next.js when the app's env sets TURBOPACK", () => {
+    devRuntime.start(app({ NODE_ENV: 'development', TURBOPACK: '1' }), 'a', 4100);
+
+    const [, args] = mocks.spawn.mock.calls[0];
+
+    expect(args).not.toContain('--webpack');
   });
 });
