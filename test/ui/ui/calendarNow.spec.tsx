@@ -59,7 +59,7 @@ describe('time grid opening', () => {
         hourHeight={48}
         locale="en-US"
         mode="week"
-        renderEvent={(item) => item.id}
+        renderEvent={() => null}
         timeZone="UTC"
       />,
     );
@@ -83,7 +83,7 @@ describe('time grid opening', () => {
         events={[]}
         locale="de-DE"
         mode="week"
-        renderEvent={(item) => item.id}
+        renderEvent={() => null}
         timeZone="UTC"
         weekStartsOn={1}
       />,
@@ -100,7 +100,7 @@ describe('time grid opening', () => {
         events={events}
         hourHeight={48}
         mode="day"
-        renderEvent={(item) => item.id}
+        renderEvent={() => null}
         timeZone="UTC"
         workHours={{ end: 17, start: 9 }}
       />,
@@ -124,7 +124,7 @@ describe('time grid opening', () => {
         events={[]}
         labels={{ modes: { day: 'Tag', month: 'Monat', week: 'Woche' }, today: 'Heute' }}
         mode="week"
-        renderEvent={(item) => item.id}
+        renderEvent={() => null}
         timeZone="UTC"
       />,
     );
