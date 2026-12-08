@@ -229,6 +229,16 @@ describe('Board column load states', () => {
     expect(done.getAttribute('aria-busy')).toBe('true');
   });
 
+  it('draws neither skeleton nor "No cards" while a load is pending', () => {
+    const { container } = renderStates({ columnStatus: { backlog: 'pending', done: 'pending' } });
+
+    const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
+
+    expect(done.querySelector('.frog-board__skeleton')).toBeNull();
+    expect(done.textContent).not.toContain('No cards');
+    expect(done.getAttribute('aria-busy')).toBe('true');
+  });
+
   it('draws no skeleton for a column whose total is 0', () => {
     const { container } = renderStates({
       columnStatus: { done: 'loading' },

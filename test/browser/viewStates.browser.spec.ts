@@ -168,3 +168,30 @@ test('a board with no records yet offers to create the first one above its colum
   await empty.getByRole('button', { name: 'New task' }).click();
   await expect(page.locator('.fb-record-panel')).toBeVisible();
 });
+
+test('a calendar week whose only record starts at the next week boundary is empty', async ({
+  page,
+}) => {
+  const data = { dueAt: '2026-09-13T07:00:00.000Z', status: 'backlog', title: 'Boundary' };
+
+  expect((await page.request.post(`/api/${tasksSlug}`, { data })).ok()).toBe(true);
+  await page.goto(views.calendar.path);
+  await expect(page.locator('.frog-calendar[aria-busy]')).toHaveCount(0);
+  await expect(page.locator('.frog-calendar__event', { hasText: 'Boundary' })).toHaveCount(0);
+  await expect(page.locator('.fb-view-state__pill')).toContainText('Nothing scheduled this week');
+});
+
+test('a timeline whose only record sits in the hidden padding day is empty', async ({ page }) => {
+  const data = {
+    dueAt: '2026-08-22T12:00:00.000Z',
+    endsAt: '2026-08-22T20:00:00.000Z',
+    status: 'backlog',
+    title: 'Padding',
+  };
+
+  expect((await page.request.post(`/api/${tasksSlug}`, { data })).ok()).toBe(true);
+  await page.goto(views.timeline.path);
+  await expect(page.locator('.frog-timeline[aria-busy]')).toHaveCount(0);
+  await expect(page.locator('.frog-timeline__bar', { hasText: 'Padding' })).toHaveCount(0);
+  await expect(page.locator('.fb-view-state__pill')).toContainText('Nothing scheduled');
+});
