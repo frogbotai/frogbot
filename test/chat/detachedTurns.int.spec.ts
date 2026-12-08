@@ -399,6 +399,80 @@ describe('chat turns: detached turns, Stop and timeouts', () => {
       expect(await queuedCount(build.chatId)).toBe(1);
       expect(model.requests).toHaveLength(1);
     });
+
+    it('refuses with 409 a turn whose lease expired', async () => {
+      const build = await startBuild();
+
+      await booted.frogbot.update({
+        collection: turnsSlug,
+        id: build.chatId,
+        data: { leaseUntil: new Date(Date.now() - 1_000).toISOString() },
+        overrideAccess: true,
+      });
+
+      const response = await stop(build.chatId, build.turnId);
+
+      build.gate.resolve();
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: 'turn.not-running' });
+
+      await build.readUntil(() => false);
+    });
+
+    it('holds the queue after Stop ends an agent.generate chat turn', async () => {
+      model.respond({ text: 'Hi.' });
+
+      const first = await post(`/agents/${builderAgentSlug}`, { prompt: 'Hi.' });
+      const { chatId } = (await first.json()) as { chatId: string };
+      const gate = deferred();
+      const started = deferred();
+
+      buildGate.hold = gate.promise;
+      buildGate.started = started.resolve;
+
+      model.respond(
+        { toolCalls: [{ id: 'call-build', name: 'run_build', input: {} }] },
+        { text: 'Done.' },
+      );
+
+      const generated = booted.frogbot.agents[builderAgentSlug]
+        .generate({
+          req: await booted.frogbot.createRequest({}),
+          chatId,
+          prompt: 'Run the build.',
+        })
+        .catch((error: unknown) => error);
+
+      await started.promise;
+
+      const turn = (await booted.frogbot.findByID({
+        collection: turnsSlug,
+        id: String(chatId),
+        depth: 0,
+        overrideAccess: true,
+      })) as unknown as { attempt: string };
+
+      model.respond({ text: 'Queued reply.' });
+
+      const queued = await post(`/agents/${builderAgentSlug}`, {
+        prompt: 'And then this.',
+        chatId,
+      });
+
+      expect(queued.status).toBe(202);
+      expect((await stop(chatId, turn.attempt)).status).toBe(202);
+
+      gate.resolve();
+      await generated;
+      await vi.waitFor(async () => expect(await turnState(chatId)).toBe('idle'));
+      await serverCaughtUp();
+
+      expect(await queuedCount(chatId)).toBe(1);
+      expect(JSON.stringify(model.requests.map(({ messages }) => messages))).not.toContain(
+        'And then this.',
+      );
+    });
   });
 
   describe('timeouts', () => {
@@ -426,6 +500,14 @@ describe('chat turns: detached turns, Stop and timeouts', () => {
         'no output or heartbeat',
       );
       expect(model.requests).toHaveLength(1);
+    });
+
+    it('names turn.timed-out in the streamed error part', async () => {
+      const chunks = await runWait({ ms: 4_000 });
+
+      expect(JSON.stringify(chunks.find(({ type }) => type === 'error'))).toContain(
+        'turn.timed-out',
+      );
     });
 
     it('keeps an approved tool that calls ctx.heartbeat() past idleTimeoutMs', async () => {
