@@ -137,7 +137,9 @@ test.describe('the filter builder', () => {
     await first.locator('.fb-filter-builder__value input').fill('anything');
 
     await expect.poll(() => whereParam(page)).toContain('not_like');
-    await expect(rows(page)).toHaveCount(await countTasks(page, 'where[notes][not_like]=anything'));
+    const withAnything = await countTasks(page, 'where[notes][like]=anything');
+
+    await expect(rows(page)).toHaveCount((await countTasks(page)) - withAnything);
 
     await choose(first.locator('.fb-filter-builder__operator'), 'contains');
     await expect(page.locator('.fb-view-state__empty')).toBeVisible();
