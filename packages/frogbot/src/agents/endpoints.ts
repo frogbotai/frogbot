@@ -270,21 +270,45 @@ async function sentResponse({
     });
   }
 
-  const { totalDocs: later } = await req.frogbot.find({
-    collection: messagesConfig(req).messagesSlug,
-    where: {
-      and: [
-        { chat: { equals: chatId } },
-        { role: { equals: 'user' } },
-        { status: { not_equals: 'queued' } },
-        { createdAt: { greater_than: message.createdAt } },
-      ],
-    },
-    limit: 1,
-    depth: 0,
-    req,
-    overrideAccess: true,
-  });
+  const { messagesSlug } = messagesConfig(req);
+
+  const [reply] = (
+    await req.frogbot.find({
+      collection: messagesSlug,
+      where: {
+        and: [
+          { chat: { equals: chatId } },
+          { role: { equals: 'assistant' } },
+          { createdAt: { greater_than: message.createdAt } },
+        ],
+      },
+      sort: 'createdAt',
+      limit: 1,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    })
+  ).docs as Array<{ text?: string | null; createdAt: string }>;
+
+  const later = reply
+    ? (
+        await req.frogbot.find({
+          collection: messagesSlug,
+          where: {
+            and: [
+              { chat: { equals: chatId } },
+              { role: { equals: 'user' } },
+              { status: { not_equals: 'queued' } },
+              { createdAt: { greater_than: reply.createdAt } },
+            ],
+          },
+          limit: 1,
+          depth: 0,
+          req,
+          overrideAccess: true,
+        })
+      ).totalDocs
+    : 0;
 
   const latest = later === 0;
 
@@ -302,24 +326,6 @@ async function sentResponse({
   if (latest && (await findTurnState({ req, chatId })) === 'running') {
     return Response.json({ status: 'running', chatId }, { status: 202, headers });
   }
-
-  const [reply] = (
-    await req.frogbot.find({
-      collection: messagesConfig(req).messagesSlug,
-      where: {
-        and: [
-          { chat: { equals: chatId } },
-          { role: { equals: 'assistant' } },
-          { createdAt: { greater_than: message.createdAt } },
-        ],
-      },
-      sort: 'createdAt',
-      limit: 1,
-      depth: 0,
-      req,
-      overrideAccess: true,
-    })
-  ).docs as Array<{ text?: string | null }>;
 
   const pending = latest ? await listPendingCalls({ req, chatId }) : [];
 
