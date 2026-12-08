@@ -259,7 +259,12 @@ export type CalendarView = ViewConfig & {
    * shade the hours outside them and open at their start when today isn't shown.
    * @default none: nothing is shaded and the grid opens at 8 AM
    */
-  workHours?: { end: number; start: number };
+  workHours?: {
+    /** The hour work ends, from 0 to 24, such as `17.5` for 5:30 PM. */
+    end: number;
+    /** The hour work starts, from 0 to 24, such as `9`. */
+    start: number;
+  };
 };
 
 export type TimelineMode = 'day' | 'month' | 'week';
