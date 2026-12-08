@@ -72,21 +72,39 @@ export type PatchPreferenceArgs = {
   patch: PreferencePatch;
 };
 
-/**
- * A stored preference with `patch` applied: keys set to `null` or `undefined` are removed, every
- * other stored key is kept.
- */
-export function applyPreferencePatch(
-  stored: unknown,
-  patch: PreferencePatch,
-): Record<string, unknown> {
-  const next: Record<string, unknown> =
-    stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {};
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function patchRecord(stored: unknown, patch: PreferencePatch): Record<string, unknown> {
+  const next: Record<string, unknown> = isRecord(stored) ? { ...stored } : {};
 
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined || value === null) delete next[key];
     else next[key] = value;
   }
+
+  return next;
+}
+
+/**
+ * A stored preference with `patch` applied: keys set to `null` or `undefined` are removed, every
+ * other stored key is kept. `base`, the config fingerprints of the stored keys, is patched key by
+ * key in the same way, so a patch stamps only the keys it sets.
+ */
+export function applyPreferencePatch(
+  stored: unknown,
+  patch: PreferencePatch,
+): Record<string, unknown> {
+  const { base, ...rest } = patch;
+  const next = patchRecord(stored, rest);
+
+  if (!isRecord(base)) return next;
+
+  const nextBase = patchRecord(isRecord(stored) ? stored.base : undefined, base);
+
+  if (Object.keys(nextBase).length) next.base = nextBase;
+  else delete next.base;
 
   return next;
 }

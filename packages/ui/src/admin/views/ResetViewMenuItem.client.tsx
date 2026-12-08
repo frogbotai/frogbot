@@ -1,6 +1,13 @@
 'use client';
 
-import { PopupList, useConfig, usePathname, usePreferences, useRouter } from '@payloadcms/ui';
+import {
+  Button,
+  PopupList,
+  useConfig,
+  usePathname,
+  usePreferences,
+  useRouter,
+} from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 
 import { getGroupsPreferenceKey, getViewPreferenceKey } from './preferences.js';
@@ -58,5 +65,25 @@ export function ResetViewMenuItem(props: ResetViewProps) {
     <PopupList.Button id="reset-view" onClick={() => void reset()}>
       Reset to default
     </PopupList.Button>
+  );
+}
+
+/**
+ * The toolbar's quiet "Reset view", shown while the person's stored setup differs from the view's
+ * config. It does what the menu's "Reset to default" does.
+ */
+export function ResetViewButton(props: ResetViewProps) {
+  const reset = useResetView(props);
+
+  return (
+    <Button
+      buttonStyle="ghost"
+      className="fb-reset-view fb-slide-up-1"
+      id="reset-view-button"
+      onClick={() => void reset()}
+      size="medium"
+    >
+      Reset view
+    </Button>
   );
 }

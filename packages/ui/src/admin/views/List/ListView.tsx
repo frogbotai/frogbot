@@ -26,7 +26,9 @@ import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
 import { getGroupsPreferenceKey, resolveViewColumnPreferences } from '../preferences.js';
 import { isRecordDone } from '../records/state.js';
+import { viewConfigValues } from '../viewBase.js';
 import {
+  clearStoredKeys,
   clearStoredLimit,
   isDefaultLimit,
   isFreshQuery,
@@ -50,6 +52,8 @@ import { readSummaryChoices, type SummaryColumn } from './summary/summary.js';
 type Row = Record<string, unknown>;
 
 type ListRuntimeView = Extract<RuntimeCollectionView, { type: 'list' }>;
+
+const PAYLOAD_LIST_KEYS: string[] = ['columns', 'groupBy', 'limit', 'sort'];
 
 const DROPPED_FILTER = 'droppedFilter';
 
@@ -246,6 +250,8 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
   const viewPath = views.find(({ slug }) => slug === view?.slug)?.path ?? '';
   let summary: ListFrameSummary | undefined;
   let grid: ListGridSettings | undefined;
+  let adjusted = false;
+  let summaryBase: string | undefined;
   const navigationLabel = collectionConfig.orderable
     ? undefined
     : getTranslation(collectionConfig.labels.plural, i18n);
@@ -274,10 +280,16 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       await redirectToLastView({ collectionSlug, req, server, views });
     }
 
+    const config = viewConfigValues(view, {
+      defaultLimit,
+      defaultSort: collectionConfig.defaultSort,
+    });
+
     const setup = await resolveViewSetup({
       checkStoredWhere: query[DROPPED_FILTER] !== undefined,
       clearRefused: false,
       collectionSlug,
+      config,
       defaultLimit,
       query,
       req,
@@ -286,15 +298,22 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
 
     const saved = qs.stringify(withDefaultGroupBy(setup.saved, view.groupBy));
     const dropped = setup.refusedWhere?.[0];
+    const listKeys = setup.dropped?.filter((key) => PAYLOAD_LIST_KEYS.includes(key)) ?? [];
+    const outdated =
+      !inDrawer &&
+      listKeys.length > 0 &&
+      (await clearStoredKeys(req, `collection-${collectionSlug}`, listKeys));
 
-    if (!inDrawer && isFreshQuery(query) && saved) {
+    if (!inDrawer && isFreshQuery(query) && (saved || outdated)) {
       const notice = dropped ? qs.stringify({ [DROPPED_FILTER]: 1 }) : '';
+
+      const search = [qs.stringify(query), saved, notice].filter(Boolean).join('&');
 
       server.redirect(
         `${formatAdminURL({
           adminRoute: payload.config.routes.admin,
           path: `/collections/${collectionSlug}${viewPath}`,
-        })}?${[qs.stringify(query), saved, notice].filter(Boolean).join('&')}`,
+        })}${search ? `?${search}` : ''}`,
       );
     }
 
@@ -361,7 +380,11 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
         titleColumn: collectionConfig.admin.useAsTitle,
       }),
       preferenceKey: setup.preferenceKey,
+      ...(setup.base ? { rowHeightBase: setup.base.rowHeight } : {}),
     };
+
+    adjusted = setup.adjusted;
+    summaryBase = setup.base?.summary;
 
     summary = await resolveSummaryProps({
       collectionConfig,
@@ -479,8 +502,9 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
         Table: grouped?.Table ?? withRowIds(clientProps.Table, navigationLabel),
       }}
       pagedGroups={grouped?.pagedGroups}
+      adjusted={adjusted}
       rowColors={rowColors}
-      summary={summary}
+      summary={summary && summaryBase ? { ...summary, base: summaryBase } : summary}
       viewSlug={view?.slug}
     />
   );

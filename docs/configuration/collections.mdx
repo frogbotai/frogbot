@@ -260,7 +260,8 @@ A view is a saved setup, not just a layout.
 - **User changes are saved.** Whatever a user changes in a view (filters, sort, columns, page size, and grouping) is saved for that user and that view in the `collection-<slug>-view-<viewSlug>` preference.
 - **A URL that sets none of them** opens the saved setup.
 - **A URL that sets any of them** is saved as the setup, and the filters it leaves out are cleared.
-- **Reset to default** in the view menu deletes the saved setup and returns to the config.
+- **A config change reaches people who already adjusted the view.** Each saved value remembers the config it was saved over. When a developer changes that part of the config (`defaultFields`, `groupBy`, `pagination.defaultLimit`, `rowHeight`, `defaultSort`, `summary` or `filter`), the person's saved value for it is dropped on their next visit and the new config shows; the rest of their setup stays. A setup saved before this existed is kept.
+- **Reset to default** in the view menu, or **Reset view** in the list toolbar while the person's setup differs from the config, deletes the saved setup and returns to the config.
 
 Custom views own their content, so they save no setup and have no reset.
 

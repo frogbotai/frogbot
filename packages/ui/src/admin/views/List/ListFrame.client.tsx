@@ -29,14 +29,19 @@ import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvid
 import { rowRecordId } from '../panel/recordSteps.js';
 import { getViewPreferenceKey } from '../preferences.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
-import { useResetView } from '../ResetViewMenuItem.client.js';
+import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
 import { ViewEmpty, ViewError, ViewProgress } from '../states/ViewStates.js';
 import { BulkUploadButton } from './BulkUploadButton.client.js';
 import { CellEditing } from './cellEdit/CellEditing.client.js';
 import { CellToggleProvider } from './cellEdit/CellToggle.client.js';
 import { DefaultListView } from './DefaultListView.client.js';
-import { ListGrid, ListGridProvider, type ListGridSettings } from './grid/ListGrid.client.js';
+import {
+  ListGrid,
+  ListGridProvider,
+  type ListGridSettings,
+  useListGrid,
+} from './grid/ListGrid.client.js';
 import { RowHeightControl } from './grid/RowHeightControl.client.js';
 import { ListDoneChecks } from './ListDoneChecks.client.js';
 import type { ListEmpty } from './listEmpty.js';
@@ -47,6 +52,8 @@ import { ListSummary, type ListSummaryProps } from './summary/ListSummary.client
 export type ListFrameSummary = Omit<ListSummaryProps, 'collectionSlug' | 'containerRef'>;
 
 export type ListFrameClientProps = {
+  /** Whether the person's stored setup differs from the view's config, from the server. */
+  adjusted?: boolean;
   AfterList?: ReactNode;
   AfterListTable?: ReactNode;
   BeforeList?: ReactNode;
@@ -268,7 +275,27 @@ function ListEmptyState({
   );
 }
 
+function ListResetView({
+  adjusted,
+  collectionSlug,
+  viewSlug,
+}: {
+  adjusted: boolean;
+  collectionSlug: string;
+  viewSlug: string;
+}) {
+  const { rowHeight, settings, widths } = useListGrid();
+  const changed = rowHeight !== settings.startHeight || Object.keys(widths).length > 0;
+
+  if (!adjusted && !changed) return null;
+
+  return (
+    <ResetViewButton collectionSlug={collectionSlug} resetListPreference viewSlug={viewSlug} />
+  );
+}
+
 function ListFrameInner({
+  adjusted = false,
   doneEditable,
   doneIds,
   droppedFilter,
@@ -418,7 +445,18 @@ function ListFrameInner({
             )),
           ]}
           Toolbar={
-            grid ? [...(frame.Toolbar ?? []), <RowHeightControl key="row-height" />] : frame.Toolbar
+            grid
+              ? [
+                  ...(frame.Toolbar ?? []),
+                  <RowHeightControl key="row-height" />,
+                  <ListResetView
+                    adjusted={adjusted}
+                    collectionSlug={collectionSlug}
+                    key="reset-view"
+                    viewSlug={viewSlug ?? 'list'}
+                  />,
+                ]
+              : frame.Toolbar
           }
           isEmpty={ownStates ? false : frame.isEmpty}
           type="list"

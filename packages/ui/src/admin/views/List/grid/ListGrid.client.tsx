@@ -34,7 +34,11 @@ import {
 const baseClass = 'fb-list-grid';
 
 /** The grid setup the server read for the list, and the view preference it is saved in. */
-export type ListGridSettings = GridSettings & { preferenceKey: string };
+export type ListGridSettings = GridSettings & {
+  preferenceKey: string;
+  /** The fingerprint of the view's `rowHeight`, saved with a choice so a config change resets it. */
+  rowHeightBase?: string;
+};
 
 type ListGridContext = {
   getWidth: (accessor: string) => number | undefined;
@@ -98,8 +102,16 @@ export function ListGridProvider({
     rowHeight,
     save: () => patch({ widths: latest.current }),
     setRowHeight: (next) => {
+      const chosen = next !== startHeight;
+
       setRowHeightState(next);
-      patch({ rowHeight: next === startHeight ? undefined : next });
+
+      patch({
+        rowHeight: chosen ? next : undefined,
+        ...(settings.rowHeightBase
+          ? { base: { rowHeight: chosen ? settings.rowHeightBase : null } }
+          : {}),
+      });
     },
     settings,
     widths,

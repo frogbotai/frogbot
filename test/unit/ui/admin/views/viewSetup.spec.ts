@@ -10,6 +10,8 @@ vi.mock('@payloadcms/ui/utilities/upsertPreferences', () => mocks);
 const { clearStoredLimit, isFreshQuery, mergeViewSetup, pickViewSetup, resolveViewSetup } =
   await import('../../../../../packages/ui/src/admin/views/viewSetup.js');
 
+const { configBase } = await import('../../../../../packages/ui/src/admin/views/viewBase.js');
+
 const count = vi.fn();
 const req = { payload: { count }, user: { collection: 'users', id: 'u1' } } as never;
 const queryError = (paths: string[] = []) =>
@@ -349,6 +351,85 @@ describe('view setups', () => {
       await clearStoredLimit(listReq as never, 'collection-logs');
 
       expect(update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('config fingerprints', () => {
+    const config = { columns: ['title', 'status'], groupBy: 'status', sort: 'title' };
+    const base = configBase(config);
+
+    it('opens without a stored key whose config changed, keeping the others', async () => {
+      mocks.getPreferences.mockResolvedValue({
+        id: 1,
+        value: {
+          base: { columns: 'stale', sort: base.sort },
+          columns: '["title"]',
+          sort: '-dueDate',
+        },
+      });
+
+      const setup = await resolveViewSetup({
+        collectionSlug: 'tasks',
+        config,
+        query: {},
+        req,
+        viewSlug: 'list',
+      });
+
+      expect(setup.saved).toEqual({ sort: '-dueDate' });
+      expect(setup.dropped).toEqual(['columns']);
+      expect(setup.adjusted).toBe(true);
+      expect(setup.base).toEqual(base);
+    });
+
+    it('saves URL keys with the config fingerprint, also on a first save', async () => {
+      mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
+        Promise.resolve(
+          customMerge(
+            { base: { columns: 'stale' }, columns: '["title"]', widths: { a: 1 } },
+            value,
+          ),
+        ),
+      );
+
+      const setup = await resolveViewSetup({
+        collectionSlug: 'tasks',
+        config,
+        query: { groupBy: 'status', sort: '-title' },
+        req,
+        viewSlug: 'list',
+      });
+
+      expect(mocks.upsertPreferences).toHaveBeenCalledWith(
+        expect.objectContaining({
+          value: {
+            base: { groupBy: base.groupBy, sort: base.sort },
+            groupBy: 'status',
+            sort: '-title',
+          },
+        }),
+      );
+      expect(setup.preference).toEqual({
+        base: { groupBy: base.groupBy, sort: base.sort },
+        groupBy: 'status',
+        sort: '-title',
+        widths: { a: 1 },
+      });
+    });
+
+    it('says nothing is adjusted when the stored grouping is the configured one', async () => {
+      mocks.getPreferences.mockResolvedValue({ id: 1, value: { groupBy: 'status' } });
+
+      const setup = await resolveViewSetup({
+        collectionSlug: 'tasks',
+        config,
+        query: {},
+        req,
+        viewSlug: 'list',
+      });
+
+      expect(setup.adjusted).toBe(false);
+      expect(setup.dropped).toBeUndefined();
     });
   });
 });

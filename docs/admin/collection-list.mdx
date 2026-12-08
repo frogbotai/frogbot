@@ -97,6 +97,23 @@ Each column starts at a width that suits its field: 320 px for the title, 96 px 
 
 Empty cells show nothing; screen readers still hear "No amount".
 
+## Filters
+
+**Filters** opens one row with the field picker focused, starting on the first visible column. **Add filter** adds one row, and the second row's **and** / **or** joins every row. Operators read in words for each field type:
+
+| Field | Operators |
+| --- | --- |
+| Text | contains, doesn't contain, is, is not, is empty, is not empty |
+| Number | =, ≠, <, >, ≤, ≥, is empty, is not empty |
+| Select, relationship | is, is not, is any of, is none of, is empty, is not empty |
+| Date | is, is before, is after, is on or before, is on or after, is empty, is not empty |
+| Checkbox | is checked, is not checked |
+
+- A row without a value is left out of the query until it has one.
+- **is not**, **doesn't contain** and **is none of** keep records where the field is empty, on every database.
+- The **Filters** button shows the count of active filters, such as "Filters · 2". The view's own `filter` always applies and isn't shown.
+- Up to 20 filters, in one **and** or **or** group. A filter the builder can't show, such as a nested group from a shared URL, stays in the query as **Custom filter** until removed.
+
 ## Loading, empty and error states
 
 - **Changing sort, filters, search, grouping or page** dims the rows and runs a thin bar under the toolbar once it takes longer than 150 ms; the rows stay in place.

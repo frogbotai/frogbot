@@ -34,6 +34,8 @@ import { useListSummary } from './useListSummary.js';
 const baseClass = 'fb-list-summary';
 
 export type ListSummaryProps = {
+  /** The fingerprint of the view's `summary`, saved with a choice so a config change resets it. */
+  base?: string;
   collectionSlug: string;
   /** The columns the aggregate can total, keyed by path, resolved on the server. */
   columns: Record<string, SummaryColumn>;
@@ -102,6 +104,7 @@ function useTableTarget(containerRef: RefObject<HTMLElement | null>): TableTarge
  * saved in the user's view preference.
  */
 export function ListSummary({
+  base,
   collectionSlug,
   columns,
   containerRef,
@@ -148,7 +151,10 @@ export function ListSummary({
 
     await patchPreference({
       key: preferenceKey,
-      patch: { summary: Object.keys(next).length ? next : undefined },
+      patch: {
+        summary: Object.keys(next).length ? next : undefined,
+        ...(base ? { base: { summary: Object.keys(next).length ? base : null } } : {}),
+      },
       serverFunction,
     });
   };
