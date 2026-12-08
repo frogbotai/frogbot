@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-import { resolveNextBin } from '../runNext.js';
+import { nextDevArgs, resolveNextBin } from '../runNext.js';
 import { HOST } from './ports.js';
 import { type AppRuntime, nextRuntime, withLifeline } from './runtime.js';
 
@@ -19,7 +19,7 @@ export const devRuntime: DevRuntime = {
   start(app, _slot, port) {
     const child = spawn(
       process.execPath,
-      [resolveNextBin(app.dir), 'dev', '-p', String(port), '-H', HOST],
+      [resolveNextBin(app.dir), 'dev', ...nextDevArgs(['-p', String(port), '-H', HOST])],
       {
         cwd: app.dir,
         detached: true,

@@ -10,6 +10,8 @@ const NEXT_CONFIG_FILES = [
   'next.config.cjs',
 ];
 
+const BUNDLER_FLAGS = ['--webpack', '--turbopack', '--turbo'];
+
 export function findNextConfig(cwd: string): string | null {
   for (const file of NEXT_CONFIG_FILES) {
     const candidate = path.join(cwd, file);
@@ -34,6 +36,15 @@ export function resolveNextBin(cwd: string): string {
   const require = createRequire(path.join(cwd, 'package.json'));
 
   return require.resolve('next/dist/bin/next');
+}
+
+/**
+ * The `next dev` arguments, with `--webpack` first unless they already name a bundler. Turbopack
+ * can't resolve the `.js` imports of FrogBot's workspace packages, which export TypeScript source,
+ * so every admin page would answer 500; `--turbopack` still opts in.
+ */
+export function nextDevArgs(args: string[]): string[] {
+  return args.some((arg) => BUNDLER_FLAGS.includes(arg)) ? args : ['--webpack', ...args];
 }
 
 export function runNext(command: 'dev' | 'start', args: string[] = []): void {
@@ -69,7 +80,15 @@ export function runNext(command: 'dev' | 'start', args: string[] = []): void {
     process.exit(1);
   }
 
-  const child = spawn(process.execPath, [nextBin, command, ...args], {
+  const nextArgs = command === 'dev' ? nextDevArgs(args) : args;
+
+  if (nextArgs !== args) {
+    console.log(
+      "[frogbot] Using webpack (Turbopack can't resolve FrogBot's workspace sources yet).",
+    );
+  }
+
+  const child = spawn(process.execPath, [nextBin, command, ...nextArgs], {
     cwd,
     stdio: 'inherit',
     env: process.env,

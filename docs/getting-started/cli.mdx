@@ -455,7 +455,10 @@ frogbot dev --port 4000
 
 | Argument | Type | Default | Description |
 | --- | --- | --- | --- |
-| Any Next.js argument | Next.js `dev` or `start` arguments | — | Forwarded to Next.js unchanged (for example `--port 4000` or `--webpack`). |
+| `--turbopack` | flag | off | `frogbot dev` only: run Next.js's dev server with Turbopack instead of webpack. |
+| Any other Next.js argument | Next.js `dev` or `start` arguments | — | Forwarded to Next.js unchanged (for example `--port 4000`). |
+
+`frogbot dev` runs `next dev` with webpack, and says so in one line, because Turbopack can't yet resolve the TypeScript sources that FrogBot's workspace packages export: in the FrogBot repo, every admin page would answer 500. Pass `--turbopack` (or `--turbo`) to use Turbopack anyway. `frogbot up --dev` uses webpack too. `next build` and `frogbot start` are unchanged.
 
 Both commands require `next.config.{ts,mjs,js,cjs}` and `next` in the current directory. With `next.config.ts`, `typescript` is also required at startup. Both forward `SIGINT` and `SIGTERM`, and exit with Next.js's exit code.
 
