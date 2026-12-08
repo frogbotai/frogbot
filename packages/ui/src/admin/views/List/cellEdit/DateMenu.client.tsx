@@ -137,10 +137,7 @@ export function DateMenu({
   if (settling) {
     return (
       <span className="fb-cell-menu__value">
-        {formatShortDate(value, {
-          locale: i18n.language,
-          timeZone: withTime ? undefined : 'UTC',
-        }) ?? ''}
+        {formatShortDate(value, { locale: i18n.language }) ?? ''}
       </span>
     );
   }

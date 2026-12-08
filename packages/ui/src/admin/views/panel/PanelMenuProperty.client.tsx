@@ -7,7 +7,7 @@ import { useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import { getOptionColor } from '../../fields/optionColor.js';
-import { formatShortDate, isDayOnly } from '../../fields/shortDate.js';
+import { formatShortDate } from '../../fields/shortDate.js';
 import { DateMenu, isDateMenuField } from '../List/cellEdit/DateMenu.client.js';
 import { OptionMenu } from '../List/cellEdit/OptionMenu.client.js';
 
@@ -94,10 +94,7 @@ function PanelMenuPropertyComponent({
           {empty ? (
             <span className="fb-panel-menu-property__placeholder">{placeholder}</span>
           ) : field.type === 'date' ? (
-            formatShortDate(value, {
-              locale: i18n.language,
-              timeZone: isDayOnly(field) ? 'UTC' : undefined,
-            })
+            formatShortDate(value, { locale: i18n.language })
           ) : (
             <OptionValue field={menuField} value={value} />
           )}

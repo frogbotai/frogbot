@@ -56,10 +56,7 @@ export function shortDateDisplayFormat(value: unknown, now = new Date()): string
 
 type DateAdmin = { displayFormat?: string; pickerAppearance?: string };
 
-/**
- * Whether a field is a date with no time of day: Payload's `default` and `dayOnly` appearances,
- * which store the day at noon UTC, so it reads back in UTC.
- */
+/** Whether a field is a date with no time of day: Payload's `default` and `dayOnly` appearances. */
 export function isDayOnly(field: ClientField): boolean {
   if (field.type !== 'date') return false;
 
