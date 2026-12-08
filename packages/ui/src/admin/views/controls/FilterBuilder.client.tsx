@@ -168,7 +168,26 @@ export function FilterBuilder({ collectionSlug, columns, fields }: FilterBuilder
   }, [queryWhere]);
 
   useEffect(() => {
-    ref.current?.querySelector<HTMLInputElement>(`.${baseClass}__field input`)?.focus();
+    const root = ref.current;
+    if (!root) return;
+
+    const focusField = () => {
+      const input = root.querySelector<HTMLInputElement>(`.${baseClass}__field input`);
+
+      input?.focus();
+
+      return Boolean(input);
+    };
+
+    if (focusField()) return;
+
+    const observer = new MutationObserver(() => {
+      if (focusField()) observer.disconnect();
+    });
+
+    observer.observe(root, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => () => clearTimeout(pending.current), []);
