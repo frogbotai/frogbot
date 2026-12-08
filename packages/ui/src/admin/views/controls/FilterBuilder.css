@@ -39,7 +39,7 @@
     width: 100%;
   }
 
-  .fb-filter-builder .btn {
+  :is(.fb-filter-builder__remove, .fb-filter-builder__add) {
     margin: 0;
   }
 
