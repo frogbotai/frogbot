@@ -146,6 +146,7 @@ export async function settleCall({
       const granted =
         outcome.scope === 'chat' &&
         outcome.approved &&
+        message.settlements?.[toolCallId]?.scope === 'chat' &&
         part.state === 'approval-responded' &&
         part.approval.approved
           ? readGrantOffer(part.approval.descriptor)
@@ -207,7 +208,12 @@ export async function settleCall({
     const at = new Date().toISOString();
     const settlements: Record<string, ClientToolSettlement> = {
       ...message.settlements,
-      [toolCallId]: { outcome: settlementOutcome(settledPart), actor, at },
+      [toolCallId]: {
+        outcome: settlementOutcome(settledPart),
+        actor,
+        at,
+        ...(grant ? { scope: 'chat' as const } : {}),
+      },
     };
 
     const parts = message.parts.map((candidate) => {

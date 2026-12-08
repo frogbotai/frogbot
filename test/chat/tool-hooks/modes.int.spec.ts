@@ -355,6 +355,28 @@ describe('chat mode and chat grants', () => {
     expect(stored.map(({ key }) => key).sort()).toEqual([...keys].sort());
   });
 
+  it('never turns an answer given once into a chat grant on a retry', async () => {
+    control.decide = ({ tool, input }) =>
+      tool.slug === 'note'
+        ? { decision: 'ask', grantKey: (input as { ticket: string }).ticket }
+        : undefined;
+
+    model.respond({ toolCalls: [call('note', 'ka', 'call-a'), call('note', 'kb', 'call-b')] });
+
+    const paused = await start();
+
+    await settle(paused.body.chatId, { toolCallId: 'call-a', approved: true });
+
+    const retried = await settle(paused.body.chatId, {
+      toolCallId: 'call-a',
+      approved: true,
+      scope: 'chat',
+    });
+
+    expect(retried.status).toBe(409);
+    await expect(grants(paused.body.chatId)).resolves.toBeNull();
+  });
+
   it("allows a tool's own ask for the chat through the chat request", async () => {
     model.respond({ toolCalls: [call('close_ticket')] });
 

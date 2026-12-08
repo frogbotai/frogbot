@@ -25,6 +25,8 @@ export type TurnActor = {
 
 export type ClientToolSettlement = {
   outcome: 'answered' | 'dismissed' | 'cancelled' | 'approved' | 'denied';
+  /** `chat` when the person allowed the call for the whole chat. */
+  scope?: 'chat';
   actor: TurnActor;
   at: string;
 };
