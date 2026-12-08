@@ -357,9 +357,11 @@ beforeEach(() => {
 
   turn.stop.mockReset();
 
-  turn.holdTurn
-    .mockReset()
-    .mockReturnValue({ signal: new AbortController().signal, stop: turn.stop });
+  turn.holdTurn.mockReset().mockReturnValue({
+    signal: new AbortController().signal,
+    stop: turn.stop,
+    stopped: () => false,
+  });
 
   turn.persistAssistantMessage.mockReset().mockResolvedValue(undefined);
   turn.promoteQueuedMessage.mockReset();
@@ -843,7 +845,7 @@ describe('agent generate turns', () => {
   it('aborts the model call when the turn lease is lost', async () => {
     const lease = new AbortController();
 
-    turn.holdTurn.mockReturnValue({ signal: lease.signal, stop: turn.stop });
+    turn.holdTurn.mockReturnValue({ signal: lease.signal, stop: turn.stop, stopped: () => false });
 
     const req = makeReq();
     const agent = createAgentInstance(

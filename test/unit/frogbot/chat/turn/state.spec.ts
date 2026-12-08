@@ -17,13 +17,22 @@ vi.mock('../../../../../packages/frogbot/src/chat/turn/messages.js', () => ({
   hasPendingCalls,
 }));
 
-const { TURN_HEARTBEAT_INTERVAL, TURN_LEASE_DURATION, findTurnState, holdTurn } =
-  await import('../../../../../packages/frogbot/src/chat/turn/state.js');
+const {
+  TURN_HEARTBEAT_INTERVAL,
+  TURN_LEASE_DURATION,
+  TURN_STOP_POLL_INTERVAL,
+  findTurnState,
+  holdTurn,
+  requestStop,
+} = await import('../../../../../packages/frogbot/src/chat/turn/state.js');
 
 const claim = { chatId: 7, attempt: 'attempt-1' };
 
-function makeReq({ turn = null }: { turn?: Record<string, unknown> | null } = {}) {
-  const detached = { frogbot: {} };
+function makeReq({
+  turn = null,
+  polled = null,
+}: { turn?: Record<string, unknown> | null; polled?: Record<string, unknown> | null } = {}) {
+  const detached = { frogbot: { findByID: vi.fn().mockResolvedValue(polled) } };
   const error = vi.fn();
   const findByID = vi.fn().mockResolvedValue(turn);
 
@@ -186,7 +195,12 @@ describe('findTurnState', () => {
           { attempt: { equals: 'crashed' } },
         ],
       },
-      data: { state: 'awaiting', attempt: expect.any(String), leaseUntil: null },
+      data: {
+        state: 'awaiting',
+        attempt: expect.any(String),
+        leaseUntil: null,
+        stopRequestedAt: null,
+      },
     });
   });
 
@@ -218,8 +232,97 @@ describe('findTurnState', () => {
     await expect(findTurnState({ req, chatId: 7 })).resolves.toBe('idle');
     expect(compareAndSet).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { state: 'idle', attempt: expect.any(String), leaseUntil: null },
+        data: {
+          state: 'idle',
+          attempt: expect.any(String),
+          leaseUntil: null,
+          stopRequestedAt: null,
+        },
       }),
     );
+  });
+});
+
+describe('stopping a turn', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-09-24T00:00:00.000Z') });
+
+    compareAndSet.mockReset().mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('aborts once its row asks to stop its attempt, as a Stop on another instance does', async () => {
+    const { req } = makeReq({
+      polled: { id: '7', state: 'running', attempt: 'attempt-1', stopRequestedAt: 'now' },
+    });
+
+    const lease = holdTurn({ req, claim });
+
+    await vi.advanceTimersByTimeAsync(TURN_STOP_POLL_INTERVAL);
+
+    expect(lease.signal.aborted).toBe(true);
+    expect(lease.stopped()).toBe(true);
+
+    lease.stop();
+  });
+
+  it('ignores a stop requested for another attempt', async () => {
+    const { req } = makeReq({
+      polled: { id: '7', state: 'running', attempt: 'attempt-2', stopRequestedAt: 'now' },
+    });
+
+    const lease = holdTurn({ req, claim });
+
+    await vi.advanceTimersByTimeAsync(TURN_STOP_POLL_INTERVAL * 3);
+
+    expect(lease.signal.aborted).toBe(false);
+    expect(lease.stopped()).toBe(false);
+
+    lease.stop();
+  });
+
+  it('stops a turn held on this instance at once', async () => {
+    const { req } = makeReq();
+    const lease = holdTurn({ req, claim });
+
+    await expect(requestStop({ req, chatId: 7, turnId: 'attempt-1' })).resolves.toEqual({
+      stopped: true,
+    });
+    expect(lease.stopped()).toBe(true);
+    expect(compareAndSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          and: [
+            { id: { equals: '7' } },
+            { state: { equals: 'running' } },
+            { attempt: { equals: 'attempt-1' } },
+          ],
+        },
+        data: { stopRequestedAt: new Date().toISOString() },
+      }),
+    );
+
+    lease.stop();
+  });
+
+  it('names the turn running instead of a stale one', async () => {
+    compareAndSet.mockResolvedValue(false);
+
+    const { req } = makeReq({
+      turn: {
+        id: '7',
+        state: 'running',
+        attempt: 'attempt-2',
+        leaseUntil: new Date(Date.now() + 60_000).toISOString(),
+      },
+    });
+
+    await expect(requestStop({ req, chatId: 7, turnId: 'attempt-1' })).resolves.toEqual({
+      stopped: false,
+      currentTurnId: 'attempt-2',
+    });
   });
 });

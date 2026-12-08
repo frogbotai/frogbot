@@ -1025,6 +1025,51 @@ describe('Chat', () => {
     expect(screen.getByText('Aborted')).toBeTruthy();
   });
 
+  it('stops the running turn on the server by its id, and ignores one that already ended', async () => {
+    const onError = vi.fn();
+
+    state.status = 'streaming';
+
+    state.fetch.mockResolvedValue(
+      Response.json({ code: 'turn.not-running', status: 409 }, { status: 409 }),
+    );
+
+    render(<Chat {...props} chatId="chat-1" onError={onError} />);
+
+    act(() => {
+      state.options?.onData?.({ type: 'data-turn', data: { turnId: 'turn-1' } });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(state.stop).toHaveBeenCalledOnce();
+
+    await waitFor(() => expect(state.fetch).toHaveBeenCalled());
+
+    const [url, init] = state.fetch.mock.calls[0] as [string, RequestInit];
+
+    expect(url).toMatch(/\/agents\/support\/chats\/chat-1\/stop$/);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ turnId: 'turn-1' });
+
+    await Promise.resolve();
+
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('only stops reading when the turn has not named itself yet', () => {
+    state.status = 'submitted';
+    render(<Chat {...props} chatId="chat-1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(state.stop).toHaveBeenCalledOnce();
+    expect(state.fetch).not.toHaveBeenCalledWith(
+      expect.stringMatching(/\/stop$/),
+      expect.anything(),
+    );
+  });
+
   it('reports a failed turn through onError with a displayable message', () => {
     const onError = vi.fn();
 
