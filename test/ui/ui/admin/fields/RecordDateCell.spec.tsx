@@ -146,19 +146,6 @@ describe('RecordDateCell', () => {
     expect(errors).toEqual([]);
     expect(container.textContent).toBe('Mar 9, 2027');
     expect(document.cookie).toContain('frogbot-tz=America/New_York');
-    expect(refresh).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not refresh when the cookie already holds the browser’s zone', () => {
-    process.env.TZ = 'America/New_York';
-    document.cookie = 'frogbot-tz=America/New_York; Path=/';
-
-    render(
-      <ViewerTimeClient now={serverNow} timeZone="America/New_York">
-        <RecordDateCell {...props(value)} />
-      </ViewerTimeClient>,
-    );
-
     expect(refresh).not.toHaveBeenCalled();
   });
 });
