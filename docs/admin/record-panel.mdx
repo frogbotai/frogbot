@@ -231,9 +231,26 @@ export function TaskStrip({ initial }: { initial: Task[] }) {
 
 - The open record is `?record=<id>` on every view. Reload, Back and shared links reopen it. Opening or switching a record replaces the history entry, so Back doesn't step through each record.
 - Cmd, Ctrl or Shift-click, or a middle click, opens the record's edit page in a new tab.
+- Esc while typing in a field of the panel leaves the field and keeps its value; the next Esc closes the panel. Esc in a field of the view, such as a cell editor, stays with that field, and an open picker, menu or dialog takes Esc first.
 - Esc, the close button, or a click on the view outside a record closes the panel.
-- `j` opens the next record and `k` the previous one, in the order the view shows them: list rows top to bottom, board columns left to right and their cards top to bottom. Like Esc, they do nothing while you type in a field or a menu, picker or dialog is open, and they ask before throwing away unsaved edits. At the first or last record they do nothing. Each step replaces the history entry, like switching.
+- A new record opens with the cursor in its title, and keys typed while the form loads land there. Enter in the title saves a new record and leaves the field of a saved one.
+- A double click on a card, chip, bar or row opens the record with its title selected, and `r` or F2 with focus on the panel selects it too.
+- `j` opens the next record and `k` the previous one, in the order the view shows them: list rows top to bottom, board columns left to right and their cards top to bottom, calendar events by start time, timeline bars band by band. Like Esc, they do nothing while you type in a field or a menu, picker or dialog is open, and they ask before throwing away unsaved edits. At the first or last record they do nothing. Each step replaces the history entry, like switching, and scrolls the record into view.
+- A shared link to a calendar or timeline record dated outside the range on screen moves the view to the record's date.
 - A record that is missing or the user can't read closes the panel with a not-found message.
 - Below 768 px the panel covers the view.
 - With `panel: false`, `?record=<id>` redirects to the record's edit page, so shared links keep working.
 - Create, from a board column or a calendar slot, opens the create form in the panel; the first save switches it to the new record.
+
+## Records in a custom view
+
+A custom view marks each record's element with `data-record-id`, so a click on it keeps the panel open and `j` and `k` reach it. When the DOM order isn't the order people read, as in a calendar grid, `data-record-order` gives each record its place:
+
+```tsx
+<div data-record-id={row.id} data-record-order={index}>
+  {row.title}
+</div>
+```
+
+`open(id, { focus: 'title' })` opens a record with its title selected, as a double click does.
+
