@@ -71,9 +71,8 @@
     border-bottom: 1px solid var(--color-border);
     height: var(--frog-calendar-all-day-height, 26px);
     position: relative;
-    transition: height 0.15s ease;
   }
-  .frog-calendar__all-day--expanded {
+  .frog-calendar__all-day.frog-calendar__all-day--expanded {
     max-height: 50vh;
     overflow-y: auto;
   }

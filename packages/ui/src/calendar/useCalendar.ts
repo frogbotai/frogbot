@@ -14,6 +14,7 @@ import {
   expandToCells,
   getFloatingRange,
   getVisibleRange,
+  parseCalendarDate,
   snapTo,
   stepCalendarDate,
 } from './core/index.js';
@@ -354,7 +355,7 @@ export function useCalendar<T extends CalendarEvent>({
   };
 
   const openDay = (day: string) => {
-    const date = new Date(day).toISOString();
+    const date = new Date(parseCalendarDate(day, timeZone).getTime()).toISOString();
 
     if (onOpenDay) return onOpenDay(date);
 

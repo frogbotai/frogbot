@@ -92,7 +92,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   };
 
   const allDayEvents = new Map(
-    calendar.cells.filter(({ event }) => isAllDay(event)).map(({ event }) => [event.id, event]),
+    calendar.events.filter((event) => isAllDay(event)).map((event) => [event.id, event]),
   );
 
   const allDayItems = toDayItems([...allDayEvents.values()], calendar.range);
@@ -106,12 +106,14 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
 
   const allDayPx = allDayHeight(allDayLayout.rows, { cap, expanded });
   const scroller = useRef<HTMLDivElement>(null);
-  const shownAllDayPx = useRef(allDayPx);
+  const allDayRow = useRef<HTMLDivElement>(null);
+  const drawnAllDayPx = useRef<number | null>(null);
 
   useLayoutEffect(() => {
-    const change = allDayPx - shownAllDayPx.current;
+    const drawn = allDayRow.current?.getBoundingClientRect().height ?? 0;
+    const change = drawnAllDayPx.current === null ? 0 : drawn - drawnAllDayPx.current;
 
-    shownAllDayPx.current = allDayPx;
+    drawnAllDayPx.current = drawn;
 
     if (change && scroller.current && calendar.activeId === null) {
       scroller.current.scrollTop += change;
@@ -151,6 +153,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
               : new Set()
           }
           renderEvent={props.renderEvent}
+          rowRef={allDayRow}
           selectedId={props.selectedId}
         />
         <div className="frog-calendar__time-scroll" ref={scroller}>

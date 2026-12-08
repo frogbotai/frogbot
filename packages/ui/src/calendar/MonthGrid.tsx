@@ -152,7 +152,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
   const today = now === null ? null : dayKey(now, props.timeZone ?? 'UTC');
   const grid = useRowHeight();
   const slots = monthSlots(grid.rowPx);
-  const events = new Map(calendar.cells.map(({ event }) => [event.id, event]));
+  const events = new Map(calendar.events.map((event) => [event.id, event]));
   const items = toDayItems([...events.values()], calendar.range);
   const rows = packRows(items);
   const placing =
@@ -208,7 +208,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                     inMonth={key.startsWith(month)}
                     key={key}
                     loading={props.loading}
-                    onOpenDay={() => calendar.openDay(day.toISOString())}
+                    onOpenDay={() => calendar.openDay(key)}
                     placing={placing.has(key)}
                     today={key === today}
                   />
@@ -239,7 +239,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                       heading={format(day, 'EEEE, MMMM d')}
                       key={key}
                       layout={LINE}
-                      onOpenDay={() => calendar.openDay(day.toISOString())}
+                      onOpenDay={() => calendar.openDay(key)}
                       renderEvent={props.renderEvent}
                       style={{
                         height: DAY_BAR_HEIGHT,

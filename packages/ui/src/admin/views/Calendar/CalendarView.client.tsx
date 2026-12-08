@@ -131,7 +131,9 @@ function CalendarDocumentEvent({
         <div className="collection-calendar__line">
           <span aria-hidden className="collection-calendar__dot" />
           <span className="collection-calendar__time">{time?.start}</span>
-          <span className="collection-calendar__title">{title}</span>
+          <span className="collection-calendar__title">
+            {icon} {title}
+          </span>
         </div>
       ) : layout?.variant === 'bar' ? (
         <div className="collection-calendar__line">
@@ -253,11 +255,23 @@ export function CalendarViewClient({
     start: String(getPath(row, start)),
   });
 
-  const toRange = (value: string, zone: string): RecordRange => {
+  const shownRange = (value: string, zone: string) => {
     const zoned = getVisibleRange({ date: value, mode, timeZone: zone, weekStartsOn });
-    const range = dateOnly ? getFloatingRange(zoned) : zoned;
 
-    return { end: range.end, key: `${mode}:${range.start}`, start: range.start };
+    return dateOnly ? getFloatingRange(zoned) : zoned;
+  };
+
+  const toRange = (value: string, zone: string): RecordRange => {
+    const visible = shownRange(value, zone);
+    const step = (direction: -1 | 1) =>
+      shownRange(stepCalendarDate({ date: value, direction, mode, timeZone: zone }), zone);
+
+    return {
+      end: step(1).end,
+      key: `${mode}:${visible.start}`,
+      start: step(-1).start,
+      visible: { end: visible.end, start: visible.start },
+    };
   };
 
   const records = useRangeRecords({
