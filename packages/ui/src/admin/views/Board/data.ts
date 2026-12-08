@@ -154,3 +154,34 @@ export function getBoardPreferenceUpdate(
     true,
   ];
 }
+
+/**
+ * Applies freshly fetched first pages of some board columns in one step. Rows the pages hold, and
+ * rows still sitting in a refetched column, give way to the fresh docs; other columns are left
+ * alone. The moved card is kept, after its column's fresh cards, when its column's first page
+ * doesn't hold it, so a drop never hides a card.
+ */
+export function mergeColumnPages<T extends { id: number | string }>({
+  groupKey,
+  movedId,
+  pages,
+  rows,
+}: {
+  groupKey: (row: T) => string;
+  movedId?: number | string;
+  pages: { docs: T[]; key: string }[];
+  rows: T[];
+}): T[] {
+  const keys = new Set(pages.map(({ key }) => key));
+  const fresh = pages.flatMap(({ docs }) => docs);
+  const freshIds = new Set(fresh.map(({ id }) => String(id)));
+  const isMoved = (row: T) => movedId !== undefined && String(row.id) === String(movedId);
+
+  const others = rows.filter(
+    (row) => !freshIds.has(String(row.id)) && !isMoved(row) && !keys.has(groupKey(row)),
+  );
+
+  const moved = rows.filter((row) => isMoved(row) && !freshIds.has(String(row.id)));
+
+  return [...others, ...fresh, ...moved];
+}

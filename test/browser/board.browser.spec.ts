@@ -494,3 +494,173 @@ test('a slow reply for an earlier keystroke never replaces the current search re
   await page.waitForTimeout(500);
   await expect(titles(page, 'Todo')).toHaveText(['Pricing one']);
 });
+
+function holdSaves(page: Page) {
+  let release = () => {};
+
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  const patches: { done: boolean; status?: unknown }[] = [];
+
+  const ready = page.route(`**/api/${storiesSlug}/*`, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+
+    const entry = {
+      done: false,
+      status: (route.request().postDataJSON() as { status?: unknown }).status,
+    };
+
+    patches.push(entry);
+    await gate;
+    await route.continue();
+    entry.done = true;
+  });
+
+  return { patches, ready, release };
+}
+
+async function watchCard(page: Page, title: string) {
+  await page.evaluate((name) => {
+    const frames: number[] = [];
+
+    (window as unknown as { cardFrames: number[] }).cardFrames = frames;
+
+    const sample = () => {
+      const shown = [...document.querySelectorAll('.frog-board__column')].filter((element) =>
+        [...element.querySelectorAll('.frog-board__card .fb-card__title')].some(
+          (card) => card.textContent === name,
+        ),
+      ).length;
+
+      frames.push(shown);
+      requestAnimationFrame(sample);
+    };
+
+    requestAnimationFrame(sample);
+  }, title);
+}
+
+const cardFrames = (page: Page) =>
+  page.evaluate(() => (window as unknown as { cardFrames: number[] }).cardFrames);
+
+test('a dropped card stays in its new column, never in two or none, while a slow save and refetch run', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Slow' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(titles(page, 'Todo')).toHaveText(['Slow']);
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+
+  await expect(titles(page, 'Done')).toHaveText(['Slow']);
+  await watchCard(page, 'Slow');
+  await expect(titles(page, 'Todo')).toHaveCount(0);
+  await expect(count(page, 'Done')).toHaveText('1');
+
+  const refetched = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/${storiesSlug}`) && response.request().method() === 'POST',
+  );
+
+  saves.release();
+  await refetched;
+  await expect.poll(() => saves.patches.every(({ done }) => done)).toBe(true);
+  await expect(titles(page, 'Done')).toHaveText(['Slow']);
+  expect((await cardFrames(page)).filter((shown) => shown !== 1)).toEqual([]);
+
+  await page.reload();
+  await expect(titles(page, 'Done')).toHaveText(['Slow']);
+});
+
+test('sends one save per card at a time, and the latest move after it', async ({ page }) => {
+  await create(page, { status: 'todo', title: 'Twice' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Doing'), 'middle');
+  await expect(titles(page, 'Doing')).toHaveText(['Twice']);
+  await drag(page, titles(page, 'Doing').first(), column(page, 'Done'), 'middle');
+  await expect(titles(page, 'Done')).toHaveText(['Twice']);
+
+  expect(saves.patches.map(({ status }) => status)).toEqual(['doing']);
+
+  saves.release();
+  await expect.poll(() => saves.patches.map(({ status }) => status)).toEqual(['doing', 'done']);
+  await expect.poll(() => saves.patches.every(({ done }) => done)).toBe(true);
+  await expect(titles(page, 'Done')).toHaveText(['Twice']);
+  await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
+test('a failed save returns the card to its column with the error and Retry', async ({ page }) => {
+  expectedErrors.push(/status of 500/);
+  await create(page, { status: 'todo', title: 'Refused' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  let fail = true;
+
+  await page.route(`**/api/${storiesSlug}/*`, (route) =>
+    route.request().method() === 'PATCH' && fail
+      ? route.fulfill({ json: { errors: [{ message: 'Not today' }] }, status: 500 })
+      : route.fallback(),
+  );
+
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+
+  const toast = page.locator('.payload-toast-item', { hasText: 'Not today' });
+
+  await expect(toast).toBeVisible();
+  await expect(titles(page, 'Todo')).toHaveText(['Refused']);
+  await expect(count(page, 'Todo')).toHaveText('1');
+
+  fail = false;
+  await toast.getByRole('button', { name: 'Retry' }).click();
+  await expect(titles(page, 'Done')).toHaveText(['Refused']);
+  await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
+test('asks before closing the tab while a save is pending', async ({ page }) => {
+  await create(page, { status: 'todo', title: 'Leaving' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+  await expect(titles(page, 'Done')).toHaveText(['Leaving']);
+
+  const dialog = page.waitForEvent('dialog');
+
+  await page.close({ runBeforeUnload: true });
+
+  const asked = await dialog;
+
+  expect(asked.type()).toBe('beforeunload');
+  await asked.dismiss();
+  saves.release();
+});
+
+test('waits for a pending save before leaving through the sidebar', async ({ page }) => {
+  await create(page, { status: 'todo', title: 'Then go' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+  await expect(titles(page, 'Done')).toHaveText(['Then go']);
+
+  await page.locator(`a[href$="/collections/${tasksSlug}"]`).first().click();
+  await expect(page.locator('.fb-save-status__pill')).toHaveText('Saving…');
+  await expect(page).toHaveURL(new RegExp(`/collections/${storiesSlug}`));
+
+  saves.release();
+  await expect(page).toHaveURL(new RegExp(`/collections/${tasksSlug}`));
+  await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});

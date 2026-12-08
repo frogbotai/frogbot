@@ -13,6 +13,7 @@ import { ViewControls, type ViewControlsProps } from './controls/ViewControls.cl
 import { RecordPanel } from './panel/RecordPanel.client.js';
 import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider.client.js';
 import { useRecordLinks } from './panel/useRecordLinks.js';
+import { SaveStatus } from './records/SaveStatus.client.js';
 import { ViewSlotsContext } from './states/ViewSlots.js';
 
 const baseClass = 'collection-view';
@@ -164,6 +165,7 @@ function Frame(props: CollectionViewFrameProps) {
         {props.Footer}
       </main>
       <RecordPanel viewRef={mainRef} />
+      <SaveStatus />
     </>
   );
 }

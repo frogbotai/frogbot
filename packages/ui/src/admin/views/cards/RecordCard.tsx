@@ -13,7 +13,7 @@ import { isShortDate } from '../../fields/shortDate.js';
 import { ShortDateCell } from '../../fields/ShortDateCell/index.client.js';
 import { getPath } from '../cells.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
-import { getUseAsDone, isRecordDone } from '../records/state.js';
+import { getUseAsDone } from '../records/state.js';
 import { useToggleDone } from '../records/useRecordState.js';
 import { type CardThumbnail, getCardThumbnailURL } from './thumbnail.js';
 
@@ -55,14 +55,14 @@ export function RecordCard<TRow extends CardRow>({
   viewType,
 }: RecordCardProps<TRow>) {
   const useAsDone = getUseAsDone(collectionConfig);
-  const done = isRecordDone(row, useAsDone);
-  const { saving, toggle } = useToggleDone<TRow>({
+  const { isDone, toggle } = useToggleDone<TRow>({
     collectionSlug,
     onSaved: onSave,
     populate,
     useAsDone,
   });
 
+  const done = isDone(row);
   const { i18n } = useTranslation();
   const {
     config: {
@@ -86,7 +86,7 @@ export function RecordCard<TRow extends CardRow>({
       <div className="fb-card__heading">
         {useAsDone ? (
           <DoneCheck
-            disabled={!canToggleDone || saving}
+            disabled={!canToggleDone}
             done={done}
             onToggle={(next) => void toggle(row, next)}
           />

@@ -21,7 +21,7 @@ export function RowDoneCheck({
   useAsDone: string;
 }) {
   const [done, setDone] = useState(initial);
-  const { saving, toggle } = useToggleDone<Record<string, unknown> & { id: number | string }>({
+  const { isDone, toggle } = useToggleDone<Record<string, unknown> & { id: number | string }>({
     collectionSlug,
     onSaved: (doc) => setDone(isRecordDone(doc, useAsDone)),
     useAsDone,
@@ -29,8 +29,8 @@ export function RowDoneCheck({
 
   return (
     <DoneCheck
-      disabled={disabled || saving}
-      done={done}
+      disabled={disabled}
+      done={isDone({ id, [useAsDone]: done })}
       onToggle={(next) => void toggle({ id }, next)}
     />
   );

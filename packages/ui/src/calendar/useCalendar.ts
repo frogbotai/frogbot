@@ -3,8 +3,9 @@
 import { TZDate } from '@date-fns/tz';
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core';
 import { addDays } from 'date-fns';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
+import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
   type CalendarEvent,
   type CalendarMode,
@@ -81,6 +82,10 @@ export function resolveCalendarDrop(
   point: { x: number; y: number } | null,
 ): CalendarPlacement | null {
   return point && data?.slotAt ? data.slotAt(point.x, point.y) : null;
+}
+
+function sameInstant(a: string, b: string): boolean {
+  return Date.parse(a) === Date.parse(b);
 }
 
 function daysBetween(from: string, to: string): number {
@@ -194,19 +199,18 @@ export function useCalendar<T extends CalendarEvent>({
   timeZone = 'UTC',
   weekStartsOn = 0,
 }: UseCalendarProps<T>) {
-  const [currentEvents, setCurrentEvents] = useState(events);
-  const [overrides, setOverrides] = useState<Record<string, { end: string; start: string }>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeHeight, setActiveHeight] = useState(0);
   const [placement, setPlacement] = useState<CalendarPlacement | null>(null);
   const placementRef = useRef<CalendarPlacement | null>(null);
+  const { overrides, run } = usePendingOverrides<T, { end: string; start: string }>({
+    getId,
+    items: events,
+    matches: (event, value) =>
+      sameInstant(event.start, value.start) && sameInstant(event.end ?? event.start, value.end),
+  });
 
-  useEffect(() => {
-    setCurrentEvents(events);
-    setOverrides({});
-  }, [events]);
-
-  const displayedEvents = currentEvents.map((event) => {
+  const displayedEvents = events.map((event) => {
     const override = overrides[getId(event)];
 
     return override ? { ...event, ...override } : event;
@@ -240,25 +244,14 @@ export function useCalendar<T extends CalendarEvent>({
     change: CalendarChange<T>,
     handler: ((change: CalendarChange<T>) => Promise<void> | void) | undefined,
   ) => {
-    const id = getId(change.event);
-    setOverrides((value) => ({ ...value, [id]: { end: change.end, start: change.start } }));
-    try {
-      await handler?.(change);
-    } catch (error) {
-      setOverrides((value) => {
-        const next = { ...value };
-        delete next[id];
-
-        return next;
-      });
-
-      throw error;
-    }
+    await run(getId(change.event), { end: change.end, start: change.start }, () =>
+      handler?.(change),
+    );
   };
 
   const onDragStart = ({ active }: DragStartEvent) => {
     const id = String(active.data.current?.eventId ?? active.id);
-    const event = currentEvents.find((candidate) => getId(candidate) === id);
+    const event = events.find((candidate) => getId(candidate) === id);
     if (!event || !canEdit(event)) return;
     const rect = active.rect.current.initial ?? active.rect.current.translated;
     setActiveId(id);
@@ -267,7 +260,7 @@ export function useCalendar<T extends CalendarEvent>({
 
   const onDragMove = (drag: DragMoveEvent) => {
     const id = String(drag.active.data.current?.eventId ?? drag.active.id);
-    const event = currentEvents.find((candidate) => getId(candidate) === id);
+    const event = events.find((candidate) => getId(candidate) === id);
     const next = resolveCalendarDrop(drag.over?.data.current, getCalendarPointerPosition(drag));
     if (!event || !canEdit(event)) return place(null);
     const options = moveOptions(drag.active.data.current?.cell);
@@ -283,7 +276,7 @@ export function useCalendar<T extends CalendarEvent>({
   const onDragEnd = async (drag: DragEndEvent) => {
     const { active, over } = drag;
     const id = String(active.data.current?.eventId ?? active.id);
-    const event = currentEvents.find((candidate) => getId(candidate) === id);
+    const event = events.find((candidate) => getId(candidate) === id);
     const resolved = resolveCalendarDrop(over?.data.current, getCalendarPointerPosition(drag));
     const dropped = placementRef.current ?? resolved;
     const options = moveOptions(active.data.current?.cell);

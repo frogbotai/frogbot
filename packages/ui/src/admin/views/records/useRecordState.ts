@@ -1,17 +1,18 @@
 'use client';
 
-import { toast, useConfig } from '@payloadcms/ui';
 import type { PopulateType } from 'payload';
-import { formatAdminURL } from 'payload/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-import { appendQuery, setPath } from '../cells.js';
+import { setPath } from '../cells.js';
+import { type SavedDoc, useSaveRecord } from './saveRecord.js';
 import { isRecordDone } from './state.js';
 
 /**
- * Toggles a record's done checkbox with an ordinary update, so field access applies, and hands
- * the saved document back, loaded with `populate` so a card keeps its image. Resolves `false` when
- * the save failed or the saved document doesn't hold the new value.
+ * Toggles a record's done checkbox with an ordinary update, so field access applies, through the
+ * page's per-record save queue, and hands the saved document back, loaded with `populate` so a card
+ * keeps its image. `isDone` shows the new value at once and keeps it until that record's own save
+ * settles, so two quick toggles end in one state that matches the server. `toggle` resolves
+ * `false` when the save failed or the saved document doesn't hold the new value.
  */
 export function useToggleDone<T extends Record<string, unknown> & { id: number | string }>({
   collectionSlug,
@@ -24,50 +25,44 @@ export function useToggleDone<T extends Record<string, unknown> & { id: number |
   populate?: PopulateType;
   useAsDone?: string;
 }) {
-  const { config } = useConfig();
-  const [saving, setSaving] = useState(false);
+  const saveRecord = useSaveRecord();
+  const [shown, setShown] = useState<Record<string, boolean>>({});
+  const tokens = useRef(new Map<string, number>());
 
-  const toggle = async (row: T, done: boolean): Promise<boolean> => {
-    if (!useAsDone || saving) return false;
-    setSaving(true);
-    const params = new URLSearchParams({ depth: '1' });
+  const isDone = (row: Pick<T, 'id'> & Partial<T>): boolean =>
+    shown[String(row.id)] ?? isRecordDone(row, useAsDone);
 
-    appendQuery(params, 'populate', populate);
+  const toggle = async (row: Pick<T, 'id'>, done: boolean): Promise<boolean> => {
+    if (!useAsDone) return false;
+
+    const id = String(row.id);
+    const token = (tokens.current.get(id) ?? 0) + 1;
+
+    tokens.current.set(id, token);
+    setShown((current) => ({ ...current, [id]: done }));
 
     try {
-      const response = await fetch(
-        formatAdminURL({
-          apiRoute: config.routes.api,
-          path: `/${collectionSlug}/${row.id}?${params}`,
-        }),
-        {
-          body: JSON.stringify(setPath(useAsDone, done)),
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          method: 'PATCH',
-        },
-      );
+      const doc = (await saveRecord({
+        collectionSlug,
+        depth: 1,
+        id: row.id,
+        patch: setPath(useAsDone, done),
+        populate,
+        retry: () => void toggle(row, done),
+      })) as SavedDoc & T;
 
-      const result = (await response.json().catch(() => ({}))) as {
-        doc?: T;
-        errors?: { message?: string }[];
-      };
+      onSaved(doc);
 
-      if (!response.ok || !result.doc) {
-        throw new Error(result.errors?.[0]?.message ?? response.statusText);
-      }
-
-      onSaved(result.doc);
-
-      return isRecordDone(result.doc, useAsDone) === done;
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not update the record');
-
+      return isRecordDone(doc, useAsDone) === done;
+    } catch {
       return false;
     } finally {
-      setSaving(false);
+      if (tokens.current.get(id) === token) {
+        tokens.current.delete(id);
+        setShown(({ [id]: _settled, ...rest }) => rest);
+      }
     }
   };
 
-  return { saving, toggle };
+  return { isDone, toggle };
 }

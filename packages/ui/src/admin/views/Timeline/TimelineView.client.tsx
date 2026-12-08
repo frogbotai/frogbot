@@ -2,7 +2,6 @@
 
 import {
   RelationshipProvider,
-  toast,
   useConfig,
   usePathname,
   useRouter,
@@ -29,6 +28,7 @@ import { getPath, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
@@ -127,6 +127,7 @@ export function TimelineViewClient({
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);
   const panel = useRecordPanel();
+  const saveRecord = useSaveRecord();
   const timeZone = useBrowserTimeZone();
 
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
@@ -246,43 +247,21 @@ export function TimelineViewClient({
     void router.replace(`${pathname}?${params}`);
   };
 
-  const save = async ({
-    end: nextEnd,
-    item,
-    start: nextStart,
-  }: {
-    end?: string;
-    item: TimelineRow;
-    start?: string;
-  }) => {
-    const body = mergePaths(
-      ...(nextStart === undefined ? [] : [setPath(start, nextStart)]),
-      ...(end && nextEnd !== undefined ? [setPath(end, nextEnd)] : []),
-    );
-
-    const response = await fetch(`${config.routes.api}/${collectionSlug}/${item.id}`, {
-      body: JSON.stringify(body),
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      method: 'PATCH',
+  const save = async (change: { end?: string; item: TimelineRow; start?: string }) => {
+    const doc = await saveRecord({
+      collectionSlug,
+      depth: 1,
+      id: change.item.id,
+      patch: mergePaths(
+        ...(change.start === undefined ? [] : [setPath(start, change.start)]),
+        ...(end && change.end !== undefined ? [setPath(end, change.end)] : []),
+      ),
+      retry: () => void save(change).catch(() => undefined),
     });
 
-    if (!response.ok) {
-      const result = (await response.json().catch(() => ({}))) as {
-        errors?: { message?: string }[];
-        message?: string;
-      };
+    const saved = normalizeRow(doc);
 
-      const message = result.errors?.[0]?.message ?? result.message ?? response.statusText;
-      toast.error(message);
-      throw new Error(message);
-    }
-
-    setRows((current) =>
-      current.map((row) =>
-        row.id === item.id ? { ...row, end: end ? nextEnd : undefined, start: nextStart } : row,
-      ),
-    );
+    setRows((current) => current.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
   };
 
   return (

@@ -73,7 +73,7 @@ export function ListDoneChecks({
 
   const [hosts, setHosts] = useState<Host[]>([]);
   const [pending, setPending] = useState<Record<string, boolean>>({});
-  const { saving, toggle } = useToggleDone({
+  const { toggle } = useToggleDone({
     collectionSlug,
     onSaved: () => router.refresh(),
     useAsDone,
@@ -119,7 +119,7 @@ export function ListDoneChecks({
   return hosts.map(({ element, id }) =>
     createPortal(
       <DoneCheck
-        disabled={!canUpdate || saving || (editable ? !editable.has(id) : false)}
+        disabled={!canUpdate || (editable ? !editable.has(id) : false)}
         done={pending[id] ?? done.has(id)}
         onToggle={(next) => {
           setPending((current) => ({ ...current, [id]: next }));
