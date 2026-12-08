@@ -146,6 +146,7 @@ export async function CalendarView(input: AdminViewServerProps) {
       />
       <CalendarViewClient
         Event={Event}
+        allDayExpanded={preferenceValue?.allDayExpanded}
         canCreate={Boolean(permissions?.create)}
         canUpdate={canUpdate}
         collectionSlug={collectionSlug}
@@ -170,6 +171,7 @@ export async function CalendarView(input: AdminViewServerProps) {
         snap={calendar.snap}
         start={calendar.start}
         end={calendar.end}
+        viewSlug={calendar.slug}
         weekStartsOn={resolveWeekStart(initPageResult.req)}
       />
     </CollectionViewShell>

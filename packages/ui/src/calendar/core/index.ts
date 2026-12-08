@@ -162,6 +162,30 @@ export function expandToCells<T extends CalendarEvent>(
   return cells;
 }
 
+/**
+ * Each event's inclusive span of days, as day indexes from the range's first day (negative before
+ * it), on its real dates: what `packRows` packs so a bar keeps its row across weeks.
+ */
+export function toDayItems<T extends CalendarEvent>(
+  events: T[],
+  range: CalendarRange,
+): { event: T; first: number; id: string; last: number }[] {
+  const rangeStart = startOfDay(new TZDate(range.start, range.timeZone));
+
+  return events.map((event) => {
+    const start = new TZDate(event.start, range.timeZone);
+    const end = new TZDate(event.end ?? event.start, range.timeZone);
+    const lastInstant = end.getTime() > start.getTime() ? addMinutes(end, -1) : start;
+
+    return {
+      event,
+      first: differenceInCalendarDays(startOfDay(start), rangeStart),
+      id: event.id,
+      last: differenceInCalendarDays(startOfDay(lastInstant), rangeStart),
+    };
+  });
+}
+
 export function snapTo(date: string, minutes: number, timeZone = 'UTC'): string {
   if (!Number.isInteger(minutes) || minutes <= 0) {
     throw new RangeError('minutes must be a positive integer');

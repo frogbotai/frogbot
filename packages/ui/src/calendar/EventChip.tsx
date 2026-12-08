@@ -2,23 +2,31 @@
 
 import { useDraggable } from '@dnd-kit/core';
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import { useRef } from 'react';
 
 import type { CalendarEvent } from './core/index.js';
 import type { CalendarResizeEdge } from './useCalendar.js';
 
 const EDGES: CalendarResizeEdge[] = ['start', 'end'];
 
-/** How much a timed chip can show, from its drawn size: what `renderEvent` gets in week and day. */
-export type CalendarEventLayout = {
-  /** `compact` is one row, `Title · 9a`; `regular` has a title, a time line and field rows. */
-  density: 'compact' | 'regular';
-  /** Whole field rows that fit under a one-line title and the time line. */
-  fieldRows: number;
-  /** Title lines that fit above the time line. */
-  lines: number;
-  /** Under 90 px wide: drop icons and keep the text. */
-  narrow: boolean;
-};
+/**
+ * How an event is drawn, which `renderEvent` gets: a `grid` chip in week and day, sized from its
+ * drawn size; a one-line `line` in month cells and "+N" lists (`● 9a Title`); or a filled `bar`
+ * for all-day and multi-day events.
+ */
+export type CalendarEventLayout =
+  | {
+      /** `compact` is one row, `Title · 9a`; `regular` has a title, a time line and field rows. */
+      density: 'compact' | 'regular';
+      /** Whole field rows that fit under a one-line title and the time line. */
+      fieldRows: number;
+      /** Title lines that fit above the time line. */
+      lines: number;
+      /** Under 90 px wide: drop icons and keep the text. */
+      narrow: boolean;
+      variant: 'grid';
+    }
+  | { variant: 'bar' | 'line' };
 
 /**
  * One event on the calendar grid: draggable, resizable at its edges, and focusable. Enter or
@@ -27,6 +35,8 @@ export type CalendarEventLayout = {
  */
 export function EventChip<T extends CalendarEvent>({
   cell,
+  cells,
+  className,
   disabled,
   dragId,
   event,
@@ -40,6 +50,9 @@ export function EventChip<T extends CalendarEvent>({
 }: {
   /** The day cell this chip is drawn in, so a drag between days shifts by the right amount. */
   cell?: string;
+  /** The days a bar spans, left to right: a drag then counts from the day under the pointer. */
+  cells?: string[];
+  className?: string;
   disabled?: boolean;
   dragId?: string;
   event: T;
@@ -51,11 +64,28 @@ export function EventChip<T extends CalendarEvent>({
   resizeEdges?: CalendarResizeEdge[];
   style?: CSSProperties;
 }) {
+  const grabbed = useRef<string | undefined>(undefined);
   const drag = useDraggable({
-    data: { cell, eventId: event.id },
+    data: {
+      get cell() {
+        return grabbed.current ?? cell;
+      },
+      eventId: event.id,
+    },
     disabled,
     id: dragId ?? event.id,
   });
+
+  const onPointerDown = (pointer: PointerEvent<HTMLDivElement>) => {
+    if (cells?.length) {
+      const rect = pointer.currentTarget.getBoundingClientRect();
+      const index = Math.floor(((pointer.clientX - rect.left) / (rect.width || 1)) * cells.length);
+
+      grabbed.current = cells[Math.min(cells.length - 1, Math.max(0, index))];
+    }
+
+    drag.listeners?.onPointerDown?.(pointer);
+  };
 
   const resize = (edge: CalendarResizeEdge) => (pointer: PointerEvent) => {
     pointer.stopPropagation();
@@ -84,13 +114,18 @@ export function EventChip<T extends CalendarEvent>({
       {...drag.listeners}
       className={[
         'frog-calendar__event',
-        layout?.density === 'compact' && 'frog-calendar__event--compact',
+        layout?.variant === 'grid' &&
+          layout.density === 'compact' &&
+          'frog-calendar__event--compact',
+        layout && layout.variant !== 'grid' && `frog-calendar__event--${layout.variant}`,
         (hidden || drag.isDragging) && 'frog-calendar__event--dragging',
+        className,
       ]
         .filter(Boolean)
         .join(' ')}
       onClick={onClick}
       onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
       ref={drag.setNodeRef}
       style={
         {

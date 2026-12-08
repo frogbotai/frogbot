@@ -18,13 +18,29 @@ export {
   expandToCells,
   getVisibleRange,
   snapTo,
+  toDayItems,
 } from './calendar/core/index.js';
+export {
+  allDayHeight,
+  type DayItem,
+  isMultiDay,
+  layoutWeekRow,
+  packRows,
+  type WeekBar,
+  type WeekMore,
+  type WeekRowLayout,
+} from './calendar/core/layout/allDay.js';
 export {
   type ChipMetrics,
   chipMetrics,
   type ChipMetricsConstants,
   minChipMinutes,
 } from './calendar/core/layout/chipMetrics.js';
+export {
+  MONTH_SLOT_METRICS,
+  type MonthSlotMetrics,
+  monthSlots,
+} from './calendar/core/layout/month.js';
 export {
   layoutTimed,
   type TimedBox,

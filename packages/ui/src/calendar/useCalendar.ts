@@ -9,6 +9,7 @@ import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
   type CalendarEvent,
   type CalendarMode,
+  type CalendarRange,
   dayKey,
   expandToCells,
   getFloatingRange,
@@ -16,6 +17,7 @@ import {
   snapTo,
   stepCalendarDate,
 } from './core/index.js';
+import { isMultiDay } from './core/layout/allDay.js';
 
 /** Where a drop lands: a `day` cell keeps the event's time of day, a `time` slot sets its start. */
 export type CalendarPlacement = { end: string; key: string; kind: 'day' | 'time'; start: string };
@@ -53,12 +55,49 @@ export type UseCalendarProps<T extends CalendarEvent> = {
   onCreate?: (range: CalendarCreate) => Promise<void> | void;
   onMove?: (change: CalendarChange<T>) => Promise<void> | void;
   onNavigate?: (date: string) => void;
+  /** Opens day mode at a date in one step; without it the calendar sets the mode, then the date. */
+  onOpenDay?: (date: string) => void;
   onResize?: (change: CalendarChange<T>) => Promise<void> | void;
   onSetMode?: (mode: CalendarMode) => void;
   snap?: number;
   timeZone?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 };
+
+/**
+ * Whether an event goes in the all-day row and as a bar in month: every date-only event, and a
+ * timed one of about a day or more (`isMultiDay`, daylight-saving aware).
+ */
+export function isAllDayEvent<T extends CalendarEvent>(
+  event: T,
+  { dateOnly = false, timeZone = 'UTC' }: { dateOnly?: boolean; timeZone?: string } = {},
+): boolean {
+  if (dateOnly) return true;
+
+  const start = Date.parse(event.start);
+  const end = Date.parse(event.end ?? event.start);
+
+  return isMultiDay(
+    (end - start) / 60_000,
+    end >= addDays(new TZDate(start, timeZone), 1).getTime(),
+  );
+}
+
+/** The days a placement covers, as `yyyy-MM-dd` keys in the range: what the drop preview marks. */
+export function placementDays(
+  placement: CalendarPlacement | null,
+  range: CalendarRange,
+): Set<string> {
+  if (!placement) return new Set();
+
+  if (placement.kind === 'time') return new Set([placement.key]);
+
+  return new Set(
+    expandToCells([{ end: placement.end, id: 'placement', start: placement.start }], range).map(
+      ({ cell }) => cell,
+    ),
+  );
+}
 
 export function getCalendarPointerPosition({
   activatorEvent,
@@ -192,6 +231,7 @@ export function useCalendar<T extends CalendarEvent>({
   onCreate,
   onMove,
   onNavigate,
+  onOpenDay,
   onResize,
   onSetMode,
   snap = 30,
@@ -313,6 +353,15 @@ export function useCalendar<T extends CalendarEvent>({
     );
   };
 
+  const openDay = (day: string) => {
+    const date = new Date(day).toISOString();
+
+    if (onOpenDay) return onOpenDay(date);
+
+    onSetMode?.('day');
+    onNavigate?.(date);
+  };
+
   return {
     activeHeight,
     activeId,
@@ -320,6 +369,7 @@ export function useCalendar<T extends CalendarEvent>({
     events: displayedEvents,
     handlers: { create, onDragCancel, onDragEnd, onDragMove, onDragStart, resize },
     navigate,
+    openDay,
     placement,
     range,
     resizable,

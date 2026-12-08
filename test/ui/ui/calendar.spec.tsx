@@ -87,7 +87,9 @@ describe('calendar UI', () => {
       date="2026-09-07T12:00:00.000Z"
       events={busy(4)}
       mode="week"
-      renderEvent={(item, layout) => `${item.title}${layout ? ` (${layout.density})` : ''}`}
+      renderEvent={(item, layout) =>
+        `${item.title}${layout ? ` (${layout.variant === 'grid' ? layout.density : layout.variant})` : ''}`
+      }
       timeZone="UTC"
       {...props}
     />
@@ -106,7 +108,7 @@ describe('calendar UI', () => {
 
     const list = await screen.findByRole('dialog');
 
-    expect(within(list).getAllByText(/^Busy [34] \(compact\)$/)).toHaveLength(2);
+    expect(within(list).getAllByText(/^Busy [34] \(line\)$/)).toHaveLength(2);
   });
 
   it('never folds the open record', () => {
@@ -142,8 +144,8 @@ describe('calendar UI', () => {
     );
   });
 
-  it('renders six by seven month cells, multi-day placement, and overflow', () => {
-    const events = Array.from({ length: 4 }, (_, index) => ({
+  it('renders six by seven month cells with one bar per multi-day event and an exact overflow', () => {
+    const events = Array.from({ length: 6 }, (_, index) => ({
       ...event,
       id: `event-${index}`,
       title: `Event ${index}`,
@@ -155,21 +157,54 @@ describe('calendar UI', () => {
         events={events}
         mode="month"
         onNavigate={vi.fn()}
-        renderEvent={(item) => item.title}
+        renderEvent={(item, layout) => `${item.title} (${layout?.variant})`}
       />,
     );
 
     expect(container.querySelectorAll('.frog-calendar__month-cell')).toHaveLength(42);
-    expect(container.querySelectorAll('.frog-calendar__event').length).toBeGreaterThan(4);
-    expect(screen.getAllByText('+1 more').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Event [012] \(bar\)$/)).toHaveLength(3);
+    expect(screen.queryByText(/^Event [345]/)).toBeNull();
+    expect(screen.getAllByText('+3 more')).toHaveLength(3);
+    expect(barOf('Event 0 (bar)')).toEqual({ span: 3, startCol: 0 });
     expect(
       screen
-        .getAllByText('Event 0')[0]
-        ?.closest('.frog-calendar__month-cell')
+        .getByText('Event 0 (bar)')
+        .closest('.frog-calendar__month-week')
         ?.querySelector('.frog-calendar__month-date')?.textContent,
     ).toBe('6');
   });
+
+  it('opens a day from its date number', async () => {
+    const onOpenDay = vi.fn();
+
+    render(
+      <MonthGrid
+        date="2026-09-06T12:00:00.000Z"
+        events={[]}
+        mode="month"
+        onNavigate={vi.fn()}
+        onOpenDay={onOpenDay}
+        renderEvent={() => null}
+        timeZone="UTC"
+      />,
+    );
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Wednesday, September 9' }));
+
+    expect(onOpenDay).toHaveBeenCalledWith('2026-09-09T00:00:00.000Z');
+  });
 });
+
+function barOf(title: string) {
+  const chip = screen.getByText(title).closest<HTMLElement>('.frog-calendar__event');
+  const percent = (value = '') => Number(/calc\(([\d.]+)%/.exec(value)?.[1] ?? NaN);
+  const days = 7;
+
+  return {
+    span: Math.round((percent(chip?.style.width) * days) / 100),
+    startCol: Math.round((percent(chip?.style.left) * days) / 100),
+  };
+}
 
 describe('calendar in Los Angeles', () => {
   const timeZone = 'America/Los_Angeles';
@@ -284,11 +319,9 @@ describe('calendar in Los Angeles', () => {
         timeZone: zone,
       });
 
-      const cells = [...document.querySelectorAll('.frog-calendar__all-day-cell')];
-      const chip = screen.getByText('Due').closest('.frog-calendar__all-day-cell');
-
       expect(document.querySelector('.frog-calendar__days-header')?.textContent).toContain('Sun 6');
-      expect(cells.indexOf(chip as Element)).toBe(1);
+      expect(screen.getByText('Due').closest('.frog-calendar__all-day')).toBeTruthy();
+      expect(barOf('Due')).toEqual({ span: 1, startCol: 1 });
       expect(screen.queryByLabelText('Resize end')).toBeNull();
     },
   );
@@ -303,12 +336,9 @@ describe('calendar in Los Angeles', () => {
       },
     ]);
 
-    const cells = [...document.querySelectorAll('.frog-calendar__all-day-cell')];
-    const chips = screen
-      .getAllByText('Trip')
-      .map((chip) => chip.closest('.frog-calendar__all-day-cell'));
-
-    expect(chips.map((cell) => cells.indexOf(cell as Element))).toEqual([1, 2]);
+    expect(screen.getAllByText('Trip')).toHaveLength(1);
+    expect(screen.getByText('Trip').closest('.frog-calendar__all-day')).toBeTruthy();
+    expect(barOf('Trip')).toEqual({ span: 2, startCol: 1 });
   });
 
   it('knows no time zone on the server, so the server renders no grid', () => {
@@ -476,7 +506,7 @@ describe('calendar edges in Los Angeles', () => {
       {},
     );
 
-    expect(screen.getByText('Holiday').closest('.frog-calendar__all-day-cell')).toBeTruthy();
+    expect(screen.getByText('Holiday').closest('.frog-calendar__all-day')).toBeTruthy();
   });
 
   it('hides an event in day view that ended at the day’s first midnight', () => {

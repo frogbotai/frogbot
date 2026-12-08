@@ -14,7 +14,7 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ClientCollectionConfig, Column } from 'payload';
 import type { ComponentType, CSSProperties } from 'react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import {
@@ -42,6 +42,7 @@ import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
+import { useSaveCalendarPreference } from './CalendarPreference.client.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
@@ -100,6 +101,7 @@ function CalendarDocumentEvent({
     i18n,
   });
 
+  const grid = layout?.variant === 'grid' ? layout : undefined;
   const time = layout
     ? {
         range: formatEventTime(row.start, row.end, { locale: i18n.language, timeZone }),
@@ -107,9 +109,9 @@ function CalendarDocumentEvent({
       }
     : undefined;
 
-  const fields = layout ? cardColumns.slice(0, layout.fieldRows) : cardColumns;
+  const fields = grid ? cardColumns.slice(0, grid.fieldRows) : layout ? [] : cardColumns;
   const icon =
-    done && !layout?.narrow ? (
+    done && !grid?.narrow ? (
       <CheckmarkCircleIcon className="fb-record__done-icon" size={14} />
     ) : null;
 
@@ -125,7 +127,19 @@ function CalendarDocumentEvent({
     >
       {Event ? (
         <Event row={row} {...layout} />
-      ) : layout?.density === 'compact' ? (
+      ) : layout?.variant === 'line' ? (
+        <div className="collection-calendar__line">
+          <span aria-hidden className="collection-calendar__dot" />
+          <span className="collection-calendar__time">{time?.start}</span>
+          <span className="collection-calendar__title">{title}</span>
+        </div>
+      ) : layout?.variant === 'bar' ? (
+        <div className="collection-calendar__line">
+          <span className="collection-calendar__title">
+            {icon} {title}
+          </span>
+        </div>
+      ) : grid?.density === 'compact' ? (
         <div className="collection-calendar__line">
           <span className="collection-calendar__title">
             {icon} {title}
@@ -135,11 +149,11 @@ function CalendarDocumentEvent({
       ) : (
         <>
           <div
-            className={`collection-calendar__title${layout ? ' collection-calendar__title--clamp' : ''}`}
+            className={`collection-calendar__title${grid ? ' collection-calendar__title--clamp' : ''}`}
             style={
-              layout
+              grid
                 ? ({
-                    '--collection-calendar-lines': Math.max(1, layout.lines - fields.length),
+                    '--collection-calendar-lines': Math.max(1, grid.lines - fields.length),
                   } as CSSProperties)
                 : undefined
             }
@@ -171,6 +185,7 @@ function CalendarDocumentEvent({
 }
 
 export function CalendarViewClient({
+  allDayExpanded: initialAllDayExpanded,
   canCreate,
   canUpdate,
   collectionSlug,
@@ -187,8 +202,11 @@ export function CalendarViewClient({
   searchIndex,
   snap,
   start,
+  viewSlug,
   weekStartsOn,
 }: {
+  /** Whether the all-day row opened expanded, from the user's saved preference. */
+  allDayExpanded?: boolean;
   canUpdate: boolean;
   canCreate: boolean;
   collectionSlug: string;
@@ -206,6 +224,7 @@ export function CalendarViewClient({
   searchIndex?: string;
   snap?: number;
   start: string;
+  viewSlug: string;
   weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
@@ -289,11 +308,18 @@ export function CalendarViewClient({
     );
   });
 
-  const navigate = (key: 'date' | 'mode', value: string) => {
+  const navigate = (key: 'date' | 'mode', value: string, also?: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
+
+    for (const [name, item] of Object.entries(also ?? {})) params.set(name, item);
+
     void router.replace(`${pathname}?${params}`);
   };
+
+  const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
+  const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
+  const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
 
   const viewWidth = useViewWidth();
   const opensOnDay =
@@ -400,6 +426,7 @@ export function CalendarViewClient({
         ) : null}
         {timeZone ? (
           <Calendar
+            allDayExpanded={allDayExpanded}
             canEdit={() => canUpdate}
             canResize={Boolean(end)}
             date={date}
@@ -423,7 +450,12 @@ export function CalendarViewClient({
             onMove={({ end: nextEnd, event, start: nextStart }) =>
               change('moved', event, nextStart, nextEnd)
             }
+            onAllDayExpandedChange={(next) => {
+              setAllDayExpanded(next);
+              savePreference({ allDayExpanded: next });
+            }}
             onNavigate={(value) => navigate('date', value)}
+            onOpenDay={(value) => navigate('date', value, { mode: dayMode })}
             onResize={({ end: nextEnd, event, start: nextStart }) =>
               change('resized', event, nextStart, nextEnd)
             }

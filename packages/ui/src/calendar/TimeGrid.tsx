@@ -1,6 +1,5 @@
 'use client';
 
-import { TZDate } from '@date-fns/tz';
 import {
   DndContext,
   DragOverlay,
@@ -10,17 +9,18 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import type { CSSProperties, ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
 import { AllDayRow } from './AllDayRow.js';
-import { type CalendarEvent, getRangeDays } from './core/index.js';
+import { type CalendarEvent, getRangeDays, toDayItems } from './core/index.js';
+import { allDayHeight, layoutWeekRow, packRows } from './core/layout/allDay.js';
 import { DayColumn } from './DayColumn.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_HOURS } from './skeleton.js';
-import { useCalendar, type UseCalendarProps } from './useCalendar.js';
+import { isAllDayEvent, placementDays, useCalendar, type UseCalendarProps } from './useCalendar.js';
 
 export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   hourHeight?: number;
@@ -31,7 +31,13 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   /** The open record: drawn above the others and never folded into a "+N". */
   selectedId?: string | null;
+  /** Whether the all-day row shows every row instead of its cap; saved per user by the admin. */
+  allDayExpanded?: boolean;
+  onAllDayExpandedChange?: (expanded: boolean) => void;
 };
+
+const TIMES_PX = 64;
+const NARROW_CALENDAR_PX = 600;
 
 const DEFAULT_COLUMN_PX = 200;
 
@@ -69,18 +75,48 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const dayCount = props.mode === 'day' ? 1 : 7;
   const days = getRangeDays(calendar.range, dayCount);
-  const isAllDay = props.dateOnly
-    ? () => true
-    : (props.isAllDay ??
-      ((event: T) =>
-        Date.parse(event.end ?? event.start) >=
-        addDays(new TZDate(Date.parse(event.start), calendar.range.timeZone), 1).getTime()));
+  const isAllDay =
+    props.isAllDay ??
+    ((event: T) =>
+      isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone }));
 
-  const allDay = calendar.cells.filter(({ event }) => isAllDay(event));
   const timed = calendar.cells.filter(({ event }) => !isAllDay(event));
   const active = calendar.events.find((event) => event.id === calendar.activeId);
   const hourHeight = props.hourHeight ?? 56;
   const columns = useColumnWidth(dayCount);
+  const [ownExpanded, setOwnExpanded] = useState(false);
+  const expanded = props.allDayExpanded ?? ownExpanded;
+  const setExpanded = (next: boolean) => {
+    setOwnExpanded(next);
+    props.onAllDayExpandedChange?.(next);
+  };
+
+  const allDayEvents = new Map(
+    calendar.cells.filter(({ event }) => isAllDay(event)).map(({ event }) => [event.id, event]),
+  );
+
+  const allDayItems = toDayItems([...allDayEvents.values()], calendar.range);
+  const cap = columns.width * dayCount + TIMES_PX < NARROW_CALENDAR_PX ? 3 : 4;
+  const allDayLayout = layoutWeekRow(allDayItems, packRows(allDayItems), {
+    cap: expanded ? Infinity : cap,
+    days: dayCount,
+    selectedId: props.selectedId,
+    weekStart: 0,
+  });
+
+  const allDayPx = allDayHeight(allDayLayout.rows, { cap, expanded });
+  const scroller = useRef<HTMLDivElement>(null);
+  const shownAllDayPx = useRef(allDayPx);
+
+  useLayoutEffect(() => {
+    const change = allDayPx - shownAllDayPx.current;
+
+    shownAllDayPx.current = allDayPx;
+
+    if (change && scroller.current && calendar.activeId === null) {
+      scroller.current.scrollTop += change;
+    }
+  }, [allDayPx, calendar.activeId]);
 
   return (
     <DndContext
@@ -102,11 +138,22 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
         </div>
         <AllDayRow
           activeId={calendar.activeId}
-          cells={allDay}
+          canEdit={props.canEdit ?? (() => true)}
           days={days}
+          events={allDayEvents}
+          expanded={expanded && allDayLayout.rows > cap}
+          height={allDayPx}
+          layout={allDayLayout}
+          onExpandedChange={setExpanded}
+          placing={
+            calendar.placement?.kind === 'day'
+              ? placementDays(calendar.placement, calendar.range)
+              : new Set()
+          }
           renderEvent={props.renderEvent}
+          selectedId={props.selectedId}
         />
-        <div className="frog-calendar__time-scroll">
+        <div className="frog-calendar__time-scroll" ref={scroller}>
           <div className="frog-calendar__times" style={{ height: hourHeight * 24 }}>
             {Array.from({ length: 24 }, (_, hour) => (
               <span key={hour} style={{ top: hour * hourHeight }}>

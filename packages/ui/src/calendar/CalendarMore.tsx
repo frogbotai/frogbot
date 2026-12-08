@@ -21,6 +21,7 @@ export function CalendarMore<T extends CalendarEvent>({
   heading,
   label,
   layout,
+  onOpenDay,
   renderEvent,
   style,
   variant,
@@ -36,6 +37,8 @@ export function CalendarMore<T extends CalendarEvent>({
   /** Names the button, when its text alone doesn't say what it opens. */
   label?: string;
   layout?: CalendarEventLayout;
+  /** Makes the heading a link to the day. */
+  onOpenDay?: () => void;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   style?: CSSProperties;
   /** `chip` is the time grid's "+N" in the free strip; `link` is a month day's "+N more". */
@@ -66,7 +69,20 @@ export function CalendarMore<T extends CalendarEvent>({
         aria-label={dialogLabel ?? heading}
         className="frog-calendar__more-list"
       >
-        <strong className="frog-calendar__more-date">{heading}</strong>
+        {onOpenDay ? (
+          <button
+            className="frog-calendar__more-date frog-calendar__more-date--link fb-slide-right-1"
+            onClick={() => {
+              setOpen(false);
+              onOpenDay();
+            }}
+            type="button"
+          >
+            {heading}
+          </button>
+        ) : (
+          <strong className="frog-calendar__more-date">{heading}</strong>
+        )}
         {cells.map(({ event }) => (
           <EventChip
             cell={cell}

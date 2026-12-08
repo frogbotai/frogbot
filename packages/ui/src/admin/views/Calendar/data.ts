@@ -14,6 +14,8 @@ const eventBorderColors: Record<OptionColor, string> = {
 };
 
 export type CalendarPreferenceValue = {
+  /** Whether the week and day all-day row shows every row instead of its cap. */
+  allDayExpanded?: boolean;
   columns?: ColumnPreference[];
   date?: string;
   /** The calendar's mode, or the timeline's zoom. */

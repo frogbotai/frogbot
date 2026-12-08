@@ -177,7 +177,7 @@ test('plain date fields keep their time, and an event ending at midnight stays i
   await expect(late).toBeVisible();
   await attach(page, testInfo, 'week-midnight', [1280, 375]);
 
-  await expect(page.locator('.frog-calendar__all-day-cell .frog-calendar__event')).toHaveCount(0);
+  await expect(page.locator('.frog-calendar__all-day .frog-calendar__event')).toHaveCount(0);
   await expect(late).toHaveCount(1);
   expect(await columnIndex(late)).toBe(1);
   await expect(late).toHaveCSS('top', `${22 * hourHeight}px`);
@@ -278,7 +278,7 @@ test('"+N more" opens the whole day', async ({ page }, testInfo) => {
   await page.setViewportSize(tall);
   await page.goto(calendar('month'));
 
-  const more = page.getByRole('button', { name: '+1 more' });
+  const more = page.getByRole('button', { name: /^\+\d+ more$/ });
 
   await more.focus();
   await page.keyboard.press('Enter');

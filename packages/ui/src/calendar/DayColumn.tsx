@@ -23,7 +23,7 @@ import {
 const MINUTES_PER_DAY = 1_440;
 const NARROW_CHIP_PX = 90;
 const SELECTED_LAYER = 40;
-const COMPACT: CalendarEventLayout = { density: 'compact', fieldRows: 0, lines: 1, narrow: false };
+const LINE: CalendarEventLayout = { variant: 'line' };
 
 /** The free strip at the right of a day column, in px: 12, or 10 under 80 px wide. */
 export function createGapFor(columnPx: number): number {
@@ -290,6 +290,7 @@ export function DayColumn<T extends CalendarEvent>({
               fieldRows: metrics.fieldRows,
               lines: metrics.lines,
               narrow: widthPx < NARROW_CHIP_PX,
+              variant: 'grid',
             }}
             onResizeStart={resizable ? (edge) => beginResize(event, edge) : undefined}
             renderEvent={renderEvent}
@@ -313,7 +314,7 @@ export function DayColumn<T extends CalendarEvent>({
           heading={format(dayStart, 'EEE d')}
           key={run.ids.join(',')}
           label={`${run.ids.length} more`}
-          layout={COMPACT}
+          layout={LINE}
           renderEvent={renderEvent}
           style={{
             ...across(run),
