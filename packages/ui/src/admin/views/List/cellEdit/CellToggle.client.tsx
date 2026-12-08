@@ -1,7 +1,7 @@
 'use client';
 
 import { useConfig, useLocale, useRouter } from '@payloadcms/ui';
-import { createContext, type ReactNode, use, useTransition } from 'react';
+import { createContext, type ReactNode, use, useRef, useTransition } from 'react';
 
 import { setPath } from '../../cells.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
@@ -37,10 +37,24 @@ export function CellToggleProvider({
   const panel = useRecordPanel();
   const [, startTransition] = useTransition();
   const drafts = Boolean(getEntityConfig({ collectionSlug })?.versions?.drafts);
+  const unsaved = useRef(new Map<string, { before: boolean; token: number }>());
 
   const save: CellToggleContext['save'] = (rowId, path, value, show) =>
     panel.guard(() => {
+      const key = `${rowId}\n${path}`;
+      const token = (unsaved.current.get(key)?.token ?? 0) + 1;
+      const before = unsaved.current.get(key)?.before ?? !value;
+
+      unsaved.current.set(key, { before, token });
       show(value);
+
+      const settle = (failed: boolean) => {
+        if (unsaved.current.get(key)?.token !== token) return false;
+        unsaved.current.delete(key);
+        if (failed) show(before);
+
+        return true;
+      };
 
       void saveRecord({
         collectionSlug,
@@ -50,13 +64,14 @@ export function CellToggleProvider({
         retry: () => save(rowId, path, value, show),
       }).then(
         () => {
+          if (!settle(false)) return;
           panel.reload(rowId);
 
           const { pathname, search } = window.location;
 
           startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
         },
-        () => show(!value),
+        () => void settle(true),
       );
     }, rowId);
 
@@ -72,7 +87,7 @@ export function CellToggleProvider({
 /**
  * Saves a checkbox cell's new value, or `undefined` when this person can't edit the cell here.
  * `show` sets the value the cell shows: the new one once any unsaved panel edits are dealt with,
- * and the old one again if the save fails.
+ * and, if the save fails, the value from before the first of that cell's unsaved clicks.
  */
 export function useCellToggle(
   rowId: string | undefined,
