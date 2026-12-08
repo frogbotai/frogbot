@@ -19,9 +19,16 @@ export function useTitleFocus(): TitleFocus {
   return use(TitleFocusContext);
 }
 
-/** The key the panel renders a record under: `edit:<id>`, or `create:<n>` for a new one. */
-export function claimMatches(key: string, id: number | string | null | undefined): boolean {
+/**
+ * Whether `key`, which the panel renders a record under (`edit:<collection>:<id>`, or `create:<n>`
+ * for a new one), is the record `id` of `collection`, or a new record when `id` is empty.
+ */
+export function claimMatches(
+  key: string,
+  id: number | string | null | undefined,
+  collection: string,
+): boolean {
   return id === undefined || id === null || id === ''
     ? key.startsWith('create:')
-    : key === `edit:${id}`;
+    : key === `edit:${collection}:${id}`;
 }

@@ -1,0 +1,183 @@
+import type { ClientCollectionConfig, SanitizedPermissions } from 'payload';
+import { formatAdminURL } from 'payload/shared';
+
+import { shallowRouteState } from '../../utilities/shallowRoute.js';
+import { getPanelSettings, type PanelSettings } from './config.js';
+import type {
+  RecordPanelContextValue,
+  RecordPanelNav,
+  RecordPanelOpenOptions,
+  RecordPanelParent,
+} from './types.js';
+
+/** How many records the back link can step through. */
+export const MAX_PANEL_PARENTS = 5;
+
+type RecordRef = { collection: string; id: string };
+
+/**
+ * Reads `?record=`: `<id>` names a record of the view's collection, and `<slug>:<id>` one of
+ * another collection, when `slug` is one.
+ */
+export function parseRecordParam(
+  param: string | undefined,
+  viewCollection: string,
+  isCollection: (slug: string) => boolean,
+): RecordRef | undefined {
+  if (!param) return undefined;
+
+  const colon = param.indexOf(':');
+
+  if (colon > 0 && colon < param.length - 1) {
+    const collection = param.slice(0, colon);
+    if (isCollection(collection)) return { collection, id: param.slice(colon + 1) };
+  }
+
+  return { collection: viewCollection, id: param };
+}
+
+/** The `?record=` value for a record: its id in the view's collection, `<slug>:<id>` in another. */
+export function formatRecordParam(viewCollection: string, collection: string, id: string): string {
+  return collection === viewCollection ? id : `${collection}:${id}`;
+}
+
+export function editURL(adminRoute: string, collectionSlug: string, id?: number | string): string {
+  return formatAdminURL({
+    adminRoute,
+    path: `/collections/${collectionSlug}/${id === undefined ? 'create' : encodeURIComponent(String(id))}`,
+  });
+}
+
+export function replaceRecordParam(param: string | undefined) {
+  const url = new URL(window.location.href);
+  if ((url.searchParams.get('record') ?? undefined) === param) return;
+  if (param === undefined) url.searchParams.delete('record');
+  else url.searchParams.set('record', param);
+
+  window.history.replaceState({ [shallowRouteState]: true }, '', `${url.pathname}${url.search}`);
+}
+
+export function isNewTabClick(event?: RecordPanelOpenOptions) {
+  return Boolean(event && (event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1));
+}
+
+export function wantsTitle(options?: RecordPanelOpenOptions) {
+  return options?.focus === 'title' || (options?.detail ?? 0) > 1;
+}
+
+/**
+ * The parents and move for a record opened from inside the panel: back to it when it is already
+ * in the chain, otherwise pushed with at most `MAX_PANEL_PARENTS` parents, the oldest dropped.
+ */
+export function stackOnto(
+  parents: RecordPanelParent[],
+  next: RecordRef,
+): { label?: string; nav: RecordPanelNav; parents: RecordPanelParent[] } {
+  const index = parents.findIndex(
+    (parent) => parent.collection === next.collection && parent.id === next.id,
+  );
+
+  return index >= 0
+    ? { label: parents[index].title, nav: 'pop', parents: parents.slice(0, index) }
+    : { nav: 'push', parents: parents.slice(-MAX_PANEL_PARENTS) };
+}
+
+/**
+ * The record panel as the panel's body sees it while a record of another collection is on top:
+ * `collectionSlug`, `open`, `create`, `guard`, `reload` and `recordParam` speak for that
+ * collection, `openId` is the record's, and `notify` drops its events, since the view's
+ * listeners can't tell its ids from their own.
+ */
+export function scopeToCollection(
+  panel: RecordPanelContextValue,
+  collection: string,
+  scoped: {
+    guard: (action: () => void, record: number | string | undefined, collection: string) => void;
+    reload: (id: number | string, collection: string) => void;
+    settings: PanelSettings;
+  },
+): RecordPanelContextValue {
+  const { state } = panel;
+
+  return {
+    ...panel,
+    collectionSlug: collection,
+    create: (initialData, options) => panel.create(initialData, { collection, ...options }),
+    enabled: true,
+    guard: (action, record) => scoped.guard(action, record, collection),
+    notify: () => undefined,
+    open: (id, options) => panel.open(id, { collection, ...options }),
+    openId: state.mode === 'edit' ? state.id : undefined,
+    recordParam: (id) => formatRecordParam(panel.collectionSlug, collection, String(id)),
+    reload: (id) => scoped.reload(id, collection),
+    settings: scoped.settings,
+  };
+}
+
+/**
+ * Whether a record of another collection opens in the panel: the user can read the collection
+ * and it has the panel, which every collection has inside another side panel.
+ */
+export function opensInPanel(
+  collectionConfig: ClientCollectionConfig | undefined,
+  permissions: SanitizedPermissions | undefined,
+  embedded: boolean,
+): boolean {
+  return Boolean(
+    collectionConfig &&
+    permissions?.collections?.[collectionConfig.slug]?.read &&
+    (embedded || getPanelSettings(collectionConfig) !== false),
+  );
+}
+
+/**
+ * The nearest parent the user can still read, with the ones before it: parents deleted or no
+ * longer readable are skipped, `none` means none is left, and `failed` that a check failed for
+ * another reason.
+ */
+export async function liveParent(
+  stack: RecordPanelParent[],
+  apiRoute: string,
+): Promise<'failed' | 'none' | { parent: RecordPanelParent; remaining: RecordPanelParent[] }> {
+  const remaining = [...stack];
+
+  for (let parent = remaining.pop(); parent; parent = remaining.pop()) {
+    const response = await fetch(
+      formatAdminURL({
+        apiRoute,
+        path: `/${parent.collection}/${encodeURIComponent(parent.id)}?depth=0`,
+      }),
+      { credentials: 'include' },
+    ).catch(() => undefined);
+
+    if (response?.ok) return { parent, remaining };
+    if (response?.status !== 403 && response?.status !== 404) return 'failed';
+  }
+
+  return 'none';
+}
+
+const noop = () => undefined;
+
+/** The record panel outside a collection view, which does nothing. */
+export const CLOSED: RecordPanelContextValue = {
+  back: noop,
+  close: noop,
+  collectionSlug: '',
+  create: noop,
+  embedded: false,
+  enabled: false,
+  expand: noop,
+  guard: (action) => action(),
+  lastNav: 'switch',
+  notify: noop,
+  open: noop,
+  recordParam: String,
+  reload: noop,
+  reset: noop,
+  setForm: noop,
+  settings: false,
+  state: { mode: 'closed' },
+  subscribe: () => noop,
+  switchTo: noop,
+};

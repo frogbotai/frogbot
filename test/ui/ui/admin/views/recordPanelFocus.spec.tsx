@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ permissions: { collections: {} } }),
   ConfirmationModal: () => null,
   LoadingOverlay: () => null,
   toast: { error: vi.fn() },

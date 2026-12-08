@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ permissions: { collections: {} } }),
   ConfirmationModal: (props: { modalSlug: string; onConfirm: () => void }) => {
     if (props.modalSlug === 'fb-record-panel-leave') mocks.leave = props;
 
@@ -567,7 +568,7 @@ describe('record panel motion', () => {
 
     await waitFor(() =>
       expect(document.querySelector('.fb-record-panel__layer')?.getAttribute('data-record')).toBe(
-        'edit:2',
+        'edit:tasks:2',
       ),
     );
 

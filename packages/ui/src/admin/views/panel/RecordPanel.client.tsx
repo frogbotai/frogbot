@@ -21,7 +21,7 @@ import { clampPanelWidth, getPanelPreferenceKey, PANEL_WIDTH } from './config.js
 import { PanelConfig } from './PanelConfig.client.js';
 import { copyLayer, playCopy, usePanelPhase, usePinnedTop } from './panelMotion.js';
 import { PanelTargets } from './PanelSlots.client.js';
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { RecordPanelRecordScope, useRecordPanel } from './RecordPanelProvider.client.js';
 import { adjacentRecord, revealRecord, viewRecordIds } from './recordSteps.js';
 import type { RenderRecordPanelArgs, RenderRecordPanelResult } from './renderRecordPanel.js';
 import { claimMatches, type TitleFocus, TitleFocusContext } from './titleFocus.js';
@@ -72,7 +72,7 @@ function isPlainKey(event: KeyboardEvent) {
   return !event.metaKey && !event.ctrlKey && !event.altKey && !event.isComposing;
 }
 
-function useTitleFocusRequests(recordKey: string, mode: string) {
+function useTitleFocusRequests(recordKey: string, mode: string, collection: string) {
   const ref = useRef<{ key: string; select: boolean; text: string }>(undefined);
   const [tick, setTick] = useState(0);
 
@@ -89,14 +89,14 @@ function useTitleFocusRequests(recordKey: string, mode: string) {
     () => ({
       claim: (id) => {
         const pending = ref.current;
-        if (!pending || !claimMatches(pending.key, id)) return;
+        if (!pending || !claimMatches(pending.key, id, collection)) return;
         ref.current = undefined;
 
         return { select: pending.select, text: pending.text };
       },
       tick,
     }),
-    [tick],
+    [collection, tick],
   );
 
   return { pending: ref, request, value };
@@ -107,19 +107,22 @@ function useTitleFocusRequests(recordKey: string, mode: string) {
  * rendered on the server, in a resizable column whose width is saved per user and collection.
  * Below 768 px it covers the view. Esc leaves a field inside the panel first and closes the panel
  * second; `r` or F2 with the panel focused selects the title; `j` and `k` step through the view's
- * records and keep the open one in sight.
+ * records and keep the open one in sight. A related record of another collection renders with
+ * its own collection's panel, at the width saved for the view's collection.
  */
 export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement | null> }) {
   const panel = useRecordPanel();
   const { collectionSlug, embedded, settings, state } = panel;
   const { config, getEntityConfig } = useConfig();
-  const drafts = Boolean(getEntityConfig({ collectionSlug }).versions?.drafts);
+  const recordCollection = state.mode === 'closed' ? collectionSlug : state.collection;
+  const drafts = Boolean(getEntityConfig({ collectionSlug: recordCollection })?.versions?.drafts);
   const { t } = useTranslation();
   const notify = useNotify();
   const { modalState } = useModal();
   const { serverFunction } = useServerFunctions();
   const { mostRecentUpdate } = useDocumentEvents();
   const [content, setContent] = useState<{
+    collection: string;
     key: string;
     nav?: RecordPanelNav;
     Panel: ReactNode;
@@ -146,14 +149,14 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
 
   const recordKey =
     state.mode === 'edit'
-      ? `edit:${state.id}`
+      ? `edit:${state.collection}:${state.id}`
       : state.mode === 'create'
         ? `create:${state.key}`
         : '';
 
   const requestKey = state.mode === 'edit' ? `${recordKey}:${state.version ?? 0}` : recordKey;
   const shownRecord = content?.record;
-  const titleFocus = useTitleFocusRequests(recordKey, state.mode);
+  const titleFocus = useTitleFocusRequests(recordKey, state.mode, recordCollection);
   const { titleFocus: focusRequest } = panel;
   const requestTitle = useRef(titleFocus.request);
 
@@ -162,7 +165,9 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   });
 
   useEffect(() => {
-    if (focusRequest) requestTitle.current(`edit:${focusRequest.id}`, true);
+    if (focusRequest) {
+      requestTitle.current(`edit:${focusRequest.collection}:${focusRequest.id}`, true);
+    }
   }, [focusRequest]);
 
   const typingAhead = state.mode === 'create' && shownRecord !== recordKey;
@@ -199,8 +204,8 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     const controller = new AbortController();
     const args: RenderRecordPanelArgs =
       current.mode === 'edit'
-        ? { collectionSlug, embedded, id: current.id }
-        : { collectionSlug, embedded, initialData: current.initialData };
+        ? { collectionSlug: current.collection, embedded, id: current.id }
+        : { collectionSlug: current.collection, embedded, initialData: current.initialData };
 
     setLoading(true);
 
@@ -226,6 +231,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
         }
 
         setContent((last) => ({
+          collection: args.collectionSlug,
           key: requestKey,
           nav: last?.record === recordKey ? last.nav : nav,
           Panel: result.Panel,
@@ -242,10 +248,10 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       });
 
     return () => controller.abort();
-  }, [collectionSlug, embedded, notify, recordKey, requestKey, serverFunction, t]);
+  }, [embedded, notify, recordKey, requestKey, serverFunction, t]);
 
   useEffect(() => {
-    if (!mostRecentUpdate || mostRecentUpdate.entitySlug !== collectionSlug) return;
+    if (!mostRecentUpdate || mostRecentUpdate.entitySlug !== recordCollection) return;
     const current = panelRef.current;
     const doc = mostRecentUpdate.doc as { id?: number | string } | undefined;
     const id = doc?.id ?? mostRecentUpdate.id;
@@ -260,14 +266,20 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     if (!isCreate && !isUpdate) return;
 
     if (isCreate) {
-      savedRecord.current = `edit:${id}`;
+      savedRecord.current = `edit:${recordCollection}:${id}`;
 
       if (document.activeElement?.matches('.fb-record-panel-title__input')) {
-        titleFocus.pending.current = { key: `edit:${id}`, select: false, text: '' };
+        titleFocus.pending.current = {
+          key: `edit:${recordCollection}:${id}`,
+          select: false,
+          text: '',
+        };
       }
 
       current.switchTo(id);
     }
+
+    if (recordCollection !== collectionSlug) return;
 
     void fetch(
       formatAdminURL({
@@ -286,7 +298,14 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           });
         }
       });
-  }, [collectionSlug, config.routes.api, drafts, mostRecentUpdate, titleFocus.pending]);
+  }, [
+    collectionSlug,
+    config.routes.api,
+    drafts,
+    mostRecentUpdate,
+    recordCollection,
+    titleFocus.pending,
+  ]);
 
   const open = state.mode !== 'closed';
   const { phase, settle } = usePanelPhase(open, !panel.embedded);
@@ -482,20 +501,22 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       <div className={`${baseClass}__header`} ref={setHeader} />
       <div className={`${baseClass}__body`} ref={bodyRef}>
         {content ? (
-          <PanelTargets value={targets}>
-            <TitleFocusContext value={titleFocus.value}>
-              <div
-                className={`${baseClass}__layer`}
-                data-nav={content.nav}
-                data-record={content.record}
-                key={content.record}
-              >
-                <PanelConfig collectionSlug={collectionSlug} key={content.key}>
-                  {content.Panel}
-                </PanelConfig>
-              </div>
-            </TitleFocusContext>
-          </PanelTargets>
+          <RecordPanelRecordScope>
+            <PanelTargets value={targets}>
+              <TitleFocusContext value={titleFocus.value}>
+                <div
+                  className={`${baseClass}__layer`}
+                  data-nav={content.nav}
+                  data-record={content.record}
+                  key={content.record}
+                >
+                  <PanelConfig collectionSlug={content.collection} key={content.key}>
+                    {content.Panel}
+                  </PanelConfig>
+                </div>
+              </TitleFocusContext>
+            </PanelTargets>
+          </RecordPanelRecordScope>
         ) : null}
         {loading ? <LoadingOverlay /> : null}
       </div>

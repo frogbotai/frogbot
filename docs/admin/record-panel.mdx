@@ -128,6 +128,21 @@ export function SubtaskLink({ id, title }: { id: string; title: string }) {
 
 The back link asks before throwing away unsaved edits, and skips records deleted meanwhile. The chain lives in memory only: opening a record from the view, closing, opening the full page or deleting clears it, and a reload or shared link starts without a back link. The browser's Back button leaves the view, as before.
 
+Inside the panel, `useRecordPanel()` speaks for the record on top: `collectionSlug` is its collection, and `open` and `create` default to it. Pass `collection` to open a record of another collection:
+
+```tsx
+open(project.id, { collection: 'projects', from: 'panel' })
+```
+
+| Rule | Behavior |
+| --- | --- |
+| Depth | The back link steps through at most 5 records; the oldest drops off. |
+| Already in the chain | Opening a record you came from goes back to it instead of stacking it twice. |
+| Already on top | Opening the record on top does nothing. |
+| No panel | A collection with `panel: false` opens the record's edit page, after the unsaved-edits check. |
+| No read access | Opens the edit page, which says the record can't be shown. |
+| Width | The panel keeps the width saved for the view's collection. Each record uses its own collection's title, properties and components. |
+
 ## Related records
 
 A [join field](/fields/join) whose `collection` is the panel's own collection, such as subtasks, renders in the panel as a section: its label as the heading, a row per related record, and **+** to create one. No extra config:
@@ -152,6 +167,15 @@ export const Tasks: CollectionConfig = {
 - On a new record the section waits for the first save, like the join on the edit page.
 
 The edit page keeps the usual join table, and so do joins to other collections and joins that set their own `admin.components.Field`.
+
+### Relationship chips
+
+In the panel, the arrow on a [relationship](/fields/relationship) chip, such as a task's **Deal**, opens that record over the current one, with a back link to the task. It follows the rules in [Opening a record from inside the panel](#opening-a-record-from-inside-the-panel). A click on the chip's label still opens the picker; a read-only field opens the record from the whole chip.
+
+- `admin.allowEdit: false` on the field hides the arrow, as on the edit page.
+- A user who can't read the related collection sees no arrow.
+- Cmd, Ctrl or Shift-click, or a middle click, opens the edit page in a new tab.
+- Relationship fields inside arrays and blocks keep opening the record in a drawer.
 
 ## Attachments
 
@@ -229,7 +253,8 @@ export function TaskStrip({ initial }: { initial: Task[] }) {
 
 ## Behavior
 
-- The open record is `?record=<id>` on every view. Reload, Back and shared links reopen it. Opening or switching a record replaces the history entry, so Back doesn't step through each record.
+- The open record is `?record=<id>` on every view, or `?record=<collection>:<id>` for a related record of another collection, such as `?record=deals:42`. Reload, Back and shared links reopen it. Opening or switching a record replaces the history entry, so Back doesn't step through each record.
+- While a related record of another collection is on top, no record of the view is highlighted, `j` and `k` do nothing, and its saves and deletes don't change the view, since its ids can match the view's records.
 - Cmd, Ctrl or Shift-click, or a middle click, opens the record's edit page in a new tab.
 - Esc while typing in a field of the panel leaves the field and keeps its value; the next Esc closes the panel. Esc in a field of the view, such as a cell editor, stays with that field, and an open picker, menu or dialog takes Esc first.
 - Esc, the close button, or a click on the view outside a record closes the panel.

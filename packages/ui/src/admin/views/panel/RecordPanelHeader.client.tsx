@@ -352,7 +352,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
 
   const copyLink = async () => {
     const url = new URL(window.location.href);
-    url.searchParams.set('record', String(id));
+    url.searchParams.set('record', panel.recordParam(id ?? ''));
 
     try {
       await navigator.clipboard.writeText(url.toString());

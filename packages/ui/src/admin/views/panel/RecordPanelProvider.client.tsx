@@ -2,13 +2,13 @@
 
 import {
   ConfirmationModal,
+  useAuth,
   useConfig,
   useModal,
   useRouter,
   useSearchParams,
   useTranslation,
 } from '@payloadcms/ui';
-import { formatAdminURL } from 'payload/shared';
 import {
   createContext,
   type MouseEvent as ReactMouseEvent,
@@ -21,9 +21,22 @@ import {
   useState,
 } from 'react';
 
-import { shallowRouteState } from '../../utilities/shallowRoute.js';
 import { useNotify } from '../notify.js';
 import { getPanelSettings } from './config.js';
+import {
+  CLOSED,
+  editURL,
+  formatRecordParam,
+  isNewTabClick,
+  liveParent,
+  MAX_PANEL_PARENTS,
+  opensInPanel,
+  parseRecordParam,
+  replaceRecordParam,
+  scopeToCollection,
+  stackOnto,
+  wantsTitle,
+} from './panelNavigation.js';
 import type {
   RecordPanelContextValue,
   RecordPanelEvent,
@@ -36,6 +49,7 @@ import type {
 } from './types.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
+export { formatRecordParam, MAX_PANEL_PARENTS, parseRecordParam } from './panelNavigation.js';
 export type {
   RecordPanelContextValue,
   RecordPanelCreateOptions,
@@ -49,31 +63,9 @@ export type {
 
 const RecordPanelContext = createContext<RecordPanelContextValue | undefined>(undefined);
 
+const RecordScopeContext = createContext<RecordPanelContextValue | undefined>(undefined);
+
 const LEAVE_MODAL = 'fb-record-panel-leave';
-
-function editURL(adminRoute: string, collectionSlug: string, id?: number | string): string {
-  return formatAdminURL({
-    adminRoute,
-    path: `/collections/${collectionSlug}/${id === undefined ? 'create' : encodeURIComponent(String(id))}`,
-  });
-}
-
-function replaceRecordParam(id: string | undefined) {
-  const url = new URL(window.location.href);
-  if ((url.searchParams.get('record') ?? undefined) === id) return;
-  if (id === undefined) url.searchParams.delete('record');
-  else url.searchParams.set('record', id);
-
-  window.history.replaceState({ [shallowRouteState]: true }, '', `${url.pathname}${url.search}`);
-}
-
-function isNewTabClick(event?: RecordPanelOpenOptions) {
-  return Boolean(event && (event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1));
-}
-
-function wantsTitle(options?: RecordPanelOpenOptions) {
-  return options?.focus === 'title' || (options?.detail ?? 0) > 1;
-}
 
 const DOUBLE_CLICK_MS = 300;
 
@@ -104,13 +96,6 @@ export function toggleRecord(
   else panel.close();
 }
 
-/**
- * Holds the record a collection view has open in the side panel, once for the whole view: the
- * open id lives in `?record=<id>`, so reload, Back and shared links reopen it, and opening or
- * switching replaces the history entry. Records opened from inside the panel stack up in memory
- * only, for its back link, so a reload or shared link starts fresh. Views open records with
- * `useRecordPanel().open` and hear about saves with `useRecordPanelEvents`.
- */
 export function RecordPanelProvider({
   children,
   collectionSlug,
@@ -128,6 +113,7 @@ export function RecordPanelProvider({
   record?: string;
 }) {
   const { config, getEntityConfig } = useConfig();
+  const { permissions } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation();
@@ -138,9 +124,19 @@ export function RecordPanelProvider({
   const embedded = onClose !== undefined;
   const enabled = embedded || settings !== false;
   const recordParam = embedded ? record : (searchParams.get('record') ?? undefined);
+  const linked = embedded
+    ? recordParam
+      ? { collection: collectionSlug, id: recordParam }
+      : undefined
+    : parseRecordParam(recordParam, collectionSlug, (slug) =>
+        config.collections.some((collection) => collection.slug === slug),
+      );
+
+  const linkedCollection = linked?.collection;
+  const linkedId = linked?.id;
 
   const [state, setState] = useState<RecordPanelState>(() =>
-    enabled && recordParam ? { id: recordParam, mode: 'edit' } : { mode: 'closed' },
+    enabled && linked ? { ...linked, mode: 'edit' } : { mode: 'closed' },
   );
 
   const onCloseRef = useRef(onClose);
@@ -167,14 +163,16 @@ export function RecordPanelProvider({
 
     const current = stateRef.current;
 
-    if (current.mode === 'edit' && current.id === record) return;
+    if (current.mode === 'edit' && current.id === record && current.collection === collectionSlug) {
+      return;
+    }
 
     navigationRef.current += 1;
     formRef.current = undefined;
     setLastNav('switch');
     setStack([]);
-    setState({ id: record, mode: 'edit' });
-  }, [embedded, record]);
+    setState({ collection: collectionSlug, id: record, mode: 'edit' });
+  }, [collectionSlug, embedded, record]);
 
   useEffect(() => {
     if (!enabled || embedded) return;
@@ -185,13 +183,19 @@ export function RecordPanelProvider({
 
     const current = stateRef.current;
 
-    if (recordParam) {
-      if (current.mode === 'edit' && current.id === recordParam) return;
+    if (linkedId !== undefined && linkedCollection !== undefined) {
+      if (
+        current.mode === 'edit' &&
+        current.id === linkedId &&
+        current.collection === linkedCollection
+      ) {
+        return;
+      }
 
       navigationRef.current += 1;
       setLastNav('switch');
       setStack([]);
-      setState({ id: recordParam, mode: 'edit' });
+      setState({ collection: linkedCollection, id: linkedId, mode: 'edit' });
 
       return;
     }
@@ -201,7 +205,7 @@ export function RecordPanelProvider({
     navigationRef.current += 1;
     setStack([]);
     setState({ mode: 'closed' });
-  }, [embedded, enabled, recordParam]);
+  }, [embedded, enabled, linkedCollection, linkedId, recordParam]);
 
   const go = useCallback(
     (
@@ -215,26 +219,33 @@ export function RecordPanelProvider({
       setStack(parents);
       setState(next);
 
-      if (!embedded) replaceRecordParam(next.mode === 'edit' ? next.id : undefined);
-      else if (next.mode === 'closed') onCloseRef.current?.();
-      else if (next.mode === 'edit') follow(next.id, label);
+      if (!embedded) {
+        replaceRecordParam(
+          next.mode === 'edit'
+            ? formatRecordParam(collectionSlug, next.collection, next.id)
+            : undefined,
+        );
+      } else if (next.mode === 'closed') onCloseRef.current?.();
+      else if (next.mode === 'edit') follow(next.id, label, next.collection);
     },
-    [embedded, follow],
+    [collectionSlug, embedded, follow],
   );
 
-  const rerender = useCallback((id: string) => {
+  const rerender = useCallback((id: string, collection: string) => {
     setState((current) =>
-      current.mode === 'edit' && current.id === id
+      current.mode === 'edit' && current.id === id && current.collection === collection
         ? { ...current, version: (current.version ?? 0) + 1 }
         : current,
     );
   }, []);
 
-  const guard = useCallback<RecordPanelContextValue['guard']>(
-    (action, record) => {
+  const guardIn = useCallback(
+    (action: () => void, record: number | string | undefined, collection: string) => {
       const id = record === undefined ? undefined : String(record);
       const current = stateRef.current;
-      const isOpen = id === undefined || (current.mode === 'edit' && current.id === id);
+      const isOpen =
+        id === undefined ||
+        (current.mode === 'edit' && current.id === id && current.collection === collection);
 
       if (!formRef.current?.modified || !isOpen) {
         action();
@@ -247,7 +258,7 @@ export function RecordPanelProvider({
           ? action
           : () => {
               formRef.current = undefined;
-              rerender(id);
+              rerender(id, collection);
               action();
             };
 
@@ -256,21 +267,49 @@ export function RecordPanelProvider({
     [openModal, rerender],
   );
 
+  const guard = useCallback<RecordPanelContextValue['guard']>(
+    (action, record) => guardIn(action, record, collectionSlug),
+    [collectionSlug, guardIn],
+  );
+
   const parentsFor = useCallback(
     (from: 'panel' | undefined): RecordPanelParent[] =>
       from === 'panel' && state.mode === 'edit'
         ? [
             ...stack,
-            { collection: collectionSlug, id: state.id, title: formRef.current?.title ?? '' },
+            { collection: state.collection, id: state.id, title: formRef.current?.title ?? '' },
           ]
         : [],
-    [collectionSlug, stack, state],
+    [stack, state],
+  );
+
+  const targetCollection = useCallback(
+    (options?: { collection?: string; from?: 'panel' }) => {
+      const current = stateRef.current;
+
+      return (
+        options?.collection ??
+        (options?.from === 'panel' && current.mode !== 'closed'
+          ? current.collection
+          : collectionSlug)
+      );
+    },
+    [collectionSlug],
+  );
+
+  const hasPanel = useCallback(
+    (collection: string) =>
+      collection === collectionSlug
+        ? enabled
+        : opensInPanel(getEntityConfig({ collectionSlug: collection }), permissions, embedded),
+    [collectionSlug, embedded, enabled, getEntityConfig, permissions],
   );
 
   const open = useCallback<RecordPanelContextValue['open']>(
     (rawId, options) => {
       const id = String(rawId);
-      const url = editURL(adminRoute, collectionSlug, id);
+      const collection = targetCollection(options);
+      const url = editURL(adminRoute, collection, id);
 
       if (isNewTabClick(options)) {
         window.open(url, '_blank', 'noopener');
@@ -278,32 +317,39 @@ export function RecordPanelProvider({
         return;
       }
 
-      if (!enabled) {
-        router.push(url);
+      if (!hasPanel(collection)) {
+        guard(() => router.push(url));
 
         return;
       }
 
       const current = stateRef.current;
       const focus = () => {
-        if (wantsTitle(options)) setTitleFocus((last) => ({ id, key: (last?.key ?? 0) + 1 }));
+        if (wantsTitle(options)) {
+          setTitleFocus((last) => ({ collection, id, key: (last?.key ?? 0) + 1 }));
+        }
       };
 
-      if (current.mode === 'edit' && current.id === id) {
+      if (current.mode === 'edit' && current.id === id && current.collection === collection) {
         focus();
 
         return;
       }
 
       guard(() => {
-        go({ id, mode: 'edit' }, parentsFor(options?.from), {
-          nav: options?.from === 'panel' ? 'push' : 'switch',
-        });
+        const next: RecordPanelState = { collection, id, mode: 'edit' };
+
+        if (options?.from === 'panel') {
+          const { label, nav, parents } = stackOnto(parentsFor('panel'), next);
+          go(next, parents, { label, nav });
+        } else {
+          go(next, [], { nav: 'switch' });
+        }
 
         focus();
       });
     },
-    [adminRoute, collectionSlug, enabled, go, guard, parentsFor, router],
+    [adminRoute, go, guard, hasPanel, parentsFor, router, targetCollection],
   );
 
   const back = useCallback(() => {
@@ -313,47 +359,34 @@ export function RecordPanelProvider({
       const navigation = navigationRef.current;
       const confirmed = Boolean(formRef.current?.modified);
 
-      void (async () => {
-        const remaining = [...stack];
+      void liveParent(stack, config.routes.api).then((found) => {
+        if (navigationRef.current !== navigation) return;
 
-        while (remaining.length) {
-          const parent = remaining.pop()!;
-          const response = await fetch(
-            formatAdminURL({
-              apiRoute: config.routes.api,
-              path: `/${parent.collection}/${encodeURIComponent(parent.id)}?depth=0`,
-            }),
-            { credentials: 'include' },
-          ).catch(() => undefined);
+        if (found === 'failed') {
+          report.error(t('error:unspecific'));
+        } else if (found === 'none') {
+          setStack([]);
+        } else {
+          const { parent, remaining } = found;
+          const next = () =>
+            go({ collection: parent.collection, id: parent.id, mode: 'edit' }, remaining, {
+              label: parent.title,
+              nav: 'pop',
+            });
 
-          if (navigationRef.current !== navigation) return;
-
-          if (response?.ok) {
-            const next = () =>
-              go({ id: parent.id, mode: 'edit' }, remaining, { label: parent.title, nav: 'pop' });
-
-            if (confirmed) next();
-            else guard(next);
-
-            return;
-          }
-
-          if (response?.status !== 403 && response?.status !== 404) {
-            report.error(t('error:unspecific'));
-
-            return;
-          }
+          if (confirmed) next();
+          else guard(next);
         }
-
-        setStack([]);
-      })();
+      });
     });
   }, [config.routes.api, go, guard, report, stack, t]);
 
   const create = useCallback<RecordPanelContextValue['create']>(
     (initialData, options) => {
-      if (!enabled) {
-        router.push(editURL(adminRoute, collectionSlug));
+      const collection = targetCollection(options);
+
+      if (!hasPanel(collection)) {
+        guard(() => router.push(editURL(adminRoute, collection)));
 
         return;
       }
@@ -361,12 +394,14 @@ export function RecordPanelProvider({
       guard(() => {
         createKeyRef.current += 1;
 
-        go({ initialData, key: createKeyRef.current, mode: 'create' }, parentsFor(options?.from), {
-          nav: options?.from === 'panel' ? 'push' : 'switch',
-        });
+        go(
+          { collection, initialData, key: createKeyRef.current, mode: 'create' },
+          parentsFor(options?.from).slice(-MAX_PANEL_PARENTS),
+          { nav: options?.from === 'panel' ? 'push' : 'switch' },
+        );
       });
     },
-    [adminRoute, collectionSlug, enabled, go, guard, parentsFor, router],
+    [adminRoute, go, guard, hasPanel, parentsFor, router, targetCollection],
   );
 
   const close = useCallback(() => {
@@ -376,17 +411,24 @@ export function RecordPanelProvider({
 
   const reset = useCallback(() => go({ mode: 'closed' }), [go]);
 
-  const reload = useCallback(
-    (id: number | string) => {
-      if (!formRef.current?.modified) rerender(String(id));
+  const reloadIn = useCallback(
+    (id: number | string, collection: string) => {
+      if (!formRef.current?.modified) rerender(String(id), collection);
     },
     [rerender],
+  );
+
+  const reload = useCallback(
+    (id: number | string) => reloadIn(id, collectionSlug),
+    [collectionSlug, reloadIn],
   );
 
   const switchTo = useCallback<RecordPanelContextValue['switchTo']>(
     (rawId, options) => {
       const id = String(rawId);
       const current = stateRef.current;
+
+      if (current.mode === 'closed') return;
 
       if (
         options?.from !== undefined &&
@@ -395,19 +437,21 @@ export function RecordPanelProvider({
         return;
       }
 
+      const { collection } = current;
+
       navigationRef.current += 1;
       formRef.current = undefined;
       setLastNav('switch');
-      setState({ id, mode: 'edit' });
-      if (embedded) follow(id);
-      else replaceRecordParam(id);
+      setState({ collection, id, mode: 'edit' });
+      if (embedded) follow(id, undefined, collection);
+      else replaceRecordParam(formatRecordParam(collectionSlug, collection, id));
     },
-    [embedded, follow],
+    [collectionSlug, embedded, follow],
   );
 
   const expand = useCallback(() => {
     if (state.mode === 'closed') return;
-    const url = editURL(adminRoute, collectionSlug, state.mode === 'edit' ? state.id : undefined);
+    const url = editURL(adminRoute, state.collection, state.mode === 'edit' ? state.id : undefined);
 
     guard(() => {
       navigationRef.current += 1;
@@ -415,7 +459,7 @@ export function RecordPanelProvider({
       setStack([]);
       router.push(url);
     });
-  }, [adminRoute, collectionSlug, guard, router, state]);
+  }, [adminRoute, guard, router, state]);
 
   const notify = useCallback((event: RecordPanelEvent) => {
     for (const listener of listenersRef.current) listener(event);
@@ -455,8 +499,9 @@ export function RecordPanelProvider({
       lastNav,
       notify,
       open,
-      openId: state.mode === 'edit' ? state.id : undefined,
+      openId: state.mode === 'edit' && state.collection === collectionSlug ? state.id : undefined,
       parent: stack.at(-1),
+      recordParam: String,
       reload,
       reset,
       setForm,
@@ -490,9 +535,23 @@ export function RecordPanelProvider({
     ],
   );
 
+  const recordCollection = state.mode === 'closed' ? collectionSlug : state.collection;
+
+  const recordValue = useMemo(
+    () =>
+      recordCollection === collectionSlug
+        ? value
+        : scopeToCollection(value, recordCollection, {
+            guard: guardIn,
+            reload: reloadIn,
+            settings: getPanelSettings(getEntityConfig({ collectionSlug: recordCollection })),
+          }),
+    [collectionSlug, getEntityConfig, guardIn, recordCollection, reloadIn, value],
+  );
+
   return (
     <RecordPanelContext value={value}>
-      {children}
+      <RecordScopeContext value={recordValue}>{children}</RecordScopeContext>
       <ConfirmationModal
         body={t('general:changesNotSaved')}
         cancelLabel={t('general:stayOnThisPage')}
@@ -514,35 +573,23 @@ export function RecordPanelProvider({
   );
 }
 
-const noop = () => undefined;
-
-const CLOSED: RecordPanelContextValue = {
-  back: noop,
-  close: noop,
-  collectionSlug: '',
-  create: noop,
-  embedded: false,
-  enabled: false,
-  expand: noop,
-  guard: (action) => action(),
-  lastNav: 'switch',
-  notify: noop,
-  open: noop,
-  reload: noop,
-  reset: noop,
-  setForm: noop,
-  settings: false,
-  state: { mode: 'closed' },
-  subscribe: () => noop,
-  switchTo: noop,
-};
-
 /**
  * The record panel of the collection view around the caller: `open`, `create`, `close`,
  * `expand` and the open id. Outside a collection view it does nothing.
  */
 export function useRecordPanel(): RecordPanelContextValue {
   return use(RecordPanelContext) ?? CLOSED;
+}
+
+/**
+ * Gives the panel's body the open record's collection: inside it, `useRecordPanel()` speaks for
+ * the record on top, so its header, join rows and slots read, open and create records of that
+ * collection, and a record of another collection sends the view no events.
+ */
+export function RecordPanelRecordScope({ children }: { children: ReactNode }) {
+  const value = use(RecordScopeContext);
+
+  return value ? <RecordPanelContext value={value}>{children}</RecordPanelContext> : children;
 }
 
 /** Calls `listener` with each save and delete made in the panel. */

@@ -12,6 +12,7 @@ const filter = `where[title][like]=${encodeURIComponent(prefix)}`;
 const board = `/collections/tasks/board?${filter}`;
 const list = `/collections/tasks?${filter}`;
 const created: number[] = [];
+const createdDeals: number[] = [];
 
 async function createTask(page: Page, title: string, data: Record<string, unknown> = {}) {
   const response = await page.request.post('/api/tasks', {
@@ -45,6 +46,8 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   for (const id of created.splice(0)) await page.request.delete(`/api/tasks/${id}`);
+
+  for (const id of createdDeals.splice(0)) await page.request.delete(`/api/deals/${id}`);
 
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
@@ -382,4 +385,37 @@ test('the panel create form switches to the record it saved', async ({ page }) =
   const docs = ((await found.json()) as { docs: Task[] }).docs;
   created.push(...docs.filter((doc) => doc.title === `${prefix} created`).map((doc) => doc.id));
   await expect.poll(() => recordParam(page), { timeout: 10_000 }).not.toBeNull();
+});
+
+test('opens a related deal as a stacked panel and goes back to the task', async ({ page }) => {
+  const response = await page.request.post('/api/deals', {
+    data: { name: `${prefix} stacked deal`, stage: 'lead' },
+  });
+
+  expect(response.ok()).toBe(true);
+  const deal = ((await response.json()) as { doc: { id: number } }).doc;
+  createdDeals.push(deal.id);
+  const task = await createTask(page, 'stacked task', { deal: deal.id });
+
+  await page.goto(board);
+  await openOnBoard(page, task);
+
+  const open = panel(page).getByRole('button', { name: `Open ${prefix} stacked deal` });
+  await expect(open).toHaveClass(/fb-panel-open/);
+  await open.click();
+
+  await expect(panelTitle(page)).toHaveValue(`${prefix} stacked deal`);
+  await expect.poll(() => recordParam(page)).toBe(`deals:${deal.id}`);
+  await expect(card(page, task)).not.toHaveClass(/fb-record--selected/);
+
+  await panel(page)
+    .getByRole('button', { name: `Back to ${task.title}` })
+    .click();
+  await expect(panelTitle(page)).toHaveValue(task.title);
+  await expect.poll(() => recordParam(page)).toBe(String(task.id));
+  await expect(card(page, task)).toHaveClass(/fb-record--selected/);
+
+  await page.goto(`${board}&record=deals:${deal.id}`);
+  await expect(panelTitle(page)).toHaveValue(`${prefix} stacked deal`);
+  await expect(panel(page).getByRole('button', { name: /^Back to/ })).toHaveCount(0);
 });

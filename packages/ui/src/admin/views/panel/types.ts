@@ -15,24 +15,30 @@ export type RecordPanelParent = { collection: string; id: string; title: string 
 
 /**
  * Options for `open`: a click's modifier keys and click count, `from: 'panel'` when a record opens
- * from inside the panel, and `focus: 'title'` to select its title, as a double click (`detail` 2) does.
+ * from inside the panel, `focus: 'title'` to select its title, as a double click (`detail` 2)
+ * does, and `collection` for a record of another collection. Without `collection`, a record opened
+ * from inside the panel belongs to the open record's collection, and any other to the view's.
  */
 export type RecordPanelOpenOptions = Partial<
   Pick<MouseEvent, 'button' | 'ctrlKey' | 'detail' | 'metaKey' | 'shiftKey'>
-> & { focus?: 'title'; from?: 'panel' };
+> & { collection?: string; focus?: 'title'; from?: 'panel' };
 
 /** A request for the open record's title to take focus with its text selected. */
-export type RecordPanelTitleFocus = { id: string; key: number };
+export type RecordPanelTitleFocus = { collection: string; id: string; key: number };
 
-/** Options for `create`: `from: 'panel'` when the record is created from inside the panel. */
-export type RecordPanelCreateOptions = { from?: 'panel' };
+/**
+ * Options for `create`: `from: 'panel'` when the record is created from inside the panel, and
+ * `collection` as for `open`.
+ */
+export type RecordPanelCreateOptions = { collection?: string; from?: 'panel' };
 
 /** How the panel last moved: into a record opened from inside it, back to its parent, or to another record. */
 export type RecordPanelNav = 'pop' | 'push' | 'switch';
 
+/** What the panel shows: a record, a create form, each in its own collection, or nothing. */
 export type RecordPanelState =
-  | { id: string; mode: 'edit'; version?: number }
-  | { initialData?: Data; key: number; mode: 'create' }
+  | { collection: string; id: string; mode: 'edit'; version?: number }
+  | { collection: string; initialData?: Data; key: number; mode: 'create' }
   | { mode: 'closed' };
 
 export type RecordPanelContextValue = {
@@ -44,6 +50,10 @@ export type RecordPanelContextValue = {
   back: () => void;
   /** Closes the panel, asking first when the form has unsaved edits. */
   close: () => void;
+  /**
+   * The view's collection. Inside the panel's body it is the open record's collection, which
+   * differs from the view's while a related record of another collection is on top.
+   */
   collectionSlug: string;
   /**
    * Opens a create form in the panel; the first save switches it to the new record. With
@@ -64,16 +74,22 @@ export type RecordPanelContextValue = {
   guard: (action: () => void, record?: number | string) => void;
   /** Opens the open record's full edit page. */
   expand: () => void;
-  /** Sends a panel save or delete to every view listening with `useRecordPanelEvents`. */
+  /**
+   * Sends a panel save or delete to every view listening with `useRecordPanelEvents`. Events of a
+   * record of another collection are dropped, since its ids can match the view's records.
+   */
   notify: (event: RecordPanelEvent) => void;
   /**
    * Opens a record in the panel, switching from the open one. A Cmd, Ctrl, Shift or middle click
    * opens its edit page in a new tab instead. With `from: 'panel'` the open record becomes the
    * parent its back link returns to; any other open starts fresh. A double click, or
-   * `focus: 'title'`, also selects the record's title, even when it is already open.
+   * `focus: 'title'`, also selects the record's title, even when it is already open. A record of
+   * another collection opens in the panel when the user can read it and its collection has the
+   * panel, and on its edit page otherwise. The stack keeps five parents; opening one of them goes
+   * back to it.
    */
   open: (id: number | string, options?: RecordPanelOpenOptions) => void;
-  /** The open record's id, while one is open. */
+  /** The open record's id, while one of the view's collection is open. */
   openId?: string;
   /** The record the back link returns to, when the panel was drilled into. */
   parent?: RecordPanelParent;
@@ -82,6 +98,11 @@ export type RecordPanelContextValue = {
    * when another record is open or the panel's form has unsaved edits.
    */
   reload: (id: number | string) => void;
+  /**
+   * The `?record=` value that names a record of `collectionSlug`: its id, or `<slug>:<id>` when
+   * the collection isn't the view's, as in `?record=projects:42`.
+   */
+  recordParam: (id: number | string) => string;
   /** Closes the panel without asking, as after a delete or a missing record. */
   reset: () => void;
   settings: PanelSettings;
