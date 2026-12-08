@@ -314,6 +314,36 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   useEffect(() => {
     if (!open) return;
 
+    let menuWasOpen = false;
+
+    const onCapture = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') menuWasOpen = isInOpenMenu(event.target);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !event.defaultPrevented || menuWasOpen) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      const { target } = event;
+      const aside = asideRef.current;
+      if (!aside || !isTyping(target) || !aside.contains(target)) return;
+      if (document.activeElement !== target || isLayerOpenRef.current(event)) return;
+      if (document.querySelector('.react-datepicker-popper')) return;
+      target.blur();
+      aside.focus({ preventScroll: true });
+    };
+
+    document.addEventListener('keydown', onCapture, true);
+    document.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', onCapture, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+
     const onKeyDown = (event: KeyboardEvent) => {
       const step = event.key === 'j' ? 1 : event.key === 'k' ? -1 : 0;
       if (!step || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -385,6 +415,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
 
   focusTitleKey.current = (event) => {
     if (event.key !== 'r' && event.key !== 'F2') return;
+    if (event.defaultPrevented || typingAhead) return;
     if (!isPlainKey(event) || event.shiftKey || isTyping(event.target)) return;
     if (isInOpenMenu(event.target) || isLayerOpen(event)) return;
     event.preventDefault();

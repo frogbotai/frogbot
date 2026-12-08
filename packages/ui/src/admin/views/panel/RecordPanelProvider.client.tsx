@@ -73,19 +73,33 @@ function wantsTitle(options?: RecordPanelOpenOptions) {
   return options?.focus === 'title' || (options?.detail ?? 0) > 1;
 }
 
+const DOUBLE_CLICK_MS = 300;
+
+let pendingClose: ReturnType<typeof setTimeout> | undefined;
+
 /**
  * Opens a record from a card, chip or bar, or closes the panel when that record is already open,
- * so a second click on the open record puts it away. The second click of a double click opens it
- * with its title selected instead. A Cmd, Ctrl, Shift or middle click still opens the full page in
- * a new tab. List rows open with `open` only: a second click there edits.
+ * so a second click on the open record puts it away. A mouse click waits out the double-click
+ * window before closing, so the second click of a double click keeps the record open and selects
+ * its title instead. A Cmd, Ctrl, Shift or middle click still opens the full page in a new tab.
+ * List rows open with `open` only: a second click there edits.
  */
 export function toggleRecord(
   panel: Pick<RecordPanelContextValue, 'close' | 'open' | 'openId'>,
   id: number | string,
   event?: RecordPanelOpenOptions,
 ): void {
-  if (panel.openId === String(id) && !isNewTabClick(event) && !wantsTitle(event)) panel.close();
-  else panel.open(id, event);
+  clearTimeout(pendingClose);
+  pendingClose = undefined;
+
+  if (panel.openId !== String(id) || isNewTabClick(event) || wantsTitle(event)) {
+    panel.open(id, event);
+
+    return;
+  }
+
+  if (event?.detail === 1) pendingClose = setTimeout(panel.close, DOUBLE_CLICK_MS);
+  else panel.close();
 }
 
 /**
