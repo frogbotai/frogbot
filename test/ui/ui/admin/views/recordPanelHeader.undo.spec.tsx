@@ -12,17 +12,20 @@ const mocks = vi.hoisted(() => ({
     notify: undefined as unknown as (...args: unknown[]) => void,
     switchTo: undefined as unknown as (...args: unknown[]) => void,
   },
+  submit: undefined as unknown as (...args: unknown[]) => Promise<unknown>,
   toast: undefined as unknown as ((...args: unknown[]) => void) & {
     dismiss: (...args: unknown[]) => void;
     error: (...args: unknown[]) => void;
     success: (...args: unknown[]) => void;
   },
   trash: false,
+  useAsDone: undefined as string | undefined,
 }));
 
 mocks.toast = Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() });
 mocks.panel.switchTo = vi.fn();
 mocks.panel.notify = vi.fn();
+mocks.submit = vi.fn(() => Promise.resolve());
 
 mocks.panel.guard = vi.fn((action: () => void) => {
   if (!mocks.guardBlocks) action();
@@ -45,7 +48,7 @@ vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { admin: {}, routes: { admin: '/admin', api: '/api' } },
     getEntityConfig: () => ({
-      admin: { useAsTitle: 'title' },
+      admin: { custom: { frogbot: { useAsDone: mocks.useAsDone } }, useAsTitle: 'title' },
       fields: [{ name: 'title', type: 'text' }],
       labels: { plural: 'Tasks', singular: 'Task' },
       slug: 'tasks',
@@ -60,7 +63,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentTitle: () => ({ title: 'Budget' }),
   useField: () => ({ setValue: vi.fn(), value: false }),
-  useForm: () => ({ submit: vi.fn() }),
+  useForm: () => ({ submit: mocks.submit }),
   useFormFields: (selector: (state: [Record<string, { value: unknown }>]) => unknown) =>
     selector([{}]),
   useFormModified: () => false,
@@ -98,6 +101,7 @@ let calls: { method: string; url: string }[];
 beforeEach(() => {
   mocks.guardBlocks = false;
   mocks.trash = false;
+  mocks.useAsDone = undefined;
   calls = [];
 
   answer = (url, init) =>
@@ -123,6 +127,7 @@ afterEach(() => {
   vi.mocked(mocks.toast.error).mockClear();
   vi.mocked(mocks.panel.switchTo).mockClear();
   vi.mocked(mocks.panel.guard).mockClear();
+  vi.mocked(mocks.submit).mockClear();
 });
 
 async function choose(item: string) {
@@ -133,14 +138,15 @@ async function choose(item: string) {
   await user.click(await screen.findByRole('menuitem', { name: item }));
 }
 
-function lastUndo(): () => void {
-  const call = vi
+const undoToasts = () =>
+  vi
     .mocked(mocks.toast)
     .mock.calls.filter(
       ([, options]) => (options as { className?: string })?.className === 'fb-undo-toast',
-    )
-    .at(-1);
+    );
 
+function lastUndo(): () => void {
+  const call = undoToasts().at(-1);
   const { action } = call![1] as { action: ReactElement<{ onUndo: () => void }> };
 
   return action.props.onUndo;
@@ -200,5 +206,54 @@ describe('record panel header undo and errors', () => {
     await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledTimes(2));
 
     expect(mocks.panel.switchTo).toHaveBeenLastCalledWith(9, { from: 77 });
+  });
+
+  it('Mark complete offers Undo once its save lands, and Undo saves the task back open', async () => {
+    mocks.useAsDone = 'completed';
+    let land = (_result: unknown) => {};
+
+    vi.mocked(mocks.submit).mockImplementationOnce(
+      () => new Promise((resolve) => (land = resolve)),
+    );
+
+    const user = userEvent.setup();
+
+    render(<RecordPanelHeader />);
+    await user.click(screen.getByRole('button', { name: 'Mark complete' }));
+
+    expect(mocks.submit).toHaveBeenCalledWith({ disableSuccessStatus: true });
+    expect(undoToasts()).toHaveLength(0);
+
+    await act(() => {
+      land({ res: { ok: true } });
+
+      return Promise.resolve();
+    });
+
+    expect(undoToasts().at(-1)?.[0]).toMatch(/^.rogbot:toastCompleted\(task\)$/);
+
+    act(() => lastUndo()());
+
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: 'PATCH',
+        url: expect.stringContaining('/api/tasks/9'),
+      }),
+    );
+  });
+
+  it('a Mark complete save that fails offers no Undo', async () => {
+    mocks.useAsDone = 'completed';
+    vi.mocked(mocks.submit).mockResolvedValueOnce({ res: { ok: false } });
+
+    const user = userEvent.setup();
+
+    render(<RecordPanelHeader />);
+    await user.click(screen.getByRole('button', { name: 'Mark complete' }));
+
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+
+    expect(undoToasts()).toHaveLength(0);
   });
 });
