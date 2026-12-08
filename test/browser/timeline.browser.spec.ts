@@ -91,6 +91,60 @@ async function pressAt(page: Page, touch: boolean, { x, y }: { x: number; y: num
   else await page.mouse.click(x, y);
 }
 
+type Box = { bottom: number; id: string; left: number; right: number; top: number };
+
+async function findOverlaps(page: Page) {
+  const found = await page.locator('.frog-timeline__bar').evaluateAll((bars) =>
+    bars.map((element) => {
+      const content = element.querySelector('.frog-timeline__bar-content') as HTMLElement;
+      const track = element.closest('.frog-timeline__track') as HTMLElement;
+      const shown = getComputedStyle(content).display !== 'none';
+      const box = (node: Element) => {
+        const rect = node.getBoundingClientRect();
+
+        return {
+          bottom: rect.bottom,
+          id: element.dataset.id ?? '',
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+        };
+      };
+
+      return {
+        boxes: shown ? [box(element), box(content)] : [box(element)],
+        label: shown
+          ? {
+              inside:
+                content.getBoundingClientRect().right <= track.getBoundingClientRect().right + 1,
+              leftOfBar:
+                content.getBoundingClientRect().left < element.getBoundingClientRect().left - 1,
+              width: content.getBoundingClientRect().width,
+            }
+          : undefined,
+        id: element.dataset.id ?? '',
+      };
+    }),
+  );
+
+  const boxes: Box[] = found.flatMap((bar) => bar.boxes);
+  const overlaps = (a: Box, b: Box) =>
+    a.id !== b.id &&
+    a.left < b.right - 0.5 &&
+    b.left < a.right - 0.5 &&
+    a.top < b.bottom - 0.5 &&
+    b.top < a.bottom - 0.5;
+
+  return {
+    hits: boxes.flatMap((a, index) =>
+      boxes.slice(index + 1).flatMap((b) => (overlaps(a, b) ? [[a.id, b.id]] : [])),
+    ),
+    labels: found.filter(
+      ({ label }) => label && (!label.inside || label.leftOfBar || label.width <= 28),
+    ),
+  };
+}
+
 test.beforeEach(async ({ page }) => {
   problems = [];
 
@@ -487,4 +541,44 @@ test.describe('search', () => {
     await expect(bar(page, tasks.evening.title)).toBeVisible();
     await expect(bar(page, tasks.plan.title)).toHaveCount(0);
   });
+});
+
+test.describe('readable bars', () => {
+  test.use({ timezoneId: 'America/Los_Angeles', viewport: { height: 900, width: 1280 } });
+
+  const cluster = [
+    'Kickoff: Support handbook v2',
+    'Team lunch',
+    'Deploy freeze window',
+    'Submit expense reports',
+    'Retro',
+  ];
+
+  test.beforeEach(async ({ page }) => {
+    for (const [index, title] of cluster.entries()) {
+      const day = new Date(Date.parse('2026-09-07T17:00:00.000Z') + (index % 3) * DAY);
+
+      await page.request.post(`/api/${tasksSlug}`, {
+        data: {
+          dueAt: day.toISOString(),
+          endsAt: day.toISOString(),
+          status: index === 4 ? 'done' : 'backlog',
+          title,
+        },
+      });
+    }
+  });
+
+  for (const scale of ['week', 'month']) {
+    test(`no two labels or bars overlap at ${scale} scale`, async ({ page }, testInfo) => {
+      await page.goto(timeline(scale));
+      await expect(bar(page, 'Team lunch')).toBeVisible();
+
+      const { hits, labels } = await findOverlaps(page);
+
+      expect(hits).toEqual([]);
+      expect(labels).toEqual([]);
+      await shoot(page, testInfo, `timeline-labels-${scale}`);
+    });
+  }
 });
