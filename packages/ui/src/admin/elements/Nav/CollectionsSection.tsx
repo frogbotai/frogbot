@@ -11,22 +11,33 @@ export type CollectionsSectionProps = ServerProps;
 
 const iconClassName = 'fb-nav-item__icon-svg';
 
-const slug = (label: string) =>
-  label
+const slug = (name: string) =>
+  name
     .normalize('NFC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-|-$/g, '') || 'group';
+    .replace(/^-|-$/g, '');
 
-const withIds = <T extends { label: string }>(groups: T[]) => {
-  const seen = new Map<string, number>();
+const hash = (name: string) => {
+  let value = 0x811c9dc5;
+
+  for (const char of name.normalize('NFC')) {
+    value = Math.imul(value ^ (char.codePointAt(0) ?? 0), 0x01000193);
+  }
+
+  return (value >>> 0).toString(36);
+};
+
+const withIds = <T extends { name: string }>(groups: T[]) => {
+  const taken = new Set<string>();
 
   return groups.map((group) => {
-    const base = slug(group.label);
-    const count = (seen.get(base) ?? 0) + 1;
-    seen.set(base, count);
+    const base = slug(group.name);
+    const id = base && !taken.has(base) ? base : [base, hash(group.name)].filter(Boolean).join('-');
 
-    return { ...group, id: `collections-${count === 1 ? base : `${base}-${count}`}` };
+    taken.add(id);
+
+    return { ...group, id: `collections-${id}` };
   });
 };
 

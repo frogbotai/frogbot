@@ -64,7 +64,14 @@ export function NavShell({ children, initialOpen, scrollClassName, ...sidebar }:
   const drawerRef = useRef<HTMLElement>(null);
   const modal = navState === 'mobile-nav-open';
 
-  useDrawerModal(drawerRef, modal, () => setDrawerOpen(false));
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useDrawerModal({
+    active: modal,
+    onClose: () => setDrawerOpen(false),
+    ref: drawerRef,
+    toggle: hostDrawer ? hostDrawer.toggle : () => toggleRef.current,
+  });
 
   const closeDrawer = useCallback(() => {
     if (isMobile) setDrawerOpen(false);
@@ -72,7 +79,9 @@ export function NavShell({ children, initialOpen, scrollClassName, ...sidebar }:
 
   return (
     <SidebarDrawerContext.Provider value={closeDrawer}>
-      {!hostDrawer && <MobileNavToggle navState={navState} onOpen={() => setDrawerOpen(true)} />}
+      {!hostDrawer && (
+        <MobileNavToggle navState={navState} onOpen={() => setDrawerOpen(true)} ref={toggleRef} />
+      )}
       {isMobile && (
         <div
           aria-hidden

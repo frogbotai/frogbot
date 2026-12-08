@@ -4,6 +4,7 @@ import { setNavPreference, waitForNavSettled } from './__helpers/sidebar';
 
 const tasksPath = '/collections/tasks';
 const systemKey = 'frogbot-nav-section:collections-system';
+const collectionsKey = 'frogbot-nav-section:collections';
 
 const shell = (page: Page) => page.locator('.fb-nav-shell');
 const sidebar = (page: Page) => page.locator('.fb-app-sidebar');
@@ -28,13 +29,12 @@ async function open(page: Page, path: string, { sidebarOpen = true } = {}) {
 test.beforeEach(async ({ page }) => {
   await page.request.delete(`/api/payload-preferences/${encodeURIComponent(systemKey)}`);
 
-  await page.request.delete(
-    `/api/payload-preferences/${encodeURIComponent('frogbot-nav-section:collections')}`,
-  );
+  await page.request.delete(`/api/payload-preferences/${encodeURIComponent(collectionsKey)}`);
 });
 
 test.afterAll(async ({ request }) => {
   await request.delete(`/api/payload-preferences/${encodeURIComponent(systemKey)}`);
+  await request.delete(`/api/payload-preferences/${encodeURIComponent(collectionsKey)}`);
   await request.post('/api/payload-preferences/nav', { data: { value: { open: true } } });
 });
 
@@ -115,8 +115,6 @@ test.describe('collapsed rail (601)', () => {
 
 test.describe('folded Collections section (601)', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
-
-  const collectionsKey = 'frogbot-nav-section:collections';
 
   test('stays folded after a reload on one of its collection pages', async ({ page }) => {
     expect((await setSectionPreference(page, collectionsKey, true)).ok()).toBe(true);
@@ -223,6 +221,23 @@ test.describe('open sidebar (602, 603, 604, 617)', () => {
 
       await expect(control).toBeFocused();
       expect(await control.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+    }
+  });
+
+  test('draws the focus ring inside open rows, where the scroll area cannot clip it', async ({
+    page,
+  }) => {
+    await open(page, tasksPath);
+
+    for (const control of [navLink(page, 'Projects'), navLink(page, 'Tasks')]) {
+      await control.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+
+      await expect(control).toBeFocused();
+      expect(
+        await control.evaluate((el) => parseFloat(getComputedStyle(el).outlineOffset)),
+      ).toBeLessThan(0);
     }
   });
 
@@ -371,6 +386,21 @@ test.describe('phone drawer (614)', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
+  test('returns focus to the menu button when the tap that opened it did not focus it', async ({
+    page,
+  }) => {
+    await open(page, tasksPath);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await headerToggle(page).dispatchEvent('click');
+    await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-open');
+    await expect(navLink(page, 'Drive')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+
+    await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
+    await expect(headerToggle(page)).toBeFocused();
+  });
+
   test('closes on a left swipe and returns focus to the menu button', async ({ page }) => {
     await openDrawer(page);
 
@@ -385,5 +415,29 @@ test.describe('phone drawer (614)', () => {
     await expect
       .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow))
       .not.toBe('hidden');
+  });
+});
+
+test.describe('phone drawer on touch (614)', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('gives every drawer control a 44px tap target', async ({ page }) => {
+    await open(page, tasksPath);
+    await page.locator('.app-header__sidebar-toggle').tap();
+    await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-open');
+
+    const targets = [
+      sidebar(page).getByRole('link', { name: 'Home' }),
+      systemToggle(page),
+      sidebar(page).getByRole('button', { name: /^Collections/ }),
+      navLink(page, 'Tasks'),
+    ];
+
+    for (const target of targets) {
+      const box = await target.boundingBox();
+
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+    }
   });
 });

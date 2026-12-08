@@ -227,6 +227,18 @@ describe('CollectionsSection', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  it('builds a group id from its untranslated name, so it holds across languages', () => {
+    const base = props();
+
+    Object.assign(base.payload.config.collections[0]!, {
+      admin: { group: { de: 'Berichte', en: 'Reports' } },
+    });
+
+    render(<CollectionsSection {...base} i18n={{ ...i18n, language: 'en' } as typeof i18n} />);
+
+    expect(screen.getByRole('region', { name: 'Reports' }).dataset.id).toBe('collections-berichte');
+  });
+
   it('gives every named group its own fold-state id, whatever the script of its label', () => {
     const labels = ['設定', 'レポート', 'Ventas', 'Café', 'A & B', 'A B', '!!'];
     const base = props();
@@ -260,8 +272,8 @@ describe('CollectionsSection', () => {
       'collections-ventas',
       'collections-café',
       'collections-a-b',
-      'collections-a-b-2',
-      'collections-group',
+      'collections-a-b-nfb7oy',
+      'collections-1321dpz',
     ]);
   });
 });

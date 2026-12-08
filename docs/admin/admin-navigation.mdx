@@ -21,6 +21,8 @@ admin: {
 
 Setting `navSections` replaces that default array, so include every section you want rendered. Sections appear after configured `admin.components.navItems`, in array order. Plugin navigation items follow configured items. The bottom rail renders after all sections.
 
+Sections also render on the collapsed rail, which shows each child as its icon, without the section's title. A section whose children have no icon form, such as a list of chats, sets `rail={false}` on its `NavSection` and is hidden while the sidebar is collapsed.
+
 Add Recents by including `@frogbotai/ui/admin/rsc#RecentsSection` where you want it to appear:
 
 ```ts
@@ -116,7 +118,7 @@ Use a brand logo where the item is about that brand, such as an X swipe file or 
 
 Within `CollectionsSection`, ungrouped collections come first, in configuration order. Named groups follow in first-seen order, with their collections in configuration order.
 
-Every named group folds like a section, and its state is saved per user under `frogbot-nav-section:collections-<group>`, where `<group>` is the label in lowercase with spaces and punctuation turned into dashes, such as `collections-system` or `collections-設定`. A folded group shows its count, as `System · 4`. The System group starts folded until a person opens it; a visit to one of its pages opens it for that visit only. List other groups that should start folded in `admin.nav.collapsedGroups`, which replaces the default `['System']`:
+Every named group folds like a section, and its state is saved per user under `frogbot-nav-section:collections-<group>`, where `<group>` is the untranslated `admin.group` name in lowercase with spaces and punctuation turned into dashes, such as `collections-system` or `collections-設定`. A name with no letters or digits, or one that turns into the same id as an earlier group, gets a short hash added. A folded group shows its count, as `System · 4`. The System group starts folded until a person opens it; a visit to one of its pages opens it for that visit only. List other groups that should start folded in `admin.nav.collapsedGroups`, which replaces the default `['System']`:
 
 ```ts
 admin: {
@@ -252,7 +254,7 @@ export async function WorkspaceRecents({ payload, req }: RecentsSectionProps) {
   }
 
   return (
-    <NavSection id="workspace-recents" title="Recents">
+    <NavSection id="workspace-recents" rail={false} title="Recents">
       <RecentsSectionClient
         chatsSlug={chatsSlug}
         collectionPath={collectionPath}

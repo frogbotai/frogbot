@@ -208,6 +208,11 @@
     outline-offset: var(--accessibility-outline-offset);
   }
 
+  .fb-app-sidebar:not(.fb-app-sidebar--collapsed) .fb-app-sidebar__item:focus-visible,
+  .fb-app-sidebar:not(.fb-app-sidebar--collapsed) .fb-nav-item:focus-visible {
+    outline-offset: -2px;
+  }
+
   .fb-app-sidebar__logo,
   .fb-app-sidebar__collapse {
     align-items: center;
@@ -619,8 +624,14 @@
 
   @media (pointer: coarse) {
     .fb-nav-shell[data-nav-state^="mobile"] .fb-nav-item,
-    .fb-nav-shell[data-nav-state^="mobile"] .fb-app-sidebar__item {
+    .fb-nav-shell[data-nav-state^="mobile"] .fb-app-sidebar__item,
+    .fb-nav-shell[data-nav-state^="mobile"] .fb-nav-section__toggle,
+    .fb-nav-shell[data-nav-state^="mobile"] .fb-app-sidebar__logo {
       min-height: 44px;
+    }
+
+    .fb-nav-shell[data-nav-state^="mobile"] .fb-app-sidebar__logo {
+      min-width: 44px;
     }
   }
 

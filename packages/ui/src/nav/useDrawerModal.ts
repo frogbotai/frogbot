@@ -19,19 +19,26 @@ const focusableIn = (root: HTMLElement) =>
     (element) => !element.closest('[hidden], [aria-hidden="true"], [inert]'),
   );
 
+export type DrawerModalProps = {
+  active: boolean;
+  onClose: () => void;
+  ref: RefObject<HTMLElement | null>;
+  /** The control that opens the drawer; it gets focus back when the opening tap didn't focus it. */
+  toggle?: () => HTMLElement | null;
+};
+
 /**
  * Makes `ref` a modal while `active`: focuses its first nav link, keeps Tab inside, locks page
- * scroll, closes on Escape or a left swipe, and returns focus to the element that opened it.
+ * scroll, closes on Escape or a left swipe, and returns focus to the element that opened it, or
+ * to `toggle` when the opening tap left focus on the page, as Safari does.
  */
-export function useDrawerModal(
-  ref: RefObject<HTMLElement | null>,
-  active: boolean,
-  onClose: () => void,
-) {
+export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProps) {
   const latestClose = useRef(onClose);
+  const latestToggle = useRef(toggle);
 
   useEffect(() => {
     latestClose.current = onClose;
+    latestToggle.current = toggle;
   });
 
   useEffect(() => {
@@ -39,7 +46,13 @@ export function useDrawerModal(
 
     if (!active || !drawer) return;
 
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focused = document.activeElement;
+
+    const opener =
+      focused instanceof HTMLElement && focused !== document.body && !drawer.contains(focused)
+        ? focused
+        : (latestToggle.current?.() ?? null);
+
     const root = document.documentElement;
     const overflow = root.style.overflow;
     let start: { x: number; y: number } | null = null;

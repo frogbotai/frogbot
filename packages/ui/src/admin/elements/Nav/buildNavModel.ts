@@ -90,16 +90,27 @@ export function buildCollectionGroups({
     };
   };
 
-  const { groups, ungrouped } = splitNavGroups({
-    entities: withSystemGroup(entities.filter(({ entity }) => entity.admin.group !== null)),
-    i18n,
-    permissions,
-  });
+  const grouped = withSystemGroup(entities.filter(({ entity }) => entity.admin.group !== null));
+
+  const groupByKey = new Map(
+    grouped.map(({ entity, type }) => [`${type}:${entity.slug}`, entity.admin.group]),
+  );
+
+  const groupName = (entity?: { slug: string; type: EntityType }) => {
+    const group = entity && groupByKey.get(`${entity.type}:${entity.slug}`);
+
+    if (typeof group === 'string') return group;
+
+    return group ? (Object.values(group as Record<string, string>)[0] ?? '') : '';
+  };
+
+  const { groups, ungrouped } = splitNavGroups({ entities: grouped, i18n, permissions });
 
   return {
     entities,
     groups: groups
       .map(({ entities: groupedEntities, label }) => ({
+        name: groupName(groupedEntities[0]),
         label,
         items: groupedEntities.map(mapEntity),
       }))
