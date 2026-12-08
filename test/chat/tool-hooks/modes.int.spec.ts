@@ -244,6 +244,22 @@ describe('chat mode and chat grants', () => {
     ).resolves.toMatchObject({ status: 200, body: { status: 'completed' } });
   });
 
+  it('accepts an approval in the chat request when the transform acted in the old mode', async () => {
+    control.upperCaseIn = 'plan';
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start({ mode: 'plan' });
+
+    model.respond({ text: 'Closed.' });
+
+    await expect(
+      approveInChat(paused.body.chatId, 'call-close_ticket', { mode: 'build' }),
+    ).resolves.toMatchObject({ status: 200, body: { status: 'completed' } });
+    expect(toolRuns).toEqual([
+      expect.objectContaining({ tool: 'close_ticket', input: { ticket: 'T-1' }, mode: 'build' }),
+    ]);
+  });
+
   it('keeps the chat mode when server code adds a message without one', async () => {
     model.respond({ toolCalls: [call('lookup')] }, { text: 'Open.' });
 
