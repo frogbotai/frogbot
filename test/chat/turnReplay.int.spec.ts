@@ -387,6 +387,7 @@ describe('chat turns: replay and retry safety', () => {
       const streamed = reader(
         await post(`/agents/${builderAgentSlug}`, retry, 'text/event-stream'),
       );
+
       const json = await post(`/agents/${builderAgentSlug}`, retry);
 
       expect(json.status).toBe(200);
@@ -395,6 +396,20 @@ describe('chat turns: replay and retry safety', () => {
 
       build.gate.resolve();
       await build.readUntil(() => false);
+    });
+
+    it('keeps a nonce to the agent it was sent to', async () => {
+      model.respond({ text: 'Builder answer.' }, { text: 'Approver answer.' });
+
+      await post(`/agents/${builderAgentSlug}`, { prompt: 'Hello.', clientNonce: 'shared' });
+
+      const other = await post(`/agents/${approverAgentSlug}`, {
+        prompt: 'Hello.',
+        clientNonce: 'shared',
+      });
+
+      expect(other.status).toBe(200);
+      expect(await other.json()).toMatchObject({ text: 'Approver answer.' });
     });
 
     it('does not create a second chat for a retried first send', async () => {
