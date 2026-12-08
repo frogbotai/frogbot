@@ -680,3 +680,76 @@ test('a select cell menu stays inside the viewport and typing filters it', async
   await page.keyboard.press('Enter');
   await expect(priority).toContainText('Medium');
 });
+
+test('a date cell menu hangs from its cell inside the viewport, above it in the bottom row', async ({
+  page,
+}) => {
+  const name = `DateMenu ${stamp()}`;
+  const deal = await create(page, 'deals', { name, amount: 1, stage: 'lead' });
+
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await prepareView(page);
+  await page.goto('/collections/deals?groupBy=&limit=50');
+
+  const rows = page.locator('.fb-list-grid tbody tr');
+  const dateMenu = page.locator('.fb-date-menu');
+
+  const open = async (row: Locator) => {
+    const target = row.locator('td.cell-closeDate');
+
+    await target.scrollIntoViewIfNeeded();
+    await target.click();
+    await expect(dateMenu).toBeVisible();
+
+    const boxes = { cell: (await target.boundingBox())!, menu: (await dateMenu.boundingBox())! };
+
+    expect(boxes.menu.x).toBeGreaterThanOrEqual(0);
+    expect(boxes.menu.y).toBeGreaterThanOrEqual(0);
+    expect(boxes.menu.x + boxes.menu.width).toBeLessThanOrEqual(1600);
+    expect(boxes.menu.y + boxes.menu.height).toBeLessThanOrEqual(1000);
+    expect(Math.abs(boxes.menu.x - boxes.cell.x)).toBeLessThanOrEqual(2);
+    await page.keyboard.press('Escape');
+    await expect(dateMenu).toHaveCount(0);
+
+    return boxes;
+  };
+
+  const top = await open(rows.first());
+
+  expect(top.menu.y).toBeGreaterThanOrEqual(top.cell.y + top.cell.height);
+
+  const bottom = await open(rows.last());
+
+  expect(bottom.menu.y + bottom.menu.height).toBeLessThanOrEqual(bottom.cell.y);
+
+  await openDeals(page, name);
+
+  const closeDate = cell(page, name, 'closeDate');
+
+  await closeDate.click();
+  await dateMenu.getByRole('button', { name: 'Tomorrow' }).click();
+  await expect(dateMenu).toHaveCount(0);
+  await expect(closeDate).toBeFocused();
+  await expect
+    .poll(async () => String((await stored(page, 'deals', deal.id)).closeDate))
+    .toBe('2026-06-16T12:00:00.000Z');
+});
+
+test('Cmd or Ctrl and a click on a title opens the record page', async ({ page }) => {
+  const name = `CmdClick ${stamp()}`;
+  const task = await create(page, 'tasks', { title: name });
+
+  await openTasks(page, name);
+
+  const popup = page.context().waitForEvent('page');
+
+  await cell(page, name, 'title')
+    .getByRole('link', { name })
+    .click({ modifiers: ['ControlOrMeta'] });
+
+  const opened = await popup;
+
+  await expect(opened).toHaveURL(new RegExp(`/collections/tasks/${task.id}$`));
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  await opened.close();
+});
