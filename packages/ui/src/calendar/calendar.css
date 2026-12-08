@@ -141,39 +141,39 @@
     background: var(--color-bg-transparent-pressed);
     color: var(--color-text);
   }
-  .frog-calendar__event--bar,
-  .frog-calendar__event--line {
+  .frog-calendar__event.frog-calendar__event--bar,
+  .frog-calendar__event.frog-calendar__event--line {
     align-items: center;
     display: flex;
     font-size: 12px;
     padding-block: 0;
   }
-  .frog-calendar__event--bar > *,
-  .frog-calendar__event--line > * {
+  .frog-calendar__event.frog-calendar__event--bar > *,
+  .frog-calendar__event.frog-calendar__event--line > * {
     flex: 1 1 auto;
     min-width: 0;
   }
-  .frog-calendar__event--line {
+  .frog-calendar__event.frog-calendar__event--line {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
   }
-  .frog-calendar__event--line:hover {
+  .frog-calendar__event.frog-calendar__event--line:hover {
     background: var(--color-bg-transparent-pressed);
   }
-  .frog-calendar__event--clipped-left {
+  .frog-calendar__event.frog-calendar__event--clipped-left {
     border-bottom-left-radius: 0;
     border-left-width: 1px;
     border-top-left-radius: 0;
     clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%);
     padding-left: 10px;
   }
-  .frog-calendar__event--clipped-right {
+  .frog-calendar__event.frog-calendar__event--clipped-right {
     border-bottom-right-radius: 0;
     border-top-right-radius: 0;
     clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%);
   }
-  .frog-calendar__event--clipped-left.frog-calendar__event--clipped-right {
+  .frog-calendar__event.frog-calendar__event--clipped-left.frog-calendar__event--clipped-right {
     clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
   }
   .collection-calendar__dot {
