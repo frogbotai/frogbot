@@ -1312,7 +1312,7 @@ describe('collection views', () => {
   });
 
   describe('collection-level admin.pagination', () => {
-    const compile = (admin: CollectionConfig['admin']) =>
+    const compile = (admin: Record<string, unknown>) =>
       compileCollectionViews({
         collection: { slug: 'posts', fields: [], admin },
       })?.pagination;
