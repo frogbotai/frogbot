@@ -49,7 +49,9 @@ function toRelated(collection: string, value: unknown): Related | undefined {
  * Payload's document drawer: the related record opens as a stacked panel when the user can read
  * its collection and it has the panel, and on its edit page otherwise; a Cmd, Ctrl, Shift or
  * middle click opens a new tab. A read-only field opens the record from the whole chip. Fields
- * the panel can't find by path, such as those in arrays and blocks, keep Payload's drawer.
+ * the panel can't find by path, such as those in arrays and blocks, keep Payload's drawer, and so
+ * does a has-many field while some of its chips are still loading, since chips match values by
+ * position.
  */
 export function PanelRelationshipLinks() {
   const ref = useRef<HTMLSpanElement>(null);
@@ -81,9 +83,13 @@ export function PanelRelationshipLinks() {
         return undefined;
       }
 
+      const value: unknown = read(path);
+      const chips = [...element.querySelectorAll(`.${MULTI}`)];
+      if (Array.isArray(value) && chips.length !== value.length) return undefined;
+
       const root = chip.closest(`.${MULTI}`);
-      const index = root ? [...element.querySelectorAll(`.${MULTI}`)].indexOf(root) : 0;
-      const related = relatedAt(found.field, read(path), index);
+      const index = root ? chips.indexOf(root) : 0;
+      const related = relatedAt(found.field, value, index);
 
       return related && access?.collections?.[related.collection]?.read ? related : undefined;
     };

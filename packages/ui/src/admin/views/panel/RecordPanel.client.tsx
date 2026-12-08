@@ -504,7 +504,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       <div className={`${baseClass}__header`} ref={setHeader} />
       <div className={`${baseClass}__body`} ref={bodyRef}>
         {content ? (
-          <RecordPanelRecordScope>
+          <RecordPanelRecordScope collection={content.collection}>
             <PanelTargets value={targets}>
               <TitleFocusContext value={titleFocus.value}>
                 <div

@@ -184,3 +184,66 @@ export const CLOSED: RecordPanelContextValue = {
   subscribe: () => noop,
   switchTo: noop,
 };
+
+const DOUBLE_CLICK_MS = 300;
+
+let pendingClose: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Opens a record from a card, chip or bar, or closes the panel when that record is already open,
+ * so a second click on the open record puts it away. A mouse click waits out the double-click
+ * window before closing, so the second click of a double click keeps the record open and selects
+ * its title instead. A Cmd, Ctrl, Shift or middle click still opens the full page in a new tab.
+ * List rows open with `open` only: a second click there edits.
+ */
+export function toggleRecord(
+  panel: Pick<RecordPanelContextValue, 'close' | 'open' | 'openId'>,
+  id: number | string,
+  event?: RecordPanelOpenOptions,
+): void {
+  clearTimeout(pendingClose);
+  pendingClose = undefined;
+
+  if (panel.openId !== String(id) || isNewTabClick(event) || wantsTitle(event)) {
+    panel.open(id, event);
+
+    return;
+  }
+
+  if (event?.detail === 1) pendingClose = setTimeout(panel.close, DOUBLE_CLICK_MS);
+  else panel.close();
+}
+
+/**
+ * The record `?record=` names, or the embedded panel's `record`: inside another side panel it is
+ * always the view's collection. `withoutPanel` is set for a record of another collection that has
+ * `panel: false`, which opens on its edit page instead.
+ */
+export function readLinkedRecord({
+  collectionSlug,
+  embedded,
+  getEntityConfig,
+  isCollection,
+  recordParam,
+}: {
+  collectionSlug: string;
+  embedded: boolean;
+  getEntityConfig: (args: { collectionSlug: string }) => ClientCollectionConfig;
+  isCollection: (slug: string) => boolean;
+  recordParam: string | undefined;
+}): (RecordRef & { withoutPanel: boolean }) | undefined {
+  if (embedded) {
+    return recordParam
+      ? { collection: collectionSlug, id: recordParam, withoutPanel: false }
+      : undefined;
+  }
+
+  const linked = parseRecordParam(recordParam, collectionSlug, isCollection);
+  if (!linked) return undefined;
+
+  const withoutPanel =
+    linked.collection !== collectionSlug &&
+    getPanelSettings(getEntityConfig({ collectionSlug: linked.collection })) === false;
+
+  return { ...linked, withoutPanel };
+}

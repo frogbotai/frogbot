@@ -31,7 +31,7 @@ import {
   liveParent,
   MAX_PANEL_PARENTS,
   opensInPanel,
-  parseRecordParam,
+  readLinkedRecord,
   replaceRecordParam,
   scopeToCollection,
   stackOnto,
@@ -42,14 +42,19 @@ import type {
   RecordPanelEvent,
   RecordPanelForm,
   RecordPanelNav,
-  RecordPanelOpenOptions,
   RecordPanelParent,
   RecordPanelState,
   RecordPanelTitleFocus,
 } from './types.js';
+import { useLinkedRecord } from './useLinkedRecord.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
-export { formatRecordParam, MAX_PANEL_PARENTS, parseRecordParam } from './panelNavigation.js';
+export {
+  formatRecordParam,
+  MAX_PANEL_PARENTS,
+  parseRecordParam,
+  toggleRecord,
+} from './panelNavigation.js';
 export type {
   RecordPanelContextValue,
   RecordPanelCreateOptions,
@@ -63,38 +68,14 @@ export type {
 
 const RecordPanelContext = createContext<RecordPanelContextValue | undefined>(undefined);
 
-const RecordScopeContext = createContext<RecordPanelContextValue | undefined>(undefined);
+type RecordScope = {
+  collection: string;
+  scopeFor: (collection: string) => RecordPanelContextValue;
+};
+
+const RecordScopeContext = createContext<RecordScope | undefined>(undefined);
 
 const LEAVE_MODAL = 'fb-record-panel-leave';
-
-const DOUBLE_CLICK_MS = 300;
-
-let pendingClose: ReturnType<typeof setTimeout> | undefined;
-
-/**
- * Opens a record from a card, chip or bar, or closes the panel when that record is already open,
- * so a second click on the open record puts it away. A mouse click waits out the double-click
- * window before closing, so the second click of a double click keeps the record open and selects
- * its title instead. A Cmd, Ctrl, Shift or middle click still opens the full page in a new tab.
- * List rows open with `open` only: a second click there edits.
- */
-export function toggleRecord(
-  panel: Pick<RecordPanelContextValue, 'close' | 'open' | 'openId'>,
-  id: number | string,
-  event?: RecordPanelOpenOptions,
-): void {
-  clearTimeout(pendingClose);
-  pendingClose = undefined;
-
-  if (panel.openId !== String(id) || isNewTabClick(event) || wantsTitle(event)) {
-    panel.open(id, event);
-
-    return;
-  }
-
-  if (event?.detail === 1) pendingClose = setTimeout(panel.close, DOUBLE_CLICK_MS);
-  else panel.close();
-}
 
 export function RecordPanelProvider({
   children,
@@ -124,19 +105,18 @@ export function RecordPanelProvider({
   const embedded = onClose !== undefined;
   const enabled = embedded || settings !== false;
   const recordParam = embedded ? record : (searchParams.get('record') ?? undefined);
-  const linked = embedded
-    ? recordParam
-      ? { collection: collectionSlug, id: recordParam }
-      : undefined
-    : parseRecordParam(recordParam, collectionSlug, (slug) =>
-        config.collections.some((collection) => collection.slug === slug),
-      );
-
-  const linkedCollection = linked?.collection;
-  const linkedId = linked?.id;
+  const linked = readLinkedRecord({
+    collectionSlug,
+    embedded,
+    getEntityConfig,
+    isCollection: (slug) => config.collections.some((collection) => collection.slug === slug),
+    recordParam,
+  });
 
   const [state, setState] = useState<RecordPanelState>(() =>
-    enabled && linked ? { ...linked, mode: 'edit' } : { mode: 'closed' },
+    enabled && linked && !linked.withoutPanel
+      ? { collection: linked.collection, id: linked.id, mode: 'edit' }
+      : { mode: 'closed' },
   );
 
   const onCloseRef = useRef(onClose);
@@ -158,54 +138,25 @@ export function RecordPanelProvider({
     onCloseRef.current = onClose;
   });
 
-  useEffect(() => {
-    if (!embedded || !record) return;
-
-    const current = stateRef.current;
-
-    if (current.mode === 'edit' && current.id === record && current.collection === collectionSlug) {
-      return;
-    }
-
+  const jump = useCallback((next: RecordPanelState) => {
     navigationRef.current += 1;
     formRef.current = undefined;
     setLastNav('switch');
     setStack([]);
-    setState({ collection: collectionSlug, id: record, mode: 'edit' });
-  }, [collectionSlug, embedded, record]);
+    setState(next);
+  }, []);
 
-  useEffect(() => {
-    if (!enabled || embedded) return;
-
-    const live = new URL(window.location.href).searchParams.get('record') ?? undefined;
-
-    if (live !== recordParam) return;
-
-    const current = stateRef.current;
-
-    if (linkedId !== undefined && linkedCollection !== undefined) {
-      if (
-        current.mode === 'edit' &&
-        current.id === linkedId &&
-        current.collection === linkedCollection
-      ) {
-        return;
-      }
-
-      navigationRef.current += 1;
-      setLastNav('switch');
-      setStack([]);
-      setState({ collection: linkedCollection, id: linkedId, mode: 'edit' });
-
-      return;
-    }
-
-    if (current.mode !== 'edit') return;
-
-    navigationRef.current += 1;
-    setStack([]);
-    setState({ mode: 'closed' });
-  }, [embedded, enabled, linkedCollection, linkedId, recordParam]);
+  useLinkedRecord({
+    adminRoute,
+    collectionSlug,
+    embedded,
+    enabled,
+    jump,
+    linked,
+    record,
+    recordParam,
+    stateRef,
+  });
 
   const go = useCallback(
     (
@@ -537,21 +488,24 @@ export function RecordPanelProvider({
 
   const recordCollection = state.mode === 'closed' ? collectionSlug : state.collection;
 
-  const recordValue = useMemo(
-    () =>
-      recordCollection === collectionSlug
-        ? value
-        : scopeToCollection(value, recordCollection, {
-            guard: guardIn,
-            reload: reloadIn,
-            settings: getPanelSettings(getEntityConfig({ collectionSlug: recordCollection })),
-          }),
+  const recordScope = useMemo<RecordScope>(
+    () => ({
+      collection: recordCollection,
+      scopeFor: (collection) =>
+        collection === collectionSlug
+          ? value
+          : scopeToCollection(value, collection, {
+              guard: guardIn,
+              reload: reloadIn,
+              settings: getPanelSettings(getEntityConfig({ collectionSlug: collection })),
+            }),
+    }),
     [collectionSlug, getEntityConfig, guardIn, recordCollection, reloadIn, value],
   );
 
   return (
     <RecordPanelContext value={value}>
-      <RecordScopeContext value={recordValue}>{children}</RecordScopeContext>
+      <RecordScopeContext value={recordScope}>{children}</RecordScopeContext>
       <ConfirmationModal
         body={t('general:changesNotSaved')}
         cancelLabel={t('general:stayOnThisPage')}
@@ -582,12 +536,25 @@ export function useRecordPanel(): RecordPanelContextValue {
 }
 
 /**
- * Gives the panel's body the open record's collection: inside it, `useRecordPanel()` speaks for
- * the record on top, so its header, join rows and slots read, open and create records of that
- * collection, and a record of another collection sends the view no events.
+ * Gives the panel's body its record's collection: inside it, `useRecordPanel()` speaks for that
+ * record, so its header, join rows and slots read, open and create records of that collection,
+ * and a record of another collection sends the view no events. `collection` is the collection of
+ * the record the body renders, which lags the record on top while the next one loads; it
+ * defaults to the record on top.
  */
-export function RecordPanelRecordScope({ children }: { children: ReactNode }) {
-  const value = use(RecordScopeContext);
+export function RecordPanelRecordScope({
+  children,
+  collection,
+}: {
+  children: ReactNode;
+  collection?: string;
+}) {
+  const scope = use(RecordScopeContext);
+  const target = collection ?? scope?.collection;
+  const value = useMemo(
+    () => (scope && target !== undefined ? scope.scopeFor(target) : undefined),
+    [scope, target],
+  );
 
   return value ? <RecordPanelContext value={value}>{children}</RecordPanelContext> : children;
 }
