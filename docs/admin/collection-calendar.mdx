@@ -21,7 +21,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order. |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`. |
 | `snap` | `number` | No; `30` | Minute interval used when creating, moving, or resizing events. |
-| `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160; values outside are clamped with a warning in development). Hours still grow to fill a tall screen. Each person can zoom from here with ⇧⌘. and ⇧⌘, while the grid has focus (⇧⌘0 resets); the zoom is saved in their preferences and resets when `hourHeight` changes. |
+| `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160; values outside are clamped with a server warning). Hours still grow to fill a tall screen. Each person can zoom from here with ⇧⌘. and ⇧⌘, while the grid has focus (⇧⌘0 resets); the zoom is saved in their preferences and resets when `hourHeight` changes. |
 | `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day shade the hours outside them and open at `start` when today isn't shown. |
 | `defaultFields` | `string[]` | No | Dot paths to fields rendered on each week and day event as one row of values, in display order. Each value's label shows on hover. Month cells show only the time and title. |
 | `filter` | `Where` | No | Invisible base filter applied to every calendar query, as plain data. |

@@ -175,7 +175,7 @@ export function getRangeWhere({
 const warned = new Set<string>();
 
 function warnOnce(message: string) {
-  if (warned.has(message) || process.env.NODE_ENV === 'production') return;
+  if (warned.has(message)) return;
 
   warned.add(message);
   // eslint-disable-next-line no-console -- a config warning goes to the terminal
@@ -184,7 +184,7 @@ function warnOnce(message: string) {
 
 /**
  * A view's `hourHeight` inside 24–160 px, and its `workHours` when they make sense, warning once
- * in development about a value it had to change or drop.
+ * per server about a value it had to change or drop.
  */
 export function sanitizeCalendarHours(
   prefix: string,
