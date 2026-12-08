@@ -11,8 +11,9 @@ const allowed = {
 };
 
 vi.mock('@payloadcms/ui', () => ({
-  toast: { error: vi.fn() },
+  toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
   useAuth: () => ({ permissions }),
+  useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   useConfig: () => ({
     config: { routes: { api: '/api' } },
     getEntityConfig: () => ({

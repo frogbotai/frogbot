@@ -27,11 +27,14 @@ import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
 import { getPath, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
+import { type Translate } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
-import { useSaveRecord } from '../records/saveRecord.js';
+import { useRecordLabels } from '../records/recordLabels.js';
+import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
+import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getBarTooltip, type TooltipField } from './tooltip.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
@@ -128,6 +131,9 @@ export function TimelineViewClient({
   const useAsDone = getUseAsDone(collectionConfig);
   const panel = useRecordPanel();
   const saveRecord = useSaveRecord();
+  const labels = useRecordLabels();
+  const undo = useUndoableChange();
+  const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
 
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
@@ -247,22 +253,65 @@ export function TimelineViewClient({
     void router.replace(`${pathname}?${params}`);
   };
 
-  const save = async (change: { end?: string; item: TimelineRow; start?: string }) => {
-    const doc = await saveRecord({
-      collectionSlug,
-      depth: 1,
-      id: change.item.id,
-      patch: mergePaths(
-        ...(change.start === undefined ? [] : [setPath(start, change.start)]),
-        ...(end && change.end !== undefined ? [setPath(end, change.end)] : []),
-      ),
-      retry: () => void save(change).catch(() => undefined),
-    });
-
+  const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
 
     setRows((current) => current.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
   };
+
+  const save =
+    (kind: 'moved' | 'resized') =>
+    async (change: { end?: string; item: TimelineRow; start?: string }): Promise<void> => {
+      const { item } = change;
+      const before = mergePaths(
+        ...(change.start === undefined ? [] : [setPath(start, getPath(item, start) ?? null)]),
+        ...(end && change.end !== undefined ? [setPath(end, getPath(item, end) ?? null)] : []),
+      );
+
+      const doc = await saveRecord({
+        collectionSlug,
+        depth: 1,
+        id: item.id,
+        patch: mergePaths(
+          ...(change.start === undefined ? [] : [setPath(start, change.start)]),
+          ...(end && change.end !== undefined ? [setPath(end, change.end)] : []),
+        ),
+        retry: () => void save(kind)(change).catch(() => undefined),
+      });
+
+      apply(doc);
+
+      const moved = normalizeRow(doc);
+      const target =
+        moved.start && moved.end && moved.end !== moved.start
+          ? `${formatDate(moved.start)} – ${formatDate(moved.end)}`
+          : formatDate(moved.start ?? moved.end ?? '');
+
+      undo.offer({
+        changes: [
+          undo.record({
+            before,
+            collectionSlug,
+            id: item.id,
+            onReverted: apply,
+            save: { depth: 1 },
+            since: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
+          }),
+        ],
+        kind,
+        label: (count) =>
+          count > 1
+            ? t(kind === 'moved' ? 'frogbot:toastMovedMany' : 'frogbot:toastResizedMany', {
+                count,
+                objects: labels(collectionSlug).plural,
+              })
+            : t(kind === 'moved' ? 'frogbot:toastMoved' : 'frogbot:toastResized', {
+                target,
+                title: titleOf(item),
+              }),
+        view: `timeline:${collectionSlug}`,
+      });
+    };
 
   return (
     <RelationshipProvider>
@@ -293,7 +342,7 @@ export function TimelineViewClient({
             getBand={getBand}
             items={rows}
             loading={states.loading}
-            onMove={save}
+            onMove={save('moved')}
             onNavigate={(value) => navigate('date', value)}
             onOpen={(row, event) =>
               panel.open(
@@ -301,7 +350,7 @@ export function TimelineViewClient({
                 event.nativeEvent instanceof MouseEvent ? event.nativeEvent : undefined,
               )
             }
-            onResize={save}
+            onResize={save('resized')}
             onSetScale={(value) => navigate('mode', value)}
             ordered={Boolean(sort)}
             overlay={states.overlay}

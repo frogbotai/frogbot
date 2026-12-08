@@ -26,12 +26,15 @@ import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath, setPath } from '../cells.js';
+import { type Translate } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
-import { useSaveRecord } from '../records/saveRecord.js';
+import { useRecordLabels } from '../records/recordLabels.js';
+import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
+import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
@@ -159,7 +162,11 @@ export function CalendarViewClient({
   snap?: number;
   start: string;
 }) {
-  const { getEntityConfig } = useConfig();
+  const { config, getEntityConfig } = useConfig();
+  const { i18n, t: translate } = useTranslation();
+  const t = translate as Translate;
+  const labels = useRecordLabels();
+  const undo = useUndoableChange();
   const { columns } = useTableColumns();
   const pathname = usePathname();
   const router = useRouter();
@@ -242,20 +249,87 @@ export function CalendarViewClient({
     void router.replace(`${pathname}?${params}`);
   };
 
-  const request = async (row: Row, nextStart: string, nextEnd: string): Promise<void> => {
-    const doc = await saveRecord({
-      collectionSlug,
-      depth: 1,
-      id: row.id,
-      patch: mergePaths(setPath(start, nextStart), ...(end ? [setPath(end, nextEnd)] : [])),
-      retry: () => void request(row, nextStart, nextEnd).catch(() => undefined),
-    });
-
+  const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
 
     setRows((current) =>
       current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)),
     );
+  };
+
+  const request = (
+    kind: 'moved' | 'resized',
+    row: Row,
+    nextStart: string,
+    nextEnd: string,
+  ): Promise<SavedDoc> =>
+    saveRecord({
+      collectionSlug,
+      depth: 1,
+      id: row.id,
+      patch: mergePaths(setPath(start, nextStart), ...(end ? [setPath(end, nextEnd)] : [])),
+      retry: () => void change(kind, row, nextStart, nextEnd).catch(() => undefined),
+    });
+
+  const when = (value: string) =>
+    new Intl.DateTimeFormat(i18n.language, {
+      day: 'numeric',
+      month: 'short',
+      timeZone: dateOnly ? 'UTC' : (timeZone ?? undefined),
+      weekday: 'short',
+      ...(dateOnly ? {} : { hour: 'numeric', minute: '2-digit' }),
+    }).format(new Date(value));
+
+  const change = async (
+    kind: 'moved' | 'resized',
+    row: Row,
+    nextStart: string,
+    nextEnd: string,
+  ): Promise<void> => {
+    const before = mergePaths(
+      setPath(start, getPath(row, start) ?? null),
+      ...(end ? [setPath(end, getPath(row, end) ?? null)] : []),
+    );
+
+    const doc = await request(kind, row, nextStart, nextEnd);
+
+    apply(doc);
+
+    const title = formatDocTitle({
+      collectionConfig,
+      data: row,
+      dateFormat: config.admin.dateFormat,
+      i18n,
+    });
+
+    const { plural } = labels(collectionSlug);
+    const target = kind === 'moved' ? when(nextStart) : when(nextEnd);
+
+    undo.offer({
+      changes: [
+        undo.record({
+          before,
+          collectionSlug,
+          id: row.id,
+          onReverted: apply,
+          save: { depth: 1 },
+          since: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
+        }),
+      ],
+      kind,
+      label: (count) =>
+        count > 1
+          ? t(kind === 'moved' ? 'frogbot:toastMovedMany' : 'frogbot:toastResizedMany', {
+              count,
+              objects: plural,
+            })
+          : t(kind === 'moved' ? 'frogbot:toastMoved' : 'frogbot:toastResized', { target, title }),
+      onUndone: () => {
+        navigate('date', row.start);
+        panel.open(row.id);
+      },
+      view: `calendar:${collectionSlug}`,
+    });
   };
 
   return (
@@ -289,11 +363,11 @@ export function CalendarViewClient({
                 : undefined
             }
             onMove={({ end: nextEnd, event, start: nextStart }) =>
-              request(event, nextStart, nextEnd)
+              change('moved', event, nextStart, nextEnd)
             }
             onNavigate={(value) => navigate('date', value)}
             onResize={({ end: nextEnd, event, start: nextStart }) =>
-              request(event, nextStart, nextEnd)
+              change('resized', event, nextStart, nextEnd)
             }
             onSetMode={(value) => navigate('mode', value)}
             overlay={states.overlay}

@@ -4,7 +4,6 @@ import { getTranslation } from '@payloadcms/translations';
 import {
   Button,
   ConfirmationModal,
-  toast,
   useAuth,
   useConfig,
   useDocumentInfo,
@@ -28,7 +27,12 @@ import {
 } from '../../../components/side-panel-bar.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
+import { setPath } from '../cells.js';
+import { sentence, type Translate, useNotify } from '../notify.js';
+import { useRecordLabels } from '../records/recordLabels.js';
+import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone } from '../records/state.js';
+import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 import { useRecordPanel } from './RecordPanelProvider.client.js';
 import { recordPanelStatus } from './status.js';
@@ -70,7 +74,7 @@ function MarkComplete({
 }: {
   busy: boolean;
   compact: boolean;
-  onToggle: () => void;
+  onToggle: (done: boolean) => void;
   path: string;
 }) {
   const { hasSavePermission } = useDocumentInfo();
@@ -91,7 +95,7 @@ function MarkComplete({
       disabled={busy || !hasSavePermission}
       onClick={() => {
         setValue(!done);
-        onToggle();
+        onToggle(!done);
       }}
       title={done ? 'Completed' : 'Mark complete'}
       type="button"
@@ -124,26 +128,22 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
   const { i18n, t } = useTranslation();
   const { config, getEntityConfig } = useConfig();
   const { closeModal } = useModal();
-  const { collectionSlug, id } = useDocumentInfo();
+  const notify = useNotify();
+  const labels = useRecordLabels();
+  const { collectionSlug = '', id } = useDocumentInfo();
   const { title } = useDocumentTitle();
-  const collectionConfig = getEntityConfig({ collectionSlug: collectionSlug ?? '' });
+  const collectionConfig = getEntityConfig({ collectionSlug });
   const modalSlug = deleteModalSlug(collectionSlug);
   const label = getTranslation(collectionConfig.labels.singular, i18n);
-  const trash = Boolean(collectionConfig.trash);
 
   const confirm = async () => {
-    const url = formatAdminURL({
-      apiRoute: config.routes.api,
-      path: `/${collectionSlug}/${encodeURIComponent(String(id))}`,
-    });
-
-    const response = await fetch(url, {
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      ...(trash
-        ? { body: JSON.stringify({ deletedAt: new Date().toISOString() }), method: 'PATCH' }
-        : { method: 'DELETE' }),
-    });
+    const response = await fetch(
+      formatAdminURL({
+        apiRoute: config.routes.api,
+        path: `/${collectionSlug}/${encodeURIComponent(String(id))}`,
+      }),
+      { credentials: 'include', method: 'DELETE' },
+    );
 
     closeModal(modalSlug);
 
@@ -152,25 +152,18 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
         errors?: { message?: string }[];
       };
 
-      toast.error(result.errors?.[0]?.message ?? t('error:deletingTitle', { title }));
+      notify.error(result.errors?.[0]?.message ?? t('error:deletingTitle', { title }));
 
       return;
     }
 
-    toast.success(t(trash ? 'general:titleTrashed' : 'general:titleDeleted', { label, title }));
+    notify.success('frogbot:toastDeleted', { object: labels(collectionSlug).singular });
     onDeleted();
   };
 
   return (
     <ConfirmationModal
-      body={
-        <Emphasized
-          text={t(trash ? 'general:aboutToTrash' : 'general:aboutToDelete', {
-            label,
-            title: title || String(id),
-          })}
-        />
-      }
+      body={<Emphasized text={t('general:aboutToDelete', { label, title: title || String(id) })} />}
       confirmLabel={t('general:delete')}
       heading={t('general:confirmDeletion')}
       modalSlug={modalSlug}
@@ -183,13 +176,16 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
  * The panel's default header: the shared side panel bar, pinned to the top. A saved record of a
  * `useAsDone` collection leads with Mark complete, hidden while unsaved edits wait for Save
  * so it never saves them silently. It shrinks to a check circle once the
- * body's title scrolls under the bar and saves without a toast. The status slot shows Unsaved
+ * body's title scrolls under the bar; marking it complete offers Undo. The status slot shows Unsaved
  * and Save while a form without autosave has edits, else Saved for autosave. The ••• menu holds copy link, duplicate,
  * create new, the plugin `actions`, the saved time and delete, then, inside the chat's panel, the
  * other items opened in the chat. On the left, a back link when the record was opened from inside
  * the panel, sits under another through the collection's join to itself, or was drilled into in
  * the chat's panel, and the title once the body's title scrolls under the
- * bar. The view behind the panel already names the collection, so the bar never does.
+ * bar. The view behind the panel already names the collection, so the bar never does. Where the
+ * collection has trash, delete closes the panel at once and offers Undo, which restores the
+ * record and reopens it; without trash, delete asks first and can't be undone. Duplicate offers Undo too, which
+ * removes the copy and returns to the original.
  */
 export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -203,7 +199,12 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const { openModal } = useModal();
   const modified = useFormModified();
   const { submit } = useForm();
+  const notify = useNotify();
+  const labels = useRecordLabels();
+  const saveRecord = useSaveRecord();
+  const undo = useUndoableChange();
   const [completing, setCompleting] = useState<'idle' | 'pending' | 'saving'>('idle');
+  const completed = useRef(false);
   const [hasActions, setHasActions] = useState(false);
   const {
     collectionSlug = panel.collectionSlug,
@@ -227,16 +228,19 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   );
 
   const canCreate = Boolean(permissions?.collections?.[collectionSlug]?.create);
-  const label = getTranslation(collectionConfig.labels.singular, i18n);
+  const trash = Boolean(collectionConfig.trash);
+  const tr = i18n.t as Translate;
   const isEditing = id !== undefined && id !== null && id !== '';
 
   useEffect(() => {
     if (completing !== 'pending') return;
     setCompleting('saving');
 
-    void Promise.resolve(submit({ disableSuccessStatus: true })).finally(() =>
-      setCompleting('idle'),
-    );
+    void Promise.resolve(submit({ disableSuccessStatus: true }))
+      .then((result) => {
+        if (completed.current && result?.res.ok) offerUndoComplete.current();
+      })
+      .finally(() => setCompleting('idle'));
   }, [completing, submit]);
 
   const status =
@@ -258,41 +262,155 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
       ?.click();
   };
 
+  const undoLabel = (kind: 'completed' | 'deleted' | 'duplicated') => (count: number) => {
+    const { plural: objects, singular } = labels(collectionSlug);
+
+    if (count > 1) {
+      return tr(
+        kind === 'duplicated'
+          ? 'frogbot:toastAddedMany'
+          : `frogbot:toast${kind === 'completed' ? 'Completed' : 'Deleted'}Many`,
+        { count, objects },
+      );
+    }
+
+    const key = {
+      completed: 'toastCompleted',
+      deleted: 'toastDeleted',
+      duplicated: 'toastDuplicated',
+    }[kind];
+
+    return sentence(tr(`frogbot:${key}`, { object: singular }));
+  };
+
+  const restored = (doc: SavedDoc) => panel.notify({ doc, operation: 'update', type: 'saved' });
+
+  const offerUndoComplete = useRef(() => {});
+
+  offerUndoComplete.current = () => {
+    if (!useAsDone || !isEditing) return;
+
+    const recordId = id;
+
+    undo.offer({
+      changes: [
+        undo.record({
+          before: setPath(useAsDone, false),
+          collectionSlug,
+          id: recordId,
+          onReverted: (doc) => {
+            restored(doc);
+            panel.reload(recordId);
+          },
+        }),
+      ],
+      kind: 'completed',
+      label: undoLabel('completed'),
+      view: `done:${collectionSlug}`,
+    });
+  };
+
+  const trashRecord = async () => {
+    if (!isEditing) return;
+
+    const recordId = id;
+
+    try {
+      await saveRecord({
+        collectionSlug,
+        id: recordId,
+        patch: { deletedAt: new Date().toISOString() },
+        retry: () => void trashRecord(),
+      });
+    } catch {
+      return;
+    }
+
+    panel.notify({ id: recordId, type: 'deleted' });
+    panel.reset();
+
+    undo.offer({
+      changes: [
+        undo.record({
+          before: { deletedAt: null },
+          collectionSlug,
+          id: recordId,
+          onReverted: restored,
+          save: { extraQuery: { trash: true } },
+        }),
+      ],
+      kind: 'deleted',
+      label: undoLabel('deleted'),
+      onUndone: () => panel.open(recordId),
+      view: `panel:${collectionSlug}`,
+    });
+  };
+
   const copyLink = async () => {
     const url = new URL(window.location.href);
     url.searchParams.set('record', String(id));
 
     try {
       await navigator.clipboard.writeText(url.toString());
-      toast.success(t('general:copied'));
+      notify.success('frogbot:toastLinkCopied');
     } catch {
-      toast.error(t('error:unspecific'));
+      notify.error(tr('frogbot:toastCouldNotCopy'));
     }
   };
 
   const duplicate = async () => {
-    const response = await fetch(
-      formatAdminURL({
-        apiRoute: config.routes.api,
-        path: `/${collectionSlug}/${encodeURIComponent(String(id))}/duplicate?depth=1`,
-      }),
-      { credentials: 'include', headers: { 'Content-Type': 'application/json' }, method: 'POST' },
-    );
+    if (!isEditing) return;
 
-    const result = (await response.json().catch(() => ({}))) as {
-      doc?: { id: number | string };
-      errors?: { message?: string }[];
-    };
+    const original = id;
+    const object = labels(collectionSlug).singular;
+    let copy: { id: number | string } | undefined;
 
-    if (!response.ok || !result.doc) {
-      toast.error(result.errors?.[0]?.message ?? t('error:unspecific'));
+    try {
+      const response = await fetch(
+        formatAdminURL({
+          apiRoute: config.routes.api,
+          path: `/${collectionSlug}/${encodeURIComponent(String(original))}/duplicate?depth=1`,
+        }),
+        { credentials: 'include', headers: { 'Content-Type': 'application/json' }, method: 'POST' },
+      );
+
+      const result = (await response.json().catch(() => ({}))) as {
+        doc?: { id: number | string };
+        errors?: { message?: string }[];
+      };
+
+      if (!response.ok || !result.doc) {
+        throw new Error(result.errors?.[0]?.message ?? tr('frogbot:toastCouldNotAdd', { object }));
+      }
+
+      copy = result.doc;
+    } catch (error) {
+      notify.error(error, { object, retry: () => void duplicate() });
 
       return;
     }
 
-    toast.success(t('general:successfullyDuplicated', { label }));
-    panel.notify({ doc: result.doc, operation: 'create', type: 'saved' });
-    panel.switchTo(result.doc.id);
+    const copyId = copy.id;
+
+    panel.notify({ doc: copy, operation: 'create', type: 'saved' });
+    panel.switchTo(copyId);
+
+    undo.offer({
+      changes: [
+        undo.remove({
+          collectionSlug,
+          id: copyId,
+          onReverted: () => {
+            panel.notify({ id: copyId, type: 'deleted' });
+            panel.switchTo(original);
+          },
+          trash,
+        }),
+      ],
+      kind: 'duplicated',
+      label: undoLabel('duplicated'),
+      view: `panel:${collectionSlug}`,
+    });
   };
 
   const savedTime =
@@ -343,7 +461,9 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           <SidePanelMenuItem
             danger
             id="action-panel-delete"
-            onSelect={() => openModal(deleteModalSlug(collectionSlug))}
+            onSelect={() =>
+              trash ? void trashRecord() : openModal(deleteModalSlug(collectionSlug))
+            }
           >
             {t('general:delete')}
           </SidePanelMenuItem>
@@ -373,7 +493,10 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
             <MarkComplete
               busy={completing !== 'idle'}
               compact={titleScrolledOut}
-              onToggle={() => setCompleting('pending')}
+              onToggle={(done) => {
+                completed.current = done;
+                setCompleting('pending');
+              }}
               path={useAsDone}
             />
           ) : undefined
@@ -412,7 +535,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
         titleScrolledOut={titleScrolledOut}
       />
       {actions ? <SidePanelMenuProbe onRender={setHasActions}>{actions}</SidePanelMenuProbe> : null}
-      {canDelete ? (
+      {canDelete && !trash ? (
         <DeleteRecord
           onDeleted={() => {
             panel.notify({ id, type: 'deleted' });

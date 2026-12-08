@@ -2,11 +2,12 @@
 
 import {
   RelationshipProvider,
-  toast,
   useConfig,
   useListQuery,
   useTableColumns,
+  useTranslation,
 } from '@payloadcms/ui';
+import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
 import type { PopulateType } from 'payload';
 import { type ComponentType, useMemo, useRef } from 'react';
@@ -18,11 +19,15 @@ import type { CardThumbnail } from '../cards/thumbnail.js';
 import { appendQuery, getPath, setPath } from '../cells.js';
 import { adjustGroupCount, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
+import { sentence, type Translate, useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { useRecordLabels } from '../records/recordLabels.js';
 import { useSaveRecord } from '../records/saveRecord.js';
+import { SaveRecordError } from '../records/saveRecordError.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { ViewError } from '../states/ViewStates.js';
+import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
 import { buildBoardReorderBody } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
@@ -88,6 +93,11 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const { fetchColumn, rows, setRows } = records;
   const saveRecord = useSaveRecord();
+  const notify = useNotify();
+  const labels = useRecordLabels();
+  const undo = useUndoableChange();
+  const { i18n } = useTranslation();
+  const t = i18n.t as Translate;
   const totals = useBoardTotals({
     api: config.routes.api,
     collectionSlug: props.collectionSlug,
@@ -112,7 +122,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const groupKey = (row: Row) => getGroupValueKey(getPath(row, props.groupBy));
 
-  const request = async (path: string, init: RequestInit, notify = true) => {
+  const request = async (path: string, init: RequestInit, report = true) => {
     const response = await fetch(`${config.routes.api}${path}`, {
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -128,8 +138,10 @@ export function BoardViewClient(props: BoardViewClientProps) {
         result.errors?.[0]?.message ?? result.error ?? result.message ?? response.statusText,
       );
 
-      if (notify) toast.error(message);
-      throw new Error(message);
+      const error = new SaveRecordError(message, response.status, result);
+
+      if (report) notify.error(error, { object: labels(props.collectionSlug).singular });
+      throw error;
     }
 
     return result;
@@ -154,6 +166,12 @@ export function BoardViewClient(props: BoardViewClientProps) {
     if (fresh[props.orderField]) await reorder(row, fresh, before);
   };
 
+  const columnLabel = (key: string | null) =>
+    props.columns.find((column) => column.key === (key ?? ''))?.label ?? 'Uncategorized';
+
+  const titleOf = (row: Row) =>
+    formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
+
   const move = async (change: {
     after?: Row;
     before?: Row;
@@ -162,6 +180,9 @@ export function BoardViewClient(props: BoardViewClientProps) {
     to: string | null;
   }): Promise<void> => {
     const { after, before, from, row, to } = change;
+    const source = rows.filter((item) => (groupKey(item) || null) === from);
+    const index = source.findIndex((item) => item.id === row.id);
+    const [previous, next] = [source[index - 1], source[index + 1]];
 
     if (from !== to) {
       const value = props.columns.find((column) => column.key === to)?.value ?? null;
@@ -191,6 +212,43 @@ export function BoardViewClient(props: BoardViewClientProps) {
       records.refetchColumns(isManual ? [to ?? ''] : [from ?? '', to ?? ''], row.id),
       ...(from === to ? [] : [totals.refresh()]),
     ]);
+
+    undo.offer({
+      changes: [
+        undo.record({
+          before: from === to ? {} : setPath(props.groupBy, getPath(row, props.groupBy) ?? null),
+          collectionSlug: props.collectionSlug,
+          id: row.id,
+          onReverted: async (doc) => {
+            upsertRow(doc);
+
+            const anchor = previous ?? next;
+
+            if (isManual && anchor) {
+              const fresh = (await request(
+                `/${props.collectionSlug}/${anchor.id}?depth=0&select[${props.orderField}]=true`,
+                { method: 'GET' },
+                false,
+              ).catch(() => undefined)) as Row | undefined;
+
+              if (fresh) await reorder(doc, fresh, Boolean(previous));
+            }
+
+            await Promise.all([
+              records.refetchColumns([from ?? '', to ?? ''], row.id),
+              totals.refresh(),
+            ]);
+          },
+          save: { depth: 1, populate: props.populate },
+        }),
+      ],
+      kind: 'moved',
+      label: (count) =>
+        count > 1
+          ? t('frogbot:toastMovedMany', { count, objects: labels(props.collectionSlug).plural })
+          : t('frogbot:toastMoved', { target: columnLabel(to), title: titleOf(row) }),
+      view: `board:${props.collectionSlug}`,
+    });
   };
 
   const refreshRow = async (id: Row['id']) => {
@@ -242,8 +300,31 @@ export function BoardViewClient(props: BoardViewClientProps) {
       upsertRow(doc);
       totals.adjust(columnKey, 1);
       void totals.refresh();
+      offerRemove(doc);
     },
   });
+
+  const offerRemove = (doc: Row) => {
+    undo.offer({
+      changes: [
+        undo.remove({
+          collectionSlug: props.collectionSlug,
+          id: doc.id,
+          onReverted: () => removeRow(doc.id),
+          trash: Boolean(collectionConfig.trash),
+        }),
+      ],
+      kind: 'added',
+      label: (count) => {
+        const { plural, singular } = labels(props.collectionSlug);
+
+        return count > 1
+          ? t('frogbot:toastAddedMany', { count, objects: plural })
+          : sentence(t('frogbot:toastAdded', { object: singular }));
+      },
+      view: `board:${props.collectionSlug}`,
+    });
+  };
 
   const pendingDraft = useRef<string | undefined>(undefined);
 

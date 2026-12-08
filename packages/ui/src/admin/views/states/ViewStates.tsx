@@ -127,7 +127,7 @@ export type ViewErrorProps = {
   variant?: 'banner' | 'block' | 'pill';
 };
 
-/** A failed load, shown in the view with Retry, never as a toast. */
+/** A failed load, shown in the view with Retry, never as a toast message. */
 export function ViewError({ error, onRetry, plural, variant = 'block' }: ViewErrorProps) {
   const retry = (
     <Button
