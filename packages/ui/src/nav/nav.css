@@ -225,7 +225,7 @@
     font-size: 12px;
     font-weight: 500;
     list-style: none;
-    padding: 0 10px 4px;
+    padding: 0 8px 4px;
   }
 
   .fb-app-sidebar__group-label::-webkit-details-marker {
@@ -437,7 +437,7 @@
     font-size: 12px;
     font-weight: 500;
     justify-content: space-between;
-    padding: 8px 10px 4px;
+    padding: 8px 8px 4px;
     text-align: start;
     width: 100%;
   }
@@ -565,7 +565,7 @@
     color: var(--color-text-secondary);
     font-size: 13px;
     margin: 0;
-    padding: 8px 10px;
+    padding: 8px;
   }
 
   .fb-recent-chats__groups,
@@ -585,7 +585,7 @@
     font-size: 11px;
     font-weight: 500;
     margin: 0;
-    padding: 8px 10px 2px;
+    padding: 8px 8px 2px;
   }
 
   .fb-recent-chats__items {
@@ -638,7 +638,7 @@
     color: var(--color-text-secondary);
     font-size: 12px;
     font-weight: 500;
-    padding: 8px 10px;
+    padding: 8px;
     text-decoration: none;
   }
 
