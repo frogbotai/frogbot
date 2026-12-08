@@ -1,4 +1,4 @@
-import type { CalendarMode, OptionColor, TimelineScale } from 'frogbot';
+import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ColumnPreference, FlattenedField } from 'payload';
 
 import { pickOptionColor } from '../../fields/optionColor.js';
@@ -16,29 +16,31 @@ const eventBorderColors: Record<OptionColor, string> = {
 export type CalendarPreferenceValue = {
   columns?: ColumnPreference[];
   date?: string;
-  mode?: CalendarMode;
-  /** A timeline's zoom. */
-  scale?: TimelineScale;
+  /** The calendar's mode, or the timeline's zoom. */
+  mode?: string;
 };
 
-export function resolveCalendarMode({
+/** The mode a calendar or timeline opens in: the URL's, then the person's last, then the view's default, then its first. */
+export function resolveCalendarMode<TMode extends string = CalendarMode>({
   configuredModes,
+  defaultMode,
+  fallbackModes = ['month', 'week', 'day'] as TMode[],
   preferenceMode,
   queryMode,
 }: {
-  configuredModes?: CalendarMode[];
+  configuredModes?: TMode[];
+  defaultMode?: TMode;
+  fallbackModes?: TMode[];
   preferenceMode?: string;
   queryMode?: string;
-}): CalendarMode {
-  const modes: CalendarMode[] = configuredModes?.length
-    ? configuredModes
-    : ['month', 'week', 'day'];
+}): TMode {
+  const modes = configuredModes?.length ? configuredModes : fallbackModes;
 
   return (
     modes.find((mode) => mode === queryMode) ??
     modes.find((mode) => mode === preferenceMode) ??
-    modes[0] ??
-    'month'
+    modes.find((mode) => mode === defaultMode) ??
+    modes[0]
   );
 }
 

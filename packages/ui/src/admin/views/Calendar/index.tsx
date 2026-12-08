@@ -51,6 +51,7 @@ export async function CalendarView(input: AdminViewServerProps) {
   const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
   const mode = resolveCalendarMode({
     configuredModes: calendar.modes,
+    defaultMode: calendar.defaultMode,
     preferenceMode: preferenceValue?.mode,
     queryMode,
   });

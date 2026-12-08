@@ -4,7 +4,7 @@ import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T21:30:00.000Z';
 const DAY = 86_400_000;
-const timeline = (scale = 'day') => `/collections/${tasksSlug}/timeline?scale=${scale}&date=${now}`;
+const timeline = (scale = 'day') => `/collections/${tasksSlug}/timeline?mode=${scale}&date=${now}`;
 
 const calendar = `/collections/${tasksSlug}/calendar?mode=week&date=${now}`;
 
@@ -238,6 +238,16 @@ test.describe('editing', () => {
     expect((await task(page, 'dueOnly')).endsAt).toBe(tasks.dueOnly.endsAt);
   });
 
+  test("a bar's tooltip lists the view's defaultFields under its title", async ({ page }) => {
+    await page.goto(timeline());
+
+    await expect(bar(page, tasks.plan.title)).toHaveAttribute(
+      'title',
+      'Plan the launch\nStatus: Backlog',
+    );
+    await expect(bar(page, tasks.evening.title)).toHaveAttribute('title', 'Evening review');
+  });
+
   test('clicking a bar opens the record panel', async ({ page }) => {
     await page.goto(timeline());
     await bar(page, tasks.evening.title).click();
@@ -321,7 +331,7 @@ test.describe('editing', () => {
     await expect(bar(page, tasks.dueOnly.title)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'month' }).click();
-    await expect(page).toHaveURL(/scale=month/);
+    await expect(page).toHaveURL(/mode=month/);
     await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 1 – Nov 30, 2026');
 
     await page.getByRole('button', { name: 'Today' }).click();

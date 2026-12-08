@@ -26,6 +26,16 @@ describe('collection calendar', () => {
       resolveCalendarMode({ configuredModes: ['month', 'week'], preferenceMode: 'week' }),
     ).toBe('week');
     expect(resolveCalendarMode({ configuredModes: ['day', 'week'] })).toBe('day');
+    expect(resolveCalendarMode({ configuredModes: ['day', 'week'], defaultMode: 'week' })).toBe(
+      'week',
+    );
+    expect(
+      resolveCalendarMode({
+        configuredModes: ['day', 'week'],
+        defaultMode: 'week',
+        preferenceMode: 'day',
+      }),
+    ).toBe('day');
   });
 
   it('resolves date from URL, preference, then today', () => {

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compileCollectionViews,
   hasBoardView,
+  LIST_DEFAULT_LIMIT,
 } from '../../../../packages/frogbot/src/config/collectionViews.js';
 import { getCustomCollectionViewByRoute } from '../../../../packages/ui/node_modules/@payloadcms/ui/dist/views/Root/getCustomCollectionViewByRoute.js';
 
@@ -188,7 +189,8 @@ describe('collection views', () => {
               end: 'dueDate',
               groupBy: 'project',
               color: 'status',
-              scales: ['month', 'week'],
+              modes: ['month', 'week'],
+              defaultMode: 'week',
               components: { Bar: './Bar#Bar', beforeTimeline: ['./Before#Before'] },
             },
           ],
@@ -210,11 +212,12 @@ describe('collection views', () => {
       end: 'dueDate',
       groupBy: 'project',
       color: 'status',
-      scales: ['month', 'week'],
+      modes: ['month', 'week'],
+      defaultMode: 'week',
     });
   });
 
-  it('validates timeline dates, color, groupBy and scales', () => {
+  it('validates timeline dates, color, groupBy and modes', () => {
     const compile = (view: Record<string, unknown>) =>
       compileCollectionViews({
         collection: {
@@ -229,7 +232,7 @@ describe('collection views', () => {
         },
       });
 
-    expect(() => compile({ color: 'status', groupBy: 'status', scales: ['day'] })).not.toThrow();
+    expect(() => compile({ color: 'status', groupBy: 'status', modes: ['day'] })).not.toThrow();
     expect(() => compile({ start: undefined })).toThrow('timeline view "timeline" needs a start');
     expect(() => compile({ start: 'title' })).toThrow(
       'timeline view "timeline" has a non-date field "title"',
@@ -239,9 +242,13 @@ describe('collection views', () => {
     expect(() => compile({ groupBy: 'notes' })).toThrow(
       'timeline view "timeline" has an unsupported groupBy field "notes"',
     );
-    expect(() => compile({ scales: [] })).toThrow('has scales []');
-    expect(() => compile({ scales: ['quarter'] })).toThrow('has scales ["quarter"]');
-    expect(() => compile({ scales: ['week', 'week'] })).toThrow('has scales ["week","week"]');
+    expect(() => compile({ modes: [] })).toThrow('has modes []');
+    expect(() => compile({ modes: ['quarter'] })).toThrow('has modes ["quarter"]');
+    expect(() => compile({ modes: ['week', 'week'] })).toThrow('has modes ["week","week"]');
+    expect(() => compile({ modes: ['week'], defaultMode: 'day' })).toThrow(
+      'has defaultMode "day", which is not one of its modes (week)',
+    );
+    expect(() => compile({ scales: ['day'] })).toThrow('sets "scales", which is gone');
   });
 
   describe('list summary', () => {
@@ -796,7 +803,10 @@ describe('collection views', () => {
     const admin = compileCollectionViews({
       collection: {
         slug: 'posts',
-        fields: [],
+        fields: [
+          { name: 'title', type: 'text' },
+          { name: 'status', type: 'text' },
+        ],
         admin: {
           useAsTitle: 'title',
           views: [
@@ -816,6 +826,21 @@ describe('collection views', () => {
       defaultSort: ['-publishedAt', 'title'],
       pagination,
     });
+  });
+
+  it('opens the list at 50 records unless the list view sets its own page size', () => {
+    const compile = (pagination?: { defaultLimit?: number; limits?: number[] }) =>
+      compileCollectionViews({
+        collection: { slug: 'posts', fields: [], admin: { views: [{ type: 'list', pagination }] } },
+      })?.pagination;
+
+    expect(LIST_DEFAULT_LIMIT).toBe(50);
+    expect(compile()).toEqual({ defaultLimit: 50 });
+    expect(compile({ limits: [10, 50] })).toEqual({ defaultLimit: 50, limits: [10, 50] });
+    expect(compile({ defaultLimit: 25, limits: [25] })).toEqual({ defaultLimit: 25, limits: [25] });
+    expect(() => compile({ limits: [10, 25] })).toThrow(
+      'must include the page size it opens at, 50 (the default)',
+    );
   });
 
   it("searches useAsTitle plus the first readable lexical index's fields in every view", () => {
@@ -1239,7 +1264,12 @@ describe('collection views', () => {
             collection: {
               slug: 'companies',
               fields,
-              admin: { views: [{ type: 'list' }, { type, groupBy: 'stage', useAsThumbnail }] },
+              admin: {
+                views: [
+                  { type: 'list' },
+                  { type, ...(type === 'board' ? { groupBy: 'stage' } : {}), useAsThumbnail },
+                ],
+              },
             },
           }),
         ).toThrow(

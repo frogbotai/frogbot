@@ -1,18 +1,21 @@
 'use client';
 
 import { useDraggable } from '@dnd-kit/core';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 
 export function BoardCard({
   children,
   className,
   disabled,
+  edge,
   id,
   onClick,
 }: {
   children: ReactNode;
   className?: string;
   disabled?: boolean;
+  /** A color for the card's left edge, such as its priority's. */
+  edge?: string;
   id: string;
   onClick?: (event?: MouseEvent) => void;
 }) {
@@ -30,12 +33,13 @@ export function BoardCard({
     <div
       {...draggable.attributes}
       {...draggable.listeners}
-      className={`frog-board__card${draggable.isDragging ? ' frog-board__card--dragging' : ''}${className ? ` ${className}` : ''}`}
+      className={`frog-board__card${draggable.isDragging ? ' frog-board__card--dragging' : ''}${edge ? ' frog-board__card--edged' : ''}${className ? ` ${className}` : ''}`}
       data-record-id={id}
       onAuxClick={onClick ? (event) => event.button === 1 && onClick(event) : undefined}
       onClick={onClick}
       onKeyDown={onClick ? onKeyDown : undefined}
       ref={draggable.setNodeRef}
+      style={edge ? ({ '--frog-board-card-edge': edge } as CSSProperties) : undefined}
     >
       {children}
     </div>

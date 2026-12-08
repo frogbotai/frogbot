@@ -20,7 +20,7 @@ const views = [
   { name: 'tasks-timeline', path: `/collections/tasks/timeline?date=${todayDate}`, bars: true },
   {
     name: 'tasks-timeline-day',
-    path: `/collections/tasks/timeline?date=${todayDate}&scale=day`,
+    path: `/collections/tasks/timeline?date=${todayDate}&mode=day`,
     bars: true,
   },
 ];
@@ -67,7 +67,7 @@ for (const view of views) {
 
 test('the tasks timeline shows every seeded task in its project band', async ({ page }) => {
   await prepareView(page);
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&scale=week`);
+  await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
 
   const labels = page.locator('.frog-timeline__band-label');
 
@@ -98,7 +98,7 @@ test('a bar too short for its title shows the title beside it, clear of other ba
 }) => {
   await prepareView(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&scale=week`);
+  await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
 
   const audit = page.locator('.frog-timeline__bar', { hasText: 'Run a performance audit' });
 
@@ -732,7 +732,7 @@ test.describe('views and shell', () => {
     await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: true } });
     await prepareView(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/collections/tasks/timeline?date=${todayDate}&scale=week`);
+    await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
 
     const bar = page.locator('.frog-timeline__bar', { hasText: 'Write the homepage copy' });
     const icon = (await bar.locator('.fb-record__done-icon').boundingBox())!;

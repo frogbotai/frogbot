@@ -7,17 +7,17 @@ import {
 import { validateAdminIcon } from '../admin/icons.js';
 import { getCellEditMode, getFieldKindType } from '../admin/views/cellEdit.js';
 import { SUMMARY_OPERATIONS, type SummaryKind } from '../admin/views/summary.js';
-import type {
-  CollectionView,
-  CollectionViewMetadata,
-  TimelineScale,
-} from '../admin/views/types.js';
+import type { CollectionView, CollectionViewMetadata } from '../admin/views/types.js';
+import { findViewConfigProblems, reportViewConfigProblems } from '../admin/views/validate.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { Field, TabAsField } from '../fields/config/types.js';
 import { flattenTopLevelFields } from '../seams/config.js';
 import { getFieldNodes } from '../search/getEligibleFields.js';
 
 const DEFAULT_VIEW: CollectionView = { type: 'list' };
+
+/** The rows a list opens with, and the cards per board column page, unless a view sets its own. */
+export const LIST_DEFAULT_LIMIT = 50;
 /** The field types a list or board view can group by: Payload's groupable types. */
 export const GROUP_BY_FIELD_TYPES: readonly Field['type'][] = [
   'text',
@@ -296,8 +296,6 @@ function containsFunction(value: unknown): boolean {
   return Object.values(value).some(containsFunction);
 }
 
-const TIMELINE_SCALES: TimelineScale[] = ['day', 'week', 'month'];
-
 function labelFor(type: CollectionView['type']): string {
   return type[0].toUpperCase() + type.slice(1);
 }
@@ -374,6 +372,10 @@ export function compileCollectionViews({
   validateUseAsDone(collection);
   validatePanel(collection);
 
+  reportViewConfigProblems(
+    findViewConfigProblems(collection, views, { defaultLimit: LIST_DEFAULT_LIMIT }),
+  );
+
   for (const view of views) {
     validateAdminIcon(view.icon);
     validateViewThumbnail(collection, view);
@@ -420,20 +422,6 @@ export function compileCollectionViews({
             `[frogbot] Collection "${collection.slug}" ${view.type} view "${view.slug}" has an unsupported color field "${view.color}".`,
           );
         }
-      }
-    }
-
-    if (view.type === 'timeline' && view.scales !== undefined) {
-      const scales: unknown = view.scales;
-      if (
-        !Array.isArray(scales) ||
-        scales.length === 0 ||
-        scales.some((scale) => !TIMELINE_SCALES.includes(scale as TimelineScale)) ||
-        new Set(scales).size !== scales.length
-      ) {
-        throw new Error(
-          `[frogbot] Collection "${collection.slug}" timeline view "${view.slug}" has scales ${JSON.stringify(scales)}; use a non-empty list of distinct ${TIMELINE_SCALES.map((scale) => `'${scale}'`).join(', ')}.`,
-        );
       }
     }
   }
@@ -511,7 +499,10 @@ export function compileCollectionViews({
     ...(list?.defaultFields ? { defaultColumns: list.defaultFields } : {}),
     ...(list?.defaultSort ? { defaultSort: list.defaultSort } : {}),
     ...(list?.filter ? { baseFilter: () => list.filter } : {}),
-    ...(list?.pagination ? { pagination: list.pagination } : {}),
+    pagination: {
+      ...list?.pagination,
+      defaultLimit: list?.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT,
+    },
     ...(searchableFields ? { listSearchableFields: searchableFields } : {}),
     components,
     custom: {
@@ -522,6 +513,7 @@ export function compileCollectionViews({
           panel === false
             ? false
             : {
+                ...(panel?.hidden ? { hidden: panel.hidden } : {}),
                 ...(panel?.properties ? { properties: panel.properties } : {}),
                 width: panel?.width ?? PANEL_WIDTH.default,
               },

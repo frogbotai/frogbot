@@ -21,6 +21,7 @@ export function BoardDocumentCard({
   collectionConfig,
   collectionSlug,
   disabled,
+  edge,
   onSave,
   populate,
   row,
@@ -31,6 +32,8 @@ export function BoardDocumentCard({
   collectionConfig: ClientCollectionConfig;
   collectionSlug: string;
   disabled: boolean;
+  /** The color of the card's left edge, from the board's `color` field. */
+  edge?: string;
   /** Called with the record the done toggle saved. */
   onSave: (row: BoardRow) => void;
   populate?: PopulateType;
@@ -45,6 +48,7 @@ export function BoardDocumentCard({
     <BoardCard
       className={recordClassName({ done, selected })}
       disabled={disabled}
+      edge={edge}
       id={String(row.id)}
       onClick={(event) => panel.open(row.id, event?.nativeEvent)}
     >

@@ -19,6 +19,7 @@ import { canUpdateField } from '../fieldPermissions.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewSetup } from '../viewSetup.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
+import { resolveTooltipFields } from './tooltipFields.js';
 
 export async function TimelineView(input: AdminViewServerProps) {
   const props = await withPageProps(input);
@@ -41,16 +42,17 @@ export async function TimelineView(input: AdminViewServerProps) {
     viewSlug: timeline.slug,
   });
 
-  const urlQuery = (req.query ?? {}) as { date?: unknown; scale?: unknown };
-  const queryScale = typeof urlQuery.scale === 'string' ? urlQuery.scale : undefined;
+  const urlQuery = (req.query ?? {}) as { date?: unknown; mode?: unknown };
+  const queryMode = typeof urlQuery.mode === 'string' ? urlQuery.mode : undefined;
   const queryDate = typeof urlQuery.date === 'string' ? urlQuery.date : undefined;
   const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
-  const scales = timeline.scales?.length ? timeline.scales : TIMELINE_SCALES;
+  const scales = timeline.modes?.length ? timeline.modes : TIMELINE_SCALES;
 
   const scale = resolveCalendarMode({
     configuredModes: scales,
-    preferenceMode: preferenceValue?.scale,
-    queryMode: queryScale,
+    defaultMode: timeline.defaultMode,
+    preferenceMode: preferenceValue?.mode,
+    queryMode,
   });
 
   const date = resolveCalendarDate({
@@ -99,14 +101,14 @@ export async function TimelineView(input: AdminViewServerProps) {
       showEmptyState={false}
       preference={setup.preference}
       preferenceKey={setup.preferenceKey}
-      query={{ ...setup.query, date, scale }}
+      query={{ ...setup.query, date, mode: scale }}
       view={timeline}
       views={views}
     >
       <CalendarPreference
         collectionSlug={collectionSlug}
         date={queryDate === undefined ? undefined : date}
-        scale={queryScale === undefined ? undefined : scale}
+        mode={queryMode === undefined ? undefined : scale}
         viewSlug={timeline.slug}
       />
       <TimelineViewClient
@@ -128,7 +130,18 @@ export async function TimelineView(input: AdminViewServerProps) {
         scale={scale}
         scales={scales}
         searchIndex={pickLexicalIndex(collectionConfig)}
+        sort={
+          Array.isArray(timeline.defaultSort)
+            ? timeline.defaultSort.join(',')
+            : timeline.defaultSort
+        }
         start={timeline.start}
+        tooltipFields={resolveTooltipFields({
+          collectionConfig,
+          getCollection: (slug) => req.payload.collections[slug]?.config,
+          i18n: req.i18n,
+          paths: timeline.defaultFields,
+        })}
       />
     </CollectionViewShell>
   );

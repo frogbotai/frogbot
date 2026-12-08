@@ -72,4 +72,13 @@ describe('board column totals', () => {
       getBoardColumnState({ collapsed: ['a', 1 as never], hidden: 'b' as never, groupBy: 'x' }),
     ).toEqual({ collapsed: ['a'], hidden: [] });
   });
+
+  it("collapses the configured columns until the person's own choice, even an empty one", () => {
+    expect(getBoardColumnState(undefined, ['done'])).toEqual({ collapsed: ['done'], hidden: [] });
+    expect(getBoardColumnState({ collapsed: [] }, ['done'])).toEqual({ collapsed: [], hidden: [] });
+    expect(getBoardColumnState({ collapsed: ['todo'] }, ['done'])).toEqual({
+      collapsed: ['todo'],
+      hidden: [],
+    });
+  });
 });

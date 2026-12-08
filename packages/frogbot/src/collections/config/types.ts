@@ -105,13 +105,23 @@ export type RecordPanelComponents = {
 /** The record side panel's settings, in `admin.panel`. */
 export type RecordPanelConfig = {
   /**
-   * Fields in the compact two-column property list under the title, in order.
-   * Names or dot paths of top-level, group or tab fields.
-   * Default: the sidebar fields (`admin.position: 'sidebar'`), in config order.
-   * Every other field appears below in the normal form, in config order.
+   * Fields the panel leaves out, such as internal ones; the full edit page still shows them.
+   * Names or dot paths. Keep required fields visible, or the panel can't create records.
+   * @default []
+   * @example ['internalNotes']
+   */
+  hidden?: string[];
+  /**
+   * Fields in the compact two-column property list under the title, in order. Names or dot
+   * paths of top-level, group or tab fields. Every other field appears below in the normal form,
+   * in config order.
+   * @default the sidebar fields (`admin.position: 'sidebar'`), in config order
    */
   properties?: string[];
-  /** Starting width in px. Default 560. Users drag between 400 and 960; saved per user. */
+  /**
+   * Starting width in px. People drag between 400 and 960; their width is saved per user.
+   * @default 560
+   */
   width?: number;
 };
 

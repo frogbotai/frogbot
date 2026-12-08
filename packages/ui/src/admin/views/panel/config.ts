@@ -9,8 +9,8 @@ import { fieldIsSidebar } from 'payload/shared';
 /** The record panel's width bounds and default, in px; core validates `admin.panel.width` with them. */
 export const PANEL_WIDTH = { default: 560, max: 960, min: 400 } as const;
 
-/** The panel's settings as the client config carries them: off, or properties and width. */
-export type PanelSettings = false | { properties?: string[]; width: number };
+/** The panel's settings as the client config carries them: off, or every setting resolved. */
+export type PanelSettings = false | { hidden: string[]; properties?: string[]; width: number };
 
 /** The panel components a collection sets in `admin.components.panel`. */
 export type PanelComponents = {
@@ -22,13 +22,20 @@ export type PanelComponents = {
   Header?: PayloadComponent;
 };
 
+/** The collection's panel settings with every default filled in, or `false` when it has none. */
 export function getPanelSettings(collectionConfig: ClientCollectionConfig): PanelSettings {
-  const frogbot = collectionConfig.admin?.custom?.frogbot as { panel?: PanelSettings } | undefined;
+  const frogbot = collectionConfig.admin?.custom?.frogbot as
+    { panel?: false | Partial<Exclude<PanelSettings, false>> } | undefined;
+
   const panel = frogbot?.panel;
 
   if (panel === false) return false;
 
-  return { properties: panel?.properties, width: panel?.width ?? PANEL_WIDTH.default };
+  return {
+    hidden: panel?.hidden ?? [],
+    properties: panel?.properties,
+    width: panel?.width ?? PANEL_WIDTH.default,
+  };
 }
 
 export function getPanelComponents(collection: SanitizedCollectionConfig): PanelComponents {
@@ -168,7 +175,8 @@ export function resolvePropertyPaths(
 
   return collectionConfig.fields
     .filter((field) => fieldIsSidebar(field) && isNamed(field))
-    .map((field) => (field as Named).name);
+    .map((field) => (field as Named).name)
+    .filter((name) => !settings.hidden.includes(name));
 }
 
 /** The title field the panel edits in place: `useAsTitle`, when it's a text-like field. */

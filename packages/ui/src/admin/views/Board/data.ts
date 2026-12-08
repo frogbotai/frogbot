@@ -121,14 +121,24 @@ export type BoardPreferenceValue = {
 };
 
 /** Reads collapsed and hidden column keys from a stored preference, dropping anything malformed. */
-export function getBoardColumnState(value?: BoardPreferenceValue): {
+/**
+ * Which columns are collapsed and hidden: the person's own choice once they've made one, else the
+ * board's `collapsed` column keys.
+ */
+export function getBoardColumnState(
+  value?: BoardPreferenceValue,
+  defaultCollapsed: string[] = [],
+): {
   collapsed: string[];
   hidden: string[];
 } {
   const keys = (list: unknown) =>
     Array.isArray(list) ? list.filter((key): key is string => typeof key === 'string') : [];
 
-  return { collapsed: keys(value?.collapsed), hidden: keys(value?.hidden) };
+  return {
+    collapsed: Array.isArray(value?.collapsed) ? keys(value.collapsed) : defaultCollapsed,
+    hidden: keys(value?.hidden),
+  };
 }
 
 export type BoardColumnsSource = ColumnPreference[] | string | string[] | undefined;

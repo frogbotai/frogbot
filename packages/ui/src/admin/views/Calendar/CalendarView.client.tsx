@@ -306,7 +306,7 @@ export function CalendarViewClient({
               request(event, nextStart, nextEnd)
             }
             onSetMode={(value) => navigate('mode', value)}
-            overlay={states.error ?? states.empty}
+            overlay={states.overlay}
             refreshing={states.refreshing}
             renderEvent={(row) => (
               <CalendarDocumentEvent

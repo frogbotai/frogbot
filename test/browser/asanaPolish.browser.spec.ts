@@ -145,7 +145,7 @@ test('the board toolbar’s Sort pill fits its label at 760px', async ({ page })
 test('timeline bars are never slivers or empty, and inside labels end in an ellipsis', async ({
   page,
 }) => {
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&scale=month`);
+  await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=month`);
   await expect(page.locator('.frog-timeline__bar')).toHaveCount(12);
   await expect(page.locator('.frog-timeline__bar[data-label-outside]').first()).toBeVisible();
 
@@ -395,7 +395,7 @@ test('one-day bars on consecutive days at month scale neither overlap nor get cr
     tasks.push(((await response.json()) as { doc: Task }).doc.id);
   }
 
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&scale=month`);
+  await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=month`);
 
   const bars = page.locator('.frog-timeline__bar', {
     hasText: /Ship the (first|second) changelog/,

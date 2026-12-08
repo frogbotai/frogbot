@@ -136,6 +136,29 @@ describe('timeline bars', () => {
     ]);
   });
 
+  it('stacks bars in the order given when ordered, filling gaps a later bar fits', () => {
+    const at = (day: number) => `2026-06-${String(day).padStart(2, '0')}T12:00:00.000Z`;
+    const items = [
+      { end: at(22), id: 'late', start: at(20) },
+      { end: at(21), id: 'long', start: at(15) },
+      { end: at(17), id: 'early', start: at(15) },
+    ];
+
+    const rowsOf = (ordered: boolean) =>
+      layoutTimelineBars(items, range, {}, 1, ordered).bars.map(({ item, row }) => [item.id, row]);
+
+    expect(rowsOf(true)).toEqual([
+      ['late', 0],
+      ['long', 1],
+      ['early', 0],
+    ]);
+    expect(rowsOf(false)).toEqual([
+      ['long', 0],
+      ['early', 1],
+      ['late', 1],
+    ]);
+  });
+
   it('clips bars at the range and drops ones outside it', () => {
     const { bars } = layoutTimelineBars(
       [

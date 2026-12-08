@@ -46,6 +46,8 @@ export type FrameSlots = {
   AfterListTable?: ReactNode;
   BeforeList?: ReactNode;
   BeforeListTable?: ReactNode;
+  /** The view's own `Loading` component, when it sets one. */
+  CustomLoading?: ReactNode;
   /** The view's own `NoResults` component, when it sets one. */
   CustomNoResults?: ReactNode;
   Description?: ReactNode;
@@ -134,6 +136,7 @@ function slotsFor(view: RuntimeCollectionView | undefined) {
       components?.beforeCards ??
       components?.beforeTimeline,
     beforeView: components?.beforeView,
+    Loading: components?.Loading,
     menuItems: components?.menuItems,
     NoResults: components?.NoResults,
     toolbar: components?.toolbar,
@@ -227,6 +230,7 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
           BeforeList: render(slots.beforeView),
           BeforeListTable: render(slots.beforeTable),
         }),
+    CustomLoading: render(slots.Loading),
     CustomNoResults,
     Description,
     hasCreateButton: Boolean(CreateButton),

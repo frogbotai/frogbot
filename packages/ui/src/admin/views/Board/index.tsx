@@ -1,15 +1,18 @@
 import './BoardView.css';
 
 import { getColumns, renderTable } from '@payloadcms/ui/rsc';
-import type { AdminViewServerProps, PayloadComponent } from 'payload';
+import { LIST_DEFAULT_LIMIT } from 'frogbot';
+import { type AdminViewServerProps, getFieldByPath, type PayloadComponent } from 'payload';
 import { getFromImportMap, transformColumnsToSearchParams } from 'payload/shared';
 import type { ComponentType } from 'react';
 
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
+import { getOptionColors } from '../../fields/optionColor.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
+import { getGroupValueKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
@@ -147,6 +150,9 @@ export async function BoardView(input: AdminViewServerProps) {
   });
 
   const thumbnail = resolveCardThumbnail({ collectionConfig, view: board });
+  const colorField = board.color
+    ? getFieldByPath({ fields: collectionConfig.flattenedFields, path: board.color })?.field
+    : undefined;
 
   const resolve = <TProps extends object>(component: PayloadComponent | undefined) =>
     component
@@ -172,11 +178,16 @@ export async function BoardView(input: AdminViewServerProps) {
     >
       <BoardViewClient
         collectionSlug={collectionSlug}
-        columnState={getBoardColumnState(preferenceValue)}
+        color={board.color}
+        columnState={getBoardColumnState(
+          preferenceValue,
+          groupBy === board.groupBy ? (board.collapsed ?? []).map(getGroupValueKey) : [],
+        )}
         columns={columns}
         filter={board.filter}
         groupBy={groupBy}
-        limit={board.pagination?.defaultLimit ?? 50}
+        limit={board.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT}
+        optionColors={colorField ? getOptionColors(colorField) : undefined}
         orderField={orderField}
         populate={getCardThumbnailPopulate({
           collectionConfig,

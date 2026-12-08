@@ -6,14 +6,14 @@ import './records/records.css';
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, usePathname, useStepNav, useTranslation } from '@payloadcms/ui';
 import type { ViewTypes } from 'payload';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
 import { RecordPanel } from './panel/RecordPanel.client.js';
 import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider.client.js';
 import { useRecordLinks } from './panel/useRecordLinks.js';
-import { ViewNoResultsContext } from './states/ViewNoResults.js';
+import { ViewSlotsContext } from './states/ViewSlots.js';
 
 const baseClass = 'collection-view';
 
@@ -36,6 +36,8 @@ export type CollectionViewFrameProps = {
   hasDeletePermission: boolean;
   /** In the header's action area, such as the list's selection. */
   HeaderActions?: ReactNode[];
+  /** The view's own `Loading` component, for client views to show in place of their skeleton. */
+  CustomLoading?: ReactNode;
   /** The view's own `NoResults` component, for client views that say why they're empty. */
   CustomNoResults?: ReactNode;
   isEmpty: boolean;
@@ -93,6 +95,10 @@ function Frame(props: CollectionViewFrameProps) {
   useRecordLinks({ collectionSlug: props.collectionSlug, disabled: isTrash, viewRef });
 
   const showView = !props.isEmpty;
+  const slots = useMemo(
+    () => ({ Loading: props.CustomLoading, NoResults: props.CustomNoResults }),
+    [props.CustomLoading, props.CustomNoResults],
+  );
 
   return (
     <>
@@ -150,9 +156,7 @@ function Frame(props: CollectionViewFrameProps) {
             data-record-panel={enabled ? '' : undefined}
             ref={viewRef}
           >
-            <ViewNoResultsContext value={props.CustomNoResults}>
-              {props.children}
-            </ViewNoResultsContext>
+            <ViewSlotsContext value={slots}>{props.children}</ViewSlotsContext>
           </div>
         ) : null}
         {props.AfterListTable}

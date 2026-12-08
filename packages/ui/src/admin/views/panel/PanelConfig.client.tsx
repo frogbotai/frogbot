@@ -54,6 +54,7 @@ export function PanelConfig({
 
     const useAsDone = getUseAsDone(collectionConfig);
     const omitted = new Set([
+      ...(settings ? settings.hidden : []),
       ...properties.map(({ path }) => path),
       ...(titlePath ? [titlePath] : []),
       ...(useAsDone ? [useAsDone] : []),

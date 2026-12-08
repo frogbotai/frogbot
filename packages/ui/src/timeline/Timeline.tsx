@@ -44,6 +44,8 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   bands?: TimelineBand[];
   /** Extra class names for a bar, such as a done or selected state. */
   barClassName?: (item: T) => string | undefined;
+  /** A bar's tooltip, such as the fields it doesn't show. */
+  barTitle?: (item: T) => string | undefined;
   /** Whether bars can be resized. Turn it off when there is no end date to save. */
   canResize?: boolean;
   date: string;
@@ -55,6 +57,8 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   onNavigate?: (date: string) => void;
   onOpen?: (item: T, event: MouseEvent | KeyboardEvent) => void;
   onSetScale?: (scale: TimelineScale) => void;
+  /** Stacks each band's bars in the order of `items`, such as a configured sort, not by start. */
+  ordered?: boolean;
   renderBar: (item: T) => ReactNode;
   /** Over the tracks, which stay usable around it, such as an empty-range card. */
   overlay?: ReactNode;
@@ -221,6 +225,7 @@ function useOutsideLabels(grid: RefObject<HTMLElement | null>) {
 export function Timeline<T extends TimelineItem>({
   bands = SINGLE_BAND,
   barClassName,
+  barTitle,
   canEdit = () => true,
   canResize = true,
   date,
@@ -233,6 +238,7 @@ export function Timeline<T extends TimelineItem>({
   onOpen,
   onResize,
   onSetScale,
+  ordered = false,
   overlay,
   refreshing = false,
   renderBar,
@@ -323,6 +329,7 @@ export function Timeline<T extends TimelineItem>({
           } as CSSProperties
         }
         tabIndex={0}
+        title={barTitle?.(item)}
       >
         <div className="frog-timeline__bar-content">{renderBar(item)}</div>
         {edges.map((edge) => (
@@ -383,6 +390,7 @@ export function Timeline<T extends TimelineItem>({
                 range,
                 dateOnly,
                 Math.ceil((MIN_BAR_WIDTH + BAR_GAP) / TIMELINE_DAY_WIDTH[scale]),
+                ordered,
               );
 
               return (

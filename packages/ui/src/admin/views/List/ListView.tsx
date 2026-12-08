@@ -1,5 +1,6 @@
 import { getTranslation } from '@payloadcms/translations';
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig';
+import { LIST_DEFAULT_LIMIT } from 'frogbot';
 import { getSummaryKind, SUMMARY_OPERATIONS } from 'frogbot/internal';
 import type {
   AdminViewServerProps,
@@ -112,7 +113,9 @@ async function resolveSummaryProps({
   }
 
   const baseFilter = await collectionConfig.admin.baseFilter?.({
-    limit: Number(query.limit) || collectionConfig.admin.pagination?.defaultLimit || 10,
+    limit:
+      Number(query.limit) ||
+      (collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT),
     page: Number(query.page) || 1,
     req,
     sort: typeof query.sort === 'string' ? query.sort : '',
@@ -207,7 +210,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
 
   let grouped: GroupedTable | undefined;
   const query = req.query ?? {};
-  const defaultLimit = collectionConfig.admin.pagination?.defaultLimit || 10;
+  const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
 
   if (isDefaultLimit(query.limit, defaultLimit)) {
     await clearStoredLimit(req, `collection-${collectionSlug}`);

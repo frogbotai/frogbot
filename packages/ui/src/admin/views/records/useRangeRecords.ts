@@ -44,6 +44,8 @@ export type UseRangeRecordsProps<T extends Dated> = {
   rangeWhere: (range: RecordRange) => Record<string, unknown>;
   /** The collection's lexical search index, ORed into search as ranked matches. */
   searchIndex?: string;
+  /** The order rows load in, as fields joined by commas with `-` for descending. */
+  sort?: string;
   /** The start date's path, used to find the next record after an empty range. */
   start: string;
 };
@@ -76,6 +78,7 @@ export function useRangeRecords<T extends Dated>({
   range,
   rangeWhere,
   searchIndex,
+  sort,
   start,
 }: UseRangeRecordsProps<T>): RangeRecordsResult<T> {
   const { config, getEntityConfig } = useConfig();
@@ -87,6 +90,7 @@ export function useRangeRecords<T extends Dated>({
     filter ?? null,
     query.where ?? null,
     query.search ?? '',
+    sort ?? null,
   ]);
 
   const fetchDocs = (query: Record<string, unknown>, signal: AbortSignal) =>
@@ -136,6 +140,7 @@ export function useRangeRecords<T extends Dated>({
           depth: 1,
           limit,
           pagination: false,
+          sort,
           where: { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) },
         },
         signal,

@@ -48,6 +48,7 @@ Settings go in `admin.panel`, React components in `admin.components.panel`, the 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `properties` | `string[]` | Sidebar fields | Fields in the property list under the title, in order. Names or dot paths of top-level, group or named tab fields. The default is the fields with `admin.position: 'sidebar'`, in config order. Startup fails when an entry names no field. |
+| `hidden` | `string[]` | `[]` | Fields left off the panel's form, such as internal fields people edit only on the full page. Top-level field names or dot paths. Startup fails in development when an entry names no field or is also in `properties`. |
 | `width` | `number` | `560` | Starting width in px, from 400 to 960. Users drag the panel's left edge between 400 and 960 px, and the width they pick is saved per user and collection in their preferences (`collection-<slug>-panel`). |
 
 ## Components

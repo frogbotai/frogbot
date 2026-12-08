@@ -6,7 +6,7 @@ import type { ClientCollectionConfig } from 'payload';
 import { type ReactNode, useContext } from 'react';
 
 import { useDelayedFlag, type ViewRecordsStatus } from '../records/useViewRecords.js';
-import { ViewNoResultsContext } from './ViewNoResults.js';
+import { ViewSlotsContext } from './ViewSlots.js';
 import { getEmptyReason, ViewBusy, ViewEmpty, ViewError, ViewProgress } from './ViewStates.js';
 
 const SEARCH_CLEAR = 'main.collection-view #search-filter-input ~ .search-input__clear';
@@ -38,12 +38,15 @@ export type UseViewStatesProps = {
 
 /** What a view draws for its records' state, from one place for every view. */
 export type ViewStates = {
-  /** The empty state, once loaded with nothing to show. */
-  empty?: ReactNode;
-  /** The error block, when the first load failed and nothing is on screen. */
-  error?: ReactNode;
-  /** Draw the skeleton: loading has lasted past the delay, and is held for the minimum. */
+  /** The overlay takes the records' place: a failed first load, or the view's own `Loading`. */
+  covering: boolean;
+  /**
+   * Draw the skeleton: loading has lasted past the delay, and is held for the minimum. Never set
+   * when the view has its own `Loading`, which shows in `overlay` instead.
+   */
   loading: boolean;
+  /** Over or in place of the records: the error block, the empty state or the view's `Loading`. */
+  overlay?: ReactNode;
   /** Old records are on screen while new ones load. */
   refreshing: boolean;
   /** For above the records: the live message, the progress bar and a failed refresh's banner. */
@@ -63,7 +66,7 @@ export function useViewStates({
   variant,
 }: UseViewStatesProps): ViewStates {
   const { i18n } = useTranslation();
-  const custom = useContext(ViewNoResultsContext);
+  const { Loading: customLoading, NoResults: custom } = useContext(ViewSlotsContext);
   const { hasActiveFilters, query, refineListData } = useListQuery();
   const loading = useDelayedFlag(records.status === 'loading', SKELETON_DELAY, SKELETON_HOLD);
   const progress = useDelayedFlag(records.status === 'refreshing', PROGRESS_DELAY);
@@ -110,32 +113,38 @@ export function useViewStates({
 
   const failed = records.status === 'error';
 
-  return {
-    empty:
-      records.status === 'ready' && isEmpty ? (
-        custom ? (
-          <div className={`fb-view-state__custom fb-view-state__custom--${variant}`}>{custom}</div>
-        ) : (
-          <ViewEmpty
-            action={action}
-            plural={plural}
-            rangeLabel={rangeLabel}
-            reason={reason}
-            search={search}
-            variant={variant}
-          />
-        )
-      ) : undefined,
-    error:
-      failed && !hasData ? (
-        <ViewError
-          error={records.error}
-          onRetry={records.retry}
+  const empty =
+    records.status === 'ready' && isEmpty ? (
+      custom ? (
+        <div className={`fb-view-state__custom fb-view-state__custom--${variant}`}>{custom}</div>
+      ) : (
+        <ViewEmpty
+          action={action}
           plural={plural}
+          rangeLabel={rangeLabel}
+          reason={reason}
+          search={search}
           variant={variant}
         />
-      ) : undefined,
-    loading,
+      )
+    ) : undefined;
+
+  const error =
+    failed && !hasData ? (
+      <ViewError error={records.error} onRetry={records.retry} plural={plural} variant={variant} />
+    ) : undefined;
+
+  const ownLoading =
+    customLoading && loading ? (
+      <div className={`fb-view-state__custom fb-view-state__custom--${variant}`}>
+        {customLoading}
+      </div>
+    ) : undefined;
+
+  return {
+    covering: Boolean(error) || Boolean(customLoading && records.status === 'loading'),
+    loading: loading && !customLoading,
+    overlay: error ?? empty ?? ownLoading,
     refreshing: records.status === 'refreshing',
     status: (
       <>
