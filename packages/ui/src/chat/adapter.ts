@@ -31,6 +31,21 @@ export type ChatMessages = {
   queued: UIMessage[];
   /** The summaries of the messages' folded runs, by run key. */
   summaries?: Record<string, string>;
+  /** The chat's mode: the one its newest message that isn't queued was sent with. */
+  mode?: string;
+};
+
+/** How far a person's approval reaches: this call only, or every call with the same grant. */
+export type ApprovalScope = 'once' | 'chat';
+
+/** A person's answer to a tool call waiting for approval. */
+export type ApprovalAnswer = {
+  approved: boolean;
+  reason?: string;
+  /** `'chat'` also allows later calls with the same grant in this chat. Default: `'once'`. */
+  scope?: ApprovalScope;
+  /** Switches the chat to this mode before the turn continues. */
+  mode?: string;
 };
 
 export type ChatRequestState = {
@@ -39,6 +54,10 @@ export type ChatRequestState = {
   reasoning?: string;
   /** Sent when the request creates a chat, to start it with Auto-approve on. */
   autoApprove?: boolean;
+  /** The mode the person picked, sent with each message and approval. */
+  mode?: string;
+  /** The scope of each approval answered in the chat, by tool call id. */
+  approvalScopes?: Readonly<Record<string, ApprovalScope>>;
 };
 
 export type ChatTransportOptions = {
@@ -94,7 +113,7 @@ export type ChatPlatformAdapter = {
     agent: string,
     chatId: ChatId,
     toolCallId: string,
-    answer: { approved: boolean; reason?: string },
+    answer: ApprovalAnswer,
   ) => Promise<ToolCallSettlement>;
   setAutoApprove?: (chatId: ChatId, autoApprove: boolean) => Promise<ChatDocument>;
   uploadAttachment?: (file: File) => Promise<UploadedAttachment>;

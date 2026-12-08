@@ -5,6 +5,7 @@ import type {
   AgentManifestEntry,
   ChatDetail,
   ChatManifest,
+  ChatMode,
   TurnErrorCode,
 } from '@frogbotai/protocol';
 import {
@@ -21,11 +22,14 @@ import { Button } from '../components/button.js';
 import { Switch } from '../components/switch.js';
 import { useControlledState } from '../hooks/use-controlled-state.js';
 import {
+  type ApprovalAnswer,
+  type ApprovalScope,
   ChatAdapterError,
   type ChatDocument,
   type ChatId,
   type ChatMessages,
   type ChatPlatformAdapter,
+  type ChatRequestState,
 } from './adapter.js';
 import { useArtifacts } from './artifacts/context.js';
 import type { ComposerAttachment, ComposerModelInput } from './attachments.js';
@@ -55,6 +59,7 @@ import { MessageActions } from './message-actions.js';
 import { MessageEditor } from './message-editor.js';
 import { MessageList, type MessageListProps } from './message-list.js';
 import { ChatDetailContext, MessageParts } from './message-parts.js';
+import { ChatModeMenu, useChatMode } from './mode-menu.js';
 import { ChatPanel } from './panel/chat-panel.js';
 import { usePanelContextParts } from './panel/entries.js';
 import { hasOwnRow } from './part-runs.js';
@@ -221,6 +226,7 @@ export function Chat(props: ChatProps) {
       chatIdControlled={Object.prototype.hasOwnProperty.call(props, 'chatId')}
       adapter={provider.adapter}
       agents={provider.manifest.agents}
+      modes={provider.manifest.modes}
       speak={provider.manifest.speak ? provider.adapter.speak : undefined}
       providerDetail={provider.detail}
       savedDetail={provider.manifest.detail}
@@ -237,6 +243,7 @@ type ChatInnerProps = ChatProps & {
   commands?: readonly ComposerCommand[];
   modelInputs?: ComposerModelInput[];
   modelName?: string;
+  modes?: readonly ChatMode[];
   providerDetail?: ChatDetail;
   savedDetail?: ChatDetail;
   speak?: ChatPlatformAdapter['speak'];
@@ -270,6 +277,7 @@ function ChatInner({
   model,
   modelInputs,
   modelName,
+  modes,
   onBeforeSubmit,
   onChatIdChange,
   onError,
@@ -355,8 +363,27 @@ function ChatInner({
       ? autoApproveChoice.value
       : activeChat.chat?.autoApprove === true;
 
-  const request = useRef({ chatId: activeChatId, model, reasoning, autoApprove });
-  request.current = { chatId: activeChatId, model, reasoning, autoApprove };
+  const [mode, setMode] = useChatMode({
+    modes,
+    key: chatKey,
+    stored:
+      history.loadedChatId !== undefined && String(history.loadedChatId) === String(activeChatId)
+        ? history.mode
+        : undefined,
+  });
+
+  const approvalScopes = useRef<Record<string, ApprovalScope>>({});
+  const request = useRef<ChatRequestState>({ chatId: activeChatId });
+
+  request.current = {
+    chatId: activeChatId,
+    model,
+    reasoning,
+    autoApprove,
+    mode,
+    approvalScopes: approvalScopes.current,
+  };
+
   const transport = useMemo(
     () =>
       adapter.createTransport({
@@ -728,6 +755,9 @@ function ChatInner({
     );
 
     reportedChatId.current = created;
+
+    if (request.current.mode !== undefined) setMode(request.current.mode, created);
+
     setActiveChatId(createdChatId.current);
     createdChatId.current = undefined;
     chats.refresh();
@@ -1052,7 +1082,7 @@ function ChatInner({
 
   const answerPendingApproval = async (
     toolCallId: string,
-    { approved, reason }: { approved: boolean; reason?: string },
+    { approved, reason, scope, mode: switchMode }: ApprovalAnswer,
   ) => {
     const part = lastMessage?.parts
       .filter(isToolUIPart)
@@ -1063,6 +1093,13 @@ function ChatInner({
     setActionError(undefined);
 
     if (approved || reason) {
+      if (approved && scope === 'chat') approvalScopes.current[toolCallId] = 'chat';
+
+      if (approved && switchMode) {
+        setMode(switchMode);
+        request.current = { ...request.current, mode: switchMode };
+      }
+
       toolOutputAdded.current = true;
 
       await chat.addToolApprovalResponse({ id: part.approval.id, approved, reason });
@@ -1112,10 +1149,25 @@ function ChatInner({
   };
 
   const agentEntry = agents.find(({ slug }) => slug === agent);
+  const offersAutoApprove = Boolean(
+    agentEntry?.approval && !isReadonly && (activeChatId === undefined || adapter.setAutoApprove),
+  );
+
   const approvalSwitch =
-    agentEntry?.approval &&
-    !isReadonly &&
-    (activeChatId === undefined || adapter.setAutoApprove) ? (
+    modes?.length && mode !== undefined ? (
+      isReadonly ? undefined : (
+        <ChatModeMenu
+          modes={modes}
+          value={mode}
+          onChange={(value) => setMode(value)}
+          autoApprove={
+            offersAutoApprove
+              ? { checked: autoApprove, onCheckedChange: (value) => void toggleAutoApprove(value) }
+              : undefined
+          }
+        />
+      )
+    ) : offersAutoApprove ? (
       <label className="fb-chat__auto-approve">
         <Switch
           size="sm"
@@ -1136,6 +1188,9 @@ function ChatInner({
     isReadonly,
     channelLabel,
     toolLabels: agentEntry?.toolLabels,
+    ...(modes?.length
+      ? { modeLabels: Object.fromEntries(modes.map(({ value, label }) => [value, label])) }
+      : {}),
   };
 
   const toolActions: ToolActions = {

@@ -108,6 +108,18 @@ export function toolCardStatus(part: ToolPartValue, aborted = false): ToolCardSt
   return aborted ? 'stopped' : 'running';
 }
 
+/** What an approval request's `descriptor` offers: a chat grant, and the mode approving switches to. */
+export function approvalOffer(descriptor: unknown): { grant: boolean; switchMode?: string } {
+  if (typeof descriptor !== 'object' || descriptor === null) return { grant: false };
+
+  const { grant, switchMode } = descriptor as { grant?: unknown; switchMode?: unknown };
+
+  return {
+    grant: typeof grant === 'object' && grant !== null,
+    ...(typeof switchMode === 'string' && switchMode ? { switchMode } : {}),
+  };
+}
+
 /** The approve-or-deny footer for a call waiting on a person, or `undefined` when none is due. */
 export function useToolApprovalFooter(part: ToolPartValue): ReactNode {
   const actions = useToolActions();
@@ -122,11 +134,21 @@ export function useToolApprovalFooter(part: ToolPartValue): ReactNode {
     return undefined;
   }
 
+  const offer = approvalOffer(part.approval.descriptor);
+  const switchMode = offer.switchMode;
+
   return (
     <ToolApproval
       reason={part.approval.requestReason}
       reasonRequired={!actions.denyWithoutReason}
-      onAnswer={(answer) => answerApproval(part.toolCallId, answer)}
+      allowForChat={offer.grant}
+      switchTo={switchMode && (actions.modeLabels?.[switchMode] ?? switchMode)}
+      onAnswer={(answer) =>
+        answerApproval(
+          part.toolCallId,
+          answer.approved && switchMode ? { ...answer, mode: switchMode } : answer,
+        )
+      }
     />
   );
 }

@@ -346,6 +346,53 @@ describe('createRestChatAdapter', () => {
     ]);
   });
 
+  it("passes /agents modes, reads a chat's mode, and sends an answer's scope and mode", async () => {
+    const modes = [{ value: 'plan', label: 'Plan' }];
+    const turn = (id: string, role: string, status: string, mode?: string) => ({
+      id,
+      role,
+      status,
+      parts: [],
+      ...(mode ? { mode } : {}),
+    });
+
+    const { adapter, calls } = adapterFor({
+      'GET /agents': () => Response.json({ ...agentManifest, modes }),
+      'GET /turns?depth=0&limit=0&sort=createdAt&where[chat][equals]=chat-1': () =>
+        Response.json({
+          docs: [
+            turn('1', 'user', 'active', 'plan'),
+            turn('2', 'user', 'active', 'build'),
+            turn('3', 'assistant', 'active'),
+            turn('4', 'user', 'queued', 'auto'),
+          ],
+        }),
+      'POST /agents/support/chats/chat-1/settle': () =>
+        Response.json({ settlement: { status: 'settled', allSettled: true, part: {} } }),
+    });
+
+    await expect(
+      adapter.loadManifest({ signal: new AbortController().signal }),
+    ).resolves.toMatchObject({ modes });
+    await expect(adapter.loadMessages('chat-1')).resolves.toMatchObject({ mode: 'build' });
+
+    await adapter.answerApproval?.('support', 'chat-1', 'call-1', {
+      approved: true,
+      scope: 'chat',
+      mode: 'build',
+    });
+
+    await adapter.answerApproval?.('support', 'chat-1', 'call-2', {
+      approved: true,
+      scope: 'once',
+    });
+
+    expect(calls.filter(({ method }) => method === 'POST').map(({ body }) => body)).toEqual([
+      { toolCallId: 'call-1', approved: true, scope: 'chat', mode: 'build' },
+      { toolCallId: 'call-2', approved: true },
+    ]);
+  });
+
   it('throws a conflict for a 409 without a settlement', async () => {
     const { adapter } = adapterFor({
       'POST /agents/support/chats/chat-1/settle': sdkError(
