@@ -214,7 +214,10 @@
     vertical-align: middle;
   }
 
-  .fb-list-grid:not([data-row-wrap]) .table td.cell--linked > :is(a, button):not(.fb-cell-pencil) {
+  .fb-list-grid:not([data-row-wrap])
+    .table
+    td.cell--linked:not(:has(> .fb-list-done:not(:empty)))
+    > :is(a, button):not(.fb-cell-pencil) {
     display: block;
     align-content: center;
     max-width: 32rem;
@@ -229,7 +232,7 @@
   .fb-list-grid:not([data-row-wrap])
     .table
     td:has(> .fb-list-done:not(:empty))
-    > :not(.fb-list-done) {
+    > :not(.fb-list-done, .fb-cell-pencil) {
     max-width: min(32rem, calc(100% - 26px));
     overflow: hidden;
     text-overflow: ellipsis;
