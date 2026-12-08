@@ -10,16 +10,6 @@ const NEXT_CONFIG_FILES = [
   'next.config.cjs',
 ];
 
-const BUNDLER_FLAGS = ['--webpack', '--turbopack', '--turbo'];
-
-const BUNDLER_ENV = [
-  'TURBOPACK',
-  'IS_TURBOPACK_TEST',
-  'IS_WEBPACK_TEST',
-  'NEXT_RSPACK',
-  'NEXT_TEST_USE_RSPACK',
-];
-
 export function findNextConfig(cwd: string): string | null {
   for (const file of NEXT_CONFIG_FILES) {
     const candidate = path.join(cwd, file);
@@ -44,19 +34,6 @@ export function resolveNextBin(cwd: string): string {
   const require = createRequire(path.join(cwd, 'package.json'));
 
   return require.resolve('next/dist/bin/next');
-}
-
-/**
- * The `next dev` arguments, with `--webpack` first unless they or `env` (the environment Next.js
- * will start with) already pick a bundler, as Next.js reads them. Turbopack can't resolve the `.js`
- * imports of FrogBot's workspace packages, which export TypeScript source, so every admin page would
- * answer 500; `--turbopack` or `TURBOPACK=1` still opts in.
- */
-export function nextDevArgs(args: string[], env: Record<string, string | undefined>): string[] {
-  const picked =
-    args.some((arg) => BUNDLER_FLAGS.includes(arg)) || BUNDLER_ENV.some((name) => env[name]);
-
-  return picked ? args : ['--webpack', ...args];
 }
 
 export function runNext(command: 'dev' | 'start', args: string[] = []): void {
@@ -92,15 +69,7 @@ export function runNext(command: 'dev' | 'start', args: string[] = []): void {
     process.exit(1);
   }
 
-  const nextArgs = command === 'dev' ? nextDevArgs(args, process.env) : args;
-
-  if (nextArgs !== args) {
-    console.log(
-      "[frogbot] Using webpack (Turbopack can't resolve FrogBot's workspace sources yet).",
-    );
-  }
-
-  const child = spawn(process.execPath, [nextBin, command, ...nextArgs], {
+  const child = spawn(process.execPath, [nextBin, command, ...args], {
     cwd,
     stdio: 'inherit',
     env: process.env,

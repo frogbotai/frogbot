@@ -21,7 +21,6 @@ vi.mock('node:module', () => ({
 import {
   canResolveFromProject,
   findNextConfig,
-  nextDevArgs,
   runNext,
 } from '../../../../packages/frogbot/src/bin/runNext.js';
 
@@ -68,33 +67,6 @@ describe('canResolveFromProject', () => {
   });
 });
 
-describe('nextDevArgs', () => {
-  it('adds --webpack when no bundler is named', () => {
-    expect(nextDevArgs(['-p', '4000'], {})).toEqual(['--webpack', '-p', '4000']);
-    expect(nextDevArgs([], {})).toEqual(['--webpack']);
-  });
-
-  it.each(['--webpack', '--turbopack', '--turbo'])('keeps the args unchanged with %s', (flag) => {
-    const args = ['-p', '4000', flag];
-
-    expect(nextDevArgs(args, {})).toEqual(args);
-  });
-
-  it.each([
-    'TURBOPACK',
-    'IS_TURBOPACK_TEST',
-    'IS_WEBPACK_TEST',
-    'NEXT_RSPACK',
-    'NEXT_TEST_USE_RSPACK',
-  ])('keeps the args unchanged when %s picks the bundler', (name) => {
-    expect(nextDevArgs(['-p', '4000'], { [name]: '1' })).toEqual(['-p', '4000']);
-  });
-
-  it('ignores an empty bundler variable, as Next.js does', () => {
-    expect(nextDevArgs([], { TURBOPACK: '' })).toEqual(['--webpack']);
-  });
-});
-
 describe('runNext', () => {
   let exitSpy: ReturnType<typeof vi.spyOn>;
   let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -110,7 +82,6 @@ describe('runNext', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllEnvs();
     mocks.spawn.mockReset();
     mocks.existsSync.mockReset();
     mocks.resolve.mockReset();
@@ -156,58 +127,8 @@ describe('runNext', () => {
 
     expect(execPath).toBe(process.execPath);
     expect(spawnArgs[0]).toContain('next');
-    expect(spawnArgs.slice(1)).toEqual(['dev', '--webpack', '-p', '4000']);
-    expect(options).toMatchObject({ cwd: process.cwd(), stdio: 'inherit' });
-  });
-
-  it('says why when it picks webpack for `next dev`', () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    mocks.existsSync.mockReturnValue(true);
-    mocks.spawn.mockReturnValue(mockChild());
-
-    runNext('dev');
-
-    expect(logSpy).toHaveBeenCalledWith(
-      "[frogbot] Using webpack (Turbopack can't resolve FrogBot's workspace sources yet).",
-    );
-  });
-
-  it('runs Turbopack when asked, without the webpack line', () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    mocks.existsSync.mockReturnValue(true);
-    mocks.spawn.mockReturnValue(mockChild());
-
-    runNext('dev', ['--turbopack']);
-
-    const [, spawnArgs] = mocks.spawn.mock.calls[0] as [string, string[]];
-
-    expect(spawnArgs.slice(1)).toEqual(['dev', '--turbopack']);
-    expect(logSpy).not.toHaveBeenCalled();
-  });
-
-  it('leaves the bundler to Next.js when TURBOPACK is set', () => {
-    vi.stubEnv('TURBOPACK', '1');
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    mocks.existsSync.mockReturnValue(true);
-    mocks.spawn.mockReturnValue(mockChild());
-
-    runNext('dev', ['-p', '4000']);
-
-    const [, spawnArgs] = mocks.spawn.mock.calls[0] as [string, string[]];
-
     expect(spawnArgs.slice(1)).toEqual(['dev', '-p', '4000']);
-    expect(logSpy).not.toHaveBeenCalled();
-  });
-
-  it('passes `next start` args through without a bundler flag', () => {
-    mocks.existsSync.mockReturnValue(true);
-    mocks.spawn.mockReturnValue(mockChild());
-
-    runNext('start', ['-p', '4000']);
-
-    const [, spawnArgs] = mocks.spawn.mock.calls[0] as [string, string[]];
-
-    expect(spawnArgs.slice(1)).toEqual(['start', '-p', '4000']);
+    expect(options).toMatchObject({ cwd: process.cwd(), stdio: 'inherit' });
   });
 
   it('exits with the child exit code', () => {
