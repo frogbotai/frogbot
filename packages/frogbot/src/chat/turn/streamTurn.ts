@@ -22,6 +22,7 @@ import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
+import { liveToolOutput } from './toolOutput.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
 
 export type StreamTurnProps = {
@@ -90,6 +91,7 @@ export async function streamTurn({
   let result: AgentStreamResult;
   let mainModel: string;
   const compaction = createCompactionParts();
+  const toolOutput = liveToolOutput();
 
   try {
     mainModel = (
@@ -122,6 +124,7 @@ export async function streamTurn({
         clientTools,
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
+        onToolActivity: toolOutput.sink,
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
       }),
@@ -180,6 +183,8 @@ export async function streamTurn({
     generateId: () => messageId,
     onError: errorText,
     execute: ({ writer }) => {
+      toolOutput.attach(writer);
+
       writer.merge(
         compaction
           .wrap(

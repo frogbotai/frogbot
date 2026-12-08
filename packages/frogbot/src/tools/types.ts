@@ -22,6 +22,18 @@ export type ToolCtx = {
    * cancels the call. Absent outside a model's tool call.
    */
   abortSignal?: AbortSignal;
+  /**
+   * Shows `delta` in the chat while the call runs, such as a line of build output. The chat appends
+   * each delta to the call's live output; the model never sees it and reads only what `execute`
+   * returns. Does nothing outside a chat turn, such as on a schedule. Absent outside a model's
+   * tool call.
+   */
+  output?: (delta: string) => void;
+  /**
+   * Marks the call as still working without showing anything, for long silent work. `output`
+   * marks it too. Absent outside a model's tool call.
+   */
+  heartbeat?: () => void;
 };
 
 /** What every tool has, server or client. */

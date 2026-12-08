@@ -10,6 +10,8 @@ import {
   approvedCalls,
   approverAgentSlug,
   boardsSlug,
+  builderAgentSlug,
+  buildGate,
   chatsSlug,
   compactorAgentSlug,
   coordinatorAgentSlug,
@@ -87,6 +89,24 @@ const refundTicket: Tool<typeof ticketInput, string> = {
     approvedCalls.push({ tool: 'refund_ticket', input: { ticket } });
 
     return `Refunded ${ticket}.`;
+  },
+};
+
+const buildInput = z.object({ fail: z.boolean().optional() });
+
+const runBuild: Tool<typeof buildInput, string> = {
+  slug: 'run_build',
+  description: 'Run the build.',
+  inputSchema: buildInput,
+  maxOutput: { lines: 1 },
+  execute: async ({ fail }, ctx) => {
+    ctx.output?.('line 1\n');
+    ctx.output?.('line 2\n');
+    await buildGate.hold;
+
+    if (fail) throw new Error('Build failed.');
+
+    return 'Build passed.\nAll green.';
   },
 };
 
@@ -283,6 +303,13 @@ export default await buildTestConfig({
       instructions: 'Guard the vault.',
       mode: 'subagent',
       access: () => false,
+    },
+    {
+      slug: builderAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Run the build.',
+      access: () => true,
+      tools: [runBuild],
     },
     generalAgent,
   ],

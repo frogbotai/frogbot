@@ -17,6 +17,8 @@ export type ToolActions = {
   channelLabel?: string;
   /** The person stopped the turn: calls still running show as stopped, not running. */
   aborted?: boolean;
+  /** What running calls have sent with the tool's `ctx.output`, by tool call id. */
+  liveOutput?: ReadonlyMap<string, string>;
   /** The names people see for tools, by tool slug, from the agent's manifest entry. */
   toolLabels?: Readonly<Record<string, string>>;
   /** Sends a message as the person, such as a panel's "Ask agent to fix"; unset while the agent is busy. */

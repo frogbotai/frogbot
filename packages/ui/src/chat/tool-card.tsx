@@ -1,6 +1,14 @@
 'use client';
 
-import { Children, type ComponentProps, createContext, type ReactNode, use } from 'react';
+import {
+  Children,
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  use,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
@@ -25,6 +33,8 @@ export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | '
   children?: ReactNode;
   /** Always shown below the header and body, such as the actions a person must take. */
   footer?: ReactNode;
+  /** What the call has sent so far with `ctx.output`, shown under the header while it runs. */
+  liveOutput?: string;
 };
 
 const PREFIX: Partial<Record<ToolCardStatus, string>> = {
@@ -45,6 +55,7 @@ export function ToolCard({
   className,
   footer,
   icon,
+  liveOutput,
   status,
   subtitle,
   title,
@@ -87,12 +98,36 @@ export function ToolCard({
       ) : (
         <div className="fb-tool-card__header">{header}</div>
       )}
+      {status === 'running' && liveOutput !== undefined && liveOutput !== '' && (
+        <LiveOutput text={liveOutput} />
+      )}
       {body && <CollapsibleContent className="fb-tool-card__body">{children}</CollapsibleContent>}
       {footer !== undefined && footer !== null && (
         <div className="fb-tool-card__footer">{footer}</div>
       )}
     </Collapsible>
   );
+}
+
+function LiveOutput({ text }: { text: string }) {
+  const ref = useRef<HTMLPreElement>(null);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [text]);
+
+  return (
+    <pre ref={ref} className="fb-tool-card__live" role="log" aria-label="Live output">
+      {text}
+    </pre>
+  );
+}
+
+/** What `ctx.output` has sent for a call, or `undefined` when it sent nothing. */
+export function useLiveOutput(toolCallId: string): string | undefined {
+  return useToolActions()?.liveOutput?.get(toolCallId);
 }
 
 /**
@@ -159,6 +194,7 @@ export function toolCard(
         title={title}
         subtitle={subtitle}
         footer={footer}
+        liveOutput={actions?.liveOutput?.get(part.toolCallId)}
       >
         {links && links.length > 0 && <LinkList items={links} />}
         {body}
