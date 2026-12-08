@@ -108,7 +108,7 @@ A GitLab error keeps its HTTP status and GitLab's message, such as `GitLab reque
 | Trigger | Type | Emits |
 | --- | --- | --- |
 | `mergeRequestActivity` | webhook | Each merge request event, optionally only some `actions`: `open`, `update`, `approved`, `merge`, `close`, `reopen` and others. |
-| `commentCreated` | webhook | Each new comment on a merge request or issue. |
+| `commentCreated` | webhook | Each new comment on a merge request or issue, except internal notes and comments on confidential issues, which GitLab sends only to webhooks that ask for confidential comments. |
 | `pipelineFinished` | webhook | Each pipeline that succeeded, failed, was canceled or skipped, optionally on one `ref`. |
 
 Each subscription adds a webhook to its `project` for only its events, with its own secret token, and removes it when it is disabled, so the connection needs the Maintainer role on the project. The app needs a public `serverURL` (see [Triggers](/pieces/triggers)). A delivery without the webhook's token is refused. Each delivery emits once, keyed by its `webhook-id` or `Idempotency-Key`, and events the trigger doesn't want are answered with success so GitLab keeps the webhook on.

@@ -39,4 +39,4 @@ Written for agents that review and ship code, not ported one to one: Activepiece
 | `commentCreated`       | `webhook` | New comments on merge requests and issues.  |
 | `pipelineFinished`     | `webhook` | Optional `ref` filter.                      |
 
-Each trigger adds a project webhook with its own secret token and removes it when disabled.
+Each trigger adds a project webhook with its own secret token and removes it when disabled. `commentCreated` leaves out internal notes and comments on confidential issues.

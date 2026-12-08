@@ -41,6 +41,10 @@ function errorMessage(text: string, statusText: string) {
   return text.slice(0, 500) || statusText;
 }
 
+function hasControlOrBackslash(text: string) {
+  return [...text].some((char) => char === '\\' || char < ' ' || char === '\u007F');
+}
+
 export type GitlabClient = ReturnType<typeof createGitlabClient>;
 
 /**
@@ -65,7 +69,7 @@ export function createGitlabClient({ auth, root }: { auth: unknown; root: URL })
 
     for (let decoded = path, previous = ''; decoded !== previous;) {
       if (decoded.split('/').some((part) => part === '.' || part === '..')) throw refused;
-      if (/[\\\p{Cc}]/u.test(decoded)) throw refused;
+      if (hasControlOrBackslash(decoded)) throw refused;
 
       previous = decoded;
 
