@@ -35,7 +35,10 @@ describe('ai.chat.modes', () => {
   });
 
   it('refuses a mode outside the list, and takes any mode when there is no list', () => {
-    const listed = { chat: { modes: [plan] } } as SanitizedAIConfig;
+    const listed = { chat: { modes: [plan] } } as Pick<
+      SanitizedAIConfig,
+      'chat'
+    > as SanitizedAIConfig;
 
     expect(() => assertChatMode({ config: listed, mode: 'plan' })).not.toThrow();
     expect(() => assertChatMode({ config: listed, mode: undefined })).not.toThrow();

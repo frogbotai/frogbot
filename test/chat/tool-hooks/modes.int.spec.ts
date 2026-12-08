@@ -335,10 +335,12 @@ describe('chat mode and chat grants', () => {
       overrideAccess: true,
     });
 
+    const forged = { toolGrants: [{ tool: 'delete_ticket' }] };
+
     await booted.frogbot.update({
       collection: chatsSlug,
       id: chat.id,
-      data: { title: 'Mine', toolGrants: [{ tool: 'delete_ticket' }] },
+      data: { title: 'Mine', ...forged },
       user,
       overrideAccess: false,
     });
