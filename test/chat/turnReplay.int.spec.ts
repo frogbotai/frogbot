@@ -375,6 +375,28 @@ describe('chat turns: replay and retry safety', () => {
       expect(model.requests).toHaveLength(2);
     });
 
+    it("answers a retried send with that send's turn, not a later one still running", async () => {
+      model.respond({ text: 'First answer.' });
+
+      const first = (await (
+        await post(`/agents/${builderAgentSlug}`, { prompt: 'Hello.', clientNonce: 'send-1' })
+      ).json()) as { chatId: string };
+
+      const build = await startBuild({ chatId: first.chatId, clientNonce: 'send-2' });
+      const retry = { prompt: 'Hello.', chatId: first.chatId, clientNonce: 'send-1' };
+      const streamed = reader(
+        await post(`/agents/${builderAgentSlug}`, retry, 'text/event-stream'),
+      );
+      const json = await post(`/agents/${builderAgentSlug}`, retry);
+
+      expect(json.status).toBe(200);
+      expect(await json.json()).toMatchObject({ status: 'completed', text: 'First answer.' });
+      expect(await streamed.readUntil(() => false)).toEqual([]);
+
+      build.gate.resolve();
+      await build.readUntil(() => false);
+    });
+
     it('does not create a second chat for a retried first send', async () => {
       model.respond({ text: 'Only answer.' });
 
