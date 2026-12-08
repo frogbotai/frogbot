@@ -230,11 +230,11 @@ describe('CollectionsSection', () => {
   it('builds a group id from its untranslated name, so it holds across languages', () => {
     const base = props();
 
-    Object.assign(base.payload.config.collections[0]!, {
+    Object.assign(base.payload.config.collections[0], {
       admin: { group: { de: 'Berichte', en: 'Reports' } },
     });
 
-    render(<CollectionsSection {...base} i18n={{ ...i18n, language: 'en' } as typeof i18n} />);
+    render(<CollectionsSection {...base} i18n={{ ...i18n, language: 'en' }} />);
 
     expect(screen.getByRole('region', { name: 'Reports' }).dataset.id).toBe('collections-berichte');
   });

@@ -101,7 +101,7 @@ export function buildCollectionGroups({
 
     if (typeof group === 'string') return group;
 
-    return group ? (Object.values(group as Record<string, string>)[0] ?? '') : '';
+    return group ? (Object.values(group)[0] ?? '') : '';
   };
 
   const { groups, ungrouped } = splitNavGroups({ entities: grouped, i18n, permissions });
