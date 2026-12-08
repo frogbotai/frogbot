@@ -12,12 +12,13 @@ import {
 } from '@dnd-kit/core';
 import { addDays, format } from 'date-fns';
 import type { CSSProperties, ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
 import { AllDayRow } from './AllDayRow.js';
 import { type CalendarEvent, getRangeDays } from './core/index.js';
 import { DayColumn } from './DayColumn.js';
-import { EventChip } from './EventChip.js';
+import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_HOURS } from './skeleton.js';
 import { useCalendar, type UseCalendarProps } from './useCalendar.js';
 
@@ -26,8 +27,42 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   isAllDay?: (event: T) => boolean;
   /** Draws skeleton chips in every day while the first events load. */
   loading?: boolean;
-  renderEvent: (event: T) => ReactNode;
+  /** Week and day pass the chip's layout; month and the all-day row pass none. */
+  renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
+  /** The open record: drawn above the others and never folded into a "+N". */
+  selectedId?: string | null;
 };
+
+const DEFAULT_COLUMN_PX = 200;
+
+function useColumnWidth(dayCount: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+
+    if (!node) return;
+
+    const measure = () => {
+      const total = node.getBoundingClientRect().width;
+
+      if (total > 0) setWidth(total / dayCount);
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(measure);
+
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, [dayCount]);
+
+  return { ref, width: width ?? DEFAULT_COLUMN_PX };
+}
 
 export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const calendar = useCalendar(props);
@@ -45,6 +80,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const timed = calendar.cells.filter(({ event }) => !isAllDay(event));
   const active = calendar.events.find((event) => event.id === calendar.activeId);
   const hourHeight = props.hourHeight ?? 56;
+  const columns = useColumnWidth(dayCount);
 
   return (
     <DndContext
@@ -55,7 +91,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
       {...calendar.handlers}
     >
       <div
-        className="frog-calendar__time-grid"
+        className={`frog-calendar__time-grid${dayCount === 1 ? ' frog-calendar__time-grid--day' : ''}`}
         style={{ '--frog-calendar-days': dayCount } as CSSProperties}
       >
         <div className="frog-calendar__days-header">
@@ -80,6 +116,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
           </div>
           <div
             className="frog-calendar__day-columns"
+            ref={columns.ref}
             style={{ gridTemplateColumns: `repeat(${dayCount}, minmax(0, 1fr))` }}
           >
             {days.map((day) => {
@@ -88,7 +125,9 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
               return (
                 <DayColumn
                   activeId={calendar.activeId}
+                  canCreate={Boolean(props.onCreate)}
                   canEdit={props.canEdit ?? (() => true)}
+                  columnPx={columns.width}
                   create={calendar.handlers.create}
                   date={day}
                   hourHeight={hourHeight}
@@ -99,6 +138,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
                   resizable={calendar.resizable}
                   resize={calendar.handlers.resize}
                   segments={timed.filter((cell) => cell.cell === key)}
+                  selectedId={props.selectedId}
                   snap={props.snap ?? 30}
                   timeZone={calendar.range.timeZone}
                 />

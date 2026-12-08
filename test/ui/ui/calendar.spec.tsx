@@ -66,8 +66,80 @@ describe('calendar UI', () => {
 
     const chip = screen.getByText('Planning').closest<HTMLElement>('.frog-calendar__event');
 
-    expect(chip?.style.width).toBe('50%');
+    expect(chip?.style.width).toBe('calc(0.5 * (100% - var(--frog-calendar-create-gap)))');
     expect(chip?.style.height).not.toBe('');
+  });
+
+  const busy = (
+    count: number,
+    start = '2026-09-07T13:00:00.000Z',
+    end = '2026-09-07T14:00:00.000Z',
+  ) =>
+    Array.from({ length: count }, (_, index) => ({
+      end,
+      id: `e${index + 1}`,
+      start,
+      title: `Busy ${index + 1}`,
+    }));
+
+  const week = (props: Partial<TimeGridProps<ReturnType<typeof busy>[number]>>) => (
+    <TimeGrid
+      date="2026-09-07T12:00:00.000Z"
+      events={busy(4)}
+      mode="week"
+      renderEvent={(item, layout) => `${item.title}${layout ? ` (${layout.density})` : ''}`}
+      timeZone="UTC"
+      {...props}
+    />
+  );
+
+  it('folds four overlapping events in a week column into two chips and a "+2" that lists the rest', async () => {
+    const user = userEvent.setup();
+
+    render(week({}));
+
+    expect(screen.getByText('Busy 1 (regular)')).toBeTruthy();
+    expect(screen.getByText('Busy 2 (regular)')).toBeTruthy();
+    expect(screen.queryByText(/Busy 3/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '2 more' }));
+
+    const list = await screen.findByRole('dialog');
+
+    expect(within(list).getAllByText(/^Busy [34] \(compact\)$/)).toHaveLength(2);
+  });
+
+  it('never folds the open record', () => {
+    render(week({ selectedId: 'e4' }));
+
+    const chip = screen.getByText('Busy 4 (regular)').closest<HTMLElement>('.frog-calendar__event');
+
+    expect(chip?.style.zIndex).toBe('40');
+    expect(screen.queryByText(/Busy 3/)).toBeNull();
+  });
+
+  it('hands a 15-minute event a compact layout', () => {
+    render(week({ events: busy(1, '2026-09-07T09:00:00.000Z', '2026-09-07T09:15:00.000Z') }));
+
+    expect(screen.getByText('Busy 1 (compact)')).toBeTruthy();
+  });
+
+  it('shows the create line in the free strip only when records can be created', () => {
+    const { container, rerender } = render(week({ events: [] }));
+    const strip = () => container.querySelector('.frog-calendar__create-strip')!;
+
+    fireEvent.pointerMove(strip(), { clientY: 10 });
+
+    expect(container.querySelector('.frog-calendar__create-line')).toBeNull();
+    expect(container.querySelector('.frog-calendar__day-column--creatable')).toBeNull();
+
+    rerender(week({ events: [], onCreate: vi.fn() }));
+    fireEvent.pointerMove(strip(), { clientY: 10 });
+
+    expect(container.querySelector('.frog-calendar__day-column--creatable')).toBeTruthy();
+    expect(container.querySelector('.frog-calendar__day-column')?.getAttribute('style')).toContain(
+      '--frog-calendar-create-gap: 12px',
+    );
   });
 
   it('renders six by seven month cells, multi-day placement, and overflow', () => {

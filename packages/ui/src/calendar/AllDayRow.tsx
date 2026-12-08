@@ -5,7 +5,7 @@ import { addDays, format } from 'date-fns';
 import type { ReactNode } from 'react';
 
 import type { CalendarCellEvent, CalendarEvent } from './core/index.js';
-import { EventChip } from './EventChip.js';
+import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import type { CalendarPlacement } from './useCalendar.js';
 
 function AllDayCell<T extends CalendarEvent>({
@@ -17,7 +17,7 @@ function AllDayCell<T extends CalendarEvent>({
   activeId: string | null;
   cells: CalendarCellEvent<T>[];
   day: Date;
-  renderEvent: (event: T) => ReactNode;
+  renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
 }) {
   const key = format(day, 'yyyy-MM-dd');
   const drop = useDroppable({
@@ -57,7 +57,7 @@ export function AllDayRow<T extends CalendarEvent>({
   activeId: string | null;
   cells: CalendarCellEvent<T>[];
   days: Date[];
-  renderEvent: (event: T) => ReactNode;
+  renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
 }) {
   return (
     <div className="frog-calendar__all-day">

@@ -13,7 +13,6 @@ import {
   expandToCells,
   getFloatingRange,
   getVisibleRange,
-  layoutLanes,
   snapTo,
   stepCalendarDate,
 } from './core/index.js';
@@ -227,7 +226,6 @@ export function useCalendar<T extends CalendarEvent>({
   });
 
   const cells = expandToCells(displayedEvents, range);
-  const lanes = layoutLanes(displayedEvents);
 
   const place = (next: CalendarPlacement | null) => {
     placementRef.current = next;
@@ -321,7 +319,6 @@ export function useCalendar<T extends CalendarEvent>({
     cells,
     events: displayedEvents,
     handlers: { create, onDragCancel, onDragEnd, onDragMove, onDragStart, resize },
-    lanes,
     navigate,
     placement,
     range,

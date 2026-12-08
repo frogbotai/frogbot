@@ -13,7 +13,7 @@ import {
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ClientCollectionConfig, Column } from 'payload';
-import type { ComponentType } from 'react';
+import type { ComponentType, CSSProperties } from 'react';
 import { useEffect, useMemo } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
@@ -22,7 +22,8 @@ import {
   getVisibleRange,
   stepCalendarDate,
 } from '../../../calendar/core/index.js';
-import type { WeekDay } from '../../../calendar/core/locale.js';
+import { formatEventTime, type WeekDay } from '../../../calendar/core/locale.js';
+import type { CalendarEventLayout } from '../../../calendar/EventChip.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
@@ -73,13 +74,17 @@ function CalendarDocumentEvent({
   collectionConfig,
   collectionSlug,
   Event,
+  layout,
   row,
+  timeZone,
 }: {
   cardColumns: Column[];
   collectionConfig: ClientCollectionConfig;
   collectionSlug: string;
   Event?: ComponentType<{ row: Row }>;
+  layout?: CalendarEventLayout;
   row: Row;
+  timeZone: string;
 }) {
   const panel = useRecordPanel();
   const selected = panel.openId === String(row.id);
@@ -93,6 +98,19 @@ function CalendarDocumentEvent({
     i18n,
   });
 
+  const time = layout
+    ? {
+        range: formatEventTime(row.start, row.end, { locale: i18n.language, timeZone }),
+        start: formatEventTime(row.start, undefined, { locale: i18n.language, timeZone }),
+      }
+    : undefined;
+
+  const fields = layout ? cardColumns.slice(0, layout.fieldRows) : cardColumns;
+  const icon =
+    done && !layout?.narrow ? (
+      <CheckmarkCircleIcon className="fb-record__done-icon" size={14} />
+    ) : null;
+
   return (
     <div
       aria-current={selected || undefined}
@@ -101,16 +119,33 @@ function CalendarDocumentEvent({
       onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
       onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
       role="presentation"
+      title={time ? `${title}, ${time.range}` : undefined}
     >
       {Event ? (
         <Event row={row} />
+      ) : layout?.density === 'compact' ? (
+        <div className="collection-calendar__line">
+          <span className="collection-calendar__title">
+            {icon} {title}
+          </span>
+          <span className="collection-calendar__time">· {time?.start}</span>
+        </div>
       ) : (
         <>
-          <div className="collection-calendar__title">
-            {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}{' '}
-            {title}
+          <div
+            className={`collection-calendar__title${layout ? ' collection-calendar__title--clamp' : ''}`}
+            style={
+              layout
+                ? ({
+                    '--collection-calendar-lines': Math.max(1, layout.lines - fields.length),
+                  } as CSSProperties)
+                : undefined
+            }
+          >
+            {icon} {title}
           </div>
-          {cardColumns.map(({ accessor, field }) => (
+          {time ? <div className="collection-calendar__range">{time.range}</div> : null}
+          {fields.map(({ accessor, field }) => (
             <div className="collection-calendar__field" key={accessor}>
               <span className="collection-calendar__field-label">
                 {getTranslation(('label' in field ? field.label : undefined) || accessor, i18n)}
@@ -393,15 +428,18 @@ export function CalendarViewClient({
             onSetMode={(value) => navigate('mode', value)}
             overlay={states.overlay}
             refreshing={states.refreshing}
-            renderEvent={(row) => (
+            renderEvent={(row, layout) => (
               <CalendarDocumentEvent
                 Event={Event}
                 cardColumns={cardColumns}
                 collectionConfig={collectionConfig}
                 collectionSlug={collectionSlug}
+                layout={layout}
                 row={row}
+                timeZone={timeZone}
               />
             )}
+            selectedId={panel.openId}
             snap={snap}
             status={states.status}
             timeZone={timeZone}

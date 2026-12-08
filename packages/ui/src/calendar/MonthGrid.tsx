@@ -14,14 +14,14 @@ import { addDays, format } from 'date-fns';
 import type { ReactNode } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
+import { CalendarMore } from './CalendarMore.js';
 import {
   type CalendarCellEvent,
   type CalendarEvent,
   getRangeDays,
   parseCalendarDate,
 } from './core/index.js';
-import { EventChip } from './EventChip.js';
-import { MonthMore } from './MonthMore.js';
+import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_MONTH_BARS } from './skeleton.js';
 import { type CalendarPlacement, useCalendar, type UseCalendarProps } from './useCalendar.js';
 
@@ -38,7 +38,7 @@ function MonthCell<T extends CalendarEvent>({
   date: Date;
   loading?: boolean;
   placement: CalendarPlacement | null;
-  renderEvent: (event: T) => ReactNode;
+  renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
 }) {
   const key = format(date, 'yyyy-MM-dd');
   const drop = useDroppable({
@@ -77,12 +77,16 @@ function MonthCell<T extends CalendarEvent>({
         />
       ))}
       {cells.length > visible.length ? (
-        <MonthMore
+        <CalendarMore
+          cell={key}
           cells={cells}
-          date={date}
-          hidden={cells.length - visible.length}
+          variant="link"
+          dialogLabel={format(date, 'EEEE, MMMM d')}
+          heading={format(date, 'EEE d')}
           renderEvent={renderEvent}
-        />
+        >
+          +{cells.length - visible.length} more
+        </CalendarMore>
       ) : null}
       {placement?.key === key ? <div className="frog-calendar__month-preview" /> : null}
     </div>
@@ -92,7 +96,7 @@ function MonthCell<T extends CalendarEvent>({
 export type MonthGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   /** Draws skeleton bars in every day while the first events load. */
   loading?: boolean;
-  renderEvent: (event: T) => ReactNode;
+  renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
 };
 
 export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {

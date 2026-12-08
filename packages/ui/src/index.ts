@@ -13,21 +13,33 @@ export { CalendarHeader } from './calendar/CalendarHeader.js';
 export {
   type CalendarCellEvent,
   type CalendarEvent,
-  type CalendarLane,
   type CalendarMode,
   type CalendarRange,
   expandToCells,
   getVisibleRange,
-  layoutLanes,
   snapTo,
 } from './calendar/core/index.js';
+export {
+  type ChipMetrics,
+  chipMetrics,
+  type ChipMetricsConstants,
+  minChipMinutes,
+} from './calendar/core/layout/chipMetrics.js';
+export {
+  layoutTimed,
+  type TimedBox,
+  type TimedItem,
+  type TimedLayout,
+  type TimedLayoutOptions,
+  type TimedMore,
+} from './calendar/core/layout/timed.js';
 export {
   formatEventTime,
   hourCycleFor,
   type WeekDay,
   weekStartFor,
 } from './calendar/core/locale.js';
-export { EventChip } from './calendar/EventChip.js';
+export { type CalendarEventLayout, EventChip } from './calendar/EventChip.js';
 export { MonthGrid, type MonthGridProps } from './calendar/MonthGrid.js';
 export { TimeGrid, type TimeGridProps } from './calendar/TimeGrid.js';
 export {

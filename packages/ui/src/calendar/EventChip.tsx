@@ -3,10 +3,22 @@
 import { useDraggable } from '@dnd-kit/core';
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 
-import type { CalendarEvent, CalendarLane } from './core/index.js';
+import type { CalendarEvent } from './core/index.js';
 import type { CalendarResizeEdge } from './useCalendar.js';
 
 const EDGES: CalendarResizeEdge[] = ['start', 'end'];
+
+/** How much a timed chip can show, from its drawn size: what `renderEvent` gets in week and day. */
+export type CalendarEventLayout = {
+  /** `compact` is one row, `Title · 9a`; `regular` has a title, a time line and field rows. */
+  density: 'compact' | 'regular';
+  /** Whole field rows that fit under a one-line title and the time line. */
+  fieldRows: number;
+  /** Title lines that fit above the time line. */
+  lines: number;
+  /** Under 90 px wide: drop icons and keep the text. */
+  narrow: boolean;
+};
 
 /**
  * One event on the calendar grid: draggable, resizable at its edges, and focusable. Enter or
@@ -19,7 +31,7 @@ export function EventChip<T extends CalendarEvent>({
   dragId,
   event,
   hidden,
-  lane,
+  layout,
   onClick,
   onResizeStart,
   renderEvent,
@@ -32,10 +44,10 @@ export function EventChip<T extends CalendarEvent>({
   dragId?: string;
   event: T;
   hidden?: boolean;
-  lane?: CalendarLane<T>;
+  layout?: CalendarEventLayout;
   onClick?: () => void;
   onResizeStart?: (edge: CalendarResizeEdge, event: PointerEvent) => void;
-  renderEvent: (event: T) => ReactNode;
+  renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   resizeEdges?: CalendarResizeEdge[];
   style?: CSSProperties;
 }) {
@@ -70,7 +82,13 @@ export function EventChip<T extends CalendarEvent>({
     <div
       {...drag.attributes}
       {...drag.listeners}
-      className={`frog-calendar__event${hidden || drag.isDragging ? ' frog-calendar__event--dragging' : ''}`}
+      className={[
+        'frog-calendar__event',
+        layout?.density === 'compact' && 'frog-calendar__event--compact',
+        (hidden || drag.isDragging) && 'frog-calendar__event--dragging',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       onClick={onClick}
       onKeyDown={onKeyDown}
       ref={drag.setNodeRef}
@@ -78,16 +96,10 @@ export function EventChip<T extends CalendarEvent>({
         {
           '--frog-calendar-event-color': event.color,
           ...style,
-          ...(lane
-            ? {
-                left: `${(lane.lane / lane.laneCount) * 100}%`,
-                width: `${100 / lane.laneCount}%`,
-              }
-            : {}),
         } as CSSProperties
       }
     >
-      {renderEvent(event)}
+      {renderEvent(event, layout)}
       {!disabled && onResizeStart
         ? resizeEdges.map((edge) => (
             <button
