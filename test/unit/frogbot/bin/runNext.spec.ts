@@ -21,6 +21,7 @@ vi.mock('node:module', () => ({
 import {
   canResolveFromProject,
   findNextConfig,
+  nextDevArgs,
   runNext,
 } from '../../../../packages/frogbot/src/bin/runNext.js';
 
@@ -64,6 +65,19 @@ describe('canResolveFromProject', () => {
     });
 
     expect(canResolveFromProject('/proj', 'typescript')).toBe(false);
+  });
+});
+
+describe('nextDevArgs', () => {
+  it('adds --webpack when no bundler is named', () => {
+    expect(nextDevArgs(['-p', '4000'])).toEqual(['--webpack', '-p', '4000']);
+    expect(nextDevArgs([])).toEqual(['--webpack']);
+  });
+
+  it.each(['--webpack', '--turbopack', '--turbo'])('keeps the args unchanged with %s', (flag) => {
+    const args = ['-p', '4000', flag];
+
+    expect(nextDevArgs(args)).toEqual(args);
   });
 });
 
@@ -127,8 +141,44 @@ describe('runNext', () => {
 
     expect(execPath).toBe(process.execPath);
     expect(spawnArgs[0]).toContain('next');
-    expect(spawnArgs.slice(1)).toEqual(['dev', '-p', '4000']);
+    expect(spawnArgs.slice(1)).toEqual(['dev', '--webpack', '-p', '4000']);
     expect(options).toMatchObject({ cwd: process.cwd(), stdio: 'inherit' });
+  });
+
+  it('says why when it picks webpack for `next dev`', () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    mocks.existsSync.mockReturnValue(true);
+    mocks.spawn.mockReturnValue(mockChild());
+
+    runNext('dev');
+
+    expect(logSpy).toHaveBeenCalledWith(
+      "[frogbot] Using webpack (Turbopack can't resolve FrogBot's workspace sources yet).",
+    );
+  });
+
+  it('runs Turbopack when asked, without the webpack line', () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    mocks.existsSync.mockReturnValue(true);
+    mocks.spawn.mockReturnValue(mockChild());
+
+    runNext('dev', ['--turbopack']);
+
+    const [, spawnArgs] = mocks.spawn.mock.calls[0] as [string, string[]];
+
+    expect(spawnArgs.slice(1)).toEqual(['dev', '--turbopack']);
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it('passes `next start` args through without a bundler flag', () => {
+    mocks.existsSync.mockReturnValue(true);
+    mocks.spawn.mockReturnValue(mockChild());
+
+    runNext('start', ['-p', '4000']);
+
+    const [, spawnArgs] = mocks.spawn.mock.calls[0] as [string, string[]];
+
+    expect(spawnArgs.slice(1)).toEqual(['start', '-p', '4000']);
   });
 
   it('exits with the child exit code', () => {
