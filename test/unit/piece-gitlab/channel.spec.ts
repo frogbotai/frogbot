@@ -246,15 +246,9 @@ describe('GitLab channel adapter', () => {
 });
 
 describe('escapeQuickActions', () => {
-  it('escapes a slash command at the start of a line, up to three spaces in', () => {
-    expect(escapeQuickActions('/approve\n   /merge\nsee /close\n    /code')).toBe(
-      '\\/approve\n   \\/merge\nsee /close\n    /code',
-    );
-  });
-
-  it('leaves fenced code alone and resumes after the fence closes', () => {
-    expect(escapeQuickActions('```sh\n/merge\n~~~\n/still code\n```\n/approve')).toBe(
-      '```sh\n/merge\n~~~\n/still code\n```\n\\/approve',
+  it('escapes every line that starts with a slash, at any indent and inside code', () => {
+    expect(escapeQuickActions('/approve\n   /merge\nsee /close\n\t/code\n```\n/usr/bin\n```')).toBe(
+      '\\/approve\n   \\/merge\nsee /close\n\t\\/code\n```\n\\/usr/bin\n```',
     );
   });
 });

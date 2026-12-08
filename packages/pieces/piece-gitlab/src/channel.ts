@@ -1,4 +1,4 @@
-import { GitLabAdapter } from '@chat-adapter/gitlab';
+import { GitLabAdapter, type GitLabRawMessage } from '@chat-adapter/gitlab';
 import { findUserByEmail, type PieceChannel } from 'frogbot/pieces';
 import { z } from 'zod';
 
@@ -11,31 +11,15 @@ type AdapterRequestOptions = Parameters<GitLabAdapter['request']>[2];
 
 type AdapterPostable = Parameters<GitLabAdapter['postMessage']>[1];
 
-const QUICK_ACTION = /^( {0,3})\//;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const QUICK_ACTION = /^(\s*)\//gm;
 
 /**
- * Escapes every line that GitLab would run as a quick action, such as `/approve` or `/merge`,
- * outside fenced code. GitLab runs a comment's quick actions as its author, so an agent's reply
- * must never carry one.
+ * Escapes every line that starts with `/`, such as `/approve` or `/merge`, because GitLab runs a
+ * comment's quick actions as its author. Lines inside code are escaped too: a parser that
+ * disagrees with GitLab about where code ends would let a quick action through.
  */
 export function escapeQuickActions(body: string): string {
-  let fence = '';
-
-  return body
-    .split('\n')
-    .map((line) => {
-      const marker = FENCE.exec(line)?.[1];
-
-      if (marker && (!fence || (marker[0] === fence[0] && marker.length >= fence.length))) {
-        fence = fence ? '' : marker;
-
-        return line;
-      }
-
-      return fence ? line : line.replace(QUICK_ACTION, '$1\\/');
-    })
-    .join('\n');
+  return body.replace(QUICK_ACTION, '$1\\/');
 }
 
 /**
@@ -77,6 +61,14 @@ export class FrogBotGitLabAdapter extends GitLabAdapter {
     if (!response.ok) await this.throwApiError(response, method, path);
 
     return response;
+  }
+
+  protected override buildMessage(raw: GitLabRawMessage, id: string) {
+    const message = super.buildMessage(raw, id);
+
+    if (!this.userName) message.isMention = false;
+
+    return message;
   }
 
   protected override renderBody(message: AdapterPostable): string {

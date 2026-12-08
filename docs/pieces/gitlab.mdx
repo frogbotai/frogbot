@@ -157,7 +157,7 @@ Each GitLab discussion is its own chat. A mention in a new comment starts one, a
 
 A mention in a comment on a diff line reaches the agent as text only: the file and line are not passed on. The chat's thread ID is the adapter's, `gitlab:<projectId>:<mr|issue>:<iid>:<discussionId>`, stored unchanged.
 
-GitLab runs [quick actions](https://docs.gitlab.com/user/project/quick_actions/) such as `/approve`, `/merge` or `/close` in a comment as the comment's author. FrogBot escapes any line of the agent's replies that starts with `/` (outside fenced code), so a reply never runs one as the bot.
+GitLab runs [quick actions](https://docs.gitlab.com/user/project/quick_actions/) such as `/approve`, `/merge` or `/close` in a comment as the comment's author. FrogBot escapes every line of the agent's replies that starts with `/`, so a reply never runs one as the bot. Inside code blocks the escape shows, as `\/usr/bin`, because GitLab and Markdown parsers don't always agree on where code ends.
 
 ### Who can answer
 
