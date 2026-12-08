@@ -86,6 +86,9 @@ async function rebuild(chunks: Chunk[]): Promise<UIMessage | undefined> {
 
 const has = (type: string) => (chunks: Chunk[]) => chunks.some((chunk) => chunk.type === type);
 
+const textOf = (chunks: Chunk[]) =>
+  chunks.flatMap((chunk) => (chunk.type === 'text-delta' ? [chunk.delta] : [])).join('');
+
 describe('chat turns: replay and retry safety', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
@@ -218,6 +221,41 @@ describe('chat turns: replay and retry safety', () => {
       expect((await stream('missing-chat')).status).toBe(404);
     });
 
+    it('gives a replaying tab the end of the reply when a queued message runs next', async () => {
+      const next = deferred();
+      const build = await startBuild();
+
+      model.respond({ text: 'Queued answer.', hold: next.promise });
+
+      const queued = await post(`/agents/${builderAgentSlug}`, {
+        chatId: build.chatId,
+        prompt: 'Then this.',
+        delivery: 'queue',
+      });
+
+      expect(queued.status).toBe(202);
+
+      const replay = reader(await stream(build.chatId));
+
+      expect(replay.response.status).toBe(200);
+
+      await replay.readUntil(has('data-tool-output'));
+      build.gate.resolve();
+
+      const live = await build.readUntil(() => false);
+      const replayed = await replay.readUntil(() => false);
+
+      next.resolve();
+
+      expect(textOf(live)).toBe('Done.');
+      expect(replayed.some(({ type }) => type === 'finish')).toBe(true);
+      expect(textOf(replayed)).toBe('Done.');
+
+      await vi.waitFor(async () => expect(await turnState(build.chatId)).toBe('idle'), {
+        timeout: 10_000,
+      });
+    });
+
     it('replays a reply continued after an approval, with the answer shown', async () => {
       model.respond({
         toolCalls: [{ id: 'call-close', name: 'close_ticket', input: { ticket: 'T-1' } }],
@@ -296,6 +334,23 @@ describe('chat turns: replay and retry safety', () => {
       expect(await turnState(build.chatId)).toBe('idle');
       expect(await logCount(build.chatId)).toBe(0);
       expect((await stream(build.chatId)).status).toBe(204);
+
+      build.gate.resolve();
+      await build.readUntil(() => false);
+    });
+
+    it('is swept when a reconnect sees the expired lease', async () => {
+      const build = await startBuild();
+
+      await booted.frogbot.update({
+        collection: turnsSlug,
+        id: build.chatId,
+        data: { leaseUntil: new Date(Date.now() - 1_000).toISOString() },
+        overrideAccess: true,
+      });
+
+      expect((await stream(build.chatId)).status).toBe(204);
+      expect(await logCount(build.chatId)).toBe(0);
 
       build.gate.resolve();
       await build.readUntil(() => false);
@@ -424,6 +479,74 @@ describe('chat turns: replay and retry safety', () => {
 
       hold.resolve();
       await build.readUntil(() => false);
+    });
+
+    it("does not answer a retried failed send with a later send's reply", async () => {
+      model.respond({ error: { status: 400, body: { error: { message: 'Bad request.' } } } });
+
+      const failed = await post(
+        `/agents/${builderAgentSlug}`,
+        { prompt: 'First.', clientNonce: 'fails-1' },
+        'text/event-stream',
+      );
+
+      const chatId = failed.headers.get('x-frogbot-chat-id')!;
+
+      await failed.text();
+
+      expect((await messages(chatId)).map(({ role }) => role)).toEqual(['user']);
+
+      model.respond({ text: 'Answer to the second send.' });
+
+      await (
+        await post(`/agents/${builderAgentSlug}`, {
+          prompt: 'Second.',
+          chatId,
+          clientNonce: 'second-1',
+        })
+      ).text();
+
+      const retry = await post(`/agents/${builderAgentSlug}`, {
+        prompt: 'First.',
+        chatId,
+        clientNonce: 'fails-1',
+      });
+
+      expect(retry.status).toBe(200);
+      expect(await retry.json()).toMatchObject({ status: 'completed', chatId, text: '' });
+      expect(model.requests).toHaveLength(2);
+    });
+
+    it("does not replay a later send's reply for a retried earlier send that failed", async () => {
+      model.respond({ error: { status: 400, body: { error: { message: 'Bad request.' } } } });
+
+      const failed = await post(
+        `/agents/${builderAgentSlug}`,
+        { prompt: 'First.', clientNonce: 'fails-2' },
+        'text/event-stream',
+      );
+
+      const chatId = failed.headers.get('x-frogbot-chat-id')!;
+
+      await failed.text();
+
+      const build = await startBuild({ chatId, clientNonce: 'build-2' });
+      const retry = { prompt: 'First.', chatId, clientNonce: 'fails-2' };
+      const streamed = reader(
+        await post(`/agents/${builderAgentSlug}`, retry, 'text/event-stream'),
+      );
+
+      const json = await post(`/agents/${builderAgentSlug}`, retry);
+
+      expect(json.status).toBe(200);
+      expect(await json.json()).toMatchObject({ status: 'completed', text: '' });
+
+      const replayed = streamed.readUntil(() => false);
+
+      build.gate.resolve();
+      await build.readUntil(() => false);
+
+      expect((await replayed).some(({ type }) => type === 'data-tool-output')).toBe(false);
     });
 
     it('keeps a nonce to the agent it was sent to', async () => {
