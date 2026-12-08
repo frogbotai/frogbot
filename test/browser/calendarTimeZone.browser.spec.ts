@@ -200,6 +200,41 @@ test('week opens a third above now, titled with its range', async ({ page }, tes
   await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – 19, 2026');
 });
 
+test('Next opens each week at its first event, past an overnight tail', async ({ page }) => {
+  for (const data of [
+    {
+      title: 'Week-end deploy',
+      dueAt: '2026-09-22T05:00:00.000Z',
+      endsAt: '2026-09-22T08:00:00.000Z',
+    },
+    { title: 'Early sync', dueAt: '2026-09-15T13:00:00.000Z', endsAt: '2026-09-15T13:30:00.000Z' },
+  ]) {
+    expect((await page.request.post(`/api/${tasksSlug}`, { data })).ok()).toBe(true);
+  }
+
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
+
+  const scroll = page.locator('.frog-calendar__time-scroll');
+  const opensAt = (hours: number, hourHeight: number) =>
+    expect
+      .poll(async () =>
+        Math.abs((await scroll.evaluate((node) => node.scrollTop)) - hours * hourHeight),
+      )
+      .toBeLessThan(2);
+
+  await page.goto(calendar('week'));
+  const hourHeight = await hourOf(page);
+  const next = page.getByRole('button', { name: 'Next' });
+
+  await next.click();
+  await expect(chip(page, 'Early sync')).toBeVisible();
+  await opensAt(5.5, hourHeight);
+
+  await next.click();
+  await expect(chip(page, 'Week-end deploy')).toHaveCount(2);
+  await opensAt(7.5, hourHeight);
+});
+
 test('plain date fields keep their time, and an event ending at midnight stays in its day', async ({
   page,
 }, testInfo) => {
