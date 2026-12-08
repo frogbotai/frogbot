@@ -466,27 +466,27 @@ test.describe('editing', () => {
     }).toPass();
   });
 
-  test('the top header row keeps its month at the left edge while the track scrolls', async ({
+  test('the top header row keeps its week at the left edge while the track scrolls', async ({
     page,
   }) => {
     await page.setViewportSize({ height: 844, width: 390 });
     await page.goto(timeline('week'));
 
-    const month = page.locator('.frog-timeline__scale-row--top .frog-timeline__tick-label').first();
+    const week = page.locator('.frog-timeline__scale-row--top .frog-timeline__tick-label').first();
     const scroll = page.locator('.frog-timeline__scroll');
 
-    await expect(month).toHaveText('Aug 2026');
+    await expect(week).toHaveText(/^Aug 23\s–\s29, 2026$/);
 
-    const before = await boxOf(month);
+    const before = await boxOf(week);
 
     await scroll.evaluate((element) => {
-      element.scrollLeft = 120;
+      element.scrollLeft = 40;
     });
 
-    await expect.poll(async () => Math.round((await boxOf(month)).x)).toBe(Math.round(before.x));
+    await expect.poll(async () => Math.round((await boxOf(week)).x)).toBe(Math.round(before.x));
     await expect(
       page.locator('.frog-timeline__scale-row--bottom .frog-timeline__tick'),
-    ).toHaveCount(8);
+    ).toHaveCount(56);
   });
 
   test('Fit on an empty range jumps to the next upcoming tasks at week', async ({ page }) => {
