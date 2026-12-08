@@ -62,7 +62,7 @@ export function fitRange({
   const widest = TIMELINE_ZOOMS.filter((candidate) => modes.includes(candidate)).at(-1) ?? 'week';
   const first = work[0]?.first;
   const last = work.reduce((end, span) => (span.last > end ? span.last : end), first ?? today);
-  const length = first ? daysBetween(first, last) + 1 : 0;
+  const length = first ? daysBetween(first, last) : 0;
   const mode =
     fixed ??
     (first

@@ -3,7 +3,7 @@ import { type AdminViewServerProps, getFieldByPath } from 'payload';
 import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
-import { TIMELINE_MODES, TIMELINE_ZOOMS } from '../../../timeline/core.js';
+import { TIMELINE_MODES, TIMELINE_ZOOMS, type TimelineMode } from '../../../timeline/core.js';
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { resolveBoardGroupBy } from '../Board/data.js';
@@ -20,8 +20,8 @@ import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
-import { resolveViewSetup } from '../viewSetup.js';
-import { fitTimeline, planTimelineFit } from './fit.js';
+import { isQueryError, resolveViewSetup } from '../viewSetup.js';
+import { fitTimeline, fitTimelineFallback, planTimelineFit } from './fit.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
 
 export async function TimelineView(input: AdminViewServerProps) {
@@ -76,6 +76,7 @@ export async function TimelineView(input: AdminViewServerProps) {
     queryMode,
   });
 
+  const fitMode = plan.mode ? undefined : chosenMode;
   const fitted =
     plan.date || plan.mode
       ? await fitTimeline({
@@ -83,10 +84,14 @@ export async function TimelineView(input: AdminViewServerProps) {
           dateOnly,
           end: timeline.end,
           filter: timeline.filter,
-          mode: plan.mode ? undefined : chosenMode,
+          mode: fitMode,
           modes,
           req,
           start: timeline.start,
+        }).catch((error: unknown) => {
+          if (!isQueryError(error)) throw error;
+
+          return fitTimelineFallback({ mode: fitMode, modes });
         })
       : undefined;
 
@@ -174,7 +179,7 @@ export async function TimelineView(input: AdminViewServerProps) {
       <CalendarPreference
         collectionSlug={collectionSlug}
         date={queryDate === undefined ? undefined : date}
-        mode={queryMode === undefined ? undefined : mode}
+        mode={modes.includes(queryMode as TimelineMode) ? mode : undefined}
         viewSlug={timeline.slug}
       />
       <TimelineViewClient
