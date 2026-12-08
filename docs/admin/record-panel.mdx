@@ -239,6 +239,8 @@ export function TaskStrip({ initial }: { initial: Task[] }) {
 - A shared link to a calendar or timeline record dated outside the range on screen moves the view to the record's date.
 - A record that is missing or the user can't read closes the panel with a not-found message.
 - Below 768 px the panel covers the view.
+- The panel slides in from the right and out again; the view takes back its width once the panel has gone. Opening a record from inside the panel slides it over the one you came from, and the back link slides it away again. Switching records from the view, or with `j` and `k`, fades the body without a slide. With the system's reduce-motion setting on, the panel fades instead of sliding.
+- The panel starts under the page header and keeps its top edge at the top of the window once the page scrolls the header away.
 - With `panel: false`, `?record=<id>` redirects to the record's edit page, so shared links keep working.
 - Create, from a board column or a calendar slot, opens the create form in the panel; the first save switches it to the new record.
 
