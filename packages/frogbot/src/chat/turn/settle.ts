@@ -35,6 +35,8 @@ export const CANCELLED_TOOL_ERROR = 'Cancelled because the user dismissed a rela
 
 const MAX_SETTLE_ATTEMPTS = 5;
 
+const MAX_GRANT_ATTEMPTS = 20;
+
 export type SettleOutcome =
   | { output: unknown; dismissed?: never; approved?: never; scope?: never }
   | { dismissed: true; output?: never; approved?: never; scope?: never }
@@ -140,7 +142,19 @@ export async function settleCall({
     const pending = getPendingCalls({ message, chatId, agentSlug });
     const call = pending.find((candidate) => candidate.toolCallId === toolCallId);
 
-    if (!call) return { status: 'already-settled', part, allSettled: pending.length === 0 };
+    if (!call) {
+      const granted =
+        outcome.scope === 'chat' &&
+        outcome.approved &&
+        part.state === 'approval-responded' &&
+        part.approval.approved
+          ? readGrantOffer(part.approval.descriptor)
+          : undefined;
+
+      if (granted) await saveToolGrant({ req, chat, grant: granted });
+
+      return { status: 'already-settled', part, allSettled: pending.length === 0 };
+    }
 
     if (!awaiting) throw frogbotError('turn.not-awaiting', 'This chat is not awaiting input.');
 
@@ -259,7 +273,7 @@ async function saveToolGrant({
 }): Promise<void> {
   const { chatsSlug } = messagesConfig(req);
 
-  for (let attempt = 0; attempt < MAX_SETTLE_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < MAX_GRANT_ATTEMPTS; attempt++) {
     const stored = (await req.frogbot.findByID({
       collection: chatsSlug,
       id: chat.id,

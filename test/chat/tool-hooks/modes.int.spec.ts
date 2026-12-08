@@ -312,13 +312,13 @@ describe('chat mode and chat grants', () => {
     expect(toolRuns.map(({ tool }) => tool)).toEqual(['note', 'note']);
   });
 
-  it('keeps every grant when several are approved at once', async () => {
+  it('keeps every grant when several are approved at once, and on a retried answer', async () => {
     control.decide = ({ tool, input }) =>
       tool.slug === 'note'
         ? { decision: 'ask', grantKey: (input as { ticket: string }).ticket }
         : undefined;
 
-    const keys = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'];
+    const keys = Array.from({ length: 12 }, (_, index) => `k${index}`);
 
     model.respond({ toolCalls: keys.map((key) => call('note', key, `call-${key}`)) });
 
@@ -326,17 +326,17 @@ describe('chat mode and chat grants', () => {
 
     model.respond({ text: 'Done.' });
 
-    const answers = await Promise.all(
-      keys.map((key) =>
-        settle(paused.body.chatId, { toolCallId: `call-${key}`, approved: true, scope: 'chat' }),
-      ),
-    );
+    const answer = (key: string) =>
+      settle(paused.body.chatId, { toolCallId: `call-${key}`, approved: true, scope: 'chat' });
 
-    expect(answers.map(({ status }) => status)).toEqual(keys.map(() => 200));
+    const answers = await Promise.all(keys.map(answer));
+    const conflicts = keys.filter((_, index) => answers[index].status === 409);
+
+    await Promise.all(conflicts.map(answer));
 
     const stored = (await grants(paused.body.chatId)) as Array<{ key: string }>;
 
-    expect(stored.map(({ key }) => key).sort()).toEqual(keys);
+    expect(stored.map(({ key }) => key).sort()).toEqual([...keys].sort());
   });
 
   it("allows a tool's own ask for the chat through the chat request", async () => {
