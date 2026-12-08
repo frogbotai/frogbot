@@ -3,6 +3,7 @@ import type { Tool, ToolExecutionOptions, ToolSet } from 'ai';
 import type { AfterTurnHook, BeforeTurnHook } from '../chat/turn/turnHooks.js';
 import type { DocID } from '../collections/config/types.js';
 import type { Logger } from '../frogbot.js';
+import { readApprovalMode } from '../tools/approval.js';
 import type { ToolCtx } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { isRecord } from '../utilities/isRecord.js';
@@ -36,8 +37,8 @@ export type ToolCallDecision = {
   /** Shown to the person on `ask`, and sent to the model as the result on `deny`. */
   reason?: string;
   /**
-   * On `ask`: what a person's "allow for this chat" covers, with the tool. Calls whose deciding
-   * `ask` has the same key run unasked in that chat. Default: the whole tool.
+   * On `ask`: what a person's "allow for this chat" covers, with the tool. Later calls whose
+   * asking hooks give the same keys run unasked in that chat. Default: the whole tool.
    */
   grantKey?: string;
 };
@@ -191,11 +192,14 @@ export function chatToolRefiners({
   agent,
   chatId,
   tools,
+  mode,
 }: {
   req: FrogBotRequest;
   agent: string;
   chatId?: DocID;
   tools: object | undefined;
+  /** The mode the checked calls were made in. */
+  mode?: string;
 }): ReturnType<typeof toolRefiners> {
   return toolRefiners({
     hooks: req.frogbot.agents?.[agent]?.config.hooks,
@@ -203,10 +207,28 @@ export function chatToolRefiners({
       req,
       agent: { slug: agent },
       ...(chatId === undefined ? {} : { chat: { id: chatId } }),
+      ...(mode === undefined ? {} : { mode }),
     },
     tools: Object.keys(tools ?? {}),
     logger: req.frogbot.logger,
   });
+}
+
+/** The mode a resubmitted message's approvals were made in, from their approval `descriptor`. */
+export function resubmittedMode(messages: unknown): string | undefined {
+  const last: unknown = Array.isArray(messages) ? messages.at(-1) : undefined;
+  const parts: unknown = isRecord(last) ? last.parts : undefined;
+
+  if (!Array.isArray(parts)) return undefined;
+
+  for (const part of parts as unknown[]) {
+    const approval = isRecord(part) ? part.approval : undefined;
+    const mode = isRecord(approval) ? readApprovalMode(approval.descriptor) : undefined;
+
+    if (mode !== undefined) return mode;
+  }
+
+  return undefined;
 }
 
 /**
@@ -228,6 +250,7 @@ export async function decideToolCall({
 }): Promise<ToolCallVerdict> {
   const args = { ...base, tool: { slug: tool }, input: frozen(input) };
   let verdict: ToolCallVerdict = {};
+  const askKeys: Array<string | null> = [];
 
   for (const hook of hooks.beforeToolCall ?? []) {
     let result: unknown;
@@ -258,16 +281,19 @@ export async function decideToolCall({
       return { decision: 'deny', reason: result.reason?.trim() || HOOK_DENIED };
     }
 
+    if (result.decision === 'ask') askKeys.push(result.grantKey ?? null);
+
     if (!verdict.decision || RANK[result.decision] > RANK[verdict.decision]) {
       verdict = {
         decision: result.decision,
         ...(result.reason?.trim() ? { reason: result.reason } : {}),
-        ...(result.grantKey === undefined ? {} : { grantKey: result.grantKey }),
       };
     }
   }
 
-  return verdict;
+  const grantKey = askKeys.length > 1 ? JSON.stringify(askKeys) : askKeys[0];
+
+  return grantKey === undefined || grantKey === null ? verdict : { ...verdict, grantKey };
 }
 
 function isDecision(value: unknown): value is ToolCallDecision {

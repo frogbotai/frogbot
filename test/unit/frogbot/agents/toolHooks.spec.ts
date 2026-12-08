@@ -112,16 +112,24 @@ describe('decideToolCall', () => {
     expect(last).toHaveBeenCalledOnce();
   });
 
-  it("keeps the deciding ask's grantKey, and rejects a grantKey that isn't a string", async () => {
+  it("keys a grant by every asking hook's grantKey, and rejects one that isn't a string", async () => {
     await expect(
       decide({
         beforeToolCall: [
           () => ({ decision: 'allow', grantKey: 'allowed' }),
-          () => ({ decision: 'ask', grantKey: 'first' }),
-          () => ({ decision: 'ask', grantKey: 'second' }),
+          () => ({ decision: 'ask', grantKey: 'only' }),
         ],
       }).verdict,
-    ).resolves.toEqual({ decision: 'ask', grantKey: 'first' });
+    ).resolves.toEqual({ decision: 'ask', grantKey: 'only' });
+
+    await expect(
+      decide({
+        beforeToolCall: [
+          () => ({ decision: 'ask' }),
+          () => ({ decision: 'ask', grantKey: '/tmp/a' }),
+        ],
+      }).verdict,
+    ).resolves.toEqual({ decision: 'ask', grantKey: '[null,"/tmp/a"]' });
 
     const { verdict, logger } = decide({
       beforeToolCall: [() => ({ decision: 'ask', grantKey: 7 }) as never],

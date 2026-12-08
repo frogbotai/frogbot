@@ -566,11 +566,11 @@ export type {
 } from './skills/types.js';
 export type {
   ToolApproval,
+  ToolApprovalDescriptor,
   ToolApprovalMode,
   ToolApprovalOption,
   ToolApprovalResult,
   ToolGrant,
-  ToolGrantOffer,
 } from './tools/approval.js';
 export type {
   ClientTool,

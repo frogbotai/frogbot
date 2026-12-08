@@ -8,7 +8,7 @@ import { chatToolRefiners, type toolRefiners } from '../../agents/toolHooks.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { readGrantOffer } from '../../tools/approval.js';
+import { readApprovalMode, readGrantOffer } from '../../tools/approval.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
@@ -174,7 +174,16 @@ export async function loadChatHistory({
 }): Promise<UIMessage[]> {
   const chat = messagesConfig(req);
   const set = toolSet(tools);
-  const refineToolInput = agent ? chatToolRefiners({ req, agent, chatId, tools: set }) : undefined;
+  const refinersByMode = new Map<string | undefined, Refiners>();
+  const refinersFor = (mode: string | undefined): Refiners => {
+    if (!agent) return undefined;
+
+    if (!refinersByMode.has(mode)) {
+      refinersByMode.set(mode, chatToolRefiners({ req, agent, chatId, tools: set, mode }));
+    }
+
+    return refinersByMode.get(mode);
+  };
 
   const history = await req.frogbot.find({
     collection: chat.messagesSlug,
@@ -187,26 +196,55 @@ export async function loadChatHistory({
   });
 
   const messages = messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage));
+  const rebuilt: Rebuilt[] = [];
+  const checked = await Promise.all(
+    messages.map((message) => withRebuildableInputs({ message, tools: set, refinersFor, rebuilt })),
+  );
 
   return validateChatMessages(
-    await Promise.all(
-      messages.map((message) => withRebuildableInputs({ message, tools: set, refineToolInput })),
-    ),
+    checked,
     set,
-    refineToolInput,
+    rebuiltRefiners({ refiners: refinersFor(undefined), rebuilt }),
   );
 }
 
 type Refiners = ReturnType<typeof toolRefiners>;
 
+type Rebuilt = { tool: string; parsed: unknown; input: unknown };
+
+function rebuiltRefiners({
+  refiners,
+  rebuilt,
+}: {
+  refiners: Refiners;
+  rebuilt: readonly Rebuilt[];
+}): Refiners {
+  if (!refiners) return undefined;
+
+  return Object.fromEntries(
+    Object.entries(refiners).map(([tool, refine]) => [
+      tool,
+      async (input: unknown) => {
+        const match = rebuilt.find(
+          (entry) => entry.tool === tool && isDeepStrictEqual(entry.parsed, input),
+        );
+
+        return match ? structuredClone(match.input) : await refine(input);
+      },
+    ]),
+  );
+}
+
 async function withRebuildableInputs({
   message,
   tools,
-  refineToolInput,
+  refinersFor,
+  rebuilt,
 }: {
   message: UIMessage;
   tools: ToolSet | undefined;
-  refineToolInput: Refiners;
+  refinersFor: (mode: string | undefined) => Refiners;
+  rebuilt: Rebuilt[];
 }): Promise<UIMessage> {
   const parts = await Promise.all(
     message.parts.map(async (part): Promise<UIMessage['parts'][number]> => {
@@ -219,7 +257,16 @@ async function withRebuildableInputs({
 
       const raw = part.approval && 'inputSchemaInput' in part.approval;
 
-      if (raw && (await rebuilds({ part, tool, refine: refineToolInput?.[name] }))) return part;
+      if (raw) {
+        const refine = refinersFor(readApprovalMode(part.approval?.descriptor))?.[name];
+        const parsed = await rebuilds({ part, tool, refine });
+
+        if (parsed.ok) {
+          rebuilt.push({ tool: name, parsed: parsed.value, input: part.input });
+
+          return part;
+        }
+      }
 
       const plain = raw ? withoutSchemaInput(part) : part;
 
@@ -260,19 +307,21 @@ async function rebuilds({
   part: ToolUIPart | DynamicToolUIPart;
   tool: ToolSet[string];
   refine: ((input: unknown) => Promise<unknown>) | undefined;
-}): Promise<boolean> {
+}): Promise<{ ok: true; value: unknown } | { ok: false }> {
   const schema = asSchema(tool.inputSchema);
 
-  if (!schema.validate) return true;
+  if (!schema.validate) return { ok: true, value: part.approval?.inputSchemaInput };
 
   try {
     const parsed = await schema.validate(structuredClone(part.approval?.inputSchemaInput));
 
-    if (!parsed.success) return false;
+    if (!parsed.success) return { ok: false };
 
-    return isDeepStrictEqual(refine ? await refine(parsed.value) : parsed.value, part.input);
+    const input = refine ? await refine(structuredClone(parsed.value)) : parsed.value;
+
+    return isDeepStrictEqual(input, part.input) ? { ok: true, value: parsed.value } : { ok: false };
   } catch {
-    return false;
+    return { ok: false };
   }
 }
 

@@ -30,8 +30,11 @@ export type ToolApproval = (
  */
 export type ToolGrant = { tool: string; key?: string };
 
-/** What a call's approval request carries when a person may allow it for the whole chat. */
-export type ToolGrantOffer = { grant: ToolGrant };
+/**
+ * What a call's approval request carries as its `descriptor`: the grant a person may allow for
+ * the whole chat, if any, and the mode the call was made in.
+ */
+export type ToolApprovalDescriptor = { grant?: ToolGrant; mode?: string };
 
 export type ToolApprovalOption = false | ToolApprovalMode | ToolApproval;
 
@@ -131,6 +134,11 @@ export function readGrantOffer(descriptor: unknown): ToolGrant | undefined {
   return typeof grant.key === 'string'
     ? { tool: grant.tool, key: grant.key }
     : { tool: grant.tool };
+}
+
+/** The mode an approval request's `descriptor` says its call was made in. */
+export function readApprovalMode(descriptor: unknown): string | undefined {
+  return isRecord(descriptor) && typeof descriptor.mode === 'string' ? descriptor.mode : undefined;
 }
 
 /** Whether `grants` holds `grant`. */

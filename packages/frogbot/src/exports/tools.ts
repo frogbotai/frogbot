@@ -12,11 +12,11 @@ export type {
 } from '../mcp/types.js';
 export type {
   ToolApproval,
+  ToolApprovalDescriptor,
   ToolApprovalMode,
   ToolApprovalOption,
   ToolApprovalResult,
   ToolGrant,
-  ToolGrantOffer,
 } from '../tools/approval.js';
 export { question, QuestionInput, QuestionOutput } from '../tools/question.js';
 export type { SearchToolHit, SearchToolOptions } from '../tools/search.js';

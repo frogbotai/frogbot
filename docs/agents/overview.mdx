@@ -849,7 +849,7 @@ There are two ways a structured run ends without an object, and FrogBot doesn't 
 | `output` | `AIOutput` | Text | An `Output` specification. `result.output` is typed from it. See [Return structured output](#return-structured-output). |
 | `model` | `AgentModelId` | The user's default for the agent | The model for this run only. It must be in the agent's `model.options` and allowed for the user by `ai.access`, else the run fails with `turn.selection-unavailable` before any model call. Saved messages keep their own model. |
 | `reasoning` | `string` | The model's default | A reasoning option of the run's model, as in the chat picker. An unknown key fails like a bad `model`. |
-| `mode` | `string` | The chat's [mode](/chat/modes) on `generate` with a `chatId`, else none | The mode for this run only, passed to tools and hooks. With `ai.chat.modes` set, a value outside the list fails with `request.invalid`. |
+| `mode` | `string` | The chat's [mode](/chat/modes) on `generate` with a `chatId`, else none | The mode passed to tools and hooks. `generate` with a `chatId` stores it on the message it adds, as the chat's mode from then on. With `ai.chat.modes` set, a value outside the list fails with `request.invalid`. |
 | `chatId` | `DocID` | A new chat | `generate` only. The chat to save the user message and the reply in. `stream()` never saves. |
 | `autoApprove` | `boolean` | The chat's `autoApprove`, else `false` | Runs `approval: 'ask'` tools without asking. `'required'` tools still need a person. |
 

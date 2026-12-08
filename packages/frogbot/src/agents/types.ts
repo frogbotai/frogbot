@@ -238,6 +238,11 @@ export type AgentCallOptions = {
   autoApprove?: boolean;
   /** Set by chat turns: collects each call a person may allow for the chat, by tool call id. */
   grantOffers?: Map<string, ToolGrant>;
+  /**
+   * Set by a chat turn that resumes after approvals: the mode those calls were made in. Their
+   * `transformToolInput` reruns in it when the run checks the approved input.
+   */
+  resumed?: { mode?: string };
   /** Set by chat turns: compacts the chat's history when it nears the model's window. */
   compaction?: CompactionOptions;
   /** Set by chat turns: what the turn's `beforeTurn` hooks added for the model. */

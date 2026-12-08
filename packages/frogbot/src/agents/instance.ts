@@ -85,6 +85,7 @@ import {
   chatToolRefiners,
   decideToolCall,
   hookBase,
+  resubmittedMode,
   toolRefiners,
   withToolHooks,
 } from './toolHooks.js';
@@ -121,6 +122,7 @@ type AgentRun = {
   askTool?: ToolSet[string];
   autoApprove: boolean;
   grants: readonly ToolGrant[];
+  stepped?: boolean;
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
@@ -237,11 +239,18 @@ export function createAgentInstance(
       const run = runs.get(options)!;
 
       const mcpToolNames = Object.keys(run.mcpTools);
-      const refineToolInput = toolRefiners({
-        hooks,
-        base,
-        tools: [...serverToolSlugs, ...mcpToolNames],
-        logger: frogbot.logger,
+      const refinedTools = [...serverToolSlugs, ...mcpToolNames];
+      const refineToolInput = resumableRefiners({
+        refiners: toolRefiners({ hooks, base, tools: refinedTools, logger: frogbot.logger }),
+        resumed:
+          options.resumed &&
+          toolRefiners({
+            hooks,
+            base: { ...omitMode(base), ...options.resumed },
+            tools: refinedTools,
+            logger: frogbot.logger,
+          }),
+        stepped: () => run.stepped,
       });
 
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
@@ -388,6 +397,8 @@ export function createAgentInstance(
           return status;
         },
         prepareStep: async ({ messages, stepNumber, steps = [], initialMessages = messages }) => {
+          run.stepped = true;
+
           const steered =
             chatId === undefined
               ? []
@@ -920,7 +931,13 @@ export function createAgentInstance(
     const incoming = await toPersistentMessages(
       runOpts,
       tools,
-      chatToolRefiners({ req, agent: agentConfig.slug, chatId, tools }),
+      chatToolRefiners({
+        req,
+        agent: agentConfig.slug,
+        chatId,
+        tools,
+        mode: resubmittedMode('messages' in runOpts ? runOpts.messages : undefined),
+      }),
     );
 
     const context = await resolveChatContext({
@@ -928,6 +945,7 @@ export function createAgentInstance(
       agentSlug: agentConfig.slug,
       chatId,
       incoming,
+      ...(mode === undefined ? {} : { selection: { mode } }),
       tools,
       queue: false,
       via: 'code',
@@ -1046,7 +1064,13 @@ export function createAgentInstance(
     const incoming = await toPersistentMessages(
       runOpts,
       tools,
-      chatToolRefiners({ req, agent: agentConfig.slug, chatId, tools }),
+      chatToolRefiners({
+        req,
+        agent: agentConfig.slug,
+        chatId,
+        tools,
+        mode: resubmittedMode('messages' in runOpts ? runOpts.messages : undefined),
+      }),
     );
 
     const context = await resolveChatContext({
@@ -1142,6 +1166,31 @@ async function canAsk({
   const { depth } = await consultChain({ req, chatId });
 
   return depth < askDepthLimit(req);
+}
+
+type Refiners = ReturnType<typeof toolRefiners>;
+
+function resumableRefiners({
+  refiners,
+  resumed,
+  stepped,
+}: {
+  refiners: Refiners;
+  resumed: Refiners;
+  stepped: () => boolean | undefined;
+}): Refiners {
+  if (!refiners || !resumed) return refiners;
+
+  return Object.fromEntries(
+    Object.entries(refiners).map(([tool, refine]) => [
+      tool,
+      (input: unknown) => (stepped() ? refine : resumed[tool])(input),
+    ]),
+  );
+}
+
+function omitMode<T extends { mode?: string }>({ mode: _mode, ...rest }: T): Omit<T, 'mode'> {
+  return rest;
 }
 
 async function readChatApprovals({

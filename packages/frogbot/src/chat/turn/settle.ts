@@ -3,6 +3,7 @@ import { generateId, getToolName } from 'ai';
 
 import { assertAgentAccess, getAgent } from '../../agents/service.js';
 import type { DocID } from '../../collections/config/types.js';
+import { compareAndSet } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { canUseTool } from '../../tools/access.js';
 import type { ToolGrant } from '../../tools/approval.js';
@@ -257,25 +258,34 @@ async function saveToolGrant({
   grant: ToolGrant;
 }): Promise<void> {
   const { chatsSlug } = messagesConfig(req);
-  const stored = (await req.frogbot.findByID({
-    collection: chatsSlug,
-    id: chat.id,
-    depth: 0,
-    req,
-    overrideAccess: true,
-  })) as { toolGrants?: ToolGrant[] | null };
 
-  const grants = stored.toolGrants ?? [];
+  for (let attempt = 0; attempt < MAX_SETTLE_ATTEMPTS; attempt++) {
+    const stored = (await req.frogbot.findByID({
+      collection: chatsSlug,
+      id: chat.id,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    })) as { toolGrants?: ToolGrant[] | null; updatedAt?: string };
 
-  if (hasToolGrant(grants, grant)) return;
+    const grants = stored.toolGrants ?? [];
 
-  await req.frogbot.update({
-    collection: chatsSlug,
-    id: chat.id,
-    data: { toolGrants: [...grants, grant] },
-    req,
-    overrideAccess: true,
-  });
+    if (hasToolGrant(grants, grant)) return;
+
+    const written = await compareAndSet({
+      req,
+      collection: chatsSlug,
+      where: { and: [{ id: { equals: chat.id } }, { updatedAt: { equals: stored.updatedAt } }] },
+      data: { toolGrants: [...grants, grant] },
+    });
+
+    if (written) return;
+  }
+
+  throw frogbotError(
+    'turn.write-conflict',
+    'The chat changed during every attempt to save the grant.',
+  );
 }
 
 async function findSettlementMessage({

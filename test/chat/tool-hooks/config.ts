@@ -155,10 +155,12 @@ export default await buildTestConfig({
       hooks: {
         transformToolInput: [
           ...(agentTrace.transformToolInput ?? []),
-          ({ input }) => {
+          ({ input, mode }) => {
             if (control.transformThrows) throw new Error('transform-secret-boom');
 
-            if (!control.upperCase) return undefined;
+            if (!control.upperCase && (!control.upperCaseIn || control.upperCaseIn !== mode)) {
+              return undefined;
+            }
 
             const { ticket } = input as { ticket: string };
 

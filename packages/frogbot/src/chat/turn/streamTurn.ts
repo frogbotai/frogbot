@@ -1,11 +1,18 @@
 import type { UIMessage, UIMessageChunk } from 'ai';
-import { consumeStream, createUIMessageStream, generateId, toUIMessageStream } from 'ai';
+import {
+  consumeStream,
+  createUIMessageStream,
+  generateId,
+  isToolUIPart,
+  toUIMessageStream,
+} from 'ai';
 
 import { withAgentAccessChecked } from '../../agents/service.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
-import type { ToolGrant, ToolGrantOffer } from '../../tools/approval.js';
+import type { ToolApprovalDescriptor, ToolGrant } from '../../tools/approval.js';
+import { readApprovalMode } from '../../tools/approval.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { toCompactedModelMessages } from '../compaction/history.js';
@@ -62,21 +69,44 @@ export function allClientTools(agent: AgentInstance): ClientToolsOption {
   };
 }
 
-function offerGrants(offers: ReadonlyMap<string, ToolGrant>) {
+function describeApprovals({
+  offers,
+  mode,
+}: {
+  offers: ReadonlyMap<string, ToolGrant>;
+  mode: string | undefined;
+}) {
   return new TransformStream<UIMessageChunk, UIMessageChunk>({
     transform: (chunk, controller) => {
-      const grant =
-        chunk.type === 'tool-approval-request' ? offers.get(chunk.toolCallId) : undefined;
-
-      if (chunk.type !== 'tool-approval-request' || !grant) {
+      if (chunk.type !== 'tool-approval-request') {
         controller.enqueue(chunk);
 
         return;
       }
 
-      controller.enqueue({ ...chunk, approvalDescriptor: { grant } satisfies ToolGrantOffer });
+      const grant = offers.get(chunk.toolCallId);
+      const descriptor: ToolApprovalDescriptor = {
+        ...(grant ? { grant } : {}),
+        ...(mode === undefined ? {} : { mode }),
+      };
+
+      controller.enqueue(
+        Object.keys(descriptor).length > 0 ? { ...chunk, approvalDescriptor: descriptor } : chunk,
+      );
     },
   });
+}
+
+function resumedMode(message: UIMessage | undefined): { mode?: string } | undefined {
+  if (message?.role !== 'assistant') return undefined;
+
+  const part = message.parts.find(
+    (candidate) => isToolUIPart(candidate) && candidate.state === 'approval-responded',
+  );
+
+  const mode = part && isToolUIPart(part) ? readApprovalMode(part.approval?.descriptor) : undefined;
+
+  return mode === undefined ? {} : { mode };
 }
 
 export async function streamTurn({
@@ -153,6 +183,8 @@ export async function streamTurn({
     const hookContext =
       last?.role === 'assistant' ? [] : await runBeforeTurn({ hooks, args: turnArgs });
 
+    const resumed = resumedMode(last);
+
     result = await agent.aiAgent.stream({
       messages,
       options: withAgentAccessChecked({
@@ -164,6 +196,7 @@ export async function streamTurn({
         selection,
         clientTools,
         grantOffers,
+        ...(resumed ? { resumed } : {}),
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
         ...(hookContext.length > 0 ? { hookContext } : {}),
@@ -249,7 +282,7 @@ export async function streamTurn({
                 part.type === 'finish'
                   ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
                   : undefined,
-            }).pipeThrough(offerGrants(grantOffers)),
+            }).pipeThrough(describeApprovals({ offers: grantOffers, mode: selection.mode })),
           )
           .pipeThrough(
             runSummaries({

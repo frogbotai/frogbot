@@ -112,6 +112,13 @@ export async function resolveChatContext({
     ? chat.id
     : await createChat({ req, agentSlug, messages: newMessages, autoApprove, parentChat, kind });
 
+  const inherited =
+    chat && via === 'code' && selection.mode === undefined
+      ? (await findGoverningSelection({ req, chatId: chat.id })).mode
+      : undefined;
+
+  const turnSelection = inherited === undefined ? selection : { ...selection, mode: inherited };
+
   const claim = await claimTurn({ req, chatId: resolvedChatId, from: 'idle' });
 
   if (!claim) {
@@ -123,7 +130,7 @@ export async function resolveChatContext({
       req,
       chatId: resolvedChatId,
       messages: [last],
-      selection,
+      selection: turnSelection,
       delivery,
       via,
     });
@@ -132,7 +139,13 @@ export async function resolveChatContext({
   }
 
   try {
-    await persistIncoming({ req, chatId: resolvedChatId, messages: newMessages, selection, via });
+    await persistIncoming({
+      req,
+      chatId: resolvedChatId,
+      messages: newMessages,
+      selection: turnSelection,
+      via,
+    });
 
     const uiMessages = await loadChatHistory({
       req,
@@ -145,7 +158,7 @@ export async function resolveChatContext({
       await savePlaceholderTitle({ req, chatId: resolvedChatId, history: uiMessages });
     }
 
-    return { status: 'ready', chatId: resolvedChatId, uiMessages, claim, selection };
+    return { status: 'ready', chatId: resolvedChatId, uiMessages, claim, selection: turnSelection };
   } catch (error) {
     await releaseTurn({ req, claim, state: 'idle' });
 

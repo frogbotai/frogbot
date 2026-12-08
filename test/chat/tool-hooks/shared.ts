@@ -24,6 +24,8 @@ export const modeLog: Array<{ at: string; mode?: string; chat?: unknown }> = [];
 export const control: {
   trace?: boolean;
   upperCase?: boolean;
+  /** Upper-case only in this mode. */
+  upperCaseIn?: string;
   transformThrows?: boolean;
   transform?: TransformToolInputHook;
   decide?: BeforeToolCallHook;

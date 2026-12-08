@@ -46,7 +46,7 @@ When the list is set, the [agent manifest](/chat/manifest#agent-manifest) has `m
 
 ## Where the mode comes from
 
-Each user message stores the mode it was sent with, as it stores its `model`. A turn uses the mode of the chat's newest message that isn't queued. A message sent without `mode` has none, so the turn after it runs with no mode.
+Each user message stores the mode it was sent with, as it stores its `model`. A turn uses the mode of the chat's newest message that isn't queued. A chat request sent without `mode` has none, so the turn after it runs with no mode. A message server code adds, with `agent.generate()` or from a channel, keeps the chat's mode unless it sets its own.
 
 - A [queued](/chat/turns#messages-sent-during-a-turn) or [steered](/chat/turns#steer-a-running-turn) message keeps the mode it was sent with, and its turn uses it.
 - A run keeps one mode from start to end. A steered message's mode applies from the next run, such as the continuation after an approval.
@@ -79,6 +79,8 @@ curl http://localhost:3000/api/agents/support/chats/CHAT_ID/settle \
   --header "Content-Type: application/json" \
   --data '{ "toolCallId": "call_1", "approved": true, "mode": "build" }'
 ```
+
+A [`transformToolInput`](/hooks/tools#transformtoolinput) hook that reads `mode` still sees the mode a call was made in whenever FrogBot rechecks that call's input, after the switch and when the chat reloads, so an approved call runs as approved.
 
 Only a person sets the mode: a tool or an agent can't change it. The turn's [`beforeTurn`](/hooks/turns) hooks don't run again on the continuation, so context they added for the old mode stays with that turn.
 

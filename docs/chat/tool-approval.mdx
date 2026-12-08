@@ -60,7 +60,7 @@ A [`transformToolInput` hook](/hooks/tools#transformtoolinput) rewrites the inpu
 A person approving an `ask` can allow it once or for the whole chat. Allowing it for the chat saves a grant on the chat, and later calls with the same grant run without asking in that chat:
 
 - A tool's own `approval: 'ask'` grants the whole tool.
-- A hook's `ask` grants the tool with the hook's [`grantKey`](/hooks/tools#beforetoolcall), so a hook can grant one ticket, one folder or one host at a time. Without a `grantKey`, it grants the whole tool.
+- A hook's `ask` grants the tool with the hook's [`grantKey`](/hooks/tools#beforetoolcall), so a hook can grant one ticket, one folder or one host at a time. Without a `grantKey`, it grants the whole tool. When several hooks ask, the grant covers only calls where every asking hook gives the same keys, so a keyless hook can't widen a keyed one.
 
 A grant never settles `approval: 'required'`, which is approved once each time, or a hook's `deny`. Grants are stored in the chat's `toolGrants` field, which only an approval writes: nobody can set it through the REST or Local API. They stay for the life of the chat, and a branched chat starts without them.
 

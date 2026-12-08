@@ -74,7 +74,7 @@ Decides each call. Return nothing to leave the call to the other hooks and the t
 | `{ decision: 'ask', reason?, grantKey? }` | The call waits for a person, with `reason` on the approval card, even when the tool has no `approval`. `grantKey` is what a person's [Allow for this chat](/chat/tool-approval#allow-for-this-chat) covers: later calls of the tool whose deciding `ask` has the same key run unasked. Without it, the grant covers the whole tool. |
 | `{ decision: 'allow' }` | Settles the tool's own `approval: 'ask'`. A `'required'` approval still asks. |
 
-Every hook runs, and only `deny` stops the rest. When hooks disagree, `deny` wins over `ask`, and `ask` over `allow`; when several ask, the first one's `reason` and `grantKey` count. A hook that throws or returns anything else denies the call with the generic reason, and FrogBot logs the error.
+Every hook runs, and only `deny` stops the rest. When hooks disagree, `deny` wins over `ask`, and `ask` over `allow`; when several ask, the first one's `reason` shows, and a chat grant needs every asking hook's `grantKey` to match. A hook that throws or returns anything else denies the call with the generic reason, and FrogBot logs the error.
 
 How a decision combines with the tool's `approval` and the chat's Auto-approve switch:
 

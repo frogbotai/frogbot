@@ -218,6 +218,53 @@ describe('chat mode and chat grants', () => {
     );
   });
 
+  it('runs an approved call whose transform reads mode after the approval switches mode', async () => {
+    control.upperCaseIn = 'build';
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start({ mode: 'plan' });
+
+    model.respond({ text: 'Closed.' });
+
+    await expect(
+      settle(paused.body.chatId, {
+        toolCallId: 'call-close_ticket',
+        approved: true,
+        mode: 'build',
+      }),
+    ).resolves.toMatchObject({ status: 200, body: { status: 'completed' } });
+    expect(toolRuns).toEqual([
+      expect.objectContaining({ tool: 'close_ticket', input: { ticket: 't-1' }, mode: 'build' }),
+    ]);
+
+    model.respond({ text: 'Anything else?' });
+
+    await expect(
+      start({ chatId: paused.body.chatId, prompt: 'Thanks', mode: 'build' }),
+    ).resolves.toMatchObject({ status: 200, body: { status: 'completed' } });
+  });
+
+  it('keeps the chat mode when server code adds a message without one', async () => {
+    model.respond({ toolCalls: [call('lookup')] }, { text: 'Open.' });
+
+    const first = await start({ mode: 'plan' });
+
+    model.respond({ toolCalls: [call('lookup', 't-2')] }, { text: 'Open.' });
+
+    await booted.frogbot.agents[hookedAgentSlug]!.generate({
+      chatId: first.body.chatId,
+      prompt: 'Look up t-2',
+      overrideAccess: true,
+    });
+
+    expect(toolRuns.map(({ mode }) => mode)).toEqual(['plan', 'plan']);
+    expect(
+      (await messages(first.body.chatId))
+        .filter(({ role }) => role === 'user')
+        .map(({ mode }) => mode),
+    ).toEqual(['plan', 'plan']);
+  });
+
   it('switches mode with an approval sent in the chat request', async () => {
     model.respond({ toolCalls: [call('close_ticket')] });
 
@@ -263,6 +310,33 @@ describe('chat mode and chat grants', () => {
 
     await expect(start()).resolves.toMatchObject({ body: { status: 'awaiting-input' } });
     expect(toolRuns.map(({ tool }) => tool)).toEqual(['note', 'note']);
+  });
+
+  it('keeps every grant when several are approved at once', async () => {
+    control.decide = ({ tool, input }) =>
+      tool.slug === 'note'
+        ? { decision: 'ask', grantKey: (input as { ticket: string }).ticket }
+        : undefined;
+
+    const keys = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'];
+
+    model.respond({ toolCalls: keys.map((key) => call('note', key, `call-${key}`)) });
+
+    const paused = await start();
+
+    model.respond({ text: 'Done.' });
+
+    const answers = await Promise.all(
+      keys.map((key) =>
+        settle(paused.body.chatId, { toolCallId: `call-${key}`, approved: true, scope: 'chat' }),
+      ),
+    );
+
+    expect(answers.map(({ status }) => status)).toEqual(keys.map(() => 200));
+
+    const stored = (await grants(paused.body.chatId)) as Array<{ key: string }>;
+
+    expect(stored.map(({ key }) => key).sort()).toEqual(keys);
   });
 
   it("allows a tool's own ask for the chat through the chat request", async () => {

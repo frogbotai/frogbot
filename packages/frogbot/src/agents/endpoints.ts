@@ -24,7 +24,7 @@ import {
   getAgentAuthorizations,
   getAgentManifest,
 } from './service.js';
-import { chatToolRefiners } from './toolHooks.js';
+import { chatToolRefiners, resubmittedMode } from './toolHooks.js';
 import type { AgentModelId, AgentSelection } from './types.js';
 
 const bodySchema = z
@@ -90,6 +90,7 @@ export function buildAgentEndpoints() {
                       agent: agent.slug,
                       chatId,
                       tools: agent.aiAgent.tools,
+                      mode: resubmittedMode(messages),
                     }),
                   ),
                 }
