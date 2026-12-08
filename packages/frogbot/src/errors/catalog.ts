@@ -344,6 +344,12 @@ const turnErrors = {
     hint: 'It has already been sent. Send a new message instead.',
     docs: '/chat/turns#edit-or-remove-a-queued-message',
   },
+  'turn.not-running': {
+    status: 409,
+    title: 'That turn is no longer running.',
+    hint: 'It already ended, or another turn replaced it. `data.currentTurnId` names the turn running now, if any.',
+    docs: '/chat/turns#stop-a-turn',
+  },
   'turn.nothing-to-compact': {
     status: 409,
     title: 'There is nothing to compact yet.',
@@ -361,6 +367,12 @@ const turnErrors = {
     title: 'The chosen model or reasoning option is unavailable.',
     hint: "Pick a model or reasoning option from the agent's manifest at `GET /api/agents`.",
     docs: '/agents/overview#run-options',
+  },
+  'turn.timed-out': {
+    status: 504,
+    title: 'The turn stopped after a period of silence.',
+    hint: "Raise the agent's `turn.idleTimeoutMs` or `turn.toolIdleTimeoutMs`, or have a slow tool call `ctx.heartbeat()`.",
+    docs: '/chat/turns#timeouts',
   },
   'turn.in-progress': {
     status: 409,

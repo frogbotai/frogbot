@@ -11,12 +11,17 @@ import type { TurnClaim, TurnState } from './types.js';
 
 export const TURN_LEASE_DURATION = 60_000;
 export const TURN_HEARTBEAT_INTERVAL = 20_000;
+/** How often the instance running a turn checks its row for a Stop sent to another instance. */
+export const TURN_STOP_POLL_INTERVAL = 500;
+
+const localTurns = new Map<string, () => void>();
 
 type TurnDocument = {
   id: string;
   state: TurnState;
   attempt?: string | null;
   leaseUntil?: string | null;
+  stopRequestedAt?: string | null;
 };
 
 export async function findTurnState({
@@ -44,7 +49,7 @@ export async function findTurnState({
     req,
     collection: CHAT_TURNS_SLUG,
     where: rowWhere(turn),
-    data: { state, attempt: randomUUID(), leaseUntil: null },
+    data: { state, attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
   });
 
   return recovered ? state : findTurnState({ req, chatId });
@@ -62,7 +67,7 @@ export async function claimTurn({
   if ((await findTurnState({ req, chatId })) !== from) return undefined;
 
   const attempt = randomUUID();
-  const data = { state: 'running', attempt, leaseUntil: leaseUntil() };
+  const data = { state: 'running', attempt, leaseUntil: leaseUntil(), stopRequestedAt: null };
 
   const where: Where =
     from === 'awaiting'
@@ -121,19 +126,29 @@ export async function renewTurn({
   });
 }
 
-export function holdTurn({ req, claim }: { req: FrogBotRequest; claim: TurnClaim }): {
+export type TurnHold = {
   signal: AbortSignal;
   stop: () => void;
-} {
+  /** Whether someone stopped the turn with `requestStop`, on this instance or another. */
+  stopped: () => boolean;
+};
+
+export function holdTurn({ req, claim }: { req: FrogBotRequest; claim: TurnClaim }): TurnHold {
   const controller = new AbortController();
   const heartbeatReq = req.frogbot.createRequest({});
+  let stopped = false;
+
+  const stopTurn = () => {
+    stopped = true;
+    controller.abort(new DOMException('The turn was stopped.', 'AbortError'));
+  };
 
   const timer = setInterval(() => {
     void heartbeatReq
       .then((detached) => renewTurn({ req: detached, claim }))
       .then(
         (renewed) => {
-          if (!renewed) {
+          if (!renewed && !controller.signal.aborted) {
             controller.abort(frogbotError('turn.in-progress', 'The turn lease was lost.'));
           }
         },
@@ -146,9 +161,77 @@ export function holdTurn({ req, claim }: { req: FrogBotRequest; claim: TurnClaim
       );
   }, TURN_HEARTBEAT_INTERVAL);
 
-  timer.unref?.();
+  let polling = false;
 
-  return { signal: controller.signal, stop: () => clearInterval(timer) };
+  const poll = setInterval(() => {
+    if (polling || controller.signal.aborted) return;
+
+    polling = true;
+
+    void heartbeatReq
+      .then((detached) => findTurn({ req: detached, chatId: claim.chatId }))
+      .then(
+        (turn) => {
+          if (turn?.attempt === claim.attempt && turn.stopRequestedAt) stopTurn();
+        },
+        (error: unknown) => {
+          req.frogbot.logger.error({ err: error }, '[frogbot] Failed to check for a turn stop.');
+        },
+      )
+      .finally(() => {
+        polling = false;
+      });
+  }, TURN_STOP_POLL_INTERVAL);
+
+  timer.unref?.();
+  poll.unref?.();
+  localTurns.set(claim.attempt, stopTurn);
+
+  return {
+    signal: controller.signal,
+    stop: () => {
+      clearInterval(timer);
+      clearInterval(poll);
+      localTurns.delete(claim.attempt);
+    },
+    stopped: () => stopped,
+  };
+}
+
+/**
+ * Stops the running turn `turnId` (its claim's `attempt`) wherever it runs. The instance running
+ * it stops at once when that is this one, and within `TURN_STOP_POLL_INTERVAL` otherwise.
+ * Returns the turn running instead, or `null`, when `turnId` is no longer running.
+ */
+export async function requestStop({
+  req,
+  chatId,
+  turnId,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  turnId: string;
+}): Promise<{ stopped: true } | { stopped: false; currentTurnId: string | null }> {
+  const requested = await compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: runningWhere({ chatId, attempt: turnId }),
+    data: { stopRequestedAt: new Date().toISOString() },
+  });
+
+  if (requested) {
+    localTurns.get(turnId)?.();
+
+    return { stopped: true };
+  }
+
+  const turn = await findTurn({ req, chatId });
+
+  return {
+    stopped: false,
+    currentTurnId:
+      turn?.state === 'running' && !isExpired(turn.leaseUntil) ? (turn.attempt ?? null) : null,
+  };
 }
 
 export async function releaseTurn({
@@ -164,7 +247,7 @@ export async function releaseTurn({
     req,
     collection: CHAT_TURNS_SLUG,
     where: runningWhere(claim),
-    data: { state, attempt: randomUUID(), leaseUntil: null },
+    data: { state, attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
   });
 }
 
@@ -179,7 +262,7 @@ export async function closeAwaitingTurn({
     req,
     collection: CHAT_TURNS_SLUG,
     where: { and: [{ id: { equals: String(chatId) } }, { state: { equals: 'awaiting' } }] },
-    data: { state: 'idle', attempt: randomUUID(), leaseUntil: null },
+    data: { state: 'idle', attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
   });
 }
 

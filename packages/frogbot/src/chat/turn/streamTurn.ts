@@ -11,6 +11,7 @@ import { toCompactedModelMessages } from '../compaction/history.js';
 import { createCompactionParts } from '../compaction/stream.js';
 import { createMessageUsage, persistAssistantMessage } from '../messagePersistence.js';
 import { toolErrorText } from '../toolErrorText.js';
+import { detachedRequest } from './detachedRequest.js';
 import {
   findMessage,
   hasPendingParts,
@@ -22,6 +23,7 @@ import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
+import { turnWatchdog } from './timeouts.js';
 import { liveToolOutput } from './toolOutput.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
 
@@ -38,7 +40,13 @@ export type StreamTurnProps = {
   autoApprove?: boolean;
   /** `false` skips memory extraction after the turn. */
   remember?: false;
+  /** Stops the turn when it aborts, such as a JSON request's `req.signal`. */
   abortSignal?: AbortSignal;
+  /**
+   * The turn outlives its request: only Stop, the agent's `turn` timeouts or a lost lease end it
+   * early. Default: `true` without an `abortSignal`.
+   */
+  detached?: boolean;
   onError?: (error: unknown) => string;
 };
 
@@ -61,7 +69,7 @@ export function allClientTools(agent: AgentInstance): ClientToolsOption {
 }
 
 export async function streamTurn({
-  req,
+  req: requestReq,
   agent,
   claim,
   uiMessages,
@@ -72,13 +80,37 @@ export async function streamTurn({
   autoApprove,
   remember,
   abortSignal,
+  detached = !abortSignal,
   onError,
 }: StreamTurnProps): Promise<TurnStream> {
   const chatId = claim.chatId;
-  const turnReq = await req.frogbot.createRequest({ user: req.user, context: req.context });
+  const turnReq = await requestReq.frogbot.createRequest({
+    user: requestReq.user,
+    context: requestReq.context,
+  });
+
   const lease = holdTurn({ req: turnReq, claim });
+  const watchdog = detached ? turnWatchdog(agent.config.turn) : undefined;
   const checkpointFailure = new AbortController();
-  const signals = [lease.signal, checkpointFailure.signal, ...(abortSignal ? [abortSignal] : [])];
+  const turnSignal = AbortSignal.any([
+    lease.signal,
+    checkpointFailure.signal,
+    ...(abortSignal ? [abortSignal] : []),
+    ...(watchdog ? [watchdog.signal] : []),
+  ]);
+
+  const req = detachedRequest(requestReq, turnSignal);
+
+  const endHold = () => {
+    lease.stop();
+    watchdog?.stop();
+  };
+
+  const releaseIdle = async () => {
+    if ((await releaseTurn({ req: turnReq, claim, state: 'idle' })) && !lease.stopped()) {
+      await promoteQueuedMessage({ req: turnReq, chatId });
+    }
+  };
 
   const last = uiMessages.at(-1);
   const messageId = last?.role === 'assistant' ? last.id : generateId();
@@ -124,18 +156,18 @@ export async function streamTurn({
         clientTools,
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
-        onToolActivity: toolOutput.sink,
+        onToolActivity: (activity) => {
+          toolOutput.sink(activity);
+          watchdog?.tool(activity);
+        },
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
       }),
-      abortSignal: AbortSignal.any(signals),
+      abortSignal: turnSignal,
     });
   } catch (error) {
-    lease.stop();
-
-    if (await releaseTurn({ req: turnReq, claim, state: 'idle' })) {
-      await promoteQueuedMessage({ req: turnReq, chatId });
-    }
+    endHold();
+    await releaseIdle();
 
     throw error;
   }
@@ -146,8 +178,16 @@ export async function streamTurn({
     .pipeThrough(
       new TransformStream({
         transform: (part, controller) => {
+          watchdog?.part(part);
+
           if (part.type === 'error') {
             controller.error(part.error);
+
+            return;
+          }
+
+          if (part.type === 'abort' && watchdog?.signal.aborted) {
+            controller.error(watchdog.signal.reason);
 
             return;
           }
@@ -183,6 +223,7 @@ export async function streamTurn({
     generateId: () => messageId,
     onError: errorText,
     execute: ({ writer }) => {
+      writer.write({ type: 'data-turn', transient: true, data: { turnId: claim.attempt } });
       toolOutput.attach(writer);
 
       writer.merge(
@@ -221,7 +262,7 @@ export async function streamTurn({
 
         if (!hasPendingParts(responseMessage)) return;
 
-        lease.stop();
+        endHold();
 
         awaiting = await releaseTurn({ req: turnReq, claim, state: 'awaiting' });
       } catch (error) {
@@ -229,7 +270,7 @@ export async function streamTurn({
       }
     },
     onEnd: async ({ responseMessage }) => {
-      lease.stop();
+      endHold();
 
       try {
         if (responseMessage.parts.length > 0) {
@@ -245,9 +286,7 @@ export async function streamTurn({
           });
         }
       } finally {
-        if (!awaiting && (await releaseTurn({ req: turnReq, claim, state: 'idle' }))) {
-          await promoteQueuedMessage({ req: turnReq, chatId });
-        }
+        if (!awaiting) await releaseIdle();
       }
     },
   });

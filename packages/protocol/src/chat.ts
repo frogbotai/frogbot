@@ -18,9 +18,11 @@ export type TurnErrorCode =
   | 'turn.not-awaiting'
   | 'turn.not-found'
   | 'turn.not-queued'
+  | 'turn.not-running'
   | 'turn.nothing-to-compact'
   | 'turn.pending-calls'
   | 'turn.selection-unavailable'
+  | 'turn.timed-out'
   | 'turn.in-progress'
   | 'turn.write-conflict';
 
