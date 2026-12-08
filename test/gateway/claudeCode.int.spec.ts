@@ -331,18 +331,75 @@ describe('POST /v1/messages/count_tokens', () => {
     expect(headers.get('x-frogbot-token-count')).toBe('estimate');
   });
 
-  it('runs no hooks, so no usage row or cost is recorded', async () => {
+  it('runs beforeOperation but no usage hooks, so no usage row or cost is recorded', async () => {
+    const beforeOperation = vi.fn();
     const afterOperation = vi.fn();
     const beforeUpstream = vi.fn();
     const app = createApp({
       registry: mockRegistry(['openai']),
-      hooks: { afterOperation: [afterOperation], beforeUpstream: [beforeUpstream] },
+      hooks: {
+        beforeOperation: [beforeOperation],
+        afterOperation: [afterOperation],
+        beforeUpstream: [beforeUpstream],
+      },
     });
 
-    await postJson(app, '/v1/messages/count_tokens', { ...countBody, model: 'openai/gpt-6-sol' });
+    const { status } = await postJson(app, '/v1/messages/count_tokens', {
+      ...countBody,
+      model: 'openai/gpt-6-sol',
+    });
 
+    expect(status).toBe(200);
+    expect(beforeOperation).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: 'beforeOperation', operation: 'messages' }),
+    );
     expect(afterOperation).not.toHaveBeenCalled();
     expect(beforeUpstream).not.toHaveBeenCalled();
+  });
+
+  it('honours a beforeOperation auth hook before calling the provider', async () => {
+    const { fetch, calls } = fetchReturning([{ status: 200, body: { input_tokens: 42 } }]);
+    const app = createApp({
+      registry: realRegistry({
+        anthropic: { apiKey: 'sk-ant-server', baseURL: 'https://anthropic.test/v1', fetch },
+      }),
+      hooks: {
+        beforeOperation: [
+          ({ request }) => {
+            if (request?.headers.get('authorization') !== 'Bearer ok') {
+              throw Object.assign(new Error('Unauthorized'), { status: 401 });
+            }
+          },
+        ],
+      },
+    });
+
+    const { status } = await postJson(app, '/v1/messages/count_tokens', countBody);
+
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('signs Bedrock CountTokens with SigV4 when no API key is set', async () => {
+    const { fetch, calls } = fetchReturning([{ status: 200, body: { inputTokens: 9 } }]);
+    const app = createApp({
+      registry: realRegistry({
+        bedrock: {
+          region: 'us-east-1',
+          accessKeyId: 'AKIDEXAMPLE',
+          secretAccessKey: 'secret',
+          fetch,
+        },
+      }),
+    });
+
+    const { body } = await postJson(app, '/v1/messages/count_tokens', {
+      ...countBody,
+      model: 'bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    });
+
+    expect(body).toEqual({ input_tokens: 9 });
+    expect(calls[0]?.headers.get('authorization')).toMatch(/^AWS4-HMAC-SHA256/);
   });
 
   it('answers errors in the Anthropic format', async () => {

@@ -5,7 +5,7 @@ import { isClientAbort } from '../../errors/clientAbort.js';
 import { toAnthropicErrorResponse, toContentfulStatus } from '../../errors/envelope.js';
 import { RequestValidationError } from '../../errors/gatewayError.js';
 import { headersForError } from '../../errors/normalizeAiSdkError.js';
-import type { GatewayEnv } from '../../hooks.js';
+import { type GatewayEnv, runHooks } from '../../hooks.js';
 import { resolveLogger, serializeError } from '../../observability/logger.js';
 import { resolveModelAlias } from '../../providers/modelAlias.js';
 import { resolveProvider } from '../../providers/registry.js';
@@ -49,7 +49,8 @@ export function estimateInputTokens(body: Record<string, unknown>): number {
 
 /**
  * `POST /messages/count_tokens`: the provider's own count where it has one, else an estimate
- * flagged by {@link TOKEN_COUNT_HEADER}. Runs no hooks, so it writes no usage row and no cost.
+ * flagged by {@link TOKEN_COUNT_HEADER}. Runs `beforeOperation` hooks only, so auth and rate
+ * limits apply but no usage row or cost is written.
  */
 export function countTokensRoute(ctx: MessagesRouteContext) {
   const app = new Hono();
@@ -58,6 +59,17 @@ export function countTokensRoute(ctx: MessagesRouteContext) {
   app.post('/messages/count_tokens', async (c) => {
     const requestId = ensureRequestId(c.req.raw);
     const context = (c.env as GatewayEnv['Bindings'])?.context ?? {};
+
+    await runHooks(ctx.hooks?.beforeOperation, {
+      phase: 'beforeOperation',
+      operation: 'messages',
+      requestId,
+      startedAt: Date.now(),
+      context,
+      otel: {},
+      request: c.req.raw,
+    });
+
     const body = parseCountTokensRequest(await parseJsonBody(c, ctx.maxBodyBytes));
     const modelId = resolveModelAlias({
       model: body.model,
