@@ -34,6 +34,11 @@ export function getGroupValueKey(value: unknown): string {
   return cell === null || cell === undefined ? '' : getGroupKey(cell);
 }
 
+/** The column key of a configured `collapsed` value, typed by the group field: `'true'` on a checkbox is `true`. */
+export function getCollapsedKey(field: { type: string }, value: string): string {
+  return field.type === 'checkbox' ? getGroupKey(value === 'true') : getGroupValueKey(value);
+}
+
 /** The view's `where` narrowed to one group; no value matches records without one. */
 export function buildGroupWhere(
   where: unknown,

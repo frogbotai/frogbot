@@ -20,11 +20,29 @@ export type CalendarPreferenceValue = {
   mode?: string;
 };
 
+/** A calendar's modes when its view sets none. */
+export const CALENDAR_MODES: CalendarMode[] = ['month', 'week', 'day'];
+
+/**
+ * The configured modes a view can use: the valid ones, once each, in order, or `fallback` when none
+ * are, so a malformed `modes` that only warned in production still opens a working view.
+ */
+export function pickModes<TMode extends string>(
+  configured: unknown,
+  fallback: readonly TMode[],
+): TMode[] {
+  const valid = Array.isArray(configured)
+    ? configured.filter((mode): mode is TMode => fallback.includes(mode as TMode))
+    : [];
+
+  return valid.length ? [...new Set(valid)] : [...fallback];
+}
+
 /** The mode a calendar or timeline opens in: the URL's, then the person's last, then the view's default, then its first. */
 export function resolveCalendarMode<TMode extends string = CalendarMode>({
   configuredModes,
   defaultMode,
-  fallbackModes = ['month', 'week', 'day'] as TMode[],
+  fallbackModes = CALENDAR_MODES as TMode[],
   preferenceMode,
   queryMode,
 }: {

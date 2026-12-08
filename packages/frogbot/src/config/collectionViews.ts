@@ -4,11 +4,17 @@ import {
   type PayloadComponent,
 } from 'payload';
 
+type PaginationConfig = NonNullable<NonNullable<PayloadCollectionConfig['admin']>['pagination']>;
+
 import { validateAdminIcon } from '../admin/icons.js';
 import { getCellEditMode, getFieldKindType } from '../admin/views/cellEdit.js';
 import { SUMMARY_OPERATIONS, type SummaryKind } from '../admin/views/summary.js';
 import type { CollectionView, CollectionViewMetadata } from '../admin/views/types.js';
-import { findViewConfigProblems, reportViewConfigProblems } from '../admin/views/validate.js';
+import {
+  findViewConfigProblems,
+  isKnownViewType,
+  reportViewConfigProblems,
+} from '../admin/views/validate.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { Field, TabAsField } from '../fields/config/types.js';
 import { flattenTopLevelFields } from '../seams/config.js';
@@ -327,7 +333,7 @@ export function compileCollectionViews({
   }
 
   const slugs = new Set<string>();
-  const views = configured.map((view) => {
+  const named = configured.map((view) => {
     const slug = normalizeSlug(view.slug ?? view.type);
     if (!slug) {
       throw new Error(`[frogbot] Collection "${collection.slug}" has a view with an invalid slug.`);
@@ -350,6 +356,22 @@ export function compileCollectionViews({
     return { ...view, slug };
   });
 
+  validateUseAsDone(collection);
+  validatePanel(collection);
+
+  const collectionPagination = (source as { pagination?: PaginationConfig } | undefined)
+    ?.pagination;
+
+  reportViewConfigProblems(
+    findViewConfigProblems(collection, named, {
+      defaultLimit: LIST_DEFAULT_LIMIT,
+      listDefaultLimit: collectionPagination?.defaultLimit ?? LIST_DEFAULT_LIMIT,
+    }),
+  );
+
+  const known = named.filter((view) => isKnownViewType(view.type));
+  const views = known.length ? known : [{ ...DEFAULT_VIEW, slug: 'list' }];
+
   const fullPage = views.find((view) => view.type === 'custom' && view.shell === false);
   if (fullPage && views.length !== 1) {
     throw new Error(
@@ -368,13 +390,6 @@ export function compileCollectionViews({
       );
     }
   }
-
-  validateUseAsDone(collection);
-  validatePanel(collection);
-
-  reportViewConfigProblems(
-    findViewConfigProblems(collection, views, { defaultLimit: LIST_DEFAULT_LIMIT }),
-  );
 
   for (const view of views) {
     validateAdminIcon(view.icon);
@@ -500,8 +515,10 @@ export function compileCollectionViews({
     ...(list?.defaultSort ? { defaultSort: list.defaultSort } : {}),
     ...(list?.filter ? { baseFilter: () => list.filter } : {}),
     pagination: {
+      ...collectionPagination,
       ...list?.pagination,
-      defaultLimit: list?.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT,
+      defaultLimit:
+        list?.pagination?.defaultLimit ?? collectionPagination?.defaultLimit ?? LIST_DEFAULT_LIMIT,
     },
     ...(searchableFields ? { listSearchableFields: searchableFields } : {}),
     components,

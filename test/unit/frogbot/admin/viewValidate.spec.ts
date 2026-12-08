@@ -90,6 +90,7 @@ describe('view config validation', () => {
       problems({ type: 'list', defaultFields: ['titel', 'createdAt', 'status.x', 'actions'] }),
     ).toEqual([
       '[frogbot] Collection "tasks" list view "list" defaultFields names "titel", which is not a field. Did you mean "title"?',
+      '[frogbot] Collection "tasks" list view "list" defaultFields names "status.x", which is not a field.',
     ]);
   });
 
@@ -147,7 +148,7 @@ describe('view config validation', () => {
       '[frogbot] Collection "tasks" board view "board" collapsed names "dnoe", which is not a "status" value (todo, doing, done). Did you mean "done"?',
     ]);
     expect(problems({ type: 'board', groupBy: 'status', color: 'notes' })[0]).toContain(
-      'has color "notes", which must name a top-level select or radio field.',
+      'has color "notes", which must name a select or radio field.',
     );
   });
 
@@ -230,8 +231,8 @@ describe('view config validation', () => {
     };
 
     it('checks every segment of a defaultFields path, stopping at relationships', () => {
-      expect(problems({ type: 'list', defaultFields: ['meta.ownr'] }, nested)[0]).toContain(
-        'defaultFields names "meta.ownr", which is not a field. Did you mean "meta.priority"?',
+      expect(problems({ type: 'list', defaultFields: ['meta.priorty'] }, nested)[0]).toContain(
+        'defaultFields names "meta.priorty", which is not a field. Did you mean "meta.priority"?',
       );
       expect(problems({ type: 'list', defaultFields: ['title.x'] }, nested)).toHaveLength(1);
       expect(

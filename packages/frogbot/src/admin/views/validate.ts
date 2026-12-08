@@ -96,8 +96,11 @@ export function didYouMean(value: string, options: readonly string[]): string {
 const UPLOAD_FIELDS = [
   'filename',
   'filesize',
+  'focalX',
+  'focalY',
   'height',
   'mimeType',
+  'original',
   'prefix',
   'thumbnailURL',
   'url',
@@ -115,28 +118,90 @@ function authorshipNames({ authorship }: CollectionConfig): string[] {
   ];
 }
 
-function topLevelNames(collection: CollectionConfig): string[] {
+function authNames({ auth }: CollectionConfig): string[] {
+  if (!auth) return [];
+
+  const options = auth === true ? {} : auth;
+
+  return [
+    'email',
+    'username',
+    ...(options.verify ? ['_verified'] : []),
+    ...((options.maxLoginAttempts ?? 5) > 0 ? ['loginAttempts', 'lockUntil'] : []),
+  ];
+}
+
+const NESTING_BUILT_INS = ['createdBy', 'folder', 'original', 'updatedBy', 'variants'];
+
+function builtInNames(collection: CollectionConfig): string[] {
   return [
     'id',
     ...(collection.timestamps === false ? [] : ['createdAt', 'updatedAt']),
     ...(collection.upload || collection.file ? UPLOAD_FIELDS : []),
-    ...(collection.auth ? ['email', 'username'] : []),
+    ...authNames(collection),
     ...authorshipNames(collection),
     ...(collection.versions && typeof collection.versions === 'object' && collection.versions.drafts
       ? ['_status']
       : []),
     ...(collection.trash ? ['deletedAt'] : []),
     ...(collection.folders ? ['folder'] : []),
-    ...flattenTopLevelFields(collection.fields, { keepPresentationalFields: true }).flatMap(
-      (field) => ('name' in field && field.name ? [field.name] : []),
-    ),
   ];
 }
 
-function findTopLevel(collection: CollectionConfig, name: string): Field | TabAsField | undefined {
-  return flattenTopLevelFields(collection.fields).find(
-    (field) => 'name' in field && field.name === name,
+function namedFields(fields: Field[]): (Field | TabAsField)[] {
+  return flattenTopLevelFields(fields, { keepPresentationalFields: true }).filter(
+    (field) => 'name' in field && Boolean(field.name),
   );
+}
+
+function nameOf(field: Field | TabAsField): string {
+  return 'name' in field && field.name ? field.name : '';
+}
+
+type PathMatch = { field?: Field | TabAsField; ok: true } | { names: string[]; ok: false };
+
+function matchPath(
+  collection: CollectionConfig,
+  path: string,
+  { builtIns = builtInNames(collection), throughRelations = false } = {},
+): PathMatch {
+  const [first = '', ...rest] = path.split('.');
+  const top = namedFields(collection.fields).find((candidate) => nameOf(candidate) === first);
+
+  if (!top) {
+    const builtIn = builtIns.includes(first);
+
+    return builtIn && (rest.length === 0 || NESTING_BUILT_INS.includes(first))
+      ? { ok: true }
+      : {
+          names: [...builtIns, ...namedFields(collection.fields).map(nameOf)],
+          ok: false,
+        };
+  }
+
+  let field: Field | TabAsField = top;
+
+  for (const [index, segment] of rest.entries()) {
+    if (throughRelations && (field.type === 'relationship' || field.type === 'upload')) {
+      return { field, ok: true };
+    }
+
+    const parent = [first, ...rest.slice(0, index)].join('.');
+    const children: (Field | TabAsField)[] = 'fields' in field ? namedFields(field.fields) : [];
+    const next: Field | TabAsField | undefined = children.find(
+      (candidate) => nameOf(candidate) === segment,
+    );
+
+    if (!next) return { names: children.map((child) => `${parent}.${nameOf(child)}`), ok: false };
+
+    field = next;
+  }
+
+  return { field, ok: true };
+}
+
+function notAField(match: PathMatch, path: string): string {
+  return match.ok ? '' : `, which is not a field.${didYouMean(path, match.names)}`;
 }
 
 function checkKeys(view: View, problems: string[], prefix: string) {
@@ -202,14 +267,12 @@ function checkModes(view: View, problems: string[], prefix: string) {
 }
 
 function checkFields(collection: CollectionConfig, view: View, problems: string[], prefix: string) {
-  const names = topLevelNames(collection);
-
   for (const path of view.defaultFields ?? []) {
-    const [name = ''] = String(path).split('.');
+    const match = matchPath(collection, String(path), { throughRelations: true });
 
-    if (!names.includes(name)) {
+    if (!match.ok) {
       problems.push(
-        `${prefix} defaultFields names "${String(path)}", which is not a field.${didYouMean(name, names)}`,
+        `${prefix} defaultFields names "${String(path)}"${notAField(match, String(path))}`,
       );
     }
   }
@@ -242,6 +305,13 @@ function checkPagination(view: View, problems: string[], prefix: string, fallbac
   }
 }
 
+function columnValues(field: Field | TabAsField | undefined): string[] | undefined {
+  if (field?.type === 'checkbox') return ['true', 'false'];
+  if (field?.type !== 'select' && field?.type !== 'radio') return undefined;
+
+  return field.options.map((option) => (typeof option === 'string' ? option : option.value));
+}
+
 function checkCollapsed(
   collection: CollectionConfig,
   view: View,
@@ -258,18 +328,24 @@ function checkCollapsed(
     return;
   }
 
-  const field = view.groupBy ? findTopLevel(collection, view.groupBy) : undefined;
+  const match = view.groupBy ? matchPath(collection, view.groupBy) : undefined;
 
-  if (field?.type !== 'select' && field?.type !== 'radio') return;
+  if (!match?.ok || !match.field) return;
 
-  const values = field.options.map((option) =>
-    typeof option === 'string' ? option : option.value,
-  );
+  const values = columnValues(match.field);
+
+  if (!values) {
+    problems.push(
+      `${prefix} collapsed only works when groupBy is a select, radio or checkbox field.`,
+    );
+
+    return;
+  }
 
   for (const value of collapsed as string[]) {
     if (!values.includes(value)) {
       problems.push(
-        `${prefix} collapsed names "${value}", which is not a "${field.name}" value (${values.join(', ')}).${didYouMean(value, values)}`,
+        `${prefix} collapsed names "${value}", which is not a "${view.groupBy}" value (${values.join(', ')}).${didYouMean(value, values)}`,
       );
     }
   }
@@ -278,13 +354,13 @@ function checkCollapsed(
 function checkColor(collection: CollectionConfig, view: View, problems: string[], prefix: string) {
   if (view.type !== 'board' || !view.color) return;
 
-  const field = findTopLevel(collection, view.color);
+  const match = matchPath(collection, view.color, { builtIns: [] });
 
-  if (field?.type !== 'select' && field?.type !== 'radio') {
-    problems.push(
-      `${prefix} has color "${view.color}", which must name a top-level select or radio field.${didYouMean(view.color, topLevelNames(collection))}`,
-    );
-  }
+  if (match.ok && (match.field?.type === 'select' || match.field?.type === 'radio')) return;
+
+  problems.push(
+    `${prefix} has color "${view.color}", which must name a select or radio field.${match.ok ? '' : didYouMean(view.color, match.names)}`,
+  );
 }
 
 function checkPanel(collection: CollectionConfig, problems: string[]) {
@@ -301,38 +377,57 @@ function checkPanel(collection: CollectionConfig, problems: string[]) {
     return;
   }
 
-  const names = topLevelNames(collection).filter((name) => name !== 'id');
+  const builtIns = builtInNames(collection).filter((name) => name !== 'id');
 
   for (const path of hidden as string[]) {
-    const [name = ''] = path.split('.');
+    const match = matchPath(collection, path, { builtIns });
 
-    if (!names.includes(name)) {
-      problems.push(`${prefix} names "${path}", which is not a field.${didYouMean(name, names)}`);
+    if (!match.ok) {
+      problems.push(`${prefix} names "${path}"${notAField(match, path)}`);
     } else if (panel.properties?.includes(path)) {
       problems.push(`${prefix} names "${path}", which admin.panel.properties also lists.`);
     }
   }
 }
 
+/** Whether a view's `type` is one FrogBot knows, so a typo in a JS config never reaches a lookup. */
+export function isKnownViewType(type: unknown): type is CollectionView['type'] {
+  return typeof type === 'string' && Object.prototype.hasOwnProperty.call(VIEW_KEYS, type);
+}
+
 /**
  * The problems in a collection's view and panel config that TypeScript can't catch in a JS config
- * or a cast: unknown and retired keys, modes, field names, page sizes, collapsed columns and panel
+ * or a cast: unknown view types, unknown and retired keys, modes, field names, page sizes, collapsed columns and panel
  * fields, each with a "Did you mean" where one is close.
  */
 export function findViewConfigProblems(
   collection: CollectionConfig,
   views: View[],
-  { defaultLimit }: { defaultLimit: number },
+  {
+    defaultLimit,
+    listDefaultLimit = defaultLimit,
+  }: { defaultLimit: number; listDefaultLimit?: number },
 ): string[] {
   const problems: string[] = [];
 
   for (const view of views) {
-    const prefix = `[frogbot] Collection "${collection.slug}" ${view.type} view "${view.slug}"`;
+    const prefix = `[frogbot] Collection "${collection.slug}" ${String(view.type)} view "${view.slug}"`;
+
+    if (!isKnownViewType(view.type)) {
+      problems.push(
+        `${prefix} has an unknown type "${String(view.type)}".${didYouMean(String(view.type), Object.keys(VIEW_KEYS))}`,
+      );
+
+      continue;
+    }
+
+    const opening =
+      view.type === 'gallery' ? 25 : view.type === 'list' ? listDefaultLimit : defaultLimit;
 
     checkKeys(view, problems, prefix);
     checkModes(view, problems, prefix);
     checkFields(collection, view, problems, prefix);
-    checkPagination(view, problems, prefix, view.type === 'gallery' ? 25 : defaultLimit);
+    checkPagination(view, problems, prefix, opening);
     checkCollapsed(collection, view, problems, prefix);
     checkColor(collection, view, problems, prefix);
   }

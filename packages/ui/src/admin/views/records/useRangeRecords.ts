@@ -44,7 +44,7 @@ export type UseRangeRecordsProps<T extends Dated> = {
   rangeWhere: (range: RecordRange) => Record<string, unknown>;
   /** The collection's lexical search index, ORed into search as ranked matches. */
   searchIndex?: string;
-  /** The order rows load in, as fields joined by commas with `-` for descending. */
+  /** The order rows load in, as fields joined by commas with `-` for descending; ties go by `start`. */
   sort?: string;
   /** The start date's path, used to find the next record after an empty range. */
   start: string;
@@ -140,7 +140,10 @@ export function useRangeRecords<T extends Dated>({
           depth: 1,
           limit,
           pagination: false,
-          sort,
+          sort:
+            sort && !sort.split(',').some((key) => key.replace(/^-/, '') === start)
+              ? `${sort},${start}`
+              : sort,
           where: { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) },
         },
         signal,

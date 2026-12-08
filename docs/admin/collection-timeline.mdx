@@ -23,7 +23,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `defaultMode` | `TimelineMode` | No; the first of `modes` | The zoom level a person who hasn't picked one opens on. Must be one of `modes`. |
 | `filter` | `Where` | No | Invisible base filter applied to every timeline query, as plain data. |
 | `defaultFields` | `string[]` | No | Fields listed in each bar's tooltip under the title, as `Label: value` lines. The bar itself shows the title. |
-| `defaultSort` | `Sort` (`string \| string[]`) | No; bars stack by start date | Orders the bars within each band, top first. A bar still moves down a row only when it would overlap one above it. |
+| `defaultSort` | `Sort` (`string \| string[]`) | No; bars stack by start date | Orders the bars within each band, top first, with ties by start date. A bar still moves down a row only when it would overlap one above it. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the timeline without replacing collection operation access. |
 | `components` | `ViewComponents & TimelineComponents` | No | Configures shared view slots and timeline components. |
 
@@ -70,17 +70,17 @@ export const Tasks: CollectionConfig = {
 }
 ```
 
-Startup checks the view's settings. In development a problem stops startup with a message naming the view and key; in production it is logged as a warning and the app starts.
+Startup checks the view's settings, with a message naming the view and key. `start`, `end`, `color` and `groupBy` are what the timeline draws with, so a problem with one always stops startup. The rest stop startup in development; in production they are logged as a warning and the app starts, keeping the valid modes (or all three when none are valid).
 
-| Setting | Must resolve to |
-| --- | --- |
-| `start`, `end` | Date fields. |
-| `color` | A select or radio field. |
-| `groupBy` | A field a board can group by. |
-| `modes` | A non-empty list of distinct `'day'`, `'week'`, and `'month'` values. |
-| `defaultMode` | One of `modes`. |
-| `defaultFields` | Field names. |
-| Every other key | A key the timeline takes. A misspelled key names the closest one, and `scales` says to use `modes`. |
+| Setting | Must resolve to | In production |
+| --- | --- | --- |
+| `start`, `end` | Date fields. | Stops startup. |
+| `color` | A select or radio field. | Stops startup. |
+| `groupBy` | A field a board can group by. | Stops startup. |
+| `modes` | A non-empty list of distinct `'day'`, `'week'`, and `'month'` values. | Warns. |
+| `defaultMode` | One of `modes`. | Warns. |
+| `defaultFields` | Field names. | Warns. |
+| Every other key | A key the timeline takes. A misspelled key names the closest one, and `scales` says to use `modes`. | Warns. |
 
 Nested fields use dot paths such as `schedule.startsAt`.
 

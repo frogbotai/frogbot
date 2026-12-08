@@ -16,8 +16,8 @@ Add a board entry to `admin.views` to show documents as cards grouped into colum
 | `label` | `string` | No; defaults to `'Board'` | Label on the view's tab. |
 | `icon` | `AdminIcon` | No; `'kanban'` | Icon on the view's tab. |
 | `groupBy` | `string` | No | Dot path to the field that determines each card's column. Columns follow the list's [grouping rules](/configuration/collections#grouping): option order for select and radio fields, true then false for a checkbox, and the values present for other fields. |
-| `collapsed` | `string[]` | No | Column values collapsed to a strip for a person who hasn't chosen, such as `['done']`. Their own choice wins until **Reset to default**. With a select or radio `groupBy`, each value must be one of its options. Applies while the board is grouped by its configured `groupBy`. |
-| `color` | `string` | No | A top-level select or radio field. When it has [option colors](/fields/select#option-colors), each card's left edge takes its option's color, as on the calendar and timeline. |
+| `collapsed` | `string[]` | No | Column values collapsed to a strip for a person who hasn't chosen, such as `['done']`. Their own choice wins until **Reset to default**. `groupBy` must be a select, radio or checkbox field, and each value one of its options (`'true'` or `'false'` for a checkbox). Applies while the board is grouped by its configured `groupBy`. |
+| `color` | `string` | No | A select or radio field. Nested fields use dot paths such as `meta.priority`. When it has [option colors](/fields/select#option-colors), each card's left edge takes its option's color, as on the calendar and timeline. |
 | `defaultFields` | `string[]` | No | Dot paths to the fields rendered on each card, in display order. |
 | `useAsThumbnail` | `string \| false` | No; the collection's `useAsThumbnail` | Upload field shown as each card's image, or `false` for none. See [Card images](/configuration/collections#card-images). |
 | `thumbnailFit` | `'cover' \| 'contain'` | No; `'cover'` | `'cover'` fills the image area and crops. `'contain'` fits the whole image, for logos. |

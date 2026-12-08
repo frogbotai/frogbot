@@ -10,6 +10,7 @@ import { CalendarPreference } from '../Calendar/CalendarPreference.client.js';
 import {
   type CalendarPreferenceValue,
   isDateOnly,
+  pickModes,
   resolveCalendarDate,
   resolveCalendarMode,
 } from '../Calendar/data.js';
@@ -46,7 +47,7 @@ export async function TimelineView(input: AdminViewServerProps) {
   const queryMode = typeof urlQuery.mode === 'string' ? urlQuery.mode : undefined;
   const queryDate = typeof urlQuery.date === 'string' ? urlQuery.date : undefined;
   const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
-  const scales = timeline.modes?.length ? timeline.modes : TIMELINE_SCALES;
+  const scales = pickModes(timeline.modes, TIMELINE_SCALES);
 
   const scale = resolveCalendarMode({
     configuredModes: scales,

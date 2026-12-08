@@ -12,7 +12,7 @@ import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbna
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
-import { getGroupValueKey } from '../groups/keys.js';
+import { getCollapsedKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
@@ -181,7 +181,9 @@ export async function BoardView(input: AdminViewServerProps) {
         color={board.color}
         columnState={getBoardColumnState(
           preferenceValue,
-          groupBy === board.groupBy ? (board.collapsed ?? []).map(getGroupValueKey) : [],
+          groupBy === board.groupBy
+            ? (board.collapsed ?? []).map((value) => getCollapsedKey(groupField, value))
+            : [],
         )}
         columns={columns}
         filter={board.filter}
