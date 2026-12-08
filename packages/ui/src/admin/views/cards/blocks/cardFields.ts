@@ -79,11 +79,19 @@ export function resolveCardDates(
 /**
  * How a card's due date reads: red once it passes, amber today and tomorrow, plain otherwise. A
  * done record's date is always plain (muted by the card). `days` counts from today in the viewer's
- * zone, as `formatRecordDate` returns it.
+ * zone, as `formatRecordDate` returns it; `passed` says a due time today is already behind now.
  */
-export function cardDateTone(days: number, done: boolean): 'normal' | 'overdue' | 'soon' {
+export function cardDateTone({
+  days,
+  done,
+  passed = false,
+}: {
+  days: number;
+  done: boolean;
+  passed?: boolean;
+}): 'normal' | 'overdue' | 'soon' {
   if (done) return 'normal';
-  if (days < 0) return 'overdue';
+  if (days < 0 || passed) return 'overdue';
   if (days < 2) return 'soon';
 
   return 'normal';

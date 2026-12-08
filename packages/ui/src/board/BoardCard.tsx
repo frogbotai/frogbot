@@ -46,6 +46,7 @@ export function BoardCard({
     <div
       {...draggable.attributes}
       {...draggable.listeners}
+      aria-disabled={undefined}
       aria-current={current || undefined}
       aria-label={label}
       aria-roledescription="card"

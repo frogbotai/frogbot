@@ -26,12 +26,17 @@ const fields: Field[] = [
 
 describe('cardDateTone', () => {
   it('is overdue before today, soon today and tomorrow, normal later, and normal once done', () => {
-    expect(cardDateTone(-1, false)).toBe('overdue');
-    expect(cardDateTone(0, false)).toBe('soon');
-    expect(cardDateTone(1, false)).toBe('soon');
-    expect(cardDateTone(2, false)).toBe('normal');
-    expect(cardDateTone(-3, true)).toBe('normal');
-    expect(cardDateTone(0, true)).toBe('normal');
+    expect(cardDateTone({ days: -1, done: false })).toBe('overdue');
+    expect(cardDateTone({ days: 0, done: false })).toBe('soon');
+    expect(cardDateTone({ days: 1, done: false })).toBe('soon');
+    expect(cardDateTone({ days: 2, done: false })).toBe('normal');
+    expect(cardDateTone({ days: -3, done: true })).toBe('normal');
+    expect(cardDateTone({ days: 0, done: true })).toBe('normal');
+  });
+
+  it('is overdue today once the due time has passed, unless done', () => {
+    expect(cardDateTone({ days: 0, done: false, passed: true })).toBe('overdue');
+    expect(cardDateTone({ days: 0, done: true, passed: true })).toBe('normal');
   });
 });
 

@@ -256,7 +256,7 @@ function defaultText({
  * (Payload stores those at 12:00 UTC, so the day is the same in every zone), else the viewer's, so the server and the
  * browser write the same text for the same `timeZone` and `now`. `overdue` is set for a day or
  * date-and-time value before today on a record that isn't done (`done: false`). `card` hides
- * the default time except today or tomorrow away from midnight ("Today 3:00 PM", "Dec 20").
+ * the default time except today or tomorrow away from midnight ("Today 3 PM", "Dec 20").
  * Returns `undefined` for a value that isn't a date.
  */
 export function formatRecordDate(

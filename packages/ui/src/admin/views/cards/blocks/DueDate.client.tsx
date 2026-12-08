@@ -14,7 +14,7 @@ import { cardDateTone, findCardField } from './cardFields.js';
 
 /**
  * A due date as every view writes it ("Dec 11", "Tomorrow", the field's own `displayFormat`
- * first), with the time only today or tomorrow ("Today 3:00 PM"), after a calendar icon. Red once it passes, amber today and tomorrow,
+ * first), with the time only today or tomorrow ("Today 3 PM"), after a calendar icon. Red once it passes, amber today and tomorrow,
  * muted on a done record. With `start` on another day it reads as a range: "Dec 7 – 11".
  */
 export function DueDate({
@@ -61,7 +61,10 @@ export function DueDate({
 
   const appearance = dateField.admin?.date?.pickerAppearance;
   const dated = appearance !== 'monthOnly' && appearance !== 'timeOnly';
-  const tone = done ? 'done' : dated ? cardDateTone(date.days, false) : 'normal';
+  const passed =
+    appearance === 'dayAndTime' && Date.parse(date.dateTime) < new Date(context.now).getTime();
+
+  const tone = done ? 'done' : dated ? cardDateTone({ days: date.days, done, passed }) : 'normal';
 
   return (
     <span className={`fb-card__date fb-card__date--${tone}`} data-field={path}>
