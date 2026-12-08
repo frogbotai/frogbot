@@ -175,7 +175,7 @@ test('typing starts an edit, Tab saves and moves on, wrapping to the next row', 
   await page.keyboard.press('Tab');
 
   await expect(editor(firstRow.locator('td'))).toHaveCount(0);
-  await expect(editor(nextRow.locator('td.cell-company'))).toHaveCount(1);
+  await expect(editor(nextRow.locator('td.cell-name'))).toHaveCount(1);
   await page.keyboard.press('Escape');
 
   expect((await stored(page, 'deals', second.id)).amount).toBe(2);
