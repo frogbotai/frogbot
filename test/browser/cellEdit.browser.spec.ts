@@ -274,6 +274,7 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
   await expect(editor(amount).locator('input')).toHaveValue('42');
 
   await page.context().setOffline(false);
+  await page.waitForFunction(() => navigator.onLine);
   await message.getByRole('button', { name: 'Retry' }).click();
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).amount).toBe(42);
   await expect(message).toHaveCount(0);
