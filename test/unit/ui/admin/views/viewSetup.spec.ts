@@ -12,8 +12,9 @@ const { clearStoredLimit, isFreshQuery, mergeViewSetup, pickViewSetup, resolveVi
 
 const count = vi.fn();
 const req = { payload: { count }, user: { collection: 'users', id: 'u1' } } as never;
-const queryError = () =>
+const queryError = (paths: string[] = []) =>
   Object.assign(new Error('The following path cannot be queried'), {
+    data: paths.map((path) => ({ path })),
     name: 'QueryError',
   });
 
@@ -177,6 +178,73 @@ describe('view setups', () => {
 
     expect(mocks.upsertPreferences).not.toHaveBeenCalled();
     expect(setup.refusedWhere).toEqual(['renamed']);
+    expect(setup.query).toEqual({ sort: 'title' });
+  });
+
+  it('names only the fields Payload refused', async () => {
+    count.mockRejectedValue(queryError(['owner']));
+
+    mocks.getPreferences.mockResolvedValue({
+      id: 1,
+      value: {
+        where: { or: [{ and: [{ status: { equals: 'done' } }, { owner: { equals: 'x' } }] }] },
+      },
+    });
+
+    const setup = await resolveViewSetup({
+      clearRefused: false,
+      collectionSlug: 'tasks',
+      query: {},
+      req,
+      viewSlug: 'list',
+    });
+
+    expect(setup.refusedWhere).toEqual(['owner']);
+  });
+
+  it('checks a stored filter again on a redirect that announces it, and keeps one that works', async () => {
+    const where = { title: { like: 'a' } };
+
+    mocks.getPreferences.mockResolvedValue({ id: 1, value: { sort: 'title', where } });
+
+    mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
+      Promise.resolve(customMerge({ sort: 'title', where }, value)),
+    );
+
+    const setup = await resolveViewSetup({
+      checkStoredWhere: true,
+      clearRefused: false,
+      collectionSlug: 'tasks',
+      query: { sort: 'title', where },
+      req,
+      viewSlug: 'list',
+    });
+
+    expect(setup.refusedWhere).toBeUndefined();
+    expect(setup.preference).toEqual({ sort: 'title', where });
+  });
+
+  it('keeps a refused stored filter through the announcing redirect, so a repeat render still names it', async () => {
+    const where = { renamed: { equals: 'x' } };
+
+    count.mockRejectedValue(queryError(['renamed']));
+    mocks.getPreferences.mockResolvedValue({ id: 1, value: { sort: 'title', where } });
+
+    mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
+      Promise.resolve(customMerge({ sort: 'title', where }, value)),
+    );
+
+    const setup = await resolveViewSetup({
+      checkStoredWhere: true,
+      clearRefused: false,
+      collectionSlug: 'tasks',
+      query: { sort: 'title' },
+      req,
+      viewSlug: 'list',
+    });
+
+    expect(setup.refusedWhere).toEqual(['renamed']);
+    expect(setup.preference).toEqual({ sort: 'title', where });
     expect(setup.query).toEqual({ sort: 'title' });
   });
 

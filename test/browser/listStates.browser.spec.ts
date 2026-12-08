@@ -188,6 +188,62 @@ test('a saved filter that no longer applies is cleared with a notice', async ({ 
   await expect(page).not.toHaveURL(/droppedFilter/);
 });
 
+async function storedView(page: Page): Promise<Record<string, unknown> | undefined> {
+  const response = await page.request.get('/api/payload-preferences/collection-tasks-view-list');
+
+  return response.ok()
+    ? ((await response.json()) as { value?: Record<string, unknown> }).value
+    : undefined;
+}
+
+const nextFrames = (page: Page) =>
+  page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+
+test('a crafted droppedFilter link neither announces nor clears a saved filter that works', async ({
+  page,
+}) => {
+  const where = { or: [{ and: [{ title: { like: 'a' } }] }] };
+
+  await savedView(page, { sort: 'title', where });
+  await page.goto(`${tasks}?droppedFilter=title`);
+  await expect(rows(page).first()).toBeVisible();
+  await nextFrames(page);
+
+  await expect(page.getByText(/no longer applies/)).toHaveCount(0);
+  expect((await storedView(page))?.where).toEqual(where);
+});
+
+test('a saved filter with one stale field names that field, through the redirect', async ({
+  page,
+}) => {
+  await savedView(page, {
+    sort: 'title',
+    where: { or: [{ and: [{ title: { like: 'a' } }, { nope: { equals: '1' } }] }] },
+  });
+
+  await page.goto(tasks);
+
+  await expect(
+    page.getByText('Your saved filter on "Nope" no longer applies and was cleared.'),
+  ).toBeVisible();
+  await expect(rows(page).first()).toBeVisible();
+  await expect.poll(async () => (await storedView(page))?.where).toBeUndefined();
+  expect((await storedView(page))?.sort).toBe('title');
+});
+
+test('filters in words keep and/or nesting', async ({ page }) => {
+  await page.goto(
+    `${tasks}?where[title][equals]=nothing-here&where[or][0][status][equals]=todo&where[or][1][status][equals]=done`,
+  );
+
+  const empty = page.getByRole('status').filter({ hasText: 'No tasks match these filters' });
+
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText('Title is nothing-here and (');
+});
+
 test('the empty and error states fit a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
 
