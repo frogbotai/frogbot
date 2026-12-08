@@ -680,7 +680,7 @@ test.describe('views and shell', () => {
     const card = page.locator('.frog-board__card', { hasText: 'Write the homepage copy' });
 
     await expect(card.locator('.fb-card__meta .fb-card__avatar')).toHaveCount(1);
-    await expect(card.locator('.fb-card__avatar')).toHaveAttribute('title', 'Browser Tester');
+    await expect(card.locator('.fb-card__avatar')).toHaveAttribute('aria-label', 'Browser Tester');
     await expect(card.locator('.fb-card__meta')).toHaveText(/^BT[A-Z][a-z]{2} \d{1,2}$/);
     await expect(page.locator('.frog-board .fb-card__field-label')).toHaveCount(0);
 

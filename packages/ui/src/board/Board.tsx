@@ -30,6 +30,8 @@ export type BoardProps<T> = UseBoardProps<T> & {
   /** Each column's load state; a column not listed is ready. */
   columnStatus?: Record<string, BoardColumnStatus>;
   emptyLabel?: string;
+  /** A card's usual height in pixels, for the columns' virtual scrolling. */
+  estimateSize?: number;
   hasMore?: Record<string, boolean>;
   onColumnStateChange?: (state: BoardColumnState) => void;
   onReachEnd?: (key: string) => void;
@@ -84,6 +86,7 @@ export function Board<T>(props: BoardProps<T>) {
                 columnKey={column.key}
                 count={props.totals?.[column.key]}
                 emptyLabel={props.emptyLabel}
+                estimateSize={props.estimateSize}
                 end={props.renderColumnEnd?.(info)}
                 error={
                   props.columnStatus?.[column.key] === 'error'

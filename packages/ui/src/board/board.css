@@ -194,17 +194,37 @@
   .frog-board__card {
     background: var(--card);
     border: 1px solid var(--special-border-translucent);
-    border-radius: 6px;
+    border-radius: 8px;
     box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 8%, transparent);
-    cursor: grab;
+    cursor: pointer;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px;
+    gap: 6px;
+    padding: 10px 12px;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease,
+      transform 80ms ease;
   }
 
-  .frog-board__card:active {
-    cursor: grabbing;
+  @media (hover: hover) {
+    .frog-board__card:not(.frog-board__inline, .fb-record--selected):hover {
+      border-color: var(--special-border-translucent-strong);
+      box-shadow: 0 2px 6px color-mix(in srgb, var(--color-text) 10%, transparent);
+    }
+
+    .frog-board__card[data-drag-disabled]:not(.frog-board__inline):hover {
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 8%, transparent);
+    }
+  }
+
+  .frog-board__card:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: 2px;
+  }
+
+  .frog-board__card:not(.frog-board__inline):active {
+    transform: scale(0.99);
   }
 
   .frog-board__card--dragging {
@@ -226,7 +246,8 @@
     top: 0;
   }
 
-  .frog-board__overlay .frog-board__card {
+  .frog-board__overlay .frog-board__card,
+  .frog-board__overlay .frog-board__card:hover {
     border-color: var(--color-text-tertiary);
     box-shadow: 0 8px 24px color-mix(in srgb, var(--color-text) 25%, transparent);
     cursor: grabbing;
@@ -320,9 +341,23 @@
     outline: var(--accessibility-outline);
   }
 
-  .frog-board__card--edged {
+  .frog-board__card--edged,
+  .frog-board__card--edged[data-drag-disabled]:hover {
     box-shadow:
       inset 3px 0 0 var(--frog-board-card-edge),
       0 1px 2px color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+
+  @media (hover: hover) {
+    .frog-board__card--edged:not([data-drag-disabled], .fb-record--selected):hover {
+      box-shadow:
+        inset 3px 0 0 var(--frog-board-card-edge),
+        0 2px 6px color-mix(in srgb, var(--color-text) 10%, transparent);
+    }
+  }
+
+  /* Images on board cards are shorter, so a card stays card-shaped. */
+  .frog-board__card {
+    --fb-card-image-height: 120px;
   }
 }

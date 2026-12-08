@@ -755,3 +755,36 @@ test('waits for a pending save before leaving through the sidebar', async ({ pag
   await expect(page).toHaveURL(new RegExp(`/collections/${tasksSlug}`));
   await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
 });
+
+test('a card lifts on hover, rings on keyboard focus only, and names itself with its column', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Write the pricing FAQ' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const card = column(page, 'Todo').locator('.frog-board__card', {
+    hasText: 'Write the pricing FAQ',
+  });
+
+  await expect(card).toHaveAttribute('aria-label', 'Write the pricing FAQ, Todo');
+  await expect(card).toHaveAttribute('aria-roledescription', 'card');
+  await expect(card).toHaveCSS('cursor', 'pointer');
+
+  const idle = await card.screenshot();
+  const resting = await card.evaluate((element) => getComputedStyle(element).boxShadow);
+
+  await card.hover();
+
+  await expect
+    .poll(() => card.evaluate((element) => getComputedStyle(element).boxShadow))
+    .not.toBe(resting);
+  expect((await card.screenshot()).equals(idle)).toBe(false);
+
+  await page.mouse.move(0, 0);
+  await expect(card).not.toHaveCSS('outline-style', 'solid');
+  await card.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(card).toBeFocused();
+  await expect(card).toHaveCSS('outline-style', 'solid');
+});

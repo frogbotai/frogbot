@@ -26,7 +26,13 @@ export type RecordDateContext = {
 };
 
 /** A date as every view shows it. */
-export type RecordDate = { dateTime: string; overdue: boolean; text: string };
+export type RecordDate = {
+  dateTime: string;
+  /** Days from today in the viewer's zone: `0` today, `1` tomorrow, `-1` yesterday. */
+  days: number;
+  overdue: boolean;
+  text: string;
+};
 
 /** The app's date settings, as FrogBot stores them on the admin config. */
 export type DateSettings = { dateFormat?: string; weekStartsOn?: WeekDay };
@@ -190,6 +196,7 @@ function timeAgo(elapsed: number, locale: string): string | undefined {
 }
 
 function defaultText({
+  card,
   instant,
   kind,
   locale,
@@ -197,6 +204,7 @@ function defaultText({
   nowWall,
   wall,
 }: {
+  card?: boolean;
   instant: number;
   kind: Kind;
   locale: string;
@@ -223,6 +231,12 @@ function defaultText({
       );
     case 'dateTime': {
       const near = nearDay(days, locale);
+      const midnight = wall.getHours() === 0 && wall.getMinutes() === 0;
+
+      if (card && (midnight || (days !== 0 && days !== 1))) {
+        return near ?? shortDay(wall, nowWall, locale);
+      }
+
       const time = shortTime(wall, locale);
 
       return near ? `${near} ${time}` : `${shortDay(wall, nowWall, locale)}, ${time}`;
@@ -241,17 +255,24 @@ function defaultText({
  * `updatedAt`. The zone is the field's saved zone, else UTC for a day-only or month-only field
  * (Payload stores those at 12:00 UTC, so the day is the same in every zone), else the viewer's, so the server and the
  * browser write the same text for the same `timeZone` and `now`. `overdue` is set for a day or
- * date-and-time value before today on a record that isn't done (`done: false`). Returns
- * `undefined` for a value that isn't a date.
+ * date-and-time value before today on a record that isn't done (`done: false`). `card` hides
+ * the default time except today or tomorrow away from midnight ("Today 3:00 PM", "Dec 20").
+ * Returns `undefined` for a value that isn't a date.
  */
 export function formatRecordDate(
   value: unknown,
   {
+    card,
     done,
     field,
     row,
     ...context
-  }: RecordDateContext & { done?: boolean; field: RecordDateField; row?: unknown },
+  }: RecordDateContext & {
+    card?: boolean;
+    done?: boolean;
+    field: RecordDateField;
+    row?: unknown;
+  },
 ): RecordDate | undefined {
   const saved = savedTimeZone(field, row);
   const timeZone = saved ?? context.timeZone;
@@ -266,19 +287,73 @@ export function formatRecordDate(
 
   const text = pattern
     ? format(wall, pattern, { locale: context.dateFNS })
-    : defaultText({ instant: wall.getTime(), kind, locale: context.locale, now, nowWall, wall });
+    : defaultText({
+        card,
+        instant: wall.getTime(),
+        kind,
+        locale: context.locale,
+        now,
+        nowWall,
+        wall,
+      });
 
   return {
     dateTime:
       typeof value === 'string' && DATE_ONLY.test(value)
         ? value
         : new Date(wall.getTime()).toISOString(),
+    days: dayIndex(wall) - dayIndex(nowWall),
     overdue:
       done === false &&
       (kind === 'day' || kind === 'dateTime') &&
       dayIndex(wall) < dayIndex(nowWall),
     text: plainSpaces(text),
   };
+}
+
+/**
+ * Two dates on different days as one short range: "Dec 7 – 11", "Dec 28 – Jan 4", with the year
+ * when either isn't this year. A field or app pattern formats both ends ("2026-12-07 – 2026-12-11").
+ * The days only: a card range never shows times. `undefined` when either isn't a date or both fall
+ * on the same day.
+ */
+export function formatRecordDateRange(
+  start: { field: RecordDateField; value: unknown },
+  end: { field: RecordDateField; value: unknown },
+  { row, ...context }: RecordDateContext & { row?: unknown },
+): string | undefined {
+  const wallOf = ({ field, value }: { field: RecordDateField; value: unknown }) => {
+    const saved = savedTimeZone(field, row);
+
+    return toWall(value, saved ?? (isDateOnly(field) ? 'UTC' : context.timeZone));
+  };
+
+  const [from, to] = [wallOf(start), wallOf(end)];
+
+  if (!from || !to || dayIndex(from) === dayIndex(to)) return undefined;
+
+  const pattern = resolveDateFormat(end.field, context.dateFormat);
+
+  if (pattern) {
+    return plainSpaces(
+      `${format(from, pattern, { locale: context.dateFNS })} – ${format(to, pattern, { locale: context.dateFNS })}`,
+    );
+  }
+
+  const year = new TZDate(new Date(context.now).getTime(), context.timeZone).getFullYear();
+  const otherYear = from.getFullYear() !== year || to.getFullYear() !== year;
+  const [a, b] = dayIndex(from) < dayIndex(to) ? [from, to] : [to, from];
+
+  return plainSpaces(
+    new Intl.DateTimeFormat(context.locale, {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+      ...(otherYear ? { year: 'numeric' } : {}),
+    })
+      .formatRange(asUTC(a), asUTC(b))
+      .replace(/\s*[–-]\s*/, ' – '),
+  );
 }
 
 /**

@@ -293,3 +293,29 @@ describe('BoardCard edge', () => {
     expect(card('b')?.classList.contains('frog-board__card--edged')).toBe(false);
   });
 });
+
+describe('BoardCard name and drag state', () => {
+  it('names the card with its title and column, and marks one that cannot be dragged', () => {
+    const onClick = vi.fn();
+    const { container } = render(
+      <DndContext>
+        <BoardCard disabled id="a" label="Write the pricing FAQ, To do" onClick={onClick}>
+          a
+        </BoardCard>
+        <BoardCard id="b">b</BoardCard>
+      </DndContext>,
+    );
+
+    const card = (id: string) =>
+      container.querySelector<HTMLElement>(`.frog-board__card[data-record-id="${id}"]`)!;
+
+    expect(card('a').getAttribute('aria-label')).toBe('Write the pricing FAQ, To do');
+    expect(card('a').getAttribute('aria-roledescription')).toBe('card');
+    expect(card('a').hasAttribute('data-drag-disabled')).toBe(true);
+    expect(card('b').hasAttribute('data-drag-disabled')).toBe(false);
+
+    fireEvent.keyDown(card('a'), { key: 'Enter' });
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});

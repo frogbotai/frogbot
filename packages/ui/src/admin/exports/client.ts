@@ -35,6 +35,13 @@ export { RatingCell, RatingField } from '../fields/Rating/index.client.js';
 export { UrlCell } from '../fields/Url/index.client.js';
 export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
 export { shallowRouteState } from '../utilities/shallowRoute.js';
+export type { BoardCardProps, BoardColumnHeaderProps } from '../views/Board/BoardView.client.js';
+export { AssigneeAvatars } from '../views/cards/blocks/AssigneeAvatars.client.js';
+export { CardField } from '../views/cards/blocks/CardField.client.js';
+export { CardMeta } from '../views/cards/blocks/CardMeta.client.js';
+export { DueDate } from '../views/cards/blocks/DueDate.client.js';
+export { RecordTitle } from '../views/cards/blocks/RecordTitle.client.js';
+export type { CardRow } from '../views/cards/RecordCard.js';
 export {
   CreateFirstUserClient,
   type CreateFirstUserClientProps,

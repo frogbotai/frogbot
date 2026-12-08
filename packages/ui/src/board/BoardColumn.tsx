@@ -48,6 +48,8 @@ export type BoardColumnProps<T> = {
   count?: number;
   emptyLabel?: string;
   end?: ReactNode;
+  /** A card's usual height in pixels, before it is measured. */
+  estimateSize?: number;
   /** Shown in the body when `status` is `error`, such as a message and Retry. */
   error?: ReactNode;
   footer?: ReactNode;
@@ -73,6 +75,7 @@ export function BoardColumn<T>({
   count,
   emptyLabel = 'No cards',
   end,
+  estimateSize = 96,
   error,
   footer,
   hasMore,
@@ -91,7 +94,7 @@ export function BoardColumn<T>({
   const total = count ?? rows.length;
   const virtualizer = useVirtualizer({
     count: collapsed ? 0 : rows.length,
-    estimateSize: () => 140,
+    estimateSize: () => estimateSize + ROW_GAP,
     getItemKey: (index) => getId(rows[index]),
     getScrollElement: () => parent.current,
     overscan: 3,

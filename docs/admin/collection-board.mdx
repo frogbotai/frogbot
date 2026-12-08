@@ -39,7 +39,7 @@ Add a board entry to `admin.views` to show documents as cards grouped into colum
 | `beforeColumns` | `FrogBotComponent[]` | No; `[]` | Renders before the columns. |
 | `afterColumns` | `FrogBotComponent[]` | No; `[]` | Renders after the columns. |
 | `ColumnHeader` | `FrogBotComponent` | No; built-in header | Replaces each column header. See [Column headers](#column-headers). |
-| `Card` | `FrogBotComponent` | No; built-in card | Replaces each card and receives the document as its `row` and `disabled` props. Wrap it in `BoardCard` from `@frogbotai/ui` to keep dragging. |
+| `Card` | `FrogBotComponent` | No; built-in card | Replaces each card's body and receives `BoardCardProps`: the document as `row`, and `disabled` when the user can't move it. The board draws the card around it, so it still drags, opens the record panel and shows the hover, focus and selected states. See [Custom cards](#custom-cards). |
 | `Loading` | `FrogBotComponent` | No; skeleton cards | Replaces the columns while the board's first records load. |
 | `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in empty state above the columns, shown when the board has no records yet or its search or filters match none. The columns stay. |
 
@@ -84,7 +84,12 @@ Nested fields use dot paths such as `workflow.stage` and `details.dueDate`.
 
 Board views use `pagination.defaultLimit` for each column, defaulting to 50. Columns lazy-load subsequent pages and virtualize their cards. `pagination.limits` applies only to list page-size controls. Omitting `admin.views` creates one default list view without a tab row, using FrogBot's normal list pagination defaults.
 
-A built-in card shows its title, then the `defaultFields` values on one quiet row with no captions, leaving out empty ones. A single relationship to the users collection shows as a small avatar with the person's initials and, on hover, the users collection's `useAsTitle` (the email when that's empty), and a date reads as every view writes it (`Tomorrow`, `Dec 11`, red once it passes on an open record); see [Dates](/admin/overview#dates).
+A built-in card shows its title (14px, cut after three lines, with the full title on hover), then the `defaultFields` values on one quiet row with no captions, leaving out empty ones and the field the board groups by: grouped by `assignee`, cards show no avatar, and grouped by `status`, no status pill. The row puts people first, then the due date, then the rest. Values that don't fit fold into **+2**, whose tooltip lists them.
+
+- **People.** A relationship to the users collection shows as a 22px avatar with the person's initials on a color of their own (their picture when the users collection is an upload collection or [`admin.avatar`](/admin/overview) is `'gravatar'`), and their name (the users collection's `useAsTitle`) and email on hover. A `hasMany` relationship stacks up to three, then **+2**.
+- **Due date.** The first date field among the card's fields with `due`, `deadline` or `end` as a word of its name (`dueDate`, `end_at`) reads as every view writes dates (`Tomorrow`, `Dec 11`; see [Dates](/admin/overview#dates)), after a calendar icon. Cards show a time only today or tomorrow, and not at midnight: `Today 3:00 PM`. It is red once it passes, amber today and tomorrow, and muted on a done record. With a date field named like `start` on the card too, it reads as a range: `Dec 7 – 11`; with no due date, the start date shows like any other value. A due date with another name goes in a [custom card](#custom-cards) as `<DueDate field="closeDate" />`.
+
+Hovering a card lifts its border, Tab moves between cards with a focus ring, and Enter or Space opens one. A card the user can't move keeps its pointer and still opens. Screen readers name each card by its title and column ("Write the pricing FAQ, To do").
 
 Cards show the collection's [`admin.useAsThumbnail`](/configuration/collections#card-images) image, which defaults to the first upload field. A card with no image has no image area, so it stays compact. Set `useAsThumbnail: false` to show no images on the board.
 
@@ -169,3 +174,47 @@ export function StageHeader({ column, count }: StageHeaderProps) {
   components: { ColumnHeader: '/components/StageHeader#StageHeader' },
 }
 ```
+
+## Custom cards
+
+A `Card` component replaces each card's body; the board keeps the card around it. Build it from the blocks the built-in card is made of, exported from `@frogbotai/ui/admin`, so it keeps the built-in sizes, the one-line row and its **+2** overflow:
+
+| Block | Props | Renders |
+| --- | --- | --- |
+| `RecordTitle` | `row` | The done check (with [`useAsDone`](/configuration/collections#done-records)) and the `useAsTitle` value, cut after three lines. |
+| `CardField` | `row`, `field`, `label?` | One field's value as the list's cells write it: option fields as colored pills, dates, money and the rest by their kind. `label` adds the field's label before it. |
+| `CardMeta` | `children` | The one-line row. Children that don't fit fold into **+2**. |
+| `AssigneeAvatars` | `row`, `field`, `size?` | People in a relationship to the users collection, single or `hasMany`. |
+| `DueDate` | `row`, `field`, `start?` | A due date, red when overdue, amber today and tomorrow, muted when done; a range with `start`. |
+
+```tsx
+'use client'
+
+import { AssigneeAvatars, CardField, CardMeta, DueDate, RecordTitle, type BoardCardProps } from '@frogbotai/ui/admin'
+
+export function DealCard({ row }: BoardCardProps) {
+  return (
+    <>
+      <RecordTitle row={row} />
+      <CardField row={row} field="amount" />
+      <CardMeta>
+        <AssigneeAvatars row={row} field="owner" />
+        <DueDate row={row} field="closeDate" />
+        <CardField row={row} field="stage" label />
+      </CardMeta>
+    </>
+  )
+}
+```
+
+```ts
+{
+  type: 'board',
+  groupBy: 'stage',
+  defaultFields: ['amount', 'owner', 'closeDate'],
+  components: { Card: '/components/DealCard#DealCard' },
+}
+```
+
+The same blocks work in a [gallery](/admin/collection-gallery)'s `Card`.
+

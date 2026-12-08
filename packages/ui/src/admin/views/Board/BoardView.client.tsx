@@ -15,7 +15,9 @@ import { type ComponentType, useMemo, useRef } from 'react';
 import { Board, type BoardColumnState } from '../../../board/Board.js';
 import { BoardAddButton, InlineAddCard } from '../../../board/InlineAddCard.js';
 import { resolveEventColor } from '../Calendar/data.js';
-import type { CardThumbnail } from '../cards/thumbnail.js';
+import { CardProvider } from '../cards/blocks/CardContext.client.js';
+import { resolveCardDates } from '../cards/blocks/cardFields.js';
+import { type CardThumbnail, hasCardImage } from '../cards/thumbnail.js';
 import { appendQuery, getPath, setPath } from '../cells.js';
 import { adjustGroupCount, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
@@ -38,9 +40,19 @@ import { useInlineAdd } from './useInlineAdd.js';
 
 type Row = BoardRow;
 
+/** Props a board's `components.Card` receives. It draws the card's body; the board draws the card. */
+export type BoardCardProps = { disabled: boolean; row: BoardRow };
+
+/** Props a board's `components.ColumnHeader` receives. */
+export type BoardColumnHeaderProps = { column: ResolvedGroup; count: number };
+
+const TITLE_CARD_HEIGHT = 76;
+const META_CARD_HEIGHT = 96;
+const CARD_IMAGE_HEIGHT = 120;
+
 export type BoardViewClientProps = {
-  Card?: ComponentType<{ disabled: boolean; row: Row }>;
-  ColumnHeader?: ComponentType<{ column: ResolvedGroup; count: number }>;
+  Card?: ComponentType<BoardCardProps>;
+  ColumnHeader?: ComponentType<BoardColumnHeaderProps>;
   collectionSlug: string;
   /** A select or radio field whose option color marks each card's left edge. */
   color?: string;
@@ -79,6 +91,20 @@ export function BoardViewClient(props: BoardViewClientProps) {
     () => getViewCardColumns(columnState, useAsTitle),
     [columnState, useAsTitle],
   );
+
+  const cardDates = useMemo(
+    () =>
+      resolveCardDates(
+        collectionConfig.fields,
+        cardColumns.map(({ accessor }) => accessor),
+      ),
+    [cardColumns, collectionConfig.fields],
+  );
+
+  const cardHeight =
+    (cardColumns.some(({ accessor }) => accessor !== props.groupBy)
+      ? META_CARD_HEIGHT
+      : TITLE_CARD_HEIGHT) + (hasCardImage(props.thumbnail) ? CARD_IMAGE_HEIGHT : 0);
 
   const records = useBoardRecords({
     collectionSlug: props.collectionSlug,
@@ -358,77 +384,85 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   return (
     <RelationshipProvider>
-      <div className="collection-board">
-        {states.status}
-        {states.overlay}
-        {states.covering ? null : (
-          <Board
-            allowReorder={isManual}
-            columnState={boardColumns}
-            columnStatus={records.columnStatus(states.loading)}
-            columns={props.columns}
-            getId={(row) => String(row.id)}
-            groupBy={(row) => groupKey(row) || null}
-            hasMore={Object.fromEntries(
-              Object.entries(records.data?.columns ?? {}).map(([key, { hasMore }]) => [
-                key,
-                hasMore,
-              ]),
-            )}
-            onColumnStateChange={setBoardColumns}
-            renderColumnEnd={({ key }) =>
-              inline.drafts
-                .filter((draft) => draft.columnKey === key)
-                .map((draft) => (
-                  <InlineAddCard
-                    error={draft.error}
-                    key={draft.id}
-                    onCancel={() => inline.remove(draft.id)}
-                    onChange={(title) => inline.change(draft.id, title)}
-                    onOpenForm={() =>
-                      openForm(draft.columnKey, { [useAsTitle ?? 'id']: draft.title }, draft.id)
-                    }
-                    onSubmit={(next) => inline.submit(draft.id, next)}
-                    saving={draft.saving}
-                    value={draft.title}
-                  />
-                ))
-            }
-            renderColumnFooter={
-              props.canCreate
-                ? (column) => (
-                    <BoardAddButton label={column.label} onClick={() => add(column.key)} />
-                  )
-                : undefined
-            }
-            renderColumnHeader={
-              ColumnHeader
-                ? (column, count) => (
-                    <ColumnHeader
-                      column={{
-                        ...column,
-                        value: props.columns.find(({ key }) => key === column.key)?.value,
-                      }}
-                      count={count}
+      <CardProvider
+        canToggleDone={props.canToggleDone}
+        collectionSlug={props.collectionSlug}
+        dates={cardDates}
+        groupBy={props.groupBy}
+        onSave={(doc) => {
+          upsertRow(doc);
+          void totals.refresh();
+        }}
+        populate={props.populate}
+      >
+        <div className="collection-board">
+          {states.status}
+          {states.overlay}
+          {states.covering ? null : (
+            <Board
+              allowReorder={isManual}
+              columnState={boardColumns}
+              columnStatus={records.columnStatus(states.loading)}
+              columns={props.columns}
+              estimateSize={cardHeight}
+              getId={(row) => String(row.id)}
+              groupBy={(row) => groupKey(row) || null}
+              hasMore={Object.fromEntries(
+                Object.entries(records.data?.columns ?? {}).map(([key, { hasMore }]) => [
+                  key,
+                  hasMore,
+                ]),
+              )}
+              onColumnStateChange={setBoardColumns}
+              renderColumnEnd={({ key }) =>
+                inline.drafts
+                  .filter((draft) => draft.columnKey === key)
+                  .map((draft) => (
+                    <InlineAddCard
+                      error={draft.error}
+                      key={draft.id}
+                      onCancel={() => inline.remove(draft.id)}
+                      onChange={(title) => inline.change(draft.id, title)}
+                      onOpenForm={() =>
+                        openForm(draft.columnKey, { [useAsTitle ?? 'id']: draft.title }, draft.id)
+                      }
+                      onSubmit={(next) => inline.submit(draft.id, next)}
+                      saving={draft.saving}
+                      value={draft.title}
                     />
-                  )
-                : undefined
-            }
-            onMove={move}
-            onReachEnd={(key) =>
-              void fetchColumn(key, (records.data?.columns[key]?.page ?? 1) + 1).catch(
-                () => undefined,
-              )
-            }
-            renderCard={(row) =>
-              Card ? (
-                <Card disabled={!props.canUpdate} row={row} />
-              ) : (
+                  ))
+              }
+              renderColumnFooter={
+                props.canCreate
+                  ? (column) => (
+                      <BoardAddButton label={column.label} onClick={() => add(column.key)} />
+                    )
+                  : undefined
+              }
+              renderColumnHeader={
+                ColumnHeader
+                  ? (column, count) => (
+                      <ColumnHeader
+                        column={{
+                          ...column,
+                          value: props.columns.find(({ key }) => key === column.key)?.value,
+                        }}
+                        count={count}
+                      />
+                    )
+                  : undefined
+              }
+              onMove={move}
+              onReachEnd={(key) =>
+                void fetchColumn(key, (records.data?.columns[key]?.page ?? 1) + 1).catch(
+                  () => undefined,
+                )
+              }
+              renderCard={(row) => (
                 <BoardDocumentCard
-                  canToggleDone={props.canToggleDone}
                   cardColumns={cardColumns}
                   collectionConfig={collectionConfig}
-                  collectionSlug={props.collectionSlug}
+                  columnLabel={columnLabel(groupKey(row) || null)}
                   disabled={!props.canUpdate}
                   edge={
                     props.color
@@ -438,34 +472,31 @@ export function BoardViewClient(props: BoardViewClientProps) {
                         })
                       : undefined
                   }
-                  onSave={(doc) => {
-                    upsertRow(doc);
-                    void totals.refresh();
-                  }}
-                  populate={props.populate}
                   row={row}
                   thumbnail={props.thumbnail}
+                >
+                  {Card ? <Card disabled={!props.canUpdate} row={row} /> : undefined}
+                </BoardDocumentCard>
+              )}
+              renderColumnError={({ key }) => (
+                <ViewError
+                  error={records.data?.columns[key]?.error}
+                  onRetry={() => void fetchColumn(key, 1).catch(() => undefined)}
+                  plural="cards"
                 />
-              )
-            }
-            renderColumnError={({ key }) => (
-              <ViewError
-                error={records.data?.columns[key]?.error}
-                onRetry={() => void fetchColumn(key, 1).catch(() => undefined)}
-                plural="cards"
-              />
-            )}
-            rows={rows}
-            totals={
-              totals.totals &&
-              Object.entries(inline.pending).reduce(
-                (current, [key, delta]) => adjustGroupCount(current, key, delta),
-                totals.totals,
-              )
-            }
-          />
-        )}
-      </div>
+              )}
+              rows={rows}
+              totals={
+                totals.totals &&
+                Object.entries(inline.pending).reduce(
+                  (current, [key, delta]) => adjustGroupCount(current, key, delta),
+                  totals.totals,
+                )
+              }
+            />
+          )}
+        </div>
+      </CardProvider>
     </RelationshipProvider>
   );
 }
