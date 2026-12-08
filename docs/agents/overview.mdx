@@ -420,7 +420,7 @@ execute: async ({ script }, ctx) => {
 - Output sent after `execute` settles is dropped, and an error thrown after some output fails the call as usual.
 - Outside a chat turn, such as on a [schedule](#schedule-runs), `output` and `heartbeat` do nothing.
 
-A tool `component` shows the same block with `useLiveOutput(part.toolCallId)` from `@frogbotai/ui/chat/tools`. Other clients receive it as [`data-tool-output` parts](/chat/turns#live-tool-output).
+A tool `component` that draws a [`ToolCard`](/chat/ui-registries) passes it `liveOutput={useLiveOutput(part.toolCallId)}`, both from `@frogbotai/ui/chat/tools`, to show the same block. Other clients receive it as [`data-tool-output` parts](/chat/turns#live-tool-output).
 
 Attach tools directly to the worker.
 
