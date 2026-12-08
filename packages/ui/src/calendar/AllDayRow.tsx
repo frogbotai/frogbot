@@ -45,8 +45,8 @@ export function AllDayRow<T extends CalendarEvent>({
   events,
   expanded,
   height,
+  isPast,
   layout,
-  now,
   onExpandedChange,
   placing,
   renderEvent,
@@ -59,8 +59,8 @@ export function AllDayRow<T extends CalendarEvent>({
   events: Map<string, T>;
   expanded: boolean;
   height: number;
+  isPast: (event: T) => boolean;
   layout: WeekRowLayout;
-  now: number | null;
   onExpandedChange: (expanded: boolean) => void;
   placing: Set<string>;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
@@ -101,7 +101,7 @@ export function AllDayRow<T extends CalendarEvent>({
           days={days}
           events={events}
           isBar={() => true}
-          now={now}
+          isPast={isPast}
           renderEvent={renderEvent}
           selectedId={selectedId}
           top={TOP_PAD}

@@ -68,6 +68,25 @@ export type UseCalendarProps<T extends CalendarEvent> = {
 };
 
 /**
+ * Whether an event is over at `now`. A date-only event lasts through its last date in the display
+ * zone, so today's stays bright although it is stored at 12:00 UTC.
+ */
+export function hasEnded<T extends CalendarEvent>(
+  event: T,
+  now: number | null,
+  { dateOnly = false, timeZone = 'UTC' }: { dateOnly?: boolean; timeZone?: string } = {},
+): boolean {
+  if (now === null) return false;
+
+  const start = Date.parse(event.start);
+  const end = Date.parse(event.end ?? event.start);
+
+  if (!dateOnly) return end < now;
+
+  return dayKey(end > start ? end - 60_000 : start, 'UTC') < dayKey(now, timeZone);
+}
+
+/**
  * Whether an event goes in the all-day row and as a bar in month: every date-only event, and a
  * timed one of about a day or more (`isMultiDay`, daylight-saving aware).
  */

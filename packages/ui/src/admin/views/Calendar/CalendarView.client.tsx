@@ -380,7 +380,7 @@ export function CalendarViewClient({
               savePreference({ zoom: { hourHeight, steps: next } });
             }}
             overlay={states.overlay}
-            refreshing={states.refreshing}
+            refreshing={states.refreshing || records.status === 'loading'}
             renderEvent={(row, layout) => (
               <CalendarDocumentEvent
                 Event={Event}

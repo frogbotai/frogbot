@@ -29,7 +29,13 @@ import { formatEventTime, hourCycleFor, plainSpaces } from './core/locale.js';
 import { DayColumn } from './DayColumn.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_HOURS } from './skeleton.js';
-import { isAllDayEvent, placementDays, useCalendar, type UseCalendarProps } from './useCalendar.js';
+import {
+  hasEnded,
+  isAllDayEvent,
+  placementDays,
+  useCalendar,
+  type UseCalendarProps,
+} from './useCalendar.js';
 import { useNow } from './useNow.js';
 
 export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
@@ -45,6 +51,8 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   onZoomChange?: (zoom: number) => void;
   /** Week and day pass the chip's layout; month and the all-day row pass none. */
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
+  /** Marks the calendar busy while events load; the grid opens again once, when a range's first load ends. */
+  refreshing?: boolean;
   /** The open record: drawn above the others and never folded into a "+N". */
   selectedId?: string | null;
   /** Working hours in the display zone: shades the rest and sets where the grid opens. */
@@ -126,6 +134,9 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const zoom = props.zoom ?? ownZoom;
   const hour = hourPx({ availableHeight: scroll.size, hourHeight: props.hourHeight, zoom });
   const now = useNow();
+  const isPast = (event: T) =>
+    hasEnded(event, now, { dateOnly: props.dateOnly, timeZone: displayZone });
+
   const today = now === null ? null : dayKey(now, displayZone);
   const keys = days.map((day) => format(day, 'yyyy-MM-dd'));
   const todayShown = today !== null && keys.includes(today);
@@ -153,7 +164,9 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const allDayPx = allDayHeight(allDayLayout.rows, { cap, expanded });
   const topMinute = useRef<number | null>(null);
   const shownHour = useRef(hour);
-  const opening = `${calendar.range.start}|${props.mode}|${timed.length > 0}`;
+  const opening = `${calendar.range.start}|${props.mode}`;
+  const fetching = Boolean(props.loading || props.refreshing);
+  const firstLoad = useRef<{ key: string; settled: boolean } | null>(null);
   const allDayRow = useRef<HTMLDivElement>(null);
   const drawnAllDayPx = useRef<number | null>(null);
 
@@ -167,7 +180,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
     if (change && node && calendar.activeId === null) node.scrollTop += change;
   }, [allDayPx, calendar.activeId, scroll.ref]);
 
-  useLayoutEffect(() => {
+  const openScroll = () => {
     let tries = 0;
     let frame = 0;
 
@@ -184,11 +197,9 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
 
       const current = Date.now();
       const zoneToday = dayKey(current, displayZone);
-      const firstEventMinutes = timed.length
-        ? Math.min(
-            ...timed.map(({ start }) => minutesIn(Date.parse(start), calendar.range.timeZone)),
-          )
-        : undefined;
+      const starts = timed
+        .filter(({ startsBeforeCell }) => !startsBeforeCell)
+        .map(({ start }) => minutesIn(Date.parse(start), calendar.range.timeZone));
 
       const px = hourPx({
         availableHeight: node.clientHeight,
@@ -197,7 +208,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
       });
 
       const target = initialScrollTop({
-        firstEventMinutes,
+        firstEventMinutes: starts.length ? Math.min(...starts) : undefined,
         hourPx: px,
         nowMinutes: keys.includes(zoneToday) ? minutesIn(current, displayZone) : null,
         visibleHeight: node.clientHeight,
@@ -211,8 +222,29 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
     open();
 
     return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reopens when the date or mode changes, or once when a range's first events arrive; never after a save or a drag
-  }, [opening]);
+  };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reopens only when the date or mode changes, never after a save or a drag
+  useLayoutEffect(openScroll, [opening]);
+
+  useLayoutEffect(() => {
+    const seen = firstLoad.current?.key === opening ? firstLoad.current : null;
+
+    if (seen?.settled) return;
+
+    if (fetching) {
+      firstLoad.current = { key: opening, settled: false };
+
+      return;
+    }
+
+    if (!seen) return;
+
+    firstLoad.current = { key: opening, settled: true };
+
+    return openScroll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reopens once, when a range's first load ends
+  }, [fetching, opening]);
 
   useLayoutEffect(() => {
     const node = scroll.ref.current;
@@ -303,8 +335,8 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
           events={allDayEvents}
           expanded={expanded && allDayLayout.rows > cap}
           height={allDayPx}
+          isPast={isPast}
           layout={allDayLayout}
-          now={now}
           onExpandedChange={setExpanded}
           placing={
             calendar.placement?.kind === 'day'
@@ -356,6 +388,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
                   create={calendar.handlers.create}
                   date={day}
                   hourHeight={hour}
+                  isPast={isPast}
                   key={key}
                   now={now}
                   nowTimeZone={displayZone}

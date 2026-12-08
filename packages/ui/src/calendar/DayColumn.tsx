@@ -50,6 +50,7 @@ export function DayColumn<T extends CalendarEvent>({
   create,
   date,
   hourHeight,
+  isPast,
   now,
   nowTimeZone,
   placement,
@@ -71,7 +72,9 @@ export function DayColumn<T extends CalendarEvent>({
   create: (start: string, end: string) => void;
   date: Date;
   hourHeight: number;
-  /** The current time in ms, for the now line and past chips; `null` before the first tick. */
+  /** Whether the event is over: its chip is dimmed. */
+  isPast: (event: T) => boolean;
+  /** The current time in ms, for the now line; `null` before the first tick. */
   now: number | null;
   /** The display zone, which says which day is today even when the grid floats on UTC days. */
   nowTimeZone: string;
@@ -328,7 +331,7 @@ export function DayColumn<T extends CalendarEvent>({
               startsBefore: startsBeforeCell,
               variant: 'grid',
             }}
-            past={now !== null && Date.parse(event.end ?? event.start) < now}
+            past={isPast(event)}
             onResizeStart={resizable ? (edge) => beginResize(event, edge) : undefined}
             renderEvent={renderEvent}
             resizeEdges={edges}

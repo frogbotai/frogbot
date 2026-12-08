@@ -31,6 +31,7 @@ import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_MONTH_BARS } from './skeleton.js';
 import {
   type CalendarPlacement,
+  hasEnded,
   isAllDayEvent,
   placementDays,
   useCalendar,
@@ -246,7 +247,12 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                   days={weekDays}
                   events={events}
                   isBar={isBar}
-                  now={now}
+                  isPast={(event) =>
+                    hasEnded(event, now, {
+                      dateOnly: props.dateOnly,
+                      timeZone: props.timeZone ?? 'UTC',
+                    })
+                  }
                   renderEvent={props.renderEvent}
                   selectedId={props.selectedId}
                   top={MONTH_SLOT_METRICS.dateHeader}

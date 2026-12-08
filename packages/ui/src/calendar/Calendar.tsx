@@ -16,8 +16,6 @@ export type CalendarProps<T extends CalendarEvent> = TimeGridProps<T> & {
   modes?: CalendarMode[];
   /** Over the grid, which stays usable around it, such as an empty-range pill. */
   overlay?: ReactNode;
-  /** Marks the calendar busy while newer events load; the events on screen stay as they are. */
-  refreshing?: boolean;
   /** Between the header and the grid, such as a progress bar or an error banner. */
   status?: ReactNode;
 };
