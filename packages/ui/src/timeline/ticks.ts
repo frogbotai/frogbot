@@ -34,9 +34,10 @@ function group(days: string[], keyOf: (day: string, index: number) => string) {
 }
 
 /**
- * The header for a range: month over day by day, month over week ranges by week, quarter over
- * month by month, and year over quarter by quarter. Labels use `Intl` in `locale`; weeks start on
- * `weekStartsOn`.
+ * The header for a range: month over day by day, week ranges over weekday letters by week, quarter
+ * over month by month, and quarter over month names by quarter. The letters and month names always
+ * fit, because a week day is at least 24px and a quarter month at least 90px (`MODE_SPEC`). Labels
+ * use `Intl` in `locale`; weeks start on `weekStartsOn`.
  */
 export function getTicks(
   range: TimelineRange,
@@ -49,6 +50,8 @@ export function getTicks(
 
   const year = date({ year: 'numeric' });
   const weekday = (key: string) => noon(key).getUTCDay();
+  const weekend = getWeekendDays(weekStartsOn);
+  const letter = date({ weekday: 'narrow' });
   const weekOf = (key: string, index: number) =>
     String(index - ((weekday(key) - weekStartsOn + 7) % 7));
 
@@ -62,22 +65,27 @@ export function getTicks(
       span,
     }));
 
+  const quarterKey = (day: string) => `${day.slice(0, 4)}-${quarterOf(day)}`;
+  const quarterLabel = (day: string) => `Q${quarterOf(day)} ${year.format(noon(day))}`;
+  const months = (options: Intl.DateTimeFormatOptions) => {
+    const month = date(options);
+
+    return cells(
+      (day) => day.slice(0, 7),
+      (day) => month.format(noon(day)),
+    );
+  };
+
   const firstWeekday = days[0] ? weekday(days[0]) : 0;
   const weeks = { offset: (weekStartsOn - firstWeekday + 7) % 7, period: 7 };
   let top: TimelineTick[];
   let bottom: TimelineTick[];
+  let strong: number[] | undefined;
   let faint: number[] = [];
   let minor: TimelineTicks['minor'];
 
   if (mode === 'day') {
-    const month = date({ month: 'long', year: 'numeric' });
-    const letter = date({ weekday: 'narrow' });
-    const weekend = getWeekendDays(weekStartsOn);
-
-    top = cells(
-      (day) => day.slice(0, 7),
-      (day) => month.format(noon(day)),
-    );
+    top = months({ month: 'long', year: 'numeric' });
 
     bottom = days.map((day, first) => ({
       first,
@@ -86,53 +94,39 @@ export function getTicks(
       weekend: weekend.includes(weekday(day)),
     }));
   } else if (mode === 'week') {
-    const month = date({ month: 'short', year: 'numeric' });
-    const span = date({ day: 'numeric', month: 'short' });
+    const span = date({ day: 'numeric', month: 'short', year: 'numeric' });
 
-    top = cells(
-      (day) => day.slice(0, 7),
-      (day) => month.format(noon(day)),
-    );
-
-    bottom = cells(weekOf, (day) => {
+    top = cells(weekOf, (day) => {
       const start = noon(day).getTime() - ((weekday(day) - weekStartsOn + 7) % 7) * 86_400_000;
 
       return span.formatRange(new Date(start), new Date(start + 6 * 86_400_000));
     });
 
+    bottom = days.map((day, first) => ({
+      first,
+      label: letter.format(noon(day)),
+      span: 1,
+      weekend: weekend.includes(weekday(day)),
+    }));
+
+    strong = top.map(({ first }) => first);
     minor = { offset: 0, period: 1 };
   } else if (mode === 'month') {
-    const month = date({ month: 'short' });
-
-    top = cells(
-      (day) => `${day.slice(0, 4)}-${quarterOf(day)}`,
-      (day) => `Q${quarterOf(day)} ${year.format(noon(day))}`,
-    );
-
-    bottom = cells(
-      (day) => day.slice(0, 7),
-      (day) => month.format(noon(day)),
-    );
-
+    top = cells(quarterKey, quarterLabel);
+    bottom = months({ month: 'short' });
     minor = weeks;
   } else {
-    top = cells(
-      (day) => day.slice(0, 4),
-      (day) => year.format(noon(day)),
-    );
-
-    bottom = cells(
-      (day) => `${day.slice(0, 4)}-${quarterOf(day)}`,
-      (day) => `Q${quarterOf(day)}`,
-    );
-
-    faint = group(days, (day) => day.slice(0, 7)).map(({ first }) => first);
+    top = cells(quarterKey, quarterLabel);
+    bottom = months({ month: 'short' });
+    strong = top.map(({ first }) => first);
+    faint = bottom.map(({ first }) => first);
   }
 
-  const strong = new Set(bottom.map(({ first }) => first));
+  const strongLines = strong ?? bottom.map(({ first }) => first);
+  const isStrong = new Set(strongLines);
   const lines = [
-    ...bottom.map(({ first }) => ({ faint: false, first })),
-    ...faint.filter((first) => !strong.has(first)).map((first) => ({ faint: true, first })),
+    ...strongLines.map((first) => ({ faint: false, first })),
+    ...faint.filter((first) => !isStrong.has(first)).map((first) => ({ faint: true, first })),
   ];
 
   return { bottom, lines, minor, top };
