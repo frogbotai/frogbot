@@ -5,7 +5,7 @@ description: "The five-phase request lifecycle for auth, billing, rate limiting,
 keywords: ["hooks", "beforeOperation", "beforeUpstream", "afterUpstream", "afterError", "afterOperation"]
 ---
 
-Every route — HTTP and in-process — runs the same lifecycle: `beforeOperation` → `beforeUpstream` → `afterUpstream` or `afterError` → `afterOperation`. Register arrays of hooks per phase; each hook runs in array order.
+Every route — HTTP and in-process — runs the same lifecycle: `beforeOperation` → `beforeUpstream` → `afterUpstream` or `afterError` → `afterOperation`. Register arrays of hooks per phase; each hook runs in array order. The one exception is `POST /v1/messages/count_tokens`: it runs `beforeOperation` only, with `operation: 'messages'`, so auth and rate limits apply to it but it records no usage or cost.
 
 ```ts
 import { createGateway } from '@frogbotai/gateway'
