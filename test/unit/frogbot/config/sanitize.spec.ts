@@ -5052,6 +5052,7 @@ describe('frogbot sanitize', () => {
         'post /agents/:slug',
         'get /agents/:slug/chats/:chatId/pending',
         'post /agents/:slug/chats/:chatId/settle',
+        'post /agents/:slug/chats/:chatId/stop',
         'patch /agents/:slug/chats/:chatId/messages/:messageId',
         'delete /agents/:slug/chats/:chatId/messages/:messageId',
         'get /agents/:slug/authorizations',
