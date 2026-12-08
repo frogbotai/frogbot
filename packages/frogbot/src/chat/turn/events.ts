@@ -110,6 +110,7 @@ export async function openTurnEventLog({
         req: logReq,
         batch: { chat, messageId, turnId: claim.attempt, seq, chunks },
       });
+
       seq++;
     } catch (error) {
       open = false;
