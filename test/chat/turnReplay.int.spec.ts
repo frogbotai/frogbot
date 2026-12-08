@@ -303,7 +303,6 @@ describe('chat turns: replay and retry safety', () => {
 
     it('writes nothing for a writer whose turn was replaced', async () => {
       const build = await startBuild();
-      const before = await logCount(build.chatId);
 
       await booted.frogbot.update({
         collection: turnsSlug,
@@ -311,6 +310,20 @@ describe('chat turns: replay and retry safety', () => {
         data: { attempt: 'someone-else' },
         overrideAccess: true,
       });
+
+      let before = -1;
+
+      await vi.waitFor(
+        async () => {
+          const count = await logCount(build.chatId);
+          const settled = count === before;
+
+          before = count;
+
+          expect(settled).toBe(true);
+        },
+        { interval: 2 * TURN_EVENT_TIMING.flushMs },
+      );
 
       build.gate.resolve();
       await build.readUntil(() => false);
