@@ -1,3 +1,5 @@
+import type { IconName } from '../../admin/icons.js';
+import { iconNames } from '../../admin/icons.js';
 import type { ValidationMode } from '../../config/validationContext.js';
 import type { PieceInstance } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -13,6 +15,7 @@ import {
 import { isProviderName } from '../providerNames.js';
 import type {
   AIChatConfig,
+  AIChatMode,
   AIConfig,
   RouterConfig,
   SanitizedAICompactionConfig,
@@ -89,7 +92,46 @@ function sanitizeChat(chat: unknown): AIChatConfig {
     ...(chat.defaultAgent === undefined ? {} : { defaultAgent: chat.defaultAgent }),
     ...(chat.pickers === undefined ? {} : { pickers: chat.pickers }),
     ...(chat.asks === undefined ? {} : { asks: chat.asks }),
+    ...(chat.modes === undefined ? {} : { modes: sanitizeModes(chat.modes) }),
   };
+}
+
+function sanitizeModes(modes: unknown): AIChatMode[] {
+  if (!Array.isArray(modes) || modes.length === 0) {
+    throw new Error('[frogbot] `ai.chat.modes` must be a non-empty array.');
+  }
+
+  const values = new Set<string>();
+
+  return modes.map((mode: unknown, index) => {
+    const label = `\`ai.chat.modes[${index}]\``;
+
+    if (
+      !isRecord(mode) ||
+      typeof mode.value !== 'string' ||
+      !mode.value.trim() ||
+      typeof mode.label !== 'string' ||
+      !mode.label.trim()
+    ) {
+      throw new Error(`[frogbot] ${label} must have a non-empty \`value\` and \`label\`.`);
+    }
+
+    if (values.has(mode.value)) {
+      throw new Error(`[frogbot] ${label} repeats the value '${mode.value}'.`);
+    }
+
+    values.add(mode.value);
+
+    if (mode.icon !== undefined && !iconNames.includes(mode.icon as IconName)) {
+      throw new Error(`[frogbot] ${label} has an unknown icon '${String(mode.icon)}'.`);
+    }
+
+    return {
+      value: mode.value,
+      label: mode.label,
+      ...(mode.icon === undefined ? {} : { icon: mode.icon as IconName }),
+    };
+  });
 }
 
 /** `ai` with every linked provider configured; listing the piece in `connections` chooses it. */

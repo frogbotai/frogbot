@@ -1,0 +1,98 @@
+---
+title: "Chat modes"
+sidebarTitle: "Modes"
+description: "Give a chat a free-form mode, such as plan or auto, that hooks and tools read and FrogBot only passes along."
+keywords: ["mode", "modes", "plan mode", "auto", "ai.chat.modes", "composer", "hooks"]
+---
+
+A chat's mode is a string your app chooses, such as `plan`, `build` or `auto`. FrogBot stores it with each message and passes it to tools and [hooks](/hooks/tools), and never reads it: what a mode does is up to your hooks. For example, a `plan` mode can deny tools that write, and an `auto` mode can allow tools that ask.
+
+```ts
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  // ...
+  ai: {
+    // ...
+    chat: {
+      modes: [
+        { value: 'plan', label: 'Plan', icon: 'book-open' },
+        { value: 'build', label: 'Build', icon: 'bolt' },
+      ],
+    },
+  },
+  hooks: {
+    beforeToolCall: [
+      ({ mode, tool }) =>
+        mode === 'plan' && tool.slug !== 'search'
+          ? { decision: 'deny', reason: 'Plan mode: describe the change instead of making it.' }
+          : undefined,
+    ],
+  },
+})
+```
+
+## Listing modes
+
+`ai.chat.modes` lists the modes people pick from. Each mode has:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `value` | `string` | What the message stores, and what tools and hooks read as `mode`. Unique within the list. |
+| `label` | `string` | The name people see. |
+| `icon` | `string` | Optional. An admin icon name, such as `'bolt'`. |
+
+When the list is set, the [agent manifest](/chat/manifest#agent-manifest) has `modes`, and a chat request, approval or run with a `mode` outside the list fails with `400` and `code: "request.invalid"`. Without the list, any non-empty string is a mode, and the manifest has no `modes`.
+
+## Where the mode comes from
+
+Each user message stores the mode it was sent with, as it stores its `model`. A turn uses the mode of the chat's newest message that isn't queued. A message sent without `mode` has none, so the turn after it runs with no mode.
+
+- A [queued](/chat/turns#messages-sent-during-a-turn) or [steered](/chat/turns#steer-a-running-turn) message keeps the mode it was sent with, and its turn uses it.
+- A run keeps one mode from start to end. A steered message's mode applies from the next run, such as the continuation after an approval.
+- Branching a chat copies each message's mode, but not its [grants](/chat/tool-approval#allow-for-this-chat).
+
+Send it with a chat request:
+
+```bash
+curl http://localhost:3000/api/agents/support \
+  --request POST \
+  --header "Authorization: Bearer $FROGBOT_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data '{ "chatId": "CHAT_ID", "prompt": "Plan the migration.", "mode": "plan" }'
+```
+
+A run in code takes it as `mode`:
+
+```ts
+await frogbot.agents.support.generate({ prompt: 'Plan the migration.', chatId, req, mode: 'plan' })
+```
+
+## Switching mode with an approval
+
+Accepting a plan is an approval, not a new message, so an approval can carry `mode` too, on [settle](/chat/tool-approval#over-http) or with the resubmitted message in a chat request. FrogBot saves it as the mode of the chat's newest message before the turn continues, so the continuation and later runs use it:
+
+```bash
+curl http://localhost:3000/api/agents/support/chats/CHAT_ID/settle \
+  --request POST \
+  --header "Authorization: Bearer $FROGBOT_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data '{ "toolCallId": "call_1", "approved": true, "mode": "build" }'
+```
+
+Only a person sets the mode: a tool or an agent can't change it. The turn's [`beforeTurn`](/hooks/turns) hooks don't run again on the continuation, so context they added for the old mode stays with that turn.
+
+## Who gets the mode
+
+| Receives `mode` | As |
+| --- | --- |
+| Tool `execute` and `sources` | `ctx.mode` |
+| Tool [`access`](/agents/overview#limit-who-gets-a-tool) and [`approval`](/agents/overview#ask-before-a-tool-runs) rules | `mode` in their arguments, with `chat` |
+| [Tool hooks](/hooks/tools#arguments) | `mode` |
+| [Turn hooks](/hooks/turns) | `mode` |
+
+It is `undefined` when the turn has no mode.
+
+## Modes and Auto-approve
+
+A mode doesn't replace the chat's [Auto-approve](/chat/tool-approval#auto-approve) switch. FrogBot reads `autoApprove` and never reads `mode`, so an `auto` mode is a hook that returns `{ decision: 'allow' }`, which settles `approval: 'ask'` but never `'required'`.

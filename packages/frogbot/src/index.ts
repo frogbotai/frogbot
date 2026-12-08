@@ -170,6 +170,7 @@ export type {
   AIAccessFn,
   AIChatAsksConfig,
   AIChatConfig,
+  AIChatMode,
   AIConfig,
   AIOutput,
   BaseAIOpts,
@@ -568,6 +569,8 @@ export type {
   ToolApprovalMode,
   ToolApprovalOption,
   ToolApprovalResult,
+  ToolGrant,
+  ToolGrantOffer,
 } from './tools/approval.js';
 export type {
   ClientTool,

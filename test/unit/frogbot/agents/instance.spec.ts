@@ -1189,6 +1189,7 @@ describe('agent tool access', () => {
       req,
       agent: { slug: 'support', runId: agent.runId, chatId: 'chat-1' },
       tool: { slug: 'refund' },
+      chat: { id: 'chat-1' },
     });
   });
 

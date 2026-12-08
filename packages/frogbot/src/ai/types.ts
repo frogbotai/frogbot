@@ -12,6 +12,7 @@ import type {
 } from 'ai';
 import type { experimental_evaluate } from 'ai';
 
+import type { IconName } from '../admin/icons.js';
 import type { CatalogModelId } from '../ai/generated.js';
 import type { ProviderName } from '../ai/providerNames.js';
 import type { PieceInstance } from '../pieces/types.js';
@@ -232,6 +233,21 @@ export type AIChatConfig = {
   pickers?: boolean;
   /** How agents consult each other with `ask_agent`. */
   asks?: AIChatAsksConfig;
+  /**
+   * The modes people pick in the composer, such as plan or auto. FrogBot stores the pick and
+   * passes it to hooks and tools as `mode`, and never reads it. When set, a chat request or
+   * approval with a `mode` outside the list is refused. Default: no picker, and any `mode`.
+   */
+  modes?: readonly AIChatMode[];
+};
+
+/** One mode in `ai.chat.modes`. */
+export type AIChatMode = {
+  /** What a message stores, and what hooks and tools read as `mode`. */
+  value: string;
+  label: string;
+  /** An admin icon name, such as `'bolt'`. */
+  icon?: IconName;
 };
 
 export type AIChatAsksConfig = {

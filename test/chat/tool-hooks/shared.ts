@@ -9,8 +9,16 @@ export const hookLog: string[] = [];
 export const toolRuns: Array<{ tool: string; input: unknown; mode?: string; chat?: unknown }> = [];
 
 /** Each turn hook call. */
-export const turnLog: Array<{ hook: string; turnId: string; outcome?: string; parts?: number }> =
-  [];
+export const turnLog: Array<{
+  hook: string;
+  turnId: string;
+  outcome?: string;
+  parts?: number;
+  mode?: string;
+}> = [];
+
+/** What the `lookup` tool's `access` and `approval` saw. */
+export const modeLog: Array<{ at: string; mode?: string; chat?: unknown }> = [];
 
 /** What the agent's hooks do in the current test. */
 export const control: {
@@ -28,6 +36,7 @@ export function resetHooks() {
   hookLog.length = 0;
   toolRuns.length = 0;
   turnLog.length = 0;
+  modeLog.length = 0;
 
   for (const key of Object.keys(control)) delete control[key as keyof typeof control];
 }

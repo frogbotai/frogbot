@@ -147,6 +147,7 @@ A provider's `models` list decides what the app can use, while an [agent's `mode
 | --- | --- | --- | --- |
 | `defaultAgent` | `string` | The first agent the person can use | Slug of the agent New chat opens. Startup fails when it names no configured agent, or one that is `mode: 'subagent'` or `hidden`. A person who can't use it gets the first agent they can. See [Choose what New chat opens](/chat/overview#choose-what-new-chat-opens). |
 | `pickers` | `boolean` | `true` | `false` hides the chat's agent, model and reasoning pickers and ignores saved picks, so New chat always opens `defaultAgent` with its default model. |
+| `modes` | `{ value: string; label: string; icon?: string }[]` | No modes, and any `mode` accepted | The [modes](/chat/modes) people pick from, such as plan or auto. FrogBot stores the pick and passes it to tools and hooks as `mode`, and never reads it. When set, a `mode` outside the list is refused. Startup fails on an empty list, a repeated `value`, or an unknown icon. |
 | `asks` | `{ depth?: number; parallel?: number }` | `{ depth: 3, parallel: 4 }` | How agents [consult each other](/agents/overview#consult-other-agents). `depth` caps how many consults deep a chain goes, and `parallel` how many consults one run has going at once. Each is a whole number of at least 1. |
 
 ### Built-in provider options

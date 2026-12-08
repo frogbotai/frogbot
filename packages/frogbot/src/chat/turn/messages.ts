@@ -8,6 +8,7 @@ import { chatToolRefiners, type toolRefiners } from '../../agents/toolHooks.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
+import { readGrantOffer } from '../../tools/approval.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
@@ -28,6 +29,7 @@ export type TurnMessageDocument = {
   delivery?: MessageDelivery | null;
   model?: string | null;
   reasoning?: string | null;
+  mode?: string | null;
   author?: TurnActor | null;
   settlements?: Record<string, ClientToolSettlement> | null;
   version?: number | null;
@@ -57,16 +59,27 @@ export function getPendingCalls({
     toolCallId: part.toolCallId,
     toolName: getToolName(part),
     input: part.input,
-    ...(part.state === 'approval-requested'
-      ? {
-          approval: part.approval.requestReason ? { reason: part.approval.requestReason } : {},
-        }
-      : {}),
+    ...(part.state === 'approval-requested' ? { approval: pendingApproval(part.approval) } : {}),
     messageId: message.id,
     chatId,
     agentSlug,
     createdAt: message.createdAt,
   }));
+}
+
+function pendingApproval({
+  requestReason,
+  descriptor,
+}: {
+  requestReason?: string;
+  descriptor?: unknown;
+}): NonNullable<PendingCall['approval']> {
+  const grant = readGrantOffer(descriptor);
+
+  return {
+    ...(requestReason ? { reason: requestReason } : {}),
+    ...(grant ? { grant } : {}),
+  };
 }
 
 export function hasPendingCalls(message: TurnMessageDocument): boolean {

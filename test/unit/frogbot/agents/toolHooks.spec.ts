@@ -112,6 +112,25 @@ describe('decideToolCall', () => {
     expect(last).toHaveBeenCalledOnce();
   });
 
+  it("keeps the deciding ask's grantKey, and rejects a grantKey that isn't a string", async () => {
+    await expect(
+      decide({
+        beforeToolCall: [
+          () => ({ decision: 'allow', grantKey: 'allowed' }),
+          () => ({ decision: 'ask', grantKey: 'first' }),
+          () => ({ decision: 'ask', grantKey: 'second' }),
+        ],
+      }).verdict,
+    ).resolves.toEqual({ decision: 'ask', grantKey: 'first' });
+
+    const { verdict, logger } = decide({
+      beforeToolCall: [() => ({ decision: 'ask', grantKey: 7 }) as never],
+    });
+
+    await expect(verdict).resolves.toEqual({ decision: 'deny', reason: HOOK_DENIED });
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+
   it('leaves the call alone when every hook returns nothing', async () => {
     await expect(decide({ beforeToolCall: [() => undefined] }).verdict).resolves.toEqual({});
   });

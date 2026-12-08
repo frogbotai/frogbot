@@ -20,7 +20,8 @@ import {
   loadChatHistory,
   messagesConfig,
 } from './turn/messages.js';
-import { findGoverningSelection, selectionData } from './turn/selection.js';
+import { findGoverningSelection, saveGoverningMode, selectionData } from './turn/selection.js';
+import type { ApprovalScope } from './turn/settle.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './turn/types.js';
@@ -49,6 +50,8 @@ export type ResolveChatContextProps = {
   via?: TurnActor['via'];
   /** Stored on a chat this call creates. */
   autoApprove?: boolean;
+  /** How far each approval in the chat's last message reaches, by tool call id. Default: `once`. */
+  approvalScopes?: Record<string, ApprovalScope>;
   /** Stored on a chat this call creates: the chat whose run started it. */
   parentChat?: DocID;
   /** Stored on a chat this call creates: why server code started it. */
@@ -67,6 +70,7 @@ export async function resolveChatContext({
   queue = true,
   via,
   autoApprove,
+  approvalScopes,
   parentChat,
   kind,
 }: ResolveChatContextProps): Promise<ChatContext> {
@@ -82,7 +86,15 @@ export async function resolveChatContext({
 
     assertSameKind({ chat, kind });
 
-    return resumeChat({ req, agentSlug, chat, message: last, tools });
+    return resumeChat({
+      req,
+      agentSlug,
+      chat,
+      message: last,
+      tools,
+      mode: selection.mode,
+      approvalScopes,
+    });
   }
 
   if (newMessages.some((message) => message.role !== 'user')) {
@@ -329,12 +341,16 @@ async function resumeChat({
   chat,
   message,
   tools,
+  mode,
+  approvalScopes = {},
 }: {
   req: FrogBotRequest;
   agentSlug: string;
   chat: ChatDocument;
   message: UIMessage;
   tools: unknown;
+  mode?: string;
+  approvalScopes?: Record<string, ApprovalScope>;
 }): Promise<ChatContext> {
   const turnMessage = await findTurnMessage({ req, chatId: chat.id });
 
@@ -384,9 +400,14 @@ async function resumeChat({
   for (const part of answers) {
     if (!isToolPart(part)) continue;
 
+    const scope = approvalScopes[part.toolCallId];
     const outcome =
       part.state === 'approval-responded'
-        ? { approved: part.approval.approved, reason: part.approval.reason }
+        ? {
+            approved: part.approval.approved,
+            reason: part.approval.reason,
+            ...(scope ? { scope } : {}),
+          }
         : part.state === 'output-available'
           ? { output: part.output }
           : undefined;
@@ -415,6 +436,8 @@ async function resumeChat({
       'Other calls in this step are still waiting for input.',
     );
   }
+
+  if (mode !== undefined) await saveGoverningMode({ req, chatId: chat.id, mode });
 
   const claim = await claimTurn({ req, chatId: chat.id, from: 'awaiting' });
 

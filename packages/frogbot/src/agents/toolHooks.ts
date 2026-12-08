@@ -35,6 +35,11 @@ export type ToolCallDecision = {
   decision: 'allow' | 'ask' | 'deny';
   /** Shown to the person on `ask`, and sent to the model as the result on `deny`. */
   reason?: string;
+  /**
+   * On `ask`: what a person's "allow for this chat" covers, with the tool. Calls whose deciding
+   * `ask` has the same key run unasked in that chat. Default: the whole tool.
+   */
+  grantKey?: string;
 };
 
 /** Decides one call. Its input is read-only. Returning nothing leaves the call to the others. */
@@ -56,7 +61,11 @@ export type AgentHooks = {
   afterTurn?: AfterTurnHook[];
 };
 
-export type ToolCallVerdict = { decision?: ToolCallDecision['decision']; reason?: string };
+export type ToolCallVerdict = {
+  decision?: ToolCallDecision['decision'];
+  reason?: string;
+  grantKey?: string;
+};
 
 /** What the model reads when a hook denies a call without a reason, or a hook fails. */
 export const HOOK_DENIED = 'Not run: a hook blocked this call.';
@@ -253,6 +262,7 @@ export async function decideToolCall({
       verdict = {
         decision: result.decision,
         ...(result.reason?.trim() ? { reason: result.reason } : {}),
+        ...(result.grantKey === undefined ? {} : { grantKey: result.grantKey }),
       };
     }
   }
@@ -265,7 +275,8 @@ function isDecision(value: unknown): value is ToolCallDecision {
     isRecord(value) &&
     typeof value.decision === 'string' &&
     Object.hasOwn(RANK, value.decision) &&
-    (value.reason === undefined || typeof value.reason === 'string')
+    (value.reason === undefined || typeof value.reason === 'string') &&
+    (value.grantKey === undefined || typeof value.grantKey === 'string')
   );
 }
 

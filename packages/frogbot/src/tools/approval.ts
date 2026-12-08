@@ -14,12 +14,24 @@ export type ToolApprovalResult =
   false | ToolApprovalMode | { mode: false | ToolApprovalMode; reason?: string };
 
 /** Decides per call whether a person approves it, with an optional reason shown to them. */
-export type ToolApproval = (args: {
-  input: unknown;
-  req: FrogBotRequest;
-  agent: ToolCtx['agent'];
-  tool: { slug: string };
-}) => ToolApprovalResult | Promise<ToolApprovalResult>;
+export type ToolApproval = (
+  args: {
+    input: unknown;
+    req: FrogBotRequest;
+    agent: ToolCtx['agent'];
+    tool: { slug: string };
+  } & Pick<ToolCtx, 'chat' | 'mode'>,
+) => ToolApprovalResult | Promise<ToolApprovalResult>;
+
+/**
+ * A person's "allow for this chat": later calls of `tool` whose deciding `ask` has this `key`
+ * (none for a tool's own `ask`) run unasked in that chat. Stored on the chat; never settles
+ * `required` or a `deny`.
+ */
+export type ToolGrant = { tool: string; key?: string };
+
+/** What a call's approval request carries when a person may allow it for the whole chat. */
+export type ToolGrantOffer = { grant: ToolGrant };
 
 export type ToolApprovalOption = false | ToolApprovalMode | ToolApproval;
 
@@ -47,6 +59,8 @@ export async function resolveToolApproval({
   req,
   agent,
   tool,
+  chat,
+  mode,
   logger,
 }: {
   approval: ToolApprovalOption | undefined;
@@ -55,11 +69,18 @@ export async function resolveToolApproval({
   agent: ToolCtx['agent'];
   tool: { slug: string };
   logger: Pick<Logger, 'error'>;
-}): Promise<ResolvedToolApproval> {
+} & Pick<ToolCtx, 'chat' | 'mode'>): Promise<ResolvedToolApproval> {
   if (typeof approval !== 'function') return { mode: approval ?? false };
 
   try {
-    const result = await approval({ input, req, agent, tool });
+    const result = await approval({
+      input,
+      req,
+      agent,
+      tool,
+      ...(chat ? { chat } : {}),
+      ...(mode === undefined ? {} : { mode }),
+    });
 
     if (modes.includes(result)) return { mode: result as false | ToolApprovalMode };
 
@@ -88,20 +109,53 @@ export async function resolveToolApproval({
   return { mode: 'required' };
 }
 
+/** The grant a person's "allow for this chat" would store for this call. */
+export function toolGrant({
+  tool,
+  verdict,
+}: {
+  tool: string;
+  verdict?: ToolCallVerdict;
+}): ToolGrant {
+  const key = verdict?.decision === 'ask' ? verdict.grantKey : undefined;
+
+  return { tool, ...(key === undefined ? {} : { key }) };
+}
+
+/** The grant an approval request's `descriptor` offers, when a person may allow it for the chat. */
+export function readGrantOffer(descriptor: unknown): ToolGrant | undefined {
+  const grant = isRecord(descriptor) ? descriptor.grant : undefined;
+
+  if (!isRecord(grant) || typeof grant.tool !== 'string') return undefined;
+
+  return typeof grant.key === 'string'
+    ? { tool: grant.tool, key: grant.key }
+    : { tool: grant.tool };
+}
+
+/** Whether `grants` holds `grant`. */
+export function hasToolGrant(grants: readonly ToolGrant[], grant: ToolGrant): boolean {
+  return grants.some(({ tool, key }) => tool === grant.tool && key === grant.key);
+}
+
 /**
  * Turns a resolved mode and the hooks' verdict into the AI SDK status for this run. A hook's
  * `deny` wins; its `ask` prompts even without a tool approval, and neither auto approve nor
- * `allow` settles it; its `allow` settles a tool's `ask`, never `required`.
+ * `allow` settles it; its `allow` settles a tool's `ask`, never `required`. A chat grant settles
+ * any `ask`, never `required`.
  */
 export function toApprovalStatus({
   mode,
   reason,
   verdict = {},
   autoApprove,
+  granted = false,
   canAsk,
 }: ResolvedToolApproval & {
   verdict?: ToolCallVerdict;
   autoApprove: boolean;
+  /** A person allowed this call's grant for the chat. */
+  granted?: boolean;
   canAsk: boolean;
 }): Exclude<ToolApprovalStatus, string | undefined> {
   if (verdict.decision === 'deny') return { type: 'denied', reason: verdict.reason ?? HOOK_DENIED };
@@ -113,6 +167,8 @@ export function toApprovalStatus({
   if (mode === 'ask' && !hookAsks && (autoApprove || verdict.decision === 'allow')) {
     return { type: 'approved' };
   }
+
+  if (mode !== 'required' && granted) return { type: 'approved' };
 
   if (!canAsk) return { type: 'denied', reason: NOT_APPROVABLE };
 

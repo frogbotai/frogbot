@@ -149,11 +149,13 @@ export type ToolSource = {
 };
 
 /** Decides whether a run is offered a server tool. */
-export type ToolAccess = (args: {
-  req: FrogBotRequest;
-  agent: ToolCtx['agent'];
-  tool: { slug: string };
-}) => boolean | Promise<boolean>;
+export type ToolAccess = (
+  args: {
+    req: FrogBotRequest;
+    agent: ToolCtx['agent'];
+    tool: { slug: string };
+  } & Pick<ToolCtx, 'chat' | 'mode'>,
+) => boolean | Promise<boolean>;
 
 export type ClientToolAccess = (args: {
   req: FrogBotRequest;

@@ -273,7 +273,10 @@ describe('tool and turn hooks', () => {
 
     expect(paused.body.status).toBe('awaiting-input');
     expect(paused.body.pending).toEqual([
-      expect.objectContaining({ toolName: 'note', approval: { reason: 'Notes need a look.' } }),
+      expect.objectContaining({
+        toolName: 'note',
+        approval: { reason: 'Notes need a look.', grant: { tool: 'note' } },
+      }),
     ]);
     expect(toolRuns).toEqual([]);
 

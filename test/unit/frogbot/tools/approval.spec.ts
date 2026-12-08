@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { HOOK_DENIED } from '../../../../packages/frogbot/src/agents/toolHooks.js';
 import type { ToolApprovalOption } from '../../../../packages/frogbot/src/tools/approval.js';
 import {
   assertToolApproval,
+  hasToolGrant,
   NOT_APPROVABLE,
+  readGrantOffer,
   resolveToolApproval,
   toApprovalStatus,
+  toolGrant,
 } from '../../../../packages/frogbot/src/tools/approval.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 
@@ -146,6 +150,43 @@ describe('tool approval with a hook verdict', () => {
         ...chat,
       }),
     ).toEqual({ type: 'user-approval', reason: 'Refund $5000' });
+  });
+});
+
+describe('chat grants', () => {
+  it.each([
+    [false, { decision: 'ask' }, { type: 'approved' }],
+    ['ask', {}, { type: 'approved' }],
+    ['ask', { decision: 'ask' }, { type: 'approved' }],
+    ['required', {}, { type: 'user-approval' }],
+    ['required', { decision: 'ask' }, { type: 'user-approval' }],
+    ['ask', { decision: 'deny' }, { type: 'denied', reason: HOOK_DENIED }],
+  ] as const)('a granted %s with hook %o gives %o', (mode, verdict, expected) => {
+    expect(toApprovalStatus({ mode, verdict, granted: true, ...chat })).toEqual(expected);
+  });
+
+  it("keys a grant by the deciding ask's grantKey, and a tool's own ask by the tool", () => {
+    const grants = [{ tool: 'refund', key: 'small' }, { tool: 'note' }];
+
+    expect(toolGrant({ tool: 'refund', verdict: { decision: 'ask', grantKey: 'small' } })).toEqual(
+      grants[0],
+    );
+    expect(
+      toolGrant({ tool: 'refund', verdict: { decision: 'allow', grantKey: 'small' } }),
+    ).toEqual({ tool: 'refund' });
+    expect(hasToolGrant(grants, { tool: 'refund', key: 'small' })).toBe(true);
+    expect(hasToolGrant(grants, { tool: 'refund' })).toBe(false);
+    expect(hasToolGrant(grants, { tool: 'note', key: 'small' })).toBe(false);
+  });
+
+  it('reads only a well-formed grant from an approval descriptor', () => {
+    expect(readGrantOffer({ grant: { tool: 'note', key: 'k' } })).toEqual({
+      tool: 'note',
+      key: 'k',
+    });
+    expect(readGrantOffer({ grant: { tool: 'note', key: 3 } })).toEqual({ tool: 'note' });
+    expect(readGrantOffer({ grant: { key: 'k' } })).toBeUndefined();
+    expect(readGrantOffer(undefined)).toBeUndefined();
   });
 });
 

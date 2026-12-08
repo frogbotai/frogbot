@@ -5,6 +5,7 @@ import { withAgentAccessChecked } from '../../agents/service.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
+import type { ToolGrant, ToolGrantOffer } from '../../tools/approval.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { toCompactedModelMessages } from '../compaction/history.js';
@@ -61,6 +62,23 @@ export function allClientTools(agent: AgentInstance): ClientToolsOption {
   };
 }
 
+function offerGrants(offers: ReadonlyMap<string, ToolGrant>) {
+  return new TransformStream<UIMessageChunk, UIMessageChunk>({
+    transform: (chunk, controller) => {
+      const grant =
+        chunk.type === 'tool-approval-request' ? offers.get(chunk.toolCallId) : undefined;
+
+      if (chunk.type !== 'tool-approval-request' || !grant) {
+        controller.enqueue(chunk);
+
+        return;
+      }
+
+      controller.enqueue({ ...chunk, approvalDescriptor: { grant } satisfies ToolGrantOffer });
+    },
+  });
+}
+
 export async function streamTurn({
   req,
   agent,
@@ -90,12 +108,16 @@ export async function streamTurn({
 
   const runId = generateId();
   const hooks = agent.config.hooks;
+  const mode = selection.mode === undefined ? {} : { mode: selection.mode };
   const turnArgs: TurnHookArgs = {
     req,
     agent: { slug: agent.slug },
     chat: { id: chatId },
     turnId: messageId,
+    ...mode,
   };
+
+  const grantOffers = new Map<string, ToolGrant>();
 
   const afterTurn = (outcome: TurnOutcome, message?: UIMessage) =>
     runAfterTurn({
@@ -141,6 +163,7 @@ export async function streamTurn({
         replyCreatedAt,
         selection,
         clientTools,
+        grantOffers,
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
         ...(hookContext.length > 0 ? { hookContext } : {}),
@@ -187,6 +210,7 @@ export async function streamTurn({
           agent: { slug: agent.slug, runId, chatId },
           overrideAccess,
           chat: { id: chatId },
+          ...mode,
         },
         seen: messageSourceIds(last?.role === 'assistant' ? last : undefined),
       }),
@@ -225,7 +249,7 @@ export async function streamTurn({
                 part.type === 'finish'
                   ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
                   : undefined,
-            }),
+            }).pipeThrough(offerGrants(grantOffers)),
           )
           .pipeThrough(
             runSummaries({

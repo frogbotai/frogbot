@@ -17,7 +17,7 @@ import type {
 } from 'ai';
 import type { z } from 'zod';
 
-import type { AIOutput } from '../ai/types.js';
+import type { AIChatMode, AIOutput } from '../ai/types.js';
 import type { AnyArtifactKind } from '../artifacts/types.js';
 import type { ChannelChatAccess } from '../chat/channelAccess.js';
 import type { CompactionOptions } from '../chat/compaction/run.js';
@@ -32,6 +32,7 @@ import type {
   PieceTriggerReference,
 } from '../pieces/types.js';
 import type { SkillConfig } from '../skills/types.js';
+import type { ToolGrant } from '../tools/approval.js';
 import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -161,6 +162,8 @@ export type SanitizedAgentConfig = Omit<AgentConfig, 'model' | 'tools'> & {
 export type AgentSelection = {
   model?: AgentModelId;
   reasoning?: string;
+  /** The chat's mode, a free-form string the app chooses. FrogBot stores it and never reads it. */
+  mode?: string;
 };
 
 export type AgentManifestEntry = ProtocolAgentManifestEntry<AgentModelId>;
@@ -170,6 +173,8 @@ export type AgentManifest = {
   agents: AgentManifestEntry[];
   /** `false` when `ai.chat.pickers` turns the chat's agent and model pickers off. */
   pickers?: false;
+  /** `ai.chat.modes`: the modes the composer offers. Absent when the app lists none. */
+  modes?: readonly AIChatMode[];
 };
 
 type AgentRunOpts = (
@@ -231,6 +236,8 @@ export type AgentCallOptions = {
   selection?: AgentSelection;
   clientTools?: ClientToolsOption;
   autoApprove?: boolean;
+  /** Set by chat turns: collects each call a person may allow for the chat, by tool call id. */
+  grantOffers?: Map<string, ToolGrant>;
   /** Set by chat turns: compacts the chat's history when it nears the model's window. */
   compaction?: CompactionOptions;
   /** Set by chat turns: what the turn's `beforeTurn` hooks added for the model. */

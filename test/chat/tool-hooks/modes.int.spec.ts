@@ -1,0 +1,348 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot';
+import { bootFrogBot } from '../../__helpers/shared/bootFrogBot';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed';
+import type { StubChatModel } from '../../__helpers/shared/StubChatModel';
+import { startStubChatModel } from '../../__helpers/shared/StubChatModel';
+import { chatsSlug, messagesSlug, modelPort, usersSlug } from '../shared.js';
+import { control, hookedAgentSlug, modeLog, resetHooks, toolRuns, turnLog } from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+type AgentJSON = {
+  status: string;
+  chatId: number | string;
+  code?: string;
+  pending?: Array<{ toolCallId: string; toolName: string; approval?: Record<string, unknown> }>;
+};
+
+type StoredMessage = {
+  id: string;
+  role: string;
+  mode?: string | null;
+  parts: Array<Record<string, unknown> & { toolCallId?: string; approval?: object }>;
+};
+
+const call = (name: string, ticket = 't-1', id = `call-${name}`) => ({
+  id,
+  name,
+  input: { ticket },
+});
+
+describe('chat mode and chat grants', () => {
+  let booted: BootedFrogBot;
+  let model: StubChatModel;
+
+  beforeAll(async () => {
+    model = await startStubChatModel(modelPort);
+    booted = await bootFrogBot(dirname, 'chat-tool-hooks-modes');
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(booted.frogbot, 'empty');
+  });
+
+  afterEach(() => {
+    model.reset();
+    resetHooks();
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+    await model.close();
+  });
+
+  async function post(route: string, body: unknown) {
+    const response = await fetch(`${booted.baseUrl}/api${route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    return { status: response.status, body: (await response.json()) as AgentJSON };
+  }
+
+  function start(body: Record<string, unknown> = {}) {
+    return post(`/agents/${hookedAgentSlug}`, { prompt: 'Handle t-1.', ...body });
+  }
+
+  function settle(chatId: number | string, body: Record<string, unknown>) {
+    return post(`/agents/${hookedAgentSlug}/chats/${chatId}/settle`, body);
+  }
+
+  async function messages(chatId: number | string) {
+    const { docs } = (await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { chat: { equals: chatId } },
+      sort: ['createdAt', 'id'],
+      pagination: false,
+      depth: 0,
+      overrideAccess: true,
+    })) as { docs: StoredMessage[] };
+
+    return docs;
+  }
+
+  async function approveInChat(
+    chatId: number | string,
+    toolCallId: string,
+    extra: Record<string, unknown> = {},
+  ) {
+    const assistant = (await messages(chatId)).filter(({ role }) => role === 'assistant').at(-1)!;
+    const parts = assistant.parts.map((part) =>
+      part.toolCallId === toolCallId
+        ? { ...part, state: 'approval-responded', approval: { ...part.approval, approved: true } }
+        : part,
+    );
+
+    return post(`/agents/${hookedAgentSlug}`, {
+      chatId,
+      messages: [{ ...assistant, parts }],
+      ...extra,
+    });
+  }
+
+  async function grants(chatId: number | string) {
+    const chat = (await booted.frogbot.findByID({
+      collection: chatsSlug,
+      id: chatId,
+      depth: 0,
+      overrideAccess: true,
+    })) as { toolGrants?: unknown };
+
+    return chat.toolGrants ?? null;
+  }
+
+  const askWithKey = (key?: string) => {
+    control.decide = ({ tool }) =>
+      tool.slug === 'note' ? { decision: 'ask', ...(key ? { grantKey: key } : {}) } : undefined;
+  };
+
+  it('passes the message mode to access, approval, execute and every hook', async () => {
+    const seen: Array<string | undefined> = [];
+
+    control.decide = ({ mode }) => {
+      seen.push(mode);
+    };
+
+    control.after = ({ mode }) => {
+      seen.push(mode);
+    };
+
+    model.respond({ toolCalls: [call('lookup')] }, { text: 'Open.' });
+
+    const { body } = await start({ mode: 'plan' });
+
+    expect(body.status).toBe('completed');
+    expect(toolRuns).toEqual([expect.objectContaining({ tool: 'lookup', mode: 'plan' })]);
+    expect(modeLog).toEqual([
+      { at: 'access', mode: 'plan', chat: { id: body.chatId } },
+      { at: 'approval', mode: 'plan', chat: { id: body.chatId } },
+    ]);
+    expect(seen).toEqual(['plan', 'plan']);
+
+    await vi.waitFor(() => expect(turnLog).toHaveLength(2));
+
+    expect(turnLog.map(({ mode }) => mode)).toEqual(['plan', 'plan']);
+    expect((await messages(body.chatId)).find(({ role }) => role === 'user')?.mode).toBe('plan');
+  });
+
+  it('lists ai.chat.modes in the agent manifest', async () => {
+    const response = await fetch(`${booted.baseUrl}/api/agents`);
+
+    await expect(response.json()).resolves.toMatchObject({
+      modes: [
+        { value: 'plan', label: 'Plan' },
+        { value: 'build', label: 'Build', icon: 'bolt' },
+      ],
+    });
+  });
+
+  it('uses the newest message mode, and no mode when a message has none', async () => {
+    model.respond({ toolCalls: [call('lookup')] }, { text: 'Open.' });
+
+    const first = await start({ mode: 'plan' });
+
+    for (const mode of ['build', undefined]) {
+      model.respond({ toolCalls: [call('lookup')] }, { text: 'Open.' });
+
+      await start({ chatId: first.body.chatId, prompt: 'Again', ...(mode ? { mode } : {}) });
+    }
+
+    expect(toolRuns.map(({ mode }) => mode)).toEqual(['plan', 'build', undefined]);
+  });
+
+  it('refuses a mode outside ai.chat.modes on the chat request and on settle', async () => {
+    const refused = await start({ mode: 'yolo' });
+
+    expect([refused.status, refused.body.code]).toEqual([400, 'request.invalid']);
+
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start({ mode: 'plan' });
+    const settled = await settle(paused.body.chatId, {
+      toolCallId: 'call-close_ticket',
+      approved: true,
+      mode: 'yolo',
+    });
+
+    expect([settled.status, settled.body.code]).toEqual([400, 'request.invalid']);
+    expect(toolRuns).toEqual([]);
+  });
+
+  it('switches mode with an approval on settle, for the continuation and the chat', async () => {
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start({ mode: 'plan' });
+
+    model.respond({ toolCalls: [call('lookup', 't-2')] }, { text: 'Done.' });
+
+    await expect(
+      settle(paused.body.chatId, {
+        toolCallId: 'call-close_ticket',
+        approved: true,
+        mode: 'build',
+      }),
+    ).resolves.toMatchObject({ status: 200, body: { status: 'completed' } });
+
+    expect(toolRuns.map(({ tool, mode }) => [tool, mode])).toEqual([
+      ['close_ticket', 'build'],
+      ['lookup', 'build'],
+    ]);
+    expect((await messages(paused.body.chatId)).find(({ role }) => role === 'user')?.mode).toBe(
+      'build',
+    );
+  });
+
+  it('switches mode with an approval sent in the chat request', async () => {
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start({ mode: 'plan' });
+
+    model.respond({ text: 'Done.' });
+
+    await expect(
+      approveInChat(paused.body.chatId, 'call-close_ticket', { mode: 'build' }),
+    ).resolves.toMatchObject({ status: 200, body: { status: 'completed' } });
+    expect(toolRuns.map(({ mode }) => mode)).toEqual(['build']);
+  });
+
+  it('allows a hook ask for the chat, keyed by its grantKey', async () => {
+    askWithKey('t-1');
+    model.respond({ toolCalls: [call('note')] });
+
+    const paused = await start();
+
+    expect(paused.body.pending?.[0]?.approval).toEqual({ grant: { tool: 'note', key: 't-1' } });
+
+    model.respond({ text: 'Noted.' });
+
+    await settle(paused.body.chatId, { toolCallId: 'call-note', approved: true, scope: 'chat' });
+
+    await expect(grants(paused.body.chatId)).resolves.toEqual([{ tool: 'note', key: 't-1' }]);
+
+    model.respond({ toolCalls: [call('note', 't-1', 'call-again')] }, { text: 'Noted again.' });
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Again' })).resolves.toMatchObject({
+      body: { status: 'completed' },
+    });
+
+    askWithKey('t-2');
+    model.respond({ toolCalls: [call('note', 't-2', 'call-other')] });
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Another' })).resolves.toMatchObject({
+      body: { status: 'awaiting-input' },
+    });
+
+    askWithKey('t-1');
+    model.respond({ toolCalls: [call('note')] });
+
+    await expect(start()).resolves.toMatchObject({ body: { status: 'awaiting-input' } });
+    expect(toolRuns.map(({ tool }) => tool)).toEqual(['note', 'note']);
+  });
+
+  it("allows a tool's own ask for the chat through the chat request", async () => {
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start();
+
+    expect(paused.body.pending?.[0]?.approval).toEqual({ grant: { tool: 'close_ticket' } });
+
+    model.respond({ text: 'Closed.' });
+
+    await approveInChat(paused.body.chatId, 'call-close_ticket', {
+      approvalScopes: { 'call-close_ticket': 'chat' },
+    });
+
+    model.respond(
+      { toolCalls: [call('close_ticket', 't-9', 'call-next')] },
+      { text: 'Closed again.' },
+    );
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Close t-9' })).resolves.toMatchObject(
+      { body: { status: 'completed' } },
+    );
+    expect(toolRuns.map(({ input }) => input)).toEqual([{ ticket: 't-1' }, { ticket: 't-9' }]);
+  });
+
+  it('never offers or settles required, and a grant never beats deny', async () => {
+    model.respond({ toolCalls: [call('delete_ticket')] });
+
+    const required = await start();
+
+    expect(required.body.pending?.[0]?.approval).toEqual({});
+
+    const refused = await settle(required.body.chatId, {
+      toolCallId: 'call-delete_ticket',
+      approved: true,
+      scope: 'chat',
+    });
+
+    expect([refused.status, refused.body.code]).toEqual([400, 'request.invalid']);
+    await expect(grants(required.body.chatId)).resolves.toBeNull();
+
+    askWithKey();
+    model.respond({ toolCalls: [call('note')] });
+
+    const paused = await start();
+
+    model.respond({ text: 'Noted.' });
+
+    await settle(paused.body.chatId, { toolCallId: 'call-note', approved: true, scope: 'chat' });
+
+    control.decideLater = () => ({ decision: 'deny', reason: 'Notes are closed.' });
+    model.respond({ toolCalls: [call('note', 't-1', 'call-denied')] }, { text: 'Blocked.' });
+
+    await start({ chatId: paused.body.chatId, prompt: 'Again' });
+
+    expect(toolRuns).toHaveLength(1);
+  });
+
+  it('keeps grants out of reach of the chat owner', async () => {
+    const user = await booted.frogbot.create({
+      collection: usersSlug,
+      data: { email: 'grants@frogbot.local', password: 'frogbot-int-password' },
+      overrideAccess: true,
+    });
+
+    const chat = await booted.frogbot.create({
+      collection: chatsSlug,
+      data: { user: user.id, agent: hookedAgentSlug },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: chat.id,
+      data: { title: 'Mine', toolGrants: [{ tool: 'delete_ticket' }] },
+      user,
+      overrideAccess: false,
+    });
+
+    await expect(grants(chat.id)).resolves.toBeNull();
+  });
+});
