@@ -393,8 +393,9 @@ test.describe('search', () => {
       const requests: string[] = [];
 
       page.on('request', (request) => {
-        if (request.method() === 'GET' && request.url().includes(`/api/${tasksSlug}?`)) {
-          requests.push(decodeURIComponent(request.url()));
+        if (request.url().includes(`/api/${tasksSlug}?`)) requests.push(request.url());
+        if (request.headers()['x-http-method-override'] === 'GET') {
+          requests.push(decodeURIComponent(request.postData() ?? ''));
         }
       });
 
@@ -407,11 +408,40 @@ test.describe('search', () => {
       await expect(item(page, tasks.evening.title)).toHaveCount(0);
       await expect(item(page, tasks.plan.title)).toBeVisible();
 
-      expect(requests.filter((url) => url.includes('[like]=launch')).length).toBeGreaterThan(0);
-      expect(requests.filter((url) => /[?&]search=/.test(url))).toEqual([]);
+      expect(requests.filter((query) => query.includes('[like]=launch')).length).toBeGreaterThan(0);
+      expect(requests.filter((query) => /(^|[?&])search=/.test(query))).toEqual([]);
+      expect(requests.filter((query) => query.includes(`/api/${tasksSlug}?`))).toEqual([]);
 
       await searchBox(page).fill('');
       await expect(item(page, tasks.evening.title)).toBeVisible();
+    });
+  }
+
+  for (const [view, { item, path }] of Object.entries(views)) {
+    test(`the ${view} still narrows when the search index ranks 300+ records`, async ({ page }) => {
+      test.setTimeout(90_000);
+
+      for (let batch = 0; batch < 302; batch += 25) {
+        await Promise.all(
+          Array.from({ length: Math.min(25, 302 - batch) }, (_, index) =>
+            page.request.post(`/api/${tasksSlug}`, {
+              data: { dueAt: '2025-01-06T16:00:00.000Z', title: `Standup ${batch + index}` },
+            }),
+          ),
+        );
+      }
+
+      await page.request.patch(`/api/${tasksSlug}/${ids.evening}`, {
+        data: { title: 'Evening standup' },
+      });
+
+      await page.goto(path);
+      await expect(item(page, tasks.plan.title)).toBeVisible();
+
+      await searchBox(page).fill('standup');
+      await page.waitForURL(/search=standup/);
+      await expect(item(page, tasks.plan.title)).toHaveCount(0);
+      await expect(item(page, 'Evening standup')).toBeVisible();
     });
   }
 

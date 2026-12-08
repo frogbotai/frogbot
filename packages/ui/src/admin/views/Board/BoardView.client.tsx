@@ -18,6 +18,7 @@ import { adjustGroupCount, buildGroupWhere, getGroupValueKey } from '../groups/k
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
 import { buildViewSearchWhere } from '../records/viewSearch.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
 import { buildBoardReorderBody } from './data.js';
@@ -114,23 +115,29 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const groupKey = (row: Row) => getGroupValueKey(getPath(row, props.groupBy));
 
+  const loads = useRef(new AbortController());
+
   const fetchColumn = async (key: string, page: number, replace = false) => {
+    const { signal } = loads.current;
     const value = props.columns.find((column) => column.key === key)?.value;
-    const params = new URLSearchParams({
-      depth: '1',
-      limit: String(props.limit),
-      page: String(page),
+    const result = await findRecords<{ docs: Row[]; hasNextPage: boolean }>({
+      api: config.routes.api,
+      collectionSlug: props.collectionSlug,
+      query: {
+        depth: 1,
+        limit: props.limit,
+        page,
+        populate: props.populate,
+        sort: query.sort,
+        where: buildGroupWhere(where, props.groupBy, value),
+      },
+      signal,
+    }).catch((error: unknown) => {
+      if (signal.aborted) return undefined;
+      throw error;
     });
 
-    appendQuery(params, 'where', buildGroupWhere(where, props.groupBy, value));
-    appendQuery(params, 'sort', query.sort);
-    appendQuery(params, 'populate', props.populate);
-    const response = await fetch(`${config.routes.api}/${props.collectionSlug}?${params}`, {
-      credentials: 'include',
-    });
-
-    if (!response.ok) throw new Error(response.statusText);
-    const result = (await response.json()) as { docs: Row[]; hasNextPage: boolean };
+    if (!result || signal.aborted) return;
 
     setRows((current) =>
       replace
@@ -143,6 +150,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
   };
 
   const loadBoard = () => {
+    loads.current.abort();
+    loads.current = new AbortController();
     setRows([]);
 
     void Promise.all([

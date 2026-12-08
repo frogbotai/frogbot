@@ -23,9 +23,10 @@ import { getFloatingRange, getVisibleRange } from '../../../calendar/core/index.
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
-import { appendQuery, getPath, setPath } from '../cells.js';
+import { getPath, setPath } from '../cells.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { buildViewSearchWhere } from '../records/viewSearch.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
@@ -183,7 +184,6 @@ export function CalendarViewClient({
 
   const load = async (signal?: AbortSignal) => {
     if (!range) return;
-    const params = new URLSearchParams({ depth: '1', limit: '1000', pagination: 'false' });
     const rangeWhere = getRangeWhere({ end, range, start });
     const searchWhere = await buildViewSearchWhere({
       apiRoute: config.routes.api,
@@ -193,17 +193,18 @@ export function CalendarViewClient({
       signal,
     });
 
-    appendQuery(params, 'where', {
-      and: [filter, query.where, rangeWhere, searchWhere].filter(Boolean),
-    });
-
-    const response = await fetch(`${config.routes.api}/${collectionSlug}?${params}`, {
-      credentials: 'include',
+    const result = await findRecords<{ docs: Row[]; totalDocs?: number }>({
+      api: config.routes.api,
+      collectionSlug,
+      query: {
+        depth: 1,
+        limit: 1000,
+        pagination: false,
+        where: { and: [filter, query.where, rangeWhere, searchWhere].filter(Boolean) },
+      },
       signal,
     });
 
-    if (!response.ok) throw new Error(response.statusText);
-    const result = (await response.json()) as { docs: Row[]; totalDocs?: number };
     setRows(result.docs.map(normalizeRow));
 
     setTruncated(
