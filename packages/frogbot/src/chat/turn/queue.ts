@@ -11,8 +11,7 @@ import { messagesToUIMessages } from '../messagesToUIMessages.js';
 import type { TurnMessageDocument } from './messages.js';
 import { loadChatHistory, messagesConfig, updateMessageIfVersion } from './messages.js';
 import { readSelection } from './selection.js';
-import type { TurnHold } from './state.js';
-import { claimTurn, isStopRequested, releaseTurn } from './state.js';
+import { claimTurn, releaseTurn } from './state.js';
 import { allClientTools, streamTurn } from './streamTurn.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './types.js';
 
@@ -63,26 +62,6 @@ export async function promoteQueuedMessage({
   }
 
   void runQueuedTurn({ frogbot: req.frogbot, chatId }).catch(log);
-}
-
-/**
- * Returns `claim`'s turn to idle and runs the next queued message, unless someone stopped the
- * turn, here or on another instance: a stopped turn holds the queue.
- */
-export async function releaseIdleTurn({
-  req,
-  claim,
-  lease,
-}: {
-  req: FrogBotRequest;
-  claim: TurnClaim;
-  lease: TurnHold;
-}): Promise<void> {
-  const stopped = lease.stopped() || (await isStopRequested({ req, claim }));
-
-  if ((await releaseTurn({ req, claim, state: 'idle' })) && !stopped) {
-    await promoteQueuedMessage({ req, chatId: claim.chatId });
-  }
 }
 
 export async function runQueuedTurn({

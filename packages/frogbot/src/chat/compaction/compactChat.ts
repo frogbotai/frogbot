@@ -9,7 +9,7 @@ import { markMemoryAgentRun } from '../../memory/run-context.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { findWritableChat } from '../findChat.js';
 import { loadChatHistory, persistTurnMessage } from '../turn/messages.js';
-import { releaseIdleTurn } from '../turn/queue.js';
+import { releaseIdleTurn } from '../turn/releaseIdleTurn.js';
 import { assertStoredSelection, findGoverningSelection } from '../turn/selection.js';
 import { claimTurn, holdTurn } from '../turn/state.js';
 import type { CompactionPart } from './history.js';

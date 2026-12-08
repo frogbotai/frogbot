@@ -824,6 +824,29 @@ describe('agent generate turns', () => {
     expect(turn.promoteQueuedMessage).not.toHaveBeenCalled();
   });
 
+  it('does not promote queued messages after a Stop', async () => {
+    turn.holdTurn.mockReturnValue({
+      signal: new AbortController().signal,
+      stop: turn.stop,
+      stopped: () => true,
+    });
+
+    const req = makeReq();
+    const agent = createAgentInstance(
+      {
+        slug: 'support',
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
+        instructions: 'Help',
+      },
+      makeDeps(makeConfig(emptyHooks()), req),
+    );
+
+    await agent.generate({ prompt: 'Hello', req });
+
+    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.promoteQueuedMessage).not.toHaveBeenCalled();
+  });
+
   it('releases the turn without persisting when the model call fails', async () => {
     agentState.generateError = new Error('Model unavailable');
 

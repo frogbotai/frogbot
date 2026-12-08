@@ -18,7 +18,7 @@ import {
   persistTurnMessage,
   repairInterruptedParts,
 } from './messages.js';
-import { releaseIdleTurn } from './queue.js';
+import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';

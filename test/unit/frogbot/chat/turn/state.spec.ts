@@ -296,9 +296,14 @@ describe('stopping a turn', () => {
       expect.objectContaining({
         where: {
           and: [
-            { id: { equals: '7' } },
-            { state: { equals: 'running' } },
-            { attempt: { equals: 'attempt-1' } },
+            {
+              and: [
+                { id: { equals: '7' } },
+                { state: { equals: 'running' } },
+                { attempt: { equals: 'attempt-1' } },
+              ],
+            },
+            { leaseUntil: { greater_than: new Date().toISOString() } },
           ],
         },
         data: { stopRequestedAt: new Date().toISOString() },
