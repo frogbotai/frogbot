@@ -6,6 +6,7 @@ import type { AgentSelection } from '../agents/types.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
+import { readGrantOffer } from '../tools/approval.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { ChannelChatAccess } from './channelAccess.js';
 import type { ChatKind } from './collections/chats.js';
@@ -408,6 +409,18 @@ async function resumeChat({
         hint: 'Add `approval.reason`, or deny through `POST /api/agents/<slug>/chats/<chatId>/settle`, which ends the turn.',
       });
     }
+
+    if (
+      part.state === 'approval-responded' &&
+      part.approval.approved &&
+      approvalScopes[part.toolCallId] === 'chat' &&
+      !offersGrant(turnMessage, part.toolCallId)
+    ) {
+      throw frogbotError(
+        'request.invalid',
+        `Tool call '${part.toolCallId}' can only be approved once, not for the whole chat.`,
+      );
+    }
   }
 
   for (const part of answers) {
@@ -466,4 +479,17 @@ async function resumeChat({
 
     throw error;
   }
+}
+
+function offersGrant(message: UIMessage, toolCallId: string): boolean {
+  const part = message.parts.find(
+    (candidate) => isToolPart(candidate) && candidate.toolCallId === toolCallId,
+  );
+
+  return (
+    part !== undefined &&
+    isToolPart(part) &&
+    part.state === 'approval-requested' &&
+    readGrantOffer(part.approval.descriptor) !== undefined
+  );
 }
