@@ -36,9 +36,12 @@ export function parseRecordParam(
   return { collection: viewCollection, id: param };
 }
 
-/** The `?record=` value for a record: its id in the view's collection, `<slug>:<id>` in another. */
+/**
+ * The `?record=` value for a record: its id in the view's collection, `<slug>:<id>` in another,
+ * or in the view's own when the id has a colon, so it reads back as the same record.
+ */
 export function formatRecordParam(viewCollection: string, collection: string, id: string): string {
-  return collection === viewCollection ? id : `${collection}:${id}`;
+  return collection === viewCollection && !id.includes(':') ? id : `${collection}:${id}`;
 }
 
 export function editURL(adminRoute: string, collectionSlug: string, id?: number | string): string {

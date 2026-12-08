@@ -1,6 +1,6 @@
 'use client';
 
-import { useForm } from '@payloadcms/ui';
+import { useAuth, useForm } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { useEffect, useRef } from 'react';
 
@@ -56,10 +56,11 @@ export function PanelRelationshipLinks() {
   const layout = usePanelLayout();
   const { getDataByPath } = useForm();
   const { open } = useRecordPanel();
-  const latest = useRef({ getDataByPath, layout, open });
+  const { permissions } = useAuth();
+  const latest = useRef({ getDataByPath, layout, open, permissions });
 
   useEffect(() => {
-    latest.current = { getDataByPath, layout, open };
+    latest.current = { getDataByPath, layout, open, permissions };
   });
 
   useEffect(() => {
@@ -67,18 +68,24 @@ export function PanelRelationshipLinks() {
     if (!panel) return;
 
     const resolve = (chip: Element) => {
-      const { getDataByPath: read, layout: current } = latest.current;
+      const { getDataByPath: read, layout: current, permissions: access } = latest.current;
       const element = chip.closest<HTMLElement>(FIELD);
       if (!element || !current) return undefined;
 
       const path = element.id.slice('field-'.length).replaceAll('__', '.');
       const found = findPanelField(current.collectionConfig.fields, path);
-      if (!found) return undefined;
+      if (
+        !found ||
+        (found.field.type === 'relationship' && found.field.admin?.allowEdit === false)
+      ) {
+        return undefined;
+      }
 
       const root = chip.closest(`.${MULTI}`);
       const index = root ? [...element.querySelectorAll(`.${MULTI}`)].indexOf(root) : 0;
+      const related = relatedAt(found.field, read(path), index);
 
-      return relatedAt(found.field, read(path), index);
+      return related && access?.collections?.[related.collection]?.read ? related : undefined;
     };
 
     const label = () => {

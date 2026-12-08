@@ -121,6 +121,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const { modalState } = useModal();
   const { serverFunction } = useServerFunctions();
   const { mostRecentUpdate } = useDocumentEvents();
+  const handledUpdate = useRef(mostRecentUpdate);
   const [content, setContent] = useState<{
     collection: string;
     key: string;
@@ -251,7 +252,9 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   }, [embedded, notify, recordKey, requestKey, serverFunction, t]);
 
   useEffect(() => {
-    if (!mostRecentUpdate || mostRecentUpdate.entitySlug !== recordCollection) return;
+    if (!mostRecentUpdate || handledUpdate.current === mostRecentUpdate) return;
+    handledUpdate.current = mostRecentUpdate;
+    if (mostRecentUpdate.entitySlug !== recordCollection) return;
     const current = panelRef.current;
     const doc = mostRecentUpdate.doc as { id?: number | string } | undefined;
     const id = doc?.id ?? mostRecentUpdate.id;

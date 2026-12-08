@@ -140,7 +140,7 @@ open(project.id, { collection: 'projects', from: 'panel' })
 | Already in the chain | Opening a record you came from goes back to it instead of stacking it twice. |
 | Already on top | Opening the record on top does nothing. |
 | No panel | A collection with `panel: false` opens the record's edit page, after the unsaved-edits check. |
-| No read access | Opens the edit page, which says the record can't be shown. |
+| No read access | Relationship chips show no arrow. `open` goes to the edit page, which says the record can't be shown. |
 | Width | The panel keeps the width saved for the view's collection. Each record uses its own collection's title, properties and components. |
 
 ## Related records
