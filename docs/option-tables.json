@@ -1470,6 +1470,11 @@
     "type": "import('@frogbotai/plugin-roles').RolesPluginOptions"
   },
   {
+    "page": "plugins/chat-modes",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-chat-modes').ChatModesPluginOptions"
+  },
+  {
     "page": "plugins/sentry",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-sentry').SentryPluginOptions"

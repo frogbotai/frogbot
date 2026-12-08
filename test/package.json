@@ -81,6 +81,7 @@
     "@frogbotai/plugin-ai-usage": "workspace:*",
     "@frogbotai/plugin-api-keys": "workspace:*",
     "@frogbotai/plugin-audit-log": "workspace:*",
+    "@frogbotai/plugin-chat-modes": "workspace:*",
     "@frogbotai/plugin-comments": "workspace:*",
     "@frogbotai/plugin-deep-research": "workspace:*",
     "@frogbotai/plugin-drive": "workspace:*",

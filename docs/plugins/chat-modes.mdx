@@ -1,0 +1,47 @@
+---
+title: "Chat modes"
+description: "Add plan, build and auto modes to the chat composer, built only on tool and turn hooks."
+keywords: ["plan mode", "build mode", "auto mode", "chat modes", "approve plan", "hooks"]
+---
+
+The chat modes plugin adds three [chat modes](/chat/modes) to the composer's mode menu, and the hooks that make them work. It is an example of what [tool](/hooks/tools) and [turn](/hooks/turns) hooks can build: FrogBot itself has no idea what a mode means.
+
+| Mode | What it does |
+| --- | --- |
+| Plan | Denies every tool but `planTools`, and asks the agent for a numbered plan, which it hands over with `approve_plan`. Approving the plan switches the chat to Build. |
+| Build | Leaves tools as they are: a tool that asks still asks. |
+| Auto | Allows every call that would ask, as if the person approved it. A tool marked `approval: 'required'` still asks. |
+
+## Install
+
+```bash
+pnpm add @frogbotai/plugin-chat-modes
+```
+
+## Configure
+
+```ts
+import { chatModesPlugin } from '@frogbotai/plugin-chat-modes'
+
+plugins: [chatModesPlugin({ planTools: ['search', 'read_file'] })]
+```
+
+The plugin appends `plan`, `build` and `auto` to `ai.chat.modes`, so a new chat starts in Plan unless your app lists another mode first. It throws at config time when `ai` isn't configured or `ai.chat.modes` already has one of its values.
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `planTools` | `string[]` | `[]` | The tools that may run in plan mode, by slug: tools that only read. Plan mode denies every other tool, MCP tools and `ask_agent` included. |
+| `agents` | `string[]` | every agent | The agents that get the `approve_plan` tool. An unknown slug throws at config time. |
+
+## How plan mode works
+
+- Each plan-mode turn adds a reminder to the model input, from a [`beforeTurn`](/hooks/turns) hook: read and research, change nothing, then call `approve_plan` with a short numbered plan.
+- A tool outside `planTools` is denied by a `beforeToolCall` hook. The model reads that plan mode turned it off and to put the change in its plan.
+- `approve_plan` waits for the person, with **Approve and switch to Build** on its card. Approving switches the chat to build mode and continues the turn, so the agent starts on the plan. Denying with a reason sends the reason back, and the agent stays in plan mode to change the plan.
+- Approved over HTTP without `mode`, the chat stays in plan mode and the agent reads that the plan is approved but not yet for building.
+
+Outside plan mode, `approve_plan` runs without asking and tells the agent to carry on.
+
+The hooks are plain config hooks, so your own hooks in `hooks.beforeToolCall` run before them and can still deny a call in any mode.

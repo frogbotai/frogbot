@@ -44,6 +44,16 @@ export default buildConfig({
 
 When the list is set, the [agent manifest](/chat/manifest#agent-manifest) has `modes`, and a chat request, approval or run with a `mode` outside the list fails with `400` and `code: "request.invalid"`. Without the list, any non-empty string is a mode, and the manifest has no `modes`.
 
+## In the chat
+
+When the app lists modes, the admin chat's composer has one menu for them. It shows the chat's mode, and holds the [Auto-approve](/chat/tool-approval#auto-approve) switch under the modes when the agent has tools that ask. Without a list, the composer has no menu and keeps the plain Auto-approve switch.
+
+- A new chat starts in the first listed mode.
+- An existing chat opens in the mode of its newest message that isn't queued, or the first listed mode when the app no longer lists that one.
+- The mode picked is sent with every message and every approval, so changing it applies from the next message or answer.
+
+For a ready-made plan, build and auto, see the [chat modes plugin](/plugins/chat-modes).
+
 ## Where the mode comes from
 
 Each user message stores the mode it was sent with, as it stores its `model`. A turn uses the mode of the chat's newest message that isn't queued. A chat request sent without `mode` has none, so the turn after it runs with no mode. A message server code adds, with `agent.generate()` or from a channel, keeps the chat's mode unless it sets its own.
@@ -79,6 +89,19 @@ curl http://localhost:3000/api/agents/support/chats/CHAT_ID/settle \
   --header "Content-Type: application/json" \
   --data '{ "toolCallId": "call_1", "approved": true, "mode": "build" }'
 ```
+
+A `beforeToolCall` hook can offer the switch itself: an `ask` that returns `switchMode` puts it on the waiting call as `approval.switchMode`, and the chat's approval card reads **Approve and switch to** that mode. Approving sends it as `mode`; denying keeps the mode. Such a call can't be allowed for the whole chat. The hook only offers: the person's approval is what switches.
+
+```ts
+beforeToolCall: [
+  ({ mode, tool }) =>
+    mode === 'plan' && tool.slug === 'approve_plan'
+      ? { decision: 'ask', reason: 'Approve the plan and start building?', switchMode: 'build' }
+      : undefined,
+]
+```
+
+`beforeToolCall` hooks run again when the approved call continues, in the new mode, so a hook that offered the switch should let the call through there.
 
 A [`transformToolInput`](/hooks/tools#transformtoolinput) hook that reads `mode` still sees the mode a call was made in whenever FrogBot rechecks that call's input, after the switch and when the chat reloads, so an approved call runs as approved.
 

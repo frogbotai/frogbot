@@ -173,6 +173,7 @@ You need Node.js 24.22.3 or newer. Open [http://localhost:3000](http://localhost
 | [`@frogbotai/plugin-ai-policy`](./packages/plugins/plugin-ai-policy)         | Per-user model allowlists and monthly AI budgets                            |
 | [`@frogbotai/plugin-ai-usage`](./packages/plugins/plugin-ai-usage)           | AI token and cost usage reporting                                           |
 | [`@frogbotai/plugin-api-keys`](./packages/plugins/plugin-api-keys)           | Multiple named, independently revocable API keys                            |
+| [`@frogbotai/plugin-chat-modes`](./packages/plugins/plugin-chat-modes)       | Plan, build and auto chat modes, built on tool and turn hooks               |
 | [`@frogbotai/plugin-import-export`](./packages/plugins/plugin-import-export) | CSV and JSON collection import and export                                   |
 | [`@frogbotai/plugin-stripe`](./packages/plugins/plugin-stripe)               | Stripe webhooks and billing sync                                            |
 | [`@frogbotai/plugin-nested-docs`](./packages/plugins/plugin-nested-docs)     | Hierarchical parent/child document trees and breadcrumbs                    |

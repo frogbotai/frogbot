@@ -1842,6 +1842,19 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-chat-modes:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-comments:
     dependencies:
       '@frogbotai/richtext-lexical':
@@ -3137,6 +3150,9 @@ importers:
       '@frogbotai/plugin-audit-log':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-audit-log
+      '@frogbotai/plugin-chat-modes':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-chat-modes
       '@frogbotai/plugin-comments':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-comments

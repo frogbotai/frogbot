@@ -19,11 +19,12 @@ export const closeTicket: Tool<typeof ticketInput, string> = {
 
 ## In the chat
 
-The admin chat docks the waiting call above the composer, which stays hidden until every waiting call is answered. The card shows the tool, its input, the rule's `reason` when there is one, and **Approve** and **Deny**. Deny opens an optional reason for the agent.
+The admin chat docks the waiting call above the composer, which stays hidden until every waiting call is answered. The card shows the tool, its input, the rule's `reason` when there is one, and **Approve** and **Deny**. Deny opens an optional reason for the agent. A call the person may [allow for the chat](#allow-for-this-chat) shows **Allow once** and **Allow for this chat** in place of Approve, and a call whose hook offers a [mode switch](/chat/modes#switching-mode-with-an-approval) shows **Approve and switch to** the mode.
 
 | Answer | Result |
 | --- | --- |
-| Approve | Runs the model's input; the reply continues |
+| Approve, or Allow once | Runs the model's input; the reply continues |
+| Allow for this chat | Runs it, and saves the call's grant on the chat |
 | Deny with a reason | The model reads the reason and goes on |
 | Deny, no reason | The reply stops, as Dismiss does |
 
@@ -31,7 +32,7 @@ An approved call runs the input the model sent, as stored with the chat. An answ
 
 ## Auto-approve
 
-When an agent has a tool, or an MCP server `tools` entry, that sets `approval`, the composer shows an **Auto-approve** switch.
+When an agent has a tool, or an MCP server `tools` entry, that sets `approval`, the composer shows an **Auto-approve** switch. When the app lists [modes](/chat/modes#in-the-chat), the switch is inside the mode menu instead.
 
 - While it's on, `'ask'` calls run without asking. `'required'` calls still pause.
 - The switch is saved on the chat as its `autoApprove` checkbox, so it applies to every later turn and to a turn resumed after an answer.
@@ -64,7 +65,7 @@ A person approving an `ask` can allow it once or for the whole chat. Allowing it
 
 A grant never settles `approval: 'required'`, which is approved once each time, or a hook's `deny`. Grants are stored in the chat's `toolGrants` field, which only an approval writes: REST, and Local API calls that respect access, can't set it. Server code that passes `overrideAccess: true` can. They stay for the life of the chat, and a branched chat starts without them.
 
-A waiting call a person may allow for the chat has `approval.grant`, the grant it would save. A `'required'` call has none.
+A waiting call a person may allow for the chat has `approval.grant`, the grant it would save. A `'required'` call has none, and neither has a call whose hook offers a mode switch, which has `approval.switchMode` instead: send it back as the answer's `mode` to switch.
 
 ## Nobody to ask
 
