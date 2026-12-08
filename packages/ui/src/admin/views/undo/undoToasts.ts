@@ -1,3 +1,5 @@
+import { mergePatch } from '../records/saveQueue.js';
+
 /** How long a toast with Undo stays; a merge, or the pointer leaving it, restarts the full time. */
 export const UNDO_LIFE = 5000;
 /** How long "Undoing…" stays after a successful undo before the toast closes. */
@@ -7,10 +9,19 @@ export const UNDO_CLOSE_DELAY = 600;
 export type UndoKind =
   'added' | 'completed' | 'deleted' | 'duplicated' | 'edited' | 'moved' | 'resized';
 
+/** An undo refused because someone changed the record after the change it would undo. */
+export class UndoConflictError extends Error {
+  constructor() {
+    super('The record changed');
+    this.name = 'UndoConflictError';
+  }
+}
+
 /**
- * One record's change to undo. `revert` puts back `before`; when a merged toast holds two
- * changes to one record, the first change's `before` and the latest change's `revert` and
- * `since` are kept, so Undo returns the record to where it started.
+ * One record's change to undo. `revert` puts back `before`. When a merged toast holds two
+ * changes to one record, the befores merge with the earlier value winning on a shared path, and
+ * the first change's `revert` (its anchors and columns) and the latest change's `since` are kept,
+ * so Undo returns the record to where it started.
  */
 export type UndoChange<B = unknown> = {
   before: B;
@@ -63,6 +74,7 @@ type Entry = {
   id: string;
   label: (count: number) => string;
   onUndone?: () => void;
+  paused: boolean;
   status: 'idle' | 'undoing';
   timer?: number;
 };
@@ -72,17 +84,30 @@ const browserTimers: UndoTimers = {
   set: (run, ms) => window.setTimeout(run, ms),
 };
 
+type Failure = { change: UndoChange; error: unknown };
+
+const isPatch = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 function mergeChange(earlier: UndoChange | undefined, later: UndoChange): UndoChange {
-  return earlier ? { ...later, before: earlier.before } : later;
+  if (!earlier) return later;
+
+  const before =
+    isPatch(earlier.before) && isPatch(later.before)
+      ? mergePatch(later.before, earlier.before)
+      : earlier.before;
+
+  return { ...earlier, before, since: later.since };
 }
 
 /**
  * The page's undo toasts. Each lives 5 s. A change of the same kind on the same view while one
  * is live merges into it (`3 tasks deleted`) and restarts its 5 s; other kinds stack beside it.
- * Hovering pauses a toast and leaving restarts its full 5 s. Undo reverts every merged record,
- * newest first so each lands back beside the neighbours it left, shows "Undoing…", and closes 600 ms after they all land; if any fail, it closes and
- * reports them with Retry, which reverts only those. Nothing here listens to Esc, so Esc never
- * dismisses an undo toast early.
+ * Hovering pauses a toast, a merge while hovered keeps it paused, and leaving restarts its full
+ * 5 s. Undo reverts every merged record, newest first so each lands back beside the neighbours it
+ * left, shows "Undoing…", and closes 600 ms after they all land. If any fail, it closes and
+ * reports conflicts and other failures apart; only the others get Retry, which reverts only
+ * those. Nothing here listens to Esc, so Esc never dismisses an undo toast early.
  */
 export function createUndoToasts({
   dismiss,
@@ -117,10 +142,8 @@ export function createUndoToasts({
     entry.timer = timers.set(() => close(entry), UNDO_LIFE);
   };
 
-  const revertAll = async (
-    changes: UndoChange[],
-  ): Promise<{ change: UndoChange; error: unknown }[]> => {
-    const failed: { change: UndoChange; error: unknown }[] = [];
+  const revertAll = async (changes: UndoChange[]): Promise<Failure[]> => {
+    const failed: Failure[] = [];
 
     for (const change of [...changes].reverse()) {
       try {
@@ -133,13 +156,16 @@ export function createUndoToasts({
     return failed;
   };
 
-  const report = (failed: { change: UndoChange; error: unknown }[]) => {
+  const report = (failed: Failure[]) => {
+    const conflicts = failed.filter(({ error }) => error instanceof UndoConflictError);
+    const others = failed.filter(({ error }) => !(error instanceof UndoConflictError));
     const retry = () =>
-      void revertAll(failed.map(({ change }) => change)).then((again) => {
+      void revertAll(others.map(({ change }) => change)).then((again) => {
         if (again.length) report(again);
       });
 
-    fail(failed[0].error, failed.length, retry);
+    if (conflicts.length) fail(conflicts[0].error, conflicts.length, () => undefined);
+    if (others.length) fail(others[0].error, others.length, retry);
   };
 
   const push = ({ changes, kind, label, onUndone, view }: UndoOffer): string => {
@@ -151,11 +177,12 @@ export function createUndoToasts({
       merged.set(change.key, mergeChange(merged.get(change.key), change));
     }
 
-    const entry: Entry = { changes: merged, id, label, onUndone, status: 'idle' };
+    const paused = live?.status === 'idle' && live.paused;
+    const entry: Entry = { changes: merged, id, label, onUndone, paused, status: 'idle' };
 
     if (live?.status === 'idle') stop(live);
     entries.set(id, entry);
-    start(entry);
+    if (!paused) start(entry);
     draw(entry);
 
     return id;
@@ -164,13 +191,17 @@ export function createUndoToasts({
   const pause = (id: string) => {
     const entry = entries.get(id);
 
-    if (entry?.status === 'idle') stop(entry);
+    if (entry?.status !== 'idle') return;
+    entry.paused = true;
+    stop(entry);
   };
 
   const resume = (id: string) => {
     const entry = entries.get(id);
 
-    if (entry?.status === 'idle') start(entry);
+    if (entry?.status !== 'idle') return;
+    entry.paused = false;
+    start(entry);
   };
 
   const undo = async (id: string) => {

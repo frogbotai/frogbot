@@ -5,6 +5,7 @@ import {
   UNDO_CLOSE_DELAY,
   UNDO_LIFE,
   type UndoChange,
+  UndoConflictError,
   type UndoOffer,
   type UndoToastState,
 } from '../../../../../packages/ui/src/admin/views/undo/undoToasts.js';
@@ -94,20 +95,6 @@ describe('undo toasts', () => {
     toasts.push(offer([change('tasks:2', null)], 'deleted'));
 
     expect([...shown.values()].map((toast) => toast.label)).toEqual(['Task moved', 'Task deleted']);
-  });
-
-  it('keeps the first before and the latest revert when one record changes twice', async () => {
-    const { toasts } = setup();
-    const first = vi.fn(() => Promise.resolve());
-    const latest = vi.fn(() => Promise.resolve());
-
-    const id = toasts.push(offer([change('tasks:1', 'todo', first)]));
-
-    toasts.push(offer([{ ...change('tasks:1', 'doing', latest), since: 'b' }]));
-    await toasts.undo(id);
-
-    expect(first).not.toHaveBeenCalled();
-    expect(latest).toHaveBeenCalledWith('todo', 'b');
   });
 
   it('pauses while hovered and restarts the full 5 s on leave', () => {
@@ -209,5 +196,140 @@ describe('undo toasts', () => {
     await Promise.all([toasts.undo(id), toasts.undo(id)]);
 
     expect(revert).toHaveBeenCalledOnce();
+  });
+
+  describe('break-it cases from the review', () => {
+    const flush = async () => {
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    };
+
+    function recordChange(
+      server: Record<string, unknown>,
+      key: string,
+      before: Record<string, unknown>,
+    ): UndoChange {
+      return {
+        before,
+        key,
+        revert: (patch) => {
+          Object.assign(server, patch as Record<string, unknown>);
+
+          return Promise.resolve();
+        },
+      };
+    }
+
+    function offerIn(
+      changes: UndoChange[],
+      kind: UndoOffer['kind'],
+      view = 'list:tasks',
+    ): UndoOffer {
+      return { changes, kind, label: (n) => `${n}`, view };
+    }
+
+    it('two cell edits of different fields on one record both revert on Undo', async () => {
+      const { toasts } = setup();
+      const server = { priority: 'low', status: 'todo' };
+
+      server.status = 'done';
+      const id = toasts.push(
+        offerIn([recordChange(server, 'tasks:1', { status: 'todo' })], 'edited'),
+      );
+
+      server.priority = 'high';
+      toasts.push(offerIn([recordChange(server, 'tasks:1', { priority: 'low' })], 'edited'));
+      await toasts.undo(id);
+      await flush();
+
+      expect(server).toEqual({ priority: 'low', status: 'todo' });
+    });
+
+    it('a board reorder then a column move of the same card puts the card back in its column', async () => {
+      const { toasts } = setup();
+      const server = { status: 'todo' };
+      const id = toasts.push(
+        offerIn([recordChange(server, 'tasks:7', {})], 'moved', 'board:tasks'),
+      );
+
+      server.status = 'done';
+
+      toasts.push(
+        offerIn([recordChange(server, 'tasks:7', { status: 'todo' })], 'moved', 'board:tasks'),
+      );
+
+      await toasts.undo(id);
+      await flush();
+
+      expect(server.status).toBe('todo');
+    });
+
+    it("a merge keeps the first change's revert, so its anchors and columns put the record back", async () => {
+      const { toasts } = setup();
+      const first = vi.fn(() => Promise.resolve());
+      const second = vi.fn(() => Promise.resolve());
+      const id = toasts.push(
+        offerIn([{ before: { start: 1 }, key: 'events:1', revert: first, since: 'a' }], 'moved'),
+      );
+
+      toasts.push(
+        offerIn([{ before: { end: 2 }, key: 'events:1', revert: second, since: 'b' }], 'moved'),
+      );
+
+      await toasts.undo(id);
+
+      expect(first).toHaveBeenCalledWith({ end: 2, start: 1 }, 'b');
+      expect(second).not.toHaveBeenCalled();
+    });
+
+    it('a merge while the toast is hovered does not start a timer that closes it under the pointer', () => {
+      const { shown, time, toasts } = setup();
+      const server = {};
+      const id = toasts.push(
+        offerIn([recordChange(server, 'tasks:1', {})], 'deleted', 'panel:tasks'),
+      );
+
+      toasts.pause(id);
+      toasts.push(offerIn([recordChange(server, 'tasks:2', {})], 'deleted', 'panel:tasks'));
+      time.advance(UNDO_LIFE + 1);
+
+      expect(shown.get(id)?.count).toBe(2);
+
+      toasts.resume(id);
+      time.advance(UNDO_LIFE + 1);
+
+      expect(shown.has(id)).toBe(false);
+    });
+
+    it('a merged undo reports conflicts and other failures apart, and retries only the others', async () => {
+      const { fail, toasts } = setup();
+      const offline = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+      const id = toasts.push(
+        offerIn(
+          [
+            change(
+              'events:1',
+              {},
+              vi.fn(() => Promise.reject(new UndoConflictError())),
+            ),
+            change('events:2', {}, offline),
+          ],
+          'moved',
+        ),
+      );
+
+      await toasts.undo(id);
+
+      expect(fail).toHaveBeenCalledTimes(2);
+      expect(fail).toHaveBeenCalledWith(expect.any(UndoConflictError), 1, expect.any(Function));
+      expect(fail).toHaveBeenCalledWith(expect.any(TypeError), 1, expect.any(Function));
+
+      const retry = fail.mock.calls.find(([error]) => error instanceof TypeError)?.[2];
+
+      offline.mockClear();
+      retry?.();
+      await flush();
+
+      expect(offline).toHaveBeenCalledTimes(1);
+    });
   });
 });

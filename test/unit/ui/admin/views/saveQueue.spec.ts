@@ -148,4 +148,18 @@ describe('mergeColumnPages', () => {
 
     expect(merged.map(({ id }) => id)).toEqual(['b', 'a']);
   });
+
+  it('keeps one copy of a card that two refetched pages both hold', () => {
+    const merged = mergeColumnPages({
+      groupKey,
+      movedId: 'x',
+      pages: [
+        { docs: [{ id: 'x', status: 'todo' }], key: 'todo' },
+        { docs: [{ id: 'x', status: 'done' }], key: 'done' },
+      ],
+      rows: [{ id: 'x', status: 'todo' }],
+    });
+
+    expect(merged.filter((row) => row.id === 'x')).toEqual([{ id: 'x', status: 'todo' }]);
+  });
 });

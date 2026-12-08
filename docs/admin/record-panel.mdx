@@ -3,7 +3,7 @@ title: Record panel
 description: Open a record beside any collection view, with its edit form.
 ---
 
-Clicking a row in the list, a card on a board, an event on a calendar or a record link in a custom view opens the record in a panel beside the view. The panel is the edit page's own form, so every field type, hook, validation rule and access rule works as it does on the edit page. Clicking another record switches the panel to it. Clicking the open card, event or bar again closes the panel; in the list a second click edits the cell instead. The open record is marked the same way in every view, with a ring and a light tint, and screen readers hear it as the current one (`aria-current`).
+Clicking a row in the list, a card on a board, an event on a calendar or a record link in a custom view opens the record in a panel beside the view. The panel is the edit page's own form, so every field type, hook, validation rule and access rule works as it does on the edit page. Clicking another record switches the panel to it. Clicking the open card, event or bar again closes the panel; in an editable list a second click on a row edits the cell instead. The open record is marked the same way in every view, with a ring and a light tint, and screen readers hear it as the current one (`aria-current`).
 
 The panel is on for every collection. Set `admin.panel: false` to open records on their edit page instead.
 
@@ -35,9 +35,9 @@ From the top, the panel shows:
 6. Your `afterFields` components.
 7. Your `footer` components, pinned under the scrolling body.
 
-The menu hides what the user can't do. Where the collection has `trash`, delete moves the record to the trash at once, with no dialog, and shows **Task deleted · Undo**; Undo puts it back where it was and reopens it. Without `trash`, delete is permanent, so it asks first and can't be undone. Duplicate shows **Task duplicated · Undo**, which removes the copy and returns to the original.
+The menu hides what the user can't do. Where the collection has `trash`, delete moves the record to the trash at once, with no dialog, and shows **Task deleted · Undo**; Undo puts it back where it was and reopens it. Without `trash`, delete is permanent, so it asks first and can't be undone. Duplicate shows **Task duplicated · Undo**, which removes the copy and returns to the original if the panel still shows the copy, asking first when it has unsaved edits.
 
-Undo toasts last 5 seconds and pause while the pointer is over them. Changes of one kind in one view merge into one toast, such as **3 tasks deleted · Undo**, which undoes all of them; different kinds stack. Esc never closes an undo toast. Moves, resizes and inline edits in the board, calendar, timeline and list offer the same toast.
+Undo toasts last 5 seconds and pause while the pointer is over them. Changes of one kind in one view merge into one toast, such as **3 tasks deleted · Undo**, which undoes all of them, including two changes to one record; different kinds stack. If some can't be undone, a record changed since says so, and the rest offer Retry. Esc never closes an undo toast. Moves, resizes and inline edits in the board, calendar, timeline and list offer the same toast.
 
 A replaced `Header` keeps the title in the body. Esc closes the panel unless a menu, picker or dialog inside it is open.
 

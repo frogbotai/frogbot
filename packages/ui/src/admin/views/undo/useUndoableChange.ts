@@ -17,18 +17,13 @@ import { UndoToastAction } from './UndoToastAction.js';
 import {
   createUndoToasts,
   type UndoChange,
+  UndoConflictError,
   type UndoOffer,
   type UndoToasts,
   type UndoToastState,
 } from './undoToasts.js';
 
-/** An undo refused because someone changed the record after the change it would undo. */
-export class UndoConflictError extends Error {
-  constructor() {
-    super('The record changed');
-    this.name = 'UndoConflictError';
-  }
-}
+export { UndoConflictError } from './undoToasts.js';
 
 let translate: Translate = (key) => key;
 let toasts: UndoToasts | undefined;
