@@ -116,7 +116,9 @@ test('Board column headers and cards show the option colours', async ({ page }) 
   await expect(header('Done').locator('.fb-option-pill--green')).toHaveText('Done');
   await expect(header('Done').locator('.frog-board__column-count')).toHaveText('1');
   await expect(header('Backlog').locator('.fb-option-pill--gray')).toHaveText('Backlog');
-  await expect(header('Uncategorized').locator('strong')).toHaveText('Uncategorized');
+  await expect(header('Uncategorized').locator('.frog-board__column-label--none')).toHaveText(
+    'Uncategorized',
+  );
   await expect(header('Uncategorized').locator('.fb-option-pill')).toHaveCount(0);
 
   const card = page.locator('.frog-board__card', { hasText: shipped.title });

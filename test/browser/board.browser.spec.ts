@@ -180,21 +180,31 @@ test('keeps a failed card, rolls back the total and offers the form', async ({ p
   ]);
 });
 
-test('opens the prefilled form when the collection needs more than a title', async ({ page }) => {
+test('asks for a required field on the inline card, then adds the card with it', async ({
+  page,
+}) => {
   await page.goto(`/collections/${approvalsSlug}`);
   await page.getByRole('button', { name: 'Add a card to Doing' }).click();
+  await page.keyboard.type('Budget');
+  await page.keyboard.press('Enter');
 
-  await expect(column(page, 'Doing').locator('.frog-board__inline')).toHaveCount(0);
+  const draft = column(page, 'Doing').locator('.frog-board__inline');
 
-  const panel = page.locator('.fb-record-panel');
+  await expect(draft).toContainText('Add an approver');
+  await expect(count(page, 'Doing')).toHaveText('0');
 
-  await expect(panel.locator('#field-status')).toContainText('Doing');
-  await panel.locator('#field-title').fill('Budget');
-  await panel.locator('#field-approver').fill('Ana');
-  await panel.locator('.fb-record-panel-header__save').click();
+  await draft.getByRole('textbox', { name: 'Approver' }).fill('Ana');
+  await draft.getByRole('textbox', { name: 'Card title' }).press('Enter');
 
   await expect(titles(page, 'Doing')).toHaveText(['Budget']);
   await expect(count(page, 'Doing')).toHaveText('1');
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+
+  const docs = (await stored(page, approvalsSlug)) as (Story & { approver?: string })[];
+
+  expect(docs.map(({ approver, status, title }) => ({ approver, status, title }))).toEqual([
+    { approver: 'Ana', status: 'doing', title: 'Budget' },
+  ]);
 });
 
 const pixel = Buffer.from(
