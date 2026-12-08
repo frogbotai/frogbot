@@ -198,7 +198,7 @@ test('another user keeps their own widths', async ({ browser, page }) => {
   await otherPage.request.post('/api/users/login', { data: other });
   await otherPage.goto(plainList);
   await expect(otherPage.locator('.fb-list-grid tbody tr').first()).toBeVisible();
-  await expect(otherPage.locator('.fb-list-grid style')).toHaveCount(0);
+  await expect(otherPage.locator('.fb-list-grid style', { hasText: '400px' })).toHaveCount(0);
   expect(await width(header(otherPage, 'company'))).not.toBe(400);
 
   await page.goto(plainList);
@@ -390,11 +390,13 @@ test('switches row height, keeps it after reload, and Reset to default clears it
   await page.goto(plainList);
   await expect(page.locator('.fb-list-grid tbody tr')).toHaveCount(10);
 
-  const initial = await rowHeight(page);
+  const initial = 36;
+
+  expect(await rowHeight(page)).toBe(initial);
 
   for (const [option, height] of [
-    ['Compact', initial - 16],
-    ['Tall', initial + 16],
+    ['Compact', 32],
+    ['Tall', 56],
     ['Default', initial],
   ] as const) {
     await page.locator('#toggle-row-height').click();
@@ -416,7 +418,7 @@ test('switches row height, keeps it after reload, and Reset to default clears it
   const resized = await width(header(page, 'company'));
 
   await page.reload();
-  expect(Math.abs((await rowHeight(page)) - initial - 16)).toBeLessThanOrEqual(1);
+  expect(await rowHeight(page)).toBe(56);
   expect(await width(header(page, 'company'))).toBe(resized);
 
   await page.locator('#list-menu button, #list-menu').first().click();
@@ -561,4 +563,98 @@ test('a failed preference save never erases the saved sort, filters and summary'
     .poll(async () => Object.keys((await storedPreference(page)).widths ?? {}))
     .toEqual(['company']);
   expect(await storedPreference(page)).toMatchObject(saved);
+});
+
+test.describe('tasks columns', () => {
+  const tasksKeys = ['collection-tasks', 'collection-tasks-view-list'];
+  const long = `Fit ${'a very long task title that keeps going '.repeat(8)}`.slice(0, 300);
+  const priorityWidths = (page: Page) =>
+    page
+      .locator('.fb-list-grid .table thead th[id="heading-priority"]')
+      .evaluateAll((headers) => headers.map((th) => Math.round(th.getBoundingClientRect().width)));
+
+  test.beforeEach(async ({ page }) => {
+    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
+
+    const response = await page.request.post('/api/tasks', {
+      data: { priority: 'high', title: long },
+    });
+
+    const { doc } = (await response.json()) as { doc: { id: number } };
+
+    cleanups.push(() => page.request.delete(`/api/tasks/${doc.id}`));
+  });
+
+  test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks?limit=10');
+
+    const scroller = page.locator('.fb-list-grid .table').first();
+
+    await expect(page.locator('.fb-list-grid tbody tr').first()).toBeVisible();
+    expect(await scroller.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+    await expect(scroller).toHaveAttribute('data-scroll-end', '');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(scroller).not.toHaveAttribute('data-scroll-end', '');
+    expect(await scroller.evaluate((element) => getComputedStyle(element).maskImage)).not.toBe(
+      'none',
+    );
+
+    await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+    await expect(scroller).toHaveAttribute('data-scroll-end', '');
+  });
+
+  test('a 300 character title stays on one line and ends in an ellipsis', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/tasks?search=${encodeURIComponent(long.slice(0, 40))}`);
+
+    const row = page.locator('.fb-list-grid tbody tr', { hasText: long.slice(0, 40) });
+    const link = row.locator('td.cell-title a');
+
+    await expect(row).toHaveCount(1);
+    expect(Math.round((await row.boundingBox())?.height ?? 0)).toBe(36);
+    expect(await link.evaluate((element) => getComputedStyle(element).textOverflow)).toBe(
+      'ellipsis',
+    );
+    expect(await link.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    expect(
+      await width(page.locator('.fb-list-grid thead th[id="heading-title"]')),
+    ).toBeLessThanOrEqual(480);
+  });
+
+  test('marks rows with the priority color, and grouping keeps the column widths', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/tasks?search=${encodeURIComponent(long.slice(0, 40))}`);
+
+    const row = page.locator('.fb-list-grid tbody tr', { hasText: long.slice(0, 40) });
+
+    await expect(row).toHaveAttribute('data-row-color', 'red');
+
+    const pill = await row
+      .locator('td')
+      .first()
+      .evaluate((element) => {
+        const style = getComputedStyle(element, '::before');
+
+        return { background: style.backgroundColor, content: style.content };
+      });
+
+    expect(pill.content).not.toBe('none');
+    expect(opaque(pill.background)).toBe(true);
+
+    const flat = await priorityWidths(page);
+
+    await page.goto('/collections/tasks?groupBy=status');
+    await expect(page.locator('.fb-list-group').first()).toBeVisible();
+
+    const grouped = await priorityWidths(page);
+
+    expect(grouped.length).toBeGreaterThan(1);
+    expect(new Set(grouped)).toEqual(new Set(flat));
+  });
 });

@@ -1,0 +1,72 @@
+import type {
+  ClientField,
+  Data,
+  FormState,
+  SanitizedCollectionPermission,
+  SanitizedFieldPermissions,
+} from 'payload';
+
+import { getPath, setPath } from '../../cells.js';
+import { mergePatch } from '../../records/saveQueue.js';
+import { isOptionField } from './OptionMenu.client.js';
+
+export function cellPaths(field: ClientField, path: string): string[] {
+  return field.type === 'date' && field.timezone ? [path, `${path}_tz`] : [path];
+}
+
+export function valuesAt(data: Data | undefined, paths: string[]): Data {
+  return paths.reduce<Data>(
+    (patch, path) => mergePatch(patch, setPath(path, data ? (getPath(data, path) ?? null) : null)),
+    {},
+  );
+}
+
+export function pickPaths(state: FormState, paths: string[]): FormState {
+  return Object.fromEntries(
+    Object.entries(state).filter(([key]) =>
+      paths.some((path) => key === path || key.startsWith(`${path}.`)),
+    ),
+  );
+}
+
+export function fieldPermissionsAt(
+  permissions: SanitizedCollectionPermission | undefined,
+  parentPath: string,
+): SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions> {
+  let fields: SanitizedCollectionPermission['fields'] | true | undefined = permissions?.fields;
+
+  for (const name of parentPath ? parentPath.split('.') : []) {
+    if (fields === true || fields === undefined) break;
+    const step = fields[name];
+
+    fields = step === true ? true : step?.fields;
+  }
+
+  return fields ?? true;
+}
+
+export function typeInto(input: HTMLInputElement | HTMLTextAreaElement, text: string) {
+  const prototype =
+    input instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+
+  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, text);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+export function fieldError(state: FormState, paths: string[]): string | undefined {
+  for (const path of paths) {
+    const message = state[path]?.errorMessage;
+
+    if (message) return message;
+  }
+
+  return undefined;
+}
+
+export function menuKind(field: ClientField): 'date' | 'option' | undefined {
+  if (field.type === 'date') return 'date';
+
+  return isOptionField(field) ? 'option' : undefined;
+}

@@ -18,9 +18,75 @@
     max-width: var(--fb-list-grid-drag);
   }
 
-  .fb-list-grid[data-group-widths] .table-wrap--group-by .table table {
+  .fb-list-grid {
+    --fb-row-height: calc(var(--spacer-5) + var(--spacer-1));
+  }
+
+  .fb-list-grid .table:not(.table--drag-preview) table {
     table-layout: fixed;
     width: 100%;
+  }
+
+  .fb-list-grid .table:not(.table--drag-preview) tr::after {
+    content: "";
+    display: table-cell;
+  }
+
+  .fb-list-grid .table:not(.table--drag-preview, [data-scroll-end]) {
+    mask-image: linear-gradient(to left, transparent, #000 var(--spacer-3));
+  }
+
+  .fb-list-grid .table td.cell--linked:not([data-cell-edit-click="false"], [data-title-cell]) > a {
+    color: inherit;
+    font-weight: inherit;
+    text-decoration: none;
+    pointer-events: none;
+  }
+
+  .fb-list-grid .empty-cell > [aria-hidden="true"] {
+    display: none;
+  }
+
+  .fb-list-grid tbody tr[data-row-color] > :first-child {
+    position: relative;
+  }
+
+  .fb-list-grid tbody tr[data-row-color] > :first-child::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--spacer-1);
+    inset-inline-start: 2px;
+    width: var(--spacer-1);
+    border-radius: 2px;
+    background: var(--fb-row-color);
+  }
+
+  .fb-list-grid tr[data-row-color="blue"] {
+    --fb-row-color: var(--color-border-selected-strong);
+  }
+
+  .fb-list-grid tr[data-row-color="gray"] {
+    --fb-row-color: var(--color-border-strong);
+  }
+
+  .fb-list-grid tr[data-row-color="green"] {
+    --fb-row-color: var(--color-border-success-strong);
+  }
+
+  .fb-list-grid tr[data-row-color="pink"] {
+    --fb-row-color: var(--color-border-assistive-strong);
+  }
+
+  .fb-list-grid tr[data-row-color="purple"] {
+    --fb-row-color: var(--color-border-component-strong);
+  }
+
+  .fb-list-grid tr[data-row-color="red"] {
+    --fb-row-color: var(--color-border-danger-strong);
+  }
+
+  .fb-list-grid tr[data-row-color="yellow"] {
+    --fb-row-color: var(--color-border-warning-strong);
   }
 
   .fb-list-grid .table tbody {
@@ -71,53 +137,73 @@
     }
   }
 
-  .fb-list-grid[data-row-height="compact"] .table tbody td {
-    height: var(--spacer-5);
+  .fb-list-grid[data-row-height="compact"] {
+    --fb-row-height: var(--spacer-5);
   }
 
-  .fb-list-grid[data-row-height="compact"] .table tbody td:not(.cell--linked) {
+  .fb-list-grid[data-row-height="tall"] {
+    --fb-row-height: calc(var(--spacer-5) + var(--spacer-4));
+  }
+
+  .fb-list-grid .table tbody td {
+    height: var(--fb-row-height);
+  }
+
+  .fb-list-grid .table tbody td:not(.cell--linked) {
     padding-block: var(--spacer-1);
   }
 
-  .fb-list-grid[data-row-height="compact"] .table tbody td.cell--linked > :is(a, button) {
-    min-height: var(--spacer-5);
+  .fb-list-grid .table tbody td.cell--linked > :is(a, button):not(.fb-cell-pencil) {
+    min-height: var(--fb-row-height);
     padding-block: var(--spacer-1);
   }
 
-  .fb-list-grid[data-row-height="tall"] .table tbody td {
-    height: calc(var(--spacer-5) * 2);
+  .fb-list-grid[data-row-wrap]
+    .table
+    tbody
+    td:not(.cell-_select, .cell-_dragHandle, [data-cell-editing])
+    > :is(span, a, button):not(.fb-cell-pencil) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--fb-row-lines, 2);
+    white-space: normal;
   }
 
-  .fb-list-grid[data-row-height="tall"] .table tbody td.cell--linked > :is(a, button) {
-    min-height: calc(var(--spacer-5) * 2);
+  .fb-list-grid[data-row-lines="3"] {
+    --fb-row-lines: 3;
   }
 
-  .fb-list-grid:not([data-row-height="tall"]) .table :is(th, td) {
+  .fb-list-grid[data-row-lines="4"] {
+    --fb-row-lines: 4;
+  }
+
+  .fb-list-grid:not([data-row-wrap]) .table :is(th, td) {
     white-space: nowrap;
   }
 
-  .fb-list-grid:not([data-row-height="tall"])
+  .fb-list-grid:not([data-row-wrap])
     .table
     td:not(.cell-_select, .cell-_dragHandle, [data-cell-editing]) {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .fb-list-grid:not([data-row-height="tall"]) .table th:has(.sort-column__label) {
+  .fb-list-grid:not([data-row-wrap]) .table th:has(.sort-column__label) {
     overflow: hidden;
   }
 
-  .fb-list-grid:not([data-row-height="tall"]) .table th .sort-column {
+  .fb-list-grid:not([data-row-wrap]) .table th .sort-column {
     max-width: 100%;
   }
 
-  .fb-list-grid:not([data-row-height="tall"]) .table th .sort-column__label {
+  .fb-list-grid:not([data-row-wrap]) .table th .sort-column__label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .fb-list-grid:not([data-row-height="tall"])
+  .fb-list-grid:not([data-row-wrap])
     .table
     td:not(.cell-_select, .cell-_dragHandle, [data-cell-editing])
     > span:not(.fb-list-done) {
@@ -128,7 +214,7 @@
     vertical-align: middle;
   }
 
-  .fb-list-grid:not([data-row-height="tall"]) .table td.cell--linked > :is(a, button) {
+  .fb-list-grid:not([data-row-wrap]) .table td.cell--linked > :is(a, button):not(.fb-cell-pencil) {
     display: block;
     align-content: center;
     max-width: 32rem;
@@ -136,11 +222,11 @@
     text-overflow: ellipsis;
   }
 
-  :where(.fb-list-grid:not([data-row-height="tall"]) .table td:has(> .fb-list-done)) {
+  :where(.fb-list-grid:not([data-row-wrap]) .table td:has(> .fb-list-done)) {
     min-width: 240px;
   }
 
-  .fb-list-grid:not([data-row-height="tall"])
+  .fb-list-grid:not([data-row-wrap])
     .table
     td:has(> .fb-list-done:not(:empty))
     > :not(.fb-list-done) {

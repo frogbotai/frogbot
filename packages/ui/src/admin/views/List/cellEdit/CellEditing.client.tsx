@@ -1,7 +1,7 @@
 'use client';
 
 import { getTranslation } from '@payloadcms/translations';
-import { useAuth, useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
+import { EditIcon, useAuth, useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
@@ -112,6 +112,7 @@ export function CellEditing({
   const labels = useRecordLabels();
   const [active, setActive] = useState<ActiveCell>();
   const [settling, setSettling] = useState<ActiveCell[]>([]);
+  const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
   const [refreshing, startTransition] = useTransition();
   const refreshSeen = useRef(false);
   const handleRef = useRef<CellEditorHandle | null>(null);
@@ -120,6 +121,7 @@ export function CellEditing({
   const collection = getEntityConfig({ collectionSlug });
   const fields = collection?.fields ?? [];
   const drafts = Boolean(collection?.versions?.drafts);
+  const title = collection?.admin?.useAsTitle;
   const columnsKey = columns
     .filter((path) => resolveFieldAtPath<ClientField>(fields, path)?.field.type !== 'checkbox')
     .join('\n');
@@ -151,15 +153,30 @@ export function CellEditing({
         const allowed =
           id &&
           column &&
-          !td.classList.contains('cell--linked') &&
+          (column === title || !td.classList.contains('cell--linked')) &&
           (!byRow || byRow[id]?.includes(column));
 
         const path = allowed ? column : undefined;
+
+        if (path && path === title) td.dataset.cellEditClick = 'false';
+        else delete td.dataset.cellEditClick;
 
         if (td.dataset.cellEdit === path) return;
         if (path) td.dataset.cellEdit = path;
         else delete td.dataset.cellEdit;
       });
+
+      const titled = Array.from(
+        container.querySelectorAll<HTMLTableCellElement>(
+          `${ROWS} > td[data-cell-edit-click="false"]`,
+        ),
+      );
+
+      setTitleCells((current) =>
+        current.length === titled.length && current.every((td, i) => td === titled[i])
+          ? current
+          : titled,
+      );
 
       const current = activeRef.current;
       if (!current || current.cell.isConnected) return;
@@ -179,7 +196,7 @@ export function CellEditing({
     observer.observe(container, { childList: true, subtree: true });
 
     return () => observer.disconnect();
-  }, [cellsKey, columnsKey, containerRef]);
+  }, [cellsKey, columnsKey, containerRef, title]);
 
   const queueKey = useCallback((event: KeyboardEvent) => {
     const { key, shiftKey } = event;
@@ -226,6 +243,7 @@ export function CellEditing({
       const td = target?.closest<HTMLTableCellElement>('td[data-cell-edit]');
 
       if (!td || !container.contains(td) || event.button !== 0) return;
+      if (td.dataset.cellEditClick === 'false') return;
       if (target?.closest('.fb-cell-editor, a, button, input, label, [role="checkbox"]')) return;
 
       const next = toActive(td);
@@ -242,6 +260,15 @@ export function CellEditing({
       if (activeRef.current?.cell === td) {
         event.preventDefault();
         queueKey(event);
+
+        return;
+      }
+
+      const rowId = td.parentElement ? rowRecordId(td.parentElement) : undefined;
+
+      if (event.key === ' ' && rowId && td.closest('tbody')) {
+        event.preventDefault();
+        panelRef.current.open(rowId);
 
         return;
       }
@@ -383,32 +410,56 @@ export function CellEditing({
     ...(active ? [{ cell: active, settled: false }] : []),
   ];
 
-  return editors.map(({ cell, settled }) => {
-    const found = resolveFieldAtPath<ClientField>(fields, cell.column);
+  const pencils = titleCells.map((td) =>
+    createPortal(
+      <button
+        aria-label="Rename"
+        className="fb-cell-pencil fb-slide-none"
+        onClick={(event) => {
+          event.stopPropagation();
 
-    if (!found) return null;
+          const next = toActive(td);
 
-    const parentPath = found.parents.flatMap(({ name }) => (name ? [name] : [])).join('.');
-    const key = cellKey(cell);
+          if (next) void start(next);
+        }}
+        type="button"
+      >
+        <EditIcon />
+      </button>,
+      td,
+      `pencil:${td.parentElement ? rowRecordId(td.parentElement) : ''}`,
+    ),
+  );
 
-    return createPortal(
-      <CellEditor
-        collectionSlug={collectionSlug}
-        field={found.field}
-        handleRef={handleRef}
-        id={cell.rowId}
-        initialText={cell.initialText}
-        pendingDone={cell.pendingDone}
-        selectAll={cell.selectAll}
-        settling={settled}
-        onDone={onDone}
-        onSaved={onSaved}
-        parentPath={parentPath}
-        path={cell.column}
-        permissions={permissions?.collections?.[collectionSlug]}
-      />,
-      cell.cell,
-      key,
-    );
-  });
+  return [
+    ...pencils,
+    ...editors.map(({ cell, settled }) => {
+      const found = resolveFieldAtPath<ClientField>(fields, cell.column);
+
+      if (!found) return null;
+
+      const parentPath = found.parents.flatMap(({ name }) => (name ? [name] : [])).join('.');
+      const key = cellKey(cell);
+
+      return createPortal(
+        <CellEditor
+          collectionSlug={collectionSlug}
+          field={found.field}
+          handleRef={handleRef}
+          id={cell.rowId}
+          initialText={cell.initialText}
+          pendingDone={cell.pendingDone}
+          selectAll={cell.selectAll}
+          settling={settled}
+          onDone={onDone}
+          onSaved={onSaved}
+          parentPath={parentPath}
+          path={cell.column}
+          permissions={permissions?.collections?.[collectionSlug]}
+        />,
+        cell.cell,
+        key,
+      );
+    }),
+  ];
 }

@@ -10,6 +10,7 @@ import type {
 
 import { isShortDate, shortDateDisplayFormat } from '../../fields/shortDate.js';
 import { usePanelLayout } from './PanelConfig.client.js';
+import { isPanelMenuField, PanelMenuProperty } from './PanelMenuProperty.client.js';
 
 function permissionsAt(
   fields: SanitizedFieldsPermissions | undefined,
@@ -54,6 +55,10 @@ function PanelProperty({
   slug: string;
 }) {
   const shown = useShortDate(field, path);
+
+  if (isPanelMenuField(field)) {
+    return <PanelMenuProperty field={field} path={path} readOnly={readOnly} />;
+  }
 
   return (
     <RenderFields

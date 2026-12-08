@@ -340,6 +340,8 @@ These shell slots are shared by list, board, gallery, calendar, timeline, and cu
 | `editable` | `boolean \| string[]` | No | Lets people edit cells in place: `true` for every supported column, or the field names and dot paths that edit. See [Editing cells in place](/admin/collection-list#editing-cells-in-place). |
 | `groupBy` | `string` | No | Dot path to the field the list opens grouped by. Each person's own choice from the toolbar's **Group** control is saved for them and wins. See [Grouping](#grouping). |
 | `summary` | `Record<string, SummaryOperation>` | No | Each column's default footer total, keyed by field path: `'count'`, `'sum'`, `'avg'`, `'min'` or `'max'`. See [Summary row](/admin/collection-list#summary-row). |
+| `rowHeight` | `'compact' \| 'default' \| 'tall' \| number` | No; `'default'` | The height rows start at: 32, 36 or 56 px, or pixels clamped to 28–128. Each person's own choice wins. See [Columns and rows](/admin/collection-list#columns-and-rows). |
+| `color` | `string` | No | A `select` or `radio` field whose option color marks each row's left edge. Startup fails when it names another field. |
 | `components` | `ViewComponents & ListViewComponents` | No | Adds shared shell slots and list table slots. |
 
 **ListView components**

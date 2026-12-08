@@ -33,6 +33,10 @@ function cell(page: Page, title: string, column: string) {
   return page.locator('tbody tr', { hasText: title }).locator(`td.cell-${column}`);
 }
 
+function menu(page: Page) {
+  return page.locator('.fb-option-menu');
+}
+
 function editor(target: Locator) {
   return target.locator('.fb-cell-editor');
 }
@@ -93,10 +97,16 @@ test('edits money, select, date and relationship cells, and Esc restores', async
   const stage = cell(page, name, 'stage');
 
   await stage.click();
+
+  await expect(menu(page).getByRole('option', { name: 'Lead' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
   await page.keyboard.type('Won');
-  await expect(page.locator('.rs__menu')).toContainText('Won');
+  await expect(menu(page).getByRole('option')).toHaveText(['Won']);
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
+  await expect(stage).toBeFocused();
 
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).stage).toBe('won');
   await expect(stage).toContainText('Won');
@@ -104,21 +114,21 @@ test('edits money, select, date and relationship cells, and Esc restores', async
   const closeDate = cell(page, name, 'closeDate');
 
   await closeDate.click();
-  await editor(closeDate).locator('input').fill('Jun 20, 2026');
+  await expect(page.locator('.fb-date-menu')).toBeVisible();
+  await page.keyboard.type('jun 20 2026');
   await page.keyboard.press('Enter');
-  await expect(editor(closeDate)).toHaveCount(0);
+  await expect(page.locator('.fb-date-menu')).toHaveCount(0);
 
   await expect
     .poll(async () => String((await stored(page, 'deals', deal.id)).closeDate))
-    .toMatch(/^2026-06-2[01]/);
+    .toBe('2026-06-20T12:00:00.000Z');
   await expect(closeDate).toContainText('Jun 20, 2026');
 
   const relation = cell(page, name, 'company');
 
   await relation.click();
   await page.keyboard.type(String(company.name));
-  await expect(page.locator('.rs__menu')).toContainText(String(company.name));
-  await page.keyboard.press('Enter');
+  await expect(menu(page).getByRole('option').first()).toHaveText(String(company.name));
   await page.keyboard.press('Enter');
 
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).company).toBe(company.id);
@@ -364,7 +374,7 @@ test('select-all pressed while the editor loads selects the old value', async ({
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).amount).toBe(321);
 });
 
-test('selection, the row link and plain cells never start an edit', async ({ page }) => {
+test('selection, the title link and plain cells never start an edit on click', async ({ page }) => {
   const name = `Plain ${stamp()}`;
 
   await create(page, 'tasks', { title: name, status: 'todo' });
@@ -374,7 +384,7 @@ test('selection, the row link and plain cells never start an edit', async ({ pag
 
   await row.locator('td.cell-_select input[type="checkbox"]').check();
   await expect(page.locator('.fb-cell-editor')).toHaveCount(0);
-  await expect(row.locator('td.cell-title')).not.toHaveAttribute('data-cell-edit');
+  await expect(row.locator('td.cell-title')).toHaveAttribute('data-cell-edit-click', 'false');
   await expect(row.locator('td.cell-deal')).not.toHaveAttribute('data-cell-edit');
   await expect(row.locator('td.cell-status')).toHaveAttribute('data-cell-edit', 'status');
 
@@ -469,9 +479,7 @@ test('a checkbox column the view does not edit shows a read-only checkbox', asyn
 
 async function pickPriority(page: Page, target: Locator, label: string) {
   await target.click();
-  await expect(page.locator('.rs__menu')).toBeVisible();
-  await page.locator('.rs__menu .rs__option', { hasText: label }).click();
-  await page.keyboard.press('Enter');
+  await menu(page).getByRole('option', { name: label }).click();
   await expect(editor(target)).toHaveCount(0);
 }
 
@@ -498,9 +506,7 @@ test('a cell edit on the record open in the panel with unsaved edits asks first'
 
   await priority.click();
   await modal.getByRole('button', { name: 'Leave anyway' }).click();
-  await expect(page.locator('.rs__menu')).toBeVisible();
-  await page.locator('.rs__menu .rs__option', { hasText: 'High' }).click();
-  await page.keyboard.press('Enter');
+  await menu(page).getByRole('option', { name: 'High' }).click();
 
   await expect.poll(async () => (await stored(page, 'tasks', task.id)).priority).toBe('high');
   await expect(notes).toHaveValue('old');
@@ -533,8 +539,7 @@ test('saving a cell keeps the row selected', async ({ page }) => {
 async function shootEditing(page: Page, target: Locator, file: string, open?: Locator) {
   await target.scrollIntoViewIfNeeded();
   await target.click();
-  await expect(editor(target).locator('input').first()).toBeFocused();
-  if (open) await expect(open).toBeVisible();
+  await expect((open ?? editor(target)).locator('input').first()).toBeFocused();
   await page.screenshot({ animations: 'disabled', path: path.join(shots, file) });
 }
 
@@ -565,8 +570,7 @@ test('shoots the deals list editing a money and a select cell', async ({ page })
       await page.keyboard.press('Escape');
       await expect(editor(amount)).toHaveCount(0);
 
-      await shootEditing(page, stage, `deals-cell-edit-stage-${suffix}`, page.locator('.rs__menu'));
-      await page.keyboard.press('Escape');
+      await shootEditing(page, stage, `deals-cell-edit-stage-${suffix}`, menu(page));
       await page.keyboard.press('Escape');
       await expect(editor(stage)).toHaveCount(0);
     }
@@ -581,10 +585,16 @@ test('a cell edit offers Undo, which puts the old value back', async ({ page }) 
 
   const stage = cell(page, name, 'stage');
   await stage.click();
+
+  await expect(menu(page).getByRole('option', { name: 'Lead' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
   await page.keyboard.type('Won');
-  await expect(page.locator('.rs__menu')).toContainText('Won');
+  await expect(menu(page).getByRole('option')).toHaveText(['Won']);
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
+  await expect(stage).toBeFocused();
 
   const toast = page.locator('.payload-toast-item.fb-undo-toast', {
     hasText: 'Stage changed to Won',
@@ -594,4 +604,79 @@ test('a cell edit offers Undo, which puts the old value back', async ({ page }) 
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).stage).toBe('lead');
   await expect(stage).toContainText('Lead');
   await expect(toast).toHaveCount(0);
+});
+
+test('the title opens the record, its pencil renames, and Space opens the panel', async ({
+  page,
+}) => {
+  const name = `Title ${stamp()}`;
+  const task = await create(page, 'tasks', { title: name });
+
+  await openTasks(page, name);
+
+  const title = cell(page, name, 'title');
+  const link = title.getByRole('link', { name });
+
+  await expect(link).toHaveAttribute('href', new RegExp(`/collections/tasks/${task.id}$`));
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`[?&]record=${task.id}`));
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await expect(editor(title)).toHaveCount(0);
+  await openTasks(page, name);
+
+  await title.hover();
+  await page.getByRole('button', { name: 'Rename' }).click();
+  await expect(editor(title).locator('input')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(`${name} renamed`);
+  await page.keyboard.press('Enter');
+
+  await expect
+    .poll(async () => (await stored(page, 'tasks', task.id)).title)
+    .toBe(`${name} renamed`);
+
+  const renamed = cell(page, `${name} renamed`, 'title');
+
+  await expect(renamed).toBeFocused();
+  await page.keyboard.press('F2');
+  await expect(editor(renamed).locator('input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor(renamed)).toHaveCount(0);
+
+  await page.keyboard.press(' ');
+  await expect(page).toHaveURL(new RegExp(`[?&]record=${task.id}`));
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+});
+
+test('a select cell menu stays inside the viewport and typing filters it', async ({ page }) => {
+  const name = `Menu ${stamp()}`;
+
+  await create(page, 'tasks', { title: name, priority: 'low' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTasks(page, name);
+
+  const priority = cell(page, name, 'priority');
+
+  await priority.scrollIntoViewIfNeeded();
+  await priority.click();
+  await expect(menu(page).getByRole('option')).toHaveText(['Low', 'Medium', 'High', 'No value']);
+
+  const box = await menu(page).boundingBox();
+
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+
+  await page.keyboard.type('hi');
+  await expect(menu(page).getByRole('option')).toHaveText(['High']);
+  await page.keyboard.press('Escape');
+  await expect(editor(priority)).toHaveCount(0);
+
+  await priority.focus();
+  await page.keyboard.type('me');
+  await expect(menu(page).getByRole('option')).toHaveText(['Medium']);
+  await page.keyboard.press('Enter');
+  await expect(priority).toContainText('Medium');
 });

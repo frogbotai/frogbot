@@ -45,9 +45,9 @@ These fields edit in the cell:
 - `text`, `textarea`, `email`, `number`, `select`, `checkbox`, `date`, and single `relationship` fields.
 - Every [field kind](/fields/overview#field-kinds-frogbotfields) from `frogbot/fields`, such as `moneyField` and `ratingField`.
 
-A cell renders the field's own input, so a custom `Field` component edits in the cell too. See [Fields in list cells](/fields/overview#fields-in-list-cells).
+A text, number or field-kind cell renders the field's own input at the cell's width, so a custom `Field` component edits in the cell too. See [Fields in list cells](/fields/overview#fields-in-list-cells). A `select`, `radio` or single `relationship` cell keeps its pill and opens a menu under it instead, with each option as its colored pill and a check on the current one; typing filters, and **No value** comes last when the field isn't required. A `date` cell opens a menu with Today, Tomorrow, Next week, Clear (when optional), a field where you can type `dec 12`, `tomorrow` or `+3`, and the month; a field with `pickerAppearance: 'dayAndTime'` adds the time. Both menus open below the cell, or above it near the bottom of the screen, and the record panel's select and date properties use the same menus.
 
-Every other cell keeps opening the record in the [record panel](/admin/record-panel): `hasMany` fields, other field types, the linked first column, and fields the person can't change.
+The `useAsTitle` column opens the record in the [record panel](/admin/record-panel) on click; Cmd, Ctrl or Shift click opens its page. When it is editable, the pencil that shows on hover, Enter or F2 edits it in place. Any other first column reads as plain text. Every other cell keeps opening the record too: `hasMany` fields, other field types, and fields the person can't change.
 
 A cell is never editable when any of these is true:
 
@@ -63,7 +63,8 @@ Startup fails on an `editable` entry that names no field, or one that never edit
 
 | Key | Outside an edit | While editing |
 | --- | --- | --- |
-| Click, Enter, F2 | Starts editing the cell | Enter saves; Shift+Enter is a new line in a textarea |
+| Click, Enter, F2 | Starts editing the cell (the title: Enter, F2 or the pencil) | Enter saves; Shift+Enter is a new line in a textarea |
+| Space | Opens the row's record in the panel | Types |
 | A letter or digit | Starts editing, replacing the value with what you type | Types |
 | Esc | | Cancels and restores the value |
 | Tab, Shift+Tab | | Saves and edits the next or previous editable cell, wrapping to the next row |
@@ -80,6 +81,21 @@ A save is one `PATCH` of that field, so validation, hooks, and access run as on 
 - **While the save lands,** a small spinner shows at the cell's right edge.
 - **In a collection with drafts,** a cell saves a draft and never publishes.
 - **A saved cell** updates its row, and it updates an open record panel that shows the same record.
+
+## Columns and rows
+
+Each column starts at a width that suits its field: 320 px for the title, 96 px for short key-like text, 110 px for numbers, 120 px for dates (160 px with a time), 140 px for selects, 160 px for people, 180 px for other relationships, 200 px for text and 72 px for checkboxes. When the columns don't fill the list, the title takes the spare room up to 480 px and an empty column takes the rest, so rows always span the list. When they don't fit, the table scrolls sideways with a fade at the right edge. Grouped and plain lists use the same widths. A person can resize any column, which is saved for them and stops the title from growing.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rowHeight` | `'compact' \| 'default' \| 'tall' \| number` | `'default'` | The height rows start at: `'compact'` 32 px, `'default'` 36 px, `'tall'` 56 px with text on two lines, or pixels rounded and clamped to 28–128. Each person can pick their own height under **Row height**, which shows "Default (N px)" for a number. |
+| `color` | `string` | — | A `select` or `radio` field whose option color draws a 4 px pill at each row's left edge, as on the board, calendar and timeline. An empty or unlisted value draws none. |
+
+```ts
+{ type: 'list', color: 'priority', rowHeight: 'compact' }
+```
+
+Empty cells show nothing; screen readers still hear "No amount".
 
 ## Loading, empty and error states
 

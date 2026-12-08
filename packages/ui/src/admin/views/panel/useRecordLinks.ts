@@ -7,7 +7,7 @@ import { useRecordPanel } from './RecordPanelProvider.client.js';
 import { rowRecordId } from './recordSteps.js';
 
 const INTERACTIVE =
-  'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [contenteditable="true"], .popup, [data-cell-edit]';
+  'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [contenteditable="true"], .popup, [data-cell-edit]:not([data-cell-edit-click="false"])';
 
 /**
  * Opens records in the panel from the view's own markup: a plain click on a link to a record's

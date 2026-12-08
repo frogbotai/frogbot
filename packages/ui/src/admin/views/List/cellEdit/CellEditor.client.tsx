@@ -35,12 +35,21 @@ import {
   useState,
 } from 'react';
 
-import { getPath, setPath } from '../../cells.js';
 import { describeError, useNotify } from '../../notify.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
-import { mergePatch } from '../../records/saveQueue.js';
 import { SaveRecordError } from '../../records/saveRecordError.js';
+import {
+  cellPaths,
+  fieldError,
+  fieldPermissionsAt,
+  menuKind,
+  pickPaths,
+  typeInto,
+  valuesAt,
+} from './cellEditorState.js';
 import { CellPopover } from './CellPopover.client.js';
+import { DateMenu } from './DateMenu.client.js';
+import { OptionMenu } from './OptionMenu.client.js';
 
 /** How an edit ended: cancelled, saved, or saved and moving to the next or previous cell. */
 export type CellEditorDone = 'cancel' | 'next' | 'prev' | 'saved';
@@ -88,61 +97,6 @@ const OPEN_MENUS = '.rs__menu, .react-datepicker-popper, .popup__content';
 const TEXT_INPUT =
   'input:is([type="text"], [type="search"], [type="tel"], [type="url"], [type="email"], [type="number"]), input:not([type]), textarea';
 
-function cellPaths(field: ClientField, path: string): string[] {
-  return field.type === 'date' && field.timezone ? [path, `${path}_tz`] : [path];
-}
-
-function valuesAt(data: Data | undefined, paths: string[]): Data {
-  return paths.reduce<Data>(
-    (patch, path) => mergePatch(patch, setPath(path, data ? (getPath(data, path) ?? null) : null)),
-    {},
-  );
-}
-
-function pickPaths(state: FormState, paths: string[]): FormState {
-  return Object.fromEntries(
-    Object.entries(state).filter(([key]) =>
-      paths.some((path) => key === path || key.startsWith(`${path}.`)),
-    ),
-  );
-}
-
-function fieldPermissionsAt(
-  permissions: SanitizedCollectionPermission | undefined,
-  parentPath: string,
-): SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions> {
-  let fields: SanitizedCollectionPermission['fields'] | true | undefined = permissions?.fields;
-
-  for (const name of parentPath ? parentPath.split('.') : []) {
-    if (fields === true || fields === undefined) break;
-    const step = fields[name];
-
-    fields = step === true ? true : step?.fields;
-  }
-
-  return fields ?? true;
-}
-
-function typeInto(input: HTMLInputElement | HTMLTextAreaElement, text: string) {
-  const prototype =
-    input instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype;
-
-  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, text);
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-function fieldError(state: FormState, paths: string[]): string | undefined {
-  for (const path of paths) {
-    const message = state[path]?.errorMessage;
-
-    if (message) return message;
-  }
-
-  return undefined;
-}
-
 function CellEditorFields({
   action,
   drafts,
@@ -159,6 +113,7 @@ function CellEditorFields({
   savedRef,
   selectAll,
   setError,
+  settling,
 }: Pick<
   CellEditorProps,
   'field' | 'handleRef' | 'initialText' | 'onDone' | 'parentPath' | 'pendingDone' | 'selectAll'
@@ -167,6 +122,7 @@ function CellEditorFields({
   drafts: boolean;
   error?: CellEditorError;
   paths: string[];
+  settling: boolean;
   permissions: SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions>;
   refusedRef: RefObject<boolean>;
   savedRef: RefObject<boolean>;
@@ -177,6 +133,7 @@ function CellEditorFields({
   const modified = useFormModified();
   const rootRef = useRef<HTMLDivElement>(null);
   const selectAllRef = useRef(selectAll);
+  const menu = menuKind(field);
   const pendingRef = useRef<Promise<boolean> | null>(null);
   const modifiedRef = useRef(modified);
 
@@ -272,6 +229,8 @@ function CellEditorFields({
     setCell(cell);
 
     const focusField = () => {
+      if (menu) return true;
+
       const target = root.querySelector<HTMLElement>(FOCUSABLE);
 
       if (!target) return false;
@@ -301,7 +260,7 @@ function CellEditorFields({
       cell.removeAttribute('data-cell-editing');
       cell.removeAttribute('data-cell-error');
     };
-  }, [initialText]);
+  }, [initialText, menu]);
 
   useEffect(() => {
     cell?.toggleAttribute('data-cell-error', Boolean(error));
@@ -317,6 +276,8 @@ function CellEditorFields({
   );
 
   const queuedRef = useRef(pendingDone);
+  const [picks, setPicks] = useState(0);
+  const Menu = menu === 'date' ? DateMenu : OptionMenu;
 
   useEffect(() => {
     if (pendingDone) queuedRef.current = pendingDone;
@@ -328,12 +289,12 @@ function CellEditorFields({
     if (!done || (initialText && !modified)) return;
     queuedRef.current = undefined;
     finish(done);
-  }, [finish, initialText, modified, pendingDone]);
+  }, [finish, initialText, modified, pendingDone, picks]);
 
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     const inPicker = (event.target as HTMLElement).closest(DATE_PICKER);
 
-    if (event.key === 'Tab') {
+    if (event.key === 'Tab' && !menu) {
       event.preventDefault();
       event.stopPropagation();
       finish(event.shiftKey ? 'prev' : 'next');
@@ -374,14 +335,28 @@ function CellEditorFields({
       ref={rootRef}
       role="group"
     >
-      <RenderFields
-        fields={[field]}
-        forceRender
-        parentIndexPath=""
-        parentPath={parentPath}
-        parentSchemaPath={parentPath}
-        permissions={permissions}
-      />
+      {menu ? (
+        <Menu
+          cell={cell}
+          field={field}
+          initialQuery={initialText}
+          onPick={(done) => {
+            queuedRef.current = done;
+            setPicks((count) => count + 1);
+          }}
+          path={paths[0]}
+          settling={settling}
+        />
+      ) : (
+        <RenderFields
+          fields={[field]}
+          forceRender
+          parentIndexPath=""
+          parentPath={parentPath}
+          parentSchemaPath={parentPath}
+          permissions={permissions}
+        />
+      )}
       {error && cell ? (
         <CellPopover cell={cell} className="fb-cell-popover--error" role="alert">
           <span>{error.message}</span>
@@ -575,7 +550,13 @@ export function CellEditor({
     >
       <OperationProvider operation="update">
         <Form
-          className={settling ? `${baseClass} ${baseClass}--settling` : baseClass}
+          className={[
+            baseClass,
+            menuKind(field) ? `${baseClass}--menu` : '',
+            settling ? `${baseClass}--settling` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           disableSuccessStatus
           handleResponse={handleResponse}
           initialState={loaded.state}
@@ -598,6 +579,7 @@ export function CellEditor({
             savedRef={savedRef}
             selectAll={selectAll}
             setError={setError}
+            settling={settling}
           />
         </Form>
       </OperationProvider>

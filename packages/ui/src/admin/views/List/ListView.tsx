@@ -12,6 +12,7 @@ import type {
 import { combineWhereConstraints, formatAdminURL, mergeListSearchAndWhere } from 'payload/shared';
 import * as qs from 'qs-esm';
 
+import { getOptionColors } from '../../fields/optionColor.js';
 import { getPath } from '../cells.js';
 import {
   createViewRequest,
@@ -35,8 +36,9 @@ import {
 } from '../viewSetup.js';
 import { getEditableColumns } from './cellEdit/editable.js';
 import { findEditableCells } from './cellEdit/editableCells.js';
+import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 import { DefaultListView } from './DefaultListView.client.js';
-import { readGridSettings } from './grid/grid.js';
+import { defaultColumnWidth, readGridSettings, type WidthField } from './grid/grid.js';
 import type { ListGridSettings } from './grid/ListGrid.client.js';
 import { type GroupedTable, renderGroupedTable } from './groupedTable.js';
 import { fieldLabelAt, type ListEmpty, resolveListEmpty } from './listEmpty.js';
@@ -137,6 +139,50 @@ async function resolveSummaryProps({
     saved: readSummaryChoices(preference),
     where,
   };
+}
+
+function columnWidths({
+  collectionConfig,
+  columns,
+}: {
+  collectionConfig: SanitizedCollectionConfig;
+  columns: string[];
+}): Record<string, number> {
+  const title = collectionConfig.admin.useAsTitle;
+
+  return Object.fromEntries(
+    columns.map((accessor) => [
+      accessor,
+      defaultColumnWidth(
+        resolveFieldAtPath(collectionConfig.fields, accessor)?.field as WidthField | undefined,
+        { isTitle: accessor === title },
+      ),
+    ]),
+  );
+}
+
+function findRowColors({
+  collectionConfig,
+  color,
+  rows,
+}: {
+  collectionConfig: SanitizedCollectionConfig;
+  color: string | undefined;
+  rows: Row[];
+}): Record<string, string> | undefined {
+  const field = color ? resolveFieldAtPath(collectionConfig.fields, color)?.field : undefined;
+  const colors = field ? getOptionColors(field) : undefined;
+
+  if (!color || !colors) return undefined;
+
+  return Object.fromEntries(
+    rows.flatMap((row) => {
+      const value: unknown = getPath(row, color);
+      const key = String(Array.isArray(value) ? value[0] : value);
+
+      return Object.hasOwn(colors, key) ? [[String(row.id), colors[key]]] : [];
+    }),
+  );
 }
 
 function toKeys(value: unknown): string[] {
@@ -303,7 +349,19 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       });
     }
 
-    grid = { ...readGridSettings(setup.preference), preferenceKey: setup.preferenceKey };
+    grid = {
+      ...readGridSettings(setup.preference, {
+        defaultWidths: columnWidths({
+          collectionConfig,
+          columns: (clientProps.columnState ?? [])
+            .filter(({ active }) => active)
+            .map(({ accessor }) => accessor),
+        }),
+        rowHeight: view.rowHeight,
+        titleColumn: collectionConfig.admin.useAsTitle,
+      }),
+      preferenceKey: setup.preferenceKey,
+    };
 
     summary = await resolveSummaryProps({
       collectionConfig,
@@ -359,6 +417,10 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
 
   const rows =
     grouped?.docs ?? clientProps.groupedData?.flatMap((group) => group.data.docs as Row[]) ?? docs;
+
+  const rowColors = isList
+    ? findRowColors({ collectionConfig, color: view.color, rows })
+    : undefined;
 
   const useAsDone = (collectionConfig.admin.custom?.frogbot as { useAsDone?: string } | undefined)
     ?.useAsDone;
@@ -417,6 +479,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
         Table: grouped?.Table ?? withRowIds(clientProps.Table, navigationLabel),
       }}
       pagedGroups={grouped?.pagedGroups}
+      rowColors={rowColors}
       summary={summary}
       viewSlug={view?.slug}
     />

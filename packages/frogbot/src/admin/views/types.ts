@@ -102,6 +102,12 @@ export type ViewConfig = {
 };
 
 export type ListView = ViewConfig & {
+  /**
+   * A select or radio field whose option color marks each row's left edge with a pill. Same key
+   * as the board, calendar and timeline. An empty or unlisted value draws no pill.
+   * @default no mark
+   */
+  color?: string;
   /** Components that fill the view's slots or replace its parts. */
   components?: ViewComponents & {
     /** Below the table. */
@@ -125,6 +131,13 @@ export type ListView = ViewConfig & {
   groupBy?: string;
   /** Rows per page and the sizes people can pick. */
   pagination?: ViewPagination;
+  /**
+   * The height rows start at: `'compact'` 32 px, `'default'` 36 px, `'tall'` 56 px with text on
+   * two lines, or a number of pixels, rounded and clamped to 28–128. People can pick their own
+   * height, which is saved per user and view until this key changes.
+   * @default 'default'
+   */
+  rowHeight?: 'compact' | 'default' | 'tall' | number;
   /**
    * Each column's default footer total, keyed by field path, such as `{ amount: 'sum' }`. Number
    * fields take every operation, date fields `count`, `min` and `max`, other fields `count`.

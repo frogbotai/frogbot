@@ -81,6 +81,8 @@ export type ListFrameClientProps = {
   NoResults: ReactNode;
   /** False when a grouped list shows every group on one page, hiding the group page controls. */
   pagedGroups?: boolean;
+  /** Each row's option color by record id, from the view's `color`. */
+  rowColors?: Record<string, string>;
   summary?: ListFrameSummary;
   tabs: ViewTab[];
   Toolbar?: ReactNode[];
@@ -277,6 +279,7 @@ function ListFrameInner({
   listProps,
   loadError,
   pagedGroups,
+  rowColors,
   summary,
   viewSlug,
   ...frame
@@ -442,7 +445,13 @@ function ListFrameInner({
                 : undefined
             }
           >
-            {grid ? <ListGrid pending={pending}>{table}</ListGrid> : table}
+            {grid ? (
+              <ListGrid pending={pending} rowColors={rowColors}>
+                {table}
+              </ListGrid>
+            ) : (
+              table
+            )}
           </RecordRows>
         </CollectionViewFrame>
       </SelectionProvider>
