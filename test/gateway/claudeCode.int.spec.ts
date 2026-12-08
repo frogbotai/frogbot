@@ -2,6 +2,7 @@ import type { LanguageModelV4CallOptions } from '@ai-sdk/provider';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../packages/gateway/src/app.js';
+import { CallCredentialError } from '../../packages/gateway/src/errors/gatewayError.js';
 import { createGateway } from '../../packages/gateway/src/gateway.js';
 import type { AfterOperationHookArgs, Hooks } from '../../packages/gateway/src/hooks.js';
 import {
@@ -139,6 +140,31 @@ describe('Claude Code startup requests', () => {
   });
 });
 
+describe('aliases on /v1/chat/completions', () => {
+  it('gives an alias to a Vertex Claude model the same cache options as its full ID', async () => {
+    const seen: unknown[] = [];
+    const app = createApp({
+      registry: mockRegistry(
+        ['vertex'],
+        recordingModel((o) => seen.push(o.providerOptions)),
+      ),
+      aliases: { vclaude: 'vertex/claude-fable-5' },
+    });
+
+    const request = (model: string) => ({
+      model,
+      messages: [{ role: 'user', content: 'hi' }],
+      prompt_cache_key: 'session-1',
+    });
+
+    await postJson(app, '/v1/chat/completions', request('vertex/claude-fable-5'));
+    await postJson(app, '/v1/chat/completions', request('vclaude'));
+
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toEqual(seen[0]);
+  });
+});
+
 describe('metadata.user_id', () => {
   it('carries user_id as clientUserId on every hook after parsing', async () => {
     const phases: Record<string, unknown> = {};
@@ -185,6 +211,25 @@ describe('metadata.user_id', () => {
       });
     },
   );
+
+  it('refuses a user_id longer than 256 characters before any upstream call', async () => {
+    let calls = 0;
+    const app = createApp({
+      registry: mockRegistry(
+        ['anthropic'],
+        recordingModel(() => calls++),
+      ),
+    });
+
+    const { status, body } = await postJson(app, '/v1/messages', {
+      ...claudeCodeBody,
+      metadata: { user_id: 'x'.repeat(257) },
+    });
+
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ type: 'error', error: { type: 'invalid_request_error' } });
+    expect(calls).toBe(0);
+  });
 
   it('does not forward user_id to other providers', async () => {
     let options: LanguageModelV4CallOptions | undefined;
@@ -329,6 +374,32 @@ describe('POST /v1/messages/count_tokens', () => {
 
     expect(status).toBe(200);
     expect(headers.get('x-frogbot-token-count')).toBe('estimate');
+  });
+
+  it('answers a credential error like /v1/messages does, not with an estimate', async () => {
+    const { fetch, calls } = fetchReturning([]);
+    const app = createApp({
+      registry: realRegistry({
+        anthropic: {
+          apiKey: 'sk-ant-app',
+          baseURL: 'https://anthropic.test/v1',
+          fetch,
+          maxRetries: 0,
+          credential: () => {
+            throw new CallCredentialError('Reconnect Anthropic in Settings.');
+          },
+        },
+      }),
+    });
+
+    const message = await postJson(app, '/v1/messages', claudeCodeBody);
+    const count = await postJson(app, '/v1/messages/count_tokens', countBody);
+
+    expect(calls).toHaveLength(0);
+    expect(message.status).toBe(401);
+    expect(count.status).toBe(401);
+    expect(count.headers.get('x-frogbot-token-count')).toBeNull();
+    expect(count.body).toMatchObject({ type: 'error' });
   });
 
   it('runs beforeOperation but no usage hooks, so no usage row or cost is recorded', async () => {
