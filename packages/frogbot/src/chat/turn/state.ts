@@ -42,7 +42,11 @@ export async function findTurnState({
 
   if (turn.state === 'awaiting' && message) return 'awaiting';
 
-  if (turn.state === 'running' && !(message && hasPendingCalls(message))) return 'idle';
+  if (turn.state === 'running' && !(message && hasPendingCalls(message))) {
+    await deleteTurnEvents({ req, chatId });
+
+    return 'idle';
+  }
 
   const state = turn.state === 'running' ? 'awaiting' : 'idle';
 

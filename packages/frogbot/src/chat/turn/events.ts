@@ -73,17 +73,19 @@ export async function openTurnEventLog({
   continues: boolean;
 }): Promise<TurnEventLog> {
   const chat = String(claim.chatId);
+  const logReq = await req.frogbot.createRequest({});
 
-  await req.frogbot.delete({
+  await logReq.frogbot.delete({
     collection: CHAT_TURN_EVENTS_SLUG,
     where: continues
       ? { and: [{ chat: { equals: chat } }, { messageId: { not_equals: messageId } }] }
       : { chat: { equals: chat } },
-    req,
+    req: logReq,
     overrideAccess: true,
+    disableTransaction: true,
   });
 
-  const last = continues ? await lastBatch({ req, chat, messageId }) : undefined;
+  const last = continues ? await lastBatch({ req: logReq, chat, messageId }) : undefined;
 
   if (continues && !last) return closedLog;
 
@@ -98,13 +100,16 @@ export async function openTurnEventLog({
     if (!open) return;
 
     try {
-      if (!(await ownsTurn({ req, claim }))) {
+      if (!(await ownsTurn({ req: logReq, claim }))) {
         open = false;
 
         return;
       }
 
-      await createBatch({ req, batch: { chat, messageId, turnId: claim.attempt, seq, chunks } });
+      await createBatch({
+        req: logReq,
+        batch: { chat, messageId, turnId: claim.attempt, seq, chunks },
+      });
       seq++;
     } catch (error) {
       open = false;
@@ -166,15 +171,16 @@ export async function appendTurnEvents({
   chunks: UIMessageChunk[];
 }): Promise<void> {
   const chat = String(chatId);
+  const logReq = await req.frogbot.createRequest({});
 
   for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++) {
-    const last = await lastBatch({ req, chat, messageId });
+    const last = await lastBatch({ req: logReq, chat, messageId });
 
     if (!last) return;
 
     try {
       await createBatch({
-        req,
+        req: logReq,
         batch: { chat, messageId, turnId: last.turnId, seq: last.seq + 1, chunks },
       });
 
@@ -313,8 +319,9 @@ export async function deleteTurnEvents({
   await req.frogbot.delete({
     collection: CHAT_TURN_EVENTS_SLUG,
     where: { chat: { equals: String(chatId) } },
-    req,
+    req: await req.frogbot.createRequest({}),
     overrideAccess: true,
+    disableTransaction: true,
   });
 }
 
@@ -370,6 +377,7 @@ async function createBatch({ req, batch }: { req: FrogBotRequest; batch: TurnEve
     data: batch,
     req,
     overrideAccess: true,
+    disableTransaction: true,
   });
 }
 
