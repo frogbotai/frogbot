@@ -501,7 +501,7 @@ export function RecordPanelProvider({
       open,
       openId: state.mode === 'edit' && state.collection === collectionSlug ? state.id : undefined,
       parent: stack.at(-1),
-      recordParam: String,
+      recordParam: (id) => formatRecordParam(collectionSlug, collectionSlug, String(id)),
       reload,
       reset,
       setForm,

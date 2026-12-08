@@ -247,4 +247,13 @@ describe('ids with a colon', () => {
       id: 'projects:7',
     });
   });
+
+  it('copy link names a view record whose text id starts with a collection slug', async () => {
+    render(<Tree />);
+
+    act(() => view.open('projects:7'));
+    await waitFor(() => expect(view.openId).toBe('projects:7'));
+
+    expect(inside.recordParam('projects:7')).toBe('tasks:projects:7');
+  });
 });
