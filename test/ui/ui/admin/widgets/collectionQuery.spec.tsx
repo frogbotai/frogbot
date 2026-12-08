@@ -108,7 +108,7 @@ describe('CollectionQueryWidget', () => {
     );
     expect(within(row).getByText('Proposal').className).toContain('fb-option-pill--purple');
     expect(within(row).getByText('$48,000')).toBeTruthy();
-    expect(row.querySelector('time')?.className).toContain('fb-query-widget__date--overdue');
+    expect(row.querySelector('time')?.className).toBe('fb-query-widget__date');
 
     const all = screen.getByRole('link', { name: 'Show all Deals' }).getAttribute('href') ?? '';
 

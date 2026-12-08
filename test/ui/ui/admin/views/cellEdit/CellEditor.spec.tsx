@@ -29,9 +29,11 @@ vi.mock('@payloadcms/ui', () => {
     }),
     useForm: () => ({ submit: vi.fn(() => Promise.resolve()) }),
     useFormInitializing: () => false,
+    useFormFields: () => undefined,
     useFormModified: () => false,
     useLocale: () => ({ code: 'en' }),
     useServerFunctions: () => ({ getFormState: () => Promise.resolve({ state: {} }) }),
+    useTranslation: () => ({ i18n: { language: 'en-US' } }),
   };
 });
 

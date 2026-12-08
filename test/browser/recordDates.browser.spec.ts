@@ -148,3 +148,12 @@ test('the dashboard renders the viewer’s day on the server once the zone cooki
   expect(html).toContain('Mar 9, 2020');
   expect(html).not.toContain('Mar 10, 2020');
 });
+
+test('the list writes updatedAt as time ago, like every other FrogBot view', async ({ page }) => {
+  await page.goto(`${listPath}&columns=${encodeURIComponent('["title","updatedAt"]')}`);
+
+  const cell = page.locator('td.cell-updatedAt').first();
+
+  await expect(cell).toHaveText(/ago|now/);
+  await expect(cell.locator('time')).toHaveCount(1);
+});
