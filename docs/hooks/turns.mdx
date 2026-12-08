@@ -1,0 +1,57 @@
+---
+title: Turn Hooks
+sidebarTitle: Turns
+description: Run code when a chat turn starts, add context for the model, and act when the turn ends.
+keywords: hooks, turns, chat, beforeTurn, afterTurn, context, outcome
+---
+
+Turn hooks run when a [chat](/chat/overview) turn starts and after it ends. A turn is one reply to a person's message: it may pause for an approval or a question and resume, and it stays one turn.
+
+Set them on the [root `hooks`](/hooks/overview#root-hooks), for every agent, or on an agent's [`hooks`](/agents/overview#agent-options). The root hooks run first.
+
+```ts
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  // ...
+  hooks: {
+    beforeTurn: [({ mode }) => (mode === 'plan' ? { context: 'Plan only. Change nothing.' } : undefined)],
+    afterTurn: [
+      async ({ chat, outcome }) => {
+        if (outcome === 'failed') await notifyOnCall(chat.id)
+      },
+    ],
+  },
+})
+```
+
+Both get:
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `chat` | `{ id: DocID }` | The chat. |
+| `turnId` | `string` | The reply message's ID. It stays the same when the turn resumes after an approval. |
+| `req` | `FrogBotRequest` | The turn's request. |
+| `agent` | `{ slug: string }` | The agent replying. |
+| `mode` | `string \| undefined` | The chat's mode. FrogBot passes it along and never reads it. |
+
+Turn hooks run on chat turns: the chat UI, the chat HTTP API and `agent.streamMessage()`. `agent.generate()` and runs outside a chat have none.
+
+## beforeTurn
+
+Runs once when a turn starts, and not again when it resumes after an approval or a question. Return `{ context }` to add text to the model's input for the turn's first run, after the person's message. The context isn't stored with the chat, so later turns and the run after an approval don't see it.
+
+A hook that throws fails the turn.
+
+## afterTurn
+
+Runs after the turn's reply is saved, with `outcome`:
+
+| `outcome` | When |
+| --- | --- |
+| `completed` | The reply finished. |
+| `awaiting` | The turn waits for an approval or an answer. It runs again with the final outcome when the turn ends. |
+| `failed` | The reply failed, for example because the model provider returned an error. |
+| `stopped` | The turn was stopped before it finished. |
+
+It also gets `message`, the saved reply, when the turn saved one. A hook that throws is logged; the person never sees the error.

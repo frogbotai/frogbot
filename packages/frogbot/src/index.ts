@@ -100,6 +100,15 @@ export type { AskAgentInput, AskAgentResult } from './agents/askAgent/tool.js';
 export type { PromptSections } from './agents/context/sections.js';
 export type { ChatBaseline, TurnContext } from './agents/context/store.js';
 export type {
+  AfterToolCallHook,
+  AgentHooks,
+  BeforeToolCallHook,
+  HookBase,
+  ToolCallDecision,
+  ToolHookArgs,
+  TransformToolInputHook,
+} from './agents/toolHooks.js';
+export type {
   AgentAccess,
   AgentChatOptions,
   AgentConfig,
@@ -232,6 +241,12 @@ export type { CanWriteChatProps, WritableChat } from './chat/access/canWriteChat
 export { canWriteChat } from './chat/access/canWriteChat.js';
 export type { PersistedMessage } from './chat/messagesToUIMessages.js';
 export { messagesToUIMessages } from './chat/messagesToUIMessages.js';
+export type {
+  AfterTurnHook,
+  BeforeTurnHook,
+  TurnHookArgs,
+  TurnOutcome,
+} from './chat/turn/turnHooks.js';
 export type {
   ClientToolSettlement,
   ClientToolsOption,

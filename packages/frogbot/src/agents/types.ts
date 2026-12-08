@@ -36,6 +36,7 @@ import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { PromptCacheTtl } from './promptCache.js';
+import type { AgentHooks } from './toolHooks.js';
 
 export type AgentAccess = (args: {
   req: FrogBotRequest;
@@ -143,6 +144,8 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   artifacts?: readonly AnyArtifactKind[];
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
   access?: AgentAccess;
+  /** Hooks around this agent's tool calls and turns. They run after the root `hooks`. */
+  hooks?: AgentHooks;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
 };
 

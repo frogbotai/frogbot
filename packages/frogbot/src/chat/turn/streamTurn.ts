@@ -22,6 +22,8 @@ import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
+import type { TurnHookArgs, TurnOutcome } from './turnHooks.js';
+import { runAfterTurn, runBeforeTurn } from './turnHooks.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
 
 export type StreamTurnProps = {
@@ -87,6 +89,22 @@ export async function streamTurn({
       : undefined) ?? new Date(Date.now() + 2).toISOString();
 
   const runId = generateId();
+  const hooks = agent.config.hooks;
+  const turnArgs: TurnHookArgs = {
+    req,
+    agent: { slug: agent.slug },
+    chat: { id: chatId },
+    turnId: messageId,
+  };
+
+  const afterTurn = (outcome: TurnOutcome, message?: UIMessage) =>
+    runAfterTurn({
+      hooks,
+      args: { ...turnArgs, outcome, ...(message ? { message } : {}) },
+      logger: req.frogbot.logger,
+    });
+
+  let failed = false;
   let result: AgentStreamResult;
   let mainModel: string;
   const compaction = createCompactionParts();
@@ -110,8 +128,13 @@ export async function streamTurn({
       onUnavailable: strictAttachments ? 'throw' : 'marker',
     });
 
+    const input =
+      last?.role === 'assistant'
+        ? messages
+        : await runBeforeTurn({ hooks, args: turnArgs, messages });
+
     result = await agent.aiAgent.stream({
-      messages,
+      messages: input,
       options: withAgentAccessChecked({
         req,
         overrideAccess,
@@ -133,6 +156,8 @@ export async function streamTurn({
     if (await releaseTurn({ req: turnReq, claim, state: 'idle' })) {
       await promoteQueuedMessage({ req: turnReq, chatId });
     }
+
+    await afterTurn('failed');
 
     throw error;
   }
@@ -162,6 +187,7 @@ export async function streamTurn({
           req,
           agent: { slug: agent.slug, runId, chatId },
           overrideAccess,
+          chat: { id: chatId },
         },
         seen: messageSourceIds(last?.role === 'assistant' ? last : undefined),
       }),
@@ -169,11 +195,17 @@ export async function streamTurn({
 
   let awaiting = false;
 
-  const errorText =
+  const describeError =
     onError ??
     ((error: unknown) =>
       aiErrorText({ error, model: mainModel, config: req.frogbot.config.ai }) ??
       (isFrogBotError(error) && error.code !== 'internal' ? error.message : TURN_ERROR_MESSAGE));
+
+  const errorText = (error: unknown) => {
+    failed = true;
+
+    return describeError(error);
+  };
 
   const stream = createUIMessageStream({
     originalMessages: uiMessages,
@@ -223,11 +255,13 @@ export async function streamTurn({
         checkpointFailure.abort(error);
       }
     },
-    onEnd: async ({ responseMessage }) => {
+    onEnd: async ({ responseMessage, isAborted, outcome }) => {
       lease.stop();
 
+      const saved = responseMessage.parts.length > 0;
+
       try {
-        if (responseMessage.parts.length > 0) {
+        if (saved) {
           await persistAssistantMessage({
             req: turnReq,
             chatId,
@@ -244,6 +278,16 @@ export async function streamTurn({
           await promoteQueuedMessage({ req: turnReq, chatId });
         }
       }
+
+      const ended: TurnOutcome = awaiting
+        ? 'awaiting'
+        : failed || outcome.status === 'failed' || checkpointFailure.signal.aborted
+          ? 'failed'
+          : isAborted || outcome.status === 'aborted' || signals.some(({ aborted }) => aborted)
+            ? 'stopped'
+            : 'completed';
+
+      await afterTurn(ended, saved ? responseMessage : undefined);
     },
   });
 

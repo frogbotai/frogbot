@@ -107,6 +107,48 @@ describe('tool approval preview table', () => {
   });
 });
 
+describe('tool approval with a hook verdict', () => {
+  const ask = { decision: 'ask' as const, reason: 'Policy check' };
+  const allow = { decision: 'allow' as const };
+  const deny = { decision: 'deny' as const, reason: 'Blocked' };
+
+  it.each([
+    [false, deny, chat, { type: 'denied', reason: 'Blocked' }],
+    ['required', deny, chat, { type: 'denied', reason: 'Blocked' }],
+    [false, ask, chat, { type: 'user-approval', reason: 'Policy check' }],
+    [false, ask, autoChat, { type: 'user-approval', reason: 'Policy check' }],
+    [false, ask, nobodyAuto, { type: 'denied', reason: NOT_APPROVABLE }],
+    ['ask', ask, autoChat, { type: 'user-approval', reason: 'Policy check' }],
+    ['ask', allow, chat, { type: 'approved' }],
+    ['ask', allow, nobody, { type: 'approved' }],
+    ['required', allow, chat, { type: 'user-approval' }],
+    ['required', allow, nobody, { type: 'denied', reason: NOT_APPROVABLE }],
+    [false, allow, chat, { type: 'not-applicable' }],
+  ] as const)('%s with hook %o and %o gives %o', async (approval, verdict, run, expected) => {
+    const resolved = await resolveToolApproval({
+      approval,
+      input: {},
+      req,
+      agent,
+      tool: { slug: 'refund' },
+      logger: { error: vi.fn() },
+    });
+
+    expect(toApprovalStatus({ ...resolved, verdict, ...run })).toEqual(expected);
+  });
+
+  it("shows the tool's reason when a hook asks without one", () => {
+    expect(
+      toApprovalStatus({
+        mode: 'required',
+        reason: 'Refund $5000',
+        verdict: { decision: 'ask' },
+        ...chat,
+      }),
+    ).toEqual({ type: 'user-approval', reason: 'Refund $5000' });
+  });
+});
+
 describe('assertToolApproval', () => {
   it.each([undefined, false, 'ask', 'required', () => false])('accepts %s', (value) => {
     expect(() => assertToolApproval(value, "Tool 'refund'")).not.toThrow();

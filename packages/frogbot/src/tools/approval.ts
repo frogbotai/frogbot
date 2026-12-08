@@ -1,5 +1,7 @@
 import type { ToolApprovalStatus } from 'ai';
 
+import type { ToolCallVerdict } from '../agents/toolHooks.js';
+import { HOOK_DENIED } from '../agents/toolHooks.js';
 import type { Logger } from '../frogbot.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { isRecord } from '../utilities/isRecord.js';
@@ -86,21 +88,35 @@ export async function resolveToolApproval({
   return { mode: 'required' };
 }
 
-/** Turns a resolved mode into the AI SDK status for this run. */
+/**
+ * Turns a resolved mode and the hooks' verdict into the AI SDK status for this run. A hook's
+ * `deny` wins; its `ask` prompts even without a tool approval, and neither auto approve nor
+ * `allow` settles it; its `allow` settles a tool's `ask`, never `required`.
+ */
 export function toApprovalStatus({
   mode,
   reason,
+  verdict = {},
   autoApprove,
   canAsk,
-}: ResolvedToolApproval & { autoApprove: boolean; canAsk: boolean }): Exclude<
-  ToolApprovalStatus,
-  string | undefined
-> {
-  if (mode === false) return { type: 'not-applicable' };
+}: ResolvedToolApproval & {
+  verdict?: ToolCallVerdict;
+  autoApprove: boolean;
+  canAsk: boolean;
+}): Exclude<ToolApprovalStatus, string | undefined> {
+  if (verdict.decision === 'deny') return { type: 'denied', reason: verdict.reason ?? HOOK_DENIED };
 
-  if (mode === 'ask' && autoApprove) return { type: 'approved' };
+  const hookAsks = verdict.decision === 'ask';
+
+  if (mode === false && !hookAsks) return { type: 'not-applicable' };
+
+  if (mode === 'ask' && !hookAsks && (autoApprove || verdict.decision === 'allow')) {
+    return { type: 'approved' };
+  }
 
   if (!canAsk) return { type: 'denied', reason: NOT_APPROVABLE };
 
-  return { type: 'user-approval', ...(reason ? { reason } : {}) };
+  const shown = hookAsks ? (verdict.reason ?? reason) : reason;
+
+  return { type: 'user-approval', ...(shown ? { reason: shown } : {}) };
 }

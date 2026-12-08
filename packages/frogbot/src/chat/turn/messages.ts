@@ -2,6 +2,7 @@ import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage } from 'ai';
 import { getToolName, isToolUIPart } from 'ai';
 
 import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
+import { toolRefiners } from '../../agents/toolHooks.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
@@ -148,12 +149,23 @@ export async function loadChatHistory({
   req,
   chatId,
   tools,
+  agent,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   tools: unknown;
+  /** The chat's agent: its `transformToolInput` hooks rerun on stored calls, which must match. */
+  agent?: string;
 }): Promise<UIMessage[]> {
   const chat = messagesConfig(req);
+  const set = toolSet(tools);
+  const refineToolInput = agent
+    ? toolRefiners({
+        hooks: req.frogbot.agents?.[agent]?.config.hooks,
+        base: { req, agent: { slug: agent }, chat: { id: chatId } },
+        tools: Object.keys(set ?? {}),
+      })
+    : undefined;
 
   const history = await req.frogbot.find({
     collection: chat.messagesSlug,
@@ -167,7 +179,8 @@ export async function loadChatHistory({
 
   return validateChatMessages(
     messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage)),
-    toolSet(tools),
+    set,
+    refineToolInput,
   );
 }
 

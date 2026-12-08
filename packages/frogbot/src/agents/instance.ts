@@ -30,6 +30,7 @@ import { promoteQueuedMessage, promoteSteerMessages } from '../chat/turn/queue.j
 import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn, releaseTurn } from '../chat/turn/state.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
+import { isHookContext } from '../chat/turn/turnHooks.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
@@ -76,6 +77,7 @@ import {
   userDefaultModel,
   withAgentAccessChecked,
 } from './service.js';
+import { decideToolCall, hookBase, toolRefiners, withToolHooks } from './toolHooks.js';
 import { toAISDKTools, toAISDKToolsContext } from './tools.js';
 import type {
   AgentCallOptions,
@@ -126,9 +128,16 @@ export function createAgentInstance(
   const clientTools = (agentConfig.tools ?? []).filter(isClientTool);
   const clientToolSlugs = new Set(clientTools.map(({ slug }) => slug));
   const clientSteps = new WeakSet<ModelMessage[]>();
+  const hooks = agentConfig.hooks;
   const tools = toAISDKTools(agentConfig.tools, {
     skip: (messages) => clientSteps.has(messages),
+    hooks,
+    logger: frogbot.logger,
   });
+
+  const serverToolSlugs = (agentConfig.tools ?? [])
+    .filter((tool) => !isClientTool(tool))
+    .map(({ slug }) => slug);
 
   const mcpServers = agentConfig.mcp ?? [];
   const toolSlugs = new Set(Object.keys(tools));
@@ -175,6 +184,8 @@ export function createAgentInstance(
 
     return toAISDKTools([askAgentTool({ targets: [first, ...rest] })], {
       skip: (messages) => clientSteps.has(messages),
+      hooks,
+      logger: frogbot.logger,
     })[ASK_AGENT_SLUG];
   };
 
@@ -195,7 +206,10 @@ export function createAgentInstance(
         req: options.req!,
         agent: agentConfig.memory ? markMemoryAgentRun(agent) : agent,
         overrideAccess: options.overrideAccess === true,
+        ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
       };
+
+      const base = hookBase(ctx);
 
       const kinds = new Set(options.clientTools?.kinds ?? []);
       const req = options.req!;
@@ -203,6 +217,12 @@ export function createAgentInstance(
       const run = runs.get(options)!;
 
       const mcpToolNames = Object.keys(run.mcpTools);
+      const refineToolInput = toolRefiners({
+        hooks,
+        base,
+        tools: [...serverToolSlugs, ...mcpToolNames],
+      });
+
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
       const build: BuildSections = (section) =>
         promptSections({
@@ -275,11 +295,12 @@ export function createAgentInstance(
           : {
               tools: {
                 ...tools,
-                ...run.mcpTools,
+                ...withToolHooks({ tools: run.mcpTools, hooks, ctx, logger: frogbot.logger }),
                 ...(run.askTool ? { [ASK_AGENT_SLUG]: run.askTool } : {}),
               },
             }),
         toolsContext: toAISDKToolsContext(agentConfig.tools, ctx),
+        ...(refineToolInput ? { experimental_refineToolInput: refineToolInput } : {}),
         ...(clientTools.length === 0 && run.denied.size === 0
           ? {}
           : {
@@ -300,19 +321,37 @@ export function createAgentInstance(
           const approval =
             approvals.get(toolCall.toolName) ?? run.mcpApprovals.get(toolCall.toolName);
 
-          if (approval === undefined) return { type: 'not-applicable' };
+          const decides =
+            !!hooks?.beforeToolCall?.length && !clientToolSlugs.has(toolCall.toolName);
 
-          const resolved = await resolveToolApproval({
-            approval,
-            input: toolCall.input,
-            req,
-            agent: ctx.agent,
-            tool: { slug: toolCall.toolName },
-            logger: frogbot.logger,
-          });
+          if (approval === undefined && !decides) return { type: 'not-applicable' };
+
+          const verdict =
+            decides && hooks
+              ? await decideToolCall({
+                  hooks,
+                  base,
+                  tool: toolCall.toolName,
+                  input: toolCall.input,
+                  logger: frogbot.logger,
+                })
+              : undefined;
+
+          const resolved =
+            verdict?.decision === 'deny'
+              ? { mode: false as const }
+              : await resolveToolApproval({
+                  approval,
+                  input: toolCall.input,
+                  req,
+                  agent: ctx.agent,
+                  tool: { slug: toolCall.toolName },
+                  logger: frogbot.logger,
+                });
 
           return toApprovalStatus({
             ...resolved,
+            ...(verdict ? { verdict } : {}),
             autoApprove: run.autoApprove,
             canAsk: options.clientTools?.approval === true,
           });
@@ -663,7 +702,7 @@ export function createAgentInstance(
             ModelMessage[] | undefined) ?? []);
 
     startAfterTurn({ req: req!, agent: markMemoryAgentRun({ slug: agentConfig.slug, chatId }) }, [
-      ...input.filter((message) => !isTurnContext(message)),
+      ...input.filter((message) => !isTurnContext(message) && !isHookContext(message)),
       ...response,
     ]);
   };

@@ -1,0 +1,98 @@
+---
+title: Tool Hooks
+sidebarTitle: Tools
+description: Watch, rewrite, allow, ask about or block every tool call an agent makes, and read or replace its result.
+keywords: hooks, tools, tool calls, beforeToolCall, afterToolCall, transformToolInput, allow, ask, deny, approval, policy
+---
+
+Tool hooks run around every server tool call an agent makes: its own tools, root tools, piece actions, `ask_agent` and [MCP](/mcp/overview) tools. Use them to log calls, block calls a policy forbids, ask a person before a risky call, rewrite input, or redact results.
+
+Set them on the [root `hooks`](/hooks/overview#root-hooks), for every agent, or on an agent's [`hooks`](/agents/overview#agent-options):
+
+```ts
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  // ...
+  hooks: {
+    beforeToolCall: [
+      ({ tool, input }) =>
+        tool.slug === 'refund' && (input as { amount: number }).amount > 1000
+          ? { decision: 'ask', reason: 'Refunds over $1000 need a look.' }
+          : undefined,
+    ],
+    afterToolCall: [
+      ({ tool, result }) => {
+        console.log(`[audit] ${tool.slug}`, result)
+      },
+    ],
+  },
+})
+```
+
+Each hook list runs in order: the root hooks first, which include the hooks plugins add, in plugin order, then the agent's own. [Client tools](/chat/questions), which the person answers, have no tool hooks.
+
+## Arguments
+
+Every tool hook gets:
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `tool` | `{ slug: string }` | The tool called. An MCP tool's slug is `<server>_<tool>`. |
+| `input` | `unknown` | The call's input. Read-only in `beforeToolCall` and `afterToolCall`: a change throws. |
+| `req` | `FrogBotRequest` | The run's request. |
+| `agent` | `{ slug: string }` | The agent that made the call. |
+| `chat` | `{ id: DocID } \| undefined` | The chat the run belongs to. Absent on a run outside a chat. |
+| `mode` | `string \| undefined` | The chat's mode. FrogBot passes it along and never reads it. |
+
+`afterToolCall` also gets `result` or `error`.
+
+## transformToolInput
+
+Returns the input to run, before anyone approves it, so the person approves exactly what runs. Returning `undefined` keeps the input. Each hook gets the input the one before returned.
+
+```ts
+transformToolInput: [
+  ({ tool, input }) =>
+    tool.slug === 'search' ? { ...(input as object), limit: 10 } : undefined,
+]
+```
+
+A transform must be pure, deterministic and idempotent: the same input gives the same result, and running it on its own result changes nothing. FrogBot runs it again when an approval resumes and when the chat's history loads, and the input it returns must match the stored one. Nothing changes the input after this, `execute` included.
+
+## beforeToolCall
+
+Decides each call. Return nothing to leave the call to the other hooks and the tool's own [`approval`](/chat/tool-approval), or one of:
+
+| Return | Result |
+| --- | --- |
+| `{ decision: 'deny', reason? }` | The tool never runs. The model reads `reason` as the call's result, or `Not run: a hook blocked this call.` |
+| `{ decision: 'ask', reason? }` | The call waits for a person, with `reason` on the approval card, even when the tool has no `approval`. |
+| `{ decision: 'allow' }` | Settles the tool's own `approval: 'ask'`. A `'required'` approval still asks. |
+
+Every hook runs, and only `deny` stops the rest. When hooks disagree, `deny` wins over `ask`, and `ask` over `allow`. A hook that throws or returns anything else denies the call with the generic reason, and FrogBot logs the error.
+
+How a decision combines with the tool's `approval` and the chat's Auto-approve switch:
+
+| Hooks | Tool `approval` | Result |
+| --- | --- | --- |
+| `deny` | any | Not run; the model reads the reason |
+| `ask` | any | Waits for a person. Auto-approve doesn't settle it. |
+| `allow` | `'ask'` | Runs |
+| `allow` | `'required'` | Waits for a person |
+| nothing | any | The tool's `approval` decides, as before |
+
+When nobody can answer, as in `agent.generate()`, a call that still waits is denied with the [not-approvable result](/chat/tool-approval#nobody-to-ask).
+
+## afterToolCall
+
+Runs after `execute`, with its `result` or `error`, and only when `execute` ran: never after a deny. Return `{ result }` to replace what the model sees and the chat stores, which also clears an error. Each hook sees the result the one before left.
+
+```ts
+afterToolCall: [
+  ({ result }) =>
+    typeof result === 'string' ? { result: result.replaceAll(/\d{16}/g, '[card]') } : undefined,
+]
+```
+
+A hook that throws turns the call into an error, `The tool ran, but a hook failed while checking its result.`, and the result never reaches the model.

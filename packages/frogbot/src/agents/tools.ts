@@ -3,8 +3,11 @@ import { tool as aiTool } from 'ai';
 import { z } from 'zod';
 
 import { ToolFailure } from '../chat/toolErrorText.js';
+import type { Logger } from '../frogbot.js';
 import type { AnyTool, ToolCtx, ToolOutputLimits } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
+import type { AgentHooks } from './toolHooks.js';
+import { hookBase, runToolCall } from './toolHooks.js';
 
 export const MAX_TOOL_OUTPUT_LINES = 2000;
 
@@ -30,11 +33,14 @@ export type AISDKTools = Record<
 
 export type ToAISDKToolsOptions = {
   skip?: (messages: ModelMessage[]) => boolean;
+  /** The agent's hooks: `afterToolCall` runs after each `execute`. */
+  hooks?: AgentHooks;
+  logger?: Pick<Logger, 'error'>;
 };
 
 export function toAISDKTools(
   tools: readonly AnyTool[] | undefined,
-  { skip }: ToAISDKToolsOptions = {},
+  { skip, hooks, logger = console }: ToAISDKToolsOptions = {},
 ): AISDKTools {
   if (!tools || tools.length === 0) return {};
 
@@ -54,8 +60,19 @@ export function toAISDKTools(
             execute: async (input, { context, messages, abortSignal }) => {
               if (skip?.(messages)) return SKIPPED_FOR_CLIENT_INPUT;
 
+              const ctx = abortSignal ? { ...context, abortSignal } : context;
+
               try {
-                return await t.execute(input, abortSignal ? { ...context, abortSignal } : context);
+                if (!hooks?.afterToolCall?.length) return await t.execute(input, ctx);
+
+                return await runToolCall({
+                  hooks,
+                  base: hookBase(ctx),
+                  tool: t.slug,
+                  input,
+                  execute: () => t.execute(input, ctx),
+                  logger,
+                });
               } catch (error) {
                 throw new ToolFailure(error);
               }

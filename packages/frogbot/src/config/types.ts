@@ -1,4 +1,5 @@
 import type { RootAdminConfig, SettingsEntry } from '../admin/types.js';
+import type { AgentHooks } from '../agents/toolHooks.js';
 import type { AgentConfig } from '../agents/types.js';
 import type { AIConfig } from '../ai/types.js';
 import type { DeployTarget } from '../bin/deploy/types.js';
@@ -79,7 +80,8 @@ export type AfterErrorHook = (
   args: Omit<Parameters<PayloadAfterErrorHook>[0], 'req'> & { req: FrogBotRequest },
 ) => ReturnType<PayloadAfterErrorHook>;
 
-export type RootHooks = {
+/** Root hooks. The tool and turn hooks run for every agent, before the agent's own. */
+export type RootHooks = AgentHooks & {
   afterError?: AfterErrorHook[];
 };
 

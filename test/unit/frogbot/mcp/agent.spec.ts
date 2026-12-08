@@ -4,6 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAgentInstance } from '../../../../packages/frogbot/src/agents/instance.js';
+import type { AgentHooks } from '../../../../packages/frogbot/src/agents/toolHooks.js';
 import type { AgentModelId } from '../../../../packages/frogbot/src/agents/types.js';
 import { MCPConnections } from '../../../../packages/frogbot/src/mcp/connections.js';
 import type { MCPServer } from '../../../../packages/frogbot/src/mcp/types.js';
@@ -59,10 +60,10 @@ function reply(text: string): LanguageModelV4StreamPart[] {
   ];
 }
 
-function callTool(toolName: string): LanguageModelV4StreamPart[] {
+function callTool(toolName: string, input = '{}'): LanguageModelV4StreamPart[] {
   return [
     { type: 'stream-start', warnings: [] },
-    { type: 'tool-call', toolCallId: 'call-1', toolName, input: '{}' },
+    { type: 'tool-call', toolCallId: 'call-1', toolName, input },
     { type: 'finish', finishReason: { unified: 'tool-calls', raw: 'tool_calls' }, usage },
   ];
 }
@@ -70,10 +71,12 @@ function callTool(toolName: string): LanguageModelV4StreamPart[] {
 function setup({
   mcp,
   tools,
+  hooks,
   steps = [reply('Done')],
 }: {
   mcp: MCPServer[];
   tools?: AnyTool[];
+  hooks?: AgentHooks;
   steps?: LanguageModelV4StreamPart[][];
 }) {
   let step = 0;
@@ -99,6 +102,7 @@ function setup({
       model: { default: MODEL, options: [MODEL] },
       tools,
       mcp,
+      ...(hooks ? { hooks } : {}),
     },
     {
       gateway: {
@@ -199,6 +203,53 @@ describe('agents with MCP servers', () => {
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
       "[frogbot] Agent 'researcher' MCP server 'fixture' lists no tool 'nope' for its `tools` option.",
     );
+  });
+
+  it('runs every tool hook around an MCP call', async () => {
+    const seen: unknown[] = [];
+    const { agent, model } = setup({
+      mcp: [fixture.server()],
+      hooks: {
+        transformToolInput: [({ input }) => ({ text: `${(input as { text: string }).text}!` })],
+        beforeToolCall: [
+          ({ tool, input }) => {
+            seen.push({ tool: tool.slug, input });
+          },
+        ],
+        afterToolCall: [({ result }) => ({ result: { seen: result } })],
+      },
+      steps: [callTool('fixture_echo', '{"text":"frog"}'), reply('Done')],
+    });
+
+    await (await agent.stream({ prompt: 'Echo frog' })).consumeStream();
+
+    expect(seen).toEqual([{ tool: 'fixture_echo', input: { text: 'frog!' } }]);
+    expect(toolResults(model.doStreamCalls[1])).toEqual([
+      expect.objectContaining({
+        toolName: 'fixture_echo',
+        output: {
+          type: 'json',
+          value: { seen: { content: [{ type: 'text', text: 'frog!' }], isError: false } },
+        },
+      }),
+    ]);
+  });
+
+  it('denies an MCP call a hook denies, without running it', async () => {
+    const { agent, model } = setup({
+      mcp: [fixture.server()],
+      hooks: { beforeToolCall: [() => ({ decision: 'deny', reason: 'No echoes today.' })] },
+      steps: [callTool('fixture_echo', '{"text":"frog"}'), reply('Done')],
+    });
+
+    await (await agent.stream({ prompt: 'Echo frog' })).consumeStream();
+
+    expect(toolResults(model.doStreamCalls[1])).toEqual([
+      expect.objectContaining({
+        toolName: 'fixture_echo',
+        output: { type: 'execution-denied', reason: 'No echoes today.' },
+      }),
+    ]);
   });
 
   it('runs on without a server that fails, with one warning', async () => {

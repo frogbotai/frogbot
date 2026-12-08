@@ -24,6 +24,8 @@ There are three main types of Hooks in FrogBot:
 - [Collection Hooks](/hooks/collections)
 - [Field Hooks](/hooks/fields)
 
+Agents add two more: [tool hooks](/hooks/tools) run around every tool call, and [turn hooks](/hooks/turns) run when a chat turn starts and ends.
+
 <Warning>
   FrogBot also ships a set of _React_ hooks that you can use in your frontend
   application. Although they share a common name, these are very different things
@@ -52,6 +54,13 @@ The following options are available:
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `afterError` | `AfterErrorHook[]` | `[]` | Runs after an error occurs in the FrogBot application. [More details](#aftererror). |
+| `transformToolInput` | `TransformToolInputHook[]` | `[]` | Rewrites a tool call's input before anyone approves it, for every agent. [More details](/hooks/tools#transformtoolinput). |
+| `beforeToolCall` | `BeforeToolCallHook[]` | `[]` | Allows, asks about or denies each tool call, for every agent. [More details](/hooks/tools#beforetoolcall). |
+| `afterToolCall` | `AfterToolCallHook[]` | `[]` | Reads or replaces each tool call's result, for every agent. [More details](/hooks/tools#aftertoolcall). |
+| `beforeTurn` | `BeforeTurnHook[]` | `[]` | Runs when a chat turn starts and can add context for the model. [More details](/hooks/turns#beforeturn). |
+| `afterTurn` | `AfterTurnHook[]` | `[]` | Runs after a chat turn's reply is saved, with how it ended. [More details](/hooks/turns#afterturn). |
+
+An agent's own [`hooks`](/agents/overview#agent-options) take the same tool and turn hooks. They run after the root ones.
 
 ### afterError
 
