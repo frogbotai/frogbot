@@ -301,13 +301,15 @@ describe('chat mode and chat grants', () => {
 
     const paused = await start();
 
-    expect(paused.body.pending?.[0]?.approval).toEqual({ grant: { tool: 'note', key: 't-1' } });
+    expect(paused.body.pending?.[0]?.approval).toEqual({
+      grant: { tool: 'note', key: '["t-1"]' },
+    });
 
     model.respond({ text: 'Noted.' });
 
     await settle(paused.body.chatId, { toolCallId: 'call-note', approved: true, scope: 'chat' });
 
-    await expect(grants(paused.body.chatId)).resolves.toEqual([{ tool: 'note', key: 't-1' }]);
+    await expect(grants(paused.body.chatId)).resolves.toEqual([{ tool: 'note', key: '["t-1"]' }]);
 
     model.respond({ toolCalls: [call('note', 't-1', 'call-again')] }, { text: 'Noted again.' });
 
@@ -327,6 +329,93 @@ describe('chat mode and chat grants', () => {
 
     await expect(start()).resolves.toMatchObject({ body: { status: 'awaiting-input' } });
     expect(toolRuns.map(({ tool }) => tool)).toEqual(['note', 'note']);
+  });
+
+  it('never lets one hook key match a grant saved for several asking hooks', async () => {
+    control.decide = ({ tool, input }) =>
+      tool.slug === 'note'
+        ? { decision: 'ask', grantKey: (input as { ticket: string }).ticket }
+        : undefined;
+
+    control.decideLater = ({ tool, input }) =>
+      tool.slug === 'note' && (input as { ticket: string }).ticket === '/tmp'
+        ? { decision: 'ask' }
+        : undefined;
+
+    model.respond({ toolCalls: [call('note', '/tmp')] });
+
+    const paused = await start();
+
+    model.respond({ text: 'Noted.' });
+    await settle(paused.body.chatId, { toolCallId: 'call-note', approved: true, scope: 'chat' });
+    model.respond({ toolCalls: [call('note', '["/tmp",null]', 'call-forged')] });
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Again' })).resolves.toMatchObject({
+      body: { status: 'awaiting-input' },
+    });
+    expect(toolRuns.map(({ input }) => input)).toEqual([{ ticket: '/tmp' }]);
+  });
+
+  it('never lets a grant for one hook key cover two hooks asking with its parts', async () => {
+    askWithKey('["a","b"]');
+    model.respond({ toolCalls: [call('note')] });
+
+    const paused = await start();
+
+    model.respond({ text: 'Noted.' });
+    await settle(paused.body.chatId, { toolCallId: 'call-note', approved: true, scope: 'chat' });
+    askWithKey('a');
+
+    control.decideLater = ({ tool }) =>
+      tool.slug === 'note' ? { decision: 'ask', grantKey: 'b' } : undefined;
+
+    model.respond({ toolCalls: [call('note', 't-1', 'call-two-hooks')] });
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Again' })).resolves.toMatchObject({
+      body: { status: 'awaiting-input' },
+    });
+    expect(toolRuns).toHaveLength(1);
+  });
+
+  it('settles and grants nothing when the chat request refuses one chat scope', async () => {
+    askWithKey('t-1');
+    model.respond({ toolCalls: [call('note'), call('delete_ticket')] });
+
+    const paused = await start();
+    const assistant = (await messages(paused.body.chatId)).find(
+      ({ role }) => role === 'assistant',
+    )!;
+
+    const answered = await post(`/agents/${hookedAgentSlug}`, {
+      chatId: paused.body.chatId,
+      approvalScopes: { 'call-note': 'chat', 'call-delete_ticket': 'chat' },
+      messages: [
+        {
+          ...assistant,
+          parts: assistant.parts.map((part) =>
+            part.toolCallId
+              ? {
+                  ...part,
+                  state: 'approval-responded',
+                  approval: { ...part.approval, approved: true },
+                }
+              : part,
+          ),
+        },
+      ],
+    });
+
+    expect([answered.status, answered.body.code]).toEqual([400, 'request.invalid']);
+    await expect(grants(paused.body.chatId)).resolves.toBeNull();
+
+    const pending = (await fetch(
+      `${booted.baseUrl}/api/agents/${hookedAgentSlug}/chats/${paused.body.chatId}/pending`,
+    ).then((response) => response.json())) as { pending: Array<{ toolCallId: string }> };
+
+    expect(pending.pending.map(({ toolCallId }) => toolCallId).sort()).toEqual([
+      'call-delete_ticket',
+      'call-note',
+    ]);
   });
 
   it('keeps every grant when several are approved at once, and on a retried answer', async () => {
@@ -353,7 +442,9 @@ describe('chat mode and chat grants', () => {
 
     const stored = (await grants(paused.body.chatId)) as Array<{ key: string }>;
 
-    expect(stored.map(({ key }) => key).sort()).toEqual([...keys].sort());
+    expect(stored.map(({ key }) => key).sort()).toEqual(
+      keys.map((key) => JSON.stringify([key])).sort(),
+    );
   });
 
   it('never turns an answer given once into a chat grant on a retry', async () => {

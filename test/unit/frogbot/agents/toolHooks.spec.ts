@@ -120,7 +120,12 @@ describe('decideToolCall', () => {
           () => ({ decision: 'ask', grantKey: 'only' }),
         ],
       }).verdict,
-    ).resolves.toEqual({ decision: 'ask', grantKey: 'only' });
+    ).resolves.toEqual({ decision: 'ask', grantKey: '["only"]' });
+
+    await expect(
+      decide({ beforeToolCall: [() => ({ decision: 'ask' }), () => ({ decision: 'ask' })] })
+        .verdict,
+    ).resolves.toEqual({ decision: 'ask' });
 
     await expect(
       decide({
