@@ -17,7 +17,7 @@ import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import type { StubChatModel } from '../__helpers/shared/StubChatModel.js';
 import { startStubChatModel } from '../__helpers/shared/StubChatModel.js';
-import { agentSlug, modelPort, toolRuns } from './shared.js';
+import { agentSlug, modelPort, otherAgentSlug, toolRuns } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -169,6 +169,19 @@ describe('plugin-chat-modes', () => {
     expect(toolResults(model)).toEqual([expect.stringContaining(PLAN_APPROVED)]);
     expect(JSON.stringify(model.requests[0]?.messages)).not.toContain(PLAN_CONTEXT);
     expect(paused.body.pending?.map(({ toolName }) => toolName)).toEqual(['write_file']);
+  });
+
+  it('leaves agents outside its agents option alone in plan mode', async () => {
+    model.respond({ toolCalls: [call('write_file')] }, { text: 'Written.' });
+
+    const done = await post(`/agents/${otherAgentSlug}`, { prompt: 'Write it.', mode: 'plan' });
+
+    expect(done.body.status).toBe('completed');
+    expect(JSON.stringify(model.requests[0]?.messages)).not.toContain(PLAN_CONTEXT);
+    expect(model.requests[0]?.tools?.map(({ function: tool }) => tool.name)).not.toContain(
+      APPROVE_PLAN,
+    );
+    expect(toolRuns).toEqual([{ tool: 'write_file', mode: 'plan' }]);
   });
 
   it('refuses a mode clash, an unknown agent and a taken tool name at config time', () => {

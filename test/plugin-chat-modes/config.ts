@@ -3,7 +3,7 @@ import type { CollectionConfig, Tool } from 'frogbot';
 import { z } from 'zod';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
-import { agentSlug, modelPort, toolRuns } from './shared.js';
+import { agentSlug, modelPort, otherAgentSlug, toolRuns } from './shared.js';
 
 const Users: CollectionConfig = { slug: 'users', auth: true, access: openAccess, fields: [] };
 
@@ -47,6 +47,13 @@ export default await buildTestConfig({
         fileTool('delete_file', 'required'),
       ],
     },
+    {
+      slug: otherAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Change files.',
+      access: () => true,
+      tools: [fileTool('write_file')],
+    },
   ],
-  plugins: [chatModesPlugin({ planTools: ['read_file'] })],
+  plugins: [chatModesPlugin({ planTools: ['read_file'], agents: [agentSlug] })],
 });

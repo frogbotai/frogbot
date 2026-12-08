@@ -33,7 +33,7 @@ The plugin appends `plan`, `build` and `auto` to `ai.chat.modes`, so a new chat 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `planTools` | `string[]` | `[]` | The tools that may run in plan mode, by slug: tools that only read. Plan mode denies every other tool, MCP tools and `ask_agent` included. |
-| `agents` | `string[]` | every agent | The agents that get the `approve_plan` tool. An unknown slug throws at config time. |
+| `agents` | `string[]` | every agent | The agents the modes apply to, which also get the `approve_plan` tool. Other agents ignore the mode. An unknown slug throws at config time. |
 
 ## How plan mode works
 

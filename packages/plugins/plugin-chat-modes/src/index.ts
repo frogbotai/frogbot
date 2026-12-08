@@ -14,7 +14,10 @@ export type ChatModesPluginOptions = {
    * denies every other tool. Default: none.
    */
   planTools?: string[];
-  /** The agents that get `approve_plan`. Default: every agent in the config. */
+  /**
+   * The agents the modes apply to, which also get `approve_plan`. Other agents ignore the mode.
+   * Default: every agent in the config.
+   */
   agents?: string[];
 };
 
@@ -69,10 +72,18 @@ function fail(message: string): never {
   throw new Error(`[plugin-chat-modes] ${message}`);
 }
 
-function modeHooks(planTools: ReadonlySet<string>): AgentHooks {
+function modeHooks({
+  planTools,
+  agents,
+}: {
+  planTools: ReadonlySet<string>;
+  agents: ReadonlySet<string>;
+}): AgentHooks {
   return {
     beforeToolCall: [
-      ({ mode, tool }) => {
+      ({ agent, mode, tool }) => {
+        if (!agents.has(agent.slug)) return undefined;
+
         if (tool.slug === APPROVE_PLAN) {
           return mode === 'plan'
             ? {
@@ -90,7 +101,10 @@ function modeHooks(planTools: ReadonlySet<string>): AgentHooks {
         return mode === 'auto' ? { decision: 'allow' } : undefined;
       },
     ],
-    beforeTurn: [({ mode }) => (mode === 'plan' ? { context: PLAN_CONTEXT } : undefined)],
+    beforeTurn: [
+      ({ agent, mode }) =>
+        mode === 'plan' && agents.has(agent.slug) ? { context: PLAN_CONTEXT } : undefined,
+    ],
   };
 }
 
@@ -116,7 +130,7 @@ const chatModes = definePlugin<ChatModesPluginOptions | undefined>({
       }
     }
 
-    const hooks = modeHooks(new Set(options.planTools ?? []));
+    const hooks = modeHooks({ planTools: new Set(options.planTools ?? []), agents: agentSlugs });
 
     return {
       ...config,

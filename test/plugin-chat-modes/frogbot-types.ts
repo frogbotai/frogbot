@@ -699,6 +699,7 @@ declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
       builder: unknown;
+      other: unknown;
     };
     models: 'test/gpt-4.1-mini';
   }
