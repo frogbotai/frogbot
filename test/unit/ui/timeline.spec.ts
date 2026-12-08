@@ -113,17 +113,43 @@ describe('timeline header', () => {
     expect(lines).toHaveLength(21);
   });
 
-  it('shows the month over week ranges by week, from the week start, with a faint line every day', () => {
+  it('shows week ranges over weekday letters by week, from the week start, with a faint line every day', () => {
     const sunday = ticks('week', '2026-12-06');
     const monday = ticks('week', '2026-12-06', 1);
 
-    expect(sunday.top[0].label).toBe('Dec 2026');
-    expect(sunday.bottom[0]).toMatchObject({ first: 0, span: 7 });
-    expect(sunday.bottom[0].label).toMatch(/^Dec 6\s–\s12$/);
+    expect(sunday.top[0]).toMatchObject({ first: 0, span: 7 });
+    expect(sunday.top[0].label).toMatch(/^Dec 6\s–\s12, 2026$/);
+    expect(sunday.bottom.slice(0, 7).map(({ label }) => label)).toEqual([
+      'S',
+      'M',
+      'T',
+      'W',
+      'T',
+      'F',
+      'S',
+    ]);
+    expect(sunday.bottom[0].weekend).toBe(true);
+    expect(sunday.bottom[1].weekend).toBe(false);
+    expect(sunday.lines.filter(({ faint }) => !faint).map(({ first }) => first)).toEqual([
+      0, 7, 14, 21, 28, 35, 42, 49,
+    ]);
     expect(sunday.minor).toEqual({ offset: 0, period: 1 });
-    expect(monday.bottom[0]).toMatchObject({ first: 0, span: 1 });
-    expect(monday.bottom[0].label).toMatch(/^Nov 30\s–\sDec 6$/);
-    expect(monday.bottom[1].first).toBe(1);
+    expect(monday.top[0]).toMatchObject({ first: 0, span: 1 });
+    expect(monday.top[0].label).toMatch(/^Nov 30\s–\sDec 6, 2026$/);
+    expect(monday.top[1].first).toBe(1);
+  });
+
+  it('keeps month over week ranges at week when a day is narrower than 24px', () => {
+    const { bottom, top } = getTicks(
+      getTimelineRange({ date: '2026-12-06', mode: 'week' }),
+      'week',
+      {
+        dayWidth: 20,
+      },
+    );
+
+    expect(top[0].label).toBe('Dec 2026');
+    expect(bottom[0].label).toMatch(/^Dec 6\s–\s12$/);
   });
 
   it('shows quarters over months by month, with a faint line every week', () => {
@@ -134,13 +160,24 @@ describe('timeline header', () => {
     expect(minor).toEqual({ offset: 0, period: 7 });
   });
 
-  it('shows 12 months at quarter, as years over Q labels with faint month lines', () => {
+  it('shows 12 months at quarter, as quarters over month names, with strong quarter lines', () => {
     const { bottom, lines, top } = ticks('quarter', '2026-10-01');
+
+    expect(top.map(({ label }) => label)).toEqual(['Q4 2026', 'Q1 2027', 'Q2 2027', 'Q3 2027']);
+    expect(bottom.map(({ label }) => label).slice(0, 4)).toEqual(['Oct', 'Nov', 'Dec', 'Jan']);
+    expect(lines.filter(({ faint }) => faint)).toHaveLength(8);
+    expect(lines.filter(({ faint }) => !faint)).toHaveLength(4);
+  });
+
+  it('drops month names at quarter when a month is narrower than 90px', () => {
+    const { bottom, top } = getTicks(
+      getTimelineRange({ date: '2026-10-01', mode: 'quarter' }),
+      'quarter',
+      { dayWidth: 2.9 },
+    );
 
     expect(top.map(({ label }) => label)).toEqual(['2026', '2027']);
     expect(bottom.map(({ label }) => label)).toEqual(['Q4', 'Q1', 'Q2', 'Q3']);
-    expect(lines.filter(({ faint }) => faint)).toHaveLength(8);
-    expect(lines.filter(({ faint }) => !faint)).toHaveLength(4);
   });
 });
 

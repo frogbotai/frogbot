@@ -35,6 +35,12 @@ describe('timeline fit', () => {
     expect(fitRange({ dateOnly, items, today })).toEqual({ date: '2026-11-30', mode: 'week' });
   });
 
+  it('measures the span as max(end) − min(start): 49 days × 24px is under 1200px, so week', () => {
+    const items = [task('a', '2026-12-07', '2026-12-17'), task('b', '2026-12-27', '2027-01-25')];
+
+    expect(fitRange({ dateOnly, items, today }).mode).toBe('week');
+  });
+
   it('picks month for work over 80 days', () => {
     const items = [task('a', '2026-12-10', '2027-01-10'), task('b', '2027-02-01', '2027-02-27')];
 
