@@ -50,7 +50,7 @@ export type GitlabSettings = {
 
 /** Parses a GitLab address into its root, without a trailing slash: plain `https:` only. */
 export function gitlabRoot(baseUrl = 'https://gitlab.com'): URL {
-  const path = /^https:\/\/[^/?#]+(?<path>[^?#]*)$/i.exec(baseUrl)?.groups?.path;
+  const path = /^https:\/\/[^/?#@]+(?<path>(?:\/[^?#]*)?)$/i.exec(baseUrl)?.groups?.path;
 
   if (
     path === undefined ||
@@ -59,15 +59,11 @@ export function gitlabRoot(baseUrl = 'https://gitlab.com'): URL {
     !URL.canParse(baseUrl)
   ) {
     throw new Error(
-      `GitLab baseUrl must be a plain https URL, such as https://gitlab.example.com.`,
+      `GitLab baseUrl must be a plain https URL, with no username or password, such as https://gitlab.example.com.`,
     );
   }
 
   const url = new URL(baseUrl);
-
-  if (url.username || url.password) {
-    throw new Error('GitLab baseUrl cannot carry a username or password.');
-  }
 
   url.pathname = url.pathname.replace(/\/+$/, '');
 

@@ -68,7 +68,9 @@ export function createGitlabClient({ auth, root }: { auth: unknown; root: URL })
     for (let index = 0; index < 3; index++) {
       if (decoded.split('/').some((part) => part === '.' || part === '..')) throw refused;
 
-      const next = decodeURIComponent(decoded);
+      const next = decoded.replace(/%[\da-f]{2}/gi, (escape) =>
+        String.fromCharCode(Number.parseInt(escape.slice(1), 16)),
+      );
 
       if (/[\\\p{Cc}]/u.test(next)) throw refused;
       if (next === decoded) break;
