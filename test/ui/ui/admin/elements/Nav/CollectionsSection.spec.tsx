@@ -39,6 +39,14 @@ vi.mock('../../../../../../packages/ui/src/admin/elements/Nav/CollectionGroup.cl
   ),
 }));
 
+vi.mock('../../../../../../packages/ui/src/nav/NavSection', () => ({
+  NavSection: ({ children, id, title }: React.PropsWithChildren<{ id: string; title: string }>) => (
+    <section aria-label={title} data-id={id}>
+      {children}
+    </section>
+  ),
+}));
+
 vi.mock('../../../../../../packages/ui/src/nav/NavItem', () => ({
   NavItem: ({ icon, label, path }: { icon: ReactNode; label: string; path: string }) => (
     <a data-element={isValidElement(icon) ? 'element' : 'other'} href={path}>
@@ -147,6 +155,8 @@ describe('CollectionsSection', () => {
     const files = screen.getByRole('link', { name: 'Files' });
 
     expect(files.closest('section')).toBe(collections);
+    expect(collections.dataset.id).toBe('collections');
+    expect(collections.dataset.paths).toBeUndefined();
     expect(files.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(content.dataset.id).toBe('collections-content');
     expect(content.dataset.paths).toBe(
@@ -218,7 +228,7 @@ describe('CollectionsSection', () => {
   });
 
   it('gives every named group its own fold-state id, whatever the script of its label', () => {
-    const labels = ['設定', 'レポート', 'Ventas', 'Café'];
+    const labels = ['設定', 'レポート', 'Ventas', 'Café', 'A & B', 'A B', '!!'];
     const base = props();
     const config = {
       ...base.payload.config,
@@ -249,6 +259,9 @@ describe('CollectionsSection', () => {
       'collections-レポート',
       'collections-ventas',
       'collections-café',
+      'collections-a-b',
+      'collections-a-b-2',
+      'collections-group',
     ]);
   });
 });

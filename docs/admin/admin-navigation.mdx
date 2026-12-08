@@ -116,7 +116,7 @@ Use a brand logo where the item is about that brand, such as an X swipe file or 
 
 Within `CollectionsSection`, ungrouped collections come first, in configuration order. Named groups follow in first-seen order, with their collections in configuration order.
 
-Every named group folds like a section, and its state is saved per user under `frogbot-nav-section:collections-<group>`, such as `collections-system`. A folded group shows its count, as `System · 4`. The System group starts folded until a person opens it; a visit to one of its pages opens it for that visit only. List other groups that should start folded in `admin.nav.collapsedGroups`, which replaces the default `['System']`:
+Every named group folds like a section, and its state is saved per user under `frogbot-nav-section:collections-<group>`, where `<group>` is the label in lowercase with spaces and punctuation turned into dashes, such as `collections-system` or `collections-設定`. A folded group shows its count, as `System · 4`. The System group starts folded until a person opens it; a visit to one of its pages opens it for that visit only. List other groups that should start folded in `admin.nav.collapsedGroups`, which replaces the default `['System']`:
 
 ```ts
 admin: {
