@@ -61,6 +61,7 @@ export async function resolveListRouteQuery(
 
   const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
   const { query } = await resolveViewSetup({
+    clearRefused: false,
     collectionSlug: collectionConfig.slug,
     defaultLimit,
     query: req.query ?? {},

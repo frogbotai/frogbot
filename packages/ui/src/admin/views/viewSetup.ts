@@ -150,12 +150,19 @@ export async function readViewPreference(
  * never picked a different size.
  */
 export async function resolveViewSetup({
+  clearRefused = true,
   collectionSlug,
   defaultLimit,
   query,
   req,
   viewSlug,
 }: {
+  /**
+   * Whether a saved filter that no longer applies is cleared from storage and reported. A caller
+   * that only needs the query, such as the route that fetches Payload's list data, leaves it in
+   * place for the view to clear and announce.
+   */
+  clearRefused?: boolean;
   collectionSlug: string;
   defaultLimit?: number;
   query: Record<string, unknown>;
@@ -180,14 +187,16 @@ export async function resolveViewSetup({
     const refused =
       fresh && req.user && (await queryErrorOf(req, collectionSlug, stored?.where)) !== undefined;
 
-    const preference = refused
-      ? await upsertPreferences<StoredViewPreference>({
-          customMerge: (existing) => mergeViewSetup(existing, {}),
-          key: preferenceKey,
-          req,
-          value: {},
-        })
-      : stored;
+    const preference = !refused
+      ? stored
+      : clearRefused
+        ? await upsertPreferences<StoredViewPreference>({
+            customMerge: (existing) => mergeViewSetup(existing, {}),
+            key: preferenceKey,
+            req,
+            value: {},
+          })
+        : mergeViewSetup(stored, {});
 
     const saved = withoutDefaultLimit(pickViewSetup(preference), defaultLimit);
 
@@ -196,7 +205,7 @@ export async function resolveViewSetup({
       preference,
       preferenceKey,
       query: fresh ? { ...saved, ...query } : query,
-      ...(refused ? { refusedWhere: wherePaths(stored?.where) } : {}),
+      ...(refused && clearRefused ? { refusedWhere: wherePaths(stored?.where) } : {}),
       saved,
     };
   }

@@ -159,6 +159,27 @@ describe('view setups', () => {
     expect(setup.preference).toEqual({ sort: 'title' });
   });
 
+  it('leaves a refused saved filter stored when the caller only needs the query', async () => {
+    count.mockRejectedValue(queryError());
+
+    mocks.getPreferences.mockResolvedValue({
+      id: 1,
+      value: { sort: 'title', where: { renamed: { equals: 'x' } } },
+    });
+
+    const setup = await resolveViewSetup({
+      clearRefused: false,
+      collectionSlug: 'tasks',
+      query: {},
+      req,
+      viewSlug: 'list',
+    });
+
+    expect(mocks.upsertPreferences).not.toHaveBeenCalled();
+    expect(setup.refusedWhere).toBeUndefined();
+    expect(setup.query).toEqual({ sort: 'title' });
+  });
+
   it('still fails on errors other than a refused query', async () => {
     count.mockRejectedValue(new Error('database down'));
 
