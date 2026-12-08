@@ -15,7 +15,7 @@ import { logUsage } from '../ai/logUsage.js';
 import { resolveModelInputs } from '../ai/modelInputs.js';
 import { resolveModelDefaultReasoning } from '../ai/reasoning.js';
 import { resolveModel } from '../ai/resolve.js';
-import type { AIOutput, SanitizedAIConfig } from '../ai/types.js';
+import type { AIChatMode, AIOutput, SanitizedAIConfig } from '../ai/types.js';
 import { resolveChatContext } from '../chat/chatContext.js';
 import { compactionEpoch, toCompactedModelMessages } from '../chat/compaction/history.js';
 import type { CompactionRun } from '../chat/compaction/run.js';
@@ -33,7 +33,7 @@ import { streamTurn } from '../chat/turn/streamTurn.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
-import type { FrogBot } from '../frogbot.js';
+import type { FrogBot, Logger } from '../frogbot.js';
 import type { MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import type { CompactionInput } from '../memory/agent.js';
@@ -86,6 +86,7 @@ import {
   decideToolCall,
   hookBase,
   resubmittedMode,
+  type ToolCallVerdict,
   toolRefiners,
   withToolHooks,
 } from './toolHooks.js';
@@ -390,7 +391,12 @@ export function createAgentInstance(
             canAsk: options.clientTools?.approval === true,
           });
 
-          const switchMode = verdict?.decision === 'ask' ? verdict.switchMode : undefined;
+          const switchMode = offeredSwitchMode({
+            verdict,
+            modes: config.chat?.modes,
+            tool: toolCall.toolName,
+            logger: frogbot.logger,
+          });
 
           if (status.type === 'user-approval') {
             options.approvalOffers?.set(
@@ -1242,4 +1248,29 @@ async function toPersistentMessages(
   }
 
   return validateChatMessages(messages, tools, refineToolInput);
+}
+
+function offeredSwitchMode({
+  verdict,
+  modes,
+  tool,
+  logger,
+}: {
+  verdict: ToolCallVerdict | undefined;
+  modes: readonly AIChatMode[] | undefined;
+  tool: string;
+  logger: Pick<Logger, 'error'>;
+}): string | undefined {
+  const switchMode = verdict?.decision === 'ask' ? verdict.switchMode : undefined;
+
+  if (switchMode === undefined || !modes || modes.some(({ value }) => value === switchMode)) {
+    return switchMode;
+  }
+
+  logger.error(
+    { tool, switchMode },
+    `[frogbot] A beforeToolCall hook offered switchMode '${switchMode}' on '${tool}', which isn't in ai.chat.modes; the offer is dropped.`,
+  );
+
+  return undefined;
 }

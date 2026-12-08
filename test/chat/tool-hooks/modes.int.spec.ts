@@ -258,6 +258,24 @@ describe('chat mode and chat grants', () => {
     await expect(grants(paused.body.chatId)).resolves.toBeNull();
   });
 
+  it('drops a mode switch outside ai.chat.modes, so the call can still be approved', async () => {
+    control.decide = ({ tool }) =>
+      tool.slug === 'note' ? { decision: 'ask', switchMode: 'nope' } : undefined;
+
+    model.respond({ toolCalls: [call('note')] });
+
+    const paused = await start({ mode: 'plan' });
+
+    expect(paused.body.pending?.[0]?.approval).toEqual({ grant: { tool: 'note' } });
+
+    model.respond({ text: 'Noted.' });
+
+    await expect(
+      settle(paused.body.chatId, { toolCallId: 'call-note', approved: true }),
+    ).resolves.toMatchObject({ status: 200, body: { status: 'completed' } });
+    expect(toolRuns.map(({ tool, mode }) => [tool, mode])).toEqual([['note', 'plan']]);
+  });
+
   it('offers no mode switch when asking hooks disagree, or on allow', async () => {
     control.decide = ({ tool }) =>
       tool.slug === 'note' ? { decision: 'ask', switchMode: 'build' } : undefined;
