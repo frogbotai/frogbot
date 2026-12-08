@@ -9,7 +9,7 @@ export type TimelineScale = 'day' | 'month' | 'week';
 export const TIMELINE_SCALES: TimelineScale[] = ['week', 'month', 'day'];
 
 /** The narrowest a day may get at each scale, in px; wider screens stretch the days to fit. */
-export const TIMELINE_DAY_WIDTH: Record<TimelineScale, number> = { day: 72, month: 12, week: 28 };
+export const TIMELINE_DAY_WIDTH: Record<TimelineScale, number> = { day: 72, month: 12, week: 24 };
 
 /** The days a timeline shows, as `yyyy-MM-dd` keys in its zone, and the instants around them. */
 export type TimelineRange = {
@@ -161,17 +161,29 @@ export function getItemDays(
   return last < first ? { first, last: first } : { first, last };
 }
 
+/** How `layoutTimelineBars` packs bars into rows. */
+export type TimelineLayoutOptions<T extends TimelineItem> = {
+  dateOnly?: TimelineDateOnly;
+  /** The fewest days a bar takes in its row, so a bar drawn wider than its days can't cover the next. */
+  minDays?: number;
+  /** Stack bars in the order given, such as a configured sort, not by start date. */
+  ordered?: boolean;
+  /**
+   * The days a bar takes in its row, given its visible length in days, such as room for a label
+   * beside it. A later bar can only use the row after that.
+   */
+  reserve?: (item: T, days: number) => number;
+};
+
 /**
  * Places items on the range and packs each into the first row where it overlaps nothing. A bar
- * takes at least `minDays` days of its row, so a bar drawn wider than its days can't cover the next.
- * Items pack by start date, or in the order given when `ordered` is set, such as a configured sort.
+ * takes at least `minDays` days of its row, or what `reserve` asks for. Items pack by start date,
+ * or in the order given when `ordered` is set.
  */
 export function layoutTimelineBars<T extends TimelineItem>(
   items: T[],
   range: TimelineRange,
-  dateOnly: TimelineDateOnly = {},
-  minDays = 1,
-  ordered = false,
+  { dateOnly = {}, minDays = 1, ordered = false, reserve }: TimelineLayoutOptions<T> = {},
 ): { bars: TimelineBar<T>[]; rows: number } {
   const origin = range.days[0];
   const count = range.days.length;
@@ -189,9 +201,11 @@ export function layoutTimelineBars<T extends TimelineItem>(
 
   const rows: TimelineSpan[][] = [];
   const bars = placed.map(({ first, item, last }) => {
-    const span = { first, last: Math.max(last, first + minDays - 1) };
+    const shown = { first: Math.max(0, first), last: Math.min(count - 1, last) };
+    const taken = Math.max(minDays, reserve?.(item, shown.last - shown.first + 1) ?? 0);
+    const span = { first: shown.first, last: Math.max(shown.last, shown.first + taken - 1) };
     let row = rows.findIndex((spans) =>
-      spans.every((taken) => taken.last < span.first || taken.first > span.last),
+      spans.every((other) => other.last < span.first || other.first > span.last),
     );
 
     if (row === -1) row = rows.push([]) - 1;
@@ -200,14 +214,42 @@ export function layoutTimelineBars<T extends TimelineItem>(
     return {
       clippedEnd: last >= count,
       clippedStart: first < 0,
-      first: Math.max(0, first),
+      ...shown,
       item,
-      last: Math.min(count - 1, last),
       row,
     };
   });
 
   return { bars, rows: rows.length };
+}
+
+/** The two weekdays shaded as the weekend: Saturday and Sunday, or Friday and Saturday when weeks start on Saturday. */
+export function getWeekendDays(weekStartsOn: number = 0): [number, number] {
+  return weekStartsOn === 6 ? [5, 6] : [6, 0];
+}
+
+/**
+ * Where the now line sits, in days from the range's start: the current time of day within today
+ * by day, and the middle of today's column otherwise. Undefined when today isn't in the range.
+ */
+export function getNowOffset({
+  days,
+  mode,
+  now,
+  timeZone,
+}: {
+  days: string[];
+  mode: TimelineScale;
+  now: number;
+  timeZone: string;
+}): number | undefined {
+  const zoned = new TZDate(now, timeZone);
+  const index = days.indexOf(format(zoned, 'yyyy-MM-dd'));
+
+  if (index < 0) return undefined;
+  if (mode !== 'day') return index + 0.5;
+
+  return index + (zoned.getHours() * 60 + zoned.getMinutes()) / 1440;
 }
 
 /** The day index under a pointer, clamped to the track. */

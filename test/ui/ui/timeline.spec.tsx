@@ -57,6 +57,13 @@ function pointer(target: Element | Window, type: string, clientX: number) {
   fireEvent(target, new MouseEvent(type, { bubbles: true, button: 0, clientX }));
 }
 
+function hover(target: Element, pointerType: string) {
+  const event = new MouseEvent('pointerover', { bubbles: true });
+
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  fireEvent(target, event);
+}
+
 function drag(target: Element, from: number, to: number) {
   pointer(target, 'pointerdown', from);
   pointer(window, 'pointermove', from + (to - from) / 2);
@@ -101,7 +108,122 @@ describe('timeline UI', () => {
     const ops = container.querySelector('[data-band="ops"]') as HTMLElement;
 
     expect(within(ops).queryAllByRole('button')).toHaveLength(0);
-    expect(container.querySelector('.frog-timeline__tick--today')?.textContent).toBe('Wed 17');
+    expect(container.querySelectorAll('.frog-timeline__now')).toHaveLength(1);
+    expect(container.querySelector('.frog-timeline__now-pill')?.textContent).toBe('Today');
+  });
+
+  it('draws one now line across every band, at the time of day by day and mid-day by week', () => {
+    const { container, unmount } = renderTimeline();
+    const line = container.querySelector<HTMLElement>('.frog-timeline__now');
+
+    expect(line?.style.left).toBe(`${(3.5 / 14) * 100}%`);
+    expect(line?.style.gridRow).toBe('2 / 5');
+    expect(container.querySelectorAll('.frog-timeline__today')).toHaveLength(1);
+
+    unmount();
+
+    const week = renderTimeline({ scale: 'week' });
+
+    expect(week.container.querySelector('.frog-timeline__now-pill')?.textContent).toBe('17');
+    expect(week.container.querySelectorAll('.frog-timeline__now')).toHaveLength(1);
+    expect(week.container.querySelector('.frog-calendar__today--away')).toBeNull();
+
+    week.unmount();
+
+    const away = renderTimeline({ date: '2026-09-01' });
+
+    expect(away.container.querySelector('.frog-timeline__now')).toBeNull();
+    expect(away.container.querySelector('.frog-calendar__today--away')).toBeTruthy();
+  });
+
+  it('puts a short bar’s title beside it as a chip and keeps that room free in its row', () => {
+    const at = (day: number) => `2026-06-${day}T12:00:00.000Z`;
+    const chips: Task[] = [15, 16, 17].map((day) => ({
+      band: 'web',
+      end: at(day),
+      id: `chip-${day}`,
+      start: at(day),
+      title: `Team lunch ${day}`,
+    }));
+
+    renderTimeline({
+      getLabel: (task) => task.title,
+      isDone: (task) => task.id === 'chip-16',
+      items: [
+        ...tasks,
+        ...chips,
+        { ...chips[0], end: at(27), id: 'edge', start: at(27), title: 'At the edge' },
+      ],
+    });
+
+    const tops = chips.map(({ title }) => bar(title).style.top);
+
+    expect(new Set(tops).size).toBe(3);
+    expect(bar('Team lunch 15').dataset.labelOutside).toBe('end');
+    expect(bar('Team lunch 15').style.getPropertyValue('--frog-timeline-label-room')).toMatch(
+      /^\d/,
+    );
+    expect(bar('Team lunch 16').querySelector('.frog-timeline__chip-check')).toBeTruthy();
+    expect(bar('Team lunch 15').querySelector('.frog-timeline__chip-check')).toBeNull();
+    expect(bar('At the edge').dataset.labelHidden).toBe('');
+    expect(bar('Write copy').dataset.labelOutside).toBeUndefined();
+    expect(bar('Write copy').dataset.long).toBe('');
+  });
+
+  it('shades the weekend from the week start: Sat and Sun, or Fri and Sat for Saturday weeks', () => {
+    const vars = (grid: HTMLElement) =>
+      ['a', 'b', 'c'].map((key) => grid.style.getPropertyValue(`--frog-timeline-weekend-${key}`));
+
+    const sunday = renderTimeline();
+    const grid = sunday.container.querySelector<HTMLElement>('.frog-timeline__grid') as HTMLElement;
+
+    expect(grid.className).toContain('frog-timeline__grid--weekends');
+    expect(vars(grid)).toEqual(['1', '6', '7']);
+    expect(
+      [...sunday.container.querySelectorAll('.frog-timeline__tick[data-weekend]')].map(
+        (tick) => tick.textContent,
+      ),
+    ).toEqual(['Sun Jun 14', 'Sat 20', 'Sun 21', 'Sat 27']);
+
+    sunday.unmount();
+
+    const monday = renderTimeline({ weekStartsOn: 1 });
+    const mondayGrid = monday.container.querySelector<HTMLElement>('.frog-timeline__grid');
+
+    expect(monday.container.querySelector('.frog-timeline__tick')?.textContent).toBe('Mon Jun 15');
+    expect(vars(mondayGrid as HTMLElement)).toEqual(['0', '5', '7']);
+
+    monday.unmount();
+
+    const saturday = renderTimeline({ weekStartsOn: 6 });
+
+    expect(
+      [...saturday.container.querySelectorAll('.frog-timeline__tick[data-weekend]')].map(
+        (tick) => tick.textContent,
+      ),
+    ).toEqual(['Sat Jun 13', 'Fri 19', 'Sat 20', 'Fri 26']);
+  });
+
+  it('shows the hover card after 400ms of mouse hover, and Escape hides it', async () => {
+    renderTimeline({ renderHover: (task) => `Card for ${task.title}` });
+
+    hover(bar('Write copy'), 'mouse');
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect((await screen.findByRole('tooltip', {}, { timeout: 1_000 })).textContent).toBe(
+      'Card for Write copy',
+    );
+    expect(bar('Write copy').getAttribute('aria-describedby')).toBe(screen.getByRole('tooltip').id);
+
+    fireEvent.keyDown(bar('Write copy'), { key: 'Escape' });
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    hover(bar('Design pricing'), 'touch');
+
+    await act(() => new Promise((resolve) => window.setTimeout(resolve, 500)));
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('moves a bar by whole days and saves both dates once', async () => {
@@ -125,6 +247,20 @@ describe('timeline UI', () => {
     fireEvent.click(bar('Write copy'));
 
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('lands a drop on a weekend day, which is shaded but never skipped', async () => {
+    const onMove = vi.fn();
+
+    renderTimeline({ onMove });
+
+    await act(async () => {
+      drag(bar('Write copy'), 100, 100 + DAY_WIDTH * 5);
+      await Promise.resolve();
+    });
+
+    expect(onMove.mock.calls[0][0]).toMatchObject({ start: '2026-06-20T17:00:00.000Z' });
+    expect(new Date('2026-06-20T17:00:00.000Z').getUTCDay()).toBe(6);
   });
 
   it('puts a bar back when its save fails', async () => {

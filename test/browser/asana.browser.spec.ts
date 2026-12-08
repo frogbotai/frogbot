@@ -102,7 +102,7 @@ test('a bar too short for its title shows the title beside it, clear of other ba
 
   const audit = page.locator('.frog-timeline__bar', { hasText: 'Run a performance audit' });
 
-  await expect(audit).toHaveAttribute('data-label-outside', /^(end|start)$/);
+  await expect(audit).toHaveAttribute('data-label-outside', 'end');
 
   const bar = (await audit.boundingBox())!;
   const title = (await audit.locator('.frog-timeline__bar-content').boundingBox())!;

@@ -1,3 +1,4 @@
+import { getColumns, renderTable } from '@payloadcms/ui/rsc';
 import { type AdminViewServerProps, getFieldByPath } from 'payload';
 import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
@@ -18,13 +19,14 @@ import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../col
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
+import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
-import { resolveTooltipFields } from './tooltipFields.js';
 
 export async function TimelineView(input: AdminViewServerProps) {
   const props = await withPageProps(input);
-  const { collectionConfig, collectionSlug, importMap, initPageResult } = props;
+  const { clientConfig, collectionConfig, collectionSlug, importMap, initPageResult, payload } =
+    props;
 
   if (!collectionConfig || !collectionSlug) return null;
   const { runtime, views } = await resolveCollectionViews(props);
@@ -94,10 +96,40 @@ export async function TimelineView(input: AdminViewServerProps) {
     path ? getFieldByPath({ fields: collectionConfig.flattenedFields, path })?.field : undefined;
 
   const colorField = fieldAt(timeline.color);
+  const queryColumns = (setup.query as { columns?: unknown }).columns;
+  const columns = getColumns({
+    clientConfig,
+    collectionConfig: clientConfig.collections.find(({ slug }) => slug === collectionSlug),
+    collectionSlug,
+    columns: resolveViewColumnPreferences({
+      defaultFields: timeline.defaultFields,
+      queryColumns:
+        typeof queryColumns === 'string' || Array.isArray(queryColumns)
+          ? (queryColumns as ViewColumnsSource)
+          : undefined,
+      useAsTitle: collectionConfig.admin.useAsTitle,
+    }),
+    i18n: req.i18n,
+    permissions: initPageResult.permissions,
+  });
+
+  const { columnState } = renderTable({
+    clientCollectionConfig: clientConfig.collections.find(({ slug }) => slug === collectionSlug),
+    collectionConfig,
+    columns,
+    enableRowSelections: false,
+    fieldPermissions: permissions?.fields,
+    i18n: req.i18n,
+    orderableFieldName: '',
+    payload,
+    req,
+    useAsTitle: collectionConfig.admin.useAsTitle,
+  });
 
   return (
     <CollectionViewShell
       {...props}
+      columnState={columnState}
       enableSort={false}
       showEmptyState={false}
       preference={setup.preference}
@@ -137,12 +169,6 @@ export async function TimelineView(input: AdminViewServerProps) {
             : timeline.defaultSort
         }
         start={timeline.start}
-        tooltipFields={resolveTooltipFields({
-          collectionConfig,
-          getCollection: (slug) => req.payload.collections[slug]?.config,
-          i18n: req.i18n,
-          paths: timeline.defaultFields,
-        })}
       />
     </CollectionViewShell>
   );

@@ -5,7 +5,9 @@ import {
   formatTimelineRange,
   getDayAt,
   getItemDays,
+  getNowOffset,
   getTimelineRange,
+  getWeekendDays,
   layoutTimelineBars,
   moveTimelineItem,
   resizeTimelineItem,
@@ -122,7 +124,7 @@ describe('timeline bars', () => {
     ];
 
     const rowsOf = (minDays: number) =>
-      layoutTimelineBars(items, range, {}, minDays).bars.map(({ item, row }) => [item.id, row]);
+      layoutTimelineBars(items, range, { minDays }).bars.map(({ item, row }) => [item.id, row]);
 
     expect(rowsOf(1)).toEqual([
       ['a', 0],
@@ -145,7 +147,7 @@ describe('timeline bars', () => {
     ];
 
     const rowsOf = (ordered: boolean) =>
-      layoutTimelineBars(items, range, {}, 1, ordered).bars.map(({ item, row }) => [item.id, row]);
+      layoutTimelineBars(items, range, { ordered }).bars.map(({ item, row }) => [item.id, row]);
 
     expect(rowsOf(true)).toEqual([
       ['late', 0],
@@ -181,6 +183,16 @@ describe('timeline bars', () => {
       ['left', 0, 2, true, false],
       ['right', 12, 13, false, true],
     ]);
+  });
+
+  it('reserves room for labels, so one-day bars on consecutive days take a row each', () => {
+    const at = (day: number) => `2026-06-${String(day).padStart(2, '0')}T12:00:00.000Z`;
+    const items = [16, 17, 18].map((day) => ({ end: at(day), id: String(day), start: at(day) }));
+    const { bars, rows } = layoutTimelineBars(items, range, { reserve: () => 4 });
+
+    expect(rows).toBe(3);
+    expect(bars.map(({ row }) => row)).toEqual([0, 1, 2]);
+    expect(layoutTimelineBars(items, range, { reserve: () => 1 }).rows).toBe(1);
   });
 
   it('maps a pointer to the day under it', () => {
@@ -387,5 +399,46 @@ describe('range query', () => {
         },
       ],
     });
+  });
+});
+
+describe('timeline today and weekends', () => {
+  const days = ['2026-06-14', '2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18'];
+
+  it('puts the now line at the time of day by day and mid-column otherwise', () => {
+    const noon = Date.parse('2026-06-17T12:00:00.000Z');
+    const morning = Date.parse('2026-06-17T06:00:00.000Z');
+
+    expect(getNowOffset({ days, mode: 'day', now: noon, timeZone: 'UTC' })).toBe(3.5);
+    expect(getNowOffset({ days, mode: 'day', now: morning, timeZone: 'UTC' })).toBe(3.25);
+    expect(getNowOffset({ days, mode: 'week', now: morning, timeZone: 'UTC' })).toBe(3.5);
+    expect(getNowOffset({ days, mode: 'month', now: noon, timeZone: 'UTC' })).toBe(3.5);
+    expect(
+      getNowOffset({
+        days,
+        mode: 'week',
+        now: Date.parse('2026-07-01T12:00:00Z'),
+        timeZone: 'UTC',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('reads today in the zone', () => {
+    const lateEvening = Date.parse('2026-06-18T03:00:00.000Z');
+
+    expect(getNowOffset({ days, mode: 'week', now: lateEvening, timeZone: LA })).toBe(3.5);
+  });
+
+  it('shades Saturday and Sunday, or Friday and Saturday for Saturday weeks', () => {
+    expect(getWeekendDays(0)).toEqual([6, 0]);
+    expect(getWeekendDays(1)).toEqual([6, 0]);
+    expect(getWeekendDays(6)).toEqual([5, 6]);
+  });
+
+  it('starts the range on the configured week start', () => {
+    const monday = getTimelineRange({ date: '2026-06-17', scale: 'day', weekStartsOn: 1 });
+
+    expect(monday.days[0]).toBe('2026-06-15');
+    expect(new Date(`${monday.days[0]}T12:00:00Z`).getUTCDay()).toBe(1);
   });
 });

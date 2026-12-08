@@ -6,11 +6,12 @@ import {
   usePathname,
   useRouter,
   useSearchParams,
+  useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
-import type { ComponentType } from 'react';
+import { type ComponentType, useMemo } from 'react';
 
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
@@ -33,13 +34,14 @@ import {
   useRecordPanel,
   useRecordPanelEvents,
 } from '../panel/RecordPanelProvider.client.js';
+import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
-import { getBarTooltip, type TooltipField } from './tooltip.js';
+import { BarField, BarHoverCard, formatBarDates } from './BarHoverCard.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -102,7 +104,6 @@ export function TimelineViewClient({
   searchIndex,
   sort,
   start,
-  tooltipFields,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
   canUpdate: boolean;
@@ -123,8 +124,6 @@ export function TimelineViewClient({
   /** The view's `defaultSort`, which also orders the bars within each band. */
   sort?: string;
   start: string;
-  /** The view's `defaultFields`, listed in each bar's tooltip. */
-  tooltipFields: TooltipField[];
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
@@ -139,6 +138,12 @@ export function TimelineViewClient({
   const undo = useUndoableChange();
   const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
+  const { columns: columnState } = useTableColumns();
+  const useAsTitle = collectionConfig?.admin?.useAsTitle;
+  const fields = useMemo(
+    () => getViewCardColumns(columnState, useAsTitle),
+    [columnState, useAsTitle],
+  );
 
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
     ...row,
@@ -334,17 +339,14 @@ export function TimelineViewClient({
                 selected: panel.openId === row.id,
               })
             }
-            barTitle={(row) =>
-              tooltipFields.length
-                ? getBarTooltip({ fields: tooltipFields, formatDate, row, title: titleOf(row) })
-                : undefined
-            }
             canEdit={() => canUpdate}
             isCurrent={(row) => panel.openId === row.id}
             canResize={Boolean(end)}
             date={date}
             dateOnly={dateOnly}
             getBand={getBand}
+            getLabel={titleOf}
+            isDone={(row) => isRecordDone(row, useAsDone)}
             items={rows}
             loading={states.loading}
             onMove={save('moved')}
@@ -361,6 +363,30 @@ export function TimelineViewClient({
             ordered={Boolean(sort)}
             overlay={states.overlay}
             refreshing={states.refreshing}
+            renderAside={
+              fields[0]
+                ? (row) => (
+                    <BarField
+                      collectionSlug={collectionSlug}
+                      field={fields[0].field}
+                      row={row}
+                      size={18}
+                      value={getPath(row, fields[0].accessor)}
+                    />
+                  )
+                : undefined
+            }
+            renderHover={(row) => (
+              <BarHoverCard
+                collectionSlug={collectionSlug}
+                columns={fields}
+                dates={formatBarDates({ dateOnly, locale: i18n.language, row, timeZone })}
+                done={isRecordDone(row, useAsDone)}
+                hint={canUpdate ? 'Click to open · Drag to move' : 'Click to open'}
+                row={row}
+                title={titleOf(row)}
+              />
+            )}
             renderBar={(row) =>
               Bar ? (
                 <Bar row={row} />

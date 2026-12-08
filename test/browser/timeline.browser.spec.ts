@@ -313,14 +313,48 @@ test.describe('editing', () => {
     expect((await task(page, 'dueOnly')).endsAt).toBe(tasks.dueOnly.endsAt);
   });
 
-  test("a bar's tooltip lists the view's defaultFields under its title", async ({ page }) => {
+  test('hovering a bar shows its full title, dates and defaultFields in a card', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
     await page.goto(timeline());
+    await bar(page, tasks.plan.title).hover();
 
-    await expect(bar(page, tasks.plan.title)).toHaveAttribute(
-      'title',
-      'Plan the launch\nStatus: Backlog',
-    );
-    await expect(bar(page, tasks.evening.title)).toHaveAttribute('title', 'Evening review');
+    const card = page.getByRole('tooltip');
+
+    await expect(card).toContainText(tasks.plan.title);
+    await expect(card).toContainText('3 days');
+    await expect(card).toContainText('Backlog');
+    await expect(bar(page, tasks.plan.title)).toHaveAttribute('aria-describedby', /.+/);
+    await expect(page.locator('.frog-timeline__scale-hover')).toHaveCount(1);
+
+    await page.mouse.move(5, 5);
+    await expect(card).toHaveCount(0);
+
+    await bar(page, tasks.evening.title).focus();
+    await page.keyboard.press('Shift+Tab');
+
+    const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
+
+    await expect(page.getByRole('tooltip')).toContainText(focused);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  });
+
+  test('one now line runs across every band, with a pill in the header', async ({ page }) => {
+    await page.goto(timeline('week'));
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+    await expect(page.locator('.frog-timeline__band-label')).toHaveCount(3);
+    await expect(page.locator('.frog-timeline__now')).toHaveCount(1);
+    await expect(page.locator('.frog-timeline__now-pill')).toHaveText('8');
+
+    const line = await boxOf(page.locator('.frog-timeline__now'));
+    const tracks = page.locator('.frog-timeline__track');
+    const first = await boxOf(tracks.first());
+    const last = await boxOf(tracks.last());
+
+    expect(line.y).toBeLessThanOrEqual(first.y + 1);
+    expect(line.y + line.height).toBeGreaterThanOrEqual(last.y + last.height - 1);
   });
 
   test('clicking a bar opens the record panel', async ({ page }) => {
@@ -581,4 +615,54 @@ test.describe('readable bars', () => {
       await shoot(page, testInfo, `timeline-labels-${scale}`);
     });
   }
+
+  test('one-day items are solid chips one day wide', async ({ page }) => {
+    await page.goto(timeline('week'));
+
+    const chip = bar(page, 'Team lunch');
+
+    await expect(chip).toHaveAttribute('data-label-outside', 'end');
+    expect(await chip.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(
+      /rgba\(.*, 0\)/,
+    );
+    expect((await boxOf(chip)).width).toBeLessThanOrEqual(24);
+  });
+
+  test('a long bar keeps its title at the visible edge while its start scrolls off', async ({
+    page,
+  }) => {
+    await page.request.post(`/api/${tasksSlug}`, {
+      data: {
+        dueAt: '2026-08-31T17:00:00.000Z',
+        endsAt: '2026-09-27T17:00:00.000Z',
+        title: 'Four weeks',
+      },
+    });
+
+    await page.goto(timeline('week'));
+
+    const long = bar(page, 'Four weeks');
+    const title = long.locator('.frog-timeline__bar-content');
+    const scroll = page.locator('.frog-timeline__scroll');
+
+    await expect(long).toHaveAttribute('data-long', '');
+
+    await scroll.evaluate((element) => {
+      element.scrollLeft = 400;
+    });
+
+    const visibleLeft = await page.evaluate(() => {
+      const box = document.querySelector('.frog-timeline__scroll')?.getBoundingClientRect();
+      const label = document.querySelector('.frog-timeline__band-label')?.getBoundingClientRect();
+
+      return (box?.left ?? 0) + (label?.width ?? 0);
+    });
+
+    const titleBox = await boxOf(title);
+    const barBox = await boxOf(long);
+
+    expect(barBox.x).toBeLessThan(visibleLeft);
+    expect(Math.abs(titleBox.x - (visibleLeft + 8))).toBeLessThanOrEqual(1);
+    expect(titleBox.x).toBeLessThanOrEqual(barBox.x + barBox.width - 100 + 1);
+  });
 });

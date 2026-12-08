@@ -22,7 +22,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `modes` | `TimelineMode[]` | No; `['week', 'month', 'day']` | Zoom levels people can switch between, in display order. Each is `'day'`, `'week'` or `'month'`. The address bar carries the current one as `?mode=`. |
 | `defaultMode` | `TimelineMode` | No; the first of `modes` | The zoom level a person who hasn't picked one opens on. Must be one of `modes`. |
 | `filter` | `Where` | No | Invisible base filter applied to every timeline query, as plain data. |
-| `defaultFields` | `string[]` | No | Fields listed in each bar's tooltip under the title, as `Label: value` lines. The bar itself shows the title. |
+| `defaultFields` | `string[]` | No | Fields shown in the bar's hover card, drawn as in the list. The first also shows at the right end of a bar wide enough for it, such as an assignee's initials. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No; bars stack by start date | Orders the bars within each band, top first, with ties by start date. A bar still moves down a row only when it would overlap one above it. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the timeline without replacing collection operation access. |
 | `components` | `ViewComponents & TimelineComponents` | No | Configures shared view slots and timeline components. |
@@ -92,7 +92,16 @@ Nested fields use dot paths such as `schedule.startsAt`.
 | Week | Eight weeks, starting two weeks back. | Four weeks. |
 | Month | Three months, from the start of the current month. | A month. |
 
-**Today** comes back to the current date. On a narrow screen, the band names stay pinned on the left and the bars scroll sideways inside the timeline.
+**Today** comes back to the current date; it shows a small dot when today is out of view.
+
+## Reading the bars
+
+- **Labels never overlap.** A bar too short for its title becomes a solid chip in its color, with the title to its right. The timeline keeps that room free in the bar's row, so the next bar moves to another row instead of drawing under the label. A label is at most 180px wide and ends in "…"; one with 28px of room or less, such as at the end of the range, isn't drawn, and the hover card shows the title.
+- **Done chips.** A done record's chip shows a white check, or is drawn at half strength when it's too narrow for one.
+- **Today.** One line in the now color runs down every band: at the current time of day in Day mode, and through the middle of today's column otherwise. A pill in the header shows "Today" in Day mode and the day's number otherwise, and today's column is tinted in Day and Week.
+- **Weekends** are shaded wherever a day is 6px or wider. They are Saturday and Sunday, or Friday and Saturday when weeks start on Saturday, and they're never hidden, so moving a bar onto a weekend day saves that day.
+- **Long bars** keep their title at the visible left edge while their start scrolls out of view, stopping 100px before the bar ends.
+- **Hover card.** Resting the pointer on a bar for a moment, or focusing it with the keyboard, shows its full title, its dates and length (`Mon, Sep 7 – Wed, Sep 9 · 3 days`) and the view's `defaultFields`. Esc hides it. On a touch screen a tap opens the record instead. On a narrow screen, the band names stay pinned on the left and the bars scroll sideways inside the timeline.
 
 With `groupBy`, bands follow the board's rules: a select, radio or checkbox field shows every option in its declared order, even with no records, and other fields show the values records have. Records with no value sit in a last **No value** band, shown when it has any. Bars that overlap within a band stack into rows; bars that don't share a row.
 

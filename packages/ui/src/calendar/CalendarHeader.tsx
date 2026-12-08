@@ -12,6 +12,7 @@ export function CalendarHeader({
   navigate,
   setMode,
   timeZone = 'UTC',
+  todayOutside = false,
 }: {
   date: string;
   /** Replaces the date label, for views that show a range. */
@@ -21,6 +22,8 @@ export function CalendarHeader({
   navigate: (direction: 'next' | 'previous' | 'today') => void;
   setMode?: (mode: CalendarMode) => void;
   timeZone?: string;
+  /** Marks Today with a dot when today isn't in view, so it's clear the button moves the view. */
+  todayOutside?: boolean;
 }) {
   const zoned = parseCalendarDate(date, timeZone);
   const title = label ?? format(zoned, mode === 'day' ? 'EEEE, MMMM d, yyyy' : 'MMMM yyyy');
@@ -36,7 +39,11 @@ export function CalendarHeader({
         >
           ‹
         </button>
-        <button className="fb-slide-up-1" onClick={() => navigate('today')} type="button">
+        <button
+          className={`fb-slide-up-1${todayOutside ? ' frog-calendar__today--away' : ''}`}
+          onClick={() => navigate('today')}
+          type="button"
+        >
           Today
         </button>
         <button
