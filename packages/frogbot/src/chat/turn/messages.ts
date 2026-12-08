@@ -1,7 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage } from 'ai';
-import { getToolName, isToolUIPart } from 'ai';
+import { asSchema, getToolName, isToolUIPart } from 'ai';
 
 import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
+import { toolRefiners } from '../../agents/toolHooks.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
@@ -148,12 +151,24 @@ export async function loadChatHistory({
   req,
   chatId,
   tools,
+  agent,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   tools: unknown;
+  /** The chat's agent: its `transformToolInput` hooks rebuild each approved call's input. */
+  agent?: string;
 }): Promise<UIMessage[]> {
   const chat = messagesConfig(req);
+  const set = toolSet(tools);
+  const refineToolInput = agent
+    ? toolRefiners({
+        hooks: req.frogbot.agents?.[agent]?.config.hooks,
+        base: { req, agent: { slug: agent }, chat: { id: chatId } },
+        tools: Object.keys(set ?? {}),
+        logger: req.frogbot.logger,
+      })
+    : undefined;
 
   const history = await req.frogbot.find({
     collection: chat.messagesSlug,
@@ -165,27 +180,70 @@ export async function loadChatHistory({
     overrideAccess: true,
   });
 
+  const messages = messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage));
+
   return validateChatMessages(
-    messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage)).map(
-      withoutSchemaInputs,
+    await Promise.all(
+      messages.map((message) => withRebuildableInputs({ message, tools: set, refineToolInput })),
     ),
-    toolSet(tools),
+    set,
+    refineToolInput,
   );
 }
 
-function withoutSchemaInputs(message: UIMessage): UIMessage {
-  return {
-    ...message,
-    parts: message.parts.map((part) => {
-      if (!('approval' in part) || !part.approval || !('inputSchemaInput' in part.approval)) {
+type Refiners = ReturnType<typeof toolRefiners>;
+
+async function withRebuildableInputs({
+  message,
+  tools,
+  refineToolInput,
+}: {
+  message: UIMessage;
+  tools: ToolSet | undefined;
+  refineToolInput: Refiners;
+}): Promise<UIMessage> {
+  const parts = await Promise.all(
+    message.parts.map(async (part) => {
+      if (!isToolUIPart(part) || !part.approval || !('inputSchemaInput' in part.approval)) {
         return part;
       }
+
+      const name = getToolName(part);
+      const tool = tools && Object.hasOwn(tools, name) ? tools[name] : undefined;
+
+      if (!tool || (await rebuilds({ part, tool, refine: refineToolInput?.[name] }))) return part;
 
       const { inputSchemaInput: _raw, ...approval } = part.approval;
 
       return { ...part, approval } as UIMessage['parts'][number];
     }),
-  };
+  );
+
+  return { ...message, parts };
+}
+
+async function rebuilds({
+  part,
+  tool,
+  refine,
+}: {
+  part: ToolUIPart | DynamicToolUIPart;
+  tool: ToolSet[string];
+  refine: ((input: unknown) => Promise<unknown>) | undefined;
+}): Promise<boolean> {
+  const schema = asSchema(tool.inputSchema);
+
+  if (!schema.validate) return true;
+
+  try {
+    const parsed = await schema.validate(structuredClone(part.approval?.inputSchemaInput));
+
+    if (!parsed.success) return false;
+
+    return isDeepStrictEqual(refine ? await refine(parsed.value) : parsed.value, part.input);
+  } catch {
+    return false;
+  }
 }
 
 function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {

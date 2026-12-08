@@ -159,6 +159,40 @@ describe('tool and turn hooks', () => {
     });
   });
 
+  it('runs an approved call whose schema transforms its input, and loads the chat after', async () => {
+    model.respond({ toolCalls: [{ id: 'call-count', name: 'count', input: { n: '5' } }] });
+
+    const paused = await start();
+
+    model.respond({ text: 'Counted.' });
+
+    await expect(settle(paused.body.chatId, 'call-count')).resolves.toMatchObject({
+      status: 200,
+      body: { status: 'completed' },
+    });
+    expect(toolRuns).toEqual([expect.objectContaining({ tool: 'count', input: { n: 5 } })]);
+
+    model.respond({ text: 'Hi.' });
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Hello?' })).resolves.toMatchObject({
+      status: 200,
+    });
+  });
+
+  it('does not run a waiting call when a transform changes before approval', async () => {
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start();
+
+    control.upperCase = true;
+    model.respond({ text: 'Could not.' });
+
+    await expect(settle(paused.body.chatId, 'call-close_ticket')).resolves.toMatchObject({
+      status: 200,
+    });
+    expect(toolRuns).toEqual([]);
+  });
+
   it('does not run a call whose transform throws, and hides the error', async () => {
     control.transformThrows = true;
     model.respond({ toolCalls: [call('note')] }, { text: 'Could not.' });

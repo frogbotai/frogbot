@@ -69,6 +69,20 @@ const hooksPlugin: Plugin = (config) => {
   };
 };
 
+const countInput = z.object({ n: z.string().transform(Number) });
+
+const count: Tool<typeof countInput, string> = {
+  slug: 'count',
+  description: 'Count to n.',
+  inputSchema: countInput,
+  approval: 'ask',
+  execute: (input) => {
+    toolRuns.push({ tool: 'count', input });
+
+    return `Counted to ${input.n}.`;
+  },
+};
+
 const agentTrace = traced('agent');
 
 export default await buildTestConfig({
@@ -94,6 +108,7 @@ export default await buildTestConfig({
         ticketTool('note'),
         ticketTool('close_ticket', 'ask'),
         ticketTool('delete_ticket', 'required'),
+        count,
       ],
       hooks: {
         transformToolInput: [
