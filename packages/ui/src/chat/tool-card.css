@@ -216,7 +216,7 @@
     padding: 0.5rem 0.75rem;
     overflow: auto;
     border-radius: 0.5rem;
-    background-color: var(--color-bg-secondary);
+    background-color: var(--color-bg);
     color: var(--color-text-secondary);
     font-family: var(--fb-font-mono);
     font-size: 0.75rem;
