@@ -77,6 +77,18 @@ describe('GitLab client', () => {
     ]);
   });
 
+  it('reads files whose names hold a percent sign that is not an escape', async () => {
+    const { requests } = installGitlab(() => new Response('x'));
+
+    await gitlab.getRawFile({ input: { project: 3, filePath: 'docs/100%.md' }, req });
+    await gitlab.getRawFile({ input: { project: 3, filePath: 'a%zz.txt' }, req });
+
+    expect(requests.map(({ url }) => url.pathname)).toEqual([
+      '/gitlab/api/v4/projects/3/repository/files/docs%2F100%25.md/raw',
+      '/gitlab/api/v4/projects/3/repository/files/a%25zz.txt/raw',
+    ]);
+  });
+
   it.each([
     'https://evil.example/projects',
     '//evil.example/projects',

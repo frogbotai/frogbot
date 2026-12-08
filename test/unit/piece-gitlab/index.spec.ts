@@ -305,6 +305,7 @@ describe('@frogbotai/piece-gitlab', () => {
     'http://gitlab.example.com',
     'https://user:pass@gitlab.example.com',
     'https://token@gitlab.example.com',
+    'https://:@gitlab.example.com',
     'https://gitlab.example.com/?a=1',
     'https://gitlab.example.com/#top',
     'https://gitlab.example.com/gitlab/../other',
