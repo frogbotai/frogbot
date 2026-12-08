@@ -27,6 +27,7 @@ vi.mock('@payloadcms/ui', () => {
       config: { routes: { api: '/api' } },
       getEntityConfig: () => ({ slug: 'things' }),
     }),
+    useField: () => ({ setValue: vi.fn(), value: 'high' }),
     useForm: () => ({ submit: vi.fn(() => Promise.resolve()) }),
     useFormInitializing: () => false,
     useFormModified: () => false,
@@ -36,9 +37,20 @@ vi.mock('@payloadcms/ui', () => {
   };
 });
 
+vi.mock('../../../../../../packages/ui/src/admin/views/List/cellEdit/CellPopover.client', () => ({
+  CellPopover: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
+}));
+
 const field = { name: 'title', type: 'text' } as ClientField;
 
-async function renderEditor() {
+const priority = {
+  name: 'priority',
+  options: ['low', 'high'],
+  required: true,
+  type: 'select',
+} as ClientField;
+
+async function renderEditor({ initialText, menu }: { initialText?: string; menu?: boolean } = {}) {
   const onDone = vi.fn();
   const table = document.createElement('table');
   const row = table.insertRow();
@@ -48,19 +60,23 @@ async function renderEditor() {
   render(
     <CellEditor
       collectionSlug="things"
-      field={field}
+      field={menu ? priority : field}
       handleRef={{ current: null }}
       id="1"
+      initialText={initialText}
       onDone={onDone}
       onSaved={() => undefined}
       parentPath=""
-      path="title"
+      path={menu ? 'priority' : 'title'}
       permissions={undefined}
     />,
     { container: row.insertCell() },
   );
 
-  return { input: await screen.findByLabelText('custom'), onDone };
+  return {
+    input: menu ? await screen.findByRole('combobox') : await screen.findByLabelText('custom'),
+    onDone,
+  };
 }
 
 describe('CellEditor keys', () => {
@@ -113,5 +129,12 @@ describe('CellEditor keys', () => {
     await Promise.resolve();
 
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('closes a menu started by typing when Enter picks the value the cell already has', async () => {
+    const { input, onDone } = await renderEditor({ initialText: 'hi', menu: true });
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith('saved'));
   });
 });

@@ -493,6 +493,7 @@ const testProjects = [
     name: 'crm',
     testMatch: [
       'cellEdit.browser.spec.ts',
+      'cellMenus.browser.spec.ts',
       'comments.browser.spec.ts',
       'crm.browser.spec.ts',
       'gallery.browser.spec.ts',

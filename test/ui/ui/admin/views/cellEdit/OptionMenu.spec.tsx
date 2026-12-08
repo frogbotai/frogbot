@@ -1,14 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ClientField } from 'payload';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OptionMenu } from '../../../../../../packages/ui/src/admin/views/List/cellEdit/OptionMenu.client';
 
 const mocks = vi.hoisted(() => ({ setValue: vi.fn(), value: 'medium' as unknown }));
 
 vi.mock('@payloadcms/ui', () => ({
-  useConfig: () => ({ config: { routes: { api: '/api' } }, getEntityConfig: () => undefined }),
+  useConfig: () => ({
+    config: { admin: { user: 'users' }, routes: { api: '/api' } },
+    getEntityConfig: ({ collectionSlug }: { collectionSlug: string }) =>
+      collectionSlug === 'users' ? { admin: { useAsTitle: 'name' } } : undefined,
+  }),
   useField: () => ({ setValue: mocks.setValue, value: mocks.value }),
   useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }),
 }));
@@ -30,21 +34,25 @@ const priority = (required: boolean) =>
     type: 'select',
   }) as ClientField;
 
-function renderMenu({ required = false, settling = false } = {}) {
+function renderMenu({
+  field,
+  required = false,
+  settling = false,
+}: { field?: ClientField; required?: boolean; settling?: boolean } = {}) {
   const onPick = vi.fn();
   const cell = document.createElement('td');
 
   render(
     <OptionMenu
       cell={cell}
-      field={priority(required)}
+      field={field ?? priority(required)}
       onPick={onPick}
       path="priority"
       settling={settling}
     />,
   );
 
-  return { input: screen.getByRole('combobox', { name: 'Filter Priority' }), onPick };
+  return { input: screen.getByRole('combobox'), onPick };
 }
 
 const options = () => screen.getAllByRole('option').map((option) => option.textContent);
@@ -52,6 +60,10 @@ const options = () => screen.getAllByRole('option').map((option) => option.textC
 beforeEach(() => {
   mocks.setValue.mockClear();
   mocks.value = 'medium';
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('OptionMenu', () => {
@@ -71,10 +83,22 @@ describe('OptionMenu', () => {
     expect(options()).toEqual(['Low', 'Medium', 'High']);
   });
 
+  it('opens on the current option, so Enter right away keeps it', () => {
+    mocks.value = 'high';
+
+    const { input, onPick } = renderMenu({ required: true });
+
+    expect(screen.getByRole('option', { name: 'High' }).hasAttribute('data-active')).toBe(true);
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(mocks.setValue).not.toHaveBeenCalled();
+    expect(onPick).toHaveBeenCalledWith('saved');
+  });
+
   it('moves with the arrows, and Enter on the current option keeps it', () => {
     const { input, onPick } = renderMenu();
 
-    fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'ArrowUp' });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -100,9 +124,10 @@ describe('OptionMenu', () => {
   it('picks with Tab and moves on, or back with Shift+Tab', () => {
     const { input, onPick } = renderMenu();
 
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'Tab' });
 
-    expect(mocks.setValue).toHaveBeenCalledWith('low');
+    expect(mocks.setValue).toHaveBeenCalledWith('high');
     expect(onPick).toHaveBeenLastCalledWith('next');
 
     fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
@@ -117,5 +142,47 @@ describe('OptionMenu', () => {
 
     expect(mocks.setValue).toHaveBeenCalledWith(null);
     expect(onPick).toHaveBeenCalledWith('saved');
+  });
+
+  it('lists plain labels for a select without option colors, as its cell shows them', () => {
+    renderMenu();
+
+    expect(document.querySelectorAll('.fb-option-pill')).toHaveLength(0);
+  });
+
+  it('shows each option as a pill when the select has option colors', () => {
+    const field = {
+      ...priority(false),
+      admin: { custom: { frogbot: { optionColors: { high: 'red' } } } },
+    } as ClientField;
+
+    renderMenu({ field });
+
+    expect(document.querySelectorAll('.fb-option-pill')).toHaveLength(3);
+    expect(document.querySelector('.fb-option-pill--red')?.textContent).toBe('High');
+  });
+
+  it('shows an avatar beside each person in a relationship to users', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({ docs: [{ email: 'ada@example.com', id: 1, name: 'Ada Lovelace' }] }),
+        ),
+      ),
+    );
+
+    mocks.value = undefined;
+
+    renderMenu({
+      field: { name: 'assignee', relationTo: 'users', type: 'relationship' } as ClientField,
+    });
+
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
+
+    const ada = screen.getAllByRole('option')[0];
+
+    expect(ada.querySelector('.fb-user-avatar')?.textContent).toBe('AL');
+    expect(ada.textContent).toContain('Ada Lovelace');
   });
 });
