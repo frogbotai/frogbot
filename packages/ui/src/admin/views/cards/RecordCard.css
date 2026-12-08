@@ -134,8 +134,13 @@
     align-items: center;
     display: inline-flex;
     gap: 4px;
+    max-width: 100%;
     min-width: 0;
     white-space: nowrap;
+  }
+
+  .fb-card__fact > * {
+    min-width: 0;
   }
 
   .fb-card__fact-label {

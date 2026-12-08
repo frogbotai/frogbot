@@ -119,6 +119,7 @@ test.beforeEach(async ({ context, page }) => {
 
 test.afterEach(async ({ page }) => {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
+  await page.request.delete(`/api/payload-preferences/collection-${tasksSlug}-view-board`);
 });
 
 test('the List shows each kind formatted', async ({ page }) => {
@@ -204,9 +205,6 @@ test('a Board card title still opens the card', async ({ page }) => {
 test('Board cards and Calendar events show kind values and leave empty ones blank', async ({
   page,
 }) => {
-  await page.goto(boardWith(['score']));
-  await expectStars(boardValue(boardCard(page, full.title), 'score'), 3);
-
   await page.goto(boardPath);
 
   const card = boardCard(page, full.title);
@@ -219,6 +217,9 @@ test('Board cards and Calendar events show kind values and leave empty ones blan
   );
   await expect(boardValue(card, 'phone').locator('a')).toHaveAttribute('href', 'tel:5551234567');
   await expect(boardValue(card, 'sku')).toHaveText(full.sku);
+
+  await page.goto(boardWith(['score']));
+  await expectStars(boardValue(boardCard(page, full.title), 'score'), 3);
 
   const emptyCard = boardCard(page, empty.title);
 
