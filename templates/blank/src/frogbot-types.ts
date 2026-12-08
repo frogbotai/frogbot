@@ -499,7 +499,6 @@ export interface Chat {
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
   createdAt: string;
-  toolGrants?: import('frogbot').ToolGrant[];
   deletedAt?: string | null;
 }
 /**
@@ -531,7 +530,6 @@ export interface Message {
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
   context?: import('frogbot').TurnContext;
   version?: number | null;
-  mode?: string | null;
   usage?: {
     inputTokens?: number | null;
     outputTokens?: number | null;
@@ -865,7 +863,6 @@ export interface ChatsSelect {
   deletedAt?: boolean;
 }
 /**
-  toolGrants?: boolean;
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "messages_select".
  */
@@ -889,7 +886,6 @@ export interface MessagesSelect {
   usage?:
     | boolean
     | {
-  mode?: boolean;
         inputTokens?: boolean;
         outputTokens?: boolean;
         totalTokens?: boolean;

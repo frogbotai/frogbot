@@ -439,7 +439,6 @@ export interface Message {
   usage?: {
     inputTokens?: number | null;
     outputTokens?: number | null;
-  mode?: string | null;
     totalTokens?: number | null;
     reasoningTokens?: number | null;
     cachedInputTokens?: number | null;
@@ -714,7 +713,6 @@ export interface MessagesSelect {
         cachedInputTokens?: boolean;
         lastStepInputTokens?: boolean;
         model?: boolean;
-  mode?: boolean;
         provider?: boolean;
       };
   updatedAt?: boolean;
