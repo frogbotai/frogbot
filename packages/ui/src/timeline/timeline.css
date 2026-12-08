@@ -96,7 +96,7 @@
     font-weight: 500;
   }
   .frog-timeline__scale-row--top .frog-timeline__tick-label {
-    left: var(--frog-timeline-label-width);
+    left: calc(var(--frog-timeline-label-width) + 1px);
     position: sticky;
   }
   .frog-timeline__grid--weekends .frog-timeline__tick {
