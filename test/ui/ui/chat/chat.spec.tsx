@@ -164,6 +164,7 @@ describe('Chat', () => {
     state.stop.mockReset();
     state.setMessages.mockReset();
     state.addToolOutput.mockReset();
+    state.clearError.mockReset();
     state.refresh.mockReset();
     state.executeClientTool.mockReset();
     state.fetch.mockReset();
@@ -178,6 +179,38 @@ describe('Chat', () => {
     render(<Chat {...props} chatId="chat-1" initialMessages={[message]} />);
 
     expect(state.options).toMatchObject({ id: 'chat-1', messages: [message] });
+  });
+
+  it("reconnects to the open chat's reply in progress", async () => {
+    render(<Chat {...props} chatId="chat-1" />);
+
+    state.fetch.mockResolvedValue(new Response(null, { status: 204 }));
+
+    expect(state.options).toMatchObject({ resume: true });
+    expect(
+      await state.options?.transport?.reconnectToStream({ chatId: 'chat-1', metadata: undefined }),
+    ).toBeNull();
+    expect(String(state.fetch.mock.calls[0][0])).toContain('/agents/support/chats/chat-1/stream');
+    expect(state.setMessages).not.toHaveBeenCalled();
+  });
+
+  it('reloads the messages when a dropped stream finds the reply already ended', async () => {
+    state.status = 'error';
+    render(<Chat {...props} chatId="chat-1" />);
+
+    state.fetch.mockImplementation((input: RequestInfo | URL) =>
+      Promise.resolve(
+        String(input).includes('/stream')
+          ? new Response(null, { status: 204 })
+          : Response.json({ docs: [{ ...message, chat: 'chat-1', status: 'active' }] }),
+      ),
+    );
+
+    await state.options?.transport?.reconnectToStream({ chatId: 'chat-1', metadata: undefined });
+
+    await waitFor(() => expect(state.clearError).toHaveBeenCalled());
+
+    expect(state.setMessages).toHaveBeenCalledWith([expect.objectContaining({ id: 'user-1' })]);
   });
 
   it('renders no sidebar by default', () => {
