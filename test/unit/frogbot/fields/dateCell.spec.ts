@@ -38,8 +38,10 @@ describe('date field cells', () => {
     const [group] = sanitizeVectorFields({
       collection: 'tasks',
       fields: [{ name: 'schedule', type: 'group', fields: [{ name: 'startsAt', type: 'date' }] }],
-    }) as [{ fields: (Field & { admin?: Record<string, any> })[] }];
+    });
 
-    expect(group.fields[0].admin?.components).toEqual({ Cell: FIELD_CELL });
+    expect(group).toMatchObject({
+      fields: [{ admin: { components: { Cell: FIELD_CELL } }, name: 'startsAt' }],
+    });
   });
 });
