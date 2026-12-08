@@ -8,11 +8,7 @@ const todo = (count: number) =>
   json({ groups: [{ group: { status: 'todo' }, values: { count } }] });
 
 const renderTotals = () =>
-  renderHook(
-    ({ where }: { where?: unknown }) =>
-      useBoardTotals({ api: '/api', collectionSlug: 'tasks', groupBy: 'status', where }),
-    { initialProps: {} },
-  );
+  renderHook(() => useBoardTotals({ api: '/api', collectionSlug: 'tasks', groupBy: 'status' }));
 
 describe('useBoardTotals', () => {
   afterEach(() => {
@@ -36,14 +32,13 @@ describe('useBoardTotals', () => {
       .mockResolvedValueOnce(json({ errors: [{ message: 'Forbidden' }] }, 403));
 
     vi.stubGlobal('fetch', fetch);
-    const { rerender, result } = renderTotals();
+    const { result } = renderTotals();
 
     await act(() => result.current.refresh());
 
     expect(result.current.totals).toEqual({ 'string:todo': 7 });
 
-    rerender({ where: { priority: { equals: 'high' } } });
-    await act(() => result.current.refresh());
+    await act(() => result.current.refresh({ where: { priority: { equals: 'high' } } }));
 
     expect(result.current.totals).toBeUndefined();
   });
@@ -142,5 +137,31 @@ describe('useBoardTotals registrations', () => {
     await act(() => result.current.refresh());
 
     expect(JSON.parse(fetch.mock.calls.at(-1)?.[1]?.body).values).toHaveProperty(['amount:sum']);
+  });
+});
+
+describe('useBoardTotals filters', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends the latest load's filter on later refreshes, including none once it is cleared", async () => {
+    const fetch = vi.fn().mockImplementation(() => Promise.resolve(todo(1)));
+
+    vi.stubGlobal('fetch', fetch);
+    const { result } = renderTotals();
+
+    await act(() => result.current.refresh({ where: { b: 2 } }));
+    await act(() => result.current.refresh());
+    await act(() => result.current.refresh({ where: undefined }));
+    await act(() => result.current.refresh());
+
+    expect(
+      fetch.mock.calls.map(([, init]: [string, RequestInit]) => {
+        const body = JSON.parse(String(init.body)) as { where?: unknown };
+
+        return body.where ?? null;
+      }),
+    ).toEqual([{ b: 2 }, { b: 2 }, null, null]);
   });
 });

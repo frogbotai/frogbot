@@ -47,7 +47,7 @@ describe('column totals (215)', () => {
 
     vi.stubGlobal('fetch', fetch);
     const { result } = renderHook(() =>
-      useBoardTotals({ api: '/api', collectionSlug: 'deals', groupBy: 'stage', where: undefined }),
+      useBoardTotals({ api: '/api', collectionSlug: 'deals', groupBy: 'stage' }),
     );
 
     act(() => {

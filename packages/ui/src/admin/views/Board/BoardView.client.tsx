@@ -137,7 +137,6 @@ export function BoardViewClient(props: BoardViewClientProps) {
     api: config.routes.api,
     collectionSlug: props.collectionSlug,
     groupBy: props.groupBy,
-    where: records.data?.where,
   });
 
   const { groupLabel, noValueLabel } = groupLabels(collectionConfig.fields, props.groupBy, i18n);

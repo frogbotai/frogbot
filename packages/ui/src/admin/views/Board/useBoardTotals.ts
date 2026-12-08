@@ -65,34 +65,27 @@ function toColumnValues(
 /**
  * Every column's true total from one aggregate query, with optimistic adjustments, plus the
  * totals `ColumnTotal`s `register`. Totals registered before the first load join its request; later
- * ones refetch once loaded. `refresh` takes the query a new load uses, ahead of the `where` the
- * next render passes. `adjust` moves `delta` cards into a
+ * ones refetch once loaded. Each load passes its query to `refresh`, and later refreshes reuse it. `adjust` moves `delta` cards into a
  * column, so its count, and its sums by the row's values, change at once.
  */
 export function useBoardTotals({
   api,
   collectionSlug,
   groupBy,
-  where,
 }: {
   api: string;
   collectionSlug: string;
   groupBy: string;
-  where: unknown;
 }) {
   const [summaryKey, setSummaryKey] = useState('');
   const [totals, setTotals] = useState<Record<string, number>>();
   const [values, setValues] = useState<BoardColumnValues>();
   const latest = useRef(0);
-  const whereRef = useRef(where);
+  const whereRef = useRef<unknown>(undefined);
   const loaded = useRef(false);
   const sentKey = useRef('');
   const registered = useRef(new Map<string, BoardTotal & { count: number }>());
   const registeredKey = () => [...registered.current.keys()].join(',');
-
-  useEffect(() => {
-    if (where !== undefined) whereRef.current = where;
-  });
 
   const refresh = useCallback(
     async (scope?: { where: unknown }) => {
