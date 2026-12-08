@@ -27,7 +27,7 @@ export function defaultChatTurnEventsCollection(): CollectionConfig {
         name: 'chunks',
         type: 'json',
         required: true,
-        jsonSchema: [() => ({ tsType: "import('ai').UIMessageChunk[]" })],
+        jsonSchema: [() => ({ tsType: "import('frogbot').UIMessageChunk[]" })],
       },
     ],
   };
