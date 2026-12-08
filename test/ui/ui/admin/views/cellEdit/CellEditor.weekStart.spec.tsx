@@ -64,6 +64,8 @@ it('opens the list cell date picker on admin.weekStartsOn', async () => {
 
   await waitFor(() => expect(rendered.fields.length).toBeGreaterThan(0));
   const field = rendered.fields.at(-1)?.[0];
+  const date = (field?.type === 'date' ? field.admin?.date : undefined) as
+    { overrides?: { calendarStartDay?: number } } | undefined;
 
-  expect(field?.type === 'date' && field.admin?.date?.overrides?.calendarStartDay).toBe(1);
+  expect(date?.overrides?.calendarStartDay).toBe(1);
 });
