@@ -218,14 +218,14 @@
   }
   /* A bar too short for its title is a solid chip, with the title beside it (301, 302). */
   .frog-timeline__bar[data-label-outside] {
-    background: var(--frog-timeline-bar-color, var(--color-icon-tertiary));
-    border: 1px solid var(--frog-timeline-bar-color, var(--color-icon-tertiary));
+    background: var(--frog-timeline-bar-color, var(--color-icon-secondary));
+    border: 1px solid var(--frog-timeline-bar-color, var(--color-icon-secondary));
     border-radius: 4px;
     justify-content: center;
     padding: 0;
   }
   .frog-timeline__bar[data-label-outside]:hover {
-    border-color: var(--frog-timeline-bar-color, var(--color-icon-tertiary));
+    border-color: var(--frog-timeline-bar-color, var(--color-icon-secondary));
   }
   .frog-timeline__bar[data-label-outside].fb-record--done:not(:has(.frog-timeline__chip-check)) {
     opacity: 0.5;

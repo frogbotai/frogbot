@@ -24,6 +24,7 @@ import {
   type TimelineScale,
 } from '../../../timeline/core.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
+import { pickOptionColor } from '../../fields/optionColor.js';
 import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
 import { getPath, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
@@ -145,9 +146,14 @@ export function TimelineViewClient({
     [columnState, useAsTitle],
   );
 
+  const barColor = (value: unknown) =>
+    pickOptionColor(optionColors, Array.isArray(value) ? value[0] : value) === 'gray'
+      ? undefined
+      : resolveEventColor({ optionColors, value });
+
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
     ...row,
-    color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
+    color: color ? barColor(getPath(row, color)) : undefined,
     end: readDate(row, end),
     id: String(row.id),
     start: readDate(row, start),
