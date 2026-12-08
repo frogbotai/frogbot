@@ -288,7 +288,7 @@ async function sentResponse({
       req,
       overrideAccess: true,
     })
-  ).docs as Array<{ text?: string | null; createdAt: string }>;
+  ).docs as Array<{ id: string | number; text?: string | null; createdAt: string }>;
 
   const later = reply
     ? (
