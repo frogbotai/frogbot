@@ -91,7 +91,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const panel = useRecordPanel();
   const states = useViewStates({
     collectionConfig,
-    isEmpty: rows.length === 0,
+    isEmpty: records.isEmpty,
     onCreate: props.canCreate ? () => panel.create({}) : undefined,
     records,
     variant: 'block',

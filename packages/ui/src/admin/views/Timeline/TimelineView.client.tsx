@@ -136,6 +136,7 @@ export function TimelineViewClient({
       end: new Date(Date.parse(visible.end) + DAY).toISOString(),
       key: `${scale}:${visible.start}`,
       start: new Date(Date.parse(visible.start) - DAY).toISOString(),
+      visible: { end: visible.end, start: visible.start },
     };
   };
 
@@ -159,7 +160,7 @@ export function TimelineViewClient({
   const rows = records.data?.rows ?? [];
   const states = useViewStates({
     collectionConfig,
-    isEmpty: rows.length === 0,
+    isEmpty: records.isEmpty,
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,

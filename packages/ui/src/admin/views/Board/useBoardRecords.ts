@@ -2,14 +2,19 @@
 
 import { useConfig, useListQuery } from '@payloadcms/ui';
 import type { PopulateType, Where } from 'payload';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { BoardColumnStatus } from '../../../board/BoardColumn.js';
 import { getPath } from '../cells.js';
 import { buildGroupWhere, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { findRecords } from '../records/findRecords.js';
-import { useViewRecords, type ViewRecords } from '../records/useViewRecords.js';
+import {
+  isRetryable,
+  useViewRecords,
+  VIEW_RETRY_DELAY,
+  type ViewRecords,
+} from '../records/useViewRecords.js';
 import { buildViewSearchWhere } from '../records/viewSearch.js';
 import type { BoardRow } from './BoardDocumentCard.js';
 
@@ -44,6 +49,8 @@ export type BoardRecordsResult = ViewRecords<BoardRecords> & {
   columnStatus: (skeleton: boolean) => Record<string, BoardColumnStatus>;
   /** Loads one column's page: page 1 replaces its cards, later pages append them. */
   fetchColumn: (key: string, page: number) => Promise<void>;
+  /** No cards loaded and no column failed. */
+  isEmpty: boolean;
   rows: BoardRow[];
   setRows: (update: (rows: BoardRow[]) => BoardRow[]) => void;
 };
@@ -92,6 +99,7 @@ export function useBoardRecords({
     });
 
   const load = async (signal: AbortSignal): Promise<BoardRecords> => {
+    const loadId = ++loads.current;
     const searchWhere = await buildViewSearchWhere({
       apiRoute: api,
       collectionConfig,
@@ -102,8 +110,6 @@ export function useBoardRecords({
 
     const clauses = [filter, query.where, searchWhere].filter(Boolean) as Where[];
     const where = clauses.length > 1 ? { and: clauses } : clauses[0];
-
-    const loadId = ++loads.current;
 
     onLoad?.(where);
 
@@ -152,7 +158,10 @@ export function useBoardRecords({
     placeholder: (previous) => previous,
   });
 
-  const { data, setData } = records;
+  const { data, retry, setData } = records;
+  const latest = useRef(data);
+
+  latest.current = data;
   const setRows = useCallback(
     (update: (rows: BoardRow[]) => BoardRow[]) =>
       setData((current) => ({ ...current, rows: update(current.rows) })),
@@ -160,14 +169,22 @@ export function useBoardRecords({
   );
 
   const fetchColumn = async (key: string, page: number) => {
-    if (!data) return;
+    const current = latest.current;
 
-    const { loadId } = data;
+    if (!current) return;
+
+    const { loadId } = current;
+
+    if (loadId !== loads.current) {
+      if (page === 1) retry();
+
+      return;
+    }
 
     if (page > 1) setLoadingMore((current) => ({ ...current, [key]: true }));
 
     try {
-      const result = await fetchPage(data.where, key, page);
+      const result = await fetchPage(current.where, key, page);
       const inColumn = (row: BoardRow) => result.docs.some(({ id }) => id === row.id);
 
       setData((current) =>
@@ -213,10 +230,35 @@ export function useBoardRecords({
     }
   };
 
+  const fetchLatest = useRef(fetchColumn);
+
+  fetchLatest.current = fetchColumn;
+
+  const failed = Object.entries(data?.columns ?? {}).filter(([, column]) => column.error);
+  const failedKey = data ? JSON.stringify([data.loadId, failed.map(([key]) => key)]) : '';
+
+  useEffect(() => {
+    if (!failed.length) return undefined;
+
+    const again = (key: string) => void fetchLatest.current(key, 1).catch(() => undefined);
+    const timers = failed
+      .filter(([, column]) => isRetryable(column.error))
+      .map(([key]) => window.setTimeout(() => again(key), VIEW_RETRY_DELAY));
+
+    const online = () => failed.forEach(([key]) => again(key));
+
+    window.addEventListener('online', online);
+
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      window.removeEventListener('online', online);
+    };
+  }, [failedKey]);
+
   const columnStatus = (skeleton: boolean) =>
     Object.fromEntries(
       keys.flatMap((key): [string, BoardColumnStatus][] => {
-        if (records.status === 'loading') return skeleton ? [[key, 'loading']] : [];
+        if (records.status === 'loading') return [[key, skeleton ? 'loading' : 'pending']];
         if (data?.columns[key]?.error) return [[key, 'error']];
         if (loadingMore[key]) return [[key, 'loading-more']];
 
@@ -224,5 +266,14 @@ export function useBoardRecords({
       }),
     );
 
-  return { ...records, columnStatus, fetchColumn, rows: data?.rows ?? [], setRows };
+  const rows = data?.rows ?? [];
+
+  return {
+    ...records,
+    columnStatus,
+    fetchColumn,
+    isEmpty: rows.length === 0 && failed.length === 0,
+    rows,
+    setRows,
+  };
 }

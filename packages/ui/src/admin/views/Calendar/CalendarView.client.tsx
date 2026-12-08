@@ -207,7 +207,7 @@ export function CalendarViewClient({
   const rows = records.data?.rows ?? [];
   const states = useViewStates({
     collectionConfig,
-    isEmpty: rows.length === 0,
+    isEmpty: records.isEmpty,
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,

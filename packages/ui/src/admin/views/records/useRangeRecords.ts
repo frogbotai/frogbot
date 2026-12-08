@@ -8,8 +8,16 @@ import { findRecords } from './findRecords.js';
 import { useViewRecords, type ViewRecords } from './useViewRecords.js';
 import { buildViewSearchWhere } from './viewSearch.js';
 
-/** A date range a view shows, keyed by what it is, such as `week:2026-09-06`. */
-export type RecordRange = { end: string; key: string; start: string };
+/**
+ * A date range a view loads, keyed by what it is, such as `week:2026-09-06`. `visible` is the part
+ * on screen when the view loads a padded range; it decides emptiness and where the next record is.
+ */
+export type RecordRange = {
+  end: string;
+  key: string;
+  start: string;
+  visible?: { end: string; start: string };
+};
 
 /** What a ranged view loads: its rows, whether the limit cut them, and the next record's date. */
 export type RangeRecords<T> = {
@@ -41,11 +49,13 @@ export type UseRangeRecordsProps<T extends Dated> = {
 };
 
 export type RangeRecordsResult<T extends Dated> = ViewRecords<RangeRecords<T>> & {
+  /** Whether no loaded row touches the visible range. */
+  isEmpty: boolean;
   setRows: (update: (rows: T[]) => T[]) => void;
 };
 
 /** Whether a row's dates touch a range, so a range change keeps only what still belongs. */
-export function overlaps({ end, start }: Dated, range: RecordRange): boolean {
+export function overlaps({ end, start }: Dated, range: { end: string; start: string }): boolean {
   const first = start ? Date.parse(start) : Number.NaN;
   const last = end ? Date.parse(end) : first;
 
@@ -94,7 +104,7 @@ export function useRangeRecords<T extends Dated>({
         limit: 1,
         select: setPath(start, true),
         sort: start,
-        where: { and: [filter, { [start]: { greater_than: after } }].filter(Boolean) },
+        where: { and: [filter, { [start]: { greater_than_equal: after } }].filter(Boolean) },
       },
       signal,
     ).catch(() => undefined);
@@ -110,35 +120,40 @@ export function useRangeRecords<T extends Dated>({
     return { hasAny: any, next: undefined };
   };
 
-  const loadRange = (target: RecordRange) => async (signal: AbortSignal) => {
-    const searchWhere = await buildViewSearchWhere({
-      apiRoute: api,
-      collectionConfig,
-      index: searchIndex,
-      search: query.search,
-      signal,
-    });
+  const loadRange =
+    (target: RecordRange, prefetching = false) =>
+    async (signal: AbortSignal): Promise<RangeRecords<T>> => {
+      const searchWhere = await buildViewSearchWhere({
+        apiRoute: api,
+        collectionConfig,
+        index: searchIndex,
+        search: query.search,
+        signal,
+      });
 
-    const result = await fetchDocs(
-      {
-        depth: 1,
-        limit,
-        pagination: false,
-        where: { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) },
-      },
-      signal,
-    );
+      const result = await fetchDocs(
+        {
+          depth: 1,
+          limit,
+          pagination: false,
+          where: { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) },
+        },
+        signal,
+      );
 
-    const quiet = !searchWhere && !hasActiveFilters;
+      const rows = result.docs.map(normalize);
+      const shown = target.visible ?? target;
+      const quiet = !searchWhere && !hasActiveFilters;
+      const empty = !rows.some((row) => overlaps(row, shown));
 
-    return {
-      ...(result.docs.length === 0 && quiet ? await findNext(target.end, signal) : {}),
-      rows: result.docs.map(normalize),
-      truncated:
-        (result.totalDocs ?? result.docs.length) > result.docs.length ||
-        result.docs.length >= limit,
+      return {
+        ...(empty && quiet && !prefetching ? await findNext(shown.end, signal) : {}),
+        rows,
+        truncated:
+          (result.totalDocs ?? result.docs.length) > result.docs.length ||
+          result.docs.length >= limit,
+      };
     };
-  };
 
   const records = useViewRecords<RangeRecords<T>>({
     enabled: Boolean(range),
@@ -150,7 +165,10 @@ export function useRangeRecords<T extends Dated>({
 
       return kept.length ? { rows: kept, truncated: false } : undefined;
     },
-    prefetch: neighbours.map((item) => ({ key: `${item.key}|${queryKey}`, load: loadRange(item) })),
+    prefetch: neighbours.map((item) => ({
+      key: `${item.key}|${queryKey}`,
+      load: loadRange(item, true),
+    })),
   });
 
   const { setData } = records;
@@ -160,5 +178,8 @@ export function useRangeRecords<T extends Dated>({
     [setData],
   );
 
-  return { ...records, setRows };
+  const shown = range ? (range.visible ?? range) : undefined;
+  const isEmpty = !shown || !(records.data?.rows ?? []).some((row) => overlaps(row, shown));
+
+  return { ...records, isEmpty, setRows };
 }

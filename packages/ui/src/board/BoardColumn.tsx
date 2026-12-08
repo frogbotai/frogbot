@@ -21,10 +21,10 @@ const ROW_GAP = 8;
 const SKELETON_CARDS = 4;
 
 /**
- * A column's load state: first load, the next page loading, a refetch with old cards on screen,
- * or failed. A column with no status is ready.
+ * A column's load state: first load before its skeleton shows, first load, the next page
+ * loading, a refetch with old cards on screen, or failed. A column with no status is ready.
  */
-export type BoardColumnStatus = 'error' | 'loading' | 'loading-more' | 'refreshing';
+export type BoardColumnStatus = 'error' | 'loading' | 'loading-more' | 'pending' | 'refreshing';
 
 function SkeletonCard() {
   return (
@@ -119,6 +119,7 @@ export function BoardColumn<T>({
 
   const isEmpty = rows.length === 0;
   const loading = status === 'loading' && isEmpty && count !== 0;
+  const waiting = status === 'pending' || status === 'refreshing';
   const failed = status === 'error' && isEmpty;
 
   useEffect(() => {
@@ -151,7 +152,7 @@ export function BoardColumn<T>({
   return (
     <section
       aria-label={label}
-      aria-busy={loading || status === 'refreshing' || undefined}
+      aria-busy={loading || waiting || undefined}
       className={`frog-board__column${placement ? ' frog-board__column--placing' : ''}${status === 'refreshing' ? ' frog-board__column--refreshing' : ''}`}
       ref={drop.setNodeRef}
     >
@@ -192,7 +193,7 @@ export function BoardColumn<T>({
             ))
           : null}
         {failed ? <div className="frog-board__column-error">{error}</div> : null}
-        {isEmpty && !placement && !loading && !failed && status !== 'refreshing' ? (
+        {isEmpty && !placement && !loading && !failed && !waiting ? (
           <div className="frog-board__empty">{emptyLabel}</div>
         ) : null}
         <div
