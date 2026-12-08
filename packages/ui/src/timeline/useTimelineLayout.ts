@@ -8,8 +8,8 @@ import {
   type TimelineBar,
   type TimelineDateOnly,
   type TimelineItem,
+  type TimelineMode,
   type TimelineRange,
-  type TimelineScale,
 } from './core.js';
 import {
   BAR_GAP,
@@ -54,7 +54,7 @@ export type TimelineBandLayout<T extends TimelineItem> = {
 export function useTrackMetrics(
   grid: RefObject<HTMLElement | null>,
   days: number,
-  mode: TimelineScale,
+  mode: TimelineMode,
 ) {
   const [metrics, setMetrics] = useState({ font: '', width: 0 });
 
@@ -97,12 +97,12 @@ type LayoutInput<T extends TimelineItem> = {
   hasAside: boolean;
   isDone?: (item: T) => boolean;
   items: T[];
-  mode: TimelineScale;
+  mode: TimelineMode;
   ordered: boolean;
   range: TimelineRange;
 };
 
-function measureBar(days: number, first: number, dayWidth: number, mode: TimelineScale) {
+function measureBar(days: number, first: number, dayWidth: number, mode: TimelineMode) {
   const marker = days === 1 && dayWidth < MARKER_WIDTH;
 
   if (marker) {

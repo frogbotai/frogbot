@@ -7,6 +7,24 @@ Add a timeline entry to `admin.views` to show each document as a bar from its st
 
 See the complete [Collection views reference](/configuration/collections#collection-views).
 
+The smallest timeline needs only a start date field:
+
+```ts
+views: [{ type: 'timeline', start: 'startDate', end: 'dueDate' }]
+```
+
+It already draws readable bars and labels, the today line and weekend shading, and opens on Week.
+
+## Common options
+
+| Setting | What it does |
+| --- | --- |
+| `end` | The date field each bar ends on. Without it, bars are one day long. |
+| `groupBy` | Splits the timeline into bands, as columns split a board. |
+| `color` | Tints each bar with its select or radio option's color. |
+| `defaultMode` | The zoom level a new user opens on. |
+| `defaultFields` | Fields in the bar's hover card. |
+
 ## Timeline properties
 
 | Property | Type | Required / default | Behavior |
@@ -17,10 +35,10 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `icon` | `AdminIcon` | No; `'timeline'` | Icon on the view's tab. |
 | `start` | `string` | Yes | Dot path to the date field each bar starts on. |
 | `end` | `string` | No | Dot path to the date field each bar ends on. Without it, every bar is one day long and can't be resized. |
-| `groupBy` | `string` | No | Dot path to the field that splits the timeline into bands. It takes the same fields as a [board's `groupBy`](/admin/collection-board). Without it, the timeline has one band. |
+| `groupBy` | `string` | No | Dot path to the field that splits the timeline into bands. It takes the same fields as a [board's `groupBy`](/admin/collection-board). Without it, the timeline has one band. A select or radio field's bands follow its option order: reorder the options to reorder the bands. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each bar takes its option's color, and options without one are gray. |
-| `modes` | `TimelineMode[]` | No; `['week', 'month', 'day']` | Zoom levels people can switch between, in display order. Each is `'day'`, `'week'` or `'month'`. The address bar carries the current one as `?mode=`. |
-| `defaultMode` | `TimelineMode` | No; the first of `modes` | The zoom level a person who hasn't picked one opens on. Must be one of `modes`. |
+| `modes` | `TimelineMode[]` | No; `['day', 'week', 'month']` | Zoom levels people can switch between, in button order. Each is `'day'`, `'week'` or `'month'`, labelled Day, Week and Month in the admin language. The address bar carries the current one as `?mode=`. Same key as the [calendar's](/admin/collection-calendar). |
+| `defaultMode` | `TimelineMode` | No; `'week'` | The zoom level a person who hasn't picked one opens on. Must be one of `modes`; button order doesn't change it. |
 | `filter` | `Where` | No | Invisible base filter applied to every timeline query, as plain data. |
 | `defaultFields` | `string[]` | No | Fields shown in the bar's hover card, drawn as in the list. The first also shows at the right end of a bar wide enough for it, such as an assignee's initials. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No; bars stack by start date | Orders the bars within each band, top first, with ties by start date. A bar still moves down a row only when it would overlap one above it. |
@@ -57,12 +75,14 @@ export const Tasks: CollectionConfig = {
         end: 'dueDate',
         groupBy: 'project',
         color: 'status',
+        defaultFields: ['assignee'],
       },
     ],
   },
   fields: [
     { name: 'title', type: 'text', required: true },
     { name: 'project', type: 'relationship', relationTo: 'projects' },
+    { name: 'assignee', type: 'relationship', relationTo: 'users' },
     { name: 'status', type: 'select', options: ['todo', 'in-progress', 'done'] },
     { name: 'startDate', type: 'date' },
     { name: 'dueDate', type: 'date' },
@@ -138,3 +158,52 @@ Click a bar, or focus it and press Enter, to open the record in the [record pane
 The selected mode and date are saved per user and view. URL values take precedence over saved preferences, which take precedence over the configured defaults.
 
 With the collection's [`admin.useAsDone`](/configuration/collections#done-records) set, done records show a green check and a muted title. The record open in the panel shows the shared selected style.
+
+## Build your own timeline
+
+`@frogbotai/ui` exports the timeline's building blocks, as it does the board's and calendar's: `Timeline` and its props, the `useTimeline` hook for drag and resize state, and the pure helpers `getTimelineRange`, `layoutTimelineBars`, `moveTimelineItem` and `resizeTimelineItem` with their types (`TimelineItem`, `TimelineMode`, `TimelineRange`, `TimelineBar`, `TimelineChange`). Use them in a [custom view](/custom-components/custom-views#collection-views).
+
+`Timeline` calls `useTimeline` itself, so a custom bar body gets moving, resizing and rollback on a failed save for free:
+
+```tsx
+'use client';
+import { Timeline, type TimelineItem, type TimelineMode } from '@frogbotai/ui';
+import { useState } from 'react';
+
+type Task = TimelineItem & { title: string; owner?: string };
+
+export function TaskTimeline({ tasks, save }: { tasks: Task[]; save: (task: Task) => Promise<void> }) {
+  const [date, setDate] = useState(() => new Date().toISOString());
+  const [mode, setMode] = useState<TimelineMode>('week');
+
+  return (
+    <Timeline
+      items={tasks}
+      timeZone="UTC"
+      date={date}
+      onNavigate={setDate}
+      mode={mode}
+      modes={['day', 'week', 'month']}
+      onSetMode={setMode}
+      getLabel={(task) => task.title}
+      onMove={({ item, start, end }) => save({ ...item, start, end })}
+      onResize={({ item, start, end }) => save({ ...item, start, end })}
+      renderBar={(task) => <Bar task={task} />}
+    />
+  );
+}
+
+function Bar({ task }: { task: Task }) {
+  return <span>{task.title}{task.owner ? ` · ${task.owner}` : ''}</span>;
+}
+```
+
+For a fully custom grid, call `useTimeline` and the helpers directly instead of rendering `Timeline`, so there is one drag state:
+
+```tsx
+const range = getTimelineRange({ date, mode: 'week', timeZone, weekStartsOn: 1 });
+const timeline = useTimeline({ items, timeZone, onMove: save, onResize: save });
+const { bars, rows } = layoutTimelineBars(timeline.items, range); // options: dateOnly, minDays, ordered, reserve
+// Draw each bar from day bar.first to bar.last on row bar.row, and start a drag with
+// onPointerDown={(event) => timeline.begin(bar.item, 'move', event, dayWidth)}
+```

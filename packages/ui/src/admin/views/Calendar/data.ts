@@ -20,6 +20,11 @@ export type CalendarPreferenceValue = {
   mode?: string;
 };
 
+/** The mode buttons' labels in the admin language, for the calendar and timeline headers. */
+export function getModeLabels(t: (key: string) => string): Record<CalendarMode, string> {
+  return { day: t('frogbot:modeDay'), month: t('frogbot:modeMonth'), week: t('frogbot:modeWeek') };
+}
+
 /** A calendar's modes when its view sets none. */
 export const CALENDAR_MODES: CalendarMode[] = ['month', 'week', 'day'];
 

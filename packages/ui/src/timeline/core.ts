@@ -4,12 +4,14 @@ import { addDays, addMonths, format, startOfMonth, startOfWeek } from 'date-fns'
 import { dayKey, parseCalendarDate } from '../calendar/core/index.js';
 import { moveCalendarEvent } from '../calendar/useCalendar.js';
 
-export type TimelineScale = 'day' | 'month' | 'week';
+/** A timeline zoom level: how much time the track shows at once. */
+export type TimelineMode = 'day' | 'month' | 'week';
 
-export const TIMELINE_SCALES: TimelineScale[] = ['week', 'month', 'day'];
+/** The modes a timeline offers when it's given none, small to large. */
+export const TIMELINE_MODES: TimelineMode[] = ['day', 'week', 'month'];
 
-/** The narrowest a day may get at each scale, in px; wider screens stretch the days to fit. */
-export const TIMELINE_DAY_WIDTH: Record<TimelineScale, number> = { day: 72, month: 12, week: 24 };
+/** The narrowest a day may get in each mode, in px; wider screens stretch the days to fit. */
+export const TIMELINE_DAY_WIDTH: Record<TimelineMode, number> = { day: 72, month: 12, week: 24 };
 
 /** The days a timeline shows, as `yyyy-MM-dd` keys in its zone, and the instants around them. */
 export type TimelineRange = {
@@ -63,26 +65,26 @@ function shiftKey(key: string, days: number): string {
 }
 
 /**
- * The days a scale shows around `date`: two weeks from its week by day, eight weeks from two weeks
+ * The days a mode shows around `date`: two weeks from its week by day, eight weeks from two weeks
  * before its week by week, and three months from its month by month.
  */
 export function getTimelineRange({
   date,
-  scale,
+  mode,
   timeZone = 'UTC',
   weekStartsOn = 0,
 }: {
   date: string;
-  scale: TimelineScale;
+  mode: TimelineMode;
   timeZone?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 }): TimelineRange {
   const zoned = parseCalendarDate(date, timeZone);
   const week = startOfWeek(zoned, { weekStartsOn });
   const start =
-    scale === 'month' ? startOfMonth(zoned) : scale === 'week' ? addDays(week, -14) : week;
+    mode === 'month' ? startOfMonth(zoned) : mode === 'week' ? addDays(week, -14) : week;
 
-  const end = scale === 'month' ? addMonths(start, 3) : addDays(start, scale === 'week' ? 56 : 14);
+  const end = mode === 'month' ? addMonths(start, 3) : addDays(start, mode === 'week' ? 56 : 14);
 
   const days: string[] = [];
 
@@ -100,19 +102,19 @@ export function getTimelineRange({
 export function stepTimelineDate({
   date,
   direction,
-  scale,
+  mode,
   timeZone = 'UTC',
 }: {
   date: string;
   direction: 1 | -1;
-  scale: TimelineScale;
+  mode: TimelineMode;
   timeZone?: string;
 }): string {
   const zoned = parseCalendarDate(date, timeZone);
   const next =
-    scale === 'month'
+    mode === 'month'
       ? addMonths(zoned, direction)
-      : addDays(zoned, direction * (scale === 'week' ? 28 : 7));
+      : addDays(zoned, direction * (mode === 'week' ? 28 : 7));
 
   return new Date(next.getTime()).toISOString();
 }
@@ -239,7 +241,7 @@ export function getNowOffset({
   timeZone,
 }: {
   days: string[];
-  mode: TimelineScale;
+  mode: TimelineMode;
   now: number;
   timeZone: string;
 }): number | undefined {

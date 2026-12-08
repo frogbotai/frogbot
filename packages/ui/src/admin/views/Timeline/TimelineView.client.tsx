@@ -21,11 +21,11 @@ import {
   getTimelineRange,
   stepTimelineDate,
   type TimelineDateOnly,
-  type TimelineScale,
+  type TimelineMode,
 } from '../../../timeline/core.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
-import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
+import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
 import { getPath, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
@@ -100,8 +100,8 @@ export function TimelineViewClient({
   groups,
   noValueLabel,
   optionColors,
-  scale,
-  scales,
+  mode,
+  modes,
   searchIndex,
   sort,
   start,
@@ -118,8 +118,8 @@ export function TimelineViewClient({
   groups?: ResolvedGroup[];
   noValueLabel: string;
   optionColors?: Record<string, OptionColor>;
-  scale: TimelineScale;
-  scales: TimelineScale[];
+  mode: TimelineMode;
+  modes: TimelineMode[];
   /** The collection's lexical search index, ORed into search as ranked matches. */
   searchIndex?: string;
   /** The view's `defaultSort`, which also orders the bars within each band. */
@@ -160,11 +160,11 @@ export function TimelineViewClient({
   });
 
   const toRange = (value: string, zone: string): RecordRange => {
-    const visible = getTimelineRange({ date: value, scale, timeZone: zone });
+    const visible = getTimelineRange({ date: value, mode, timeZone: zone });
 
     return {
       end: new Date(Date.parse(visible.end) + DAY).toISOString(),
-      key: `${scale}:${visible.start}`,
+      key: `${mode}:${visible.start}`,
       start: new Date(Date.parse(visible.start) - DAY).toISOString(),
       visible: { end: visible.end, start: visible.start },
     };
@@ -176,7 +176,7 @@ export function TimelineViewClient({
     limit: LIMIT,
     neighbours: timeZone
       ? ([-1, 1] as const).map((direction) =>
-          toRange(stepTimelineDate({ date, direction, scale, timeZone }), timeZone),
+          toRange(stepTimelineDate({ date, direction, mode, timeZone }), timeZone),
         )
       : [],
     normalize: normalizeRow,
@@ -205,7 +205,7 @@ export function TimelineViewClient({
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     rangeLabel: timeZone
-      ? `in ${formatTimelineRange(getTimelineRange({ date, scale, timeZone }))}`
+      ? `in ${formatTimelineRange(getTimelineRange({ date, mode, timeZone }))}`
       : undefined,
     ranged: records.data?.hasAny,
     records,
@@ -365,7 +365,7 @@ export function TimelineViewClient({
               )
             }
             onResize={save('resized')}
-            onSetScale={(value) => navigate('mode', value)}
+            onSetMode={(value) => navigate('mode', value)}
             ordered={Boolean(sort)}
             overlay={states.overlay}
             refreshing={states.refreshing}
@@ -400,8 +400,9 @@ export function TimelineViewClient({
                 <TimelineBarBody done={isRecordDone(row, useAsDone)} title={titleOf(row)} />
               )
             }
-            scale={scale}
-            scales={scales}
+            mode={mode}
+            modeLabels={getModeLabels(t)}
+            modes={modes}
             status={states.status}
             timeZone={timeZone}
           />

@@ -2,8 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CalendarHeader } from '../../../packages/ui/src/calendar/CalendarHeader.js';
-import type { TimelineItem } from '../../../packages/ui/src/timeline/core.js';
-import { Timeline, type TimelineProps } from '../../../packages/ui/src/timeline/Timeline.js';
+import { Timeline, type TimelineItem, type TimelineProps } from '../../../packages/ui/src/index.js';
 
 type Task = TimelineItem & { band: string; title: string };
 
@@ -40,7 +39,7 @@ function renderTimeline(props: Partial<TimelineProps<Task>> = {}) {
       getBand={(task) => task.band}
       items={tasks}
       renderBar={(task) => task.title}
-      scale="day"
+      mode="day"
       timeZone="UTC"
       {...props}
     />,
@@ -122,7 +121,7 @@ describe('timeline UI', () => {
 
     unmount();
 
-    const week = renderTimeline({ scale: 'week' });
+    const week = renderTimeline({ mode: 'week' });
 
     expect(week.container.querySelector('.frog-timeline__now-pill')?.textContent).toBe('17');
     expect(week.container.querySelectorAll('.frog-timeline__now')).toHaveLength(1);
@@ -386,18 +385,25 @@ describe('timeline UI', () => {
     expect(bar('Write copy').className).toContain('frog-timeline__bar--editable');
   });
 
-  it('navigates and switches scale from the shared calendar header', () => {
+  it('navigates and switches mode from the shared calendar header', () => {
     const onNavigate = vi.fn();
-    const onSetScale = vi.fn();
-    const { container } = renderTimeline({ onNavigate, onSetScale, scale: 'week' });
+    const onSetMode = vi.fn();
+    const { container } = renderTimeline({ onNavigate, onSetMode, mode: 'week' });
 
     expect(container.querySelectorAll('.frog-timeline__tick')).toHaveLength(8);
 
     fireEvent.click(screen.getByLabelText('Next'));
-    fireEvent.click(screen.getByRole('button', { name: 'month' }));
+
+    expect(
+      [...container.querySelectorAll('.frog-calendar__modes button')].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(['Day', 'Week', 'Month']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
 
     expect(onNavigate.mock.calls[0][0]).toMatch(/^2026-07-15/);
-    expect(onSetScale).toHaveBeenCalledWith('month');
+    expect(onSetMode).toHaveBeenCalledWith('month');
   });
 
   it('draws one unlabeled band without bands and clips bars at the range', () => {
@@ -419,6 +425,24 @@ describe('timeline UI', () => {
     expect(bar('Long').className).toContain('frog-timeline__bar--clipped-start');
     expect(bar('Long').className).toContain('frog-timeline__bar--clipped-end');
     expect(bar('Long').querySelectorAll('.frog-timeline__resize')).toHaveLength(0);
+  });
+
+  it('labels the mode buttons from translations, in the order given', () => {
+    const { container } = renderTimeline({
+      mode: 'week',
+      modeLabels: { day: 'Tag', month: 'Monat', week: 'Woche' },
+      modes: ['month', 'week'],
+    });
+
+    expect(
+      [...container.querySelectorAll('.frog-calendar__modes button')].map((button) => [
+        button.textContent,
+        button.getAttribute('aria-pressed'),
+      ]),
+    ).toEqual([
+      ['Monat', 'false'],
+      ['Woche', 'true'],
+    ]);
   });
 
   it('keeps the calendar header label unless given one', () => {

@@ -70,7 +70,7 @@ export type ViewConfig = {
   access?: ViewAccess;
   /**
    * The fields the view shows by default: list columns, card and chip lines, or a timeline bar's
-   * tooltip, in order. People can change them; their choice is saved per user and view.
+   * hover card (the first also inside wide bars), in order. People can change them; their choice is saved per user and view.
    * @default the collection's first fields
    * @example ['title', 'assignee', 'dueDate']
    */
@@ -246,11 +246,17 @@ export type CalendarView = ViewConfig & {
   type: 'calendar';
 };
 
+/** A timeline zoom level: `day` shows two weeks by day, `week` eight weeks, `month` three months. */
 export type TimelineMode = 'day' | 'month' | 'week';
 
+/**
+ * Records as bars from a start date to an end date, in bands. The minimal config is
+ * `{ type: 'timeline', start: 'startDate', end: 'dueDate' }`; labels, chips, the today line and
+ * weekend shading need no options.
+ */
 export type TimelineView = ViewConfig & {
   /**
-   * A select or radio field whose option colors tint each bar.
+   * A select or radio field whose option colors tint each bar. Same key as the board and calendar.
    * @default no tint
    */
   color?: string;
@@ -265,8 +271,9 @@ export type TimelineView = ViewConfig & {
       Bar?: FrogBotComponent;
     };
   /**
-   * The mode a user who hasn't chosen opens on. Must be one of `modes`.
-   * @default the first of `modes`
+   * The zoom level a user who hasn't chosen opens on. Must be one of `modes`. Same key as the
+   * calendar's.
+   * @default 'week'
    */
   defaultMode?: TimelineMode;
   /**
@@ -275,14 +282,15 @@ export type TimelineView = ViewConfig & {
    */
   end?: string;
   /**
-   * The field the timeline splits into bands, as on a board.
+   * The field the timeline splits into bands, as on a board. A select or radio field's bands
+   * follow its option order; reorder the options to reorder the bands.
    * @default one band
    */
   groupBy?: string;
   /**
-   * The zoom levels people can switch between, in order: `day` shows two weeks by day, `week`
-   * eight weeks by week, `month` a few months by month.
-   * @default ['week', 'month', 'day']
+   * The zoom levels people can switch between, in button order: `day` shows two weeks by day,
+   * `week` eight weeks by week, `month` three months by month. Same key as the calendar's.
+   * @default ['day', 'week', 'month']
    */
   modes?: TimelineMode[];
   /** The date field each bar starts on. */

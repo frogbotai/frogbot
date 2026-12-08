@@ -441,7 +441,7 @@ test.describe('editing', () => {
     await expect(bar(page, tasks.plan.title)).toHaveCount(0);
     await expect(bar(page, tasks.dueOnly.title)).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'month' }).click();
+    await page.getByRole('button', { name: 'Month' }).click();
     await expect(page).toHaveURL(/mode=month/);
     await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 1 – Nov 30, 2026');
 

@@ -81,7 +81,7 @@ describe('view config validation', () => {
     expect(
       problems({ type: 'timeline', start: 'due', modes: ['week'], defaultMode: 'weak' }),
     ).toEqual([
-      '[frogbot] Collection "tasks" timeline view "timeline" has defaultMode "weak", which is not one of its modes (week). Did you mean "week"?',
+      '[frogbot] Collection "tasks" timeline view "timeline" has defaultMode "weak", which is not one of its modes (week). Add it to modes or pick one of them. Did you mean "week"?',
     ]);
   });
 

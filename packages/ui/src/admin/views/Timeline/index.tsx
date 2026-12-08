@@ -3,7 +3,7 @@ import { type AdminViewServerProps, getFieldByPath } from 'payload';
 import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
-import { TIMELINE_SCALES } from '../../../timeline/core.js';
+import { TIMELINE_MODES } from '../../../timeline/core.js';
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { resolveBoardGroupBy } from '../Board/data.js';
@@ -49,11 +49,11 @@ export async function TimelineView(input: AdminViewServerProps) {
   const queryMode = typeof urlQuery.mode === 'string' ? urlQuery.mode : undefined;
   const queryDate = typeof urlQuery.date === 'string' ? urlQuery.date : undefined;
   const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
-  const scales = pickModes(timeline.modes, TIMELINE_SCALES);
+  const modes = pickModes(timeline.modes, TIMELINE_MODES);
 
-  const scale = resolveCalendarMode({
-    configuredModes: scales,
-    defaultMode: timeline.defaultMode,
+  const mode = resolveCalendarMode({
+    configuredModes: modes,
+    defaultMode: timeline.defaultMode ?? 'week',
     preferenceMode: preferenceValue?.mode,
     queryMode,
   });
@@ -134,14 +134,14 @@ export async function TimelineView(input: AdminViewServerProps) {
       showEmptyState={false}
       preference={setup.preference}
       preferenceKey={setup.preferenceKey}
-      query={{ ...setup.query, date, mode: scale }}
+      query={{ ...setup.query, date, mode }}
       view={timeline}
       views={views}
     >
       <CalendarPreference
         collectionSlug={collectionSlug}
         date={queryDate === undefined ? undefined : date}
-        mode={queryMode === undefined ? undefined : scale}
+        mode={queryMode === undefined ? undefined : mode}
         viewSlug={timeline.slug}
       />
       <TimelineViewClient
@@ -160,8 +160,8 @@ export async function TimelineView(input: AdminViewServerProps) {
         groups={groups}
         noValueLabel={req.i18n.t('general:noValue')}
         optionColors={colorField ? getOptionColors(colorField) : undefined}
-        scale={scale}
-        scales={scales}
+        mode={mode}
+        modes={modes}
         searchIndex={pickLexicalIndex(collectionConfig)}
         sort={
           Array.isArray(timeline.defaultSort)

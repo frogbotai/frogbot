@@ -23,12 +23,12 @@ import {
   layoutTimelineBars,
   stepTimelineDate,
   TIMELINE_DAY_WIDTH,
-  TIMELINE_SCALES,
+  TIMELINE_MODES,
   type TimelineDateOnly,
   type TimelineEdge,
   type TimelineItem,
+  type TimelineMode,
   type TimelineRange,
-  type TimelineScale,
 } from './core.js';
 import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
 import { BAR_GAP, minBarWidth } from './labels.js';
@@ -51,7 +51,9 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   isCurrent?: (item: T) => boolean;
   /** Whether bars can be resized. Turn it off when there is no end date to save. */
   canResize?: boolean;
+  /** A date in the range to show, as an ISO string; the mode decides the range around it. */
   date: string;
+  /** Which of the items' dates are date-only values, read on their UTC day. */
   dateOnly?: TimelineDateOnly;
   /** The band an item belongs to, by key. Items in no listed band are not shown. */
   getBand?: (item: T) => string;
@@ -64,9 +66,12 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   isDone?: (item: T) => boolean;
   /** Draws skeleton bars in every band while the first records load. */
   loading?: boolean;
+  /** Called with the new date when the header's arrows or Today move the range. */
   onNavigate?: (date: string) => void;
+  /** Called when a bar is clicked, or focused and Enter pressed, without a drag. */
   onOpen?: (item: T, event: MouseEvent | KeyboardEvent) => void;
-  onSetScale?: (scale: TimelineScale) => void;
+  /** Called with the mode a header button picks. */
+  onSetMode?: (mode: TimelineMode) => void;
   /** Stacks each band's bars in the order of `items`, such as a configured sort, not by start. */
   ordered?: boolean;
   /** Drawn at the right end inside a bar when the title leaves 64px or more, such as an assignee. */
@@ -78,10 +83,15 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   overlay?: ReactNode;
   /** Dims the bars on screen while newer ones load. */
   refreshing?: boolean;
-  scale: TimelineScale;
-  scales?: TimelineScale[];
+  /** The zoom level shown. */
+  mode: TimelineMode;
+  /** Translated labels for the mode buttons. @default 'Day', 'Week', 'Month' */
+  modeLabels?: Partial<Record<TimelineMode, string>>;
+  /** The mode buttons, in order. @default ['day', 'week', 'month'] */
+  modes?: TimelineMode[];
   /** Between the header and the tracks, such as a progress bar or an error banner. */
   status?: ReactNode;
+  /** The first day of the week, 0 for Sunday: where ranges start and which days are the weekend. @default 0 */
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 };
 
@@ -109,32 +119,26 @@ export function getSkeletonBars(key: string, days: number): { first: number; len
   });
 }
 
-function getTicks(range: TimelineRange, scale: TimelineScale, weekend: number[]): Tick[] {
+function getTicks(range: TimelineRange, mode: TimelineMode, weekend: number[]): Tick[] {
   return range.days.flatMap((key, index) => {
     const day = new Date(`${key}T12:00:00Z`);
     const zoned = new TZDate(day.getTime(), 'UTC');
     const starts =
-      scale === 'day' ||
-      (scale === 'week' && index % 7 === 0) ||
-      (scale === 'month' && key.endsWith('-01'));
+      mode === 'day' ||
+      (mode === 'week' && index % 7 === 0) ||
+      (mode === 'month' && key.endsWith('-01'));
 
     if (!starts) return [];
 
     const newMonth = index === 0 || key.endsWith('-01');
     const pattern =
-      scale === 'month'
-        ? 'MMMM yyyy'
-        : scale === 'week'
-          ? 'MMM d'
-          : newMonth
-            ? 'EEE MMM d'
-            : 'EEE d';
+      mode === 'month' ? 'MMMM yyyy' : mode === 'week' ? 'MMM d' : newMonth ? 'EEE MMM d' : 'EEE d';
 
     return [
       {
         first: index,
         label: format(zoned, pattern),
-        weekend: scale === 'day' && weekend.includes(day.getUTCDay()),
+        weekend: mode === 'day' && weekend.includes(day.getUTCDay()),
       },
     ];
   });
@@ -157,7 +161,7 @@ function weekendStripe(range: TimelineRange, weekend: [number, number]): CSSProp
 /**
  * Records as bars across time, in bands. A sideways drag moves a bar by whole days, its edges
  * change one date, and a click opens it. Short bars become solid chips with their title beside
- * them, in room kept free in their row. The band column and the scale stay pinned while the track
+ * them, in room kept free in their row. The band column and the mode stay pinned while the track
  * scrolls inside the timeline, and one line marks now.
  */
 export function Timeline<T extends TimelineItem>({
@@ -177,29 +181,30 @@ export function Timeline<T extends TimelineItem>({
   onNavigate,
   onOpen,
   onResize,
-  onSetScale,
+  onSetMode,
   ordered = false,
   overlay,
   refreshing = false,
   renderAside,
   renderBar,
   renderHover,
-  scale,
-  scales = TIMELINE_SCALES,
+  mode,
+  modeLabels,
+  modes = TIMELINE_MODES,
   status,
   timeZone,
   weekStartsOn = 0,
 }: TimelineProps<T>) {
   const timeline = useTimeline({ canEdit, dateOnly, items, onMove, onResize, timeZone });
   const tracks = useRef<HTMLDivElement | null>(null);
-  const range = getTimelineRange({ date, scale, timeZone, weekStartsOn });
+  const range = getTimelineRange({ date, mode, timeZone, weekStartsOn });
   const days = range.days.length;
   const now = useNow();
   const weekend = getWeekendDays(weekStartsOn);
-  const ticks = getTicks(range, scale, weekend);
+  const ticks = getTicks(range, mode, weekend);
   const labelled = bands.some((band) => band.label !== undefined);
-  const { dayWidth, font } = useTrackMetrics(tracks, days, scale);
-  const nowOffset = getNowOffset({ days: range.days, mode: scale, now, timeZone });
+  const { dayWidth, font } = useTrackMetrics(tracks, days, mode);
+  const nowOffset = getNowOffset({ days: range.days, mode: mode, now, timeZone });
   const layout = useTimelineLayout({
     bands,
     dateOnly,
@@ -210,7 +215,7 @@ export function Timeline<T extends TimelineItem>({
     hasAside: Boolean(renderAside),
     isDone,
     items: timeline.rest,
-    mode: scale,
+    mode: mode,
     ordered,
     range,
   });
@@ -232,7 +237,7 @@ export function Timeline<T extends TimelineItem>({
     if (direction === 'today') return onNavigate?.(new Date().toISOString());
 
     onNavigate?.(
-      stepTimelineDate({ date, direction: direction === 'next' ? 1 : -1, scale, timeZone }),
+      stepTimelineDate({ date, direction: direction === 'next' ? 1 : -1, mode, timeZone }),
     );
   };
 
@@ -265,7 +270,7 @@ export function Timeline<T extends TimelineItem>({
 
     return {
       left: percent(bar.first, days),
-      minWidth: minBarWidth(scale, dayWidth, length),
+      minWidth: minBarWidth(mode, dayWidth, length),
       width: `calc(${percent(length, days)} - ${BAR_GAP}px)`,
     };
   };
@@ -355,10 +360,11 @@ export function Timeline<T extends TimelineItem>({
       <CalendarHeader
         date={date}
         label={formatTimelineRange(range)}
-        mode={scale}
-        modes={scales}
+        mode={mode}
+        modeLabels={modeLabels}
+        modes={modes}
         navigate={navigate}
-        setMode={onSetScale}
+        setMode={onSetMode}
         timeZone={timeZone}
         todayOutside={nowOffset === undefined}
       />
@@ -371,7 +377,7 @@ export function Timeline<T extends TimelineItem>({
             style={
               {
                 '--frog-timeline-days': days,
-                '--frog-timeline-day-width': `${TIMELINE_DAY_WIDTH[scale]}px`,
+                '--frog-timeline-day-width': `${TIMELINE_DAY_WIDTH[mode]}px`,
                 ...weekendStripe(range, weekend),
               } as CSSProperties
             }
@@ -403,7 +409,7 @@ export function Timeline<T extends TimelineItem>({
                   className="frog-timeline__now-pill"
                   style={{ left: percent(nowOffset, days) }}
                 >
-                  {scale === 'day'
+                  {mode === 'day'
                     ? 'Today'
                     : String(Number(range.days[Math.floor(nowOffset)].slice(8)))}
                 </span>
@@ -451,7 +457,7 @@ export function Timeline<T extends TimelineItem>({
             {nowOffset === undefined ? null : (
               <CurrentTimeIndicator
                 bands={bands.length}
-                column={scale === 'month' ? undefined : Math.floor(nowOffset)}
+                column={mode === 'month' ? undefined : Math.floor(nowOffset)}
                 days={days}
                 offset={nowOffset}
               />

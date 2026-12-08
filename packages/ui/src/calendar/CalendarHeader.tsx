@@ -4,10 +4,13 @@ import { format } from 'date-fns';
 
 import { type CalendarMode, parseCalendarDate } from './core/index.js';
 
+const MODE_LABELS: Record<CalendarMode, string> = { day: 'Day', month: 'Month', week: 'Week' };
+
 export function CalendarHeader({
   date,
   label,
   mode,
+  modeLabels,
   modes = ['month', 'week', 'day'],
   navigate,
   setMode,
@@ -18,6 +21,8 @@ export function CalendarHeader({
   /** Replaces the date label, for views that show a range. */
   label?: string;
   mode: CalendarMode;
+  /** Translated button labels. @default 'Day', 'Week' and 'Month' */
+  modeLabels?: Partial<Record<CalendarMode, string>>;
   modes?: CalendarMode[];
   navigate: (direction: 'next' | 'previous' | 'today') => void;
   setMode?: (mode: CalendarMode) => void;
@@ -64,7 +69,7 @@ export function CalendarHeader({
             onClick={() => setMode?.(candidate)}
             type="button"
           >
-            {candidate}
+            {modeLabels?.[candidate] ?? MODE_LABELS[candidate]}
           </button>
         ))}
       </div>

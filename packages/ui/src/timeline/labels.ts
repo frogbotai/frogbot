@@ -1,4 +1,4 @@
-import type { TimelineScale } from './core.js';
+import type { TimelineMode } from './core.js';
 
 /** Space between bars in a row, in px: each bar starts 2px into its day and ends 2px early. */
 export const BAR_GAP = 4;
@@ -58,7 +58,7 @@ export function labelWidth(titlePx: number, freeRightPx: number, trackRightPx: n
  * The narrowest a bar is drawn: 24px by day and 20px by week, so a one-day chip fits its column,
  * and one day less the gap otherwise. A one-day item on a day narrower than 8px is an 8px marker.
  */
-export function minBarWidth(mode: TimelineScale, dayWidth: number, days = 1): number {
+export function minBarWidth(mode: TimelineMode, dayWidth: number, days = 1): number {
   if (days === 1 && dayWidth < MARKER_WIDTH) return MARKER_WIDTH;
   if (mode === 'day') return 24;
   if (mode === 'week') return 20;

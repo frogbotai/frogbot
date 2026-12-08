@@ -44,6 +44,7 @@ export const Tasks: CollectionConfig = {
         end: 'dueDate',
         groupBy: 'project',
         color: 'status',
+        defaultFields: ['assignee'],
       },
     ],
   },

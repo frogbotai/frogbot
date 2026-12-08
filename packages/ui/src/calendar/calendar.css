@@ -37,7 +37,6 @@
     font: inherit;
     min-height: 30px;
     padding: 4px 9px;
-    text-transform: capitalize;
   }
   .frog-calendar__today--away {
     position: relative;

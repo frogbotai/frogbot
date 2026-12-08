@@ -18,9 +18,9 @@ const LA = 'America/Los_Angeles';
 
 describe('timeline range', () => {
   it('shows two weeks by day, eight weeks by week and three months by month', () => {
-    const day = getTimelineRange({ date: '2026-06-17', scale: 'day', timeZone: LA });
-    const week = getTimelineRange({ date: '2026-06-17', scale: 'week', timeZone: LA });
-    const month = getTimelineRange({ date: '2026-06-17', scale: 'month', timeZone: LA });
+    const day = getTimelineRange({ date: '2026-06-17', mode: 'day', timeZone: LA });
+    const week = getTimelineRange({ date: '2026-06-17', mode: 'week', timeZone: LA });
+    const month = getTimelineRange({ date: '2026-06-17', mode: 'month', timeZone: LA });
 
     expect(day.days).toHaveLength(14);
     expect(day.days[0]).toBe('2026-06-14');
@@ -34,7 +34,7 @@ describe('timeline range', () => {
   it('reads the range in the browser zone', () => {
     const range = getTimelineRange({
       date: '2026-06-14T03:00:00.000Z',
-      scale: 'day',
+      mode: 'day',
       timeZone: LA,
     });
 
@@ -42,8 +42,8 @@ describe('timeline range', () => {
   });
 
   it('steps a week by day, four weeks by week and a month by month', () => {
-    const step = (scale: 'day' | 'month' | 'week', direction: 1 | -1) =>
-      stepTimelineDate({ date: '2026-06-17', direction, scale, timeZone: 'UTC' }).slice(0, 10);
+    const step = (mode: 'day' | 'month' | 'week', direction: 1 | -1) =>
+      stepTimelineDate({ date: '2026-06-17', direction, mode, timeZone: 'UTC' }).slice(0, 10);
 
     expect(step('day', 1)).toBe('2026-06-24');
     expect(step('week', -1)).toBe('2026-05-20');
@@ -51,17 +51,17 @@ describe('timeline range', () => {
   });
 
   it('labels the range', () => {
-    expect(formatTimelineRange(getTimelineRange({ date: '2026-06-17', scale: 'day' }))).toBe(
+    expect(formatTimelineRange(getTimelineRange({ date: '2026-06-17', mode: 'day' }))).toBe(
       'Jun 14 – Jun 27, 2026',
     );
-    expect(formatTimelineRange(getTimelineRange({ date: '2026-12-20', scale: 'day' }))).toBe(
+    expect(formatTimelineRange(getTimelineRange({ date: '2026-12-20', mode: 'day' }))).toBe(
       'Dec 20, 2026 – Jan 2, 2027',
     );
   });
 });
 
 describe('timeline bars', () => {
-  const range = getTimelineRange({ date: '2026-06-17', scale: 'day', timeZone: 'UTC' });
+  const range = getTimelineRange({ date: '2026-06-17', mode: 'day', timeZone: 'UTC' });
 
   it('reads a timed value in the zone and a date-only value on its UTC day', () => {
     const item = { end: '2026-06-20T12:00:00.000Z', id: '1', start: '2026-06-16T02:00:00.000Z' };
@@ -436,7 +436,7 @@ describe('timeline today and weekends', () => {
   });
 
   it('starts the range on the configured week start', () => {
-    const monday = getTimelineRange({ date: '2026-06-17', scale: 'day', weekStartsOn: 1 });
+    const monday = getTimelineRange({ date: '2026-06-17', mode: 'day', weekStartsOn: 1 });
 
     expect(monday.days[0]).toBe('2026-06-15');
     expect(new Date(`${monday.days[0]}T12:00:00Z`).getUTCDay()).toBe(1);
