@@ -113,6 +113,29 @@ test.describe('collapsed rail (601)', () => {
   });
 });
 
+test.describe('folded Collections section (601)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  const collectionsKey = 'frogbot-nav-section:collections';
+
+  test('stays folded after a reload on one of its collection pages', async ({ page }) => {
+    expect((await setSectionPreference(page, collectionsKey, true)).ok()).toBe(true);
+    await open(page, tasksPath);
+
+    await expect(sidebar(page).getByRole('button', { name: /^Collections/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  test('stays folded on the rail', async ({ page }) => {
+    expect((await setSectionPreference(page, collectionsKey, true)).ok()).toBe(true);
+    await open(page, tasksPath, { sidebarOpen: false });
+
+    await expect(navLink(page, 'Projects')).toHaveCount(0);
+  });
+});
+
 test.describe('open sidebar (602, 603, 604, 617)', () => {
   test.use({ viewport: { width: 1600, height: 1000 } });
 

@@ -216,4 +216,39 @@ describe('CollectionsSection', () => {
 
     expect(container.innerHTML).toBe('');
   });
+
+  it('gives every named group its own fold-state id, whatever the script of its label', () => {
+    const labels = ['設定', 'レポート', 'Ventas', 'Café'];
+    const base = props();
+    const config = {
+      ...base.payload.config,
+      collections: labels.map((group, index) => ({
+        admin: { group },
+        labels: { plural: `C${index}` },
+        slug: `c${index}`,
+      })),
+    };
+
+    const grouped = {
+      ...base,
+      payload: { ...base.payload, config },
+      permissions: {
+        collections: Object.fromEntries(labels.map((_, index) => [`c${index}`, { read: true }])),
+        globals: {},
+      },
+      visibleEntities: { collections: labels.map((_, index) => `c${index}`), globals: [] },
+    } as unknown as ServerProps;
+
+    render(<CollectionsSection {...grouped} />);
+
+    const ids = labels.map((label) => screen.getByRole('region', { name: label }).dataset.id);
+
+    expect(new Set(ids).size).toBe(labels.length);
+    expect(ids).toEqual([
+      'collections-設定',
+      'collections-レポート',
+      'collections-ventas',
+      'collections-café',
+    ]);
+  });
 });
