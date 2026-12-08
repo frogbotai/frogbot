@@ -126,14 +126,14 @@ describe('chat turns: replay and retry safety', () => {
     });
   }
 
-  async function startBuild(body: Record<string, unknown> = {}) {
+  async function startBuild(body: Record<string, unknown> = {}, replyHold?: Promise<void>) {
     const gate = deferred();
 
     buildGate.hold = gate.promise;
 
     model.respond(
       { toolCalls: [{ id: 'call-build', name: 'run_build', input: {} }] },
-      { text: 'Done.' },
+      { text: 'Done.', ...(replyHold ? { hold: replyHold } : {}) },
     );
 
     const live = reader(
@@ -395,6 +395,34 @@ describe('chat turns: replay and retry safety', () => {
       expect(await streamed.readUntil(() => false)).toEqual([]);
 
       build.gate.resolve();
+      await build.readUntil(() => false);
+    });
+
+    it('answers a retried send as running while a steer it took is still being answered', async () => {
+      const hold = deferred();
+      const build = await startBuild({ clientNonce: 'send-a' }, hold.promise);
+
+      const steer = await post(`/agents/${builderAgentSlug}`, {
+        chatId: build.chatId,
+        prompt: 'Keep it short.',
+        delivery: 'steer',
+      });
+
+      expect(steer.status).toBe(202);
+
+      build.gate.resolve();
+      await vi.waitFor(() => expect(model.requests).toHaveLength(2));
+
+      const retry = await post(`/agents/${builderAgentSlug}`, {
+        prompt: 'Run the build.',
+        chatId: build.chatId,
+        clientNonce: 'send-a',
+      });
+
+      expect(retry.status).toBe(202);
+      expect(await retry.json()).toMatchObject({ status: 'running' });
+
+      hold.resolve();
       await build.readUntil(() => false);
     });
 
