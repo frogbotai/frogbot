@@ -26,7 +26,9 @@ async function createTask(page: Page, title: string, data: Record<string, unknow
 }
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
-const panelTitle = (page: Page) => page.locator('.fb-record-panel-title__input');
+const panelTitle = (page: Page) =>
+  page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
+
 const card = (page: Page, task: Task) => page.locator('.frog-board__card', { hasText: task.title });
 const recordParam = (page: Page) => new URL(page.url()).searchParams.get('record');
 

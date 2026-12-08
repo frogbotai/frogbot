@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 const created: number[] = [];
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 const layer = (page: Page) => panel(page).locator('.fb-record-panel__layer');
 
 async function todo(page: Page, data: Record<string, unknown>) {

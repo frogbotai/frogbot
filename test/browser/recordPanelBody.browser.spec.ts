@@ -7,7 +7,7 @@ const shots = process.env.RECORD_PANEL_BODY_DIR;
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
 const bar = (page: Page) => page.locator('.fb-record-panel-header');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 const subtasks = (page: Page) => panel(page).locator('.fb-panel-join');
 const row = (page: Page, name: string) =>
   panel(page).locator('.fb-record-panel-properties__row', {
