@@ -56,6 +56,7 @@ interface HookBase {
   readonly startedAt: number;
   context: Record<string, unknown>;
   otel: Attributes;
+  readonly clientUserId?: string;
 }
 
 /**
@@ -73,6 +74,7 @@ export type OperationBase<Op extends HookOperation = HookOperation> = {
   otel: Attributes;
   model: string;
   provider: string;
+  clientUserId?: string;
 };
 
 export interface BeforeOperationHookArgs extends HookBase {

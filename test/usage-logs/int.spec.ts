@@ -122,6 +122,29 @@ describe('usage logs', () => {
     expect(result.totalDocs).toBe(1);
   });
 
+  it('stores the client-asserted user id on the usage row', async () => {
+    await logUsage({
+      requestId: 'client-user-write',
+      model: 'anthropic/claude-haiku-4-5',
+      operation: 'messages',
+      startedAt: Date.now(),
+      context: { req: { frogbot: defaultBooted.frogbot } },
+      clientUserId: 'user_abc_account_def_session_1',
+    } as never);
+
+    await expect
+      .poll(async () => {
+        const result = await defaultBooted.frogbot.find({
+          collection: 'usage-logs' as never,
+          overrideAccess: true,
+          where: { clientUserId: { equals: 'user_abc_account_def_session_1' } },
+        });
+
+        return (result.docs[0] as { requestId?: string } | undefined)?.requestId;
+      })
+      .toBe('client-user-write');
+  });
+
   describe('cost', () => {
     it('prices a custom model with its configured cost', async () => {
       await logUsage({

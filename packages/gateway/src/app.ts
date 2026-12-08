@@ -20,11 +20,13 @@ import type { SignalLevelInput } from './observability/signalLevel.js';
 import { createTracingHooks, type TracingOptions } from './observability/tracing.js';
 import type { ModelCatalog } from './providers/catalog.js';
 import { mergeHooks } from './providers/middleware.js';
+import type { ModelAliases } from './providers/modelAlias.js';
 import type { ProviderModelAllowlists, ProviderRegistry } from './providers/registry.js';
 import { chatCompletionsRoute } from './routes/chatCompletions/handler.js';
 import { embeddingsRoute } from './routes/embeddings/handler.js';
 import { evaluateRoute } from './routes/evaluate/handler.js';
 import { imagesRoute } from './routes/images/handler.js';
+import { countTokensRoute } from './routes/messages/countTokens.js';
 import { messagesRoute } from './routes/messages/handler.js';
 import { modelsRoute } from './routes/models/handler.js';
 import { rerankRoute } from './routes/rerank/handler.js';
@@ -47,6 +49,7 @@ export type GatewayRoutes = {
   '/evaluate': GatewayRoute;
   '/images/generations': GatewayRoute;
   '/messages': GatewayRoute;
+  '/messages/count_tokens': GatewayRoute;
   '/models': GatewayRoute;
   '/rerank': GatewayRoute;
   '/responses': GatewayRoute;
@@ -65,6 +68,8 @@ export type AppContext = {
   /** Model catalog served by `GET /v1/models`. */
   catalog?: ModelCatalog;
   allowlists?: ProviderModelAllowlists;
+  /** Client model names mapped to `provider/model` IDs on every model route. */
+  aliases?: ModelAliases;
   /** Prefix routes are also served under, in addition to bare paths (default `/v1`). `''` disables the prefixed mount. */
   basePath?: string;
   hooks?: Hooks;
@@ -127,6 +132,7 @@ export function createApp(ctx: AppContext) {
     registry: ctx.registry,
     models: ctx.catalog,
     allowlists: ctx.allowlists,
+    aliases: ctx.aliases,
     hooks,
     logger,
     maxBodyBytes: ctx.maxBodyBytes,
@@ -139,6 +145,7 @@ export function createApp(ctx: AppContext) {
     '/evaluate': evaluateRoute(routeCtx),
     '/images/generations': imagesRoute(routeCtx),
     '/messages': messagesRoute({ ...routeCtx, telemetry }),
+    '/messages/count_tokens': countTokensRoute(routeCtx),
     '/models': modelsRoute({
       registry: ctx.registry,
       catalog: ctx.catalog,

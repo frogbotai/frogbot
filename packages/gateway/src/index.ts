@@ -37,6 +37,8 @@ export type {
 } from './providers/catalog.js';
 export { calculateCostUSD } from './providers/catalog.js';
 export { calculateModelCostUSD } from './providers/cost.js';
+export type { ModelAliases, ResolveModelAliasArgs } from './providers/modelAlias.js';
+export { resolveModelAlias } from './providers/modelAlias.js';
 export type {
   ReasoningVariant,
   ResolveDefaultReasoningArgs,

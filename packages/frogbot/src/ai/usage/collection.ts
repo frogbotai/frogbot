@@ -79,6 +79,14 @@ export function defaultUsageCollection({
       { name: 'totalTokens', type: 'number', defaultValue: 0, required: true },
       moneyField({ name: 'costUSD', label: 'Cost (USD)', defaultValue: 0, required: true }),
       { name: 'finishReason', type: 'text' },
+      {
+        name: 'clientUserId',
+        type: 'text',
+        index: true,
+        admin: {
+          description: 'The end-user ID the client sent, such as Claude Code’s metadata.user_id.',
+        },
+      },
       { name: 'requestedAt', type: 'date', required: true, index: true },
     ],
   };

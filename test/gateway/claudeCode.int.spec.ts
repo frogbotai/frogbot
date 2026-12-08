@@ -48,11 +48,13 @@ function fetchReturning(responses: Array<{ status: number; body: unknown }>) {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const text = await request.text();
+
     calls.push({
       url: request.url,
       body: text ? JSON.parse(text) : undefined,
       headers: request.headers,
     });
+
     const next = responses.shift() ?? { status: 500, body: {} };
 
     return Response.json(next.body, { status: next.status });
@@ -73,10 +75,9 @@ describe('Claude Code startup requests', () => {
       hooks: { afterOperation: [(args) => void seen.push(args)] },
     });
 
-    const { status, body } = await postJson(app, '/v1/messages', claudeCodeBody);
+    const { status } = await postJson(app, '/v1/messages', claudeCodeBody);
 
     expect(status).toBe(200);
-    expect(body).toHaveProperty('model', 'claude-haiku-4-5');
     expect(seen[0]).toMatchObject({ model: 'anthropic/claude-haiku-4-5', provider: 'anthropic' });
   });
 

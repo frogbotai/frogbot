@@ -1,3 +1,4 @@
+import { resolveModelAlias } from '@frogbotai/gateway';
 import {
   isGatewayError,
   type StatusError,
@@ -8,6 +9,7 @@ import {
 
 import { canUseAIModel, enforceAIAccess } from '../ai/access.js';
 import { methodForModel } from '../ai/catalog.js';
+import { routerAliases } from '../ai/resolve.js';
 import type { AIMethod } from '../ai/types.js';
 import type { FrogBot } from '../frogbot.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -33,7 +35,7 @@ function decodedPath(pathname: string): string | undefined {
 
 function methodForPath(pathname: string): AIMethod | undefined {
   if (
-    /\/(?:chat\/completions|messages|responses|images\/generations|audio\/speech|videos\/generations)$/.test(
+    /\/(?:chat\/completions|messages(?:\/count_tokens)?|responses|images\/generations|audio\/speech|videos\/generations)$/.test(
       pathname,
     )
   ) {
@@ -142,7 +144,9 @@ export async function handleGatewayRequest({
   const url = new URL(request.url);
   url.pathname = url.pathname.replace(/^\/api(?=\/|$)/, '') || '/';
   const pathname = decodedPath(url.pathname);
-  const format: ErrorFormat = /\/messages$/.test(pathname ?? '') ? 'anthropic' : 'openai';
+  const format: ErrorFormat = /\/messages(?:\/count_tokens)?$/.test(pathname ?? '')
+    ? 'anthropic'
+    : 'openai';
 
   if (pathname === undefined) {
     return errorResponse(format, {
@@ -170,7 +174,13 @@ export async function handleGatewayRequest({
     }
 
     try {
-      await enforceAIAccess({ req, method, model: model ?? '', config: ai });
+      const resolved = resolveModelAlias({
+        model: model ?? '',
+        aliases: routerAliases(ai.routers),
+        registry: gateway.registry,
+      });
+
+      await enforceAIAccess({ req, method, model: resolved, config: ai });
     } catch (error) {
       const response = accessErrorResponse(format, error);
       if (response) return response;

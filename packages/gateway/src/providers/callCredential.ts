@@ -1,5 +1,6 @@
 import { type LanguageModelMiddleware, wrapLanguageModel } from 'ai';
 
+import type { TokenCounter } from './countTokens.js';
 import type { AIProvider, GatewayLanguageModel } from './registry.js';
 
 /** Where a call entered the gateway: an in-process model call, or an HTTP route. */
@@ -270,6 +271,26 @@ export function withCallCredential(instance: AIProvider, scope: CallScope): AIPr
 
     provider[method] = (modelId) =>
       lazyModel({ method, modelId, fallback: factory.call(instance, modelId), binding, scope });
+  }
+
+  const countTokens = (instance as { countTokens?: TokenCounter }).countTokens;
+
+  if (typeof countTokens === 'function') {
+    (provider as { countTokens?: TokenCounter }).countTokens = async (args) => {
+      const result = await binding.credential(scope.context, { via: scope.via });
+
+      if (!result) return countTokens.call(instance, args);
+
+      const callProvider = (await callInstance(binding, result.settings)) as {
+        countTokens?: TokenCounter;
+      };
+
+      if (typeof callProvider.countTokens !== 'function') {
+        throw new Error('The provider has no token counter for this credential.');
+      }
+
+      return callProvider.countTokens(args);
+    };
   }
 
   return provider as AIProvider;
