@@ -1661,6 +1661,22 @@ describe('Chat tool approval', () => {
     expect(screen.getByRole('button', { name: 'Mode: Build', hidden: true })).toBeTruthy();
   });
 
+  it('offers no mode switch the app does not list, and approves without a mode', async () => {
+    state.messages = [message, approvalMessage({ descriptor: { switchMode: 'build' } })];
+
+    render(<Chat agent="support" defaultChatId="chat-1" />);
+
+    expect(screen.queryByRole('button', { name: /switch to/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    await waitFor(() => expect(state.addToolApprovalResponse).toHaveBeenCalled());
+
+    const body = await sendTransportMessage([message, answered({})]);
+
+    expect(body.mode).toBeUndefined();
+  });
+
   it('shows the Auto-approve switch only for an agent with approval tools', () => {
     const { unmount } = render(<Chat agent="support" />);
 

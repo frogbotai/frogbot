@@ -6,6 +6,7 @@ import {
   HOOK_DENIED,
   HOOK_FAILED,
   mergeAgentHooks,
+  offeredSwitchMode,
   runToolCall,
   transformToolInput,
 } from '../../../../packages/frogbot/src/agents/toolHooks.js';
@@ -170,6 +171,34 @@ describe('decideToolCall', () => {
 
     await expect(verdict).resolves.toEqual({ decision: 'deny', reason: HOOK_DENIED });
     expect(logger.error).toHaveBeenCalledOnce();
+  });
+
+  it('offers a mode switch only when ai.chat.modes lists it, and logs a dropped one', () => {
+    const modes = [{ value: 'plan' }, { value: 'build' }];
+    const verdict = { decision: 'ask', switchMode: 'build' } as const;
+    const logger = { error: vi.fn() };
+
+    expect(offeredSwitchMode({ verdict, modes, tool: 'note', logger })).toBe('build');
+    expect(
+      offeredSwitchMode({
+        verdict: { decision: 'allow', switchMode: 'build' },
+        modes,
+        tool: 'note',
+        logger,
+      }),
+    ).toBeUndefined();
+    expect(logger.error).not.toHaveBeenCalled();
+
+    expect(
+      offeredSwitchMode({
+        verdict: { ...verdict, switchMode: 'nope' },
+        modes,
+        tool: 'note',
+        logger,
+      }),
+    ).toBeUndefined();
+    expect(offeredSwitchMode({ verdict, modes: undefined, tool: 'note', logger })).toBeUndefined();
+    expect(logger.error).toHaveBeenCalledTimes(2);
   });
 
   it('leaves the call alone when every hook returns nothing', async () => {
