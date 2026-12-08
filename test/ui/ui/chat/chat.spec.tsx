@@ -30,7 +30,12 @@ const state = vi.hoisted(() => ({
     queued: [] as UIMessage[],
     loadedChatId: undefined as string | undefined,
     loading: false,
-    mode: undefined as string | undefined,
+  } as {
+    messages: UIMessage[];
+    queued: UIMessage[];
+    loadedChatId: string | undefined;
+    loading: boolean;
+    mode?: string;
   },
 }));
 
