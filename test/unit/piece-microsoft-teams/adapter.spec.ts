@@ -166,6 +166,32 @@ describe('FrogBot Teams adapter', () => {
     });
   });
 
+  it('passes the webhook waitUntil to a question action', async () => {
+    const { adapter, chat } = await initialized();
+    const pending: Promise<unknown>[] = [];
+    const waitUntil = (task: Promise<unknown>) => {
+      pending.push(task);
+    };
+
+    await adapter.handleWebhook(
+      server.signed(
+        submitActivity({
+          card: '1700000000001',
+          from: members.grace,
+          serviceUrl: server.serviceUrl,
+          toolCallId: 'call-1',
+          values: { 'question-0': '0' },
+        }),
+      ),
+      { waitUntil },
+    );
+
+    await Promise.all(pending);
+
+    expect(chat.processAction).toHaveBeenCalledOnce();
+    expect(chat.processAction.mock.calls[0][1]).toMatchObject({ waitUntil });
+  });
+
   it('falls back to the adapter user lookup when the roster call fails', async () => {
     const { adapter, chat, state } = await initialized();
 
