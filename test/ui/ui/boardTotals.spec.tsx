@@ -140,6 +140,6 @@ describe('useBoardTotals registrations', () => {
     act(() => undo());
     await act(() => result.current.refresh());
 
-    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).values).toHaveProperty('amount');
+    expect(JSON.parse(fetch.mock.calls.at(-1)?.[1]?.body).values).toHaveProperty('amount');
   });
 });
