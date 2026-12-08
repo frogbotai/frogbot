@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { AgentInstance } from 'frogbot';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot';
@@ -90,6 +91,8 @@ describe('tool and turn hooks', () => {
       .flatMap(({ parts }) => parts)
       .find((part) => part.toolCallId === toolCallId);
   }
+
+  const hooked = () => (booted.frogbot.agents as Record<string, AgentInstance>)[hookedAgentSlug];
 
   const lastRequest = () => JSON.stringify(model.requests.at(-1)!.messages);
 
@@ -205,7 +208,7 @@ describe('tool and turn hooks', () => {
     control.decide = () => ({ decision: 'ask' });
     model.respond({ toolCalls: [call('note')] }, { text: 'Could not.' });
 
-    await booted.frogbot.agents[hookedAgentSlug]!.generate({
+    await hooked().generate({
       prompt: 'Handle t-1.',
       overrideAccess: true,
     });
@@ -287,7 +290,7 @@ describe('tool and turn hooks', () => {
 
     model.respond({ text: 'Slow.', hold: new Promise<void>((resolve) => (release = resolve)) });
 
-    const turn = await booted.frogbot.agents[hookedAgentSlug]!.streamMessage({
+    const turn = await hooked().streamMessage({
       chatId: body.chatId,
       prompt: 'Again.',
       overrideAccess: true,
