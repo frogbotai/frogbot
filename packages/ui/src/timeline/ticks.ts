@@ -36,7 +36,7 @@ function group(days: string[], keyOf: (day: string, index: number) => string) {
 /**
  * The header for a range: month over day by day, week ranges over weekday letters by week, quarter
  * over month by month, and quarter over month names by quarter. The letters and month names always
- * fit, because a week day is at least 24px and a quarter month at least 90px (`MODE_SPEC`). Labels
+ * fit, because a week day is at least 24px and a quarter month at least 84px (`MODE_SPEC`). Labels
  * use `Intl` in `locale`; weeks start on `weekStartsOn`.
  */
 export function getTicks(
