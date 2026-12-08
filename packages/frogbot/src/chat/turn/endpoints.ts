@@ -218,7 +218,10 @@ export async function replayResponse({
   headers?: Record<string, string>;
 }): Promise<Response> {
   const reader = await req.frogbot.createRequest({});
-  const replay = await findTurnReplay({ req: reader, chatId });
+  const replay =
+    (await findTurnState({ req: reader, chatId })) === 'running'
+      ? await findTurnReplay({ req: reader, chatId })
+      : undefined;
 
   if (!replay) return new Response(null, { status: 204 });
 

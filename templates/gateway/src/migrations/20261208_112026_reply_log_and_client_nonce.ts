@@ -27,9 +27,9 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
 
 export async function down({ db, req }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
-   ALTER TABLE "frogbot_chat_turn_events" DISABLE ROW LEVEL SECURITY;
+   ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_frogbot_chat_turn_events_fk";
+  ALTER TABLE "frogbot_chat_turn_events" DISABLE ROW LEVEL SECURITY;
   DROP TABLE "frogbot_chat_turn_events" CASCADE;
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_frogbot_chat_turn_events_fk";
   
   DROP INDEX "messages_client_nonce_idx";
   DROP INDEX "payload_locked_documents_rels_frogbot_chat_turn_events_i_idx";

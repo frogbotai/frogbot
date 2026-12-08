@@ -8,6 +8,7 @@ import { findSentMessage, resolveChatContext } from '../chat/chatContext.js';
 import { buildTurnEndpoints, replayResponse } from '../chat/turn/endpoints.js';
 import type { TurnMessageDocument } from '../chat/turn/messages.js';
 import { messagesConfig } from '../chat/turn/messages.js';
+import { steerCreatedAt } from '../chat/turn/queue.js';
 import { listPendingCalls } from '../chat/turn/settle.js';
 import { findTurnState } from '../chat/turn/state.js';
 import { allClientTools, streamTurn } from '../chat/turn/streamTurn.js';
@@ -272,7 +273,7 @@ async function sentResponse({
 
   const { messagesSlug } = messagesConfig(req);
 
-  const [reply] = (
+  const [found] = (
     await req.frogbot.find({
       collection: messagesSlug,
       where: {
@@ -290,27 +291,31 @@ async function sentResponse({
     })
   ).docs as Array<{ id: string | number; text?: string | null; createdAt: string }>;
 
-  const later = reply
-    ? (
-        await req.frogbot.find({
-          collection: messagesSlug,
-          where: {
-            and: [
-              { chat: { equals: chatId } },
-              { role: { equals: 'user' } },
-              { status: { not_equals: 'queued' } },
-              { createdAt: { greater_than: reply.createdAt } },
-            ],
-          },
-          limit: 1,
-          depth: 0,
-          req,
-          overrideAccess: true,
-        })
-      ).totalDocs
-    : 0;
+  const sentBetween = async (after: string, before?: string) =>
+    (
+      await req.frogbot.find({
+        collection: messagesSlug,
+        where: {
+          and: [
+            { chat: { equals: chatId } },
+            { role: { equals: 'user' } },
+            { status: { not_equals: 'queued' } },
+            { createdAt: { greater_than: after } },
+            ...(before ? [{ createdAt: { less_than: before } }] : []),
+          ],
+        },
+        limit: 1,
+        depth: 0,
+        req,
+        overrideAccess: true,
+      })
+    ).totalDocs;
 
-  const latest = later === 0;
+  const superseded =
+    (await sentBetween(message.createdAt, found && steerCreatedAt(found.createdAt))) > 0;
+
+  const reply = superseded ? undefined : found;
+  const latest = !superseded && (!reply || (await sentBetween(reply.createdAt)) === 0);
 
   if (eventStream) {
     const replay = latest ? await replayResponse({ req, chatId, headers }) : undefined;

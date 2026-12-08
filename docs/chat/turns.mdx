@@ -207,6 +207,8 @@ When this caller already sent a message with that nonce to that agent, FrogBot a
 | queued | a `data-queued` part | `202` with `status: "queued"` |
 | ended | an empty stream | `status` `completed` or `awaiting-input`, the reply's `text`, `chatId`, and `pending` |
 
+A send whose turn failed before saving a reply has no reply of its own, so once a later send has run, a retry gets `completed` with empty `text`, never the later send's reply.
+
 ## Timeouts
 
 A turn that outlives its request stops on its own when it goes quiet. Its stream ends with an `error` part that carries `code: "turn.timed-out"` beside `errorText`. Set the limits per agent under `turn`, in milliseconds, or `false` for none:
