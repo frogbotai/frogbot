@@ -205,6 +205,7 @@ export interface Config {
     tasks: {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'drive-recompute': TaskDriveRecompute;
+      'drive-backfill': TaskDriveBackfill;
       'drive-text': TaskDriveText;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
@@ -359,6 +360,7 @@ export interface File {
   readers?: string[] | null;
   editors?: string[] | null;
   drivePending?: string | null;
+  name?: string | null;
   sha256?: string | null;
   text?: string | null;
   _h_folders?: (number | null) | Folder;
@@ -438,7 +440,9 @@ export interface Folder {
 export interface DrivePending {
   id: number;
   folder: string;
+  token: string;
   readers?: string[] | null;
+  editors?: string[] | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -490,6 +494,7 @@ export interface Chat {
   channelLabel?: string | null;
   lastMessageAt?: string | null;
   autoApprove?: boolean | null;
+  toolGrants?: import('frogbot').ToolGrant[];
   instructions?: import('frogbot').ChatBaseline;
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
@@ -521,6 +526,7 @@ export interface Message {
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
+  mode?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
   context?: import('frogbot').TurnContext;
@@ -731,6 +737,7 @@ export interface FilesSelect {
   readers?: boolean;
   editors?: boolean;
   drivePending?: boolean;
+  name?: boolean;
   sha256?: boolean;
   text?: boolean;
   _h_folders?: boolean;
@@ -810,7 +817,9 @@ export interface FoldersSelect {
  */
 export interface DrivePendingSelect {
   folder?: boolean;
+  token?: boolean;
   readers?: boolean;
+  editors?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -848,6 +857,7 @@ export interface ChatsSelect {
   channelLabel?: boolean;
   lastMessageAt?: boolean;
   autoApprove?: boolean;
+  toolGrants?: boolean;
   instructions?: boolean;
   todos?: boolean;
   updatedAt?: boolean;
@@ -871,6 +881,7 @@ export interface MessagesSelect {
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
+  mode?: boolean;
   author?: boolean;
   settlements?: boolean;
   context?: boolean;
@@ -1078,6 +1089,16 @@ export interface TaskPluginAiPolicyResetSpend {
 export interface TaskDriveRecompute {
   input: {
     folder: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-backfill".
+ */
+export interface TaskDriveBackfill {
+  input: {
+    owner?: string | null;
   };
   output?: unknown;
 }
