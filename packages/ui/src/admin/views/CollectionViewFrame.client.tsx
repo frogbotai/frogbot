@@ -15,6 +15,7 @@ import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider
 import { useRecordLinks } from './panel/useRecordLinks.js';
 import { SaveStatus } from './records/SaveStatus.client.js';
 import { ViewSlotsContext } from './states/ViewSlots.js';
+import { useMeasuredViewWidth, ViewWidthContext } from './viewWidth.js';
 
 const baseClass = 'collection-view';
 
@@ -74,6 +75,7 @@ function Frame(props: CollectionViewFrameProps) {
   const { enabled, openId, state } = useRecordPanel();
   const mainRef = useRef<HTMLElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
+  const viewWidth = useMeasuredViewWidth(viewRef);
   const panelOpen = state.mode !== 'closed';
   const { getEntityConfig } = useConfig();
   const { setStepNav } = useStepNav();
@@ -155,9 +157,12 @@ function Frame(props: CollectionViewFrameProps) {
             className={`${baseClass}__view`}
             data-open-record={openId}
             data-record-panel={enabled ? '' : undefined}
+            data-width={viewWidth}
             ref={viewRef}
           >
-            <ViewSlotsContext value={slots}>{props.children}</ViewSlotsContext>
+            <ViewWidthContext value={viewWidth}>
+              <ViewSlotsContext value={slots}>{props.children}</ViewSlotsContext>
+            </ViewWidthContext>
           </div>
         ) : null}
         {props.AfterListTable}

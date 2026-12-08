@@ -6,6 +6,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 export function BoardCard({
   children,
   className,
+  current,
   disabled,
   edge,
   id,
@@ -13,6 +14,8 @@ export function BoardCard({
 }: {
   children: ReactNode;
   className?: string;
+  /** Whether this card's record is the one open, for screen readers (`aria-current`). */
+  current?: boolean;
   disabled?: boolean;
   /** A color for the card's left edge, such as its priority's. */
   edge?: string;
@@ -33,6 +36,7 @@ export function BoardCard({
     <div
       {...draggable.attributes}
       {...draggable.listeners}
+      aria-current={current || undefined}
       className={`frog-board__card${draggable.isDragging ? ' frog-board__card--dragging' : ''}${edge ? ' frog-board__card--edged' : ''}${className ? ` ${className}` : ''}`}
       data-record-id={id}
       onAuxClick={onClick ? (event) => event.button === 1 && onClick(event) : undefined}

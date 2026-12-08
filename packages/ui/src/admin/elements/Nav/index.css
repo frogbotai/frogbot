@@ -24,8 +24,10 @@
     width: 100%;
   }
 
-  .fb-app-sidebar__bottom .nav__log-out:hover {
-    transform: translateX(4px);
+  @media (prefers-reduced-motion: no-preference) {
+    .fb-app-sidebar__bottom .nav__log-out:hover {
+      transform: translateX(4px);
+    }
   }
 
   .fb-app-sidebar__bottom .nav__log-out:hover {

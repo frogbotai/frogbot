@@ -14,7 +14,7 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ClientCollectionConfig, Column } from 'payload';
 import type { ComponentType } from 'react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import {
@@ -27,7 +27,11 @@ import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath, setPath } from '../cells.js';
 import { type Translate } from '../notify.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import {
+  toggleRecord,
+  useRecordPanel,
+  useRecordPanelEvents,
+} from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
@@ -35,6 +39,7 @@ import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { useViewWidth } from '../viewWidth.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
@@ -89,10 +94,11 @@ function CalendarDocumentEvent({
 
   return (
     <div
+      aria-current={selected || undefined}
       className={recordClassName({ done, selected })}
       data-record-id={String(row.id)}
       onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
-      onClick={(event) => panel.open(row.id, event.nativeEvent)}
+      onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
       role="presentation"
     >
       {Event ? (
@@ -248,6 +254,18 @@ export function CalendarViewClient({
     params.set(key, value);
     void router.replace(`${pathname}?${params}`);
   };
+
+  const viewWidth = useViewWidth();
+  const opensOnDay =
+    viewWidth === 'phone' &&
+    !searchParams.has('mode') &&
+    mode !== 'day' &&
+    (modes ?? ['day']).includes('day');
+
+  useEffect(() => {
+    if (opensOnDay) navigate('mode', 'day');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when a phone-wide view is first measured
+  }, [opensOnDay]);
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
