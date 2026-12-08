@@ -9,6 +9,7 @@ import { cascadeTrash } from './cascadeTrash.js';
 import { CHAT_ASSETS_SLUG, defaultChatAssetsCollection } from './collections/assets.js';
 import { defaultChatsCollection, PERSON_CHATS } from './collections/chats.js';
 import { defaultMessagesCollection } from './collections/messages.js';
+import { defaultChatTurnEventsCollection } from './collections/turnEvents.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
 import { resolveUserSlug } from './resolveUserSlug.js';
@@ -167,6 +168,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       'settlements',
       'context',
       'version',
+      'clientNonce',
     ],
   });
 
@@ -184,6 +186,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       : searched),
     defaultChatAssetsCollection({ chatsSlug, userSlug }),
     defaultChatTurnsCollection(),
+    defaultChatTurnEventsCollection(),
     ...(kinds.length > 0 ? [defaultChatArtifactsCollection({ chatsSlug, kinds })] : []),
   ];
 

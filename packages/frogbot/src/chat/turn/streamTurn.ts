@@ -12,6 +12,7 @@ import { createCompactionParts } from '../compaction/stream.js';
 import { createMessageUsage, persistAssistantMessage } from '../messagePersistence.js';
 import { toolErrorText } from '../toolErrorText.js';
 import { detachedRequest } from './detachedRequest.js';
+import { openTurnEventLog, type TurnEventLog } from './events.js';
 import {
   findMessage,
   hasPendingParts,
@@ -118,10 +119,18 @@ export async function streamTurn({
   const runId = generateId();
   let result: AgentStreamResult;
   let mainModel: string;
+  let log: TurnEventLog;
   const compaction = createCompactionParts();
   const toolOutput = liveToolOutput();
 
   try {
+    log = await openTurnEventLog({
+      req: turnReq,
+      claim,
+      messageId,
+      continues: last?.role === 'assistant',
+    });
+
     mainModel = (
       await assertStoredSelection({
         agent,
@@ -224,8 +233,7 @@ export async function streamTurn({
     return text;
   };
 
-  const stream = createUIMessageStream({
-    originalMessages: uiMessages,
+  const reply = createUIMessageStream({
     generateId: () => messageId,
     onError: errorText,
     execute: ({ writer }) => {
@@ -257,6 +265,27 @@ export async function streamTurn({
           ),
       );
     },
+  });
+
+  const stream = createUIMessageStream({
+    originalMessages: uiMessages,
+    generateId: () => messageId,
+    onError: errorText,
+    execute: ({ writer }) =>
+      writer.merge(
+        reply
+          .pipeThrough(
+            new TransformStream<UIMessageChunk, UIMessageChunk>({
+              transform: (chunk, controller) => {
+                const code = chunk.type === 'error' ? errorCodes.get(chunk.errorText) : undefined;
+                const coded = code ? { ...chunk, code } : chunk;
+
+                controller.enqueue(coded);
+              },
+            }),
+          )
+          .pipeThrough(log.tap()),
+      ),
     onStepEnd: async ({ responseMessage }) => {
       try {
         await persistTurnMessage({
@@ -269,6 +298,7 @@ export async function streamTurn({
         if (!hasPendingParts(responseMessage)) return;
 
         endHold();
+        await log.drain();
 
         awaiting = await releaseTurn({ req: turnReq, claim, state: 'awaiting' });
       } catch (error) {
@@ -292,23 +322,14 @@ export async function streamTurn({
           });
         }
       } finally {
+        await log.drain();
+
         if (!awaiting) await releaseIdle();
       }
     },
   });
 
-  const [streamed, persisted] = stream.tee();
-
-  const uiMessageStream = streamed.pipeThrough(
-    new TransformStream<UIMessageChunk, UIMessageChunk>({
-      transform: (chunk, controller) => {
-        const code = chunk.type === 'error' ? errorCodes.get(chunk.errorText) : undefined;
-        const coded = code ? { ...chunk, code } : chunk;
-
-        controller.enqueue(coded);
-      },
-    }),
-  );
+  const [uiMessageStream, persisted] = stream.tee();
 
   const persistence = consumeStream({
     stream: persisted,

@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai';
+import type { UIMessage, UIMessageChunk } from 'ai';
 import { generateId, getToolName } from 'ai';
 
 import { assertAgentAccess, getAgent } from '../../agents/service.js';
@@ -13,6 +13,7 @@ import type { ChannelChatAccess } from '../channelAccess.js';
 import type { ChatDocument } from '../findChat.js';
 import { findChat } from '../findChat.js';
 import { actorFromRequest } from './actor.js';
+import { appendTurnEvents } from './events.js';
 import type { ToolPart, TurnMessageDocument } from './messages.js';
 import {
   findTurnMessage,
@@ -188,6 +189,9 @@ export async function settleCall({
     if (!written) continue;
 
     const allSettled = pending.length === 1 || closes;
+    const answer = answerChunk(settledPart);
+
+    if (answer) await appendTurnEvents({ req, chatId, messageId: message.id, chunks: [answer] });
 
     if (closes && (await closeAwaitingTurn({ req, chatId }))) {
       await promoteQueuedMessage({ req, chatId });
@@ -262,6 +266,23 @@ async function settledPartFor({
     state: 'output-available',
     output: await validateOutput({ tool, part, output: outcome.output }),
   } as ToolPart;
+}
+
+function answerChunk(part: ToolPart): UIMessageChunk | undefined {
+  if (part.state === 'approval-responded') {
+    return {
+      type: 'tool-approval-response',
+      approvalId: part.approval.id,
+      approved: part.approval.approved,
+      ...(part.approval.reason ? { reason: part.approval.reason } : {}),
+    };
+  }
+
+  if (part.state === 'output-available') {
+    return { type: 'tool-output-available', toolCallId: part.toolCallId, output: part.output };
+  }
+
+  return undefined;
 }
 
 function settlementOutcome(part: ToolPart): ClientToolSettlement['outcome'] {

@@ -242,6 +242,13 @@ export function defaultMessagesCollection({
         options: ['queue', 'steer'],
         access: readOnly,
       },
+      {
+        name: 'clientNonce',
+        type: 'text',
+        index: true,
+        access: readOnly,
+        admin: { hidden: true },
+      },
       { name: 'model', type: 'text', access: readOnly },
       { name: 'reasoning', type: 'text', access: readOnly },
       {
