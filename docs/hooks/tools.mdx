@@ -60,6 +60,8 @@ transformToolInput: [
 
 A transform must be pure, deterministic and idempotent: the same input gives the same result, and running it on its own result changes nothing. When a person approves the call, FrogBot runs the transforms again before `execute` and checks that the input still matches the one they approved. Nothing changes the input after this, `execute` included. Changing a transform later never breaks a chat's history: finished calls keep the input they ran with.
 
+A transform's result goes to `execute` as is, and FrogBot doesn't check it against the tool's schema again. Return input the tool accepts: the shape `execute` receives, after the schema has parsed it. A call that ran with input the tool's schema rejects still loads in history, without its schema.
+
 A transform that throws stops the call. The model reads `Not run: a hook failed while preparing this call.`, and FrogBot logs the error.
 
 ## beforeToolCall

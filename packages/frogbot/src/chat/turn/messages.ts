@@ -4,7 +4,7 @@ import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage } from 'ai';
 import { asSchema, getToolName, isToolUIPart } from 'ai';
 
 import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
-import { toolRefiners } from '../../agents/toolHooks.js';
+import { chatToolRefiners, type toolRefiners } from '../../agents/toolHooks.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
@@ -161,14 +161,7 @@ export async function loadChatHistory({
 }): Promise<UIMessage[]> {
   const chat = messagesConfig(req);
   const set = toolSet(tools);
-  const refineToolInput = agent
-    ? toolRefiners({
-        hooks: req.frogbot.agents?.[agent]?.config.hooks,
-        base: { req, agent: { slug: agent }, chat: { id: chatId } },
-        tools: Object.keys(set ?? {}),
-        logger: req.frogbot.logger,
-      })
-    : undefined;
+  const refineToolInput = agent ? chatToolRefiners({ req, agent, chatId, tools: set }) : undefined;
 
   const history = await req.frogbot.find({
     collection: chat.messagesSlug,
@@ -203,23 +196,47 @@ async function withRebuildableInputs({
   refineToolInput: Refiners;
 }): Promise<UIMessage> {
   const parts = await Promise.all(
-    message.parts.map(async (part) => {
-      if (!isToolUIPart(part) || !part.approval || !('inputSchemaInput' in part.approval)) {
-        return part;
-      }
+    message.parts.map(async (part): Promise<UIMessage['parts'][number]> => {
+      if (!isToolUIPart(part) || part.type === 'dynamic-tool') return part;
 
       const name = getToolName(part);
       const tool = tools && Object.hasOwn(tools, name) ? tools[name] : undefined;
 
-      if (!tool || (await rebuilds({ part, tool, refine: refineToolInput?.[name] }))) return part;
+      if (!tool) return part;
 
-      const { inputSchemaInput: _raw, ...approval } = part.approval;
+      const raw = part.approval && 'inputSchemaInput' in part.approval;
 
-      return { ...part, approval } as UIMessage['parts'][number];
+      if (raw && (await rebuilds({ part, tool, refine: refineToolInput?.[name] }))) return part;
+
+      const plain = raw ? withoutSchemaInput(part) : part;
+
+      if (!isFinished(plain) || (await accepts(tool, plain.input))) return plain;
+
+      const { type: _type, ...rest } = plain;
+
+      return { ...rest, type: 'dynamic-tool', toolName: name };
     }),
   );
 
   return { ...message, parts };
+}
+
+function withoutSchemaInput(part: ToolUIPart): ToolUIPart {
+  const { inputSchemaInput: _raw, ...approval } = part.approval!;
+
+  return { ...part, approval } as ToolUIPart;
+}
+
+async function accepts(tool: ToolSet[string], input: unknown): Promise<boolean> {
+  const schema = asSchema(tool.inputSchema);
+
+  if (!schema.validate) return true;
+
+  try {
+    return (await schema.validate(structuredClone(input))).success;
+  } catch {
+    return false;
+  }
 }
 
 async function rebuilds({

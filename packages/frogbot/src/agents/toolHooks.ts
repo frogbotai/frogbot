@@ -176,6 +176,30 @@ export function toolRefiners({
   );
 }
 
+/** The refiners a chat's messages validate with, so a transformed call's stored input checks out. */
+export function chatToolRefiners({
+  req,
+  agent,
+  chatId,
+  tools,
+}: {
+  req: FrogBotRequest;
+  agent: string;
+  chatId?: DocID;
+  tools: object | undefined;
+}): ReturnType<typeof toolRefiners> {
+  return toolRefiners({
+    hooks: req.frogbot.agents?.[agent]?.config.hooks,
+    base: {
+      req,
+      agent: { slug: agent },
+      ...(chatId === undefined ? {} : { chat: { id: chatId } }),
+    },
+    tools: Object.keys(tools ?? {}),
+    logger: req.frogbot.logger,
+  });
+}
+
 /**
  * Runs every `beforeToolCall` hook in order. Only `deny` stops the rest; otherwise `deny` wins
  * over `ask`, and `ask` over `allow`. A hook that throws or returns junk denies the call.

@@ -39,7 +39,7 @@ Turn hooks run on chat turns: the chat UI, the chat HTTP API and `agent.streamMe
 
 ## beforeTurn
 
-Runs once when a turn starts, and not again when it resumes after an approval or a question. Return `{ context }` to add text to the model's input for the turn. FrogBot stores it with the person's message, so the turn keeps it when it resumes, and later turns see it where it was in the history.
+Runs once when a turn starts, and not again when it resumes after an approval or a question. Return `{ context }` to add text to the model's input for the turn. FrogBot stores it with the person's message, so the turn keeps it when it resumes, and later turns see it where it was in the history. When a person edits that message and sends it again, the stored context is dropped and `beforeTurn` runs again.
 
 A hook that throws fails the turn.
 
@@ -52,6 +52,6 @@ Runs after the turn's reply is saved, with `outcome`:
 | `completed` | The reply finished. |
 | `awaiting` | The turn waits for an approval or an answer. It runs again with the final outcome when the turn ends. |
 | `failed` | The reply failed, for example because the model provider returned an error. |
-| `stopped` | The turn was stopped before it finished. |
+| `stopped` | The turn was stopped before it finished, or a person denied or dismissed a call without a reason, which ends the turn. |
 
 It also gets `message`, the saved reply, when the turn saved one. A hook that throws is logged; the person never sees the error.

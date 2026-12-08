@@ -76,7 +76,13 @@ import {
   userDefaultModel,
   withAgentAccessChecked,
 } from './service.js';
-import { decideToolCall, hookBase, toolRefiners, withToolHooks } from './toolHooks.js';
+import {
+  chatToolRefiners,
+  decideToolCall,
+  hookBase,
+  toolRefiners,
+  withToolHooks,
+} from './toolHooks.js';
 import { toAISDKTools, toAISDKToolsContext } from './tools.js';
 import type {
   AgentCallOptions,
@@ -876,7 +882,11 @@ export function createAgentInstance(
       await assertStoredSelection({ agent: instance, config, selection: requested, req });
     }
 
-    const incoming = await toPersistentMessages(runOpts, tools);
+    const incoming = await toPersistentMessages(
+      runOpts,
+      tools,
+      chatToolRefiners({ req, agent: agentConfig.slug, chatId, tools }),
+    );
 
     const context = await resolveChatContext({
       req,
@@ -989,7 +999,11 @@ export function createAgentInstance(
 
     runOpts.abortSignal?.throwIfAborted();
 
-    const incoming = await toPersistentMessages(runOpts, tools);
+    const incoming = await toPersistentMessages(
+      runOpts,
+      tools,
+      chatToolRefiners({ req, agent: agentConfig.slug, chatId, tools }),
+    );
 
     const context = await resolveChatContext({
       req,
@@ -1107,6 +1121,7 @@ async function readAutoApprove({
 async function toPersistentMessages(
   opts: AgentStreamOpts,
   tools: ReturnType<typeof toAISDKTools>,
+  refineToolInput: ReturnType<typeof chatToolRefiners>,
 ): Promise<UIMessage[]> {
   if ('prompt' in opts && opts.prompt !== undefined) {
     return [
@@ -1123,5 +1138,5 @@ async function toPersistentMessages(
     throw frogbotError('request.invalid', 'Chat persistence requires UI messages');
   }
 
-  return validateChatMessages(messages, tools);
+  return validateChatMessages(messages, tools, refineToolInput);
 }

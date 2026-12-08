@@ -442,7 +442,13 @@ describe('resolveChatContext', () => {
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({
           id: 'u2',
-          data: { parts: incoming[1].parts, metadata: undefined, model: null, reasoning: 'low' },
+          data: {
+            parts: incoming[1].parts,
+            metadata: undefined,
+            model: null,
+            reasoning: 'low',
+            context: null,
+          },
         }),
       );
     });
@@ -539,7 +545,13 @@ describe('resolveChatContext', () => {
         expect.objectContaining({
           collection: 'messages',
           id: 'u2',
-          data: { parts: incoming[1].parts, metadata: undefined, model: null, reasoning: null },
+          data: {
+            parts: incoming[1].parts,
+            metadata: undefined,
+            model: null,
+            reasoning: null,
+            context: null,
+          },
         }),
       );
       expect(deleteFn).toHaveBeenCalledWith(
