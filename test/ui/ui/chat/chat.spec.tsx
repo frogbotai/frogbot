@@ -1100,7 +1100,6 @@ describe('Chat', () => {
     act(() => {
       state.options?.onData?.({
         type: 'data-tool-output',
-        transient: true,
         data: { toolCallId: 'call-1', offset: 0, delta: 'line 1\n' },
       });
 
