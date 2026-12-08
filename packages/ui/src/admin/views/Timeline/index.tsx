@@ -3,7 +3,7 @@ import { type AdminViewServerProps, getFieldByPath } from 'payload';
 import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
-import { TIMELINE_MODES } from '../../../timeline/core.js';
+import { TIMELINE_MODES, TIMELINE_ZOOMS } from '../../../timeline/core.js';
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { resolveBoardGroupBy } from '../Board/data.js';
@@ -21,6 +21,7 @@ import { canUpdateField } from '../fieldPermissions.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
+import { fitTimeline, planTimelineFit } from './fit.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
 
 export async function TimelineView(input: AdminViewServerProps) {
@@ -49,20 +50,55 @@ export async function TimelineView(input: AdminViewServerProps) {
   const queryMode = typeof urlQuery.mode === 'string' ? urlQuery.mode : undefined;
   const queryDate = typeof urlQuery.date === 'string' ? urlQuery.date : undefined;
   const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
-  const modes = pickModes(timeline.modes, TIMELINE_MODES);
+  const modes = pickModes(timeline.modes, TIMELINE_MODES, TIMELINE_ZOOMS);
+  const defaultMode = timeline.defaultMode ?? 'auto';
+  const fieldAt = (path: string | undefined) =>
+    path ? getFieldByPath({ fields: collectionConfig.flattenedFields, path })?.field : undefined;
 
-  const mode = resolveCalendarMode({
+  const dateOnly = {
+    end: isDateOnly(fieldAt(timeline.end)),
+    start: isDateOnly(fieldAt(timeline.start)),
+  };
+
+  const chosenMode = resolveCalendarMode({
     configuredModes: modes,
-    defaultMode: timeline.defaultMode ?? 'week',
+    defaultMode: defaultMode === 'auto' ? undefined : defaultMode,
     preferenceMode: preferenceValue?.mode,
     queryMode,
   });
 
-  const date = resolveCalendarDate({
+  const plan = planTimelineFit({
+    defaultMode,
+    modes,
     preferenceDate: preferenceValue?.date,
+    preferenceMode: preferenceValue?.mode,
     queryDate,
-    today: new Date().toISOString(),
+    queryMode,
   });
+
+  const fitted =
+    plan.date || plan.mode
+      ? await fitTimeline({
+          collectionSlug,
+          dateOnly,
+          end: timeline.end,
+          filter: timeline.filter,
+          mode: plan.mode ? undefined : chosenMode,
+          modes,
+          req,
+          start: timeline.start,
+        })
+      : undefined;
+
+  const mode = plan.mode && fitted ? fitted.mode : chosenMode;
+  const date =
+    plan.date && fitted
+      ? fitted.date
+      : resolveCalendarDate({
+          preferenceDate: preferenceValue?.date,
+          queryDate,
+          today: new Date().toISOString().slice(0, 10),
+        });
 
   const query = setup.query as { groupBy?: unknown };
   const groupBy =
@@ -91,9 +127,6 @@ export async function TimelineView(input: AdminViewServerProps) {
         schemaPath: '',
       })
     : undefined;
-
-  const fieldAt = (path: string | undefined) =>
-    path ? getFieldByPath({ fields: collectionConfig.flattenedFields, path })?.field : undefined;
 
   const colorField = fieldAt(timeline.color);
   const queryColumns = (setup.query as { columns?: unknown }).columns;
@@ -150,10 +183,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         collectionSlug={collectionSlug}
         color={timeline.color}
         date={date}
-        dateOnly={{
-          end: isDateOnly(fieldAt(timeline.end)),
-          start: isDateOnly(fieldAt(timeline.start)),
-        }}
+        dateOnly={dateOnly}
         end={timeline.end}
         filter={timeline.filter}
         groupBy={groupField ? groupBy : undefined}

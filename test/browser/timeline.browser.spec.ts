@@ -2,11 +2,13 @@ import { expect, type Locator, type Page, test, type TestInfo } from '@playwrigh
 
 import { readBackground, setAdminTheme } from './__helpers/adminTheme';
 import { contrast, flatten, shownBackground } from './__helpers/color';
+import { timelineStart } from './__helpers/timelineDate';
 import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T21:30:00.000Z';
 const DAY = 86_400_000;
-const timeline = (scale = 'day') => `/collections/${tasksSlug}/timeline?mode=${scale}&date=${now}`;
+const timeline = (scale = 'day') =>
+  `/collections/${tasksSlug}/timeline?mode=${scale}&date=${timelineStart(now, scale)}`;
 
 const calendar = `/collections/${tasksSlug}/calendar?mode=week&date=${now}`;
 
@@ -43,14 +45,14 @@ async function dayWidth(page: Page) {
   return page
     .locator('.frog-timeline__track')
     .first()
-    .evaluate((track) => track.getBoundingClientRect().width / 14);
+    .evaluate((track) => track.getBoundingClientRect().width / 21);
 }
 
 async function dayOf(page: Page, title: string) {
   const track = await boxOf(page.locator('.frog-timeline__track').first());
   const box = await boxOf(bar(page, title));
 
-  return Math.floor((box.x - track.x + 4) / (track.width / 14));
+  return Math.floor((box.x - track.x + 4) / (track.width / 21));
 }
 
 async function calendarColumn(page: Page, title: string) {
@@ -146,6 +148,8 @@ async function findOverlaps(page: Page) {
     ),
   };
 }
+
+test.use({ reducedMotion: 'reduce' });
 
 test.beforeEach(async ({ page }) => {
   problems = [];
@@ -432,30 +436,102 @@ test.describe('editing', () => {
     });
   });
 
-  test('switches scale and steps through time from the header', async ({ page }) => {
+  test('switches mode around the middle day and steps half a track from the header', async ({
+    page,
+  }) => {
+    const label = page.locator('.frog-calendar__header strong');
+
     await page.goto(timeline());
-    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 6 – Sep 19, 2026');
+    await expect(label).toHaveText('Sep 6 – Sep 26, 2026');
 
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – Sep 26, 2026');
+    await expect(label).toHaveText('Sep 13 – Oct 3, 2026');
     await expect(bar(page, tasks.plan.title)).toHaveCount(0);
     await expect(bar(page, tasks.dueOnly.title)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Month' }).click();
     await expect(page).toHaveURL(/mode=month/);
-    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 1 – Nov 30, 2026');
+    await expect(label).toHaveText('Jun 23 – Dec 22, 2026');
+
+    await page.getByRole('button', { name: 'Week' }).click();
+    await expect(label).toHaveText('Aug 25 – Oct 19, 2026');
 
     await page.getByRole('button', { name: 'Today' }).click();
-    await expect(page).toHaveURL(/date=2026-09-08/);
+    await expect(page).toHaveURL(/date=2026-08-11/);
 
     await expect(async () => {
       await page.goto(`/collections/${tasksSlug}/timeline`);
 
-      await expect(page.locator('.frog-calendar__header strong')).toHaveText(
-        'Sep 1 – Nov 30, 2026',
-        { timeout: 1_000 },
-      );
+      await expect(label).toHaveText('Aug 11 – Oct 5, 2026', { timeout: 1_000 });
     }).toPass();
+  });
+
+  test('the top header row keeps its month at the left edge while the track scrolls', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(timeline('week'));
+
+    const month = page.locator('.frog-timeline__scale-row--top .frog-timeline__tick-label').first();
+    const scroll = page.locator('.frog-timeline__scroll');
+
+    await expect(month).toHaveText('Aug 2026');
+
+    const before = await boxOf(month);
+
+    await scroll.evaluate((element) => {
+      element.scrollLeft = 120;
+    });
+
+    await expect.poll(async () => Math.round((await boxOf(month)).x)).toBe(Math.round(before.x));
+    await expect(
+      page.locator('.frog-timeline__scale-row--bottom .frog-timeline__tick'),
+    ).toHaveCount(8);
+  });
+
+  test('Fit on an empty range jumps to the next upcoming tasks at week', async ({ page }) => {
+    await page.goto(`/collections/${tasksSlug}/timeline?mode=month&date=2027-03-01`);
+    await expect(bar(page, tasks.plan.title)).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Fit to tasks' }).click();
+    await expect(page).toHaveURL(/mode=week/);
+    await expect(page).toHaveURL(/date=2026-08-30/);
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+  });
+
+  test('a fresh visit opens on the upcoming work with about 200px before it', async ({ page }) => {
+    const today = new Date();
+    const at = (days: number) =>
+      new Date(
+        Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + days, 17),
+      );
+
+    await page.request.post('/api/browser/reset');
+
+    for (const [title, days] of [
+      ['Far kickoff', 90],
+      ['Far review', 94],
+    ] as const) {
+      const response = await page.request.post(`/api/${tasksSlug}`, {
+        data: { dueAt: at(days).toISOString(), endsAt: at(days).toISOString(), title },
+      });
+
+      expect(response.ok()).toBe(true);
+    }
+
+    await page.goto(`/collections/${tasksSlug}/timeline`);
+
+    await expect(page.getByRole('button', { name: 'Week' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(bar(page, 'Far kickoff')).toBeVisible();
+
+    const track = await boxOf(page.locator('.frog-timeline__track').first());
+    const kickoff = await boxOf(bar(page, 'Far kickoff'));
+
+    expect(kickoff.x - track.x).toBeGreaterThan(180);
+    expect(kickoff.x - track.x).toBeLessThan(260);
   });
 
   test('at 390px the track scrolls inside the view and band names stay pinned', async ({

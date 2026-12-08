@@ -88,7 +88,28 @@ export const timelineNoStart: CollectionView = { type: 'timeline', end: 'dueDate
 export const timelineQuarter: CollectionView = {
   type: 'timeline',
   start: 'startDate',
-  // @ts-expect-error Modes are day, week and month.
+  modes: ['week', 'month', 'quarter'],
+  defaultMode: 'auto',
+};
+
+export const timelineYear: CollectionView = {
+  type: 'timeline',
+  start: 'startDate',
+  // @ts-expect-error Modes are day, week, month and quarter.
+  modes: ['year'],
+};
+
+export const calendarAuto: CollectionView = {
+  type: 'calendar',
+  start: 'due',
+  // @ts-expect-error Only the timeline fits itself to the work.
+  defaultMode: 'auto',
+};
+
+export const calendarQuarter: CollectionView = {
+  type: 'calendar',
+  start: 'due',
+  // @ts-expect-error The calendar has no quarter.
   modes: ['quarter'],
 };
 

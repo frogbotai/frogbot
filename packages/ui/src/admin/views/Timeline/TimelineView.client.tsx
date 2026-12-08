@@ -22,11 +22,13 @@ import {
   stepTimelineDate,
   type TimelineDateOnly,
   type TimelineMode,
+  todayKey,
 } from '../../../timeline/core.js';
+import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
-import { getPath, setPath, toCellData } from '../cells.js';
+import { getPath, mergePaths, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { type Translate } from '../notify.js';
@@ -36,6 +38,7 @@ import {
   useRecordPanelEvents,
 } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
@@ -43,6 +46,7 @@ import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BarField, BarHoverCard, formatBarDates } from './BarHoverCard.js';
+import { getUpcomingQuery, toFitItem } from './fit.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -54,22 +58,6 @@ export type TimelineRow = Record<string, unknown> & {
 
 const LIMIT = 1000;
 const DAY = 86_400_000;
-
-function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
-  return values.reduce<Record<string, unknown>>((result, value) => {
-    for (const [key, item] of Object.entries(value)) {
-      result[key] =
-        item && typeof item === 'object' && !Array.isArray(item)
-          ? mergePaths(
-              (result[key] as Record<string, unknown>) ?? {},
-              item as Record<string, unknown>,
-            )
-          : item;
-    }
-
-    return result;
-  }, {});
-}
 
 function readDate(row: Record<string, unknown>, path: string | undefined): string | undefined {
   if (!path) return undefined;
@@ -205,7 +193,7 @@ export function TimelineViewClient({
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     rangeLabel: timeZone
-      ? `in ${formatTimelineRange(getTimelineRange({ date, mode, timeZone }))}`
+      ? `in ${formatTimelineRange(getTimelineRange({ date, mode, timeZone }), i18n.language)}`
       : undefined,
     ranged: records.data?.hasAny,
     records,
@@ -262,10 +250,32 @@ export function TimelineViewClient({
     ];
   };
 
-  const navigate = (key: 'date' | 'mode', value: string) => {
+  const navigate = (key: 'date' | 'mode', value: string, more: Record<string, string> = {}) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
+
+    for (const [name, item] of Object.entries(more)) params.set(name, item);
+
     void router.replace(`${pathname}?${params}`);
+  };
+
+  const fit = async () => {
+    if (!timeZone) return;
+    const today = todayKey(timeZone);
+    const upcoming = !rows.length;
+    const items = upcoming
+      ? await findRecords<{ docs: Record<string, unknown>[] }>({
+          api: config.routes.api,
+          collectionSlug,
+          query: getUpcomingQuery({ end, filter, start, today }),
+        })
+          .then(({ docs }) => docs.map((doc) => toFitItem(doc, start, end)))
+          .catch(() => [])
+      : rows;
+
+    const next = fitRange({ dateOnly, items, modes, timeZone, today, upcoming });
+
+    navigate('mode', next.mode, { date: next.date });
   };
 
   const apply = (doc: SavedDoc) => {
@@ -355,6 +365,8 @@ export function TimelineViewClient({
             isDone={(row) => isRecordDone(row, useAsDone)}
             items={rows}
             loading={states.loading}
+            locale={i18n.language}
+            onFit={() => void fit()}
             onMove={save('moved')}
             onNavigate={(value) => navigate('date', value)}
             onOpen={(row, event) =>
@@ -365,7 +377,7 @@ export function TimelineViewClient({
               )
             }
             onResize={save('resized')}
-            onSetMode={(value) => navigate('mode', value)}
+            onSetMode={(value, from) => navigate('mode', value, { date: from })}
             ordered={Boolean(sort)}
             overlay={states.overlay}
             refreshing={states.refreshing}

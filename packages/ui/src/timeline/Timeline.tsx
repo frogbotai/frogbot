@@ -1,7 +1,5 @@
 'use client';
 
-import { TZDate } from '@date-fns/tz';
-import { format } from 'date-fns';
 import {
   type CSSProperties,
   Fragment,
@@ -9,6 +7,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  useEffect,
   useRef,
 } from 'react';
 
@@ -16,23 +15,28 @@ import { CalendarHeader } from '../calendar/CalendarHeader.js';
 import { Skeleton } from '../components/skeleton.js';
 import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
 import {
+  centerTimelineDate,
   formatTimelineRange,
   getNowOffset,
+  getRangeCenter,
   getTimelineRange,
   getWeekendDays,
   layoutTimelineBars,
+  MODE_SPEC,
   stepTimelineDate,
-  TIMELINE_DAY_WIDTH,
   TIMELINE_MODES,
   type TimelineDateOnly,
   type TimelineEdge,
   type TimelineItem,
   type TimelineMode,
   type TimelineRange,
+  todayKey,
 } from './core.js';
 import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
 import { BAR_GAP, minBarWidth } from './labels.js';
+import { getTicks } from './ticks.js';
 import { TimelineHoverCard, useBarHoverCard } from './TimelineHoverCard.js';
+import { TimelineScale } from './TimelineScale.js';
 import { useTimeline, type UseTimelineProps } from './useTimeline.js';
 import { type TimelineBarLayout, useTimelineLayout, useTrackMetrics } from './useTimelineLayout.js';
 
@@ -51,7 +55,7 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   isCurrent?: (item: T) => boolean;
   /** Whether bars can be resized. Turn it off when there is no end date to save. */
   canResize?: boolean;
-  /** A date in the range to show, as an ISO string; the mode decides the range around it. */
+  /** The first visible day, as a `yyyy-MM-dd` key or an ISO string; the mode decides how far the track runs. */
   date: string;
   /** Which of the items' dates are date-only values, read on their UTC day. */
   dateOnly?: TimelineDateOnly;
@@ -66,12 +70,16 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   isDone?: (item: T) => boolean;
   /** Draws skeleton bars in every band while the first records load. */
   loading?: boolean;
-  /** Called with the new date when the header's arrows or Today move the range. */
+  /** The locale for the header's dates. @default 'en-US' */
+  locale?: string;
+  /** Called with the new first visible day when the header's arrows or Today move the range. */
   onNavigate?: (date: string) => void;
+  /** Shows a Fit button beside Today, which should fit the zoom and range to the work. */
+  onFit?: () => void;
   /** Called when a bar is clicked, or focused and Enter pressed, without a drag. */
   onOpen?: (item: T, event: MouseEvent | KeyboardEvent) => void;
-  /** Called with the mode a header button picks. */
-  onSetMode?: (mode: TimelineMode) => void;
+  /** Called with the mode a header button picks, and the first visible day that keeps the middle day in view. */
+  onSetMode?: (mode: TimelineMode, date: string) => void;
   /** Stacks each band's bars in the order of `items`, such as a configured sort, not by start. */
   ordered?: boolean;
   /** Drawn at the right end inside a bar when the title leaves 64px or more, such as an assignee. */
@@ -85,13 +93,13 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   refreshing?: boolean;
   /** The zoom level shown. */
   mode: TimelineMode;
-  /** Translated labels for the mode buttons. @default 'Day', 'Week', 'Month' */
-  modeLabels?: Partial<Record<TimelineMode, string>>;
+  /** Translated labels for the header's buttons. @default 'Day', 'Week', 'Month', 'Quarter', 'Fit to tasks' */
+  modeLabels?: Partial<Record<TimelineMode | 'fit', string>>;
   /** The mode buttons, in order. @default ['day', 'week', 'month'] */
   modes?: TimelineMode[];
   /** Between the header and the tracks, such as a progress bar or an error banner. */
   status?: ReactNode;
-  /** The first day of the week, 0 for Sunday: where ranges start and which days are the weekend. @default 0 */
+  /** The first day of the week, 0 for Sunday: where week ranges start and which days are the weekend. @default 0 */
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 };
 
@@ -99,8 +107,6 @@ const ROW_HEIGHT = 32;
 const TRACK_PADDING = 6;
 const WEEKEND_MIN_DAY = 6;
 const SINGLE_BAND: TimelineBand[] = [{ key: '' }];
-
-type Tick = { first: number; label: string; weekend: boolean };
 
 /** Three skeleton bars for a band, at offsets and lengths (2 to 6 days) fixed by its key. */
 export function getSkeletonBars(key: string, days: number): { first: number; length: number }[] {
@@ -116,31 +122,6 @@ export function getSkeletonBars(key: string, days: number): { first: number; len
     const first = Math.floor(((row + next()) / 3) * Math.max(1, days - length));
 
     return { first, length };
-  });
-}
-
-function getTicks(range: TimelineRange, mode: TimelineMode, weekend: number[]): Tick[] {
-  return range.days.flatMap((key, index) => {
-    const day = new Date(`${key}T12:00:00Z`);
-    const zoned = new TZDate(day.getTime(), 'UTC');
-    const starts =
-      mode === 'day' ||
-      (mode === 'week' && index % 7 === 0) ||
-      (mode === 'month' && key.endsWith('-01'));
-
-    if (!starts) return [];
-
-    const newMonth = index === 0 || key.endsWith('-01');
-    const pattern =
-      mode === 'month' ? 'MMMM yyyy' : mode === 'week' ? 'MMM d' : newMonth ? 'EEE MMM d' : 'EEE d';
-
-    return [
-      {
-        first: index,
-        label: format(zoned, pattern),
-        weekend: mode === 'day' && weekend.includes(day.getUTCDay()),
-      },
-    ];
   });
 }
 
@@ -177,6 +158,8 @@ export function Timeline<T extends TimelineItem>({
   isDone,
   items,
   loading = false,
+  locale = 'en-US',
+  onFit,
   onMove,
   onNavigate,
   onOpen,
@@ -197,14 +180,20 @@ export function Timeline<T extends TimelineItem>({
 }: TimelineProps<T>) {
   const timeline = useTimeline({ canEdit, dateOnly, items, onMove, onResize, timeZone });
   const tracks = useRef<HTMLDivElement | null>(null);
-  const range = getTimelineRange({ date, mode, timeZone, weekStartsOn });
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const range = getTimelineRange({ date, mode, timeZone });
   const days = range.days.length;
   const now = useNow();
   const weekend = getWeekendDays(weekStartsOn);
-  const ticks = getTicks(range, mode, weekend);
+  const ticks = getTicks(range, mode, { locale, weekStartsOn });
   const labelled = bands.some((band) => band.label !== undefined);
   const { dayWidth, font } = useTrackMetrics(tracks, days, mode);
-  const nowOffset = getNowOffset({ days: range.days, mode: mode, now, timeZone });
+  const nowOffset = getNowOffset({ days: range.days, mode, now, timeZone });
+
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = 0;
+  }, [date, mode]);
+
   const layout = useTimelineLayout({
     bands,
     dateOnly,
@@ -234,7 +223,9 @@ export function Timeline<T extends TimelineItem>({
     : undefined;
 
   const navigate = (direction: 'next' | 'previous' | 'today') => {
-    if (direction === 'today') return onNavigate?.(new Date().toISOString());
+    if (direction === 'today') {
+      return onNavigate?.(centerTimelineDate(todayKey(timeZone), mode));
+    }
 
     onNavigate?.(
       stepTimelineDate({ date, direction: direction === 'next' ? 1 : -1, mode, timeZone }),
@@ -357,64 +348,53 @@ export function Timeline<T extends TimelineItem>({
       aria-busy={loading || refreshing || undefined}
       className={`frog-timeline${refreshing ? ' frog-timeline--refreshing' : ''}`}
     >
-      <CalendarHeader
+      <CalendarHeader<TimelineMode>
         date={date}
-        label={formatTimelineRange(range)}
+        label={formatTimelineRange(range, locale)}
         mode={mode}
         modeLabels={modeLabels}
         modes={modes}
         navigate={navigate}
-        setMode={onSetMode}
+        onFit={onFit}
+        setMode={
+          onSetMode && ((next) => onSetMode(next, centerTimelineDate(getRangeCenter(range), next)))
+        }
         timeZone={timeZone}
         todayOutside={nowOffset === undefined}
       />
       {status}
       <div className="frog-timeline__body">
-        <div className="frog-timeline__scroll">
+        <div className="frog-timeline__scroll" ref={scroller}>
           <div
-            className={`frog-timeline__grid${labelled ? '' : ' frog-timeline__grid--unlabeled'}${shaded ? ' frog-timeline__grid--weekends' : ''}`}
+            className={`frog-timeline__grid${labelled ? '' : ' frog-timeline__grid--unlabeled'}${shaded ? ' frog-timeline__grid--weekends' : ''}${ticks.minor ? ' frog-timeline__grid--minor' : ''}`}
             ref={tracks}
             style={
               {
                 '--frog-timeline-days': days,
-                '--frog-timeline-day-width': `${TIMELINE_DAY_WIDTH[mode]}px`,
+                '--frog-timeline-day-width': `${MODE_SPEC[mode].minDayWidth}px`,
+                '--frog-timeline-minor-offset': ticks.minor?.offset,
+                '--frog-timeline-minor-period': ticks.minor?.period,
                 ...weekendStripe(range, weekend),
               } as CSSProperties
             }
           >
             <div className="frog-timeline__corner" />
-            <div className="frog-timeline__scale">
-              {hoveredBar ? (
-                <span
-                  aria-hidden="true"
-                  className="frog-timeline__scale-hover"
-                  style={{
-                    left: percent(hoveredBar.first, days),
-                    width: percent(hoveredBar.last - hoveredBar.first + 1, days),
-                  }}
-                />
-              ) : null}
-              {ticks.map((tick) => (
-                <span
-                  className="frog-timeline__tick"
-                  data-weekend={tick.weekend ? '' : undefined}
-                  key={tick.first}
-                  style={{ left: percent(tick.first, days) }}
-                >
-                  {tick.label}
-                </span>
-              ))}
-              {nowOffset === undefined ? null : (
-                <span
-                  className="frog-timeline__now-pill"
-                  style={{ left: percent(nowOffset, days) }}
-                >
-                  {mode === 'day'
-                    ? 'Today'
-                    : String(Number(range.days[Math.floor(nowOffset)].slice(8)))}
-                </span>
-              )}
-            </div>
+            <TimelineScale
+              days={days}
+              hovered={hoveredBar}
+              now={
+                nowOffset === undefined
+                  ? undefined
+                  : {
+                      label:
+                        mode === 'day'
+                          ? 'Today'
+                          : String(Number(range.days[Math.floor(nowOffset)].slice(8))),
+                      offset: nowOffset,
+                    }
+              }
+              ticks={ticks}
+            />
             {bands.map((band) => {
               const laid = layout.get(band.key) ?? { bars: [], rows: 0 };
 
@@ -430,11 +410,12 @@ export function Timeline<T extends TimelineItem>({
                       height: Math.max(loading ? 3 : 1, laid.rows) * ROW_HEIGHT + TRACK_PADDING * 2,
                     }}
                   >
-                    {ticks.map((tick) => (
+                    {ticks.lines.map((line) => (
                       <span
                         className="frog-timeline__line"
-                        key={tick.first}
-                        style={{ left: percent(tick.first, days) }}
+                        data-faint={line.faint ? '' : undefined}
+                        key={line.first}
+                        style={{ left: percent(line.first, days) }}
                       />
                     ))}
                     {loading
@@ -457,7 +438,7 @@ export function Timeline<T extends TimelineItem>({
             {nowOffset === undefined ? null : (
               <CurrentTimeIndicator
                 bands={bands.length}
-                column={mode === 'month' ? undefined : Math.floor(nowOffset)}
+                column={mode === 'day' || mode === 'week' ? Math.floor(nowOffset) : undefined}
                 days={days}
                 offset={nowOffset}
               />

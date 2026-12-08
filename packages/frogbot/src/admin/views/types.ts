@@ -246,8 +246,11 @@ export type CalendarView = ViewConfig & {
   type: 'calendar';
 };
 
-/** A timeline zoom level: `day` shows two weeks by day, `week` eight weeks, `month` three months. */
-export type TimelineMode = 'day' | 'month' | 'week';
+/**
+ * A timeline zoom level: `day` shows 3 weeks by day, `week` 8 weeks, `month` 6 months and
+ * `quarter` 12 months.
+ */
+export type TimelineMode = 'day' | 'month' | 'quarter' | 'week';
 
 /**
  * Records as bars from a start date to an end date, in bands. The minimal config is
@@ -271,11 +274,12 @@ export type TimelineView = ViewConfig & {
       Bar?: FrogBotComponent;
     };
   /**
-   * The zoom level a user who hasn't chosen opens on. Must be one of `modes`. Same key as the
-   * calendar's.
-   * @default 'week'
+   * The zoom level a user who hasn't chosen opens on: one of `modes`, or `'auto'` to fit the next
+   * five upcoming records (week, month or quarter, never day) with about 200px before them. The
+   * Fit button returns to the fit. Same key as the calendar's.
+   * @default 'auto'
    */
-  defaultMode?: TimelineMode;
+  defaultMode?: 'auto' | TimelineMode;
   /**
    * The date field each bar ends on. Without it, every bar is one day long.
    * @default none
@@ -288,8 +292,8 @@ export type TimelineView = ViewConfig & {
    */
   groupBy?: string;
   /**
-   * The zoom levels people can switch between, in button order: `day` shows two weeks by day,
-   * `week` eight weeks by week, `month` three months by month. Same key as the calendar's.
+   * The zoom levels people can switch between, in button order: `day` shows 3 weeks, `week` 8
+   * weeks, `month` 6 months and `quarter` 12 months. Same key as the calendar's.
    * @default ['day', 'week', 'month']
    */
   modes?: TimelineMode[];

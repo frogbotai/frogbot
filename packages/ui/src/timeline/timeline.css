@@ -2,6 +2,7 @@
   .frog-timeline {
     --frog-timeline-label-width: 180px;
     --frog-timeline-weekend: color-mix(in srgb, var(--color-text) 3%, transparent);
+    --frog-timeline-faint-line: color-mix(in srgb, var(--color-border) 50%, transparent);
     background: var(--color-bg);
     border: 1px solid var(--color-border);
     border-radius: 8px;
@@ -43,7 +44,7 @@
   .frog-timeline__scale {
     background: var(--color-bg);
     border-bottom: 1px solid var(--color-border);
-    height: 36px;
+    height: 44px;
     position: sticky;
     top: 0;
     z-index: 3;
@@ -56,8 +57,23 @@
   .frog-timeline__grid--unlabeled .frog-timeline__corner {
     border-right: 0;
   }
+  /* clip, not hidden: hidden would make the scale a scroll box and stop the sticky labels (304). */
   .frog-timeline__scale {
-    overflow: hidden;
+    overflow: clip;
+  }
+  .frog-timeline__scale-row {
+    height: 22px;
+    left: 0;
+    position: absolute;
+    right: 0;
+  }
+  .frog-timeline__scale-row--top {
+    border-bottom: 1px solid var(--color-border);
+    box-sizing: border-box;
+    top: 0;
+  }
+  .frog-timeline__scale-row--bottom {
+    top: 22px;
   }
   .frog-timeline__tick {
     align-items: center;
@@ -67,10 +83,21 @@
     color: var(--color-text-tertiary);
     display: flex;
     font-size: 11px;
-    padding: 0 6px;
+    overflow: clip;
     position: absolute;
     top: 0;
     white-space: nowrap;
+  }
+  .frog-timeline__tick-label {
+    padding: 0 6px;
+  }
+  .frog-timeline__scale-row--top .frog-timeline__tick {
+    color: var(--color-text-secondary);
+    font-weight: 500;
+  }
+  .frog-timeline__scale-row--top .frog-timeline__tick-label {
+    left: var(--frog-timeline-label-width);
+    position: sticky;
   }
   .frog-timeline__grid--weekends .frog-timeline__tick {
     color: var(--color-text-secondary);
@@ -88,7 +115,7 @@
   .frog-timeline__now-pill {
     background: var(--frog-calendar-now);
     border-radius: 9px;
-    bottom: 8px;
+    bottom: 2px;
     box-shadow: 0 0 0 1px var(--color-bg);
     color: var(--color-text-ondanger);
     font-size: 11px;
@@ -127,18 +154,32 @@
   }
 
   .frog-timeline__track {
+    background-image: var(--frog-timeline-minor-lines, none), var(--frog-timeline-weekends, none);
     border-bottom: 1px solid var(--color-border);
     box-sizing: border-box;
     position: relative;
   }
   /* One stripe per 7 days, offset so it lands on the weekend; no node per day (307). */
   .frog-timeline__grid--weekends .frog-timeline__track {
-    background-image: repeating-linear-gradient(
+    --frog-timeline-weekends: repeating-linear-gradient(
       to right,
       var(--frog-timeline-weekend) 0 calc(var(--frog-timeline-weekend-a) * var(--frog-timeline-day)),
       transparent 0 calc(var(--frog-timeline-weekend-b) * var(--frog-timeline-day)),
       var(--frog-timeline-weekend) 0 calc(var(--frog-timeline-weekend-c) * var(--frog-timeline-day)),
       transparent 0 calc(7 * var(--frog-timeline-day))
+    );
+  }
+  /* A faint line every period days from offset, as one gradient: days by week, weeks by month (304). */
+  .frog-timeline__grid--minor .frog-timeline__track {
+    --frog-timeline-minor-from: calc(
+      (var(--frog-timeline-minor-offset) - var(--frog-timeline-minor-period)) *
+        var(--frog-timeline-day)
+    );
+    --frog-timeline-minor-lines: repeating-linear-gradient(
+      to right,
+      var(--frog-timeline-faint-line) var(--frog-timeline-minor-from)
+        calc(var(--frog-timeline-minor-from) + 1px),
+      transparent 0 calc(var(--frog-timeline-minor-offset) * var(--frog-timeline-day))
     );
   }
   .frog-timeline__line {
@@ -147,6 +188,9 @@
     pointer-events: none;
     position: absolute;
     top: 0;
+  }
+  .frog-timeline__line[data-faint] {
+    border-left-color: var(--frog-timeline-faint-line);
   }
   .frog-timeline__today,
   .frog-timeline__now {
@@ -186,6 +230,17 @@
     position: absolute;
     user-select: none;
     z-index: 1;
+  }
+  /* A mode switch slides bars to their new days, except while dragging (304). */
+  .frog-timeline__bar:not(.frog-timeline__bar--dragging) {
+    transition:
+      left 150ms ease,
+      width 150ms ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .frog-timeline__bar:not(.frog-timeline__bar--dragging) {
+      transition: none;
+    }
   }
   .frog-timeline__bar--editable {
     cursor: grab;

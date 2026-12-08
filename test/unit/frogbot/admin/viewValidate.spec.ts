@@ -85,6 +85,18 @@ describe('view config validation', () => {
     ]);
   });
 
+  it('lets only the timeline have quarter and auto', () => {
+    expect(
+      problems({ type: 'timeline', start: 'due', modes: ['week', 'quarter'], defaultMode: 'auto' }),
+    ).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', modes: ['quarter'] })[0]).toContain(
+      "has modes [\"quarter\"]; use a non-empty list of distinct 'day', 'week', 'month'.",
+    );
+    expect(problems({ type: 'calendar', start: 'due', defaultMode: 'auto' })[0]).toContain(
+      'has defaultMode "auto", which is not one of its modes',
+    );
+  });
+
   it('checks defaultFields names', () => {
     expect(
       problems({ type: 'list', defaultFields: ['titel', 'createdAt', 'status.x', 'actions'] }),

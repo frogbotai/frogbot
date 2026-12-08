@@ -239,16 +239,17 @@ function checkModes(view: View, problems: string[], prefix: string) {
 
   const modes: unknown = view.modes;
   const listed = Array.isArray(modes) ? (modes as unknown[]) : undefined;
+  const known = view.type === 'timeline' ? [...MODES, 'quarter'] : MODES;
 
   if (
     modes !== undefined &&
     (!listed ||
       listed.length === 0 ||
-      listed.some((mode) => !MODES.includes(mode as string)) ||
+      listed.some((mode) => !known.includes(mode as string)) ||
       new Set(listed).size !== listed.length)
   ) {
     problems.push(
-      `${prefix} has modes ${JSON.stringify(modes)}; use a non-empty list of distinct ${MODES.map((mode) => `'${mode}'`).join(', ')}.`,
+      `${prefix} has modes ${JSON.stringify(modes)}; use a non-empty list of distinct ${known.map((mode) => `'${mode}'`).join(', ')}.`,
     );
 
     return;
@@ -259,7 +260,9 @@ function checkModes(view: View, problems: string[], prefix: string) {
     (listed as string[] | undefined) ??
     (view.type === 'calendar' ? ['month', 'week', 'day'] : MODES);
 
-  if (defaultMode !== undefined && !options.includes(defaultMode as string)) {
+  const auto = view.type === 'timeline' && defaultMode === 'auto';
+
+  if (defaultMode !== undefined && !auto && !options.includes(defaultMode as string)) {
     problems.push(
       `${prefix} has defaultMode ${JSON.stringify(defaultMode)}, which is not one of its modes (${options.join(', ')}). Add it to modes or pick one of them.${didYouMean(String(defaultMode), options)}`,
     );

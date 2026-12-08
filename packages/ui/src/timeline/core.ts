@@ -1,17 +1,40 @@
 import { TZDate } from '@date-fns/tz';
-import { addDays, addMonths, format, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, addMonths, format, startOfDay } from 'date-fns';
 
 import { dayKey, parseCalendarDate } from '../calendar/core/index.js';
 import { moveCalendarEvent } from '../calendar/useCalendar.js';
 
 /** A timeline zoom level: how much time the track shows at once. */
-export type TimelineMode = 'day' | 'month' | 'week';
+export type TimelineMode = 'day' | 'month' | 'quarter' | 'week';
 
 /** The modes a timeline offers when it's given none, small to large. */
 export const TIMELINE_MODES: TimelineMode[] = ['day', 'week', 'month'];
 
-/** The narrowest a day may get in each mode, in px; wider screens stretch the days to fit. */
-export const TIMELINE_DAY_WIDTH: Record<TimelineMode, number> = { day: 72, month: 12, week: 24 };
+/** Every timeline mode, small to large. */
+export const TIMELINE_ZOOMS: TimelineMode[] = ['day', 'week', 'month', 'quarter'];
+
+/** A length of time, in days or in months. */
+export type TimelineLength = { days: number } | { months: number };
+
+/**
+ * Each mode's zoom: how long the track is, the narrowest a day gets in px (wider screens stretch
+ * the days to fit), and how far ‹ and › move, half the track.
+ */
+export const MODE_SPEC: Record<
+  TimelineMode,
+  { length: TimelineLength; minDayWidth: number; step: TimelineLength }
+> = {
+  day: { length: { days: 21 }, minDayWidth: 40, step: { days: 7 } },
+  month: { length: { months: 6 }, minDayWidth: 6, step: { months: 3 } },
+  quarter: { length: { months: 12 }, minDayWidth: 3, step: { months: 6 } },
+  week: { length: { days: 56 }, minDayWidth: 24, step: { days: 28 } },
+};
+
+function addLength<D extends Date>(date: D, length: TimelineLength, sign: 1 | -1 = 1): D {
+  return 'months' in length
+    ? addMonths(date, sign * length.months)
+    : addDays(date, sign * length.days);
+}
 
 /** The days a timeline shows, as `yyyy-MM-dd` keys in its zone, and the instants around them. */
 export type TimelineRange = {
@@ -56,36 +79,28 @@ function keyOf(value: string, dateOnly: boolean | undefined, timeZone: string): 
   return dayKey(value, dateOnly ? 'UTC' : timeZone);
 }
 
-function daysBetween(from: string, to: string): number {
+/** Whole days from one `yyyy-MM-dd` key to another. */
+export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-function shiftKey(key: string, days: number): string {
+/** A `yyyy-MM-dd` key moved by whole days. */
+export function shiftKey(key: string, days: number): string {
   return new Date(Date.parse(`${key}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-/**
- * The days a mode shows around `date`: two weeks from its week by day, eight weeks from two weeks
- * before its week by week, and three months from its month by month.
- */
+/** The days a mode shows from `date`, its first visible day: 3 weeks, 8 weeks, 6 or 12 months. */
 export function getTimelineRange({
   date,
   mode,
   timeZone = 'UTC',
-  weekStartsOn = 0,
 }: {
   date: string;
   mode: TimelineMode;
   timeZone?: string;
-  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 }): TimelineRange {
-  const zoned = parseCalendarDate(date, timeZone);
-  const week = startOfWeek(zoned, { weekStartsOn });
-  const start =
-    mode === 'month' ? startOfMonth(zoned) : mode === 'week' ? addDays(week, -14) : week;
-
-  const end = mode === 'month' ? addMonths(start, 3) : addDays(start, mode === 'week' ? 56 : 14);
-
+  const start = startOfDay(parseCalendarDate(date, timeZone));
+  const end = addLength(start, MODE_SPEC[mode].length);
   const days: string[] = [];
 
   for (let day = start; day < end; day = addDays(day, 1)) days.push(format(day, 'yyyy-MM-dd'));
@@ -98,7 +113,7 @@ export function getTimelineRange({
   };
 }
 
-/** The date one step before or after `date`: a week by day, four weeks by week, a month by month. */
+/** The first visible day, one step (half the track) before or after `date`. */
 export function stepTimelineDate({
   date,
   direction,
@@ -110,32 +125,67 @@ export function stepTimelineDate({
   mode: TimelineMode;
   timeZone?: string;
 }): string {
-  const zoned = parseCalendarDate(date, timeZone);
-  const next =
-    mode === 'month'
-      ? addMonths(zoned, direction)
-      : addDays(zoned, direction * (mode === 'week' ? 28 : 7));
-
-  return new Date(next.getTime()).toISOString();
+  return format(
+    addLength(parseCalendarDate(date, timeZone), MODE_SPEC[mode].step, direction),
+    'yyyy-MM-dd',
+  );
 }
 
-const labelFormats = {
-  long: new Intl.DateTimeFormat('en-US', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-    year: 'numeric',
-  }),
-  short: new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
-};
+/**
+ * The first visible day that puts `center`, a `yyyy-MM-dd` key, in the middle of the track. Today
+ * uses it, and so does a mode switch, with the old track's middle day.
+ */
+export function centerTimelineDate(center: string, mode: TimelineMode): string {
+  const { length } = MODE_SPEC[mode];
+  const day = new TZDate(Date.parse(`${center}T00:00:00Z`), 'UTC');
 
-/** The header label for a range, such as `Jun 14 – Jun 27, 2026`. */
-export function formatTimelineRange(range: TimelineRange): string {
+  return format(
+    addLength(
+      day,
+      'months' in length ? { months: length.months / 2 } : { days: Math.floor(length.days / 2) },
+      -1,
+    ),
+    'yyyy-MM-dd',
+  );
+}
+
+/** The day in the middle of a range, which a mode switch keeps in view. */
+export function getRangeCenter(range: TimelineRange): string {
+  return range.days[Math.floor(range.days.length / 2)] ?? range.days[0];
+}
+
+/** Today's `yyyy-MM-dd` key in a zone. */
+export function todayKey(timeZone: string, now = Date.now()): string {
+  return format(new TZDate(now, timeZone), 'yyyy-MM-dd');
+}
+
+const labelFormats = new Map<string, { long: Intl.DateTimeFormat; short: Intl.DateTimeFormat }>();
+
+function getLabelFormats(locale: string) {
+  let formats = labelFormats.get(locale);
+
+  if (!formats) {
+    const options = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
+
+    formats = {
+      long: new Intl.DateTimeFormat(locale, { ...options, year: 'numeric' }),
+      short: new Intl.DateTimeFormat(locale, options),
+    };
+
+    labelFormats.set(locale, formats);
+  }
+
+  return formats;
+}
+
+/** The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. */
+export function formatTimelineRange(range: TimelineRange, locale = 'en-US'): string {
   const first = range.days[0];
   const last = range.days.at(-1) ?? first;
-  const from = labelFormats[first.slice(0, 4) === last.slice(0, 4) ? 'short' : 'long'];
+  const formats = getLabelFormats(locale);
+  const from = formats[first.slice(0, 4) === last.slice(0, 4) ? 'short' : 'long'];
 
-  return `${from.format(new Date(`${first}T12:00:00Z`))} – ${labelFormats.long.format(new Date(`${last}T12:00:00Z`))}`;
+  return `${from.format(new Date(`${first}T12:00:00Z`))} – ${formats.long.format(new Date(`${last}T12:00:00Z`))}`;
 }
 
 /**

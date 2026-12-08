@@ -4,7 +4,7 @@ import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'reac
 
 import {
   layoutTimelineBars,
-  TIMELINE_DAY_WIDTH,
+  MODE_SPEC,
   type TimelineBar,
   type TimelineDateOnly,
   type TimelineItem,
@@ -82,7 +82,7 @@ export function useTrackMetrics(
     return () => observer.disconnect();
   }, [grid, days, mode]);
 
-  const dayWidth = metrics.width > 0 ? metrics.width / days : TIMELINE_DAY_WIDTH[mode];
+  const dayWidth = metrics.width > 0 ? metrics.width / days : MODE_SPEC[mode].minDayWidth;
 
   return { dayWidth, font: metrics.font || '500 12px sans-serif' };
 }
