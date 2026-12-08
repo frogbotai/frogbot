@@ -51,18 +51,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function conditionsOf(where: unknown): Condition[][] {
-  if (!isRecord(where)) return [];
+type WhereNode = Condition | { conjunction: 'and' | 'or'; parts: WhereNode[] };
 
-  const groups: Condition[][] = [];
-  const own: Condition[] = [];
+function treeOf(where: unknown): WhereNode | undefined {
+  if (!isRecord(where)) return undefined;
+
+  const parts: WhereNode[] = [];
 
   for (const [key, value] of Object.entries(where)) {
     if ((key === 'and' || key === 'or') && Array.isArray(value)) {
-      const parts = value.flatMap((item) => conditionsOf(item));
+      const children = value.map(treeOf).filter((node) => node !== undefined);
 
-      if (key === 'and') own.push(...parts.flat());
-      else groups.push(...parts);
+      if (children.length === 1) parts.push(children[0]);
+      else if (children.length > 1) parts.push({ conjunction: key, parts: children });
 
       continue;
     }
@@ -70,21 +71,29 @@ function conditionsOf(where: unknown): Condition[][] {
     if (!isRecord(value)) continue;
 
     for (const [operator, operand] of Object.entries(value)) {
-      own.push({ operator, path: key, value: operand });
+      parts.push({ operator, path: key, value: operand });
     }
   }
 
-  return own.length ? [own, ...groups] : groups;
+  if (parts.length === 0) return undefined;
+
+  return parts.length === 1 ? parts[0] : { conjunction: 'and', parts };
+}
+
+function conditionsOf(node: WhereNode | undefined): Condition[] {
+  if (!node) return [];
+
+  return 'parts' in node ? node.parts.flatMap(conditionsOf) : [node];
 }
 
 /** Whether a `where` holds at least one condition, so it filters something. */
 export function hasConditions(where: unknown): boolean {
-  return conditionsOf(where).some((group) => group.length > 0);
+  return treeOf(where) !== undefined;
 }
 
 /** The field paths a `where` filters on, in order, each once. */
 export function wherePaths(where: unknown): string[] {
-  return [...new Set(conditionsOf(where).flatMap((group) => group.map(({ path }) => path)))];
+  return [...new Set(conditionsOf(treeOf(where)).map(({ path }) => path))];
 }
 
 function fieldLabel(field: LabelledField | undefined, path: string, i18n: I18nClient): string {
@@ -111,36 +120,82 @@ export function fieldLabelAt(
   return fieldLabel(field, path, i18n);
 }
 
+type RelatedId = { id: unknown; relationTo?: string };
+
+function relatedIdOf(value: unknown, field: LabelledField): RelatedId {
+  if (isRecord(value) && typeof value.relationTo === 'string' && 'value' in value) {
+    return { id: value.value, relationTo: value.relationTo };
+  }
+
+  return {
+    id: value,
+    relationTo: typeof field.relationTo === 'string' ? field.relationTo : undefined,
+  };
+}
+
 async function relatedTitles(
-  field: LabelledField,
+  relationTo: string,
   ids: unknown[],
   req: PayloadRequest,
 ): Promise<Map<string, string>> {
   const titles = new Map<string, string>();
-  const relationTo = typeof field.relationTo === 'string' ? field.relationTo : undefined;
-  const related = relationTo ? req.payload.collections[relationTo]?.config : undefined;
+  const related = req.payload.collections[relationTo]?.config;
   const useAsTitle = related?.admin.useAsTitle;
 
-  if (!related || !useAsTitle || ids.length === 0) return titles;
+  if (!related) return titles;
 
   if (req.user && req.user.collection === related.slug) titles.set(String(req.user.id), 'me');
 
-  const { docs } = await req.payload.find({
-    collection: related.slug,
-    depth: 0,
-    limit: ids.length,
-    overrideAccess: false,
-    pagination: false,
-    req,
-    select: { [useAsTitle]: true },
-    where: { id: { in: ids } },
-  });
+  if (!useAsTitle || ids.length === 0) return titles;
 
-  for (const doc of docs as Record<string, unknown>[]) {
-    if (!titles.has(String(doc.id))) titles.set(String(doc.id), String(doc[useAsTitle] ?? doc.id));
+  try {
+    const { docs } = await req.payload.find({
+      collection: related.slug,
+      depth: 0,
+      limit: ids.length,
+      overrideAccess: false,
+      pagination: false,
+      req,
+      select: { [useAsTitle]: true },
+      where: { id: { in: ids } },
+    });
+
+    for (const doc of docs as Record<string, unknown>[]) {
+      const id = String(doc.id);
+
+      if (!titles.has(id)) titles.set(id, String(doc[useAsTitle] ?? doc.id));
+    }
+  } catch {
+    return titles;
   }
 
   return titles;
+}
+
+async function relationshipLabels(
+  field: LabelledField,
+  values: unknown[],
+  req: PayloadRequest,
+): Promise<string[]> {
+  const refs = values.map((value) => relatedIdOf(value, field));
+  const byCollection = new Map<string, unknown[]>();
+
+  for (const { id, relationTo } of refs) {
+    if (relationTo) byCollection.set(relationTo, [...(byCollection.get(relationTo) ?? []), id]);
+  }
+
+  const titles = new Map(
+    await Promise.all(
+      [...byCollection].map(
+        async ([relationTo, ids]) =>
+          [relationTo, await relatedTitles(relationTo, ids, req)] as const,
+      ),
+    ),
+  );
+
+  return refs.map(
+    ({ id, relationTo }) => (relationTo && titles.get(relationTo)?.get(String(id))) || String(id),
+  );
 }
 
 function optionLabel(field: LabelledField, value: unknown, req: PayloadRequest): string {
@@ -197,9 +252,7 @@ async function describeCondition(
   if (field?.type === 'select' || field?.type === 'radio') {
     shown = values.map((item) => optionLabel(field, item, req));
   } else if (field?.type === 'relationship') {
-    const titles = await relatedTitles(field, values, req);
-
-    shown = values.map((item) => titles.get(String(item)) ?? String(item));
+    shown = await relationshipLabels(field, values, req);
   } else if (field?.type === 'date') {
     shown = values.map((item) => dateLabel(item, req));
   } else {
@@ -209,24 +262,32 @@ async function describeCondition(
   return `${label} ${words} ${shown.join(', ')}`;
 }
 
-/** A `where` in words, one entry per group of conditions that must all hold. */
+async function describeNode(
+  node: WhereNode,
+  collectionConfig: SanitizedCollectionConfig,
+  req: PayloadRequest,
+  nested: boolean,
+): Promise<string> {
+  if (!('parts' in node)) return describeCondition(node, collectionConfig, req);
+
+  const parts = await Promise.all(
+    node.parts.map((part) => describeNode(part, collectionConfig, req, true)),
+  );
+
+  const text = parts.join(` ${node.conjunction} `);
+
+  return nested ? `(${text})` : text;
+}
+
+/** A `where` in words, with parentheses where and/or groups nest; empty when it filters nothing. */
 export async function describeWhere(
   where: unknown,
   collectionConfig: SanitizedCollectionConfig,
   req: PayloadRequest,
 ): Promise<string[]> {
-  const groups = conditionsOf(where).filter((group) => group.length > 0);
-  const described = await Promise.all(
-    groups.map(async (group) =>
-      (
-        await Promise.all(
-          group.map((condition) => describeCondition(condition, collectionConfig, req)),
-        )
-      ).join(' and '),
-    ),
-  );
+  const tree = treeOf(where);
 
-  return groups.length > 1 ? [described.join(' or ')] : described;
+  return tree ? [await describeNode(tree, collectionConfig, req, false)] : [];
 }
 
 /**
@@ -246,12 +307,13 @@ export async function resolveListEmpty({
   viewFilter?: Where;
 }): Promise<ListEmpty> {
   const search = typeof query.search === 'string' ? query.search.trim() : '';
+  const filters = hasConditions(query.where)
+    ? await describeWhere(query.where, collectionConfig, req)
+    : undefined;
 
-  if (search) return { reason: 'search', search };
+  if (search) return { ...(filters ? { filters } : {}), reason: 'search', search };
 
-  if (hasConditions(query.where)) {
-    return { filters: await describeWhere(query.where, collectionConfig, req), reason: 'filters' };
-  }
+  if (filters) return { filters, reason: 'filters' };
 
   if (!viewFilter || !hasConditions(viewFilter)) return { reason: 'none' };
 

@@ -105,11 +105,26 @@ export function isQueryError(error: unknown): error is Error {
   return error instanceof Error && error.name === 'QueryError';
 }
 
+type RefusedQuery = { message: string; paths: string[] };
+
+function refusedPaths(error: Error, where: unknown): string[] {
+  const data = (error as { data?: unknown }).data;
+  const paths = Array.isArray(data)
+    ? data.flatMap((item: unknown) =>
+        item && typeof item === 'object' && typeof (item as { path?: unknown }).path === 'string'
+          ? [(item as { path: string }).path]
+          : [],
+      )
+    : [];
+
+  return paths.length ? [...new Set(paths)] : wherePaths(where);
+}
+
 async function queryErrorOf(
   req: PayloadRequest,
   collectionSlug: string,
   where: unknown,
-): Promise<string | undefined> {
+): Promise<RefusedQuery | undefined> {
   if (!where || typeof where !== 'object') return undefined;
 
   try {
@@ -122,7 +137,7 @@ async function queryErrorOf(
 
     return undefined;
   } catch (error) {
-    if (isQueryError(error)) return error.message;
+    if (isQueryError(error)) return { message: error.message, paths: refusedPaths(error, where) };
     throw error;
   }
 }
@@ -150,6 +165,7 @@ export async function readViewPreference(
  * never picked a different size.
  */
 export async function resolveViewSetup({
+  checkStoredWhere = false,
   clearRefused = true,
   collectionSlug,
   defaultLimit,
@@ -157,6 +173,13 @@ export async function resolveViewSetup({
   req,
   viewSlug,
 }: {
+  /**
+   * Whether to check the stored filter on a URL that sets the setup, as the redirect that
+   * announces a refused filter does. A refused one is reported and kept stored, so a repeat render
+   * names it too; one that runs is left alone. The URL only asks for the check, so a crafted link
+   * can't clear a filter that works.
+   */
+  checkStoredWhere?: boolean;
   /**
    * Whether a saved filter that no longer applies is also deleted from storage; either way it is
    * left out of the query and reported. A view that announces it keeps it stored and deletes it
@@ -187,7 +210,7 @@ export async function resolveViewSetup({
   if (fresh || !req.user) {
     const stored = await readViewPreference(req, preferenceKey);
     const refused =
-      fresh && req.user && (await queryErrorOf(req, collectionSlug, stored?.where)) !== undefined;
+      fresh && req.user ? await queryErrorOf(req, collectionSlug, stored?.where) : undefined;
 
     const preference = !refused
       ? stored
@@ -207,12 +230,12 @@ export async function resolveViewSetup({
       preference,
       preferenceKey,
       query: fresh ? { ...saved, ...query } : query,
-      ...(refused ? { refusedWhere: wherePaths(stored?.where) } : {}),
+      ...(refused ? { refusedWhere: refused.paths } : {}),
       saved,
     };
   }
 
-  const queryError = await queryErrorOf(req, collectionSlug, query.where);
+  const queryError = (await queryErrorOf(req, collectionSlug, query.where))?.message;
 
   if (queryError !== undefined) {
     if (isDefaultLimit(query.limit, defaultLimit)) await clearStoredLimit(req, preferenceKey);
@@ -228,9 +251,21 @@ export async function resolveViewSetup({
     };
   }
 
+  const stored = checkStoredWhere ? await readViewPreference(req, preferenceKey) : undefined;
+  const refused =
+    stored?.where !== undefined && query.where === undefined
+      ? await queryErrorOf(req, collectionSlug, stored.where)
+      : undefined;
+
   const incoming = pickViewSetup(query);
   const preference = await upsertPreferences<StoredViewPreference>({
-    customMerge: (existing) => mergeViewSetup(existing, incoming, defaultLimit),
+    customMerge: (existing) => {
+      const merged = mergeViewSetup(existing, incoming, defaultLimit);
+
+      return refused && existing?.where !== undefined
+        ? { ...merged, where: existing.where }
+        : merged;
+    },
     key: preferenceKey,
     req,
     value: withoutDefaultLimit(incoming, defaultLimit),
@@ -241,6 +276,10 @@ export async function resolveViewSetup({
     preference,
     preferenceKey,
     query,
-    saved: withoutDefaultLimit(pickViewSetup(preference), defaultLimit),
+    ...(refused ? { refusedWhere: refused.paths } : {}),
+    saved: withoutDefaultLimit(
+      pickViewSetup(refused ? mergeViewSetup(preference, {}) : preference),
+      defaultLimit,
+    ),
   };
 }

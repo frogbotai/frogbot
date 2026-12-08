@@ -229,6 +229,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     }
 
     const setup = await resolveViewSetup({
+      checkStoredWhere: query[DROPPED_FILTER] !== undefined,
       clearRefused: false,
       collectionSlug,
       defaultLimit,
@@ -238,12 +239,10 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     });
 
     const saved = qs.stringify(withDefaultGroupBy(setup.saved, view.groupBy));
-    const dropped = setup.refusedWhere?.[0] ?? toKeys([query[DROPPED_FILTER]])[0];
+    const dropped = setup.refusedWhere?.[0];
 
     if (!inDrawer && isFreshQuery(query) && saved) {
-      const notice = setup.refusedWhere?.[0]
-        ? qs.stringify({ [DROPPED_FILTER]: setup.refusedWhere[0] })
-        : '';
+      const notice = dropped ? qs.stringify({ [DROPPED_FILTER]: 1 }) : '';
 
       server.redirect(
         `${formatAdminURL({

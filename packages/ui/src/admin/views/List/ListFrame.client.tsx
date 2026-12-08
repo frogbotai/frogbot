@@ -239,8 +239,8 @@ function ListEmptyState({
 }) {
   const clear = useClearQuery();
   const panel = useRecordPanel();
-  const { query } = useListQuery();
-  const hasUserFilters = Boolean(empty.filters?.length);
+  const { hasActiveFilters, query } = useListQuery();
+  const hasUserFilters = Boolean(empty.filters?.length) || hasActiveFilters;
   const search = empty.search ?? (typeof query.search === 'string' ? query.search : undefined);
 
   const action =
