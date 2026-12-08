@@ -313,6 +313,7 @@ describe('BoardCard name and drag state', () => {
     expect(card('a').getAttribute('aria-roledescription')).toBe('card');
     expect(card('a').hasAttribute('data-drag-disabled')).toBe(true);
     expect(card('b').hasAttribute('data-drag-disabled')).toBe(false);
+    expect(card('a').hasAttribute('aria-disabled')).toBe(false);
 
     fireEvent.keyDown(card('a'), { key: 'Enter' });
 

@@ -18,6 +18,7 @@ const collectionConfig = {
     { name: 'status', label: 'Status', type: 'select' },
     { name: 'startDate', type: 'date' },
     { name: 'dueDate', type: 'date' },
+    { name: 'dueAt', admin: { date: { pickerAppearance: 'dayAndTime' } }, type: 'date' },
   ],
   labels: { plural: 'Companies', singular: 'Company' },
   slug: 'companies',
@@ -378,6 +379,19 @@ describe('RecordCard', () => {
     expect(date({ done: true, dueDate: '2026-12-07T12:00:00.000Z' })).toContain(
       'fb-card__date--done',
     );
+  });
+
+  it('colors a due time that already passed today red, and one later today amber', () => {
+    const tone = (dueAt: string) =>
+      render(
+        <Provider>
+          <DueDate field="dueAt" row={{ dueAt, id: 'a', name: 'Lumen Labs' }} />
+        </Provider>,
+      ).container.querySelector('.fb-card__date');
+
+    expect(tone('2026-12-08T09:00:00.000Z')?.className).toContain('fb-card__date--overdue');
+    expect(tone('2026-12-08T18:00:00.000Z')?.className).toContain('fb-card__date--soon');
+    expect(tone('2026-12-08T18:00:00.000Z')?.textContent).toBe('Today 6 PM');
   });
 
   it("builds the docs' 10-line custom card from the exported blocks", () => {
