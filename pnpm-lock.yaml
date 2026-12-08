@@ -1965,6 +1965,9 @@ importers:
         specifier: ^4.3.6
         version: 4.4.3
     devDependencies:
+      '@frogbotai/plugin-roles':
+        specifier: workspace:*
+        version: link:../plugin-roles
       '@frogbotai/ui':
         specifier: workspace:*
         version: link:../../ui

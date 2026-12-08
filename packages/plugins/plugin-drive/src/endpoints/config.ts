@@ -1,3 +1,4 @@
+import { getRoles } from '@frogbotai/plugin-roles';
 import type { Endpoint } from 'frogbot';
 
 import type { DriveRuntime } from '../runtime.js';
@@ -22,7 +23,7 @@ export function configEndpoint(runtime: DriveRuntime): Endpoint {
           folderField: runtime.folderField,
           usersSlug: runtime.usersSlug,
           user: (req.user as { id: string | number }).id,
-          roles: [...(await runtime.resolveRoles(req))],
+          roles: [...(await getRoles(req))],
         };
 
         return Response.json(result);

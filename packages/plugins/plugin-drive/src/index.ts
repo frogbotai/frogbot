@@ -1,4 +1,4 @@
-import type { CollectionConfig, FrogBotConfig, FrogBotRequest } from 'frogbot';
+import type { CollectionConfig, FrogBotConfig } from 'frogbot';
 import { definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
 import { pendingCollection, withDrive } from './collections.js';
@@ -75,14 +75,6 @@ function adminPath(adminRoute: string, path: string): string {
   return `${adminRoute.replace(/\/$/, '')}${path}`;
 }
 
-function defaultRoles(req: FrogBotRequest): string[] {
-  const roles = (req.user as { roles?: unknown } | null | undefined)?.roles;
-
-  return Array.isArray(roles)
-    ? roles.filter((role): role is string => typeof role === 'string')
-    : [];
-}
-
 function foldersCollection(slug: string): CollectionConfig {
   return {
     slug,
@@ -96,7 +88,7 @@ function foldersCollection(slug: string): CollectionConfig {
 const drive = definePlugin<DrivePluginOptions | undefined>({
   slug: 'plugin-drive',
   order: 300,
-  plugin: ({ config, options = {}, plugins }) => {
+  plugin: ({ config, options = {} }) => {
     if (config.collections.some(({ slug }) => slug === PENDING_SLUG)) {
       throw new Error(`[plugin-drive] Collection slug '${PENDING_SLUG}' already exists.`);
     }
@@ -127,9 +119,6 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       }
     }
 
-    const rolesOptions = plugins['plugin-roles']?.options as
-      { resolveRoles?: DriveRuntime['resolveRoles'] } | undefined;
-
     const usersSlug = typeof config.admin?.user === 'string' ? config.admin.user : 'users';
 
     const runtime: DriveRuntime = {
@@ -139,7 +128,6 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       usersSlug,
       userTitle: config.collections.find((collection) => collection.slug === usersSlug)?.admin
         ?.useAsTitle,
-      resolveRoles: rolesOptions?.resolveRoles ?? defaultRoles,
       canShare: options.canShare,
       recomputeLimit: options.recomputeLimit ?? DEFAULT_RECOMPUTE_LIMIT,
       access: {},

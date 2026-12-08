@@ -7,6 +7,9 @@ import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestCon
 import { getCurrentDatabaseAdapter } from '../../__helpers/shared/db/dbAdapters.js';
 import { staticDir } from '../shared.js';
 
+/** How many times the resolver ran, so a spec can check plugin-roles' per-user cache holds. */
+export const resolverCalls = { count: 0 };
+
 export default await buildTestConfig({
   ...(getCurrentDatabaseAdapter() === 'sqlite'
     ? {
@@ -27,9 +30,10 @@ export default await buildTestConfig({
     rolesPlugin({
       roles: ['sales', 'support'],
       resolveRoles: async (req) => {
+        resolverCalls.count += 1;
         await Promise.resolve();
 
-        return ((req.user as { roles?: RoleSlug[] } | null)?.roles ?? []).slice();
+        return [...((req.user as { roles?: RoleSlug[] } | null)?.roles ?? []), 'ghost'];
       },
     }),
     drivePlugin(),

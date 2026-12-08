@@ -11,7 +11,7 @@ It adds a **Drive** page to the admin, Save to Drive and `@` Drive files to the 
 ## Installation
 
 ```bash
-pnpm add @frogbotai/plugin-drive
+pnpm add @frogbotai/plugin-drive @frogbotai/plugin-roles
 ```
 
 ## Configuration
@@ -118,7 +118,7 @@ Only the owner deletes an item for good, as in Google Drive.
 
 A folder's grants flow down to everything inside it, however deep. Drive stores the result on each item in two hidden lists, `readers` and `editors`, that hold the owner, the item's own grants and every parent folder's grants. Read access filters on `readers`, and update and delete check `editors`, so listing a folder is a single query. The lists never appear in API responses, and a request can't filter on them.
 
-Roles come from [plugin-roles](/plugins/roles) when it is installed, through its `resolveRoles`, else from the signed-in user's `roles` field.
+Roles come from [plugin-roles](/plugins/roles)' `getRoles`: the listed roles its `resolveRoles` returns, sync or async, resolved once per request. Without `rolesPlugin()` in the config, they come from the signed-in user's `roles` field.
 
 <Warning>
 Without plugin-roles, Drive trusts the user's `roles` field. Don't let people edit their own `roles`.

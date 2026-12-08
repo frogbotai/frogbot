@@ -1,3 +1,4 @@
+import { getRoles } from '@frogbotai/plugin-roles';
 import type { Access, DocID, FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import type { Where } from 'payload';
@@ -14,8 +15,6 @@ export type DriveRuntime = {
   usersSlug: string;
   /** The users collection's title field, kept with the name and email when Drive trims a person it returns. */
   userTitle?: string;
-  /** The request user's roles, from plugin-roles' resolver when it's installed; may be async. */
-  resolveRoles: (req: FrogBotRequest) => readonly string[] | Promise<readonly string[]>;
   canShare?: DriveCanShare;
   recomputeLimit: number;
   /** Each kind's access as Drive built it: the app's own rule joined with Drive's. */
@@ -84,7 +83,7 @@ export async function requestSubjects(
 
   if (!user || user.id === undefined) return [];
 
-  const subjects = [EVERYONE, ...(await runtime.resolveRoles(req)).map((role) => `role:${role}`)];
+  const subjects = [EVERYONE, ...(await getRoles(req)).map((role) => `role:${role}`)];
 
   if (user.collection === undefined || user.collection === runtime.usersSlug) {
     subjects.unshift(`user:${user.id}`);

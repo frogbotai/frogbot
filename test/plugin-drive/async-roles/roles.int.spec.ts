@@ -8,6 +8,7 @@ import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
 import { canRead, type DriveUser, file, share, signUp } from '../shared.js';
+import { resolverCalls } from './config.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -54,7 +55,20 @@ describe('Drive with an async roles resolver', () => {
     expect(shared.body.items.map(({ id }) => id)).toEqual([doc.id]);
   });
 
-  it("sends the resolver's roles in the client config", async () => {
+  it('runs the resolver once per request, however many items Drive checks', async () => {
+    for (const name of ['a.txt', 'b.txt', 'c.txt']) await file(booted, ana, { name });
+
+    resolverCalls.count = 0;
+
+    const shared = await booted.restClient.get<DriveBrowseResult>('/api/drive/browse?view=shared', {
+      headers: sam.headers,
+    });
+
+    expect(shared.status).toBe(200);
+    expect(resolverCalls.count).toBe(1);
+  });
+
+  it("sends the resolver's listed roles in the client config, and drops the rest", async () => {
     const config = await booted.restClient.get<{ roles: string[] }>('/api/drive/config', {
       headers: sam.headers,
     });

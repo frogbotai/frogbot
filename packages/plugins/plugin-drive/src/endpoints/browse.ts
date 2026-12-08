@@ -1,3 +1,4 @@
+import { getRoles } from '@frogbotai/plugin-roles';
 import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
@@ -304,7 +305,7 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
           });
         }
 
-        const roles = await runtime.resolveRoles(req);
+        const roles = await getRoles(req);
         const sharedWithMe: Where[] = [
           { owner: { not_equals: me } },
           {
