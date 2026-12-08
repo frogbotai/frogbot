@@ -68,8 +68,9 @@ export type GatewayConfig = {
   /**
    * Model names clients may send in place of a `provider/model` ID, for example
    * `{ 'claude-haiku-4-5': 'bedrock/anthropic.claude-haiku-4-5-20251001-v1:0' }`.
-   * Every model route resolves them before access, usage and cost. Without an alias,
-   * a bare `claude-*` name goes to `anthropic/<name>` when `anthropic` is configured.
+   * Every HTTP model route resolves them before access, usage and cost; in-process calls such
+   * as `gw.chatModel()` take `provider/model` IDs only. Without an alias, a bare `claude-*` name
+   * on an HTTP route goes to `anthropic/<name>` when `anthropic` is configured.
    */
   aliases?: ModelAliases;
   hooks?: Hooks;

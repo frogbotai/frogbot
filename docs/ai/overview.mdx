@@ -240,7 +240,7 @@ An alias has no fallback chain or access rule. `hidden` exists on `RouterConfig`
 | `model` | `string` | Required | Provider-prefixed model ID the alias resolves to. Must be non-empty. |
 | `hidden` | `boolean` | — | Reserved; FrogBot does not read it yet. |
 
-Local operations, agents, `defaultModel`, and `smallModel` resolve aliases, and the chat manifest advertises the model behind a `transcriptionModel` alias; the mounted gateway HTTP routes expect provider-prefixed model IDs.
+Local operations, agents, `defaultModel`, and `smallModel` resolve aliases, and the chat manifest advertises the model behind a `transcriptionModel` alias. The mounted gateway HTTP routes resolve aliases too, before access checks, usage and cost.
 
 ---
 
@@ -442,7 +442,7 @@ const severityScore = result.answers.severity.score
 - When provided, a score question's label for each score value is at `result.providerMetadata?.typesafe?.legend`, keyed by question name.
 - Evaluation uses the AI SDK's experimental API, which may change in patch releases.
 
-`typesafe-ai/jev` is FrogBot's shorthand for upstream `jev-latest`; `typesafe-ai/jev-latest` also works. Local router slugs can target either model, while HTTP requests use provider-prefixed IDs.
+`typesafe-ai/jev` is FrogBot's shorthand for upstream `jev-latest`; `typesafe-ai/jev-latest` also works. Router slugs can target either model, in local calls and over HTTP.
 
 ### Evaluate options
 
@@ -505,7 +505,7 @@ FrogBot also re-exports `Output.text`, `Output.array`, `Output.choice`, and `Out
 
 ## Control access
 
-Configure access by operation category. Each rule receives `{ req, model }`, where `model` is the model ID or [alias](#add-aliases) slug the caller asked for. Every category defaults to `Boolean(req.user)`.
+Configure access by operation category. Each rule receives `{ req, model }`, where `model` is the model ID or [alias](#add-aliases) slug a local operation was given, or the resolved provider-prefixed ID on an HTTP route. Every category defaults to `Boolean(req.user)`.
 
 ```ts
 ai: {
@@ -683,9 +683,9 @@ Each accepted request gets one FrogBot lifecycle around the gateway handler. Fro
 | `POST` | `/api/v1/rerank` |
 | `POST` | `/api/v1/evaluate` |
 
-Pass credentials accepted by your configured auth collection. HTTP bodies use provider-prefixed model IDs, because router aliases are resolved by FrogBot's local operation layer, not by the gateway handler.
+Pass credentials accepted by your configured auth collection. HTTP bodies take a provider-prefixed model ID or a [router](#add-aliases) slug. A bare `claude-*` name with no router goes to `anthropic/<name>` when the `anthropic` provider is configured.
 
-After authentication, mounted operation routes run the matching [`ai.access`](#control-access) rule with the body's `model`. A denied request receives `403` with the body below. If the rule throws an error, the response uses that error's status and code in the same four-field body.
+After authentication, mounted operation routes run the matching [`ai.access`](#control-access) rule with the body's `model`, resolved to its provider-prefixed ID. A denied request receives `403` with the body below. If the rule throws an error, the response uses that error's status and code in the same four-field body.
 
 ```json
 { "error": { "message": "...", "type": "permission_error", "code": "ai.access-denied", "param": null } }

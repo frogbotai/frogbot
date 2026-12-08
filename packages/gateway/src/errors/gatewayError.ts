@@ -134,7 +134,7 @@ export class ModelIdError extends GatewayError {
 
   constructor(modelId: string) {
     super({
-      message: `Invalid model id "${modelId}": expected "<provider>/<model>" (e.g. "openai/gpt-6-luna"). Map a bare model name in the gateway's "aliases", or in "ai.routers" in FrogBot.`,
+      message: `Invalid model id "${modelId}": expected "<provider>/<model>" (e.g. "openai/gpt-6-luna"). Over HTTP, map a bare model name in the gateway's "aliases", or in "ai.routers" in FrogBot.`,
       status: 400,
       code: 'invalid_model_id',
       param: 'model',

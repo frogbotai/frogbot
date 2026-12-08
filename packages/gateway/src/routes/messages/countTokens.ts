@@ -7,6 +7,7 @@ import { RequestValidationError } from '../../errors/gatewayError.js';
 import { headersForError } from '../../errors/normalizeAiSdkError.js';
 import { type GatewayEnv, runHooks } from '../../hooks.js';
 import { resolveLogger, serializeError } from '../../observability/logger.js';
+import { CountTokensError } from '../../providers/countTokens.js';
 import { resolveModelAlias } from '../../providers/modelAlias.js';
 import { resolveProvider } from '../../providers/registry.js';
 import { formatZodPath } from '../../shared/formatZodPath.js';
@@ -47,10 +48,20 @@ export function estimateInputTokens(body: Record<string, unknown>): number {
   return Math.ceil(json.length / 4);
 }
 
+function isCallerError(error: unknown): boolean {
+  if (error instanceof CountTokensError) return false;
+
+  const status = (error as { status?: unknown } | null)?.status;
+
+  return typeof status === 'number' && status >= 400 && status < 500;
+}
+
 /**
  * `POST /messages/count_tokens`: the provider's own count where it has one, else an estimate
  * flagged by {@link TOKEN_COUNT_HEADER}. Runs `beforeOperation` hooks only, so auth and rate
- * limits apply but no usage row or cost is written.
+ * limits apply but no usage row or cost is written. A 4xx raised before the count goes upstream,
+ * such as a `CallCredentialError`, answers as it would on `/v1/messages`; only a failed counter or
+ * upstream falls back to the estimate.
  */
 export function countTokensRoute(ctx: MessagesRouteContext) {
   const app = new Hono();
@@ -98,7 +109,7 @@ export function countTokensRoute(ctx: MessagesRouteContext) {
 
         return c.json({ input_tokens: inputTokens });
       } catch (error) {
-        if (isClientAbort(error, c.req.raw.signal)) throw error;
+        if (isClientAbort(error, c.req.raw.signal) || isCallerError(error)) throw error;
 
         logger.warn(
           { requestId, model: modelId, error: serializeError(error) },

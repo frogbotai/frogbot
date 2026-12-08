@@ -146,7 +146,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         cachingOpts?.prompt_cache_key &&
         !cachingOpts.cached_content &&
         (resolved.providerName === 'google' ||
-          (resolved.providerName === 'vertex' && !isVertexAnthropicModel(body.model)))
+          (resolved.providerName === 'vertex' && !isVertexAnthropicModel(modelId)))
       ) {
         cachingOpts.cached_content = cachingOpts.prompt_cache_key;
       }

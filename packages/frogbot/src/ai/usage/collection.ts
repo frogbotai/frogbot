@@ -82,6 +82,7 @@ export function defaultUsageCollection({
       {
         name: 'clientUserId',
         type: 'text',
+        maxLength: 256,
         index: true,
         admin: {
           description: 'The end-user ID the client sent, such as Claude Code’s metadata.user_id.',
