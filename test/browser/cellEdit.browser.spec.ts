@@ -195,7 +195,9 @@ test('arrows move between cells and Enter starts an edit', async ({ page }) => {
   await expect(cell(page, name, 'closeDate')).toBeFocused();
 });
 
-test('a failed save shows the error and keeps the typed value', async ({ page }) => {
+test('a refused save rings the cell, shows the message under it, and Esc restores', async ({
+  page,
+}) => {
   const name = `Denied ${stamp()}`;
   const deal = await create(page, 'deals', { name, amount: 10, stage: 'lead' });
 
@@ -207,8 +209,16 @@ test('a failed save shows the error and keeps the typed value', async ({ page })
       route.request().method() === 'PATCH'
         ? route.fulfill({
             contentType: 'application/json',
-            json: { errors: [{ message: 'You are not allowed to perform this action.' }] },
-            status: 403,
+            json: {
+              errors: [
+                {
+                  data: { errors: [{ message: 'Amount is too high.', path: 'amount' }] },
+                  message: 'The following field is invalid: Amount',
+                  name: 'ValidationError',
+                },
+              ],
+            },
+            status: 400,
           })
         : route.fallback(),
   );
@@ -220,13 +230,87 @@ test('a failed save shows the error and keeps the typed value', async ({ page })
   await page.keyboard.type('99');
   await page.keyboard.press('Enter');
 
-  await expect(page.getByText('You are not allowed to perform this action.')).toBeVisible();
+  const message = page.locator('.fb-cell-popover[role="alert"]');
+
+  await expect(message).toHaveText('Amount is too high.');
+  await expect(amount).toHaveAttribute('data-cell-error', '');
   await expect(editor(amount).locator('input')).toHaveValue('99');
+  await expect(editor(amount)).toHaveCSS('box-shadow', /rgb/);
+
+  const cellBox = await amount.boundingBox();
+  const messageBox = await message.boundingBox();
+
+  expect(Math.abs((messageBox?.x ?? 0) - (cellBox?.x ?? 0))).toBeLessThan(2);
+  expect(
+    (messageBox?.y ?? 0) - ((cellBox?.y ?? 0) + (cellBox?.height ?? 0)),
+  ).toBeGreaterThanOrEqual(0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(editor(amount)).toHaveCount(0);
+  await expect(message).toHaveCount(0);
   await expect(amount).toContainText('$10.00');
   expect((await stored(page, 'deals', deal.id)).amount).toBe(10);
+});
+
+test('offline, a cell says it is not saved and Retry saves once back online', async ({ page }) => {
+  const name = `Offline ${stamp()}`;
+  const deal = await create(page, 'deals', { name, amount: 10, stage: 'lead' });
+
+  await openDeals(page, name);
+
+  const amount = cell(page, name, 'amount');
+
+  await amount.click();
+  await expect(editor(amount).locator('input')).toBeFocused();
+  await page.context().setOffline(true);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('42');
+  await page.keyboard.press('Enter');
+
+  const message = page.locator('.fb-cell-popover[role="alert"]');
+
+  await expect(message).toContainText('Not saved — offline.');
+  await expect(editor(amount).locator('input')).toHaveValue('42');
+
+  await page.context().setOffline(false);
+  await message.getByRole('button', { name: 'Retry' }).click();
+  await expect.poll(async () => (await stored(page, 'deals', deal.id)).amount).toBe(42);
+  await expect(message).toHaveCount(0);
+});
+
+test('a saving cell shows a spinner at its right edge until the rows refresh', async ({ page }) => {
+  const name = `Spinner ${stamp()}`;
+
+  await create(page, 'deals', { name, amount: 10, stage: 'lead' });
+  await openDeals(page, name);
+
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await page.route(
+    (url) => url.pathname.startsWith('/collections/deals'),
+    async (route) => {
+      if (route.request().headers().rsc === '1') await held;
+      await route.fallback();
+    },
+  );
+
+  const amount = cell(page, name, 'amount');
+
+  await amount.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('11');
+  await page.keyboard.press('Enter');
+
+  const spinner = amount.locator('.fb-cell-editor__spinner');
+
+  await expect(spinner).toBeVisible();
+  await expect(spinner).toHaveCSS('width', '12px');
+  release();
+  await expect(spinner).toHaveCount(0, { timeout: 10_000 });
 });
 
 test('clicking elsewhere saves, and the open panel shows the new value', async ({ page }) => {

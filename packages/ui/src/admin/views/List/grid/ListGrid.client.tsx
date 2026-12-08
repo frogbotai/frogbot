@@ -271,10 +271,10 @@ function useGroupWidths(
 
 /**
  * Payload's list table with FrogBot's grid on top: resized column widths, the frozen title
- * column, the row height, and a resize handle in each header cell. Group tables and the summary
- * row inside it take the same widths, whether resized or not.
+ * column, the row height, a resize handle in each header cell, and dimmed rows while `pending`.
+ * Group tables and the summary row inside it take the same widths, whether resized or not.
  */
-export function ListGrid({ children }: { children: ReactNode }) {
+export function ListGrid({ children, pending }: { children: ReactNode; pending?: boolean }) {
   const { rowHeight, widths } = useListGrid();
   const ref = useRef<HTMLDivElement>(null);
   const groupStyle = useRef<HTMLStyleElement>(null);
@@ -287,6 +287,7 @@ export function ListGrid({ children }: { children: ReactNode }) {
     <div
       className={baseClass}
       data-group-widths={grouped ? '' : undefined}
+      data-pending={pending ? '' : undefined}
       data-row-height={rowHeight}
       onKeyDownCapture={tabToHandle}
       ref={ref}

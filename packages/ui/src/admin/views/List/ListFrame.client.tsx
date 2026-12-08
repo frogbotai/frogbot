@@ -12,6 +12,7 @@ import {
   useListDrawerContext,
   useListQuery,
   useRouter,
+  useRouteTransition,
   useTranslation,
   useWindowInfo,
 } from '@payloadcms/ui';
@@ -22,8 +23,13 @@ import type { ViewTab } from '../../elements/ViewTabs/index.client.js';
 import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
 import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
+import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';
+import { useDelayedFlag } from '../records/useViewRecords.js';
+import { useResetView } from '../ResetViewMenuItem.client.js';
+import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
+import { ViewEmpty, ViewError, ViewProgress } from '../states/ViewStates.js';
 import { BulkUploadButton } from './BulkUploadButton.client.js';
 import { CellEditing } from './cellEdit/CellEditing.client.js';
 import { CellToggleProvider } from './cellEdit/CellToggle.client.js';
@@ -31,6 +37,8 @@ import { DefaultListView } from './DefaultListView.client.js';
 import { ListGrid, ListGridProvider, type ListGridSettings } from './grid/ListGrid.client.js';
 import { RowHeightControl } from './grid/RowHeightControl.client.js';
 import { ListDoneChecks } from './ListDoneChecks.client.js';
+import type { ListEmpty } from './listEmpty.js';
+import { ListErrorBoundary } from './ListErrorBoundary.client.js';
 import { ListSummary, type ListSummaryProps } from './summary/ListSummary.client.js';
 
 /** The footer totals' setup, resolved on the server for the collection's list view. */
@@ -46,6 +54,10 @@ export type ListFrameClientProps = {
   doneEditable?: string[];
   /** The done records among the rows, found on the server from `admin.useAsDone`. */
   doneIds?: string[];
+  /** The label of a saved filter's field that no longer applies and was cleared. */
+  droppedFilter?: string;
+  /** Why the collection list is empty, when it is; the trash keeps Payload's empty state. */
+  empty?: ListEmpty;
   /** The collection list's column widths and row height; absent in the trash. */
   grid?: ListGridSettings;
   /** The columns each row can edit, by row id, when that depends on the record. */
@@ -56,6 +68,8 @@ export type ListFrameClientProps = {
   isEmpty: boolean;
   listMenuItems?: ReactNode[];
   listProps: ListViewClientProps;
+  /** Set when the list's query failed: what the error block says under its title. */
+  loadError?: string;
   newDocumentURL: string;
   NoResults: ReactNode;
   /** False when a grouped list shows every group on one page, hiding the group page controls. */
@@ -63,6 +77,7 @@ export type ListFrameClientProps = {
   summary?: ListFrameSummary;
   tabs: ViewTab[];
   Toolbar?: ReactNode[];
+  viewSlug?: string;
 };
 
 /**
@@ -175,15 +190,80 @@ function RefreshOnPanelSave() {
   return null;
 }
 
+function useDroppedFilterNotice(field: string | undefined) {
+  const notify = useNotify();
+
+  useEffect(() => {
+    if (!field) return;
+
+    const frame = window.requestAnimationFrame(() =>
+      notify.info(`Your saved filter on "${field}" no longer applies and was cleared.`),
+    );
+
+    const url = new URL(window.location.href);
+
+    if (url.searchParams.has('droppedFilter')) {
+      url.searchParams.delete('droppedFilter');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
+    }
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [field, notify]);
+}
+
+function ListEmptyState({
+  canCreate,
+  empty,
+  plural,
+  singular,
+}: {
+  canCreate: boolean;
+  empty: ListEmpty;
+  plural: string;
+  singular: string;
+}) {
+  const clear = useClearQuery();
+  const panel = useRecordPanel();
+  const { query } = useListQuery();
+  const hasUserFilters = Boolean(empty.filters?.length);
+  const search = empty.search ?? (typeof query.search === 'string' ? query.search : undefined);
+
+  const action =
+    empty.reason === 'search'
+      ? { label: hasUserFilters ? 'Clear search and filters' : 'Clear search', onClick: clear }
+      : empty.reason === 'filters'
+        ? hasUserFilters
+          ? { label: 'Clear filters', onClick: clear }
+          : undefined
+        : canCreate
+          ? { label: `New ${singular}`, onClick: () => panel.create({}) }
+          : undefined;
+
+  return (
+    <ViewEmpty
+      action={action}
+      filters={empty.filters}
+      plural={plural}
+      reason={empty.reason}
+      search={search}
+      viewFilters={empty.viewFilters}
+    />
+  );
+}
+
 function ListFrameInner({
   doneEditable,
   doneIds,
+  droppedFilter,
+  empty,
   grid,
   editableCells,
   editableColumns,
   listProps,
+  loadError,
   pagedGroups,
   summary,
+  viewSlug,
   ...frame
 }: ListFrameClientProps) {
   const { collectionSlug, columnState, disableBulkDelete, disableBulkEdit, Table, viewType } =
@@ -199,6 +279,20 @@ function ListFrameInner({
 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const label = getTranslation(collectionConfig.labels.plural, i18n);
+  const plural = label.toLowerCase();
+  const singular = getTranslation(collectionConfig.labels.singular, i18n).toLowerCase();
+  const router = useRouter();
+  const { isTransitioning } = useRouteTransition();
+  const pending = useDelayedFlag(isTransitioning, PROGRESS_DELAY);
+  const resetView = useResetView({
+    collectionSlug,
+    resetListPreference: true,
+    viewSlug: viewSlug ?? 'list',
+  });
+
+  const ownStates = Boolean(empty || loadError);
+
+  useDroppedFilterNotice(droppedFilter);
   const docs = data?.docs ?? [];
   const upload = collectionConfig.upload;
   const canBulkUpload =
@@ -240,7 +334,30 @@ function ListFrameInner({
       <PageControls collectionConfig={collectionConfig} />
     ) : null;
 
-  const table = <RelationshipProvider>{Table}</RelationshipProvider>;
+  const table = loadError ? (
+    <ViewError
+      error={new Error(loadError)}
+      onReset={() => void resetView()}
+      onRetry={() => router.refresh()}
+      plural={plural}
+    />
+  ) : (
+    <ListErrorBoundary
+      onReset={() => void resetView()}
+      onRetry={() => router.refresh()}
+      plural={plural}
+    >
+      <RelationshipProvider>{Table}</RelationshipProvider>
+      {empty ? (
+        <ListEmptyState
+          canCreate={listProps.hasCreatePermission}
+          empty={empty}
+          plural={plural}
+          singular={singular}
+        />
+      ) : null}
+    </ListErrorBoundary>
+  );
 
   const view = (
     <TableColumnsProvider collectionSlug={collectionSlug} columnState={columnState}>
@@ -280,10 +397,12 @@ function ListFrameInner({
           Toolbar={
             grid ? [...(frame.Toolbar ?? []), <RowHeightControl key="row-height" />] : frame.Toolbar
           }
+          isEmpty={ownStates ? false : frame.isEmpty}
           type="list"
           viewType={viewType}
         >
           <RefreshOnPanelSave />
+          <ViewProgress active={pending} />
           <RecordRows
             checks={viewType !== 'trash'}
             collectionSlug={collectionSlug}
@@ -303,7 +422,7 @@ function ListFrameInner({
                 : undefined
             }
           >
-            {grid ? <ListGrid>{table}</ListGrid> : table}
+            {grid ? <ListGrid pending={pending}>{table}</ListGrid> : table}
           </RecordRows>
         </CollectionViewFrame>
       </SelectionProvider>

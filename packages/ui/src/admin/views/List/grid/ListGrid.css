@@ -23,6 +23,14 @@
     width: 100%;
   }
 
+  .fb-list-grid .table tbody {
+    transition: opacity 120ms ease;
+  }
+
+  .fb-list-grid[data-pending] .table tbody {
+    opacity: 0.6;
+  }
+
   .fb-list-grid__resize {
     position: absolute;
     z-index: 1;

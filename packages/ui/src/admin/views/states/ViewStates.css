@@ -4,6 +4,13 @@
     margin-block: 1.5rem;
   }
 
+  .fb-view-state__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
   .fb-view-state__custom--pill {
     position: absolute;
     z-index: 3;

@@ -1,6 +1,7 @@
 import { getPreferences, upsertPreferences } from '@payloadcms/ui/utilities/upsertPreferences';
 import type { ListQuery, PayloadRequest, Where } from 'payload';
 
+import { wherePaths } from './List/listEmpty.js';
 import { getViewPreferenceKey } from './preferences.js';
 
 /** The query keys a view saves per user: columns, group, page size, sort and filters. */
@@ -100,16 +101,16 @@ export async function clearStoredLimit(req: PayloadRequest, key: string): Promis
 }
 
 /** Payload's error for a filter on a field that doesn't exist or that the user can't read. */
-export function isQueryError(error: unknown): boolean {
+export function isQueryError(error: unknown): error is Error {
   return error instanceof Error && error.name === 'QueryError';
 }
 
-async function acceptsWhere(
+async function queryErrorOf(
   req: PayloadRequest,
   collectionSlug: string,
   where: unknown,
-): Promise<boolean> {
-  if (!where || typeof where !== 'object') return true;
+): Promise<string | undefined> {
+  if (!where || typeof where !== 'object') return undefined;
 
   try {
     await req.payload.count({
@@ -119,9 +120,9 @@ async function acceptsWhere(
       where: where as Where,
     });
 
-    return true;
+    return undefined;
   } catch (error) {
-    if (isQueryError(error)) return false;
+    if (isQueryError(error)) return error.message;
     throw error;
   }
 }
@@ -165,6 +166,10 @@ export async function resolveViewSetup({
   preference?: StoredViewPreference;
   preferenceKey: string;
   query: ListQuery;
+  /** Payload's message when the URL's filter can't run, so the list shows an error in place. */
+  queryError?: string;
+  /** The fields of a saved filter that no longer applies and was cleared, for a notice. */
+  refusedWhere?: string[];
   saved: ViewSetup;
 }> {
   const preferenceKey = getViewPreferenceKey(collectionSlug, viewSlug);
@@ -172,7 +177,9 @@ export async function resolveViewSetup({
 
   if (fresh || !req.user) {
     const stored = await readViewPreference(req, preferenceKey);
-    const refused = fresh && req.user && !(await acceptsWhere(req, collectionSlug, stored?.where));
+    const refused =
+      fresh && req.user && (await queryErrorOf(req, collectionSlug, stored?.where)) !== undefined;
+
     const preference = refused
       ? await upsertPreferences<StoredViewPreference>({
           customMerge: (existing) => mergeViewSetup(existing, {}),
@@ -189,11 +196,14 @@ export async function resolveViewSetup({
       preference,
       preferenceKey,
       query: fresh ? { ...saved, ...query } : query,
+      ...(refused ? { refusedWhere: wherePaths(stored?.where) } : {}),
       saved,
     };
   }
 
-  if (!(await acceptsWhere(req, collectionSlug, query.where))) {
+  const queryError = await queryErrorOf(req, collectionSlug, query.where);
+
+  if (queryError !== undefined) {
     if (isDefaultLimit(query.limit, defaultLimit)) await clearStoredLimit(req, preferenceKey);
     const preference = await readViewPreference(req, preferenceKey);
 
@@ -202,6 +212,7 @@ export async function resolveViewSetup({
       preference,
       preferenceKey,
       query,
+      queryError,
       saved: withoutDefaultLimit(pickViewSetup(preference), defaultLimit),
     };
   }

@@ -30,7 +30,8 @@ export type ViewComponents = {
   menuItems?: FrogBotComponent[];
   /**
    * Replaces every empty state the view shows: no records yet, nothing matching the search or
-   * filters, or nothing in the range.
+   * filters, or nothing in the range. On the list it receives `reason`: `'none'`, `'search'` or
+   * `'filters'`.
    * @default a message that says why, with one next step
    */
   NoResults?: FrogBotComponent;

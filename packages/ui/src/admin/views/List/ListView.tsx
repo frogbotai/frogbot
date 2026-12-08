@@ -39,6 +39,7 @@ import { DefaultListView } from './DefaultListView.client.js';
 import { readGridSettings } from './grid/grid.js';
 import type { ListGridSettings } from './grid/ListGrid.client.js';
 import { type GroupedTable, renderGroupedTable } from './groupedTable.js';
+import { fieldLabelAt, type ListEmpty, resolveListEmpty } from './listEmpty.js';
 import { ListFrameClient, type ListFrameSummary } from './ListFrame.client.js';
 import { isCollectionRoot, isDrawer, renderFirstView, renderListRoute } from './rootView.js';
 import { withRowIds } from './rowIds.js';
@@ -47,6 +48,8 @@ import { readSummaryChoices, type SummaryColumn } from './summary/summary.js';
 type Row = Record<string, unknown>;
 
 type ListRuntimeView = Extract<RuntimeCollectionView, { type: 'list' }>;
+
+const DROPPED_FILTER = 'droppedFilter';
 
 async function findDoneIds({
   collectionSlug,
@@ -209,6 +212,8 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
   });
 
   let grouped: GroupedTable | undefined;
+  let droppedFilter: string | undefined;
+  let loadError: string | undefined;
   const query = req.query ?? {};
   const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
 
@@ -232,14 +237,25 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     });
 
     const saved = qs.stringify(withDefaultGroupBy(setup.saved, view.groupBy));
+    const dropped = setup.refusedWhere?.[0] ?? toKeys([query[DROPPED_FILTER]])[0];
 
     if (!inDrawer && isFreshQuery(query) && saved) {
+      const notice = setup.refusedWhere?.[0]
+        ? qs.stringify({ [DROPPED_FILTER]: setup.refusedWhere[0] })
+        : '';
+
       server.redirect(
         `${formatAdminURL({
           adminRoute: payload.config.routes.admin,
           path: `/collections/${collectionSlug}${viewPath}`,
-        })}?${[qs.stringify(query), saved].filter(Boolean).join('&')}`,
+        })}?${[qs.stringify(query), saved, notice].filter(Boolean).join('&')}`,
       );
+    }
+
+    if (dropped) droppedFilter = fieldLabelAt(collectionConfig, dropped, i18n);
+
+    if (setup.queryError !== undefined) {
+      loadError = payload.config.debug ? setup.queryError : 'Try again, or reset the view.';
     }
 
     const groupBy =
@@ -247,7 +263,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
         ? query.groupBy
         : (clientProps.queryPreset?.groupBy ?? props.listPreferences?.groupBy);
 
-    if (groupBy) {
+    if (groupBy && loadError === undefined) {
       const groupsKey = getGroupsPreferenceKey(collectionSlug, view.slug);
       const columns = clientProps.columnState?.length
         ? clientProps.columnState.map(({ accessor, active }) => ({ accessor, active }))
@@ -300,6 +316,16 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     });
   }
 
+  const docs = (data as { docs?: Row[] } | undefined)?.docs ?? [];
+  const isEmpty = grouped
+    ? grouped.totalDocs === 0
+    : docs.length === 0 && !clientProps.groupedData?.length;
+
+  const empty: ListEmpty | undefined =
+    isList && isEmpty && !loadError
+      ? await resolveListEmpty({ collectionConfig, query, req, viewFilter: view?.filter })
+      : undefined;
+
   const slots = buildFrameSlots({
     activeSlug: view?.slug,
     adminRoute: payload.config.routes.admin,
@@ -324,16 +350,12 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       server,
       user,
     },
+    noResultsProps: empty ? { reason: empty.reason } : undefined,
     skipLayoutSlots: true,
     view,
     views,
     viewType: clientProps.viewType,
   });
-
-  const docs = (data as { docs?: Row[] } | undefined)?.docs ?? [];
-  const isEmpty = grouped
-    ? grouped.totalDocs === 0
-    : docs.length === 0 && !clientProps.groupedData?.length;
 
   const rows =
     grouped?.docs ?? clientProps.groupedData?.flatMap((group) => group.data.docs as Row[]) ?? docs;
@@ -382,10 +404,13 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       Description={clientProps.Description ?? slots.Description}
       doneEditable={doneEditable}
       doneIds={doneIds}
+      droppedFilter={droppedFilter}
+      empty={empty}
       grid={grid}
       editableCells={editableCells}
       editableColumns={editableColumns}
       isEmpty={isEmpty}
+      loadError={loadError}
       listMenuItems={[...(clientProps.listMenuItems ?? []), ...(slots.listMenuItems ?? [])]}
       listProps={{
         ...clientProps,
@@ -393,6 +418,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       }}
       pagedGroups={grouped?.pagedGroups}
       summary={summary}
+      viewSlug={view?.slug}
     />
   );
 }

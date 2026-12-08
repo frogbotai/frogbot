@@ -32,7 +32,7 @@ type ActiveCell = {
 const ROWS = '.table:not(.table--drag-preview) tbody > tr';
 
 const EDITOR_LAYERS =
-  '.fb-cell-editor, .rs__menu, .rs__menu-portal, .react-datepicker, .react-datepicker-popper, #date-time-picker-portal, .popup__content, [role="dialog"], [data-sonner-toaster], .payload__modal-item';
+  '.fb-cell-editor, .fb-cell-popover, .rs__menu, .rs__menu-portal, .react-datepicker, .react-datepicker-popper, #date-time-picker-portal, .popup__content, [role="dialog"], [data-sonner-toaster], .payload__modal-item';
 
 function editableCells(container: HTMLElement): HTMLTableCellElement[] {
   return Array.from(
