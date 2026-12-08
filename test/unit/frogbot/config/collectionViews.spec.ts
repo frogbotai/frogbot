@@ -1,6 +1,6 @@
 import type { CollectionConfig, CollectionView } from 'frogbot';
 import { InvalidConfiguration } from 'payload';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   compileCollectionViews,
@@ -1308,6 +1308,50 @@ describe('collection views', () => {
           },
         }),
       ).not.toThrow();
+    });
+  });
+
+  describe('collection-level admin.pagination', () => {
+    const compile = (admin: CollectionConfig['admin']) =>
+      compileCollectionViews({
+        collection: { slug: 'posts', fields: [], admin },
+      })?.pagination;
+
+    it('keeps its defaultLimit and limits, and opens at 50 without a defaultLimit', () => {
+      expect(compile({ pagination: { defaultLimit: 100 } })).toEqual({ defaultLimit: 100 });
+      expect(compile({ pagination: { limits: [25, 50, 100] } })).toEqual({
+        defaultLimit: LIST_DEFAULT_LIMIT,
+        limits: [25, 50, 100],
+      });
+      expect(
+        compile({
+          pagination: { defaultLimit: 100, limits: [25, 100] },
+          views: [{ type: 'list', pagination: { defaultLimit: 25 } }],
+        }),
+      ).toEqual({ defaultLimit: 25, limits: [25, 100] });
+    });
+  });
+
+  describe('in production', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    });
+
+    it('warns and starts when a view has an unknown type', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.stubEnv('NODE_ENV', 'production');
+
+      expect(() =>
+        compileCollectionViews({
+          collection: {
+            slug: 'posts',
+            fields: [],
+            admin: { views: [{ type: 'list' }, { type: 'kanban' } as unknown as CollectionView] },
+          },
+        }),
+      ).not.toThrow();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('unknown type "kanban"'));
     });
   });
 });

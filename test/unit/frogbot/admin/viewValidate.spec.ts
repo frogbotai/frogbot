@@ -176,4 +176,109 @@ describe('view config validation', () => {
 
     warn.mockRestore();
   });
+
+  it('reports an unknown view type instead of throwing', () => {
+    expect(problems({ type: 'kanban' })).toEqual([
+      '[frogbot] Collection "tasks" kanban view "kanban" has an unknown type "kanban".',
+    ]);
+    expect(problems({ type: 'calender', start: 'due' })[0]).toContain('Did you mean "calendar"?');
+  });
+
+  it('accepts the fields Payload adds for auth and uploads', () => {
+    const users = {
+      slug: 'users',
+      auth: { maxLoginAttempts: 5, verify: true },
+      fields: [{ name: 'name', type: 'text' }],
+    } as CollectionConfig;
+
+    const media = { slug: 'media', upload: true, fields: [] } as CollectionConfig;
+
+    expect(
+      problems(
+        { type: 'list', defaultFields: ['email', '_verified', 'loginAttempts', 'lockUntil'] },
+        users,
+      ),
+    ).toEqual([]);
+    expect(
+      problems({ type: 'list', defaultFields: ['focalX', 'focalY', 'original.url'] }, media),
+    ).toEqual([]);
+    expect(
+      problems({ type: 'list', defaultFields: ['_verified'] }, { ...users, auth: true }),
+    ).toHaveLength(1);
+  });
+
+  describe('dot paths', () => {
+    const nested: CollectionConfig = {
+      slug: 'tasks',
+      fields: [
+        { name: 'title', type: 'text' },
+        { name: 'due', type: 'date' },
+        { name: 'owner', type: 'relationship', relationTo: 'users' },
+        {
+          name: 'meta',
+          type: 'group',
+          fields: [
+            { name: 'internal', type: 'text' },
+            { name: 'priority', type: 'select', options: ['low', 'high'] },
+          ],
+        },
+        {
+          type: 'tabs',
+          tabs: [{ name: 'details', fields: [{ name: 'notes', type: 'textarea' }] }],
+        },
+      ],
+    };
+
+    it('checks every segment of a defaultFields path, stopping at relationships', () => {
+      expect(problems({ type: 'list', defaultFields: ['meta.ownr'] }, nested)[0]).toContain(
+        'defaultFields names "meta.ownr", which is not a field. Did you mean "meta.priority"?',
+      );
+      expect(problems({ type: 'list', defaultFields: ['title.x'] }, nested)).toHaveLength(1);
+      expect(
+        problems(
+          { type: 'list', defaultFields: ['meta.internal', 'details.notes', 'owner.name'] },
+          nested,
+        ),
+      ).toEqual([]);
+    });
+
+    it('checks every segment of an admin.panel.hidden path', () => {
+      const hidden = (paths: string[]) =>
+        problems({ type: 'list' }, { ...nested, admin: { panel: { hidden: paths } } });
+
+      expect(hidden(['meta.internl'])[0]).toContain(
+        'names "meta.internl", which is not a field. Did you mean "meta.internal"?',
+      );
+      expect(hidden(['meta.internal', 'details.notes'])).toEqual([]);
+    });
+
+    it('takes a dot-path board color and groupBy, as the calendar and timeline do', () => {
+      expect(
+        problems(
+          { type: 'board', groupBy: 'meta.priority', collapsed: ['high'], color: 'meta.priority' },
+          nested,
+        ),
+      ).toEqual([]);
+      expect(
+        problems({ type: 'board', groupBy: 'meta.priority', collapsed: ['hgh'] }, nested)[0],
+      ).toContain('Did you mean "high"?');
+    });
+  });
+
+  it('checks collapsed against a checkbox groupBy, and refuses it on a groupBy without fixed columns', () => {
+    const flagged = {
+      ...tasks,
+      fields: [...tasks.fields, { name: 'flagged', type: 'checkbox' }],
+    } as CollectionConfig;
+
+    expect(problems({ type: 'board', groupBy: 'flagged', collapsed: ['true'] }, flagged)).toEqual(
+      [],
+    );
+    expect(
+      problems({ type: 'board', groupBy: 'flagged', collapsed: ['yes'] }, flagged)[0],
+    ).toContain('collapsed names "yes", which is not a "flagged" value (true, false).');
+    expect(problems({ type: 'board', groupBy: 'title', collapsed: ['x'] })[0]).toContain(
+      'collapsed only works when groupBy is a select, radio or checkbox field.',
+    );
+  });
 });

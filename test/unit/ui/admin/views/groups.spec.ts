@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { getGroupKey } from '../../../../../packages/ui/src/admin/views/groups/keys.js';
+import {
+  getCollapsedKey,
+  getGroupKey,
+} from '../../../../../packages/ui/src/admin/views/groups/keys.js';
 import {
   getGroupPage,
   layoutGroups,
@@ -160,5 +163,13 @@ describe('list groups', () => {
     expect(getGroupPage({ 'string:lead': { page: 2 } }, 'string:won')).toBe(1);
     expect(getGroupPage('{not json', 'string:lead')).toBe(1);
     expect(getGroupPage({ 'string:lead': { page: -1 } }, 'string:lead')).toBe(1);
+  });
+
+  it('keys a configured collapsed value like the column it names', () => {
+    expect(getCollapsedKey({ name: 'flagged', type: 'checkbox' }, 'true')).toBe(getGroupKey(true));
+    expect(getCollapsedKey({ name: 'flagged', type: 'checkbox' }, 'false')).toBe(
+      getGroupKey(false),
+    );
+    expect(getCollapsedKey(stage, 'done')).toBe(getGroupKey('done'));
   });
 });
