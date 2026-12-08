@@ -682,6 +682,29 @@ test('deleting from the panel in a trash collection skips the confirm, and Undo 
     .toEqual(['Keep me']);
 });
 
+test('panel delete then Undo puts the card back in its old spot, before any reload', async ({
+  page,
+}) => {
+  for (const title of ['Alpha', 'Bravo', 'Charlie']) await create(page, { status: 'todo', title });
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(titles(page, 'Todo')).toHaveCount(3);
+
+  const order = await titles(page, 'Todo').allInnerTexts();
+
+  await titles(page, 'Todo').first().click();
+
+  const panel = page.locator('.fb-record-panel');
+
+  await expect(panel.locator('#field-title')).toHaveValue(order[0]);
+  await panel.getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
+  await expect(titles(page, 'Todo')).toHaveCount(2);
+  await undoToast(page, 'Story deleted').getByRole('button', { name: 'Undo' }).click();
+  await expect(titles(page, 'Todo')).toHaveCount(3);
+  await expect(titles(page, 'Todo')).toHaveText(order);
+});
+
 test('an undo toast stays while hovered, closes 5 s after leaving, and fits a phone', async ({
   page,
 }) => {

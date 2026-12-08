@@ -86,6 +86,7 @@ export function useBoardRecords({
   const api = config.routes.api;
   const [loadingMore, setLoadingMore] = useState<Record<string, boolean>>({});
   const loads = useRef(0);
+  const refetches = useRef({ columns: new Map<string, number>(), count: 0 });
   const keys = [...columns.map(({ key }) => key), ''];
   const groupKey = (row: BoardRow) => getGroupValueKey(getPath(row, groupBy));
 
@@ -250,7 +251,11 @@ export function useBoardRecords({
     }
 
     const unique = [...new Set(keys)];
-    const results = await Promise.all(
+    const token = ++refetches.current.count;
+
+    unique.forEach((key) => refetches.current.columns.set(key, token));
+
+    const fetched = await Promise.all(
       unique.map((key) =>
         fetchPage(current.where, key, 1).then(
           (result) => ({ key, result }),
@@ -261,6 +266,10 @@ export function useBoardRecords({
         ),
       ),
     );
+
+    const results = fetched.filter(({ key }) => refetches.current.columns.get(key) === token);
+
+    if (!results.length) return;
 
     const pages = results.flatMap((item) =>
       'result' in item ? [{ docs: item.result.docs, key: item.key }] : [],

@@ -159,7 +159,9 @@ export function getBoardPreferenceUpdate(
  * Applies freshly fetched first pages of some board columns in one step. Rows the pages hold, and
  * rows still sitting in a refetched column, give way to the fresh docs; other columns are left
  * alone. The moved card is kept, after its column's fresh cards, when its column's first page
- * doesn't hold it, so a drop never hides a card.
+ * doesn't hold it, so a drop never hides a card. A card two pages hold, because a save landed
+ * between their requests, is kept once: from the page whose column matches its group, and on a tie
+ * from the one that matches the column it shows in now.
  */
 export function mergeColumnPages<T extends { id: number | string }>({
   groupKey,
@@ -173,7 +175,25 @@ export function mergeColumnPages<T extends { id: number | string }>({
   rows: T[];
 }): T[] {
   const keys = new Set(pages.map(({ key }) => key));
-  const fresh = pages.flatMap(({ docs }) => docs);
+  const shown = new Map(rows.map((row) => [String(row.id), groupKey(row)]));
+  const rank = (doc: T, key: string) =>
+    (groupKey(doc) === key ? 2 : 0) + (shown.get(String(doc.id)) === groupKey(doc) ? 1 : 0);
+
+  const best = new Map<string, { doc: T; rank: number }>();
+
+  pages.forEach(({ docs, key }) =>
+    docs.forEach((doc) => {
+      const held = best.get(String(doc.id));
+      const next = rank(doc, key);
+
+      if (!held || next > held.rank) best.set(String(doc.id), { doc, rank: next });
+    }),
+  );
+
+  const fresh = pages.flatMap(({ docs }) =>
+    docs.filter((doc) => best.get(String(doc.id))?.doc === doc),
+  );
+
   const freshIds = new Set(fresh.map(({ id }) => String(id)));
   const isMoved = (row: T) => movedId !== undefined && String(row.id) === String(movedId);
 

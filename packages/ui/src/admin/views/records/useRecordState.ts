@@ -11,13 +11,17 @@ import { useRecordLabels } from './recordLabels.js';
 import { type SavedDoc, useSaveRecord } from './saveRecord.js';
 import { isRecordDone } from './state.js';
 
+/** How one toggle of a done checkbox ended. */
+export type ToggleResult = 'failed' | 'saved' | 'superseded';
+
 /**
  * Toggles a record's done checkbox with an ordinary update, so field access applies, through the
  * page's per-record save queue, and hands the saved document back, loaded with `populate` so a card
  * keeps its image. `isDone` shows the new value at once and keeps it until that record's own save
  * settles, so two quick toggles end in one state that matches the server. Marking a record done
- * offers Undo. `toggle` resolves
- * `false` when the save failed or the saved document doesn't hold the new value.
+ * offers Undo. `toggle` resolves `failed` when the save failed or the saved document doesn't hold
+ * the new value, and `superseded` when a newer toggle of the same record started meanwhile, so the
+ * caller keeps showing that one.
  */
 export function useToggleDone<T extends Record<string, unknown> & { id: number | string }>({
   collectionSlug,
@@ -66,8 +70,8 @@ export function useToggleDone<T extends Record<string, unknown> & { id: number |
   const isDone = (row: Pick<T, 'id'> & Partial<T>): boolean =>
     shown[String(row.id)] ?? isRecordDone(row, useAsDone);
 
-  const toggle = async (row: Pick<T, 'id'>, done: boolean): Promise<boolean> => {
-    if (!useAsDone) return false;
+  const toggle = async (row: Pick<T, 'id'>, done: boolean): Promise<ToggleResult> => {
+    if (!useAsDone) return 'failed';
 
     const id = String(row.id);
     const token = (tokens.current.get(id) ?? 0) + 1;
@@ -87,11 +91,12 @@ export function useToggleDone<T extends Record<string, unknown> & { id: number |
 
       onSaved(doc);
 
+      if (tokens.current.get(id) !== token) return 'superseded';
       if (done && isRecordDone(doc, useAsDone)) offerUndo(row);
 
-      return isRecordDone(doc, useAsDone) === done;
+      return isRecordDone(doc, useAsDone) === done ? 'saved' : 'failed';
     } catch {
-      return false;
+      return 'failed';
     } finally {
       if (tokens.current.get(id) === token) {
         tokens.current.delete(id);

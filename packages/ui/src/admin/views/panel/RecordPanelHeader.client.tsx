@@ -31,6 +31,7 @@ import { setPath } from '../cells.js';
 import { sentence, type Translate, useNotify } from '../notify.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
+import { SaveRecordError } from '../records/saveRecordError.js';
 import { getUseAsDone } from '../records/state.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { usePanelLayout } from './PanelConfig.client.js';
@@ -148,11 +149,14 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
     closeModal(modalSlug);
 
     if (!response.ok) {
-      const result = (await response.json().catch(() => ({}))) as {
-        errors?: { message?: string }[];
-      };
-
-      notify.error(result.errors?.[0]?.message ?? t('error:deletingTitle', { title }));
+      notify.error(
+        new SaveRecordError(
+          response.statusText,
+          response.status,
+          await response.json().catch(() => undefined),
+        ),
+        { fallback: t('error:deletingTitle', { title }), object: labels(collectionSlug).singular },
+      );
 
       return;
     }
@@ -376,16 +380,18 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
 
       const result = (await response.json().catch(() => ({}))) as {
         doc?: { id: number | string };
-        errors?: { message?: string }[];
       };
 
-      if (!response.ok || !result.doc) {
-        throw new Error(result.errors?.[0]?.message ?? tr('frogbot:toastCouldNotAdd', { object }));
-      }
+      if (!response.ok) throw new SaveRecordError(response.statusText, response.status, result);
+      if (!result.doc) throw new Error(tr('frogbot:toastCouldNotAdd', { object }));
 
       copy = result.doc;
     } catch (error) {
-      notify.error(error, { object, retry: () => void duplicate() });
+      notify.error(error, {
+        fallback: tr('frogbot:toastCouldNotAdd', { object }),
+        object,
+        retry: () => void duplicate(),
+      });
 
       return;
     }
@@ -402,7 +408,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           id: copyId,
           onReverted: () => {
             panel.notify({ id: copyId, type: 'deleted' });
-            panel.switchTo(original);
+            panel.guard(() => panel.switchTo(original, { from: copyId }), copyId);
           },
           trash,
         }),

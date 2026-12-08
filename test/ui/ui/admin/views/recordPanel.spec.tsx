@@ -297,6 +297,22 @@ describe('record panel drill-in', () => {
     expect(panel.parent).toBeUndefined();
   });
 
+  it('switches from a record only while the panel still shows it, even from an older render', async () => {
+    render(<Tree />);
+    await openFromView('1', 'Budget feature');
+
+    const earlier = panel;
+
+    act(() => panel.switchTo('77'));
+    act(() => earlier.switchTo('1', { from: '5' }));
+
+    expect(panel.openId).toBe('77');
+
+    act(() => earlier.switchTo('1', { from: '77' }));
+
+    expect(panel.openId).toBe('1');
+  });
+
   it('starts fresh when a record opens from the view, or the panel closes or expands', async () => {
     render(<Tree />);
     await openFromView('1', 'Budget feature');
