@@ -16,6 +16,7 @@ export const turnLog: Array<{ hook: string; turnId: string; outcome?: string; pa
 export const control: {
   trace?: boolean;
   upperCase?: boolean;
+  transformThrows?: boolean;
   decide?: BeforeToolCallHook;
   decideLater?: BeforeToolCallHook;
   after?: AfterToolCallHook;

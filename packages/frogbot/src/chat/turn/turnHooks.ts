@@ -1,4 +1,4 @@
-import type { ModelMessage, UIMessage } from 'ai';
+import type { UIMessage } from 'ai';
 
 import type { AgentHooks, HookBase } from '../../agents/toolHooks.js';
 import type { Logger } from '../../frogbot.js';
@@ -11,7 +11,8 @@ export type TurnOutcome = 'completed' | 'awaiting' | 'failed' | 'stopped';
 
 /**
  * Runs once when a turn starts, not again when it resumes after an approval. `{ context }` is
- * added to the model input of the turn's first run. A hook that throws fails the turn.
+ * stored with the turn and sent with it on every run, resumes included. A hook that throws fails
+ * the turn.
  */
 export type BeforeTurnHook = (
   args: TurnHookArgs,
@@ -22,42 +23,23 @@ export type AfterTurnHook = (
   args: TurnHookArgs & { message?: UIMessage; outcome: TurnOutcome },
 ) => void | Promise<void>;
 
-const hookContexts = new WeakSet<ModelMessage>();
-
-/** Runs every `beforeTurn` hook in order and returns the model messages with their context. */
+/** Runs every `beforeTurn` hook in order and returns the contexts they added. */
 export async function runBeforeTurn({
   hooks,
   args,
-  messages,
 }: {
   hooks: AgentHooks | undefined;
   args: TurnHookArgs;
-  messages: ModelMessage[];
-}): Promise<ModelMessage[]> {
+}): Promise<string[]> {
   const contexts: string[] = [];
 
   for (const hook of hooks?.beforeTurn ?? []) {
-    const result = await hook(args);
-    const context = result?.context;
+    const context = (await hook(args))?.context;
 
     if (typeof context === 'string' && context.trim()) contexts.push(context);
   }
 
-  if (contexts.length === 0) return messages;
-
-  const message: ModelMessage = {
-    role: 'user',
-    content: contexts.map((text) => ({ type: 'text', text })),
-  };
-
-  hookContexts.add(message);
-
-  return [...messages, message];
-}
-
-/** Whether a model message is a `beforeTurn` context, which memory never reads as the person's words. */
-export function isHookContext(message: ModelMessage): boolean {
-  return hookContexts.has(message);
+  return contexts;
 }
 
 /** Runs every `afterTurn` hook in order, logging any that throws. */

@@ -140,6 +140,50 @@ describe('tool and turn hooks', () => {
     });
   });
 
+  it('keeps a chat loading after a transform hook changes', async () => {
+    control.upperCase = true;
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await start();
+
+    model.respond({ text: 'Closed.' });
+
+    await settle(paused.body.chatId, 'call-close_ticket');
+
+    control.upperCase = false;
+    model.respond({ text: 'Anything else?' });
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
+      status: 200,
+      body: { status: 'completed' },
+    });
+  });
+
+  it('does not run a call whose transform throws, and hides the error', async () => {
+    control.transformThrows = true;
+    model.respond({ toolCalls: [call('note')] }, { text: 'Could not.' });
+
+    await start();
+
+    expect(toolRuns).toEqual([]);
+    expect(lastRequest()).toContain('Not run: a hook failed while preparing this call.');
+    expect(lastRequest()).not.toContain('transform-secret-boom');
+  });
+
+  it('denies on resume when a later hook denies after an earlier ask', async () => {
+    control.decide = () => ({ decision: 'ask' });
+    model.respond({ toolCalls: [call('note')] });
+
+    const paused = await start();
+
+    control.decideLater = () => ({ decision: 'deny', reason: 'Frozen now.' });
+    model.respond({ text: 'Done.' });
+
+    await settle(paused.body.chatId, 'call-note');
+
+    expect(toolRuns).toEqual([]);
+  });
+
   it('passes the chat to tools', async () => {
     model.respond({ toolCalls: [call('note')] }, { text: 'Noted.' });
 
@@ -251,6 +295,8 @@ describe('tool and turn hooks', () => {
 
     expect(JSON.stringify(model.requests[0].messages)).toContain('Plan before acting.');
 
+    const turnRequests = model.requests.length;
+
     model.respond({ toolCalls: [call('close_ticket', 't-2', 'call-2')] });
 
     await settle(paused.body.chatId, 'call-1');
@@ -258,6 +304,12 @@ describe('tool and turn hooks', () => {
     model.respond({ text: 'Both closed.' });
 
     await settle(paused.body.chatId, 'call-2');
+
+    expect(
+      model.requests
+        .slice(turnRequests)
+        .every(({ messages }) => JSON.stringify(messages).includes('Plan before acting.')),
+    ).toBe(true);
 
     await vi.waitFor(() => expect(turnLog).toHaveLength(4));
 

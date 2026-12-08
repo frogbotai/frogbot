@@ -39,7 +39,7 @@ Turn hooks run on chat turns: the chat UI, the chat HTTP API and `agent.streamMe
 
 ## beforeTurn
 
-Runs once when a turn starts, and not again when it resumes after an approval or a question. Return `{ context }` to add text to the model's input for the turn's first run, after the person's message. The context isn't stored with the chat, so later turns and the run after an approval don't see it.
+Runs once when a turn starts, and not again when it resumes after an approval or a question. Return `{ context }` to add text to the model's input for the turn. FrogBot stores it with the person's message, so the turn keeps it when it resumes, and later turns see it where it was in the history.
 
 A hook that throws fails the turn.
 

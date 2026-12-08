@@ -233,6 +233,8 @@ export type AgentCallOptions = {
   autoApprove?: boolean;
   /** Set by chat turns: compacts the chat's history when it nears the model's window. */
   compaction?: CompactionOptions;
+  /** Set by chat turns: what the turn's `beforeTurn` hooks added for the model. */
+  hookContext?: string[];
   /** Set by chat turns a person paces, so `promptCache.ttl: 'auto'` keeps the cache for an hour. */
   humanPaced?: boolean;
   /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */

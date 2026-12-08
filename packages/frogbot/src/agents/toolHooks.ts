@@ -61,6 +61,9 @@ export type ToolCallVerdict = { decision?: ToolCallDecision['decision']; reason?
 /** What the model reads when a hook denies a call without a reason, or a hook fails. */
 export const HOOK_DENIED = 'Not run: a hook blocked this call.';
 
+/** What the model reads when a `transformToolInput` hook throws: the call never runs. */
+export const HOOK_INPUT_FAILED = 'Not run: a hook failed while preparing this call.';
+
 /** What the model reads when an `afterToolCall` hook throws: the result is never sent. */
 export const HOOK_FAILED = 'The tool ran, but a hook failed while checking its result.';
 
@@ -145,17 +148,30 @@ export function toolRefiners({
   hooks,
   base,
   tools,
+  logger,
 }: {
   hooks: AgentHooks | undefined;
   base: HookBase;
   tools: readonly string[];
+  logger: Pick<Logger, 'error'>;
 }): Record<string, (input: unknown) => Promise<unknown>> | undefined {
   if (!hooks?.transformToolInput?.length || tools.length === 0) return undefined;
 
   return Object.fromEntries(
     tools.map((tool) => [
       tool,
-      (input: unknown) => transformToolInput({ hooks, base, tool, input }),
+      async (input: unknown) => {
+        try {
+          return await transformToolInput({ hooks, base, tool, input });
+        } catch (error) {
+          logger.error(
+            { err: error, tool, agent: base.agent.slug },
+            `[frogbot] A transformToolInput hook threw on '${tool}'; the call is not run.`,
+          );
+
+          throw new Error(HOOK_INPUT_FAILED);
+        }
+      },
     ]),
   );
 }

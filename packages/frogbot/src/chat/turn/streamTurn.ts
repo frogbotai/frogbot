@@ -128,13 +128,11 @@ export async function streamTurn({
       onUnavailable: strictAttachments ? 'throw' : 'marker',
     });
 
-    const input =
-      last?.role === 'assistant'
-        ? messages
-        : await runBeforeTurn({ hooks, args: turnArgs, messages });
+    const hookContext =
+      last?.role === 'assistant' ? [] : await runBeforeTurn({ hooks, args: turnArgs });
 
     result = await agent.aiAgent.stream({
-      messages: input,
+      messages,
       options: withAgentAccessChecked({
         req,
         overrideAccess,
@@ -145,6 +143,7 @@ export async function streamTurn({
         clientTools,
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
+        ...(hookContext.length > 0 ? { hookContext } : {}),
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
       }),

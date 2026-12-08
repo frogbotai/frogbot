@@ -225,32 +225,20 @@ describe('runToolCall', () => {
 describe('turn hooks', () => {
   const args = { ...base, chat: { id: 'chat-1' }, turnId: 'reply-1' };
 
-  it('adds every beforeTurn context after the messages, in order', async () => {
-    const messages = [{ role: 'user' as const, content: 'Hi' }];
-
+  it('returns every non-empty beforeTurn context, in order', async () => {
     await expect(
       runBeforeTurn({
         hooks: {
           beforeTurn: [
             () => ({ context: 'Plan only.' }),
             () => undefined,
+            () => ({ context: ' ' }),
             () => ({ context: 'Be brief.' }),
           ],
         },
         args,
-        messages,
       }),
-    ).resolves.toEqual([
-      ...messages,
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: 'Plan only.' },
-          { type: 'text', text: 'Be brief.' },
-        ],
-      },
-    ]);
-    await expect(runBeforeTurn({ hooks: {}, args, messages })).resolves.toBe(messages);
+    ).resolves.toEqual(['Plan only.', 'Be brief.']);
   });
 
   it('logs an afterTurn hook that throws and runs the next', async () => {

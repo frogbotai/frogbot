@@ -30,7 +30,6 @@ import { promoteQueuedMessage, promoteSteerMessages } from '../chat/turn/queue.j
 import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn, releaseTurn } from '../chat/turn/state.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
-import { isHookContext } from '../chat/turn/turnHooks.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
@@ -221,6 +220,7 @@ export function createAgentInstance(
         hooks,
         base,
         tools: [...serverToolSlugs, ...mcpToolNames],
+        logger: frogbot.logger,
       });
 
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
@@ -265,6 +265,7 @@ export function createAgentInstance(
           scopes,
           build,
           ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
+          ...(options.hookContext ? { hooks: options.hookContext } : {}),
         });
 
         run.baseline = chat.baseline;
@@ -702,7 +703,7 @@ export function createAgentInstance(
             ModelMessage[] | undefined) ?? []);
 
     startAfterTurn({ req: req!, agent: markMemoryAgentRun({ slug: agentConfig.slug, chatId }) }, [
-      ...input.filter((message) => !isTurnContext(message) && !isHookContext(message)),
+      ...input.filter((message) => !isTurnContext(message)),
       ...response,
     ]);
   };
