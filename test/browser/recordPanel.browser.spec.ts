@@ -411,6 +411,7 @@ test('opens a related deal as a stacked panel and goes back to the task', async 
   await panel(page)
     .getByRole('button', { name: `Back to ${task.title}` })
     .click();
+
   await expect(panelTitle(page)).toHaveValue(task.title);
   await expect.poll(() => recordParam(page)).toBe(String(task.id));
   await expect(card(page, task)).toHaveClass(/fb-record--selected/);
