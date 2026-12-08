@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { getBoardColumnState } from '../../../../../packages/ui/src/admin/views/Board/data.js';
+import { buildBoardTotalsBody } from '../../../../../packages/ui/src/admin/views/Board/useBoardTotals.js';
 import {
   adjustGroupCount,
   getGroupKey,
   getGroupValueKey,
+  pinnedValues,
   toGroupCounts,
 } from '../../../../../packages/ui/src/admin/views/groups/keys.js';
 
@@ -80,5 +82,51 @@ describe('board column totals', () => {
       collapsed: ['todo'],
       hidden: [],
     });
+  });
+});
+
+describe('board totals body', () => {
+  it('asks for every column count, plus each registered ColumnTotal, in one request', () => {
+    expect(
+      buildBoardTotalsBody({
+        groupBy: 'stage',
+        summaries: { amount: 'sum', closeDate: 'max' },
+        where: { owner: { equals: 1 } },
+      }),
+    ).toEqual({
+      depth: 0,
+      draft: true,
+      groupBy: 'stage',
+      values: {
+        amount: { sum: 'amount' },
+        closeDate: { max: 'closeDate' },
+        count: { count: true },
+      },
+      where: { owner: { equals: 1 } },
+    });
+  });
+});
+
+describe('pinnedValues', () => {
+  it('pins top-level equals and a one-value in, under the root or its and', () => {
+    expect(
+      pinnedValues({
+        and: [{ project: { equals: 'website' } }, { priority: { in: ['high'] } }],
+        owner: { in: '7' },
+      }),
+    ).toEqual({ owner: '7', priority: 'high', project: 'website' });
+    expect(pinnedValues({ or: [{ and: [{ project: { equals: '3' } }] }] })).toEqual({
+      project: '3',
+    });
+  });
+
+  it('ignores an in with several values, other operators, and an or with several branches', () => {
+    expect(
+      pinnedValues({
+        or: [{ project: { equals: 'website' } }, { project: { equals: 'app' } }],
+        status: { in: ['todo', 'doing'] },
+        title: { like: 'faq' },
+      }),
+    ).toEqual({});
   });
 });

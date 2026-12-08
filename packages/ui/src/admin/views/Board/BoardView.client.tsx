@@ -10,7 +10,7 @@ import {
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
 import type { PopulateType } from 'payload';
-import { type ComponentType, useMemo, useRef } from 'react';
+import { type ComponentType, useEffect, useMemo, useRef } from 'react';
 
 import { Board, type BoardColumnState } from '../../../board/Board.js';
 import { BoardAddButton, InlineAddCard } from '../../../board/InlineAddCard.js';
@@ -31,8 +31,11 @@ import { useViewStates } from '../states/useViewStates.js';
 import { ViewError } from '../states/ViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
+import { ColumnTotalsProvider } from './ColumnTotals.client.js';
 import { buildBoardReorderBody } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
+import { buildInlinePickers } from './inlinePickers.client.js';
+import { groupLabels, isSet, nestValues, pinnedCardValues, planNewCard } from './newCard.js';
 import { useBoardColumnState } from './useBoardColumnState.js';
 import { useBoardRecords } from './useBoardRecords.js';
 import { useBoardTotals } from './useBoardTotals.js';
@@ -118,6 +121,12 @@ export function BoardViewClient(props: BoardViewClientProps) {
   });
 
   const { fetchColumn, rows, setRows } = records;
+  const latestRows = useRef(rows);
+
+  useEffect(() => {
+    latestRows.current = rows;
+  });
+
   const saveRecord = useSaveRecord();
   const notify = useNotify();
   const labels = useRecordLabels();
@@ -130,6 +139,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
     groupBy: props.groupBy,
     where: records.data?.where,
   });
+
+  const { groupLabel, noValueLabel } = groupLabels(collectionConfig.fields, props.groupBy, i18n);
 
   const panel = useRecordPanel();
   const states = useViewStates({
@@ -193,7 +204,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
   };
 
   const columnLabel = (key: string | null) =>
-    props.columns.find((column) => column.key === (key ?? ''))?.label ?? 'Uncategorized';
+    props.columns.find((column) => column.key === (key ?? ''))?.label ?? noValueLabel;
 
   const titleOf = (row: Row) =>
     formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
@@ -213,8 +224,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
     if (from !== to) {
       const value = props.columns.find((column) => column.key === to)?.value ?? null;
 
-      totals.adjust(from ?? '', -1);
-      totals.adjust(to ?? '', 1);
+      totals.adjust(from ?? '', -1, row);
+      totals.adjust(to ?? '', 1, row);
 
       const doc = await saveRecord({
         collectionSlug: props.collectionSlug,
@@ -303,18 +314,33 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const groupData = (key: string) => {
     const value = props.columns.find((column) => column.key === key)?.value;
 
-    return value === undefined ? {} : setPath(props.groupBy, value);
+    return setPath(props.groupBy, value ?? null);
   };
 
+  const pinned = useMemo(() => {
+    const { [props.groupBy]: _column, ...values } = pinnedCardValues(collectionConfig.fields, [
+      props.filter,
+      query.where,
+    ]);
+
+    return values;
+  }, [collectionConfig.fields, props.filter, props.groupBy, query.where]);
+
+  const plan = planNewCard(props.inlineAdd, pinned);
+
   const inline = useInlineAdd({
-    create: async ({ columnKey, title }) => {
+    create: async ({ columnKey, title, values }) => {
       const params = new URLSearchParams({ depth: '1' });
 
       appendQuery(params, 'populate', props.populate);
       const result = await request(
         `/${props.collectionSlug}?${params}`,
         {
-          body: JSON.stringify({ ...groupData(columnKey), [useAsTitle ?? 'id']: title }),
+          body: JSON.stringify({
+            ...nestValues({ ...pinned, ...values }),
+            ...groupData(columnKey),
+            [useAsTitle ?? 'id']: title,
+          }),
           method: 'POST',
         },
         false,
@@ -322,11 +348,24 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
       return result.doc as Row;
     },
-    onCreated: (doc, columnKey) => {
-      upsertRow(doc);
-      totals.adjust(columnKey, 1);
-      void totals.refresh();
+    isReady: (draft) => plan.pickers.every((path) => isSet(draft.values[path])),
+    onCreated: async (doc, draft) => {
+      const top = draft.position === 'top';
+      const first = latestRows.current.find(
+        (row) => (groupKey(row) || '') === draft.columnKey && row.id !== doc.id,
+      );
+
+      if (top) setRows((current) => [doc, ...current.filter((row) => row.id !== doc.id)]);
+      else upsertRow(doc);
+      totals.adjust(draft.columnKey, 1, doc);
       offerRemove(doc);
+
+      if (top && isManual && first) {
+        await reorder(doc, first, false).catch(() => undefined);
+        await records.refetchColumns([draft.columnKey], doc.id);
+      }
+
+      void totals.refresh();
     },
   });
 
@@ -377,10 +416,40 @@ export function BoardViewClient(props: BoardViewClientProps) {
     panel.create({ ...data, ...groupData(key) });
   };
 
-  const add = (key: string) => {
-    if (props.inlineAdd.inline && !(key === '' && props.inlineAdd.groupRequired)) inline.open(key);
-    else openForm(key);
+  const add = (key: string, position: 'bottom' | 'top' = 'bottom') => {
+    if (plan.inline && !(key === '' && props.inlineAdd.groupRequired)) inline.open(key, position);
+    else openForm(key, nestValues(pinned));
   };
+
+  const renderDrafts = (key: string, position: 'bottom' | 'top') =>
+    inline.drafts
+      .filter((draft) => draft.columnKey === key && draft.position === position)
+      .map((draft) => (
+        <InlineAddCard
+          error={draft.error}
+          key={draft.id}
+          onCancel={() => inline.remove(draft.id)}
+          onChange={(title) => inline.change(draft.id, title)}
+          onOpenForm={() =>
+            openForm(
+              draft.columnKey,
+              { ...nestValues({ ...pinned, ...draft.values }), [useAsTitle ?? 'id']: draft.title },
+              draft.id,
+            )
+          }
+          onSubmit={(next) => inline.submit(draft.id, next)}
+          pickers={buildInlinePickers({
+            fields: collectionConfig.fields,
+            i18n,
+            onChange: (path, value) => inline.setValue(draft.id, path, value),
+            paths: plan.pickers,
+            values: draft.values,
+          })}
+          saving={draft.saving}
+          tried={draft.tried}
+          value={draft.title}
+        />
+      ));
 
   return (
     <RelationshipProvider>
@@ -395,107 +464,98 @@ export function BoardViewClient(props: BoardViewClientProps) {
         }}
         populate={props.populate}
       >
-        <div className="collection-board">
-          {states.status}
-          {states.overlay}
-          {states.covering ? null : (
-            <Board
-              allowReorder={isManual}
-              columnState={boardColumns}
-              columnStatus={records.columnStatus(states.loading)}
-              columns={props.columns}
-              estimateSize={cardHeight}
-              getId={(row) => String(row.id)}
-              groupBy={(row) => groupKey(row) || null}
-              hasMore={Object.fromEntries(
-                Object.entries(records.data?.columns ?? {}).map(([key, { hasMore }]) => [
-                  key,
-                  hasMore,
-                ]),
-              )}
-              onColumnStateChange={setBoardColumns}
-              renderColumnEnd={({ key }) =>
-                inline.drafts
-                  .filter((draft) => draft.columnKey === key)
-                  .map((draft) => (
-                    <InlineAddCard
-                      error={draft.error}
-                      key={draft.id}
-                      onCancel={() => inline.remove(draft.id)}
-                      onChange={(title) => inline.change(draft.id, title)}
-                      onOpenForm={() =>
-                        openForm(draft.columnKey, { [useAsTitle ?? 'id']: draft.title }, draft.id)
-                      }
-                      onSubmit={(next) => inline.submit(draft.id, next)}
-                      saving={draft.saving}
-                      value={draft.title}
-                    />
-                  ))
-              }
-              renderColumnFooter={
-                props.canCreate
-                  ? (column) => (
-                      <BoardAddButton label={column.label} onClick={() => add(column.key)} />
-                    )
-                  : undefined
-              }
-              renderColumnHeader={
-                ColumnHeader
-                  ? (column, count) => (
-                      <ColumnHeader
-                        column={{
-                          ...column,
-                          value: props.columns.find(({ key }) => key === column.key)?.value,
-                        }}
-                        count={count}
-                      />
-                    )
-                  : undefined
-              }
-              onMove={move}
-              onReachEnd={(key) =>
-                void fetchColumn(key, (records.data?.columns[key]?.page ?? 1) + 1).catch(
-                  () => undefined,
-                )
-              }
-              renderCard={(row) => (
-                <BoardDocumentCard
-                  cardColumns={cardColumns}
-                  collectionConfig={collectionConfig}
-                  columnLabel={columnLabel(groupKey(row) || null)}
-                  disabled={!props.canUpdate}
-                  edge={
-                    props.color
-                      ? resolveEventColor({
-                          optionColors: props.optionColors,
-                          value: getPath(row, props.color),
-                        })
-                      : undefined
-                  }
-                  row={row}
-                  thumbnail={props.thumbnail}
-                >
-                  {Card ? <Card disabled={!props.canUpdate} row={row} /> : undefined}
-                </BoardDocumentCard>
-              )}
-              renderColumnError={({ key }) => (
-                <ViewError
-                  error={records.data?.columns[key]?.error}
-                  onRetry={() => void fetchColumn(key, 1).catch(() => undefined)}
-                  plural="cards"
-                />
-              )}
-              rows={rows}
-              totals={
-                totals.totals &&
-                Object.entries(inline.pending).reduce(
-                  (current, [key, delta]) => adjustGroupCount(current, key, delta),
-                  totals.totals,
-                )
-              }
-            />
-          )}
-        </div>
+        <ColumnTotalsProvider value={{ register: totals.register, values: totals.values }}>
+          <div className="collection-board">
+            {states.status}
+            {states.overlay}
+            {states.covering ? null : (
+              <Board
+                allowReorder={isManual}
+                blocked={
+                  props.inlineAdd.groupRequired ? { '': `${groupLabel} is required` } : undefined
+                }
+                columnState={boardColumns}
+                columnStatus={records.columnStatus(states.loading)}
+                columns={props.columns}
+                estimateSize={cardHeight}
+                getId={(row) => String(row.id)}
+                groupBy={(row) => groupKey(row) || null}
+                hasMore={Object.fromEntries(
+                  Object.entries(records.data?.columns ?? {}).map(([key, { hasMore }]) => [
+                    key,
+                    hasMore,
+                  ]),
+                )}
+                onAdd={props.canCreate ? (key) => add(key, 'top') : undefined}
+                onColumnStateChange={setBoardColumns}
+                renderColumnEnd={({ key }) => renderDrafts(key, 'bottom')}
+                renderColumnStart={({ key }) => renderDrafts(key, 'top')}
+                renderColumnFooter={
+                  props.canCreate
+                    ? (column) => (
+                        <BoardAddButton label={column.label} onClick={() => add(column.key)} />
+                      )
+                    : undefined
+                }
+                renderColumnHeader={
+                  ColumnHeader
+                    ? (column, count) => (
+                        <ColumnHeader
+                          column={{
+                            ...column,
+                            value: props.columns.find(({ key }) => key === column.key)?.value,
+                          }}
+                          count={count}
+                        />
+                      )
+                    : undefined
+                }
+                onMove={move}
+                onReachEnd={(key) =>
+                  void fetchColumn(key, (records.data?.columns[key]?.page ?? 1) + 1).catch(
+                    () => undefined,
+                  )
+                }
+                renderCard={(row) => (
+                  <BoardDocumentCard
+                    cardColumns={cardColumns}
+                    collectionConfig={collectionConfig}
+                    columnLabel={columnLabel(groupKey(row) || null)}
+                    disabled={!props.canUpdate}
+                    edge={
+                      props.color
+                        ? resolveEventColor({
+                            optionColors: props.optionColors,
+                            value: getPath(row, props.color),
+                          })
+                        : undefined
+                    }
+                    row={row}
+                    thumbnail={props.thumbnail}
+                  >
+                    {Card ? <Card disabled={!props.canUpdate} row={row} /> : undefined}
+                  </BoardDocumentCard>
+                )}
+                renderColumnError={({ key }) => (
+                  <ViewError
+                    error={records.data?.columns[key]?.error}
+                    onRetry={() => void fetchColumn(key, 1).catch(() => undefined)}
+                    plural="cards"
+                  />
+                )}
+                rows={rows}
+                uncategorizedLabel={noValueLabel}
+                totals={
+                  totals.totals &&
+                  Object.entries(inline.pending).reduce(
+                    (current, [key, delta]) => adjustGroupCount(current, key, delta),
+                    totals.totals,
+                  )
+                }
+              />
+            )}
+          </div>
+        </ColumnTotalsProvider>
       </CardProvider>
     </RelationshipProvider>
   );

@@ -1,9 +1,20 @@
 'use client';
 
-import type { KeyboardEvent } from 'react';
-import { useEffect, useRef } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
+
+/** A required field the inline card asks for, with the control that sets it. */
+export type InlineAddPicker = {
+  /** Shown when a save is tried without it: "Choose a project". */
+  error: string;
+  /** The control, such as a `select` or a date input. */
+  input: ReactNode;
+  label: string;
+  path: string;
+  set: boolean;
+};
 
 /** Props for a card typed straight into a board column. */
 export type InlineAddCardProps = {
@@ -14,13 +25,19 @@ export type InlineAddCardProps = {
   onOpenForm?: () => void;
   /** Saves the card; `next` is true when Enter asks for another empty card after it. */
   onSubmit: (next: boolean) => void;
+  /** Required fields still missing, each with a small picker under the title. */
+  pickers?: InlineAddPicker[];
   saving?: boolean;
+  /** Set once a save was tried, so missing pickers turn red. */
+  tried?: boolean;
   value: string;
 };
 
 /**
- * A temporary card with a focused title input. Enter saves and asks for the next card, Escape
- * discards, and blur saves text or removes an empty card.
+ * A temporary card with a focused title input, and a picker for each required field the column
+ * and filter don't fill. Enter saves once everything is set and asks for the next card, Escape
+ * or Backspace on an empty title discards, and leaving the card saves it when it can, or removes
+ * it when it's empty.
  */
 export function InlineAddCard({
   error,
@@ -29,19 +46,22 @@ export function InlineAddCard({
   onChange,
   onOpenForm,
   onSubmit,
+  pickers = [],
   saving = false,
+  tried = false,
   value,
 }: InlineAddCardProps) {
   const input = useRef<HTMLInputElement>(null);
+  const ready = value.trim() !== '' && pickers.every((picker) => picker.set);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (saving || error) return;
 
     input.current?.focus();
     input.current?.scrollIntoView({ block: 'nearest' });
   }, [error, saving]);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return;
 
     if (event.key === 'Escape') {
@@ -50,32 +70,55 @@ export function InlineAddCard({
     } else if (event.key === 'Enter') {
       event.preventDefault();
 
-      if (value.trim()) onSubmit(true);
-      else onCancel();
+      if (!value.trim() && event.target === input.current) onCancel();
+      else onSubmit(true);
+    } else if (event.key === 'Backspace' && event.target === input.current && !value) {
+      event.preventDefault();
+      onCancel();
     }
   };
+
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (saving || error || event.currentTarget.contains(event.relatedTarget)) return;
+    if (ready) onSubmit(false);
+    else if (!value.trim()) onCancel();
+  };
+
+  const missing = tried ? pickers.filter((picker) => !picker.set) : [];
 
   return (
     <div
       aria-busy={saving}
-      className={`frog-board__inline frog-board__card${error ? ' frog-board__inline--error' : ''}`}
+      className={`frog-board__inline frog-board__card${error || missing.length ? ' frog-board__inline--error' : ''}`}
+      onBlur={onBlur}
+      onKeyDown={onKeyDown}
     >
       <input
         aria-invalid={Boolean(error)}
         aria-label={label}
         className="frog-board__inline-input"
-        onBlur={() => {
-          if (saving || error) return;
-          if (value.trim()) onSubmit(false);
-          else onCancel();
-        }}
         onChange={(event) => onChange(event.target.value)}
-        onKeyDown={onKeyDown}
         placeholder="Write a title"
         readOnly={saving}
         ref={input}
         value={value}
       />
+      {pickers.map((picker) => (
+        <label
+          className={`frog-board__picker${tried && !picker.set ? ' frog-board__picker--missing' : ''}`}
+          key={picker.path}
+        >
+          <span className="frog-board__picker-label">{picker.label}</span>
+          {picker.input}
+        </label>
+      ))}
+      {missing.length ? (
+        <div className="frog-board__inline-error" role="alert">
+          {missing.map((picker) => (
+            <span key={picker.path}>{picker.error}</span>
+          ))}
+        </div>
+      ) : null}
       {error ? (
         <div className="frog-board__inline-error" role="alert">
           <span>{error}</span>
@@ -98,7 +141,9 @@ export function InlineAddCard({
             </button>
           </span>
         </div>
-      ) : null}
+      ) : (
+        <div className="frog-board__inline-hint">Enter to add another · Esc to cancel</div>
+      )}
     </div>
   );
 }

@@ -33,10 +33,14 @@ export type BoardProps<T> = UseBoardProps<T> & {
   /** A card's usual height in pixels, for the columns' virtual scrolling. */
   estimateSize?: number;
   hasMore?: Record<string, boolean>;
+  /** Adds a card at the top of a column: the header's "+" and the menu's "Add card". */
+  onAdd?: (key: string) => void;
   onColumnStateChange?: (state: BoardColumnState) => void;
   onReachEnd?: (key: string) => void;
   renderCard: (row: T) => ReactNode;
   renderColumnEnd?: (column: BoardColumnInfo) => ReactNode;
+  /** Drafts at the top of a column, above its cards. */
+  renderColumnStart?: (column: BoardColumnInfo) => ReactNode;
   /** What a column whose load failed shows in its body, such as a message and Retry. */
   renderColumnError?: (column: BoardColumnInfo) => ReactNode;
   renderColumnFooter?: (column: BoardColumnInfo) => ReactNode;
@@ -65,6 +69,19 @@ export function Board<T>(props: BoardProps<T>) {
   const setCollapsed = (key: string, collapsed: boolean) =>
     onChange?.({ ...state, collapsed: toggle(state.collapsed, key, collapsed) });
 
+  const countOf = (column: (typeof columns)[number]) =>
+    props.totals?.[column.key] ?? column.rows.length;
+
+  const collapseEmpty = () =>
+    onChange?.({
+      ...state,
+      collapsed: columns
+        .filter((column) => countOf(column) === 0)
+        .reduce((current, { key }) => toggle(current, key, true), state.collapsed),
+    });
+
+  const source = active === undefined ? undefined : (props.groupBy(active) ?? '');
+
   const setHidden = (keys: string[], on: boolean) =>
     onChange?.({
       collapsed: state.collapsed,
@@ -77,10 +94,21 @@ export function Board<T>(props: BoardProps<T>) {
         {columns
           .filter(({ key }) => !state.hidden.includes(key))
           .map((column) => {
-            const info = { color: column.color, key: column.key, label: column.label };
+            const info = {
+              color: column.color,
+              key: column.key,
+              kind: column.kind,
+              label: column.label,
+              user: column.user,
+            };
 
             return (
               <BoardColumn
+                blocked={
+                  source !== undefined && source !== column.key
+                    ? props.blocked?.[column.key]
+                    : undefined
+                }
                 collapsed={state.collapsed.includes(column.key)}
                 color={column.color}
                 columnKey={column.key}
@@ -96,11 +124,16 @@ export function Board<T>(props: BoardProps<T>) {
                 footer={props.renderColumnFooter?.(info)}
                 getId={props.getId}
                 hasMore={props.hasMore?.[column.key]}
+                hidden={hidden.map(({ key, label }) => ({ key, label }))}
+                info={{ kind: column.kind, user: column.user }}
                 key={column.key}
                 activeHeight={board.activeHeight}
                 activeId={board.activeId}
                 placement={board.placement?.key === column.key ? board.placement : undefined}
                 label={column.label}
+                onAdd={props.onAdd ? () => props.onAdd?.(column.key) : undefined}
+                onCollapseEmpty={onChange ? collapseEmpty : undefined}
+                onShow={onChange ? (key) => setHidden([key], false) : undefined}
                 onCollapsedChange={
                   onChange ? (collapsed) => setCollapsed(column.key, collapsed) : undefined
                 }
@@ -109,6 +142,7 @@ export function Board<T>(props: BoardProps<T>) {
                 renderCard={props.renderCard}
                 renderColumnHeader={props.renderColumnHeader}
                 rows={column.rows}
+                start={props.renderColumnStart?.(info)}
                 status={props.columnStatus?.[column.key]}
               />
             );

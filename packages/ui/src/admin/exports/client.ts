@@ -1,3 +1,8 @@
+export {
+  type BoardColumnInfo,
+  DefaultColumnHeader,
+  type DefaultColumnHeaderProps,
+} from '../../board/ColumnHeader.js';
 export { BuildNotice, type BuildNoticeProps } from '../elements/BuildNotice/index.client.js';
 export { FrogBotNavClient, type FrogBotNavClientProps } from '../elements/Nav/index.client.js';
 export {
@@ -36,6 +41,7 @@ export { UrlCell } from '../fields/Url/index.client.js';
 export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
 export { shallowRouteState } from '../utilities/shallowRoute.js';
 export type { BoardCardProps, BoardColumnHeaderProps } from '../views/Board/BoardView.client.js';
+export { ColumnTotal } from '../views/Board/ColumnTotals.client.js';
 export { AssigneeAvatars } from '../views/cards/blocks/AssigneeAvatars.client.js';
 export { CardField } from '../views/cards/blocks/CardField.client.js';
 export { CardMeta } from '../views/cards/blocks/CardMeta.client.js';

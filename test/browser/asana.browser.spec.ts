@@ -670,7 +670,7 @@ test.describe('views and shell', () => {
     expect(errors).toEqual([]);
   });
 
-  test('board cards show an avatar and a short date with no captions, and four columns fit at 1280px', async ({
+  test('board cards show an avatar and a short date with no captions, in fixed 272px columns', async ({
     page,
   }) => {
     await prepareView(page);
@@ -684,11 +684,58 @@ test.describe('views and shell', () => {
     await expect(card.locator('.fb-card__meta')).toHaveText(/^BT[A-Z][a-z]{2} \d{1,2}$/);
     await expect(page.locator('.frog-board .fb-card__field-label')).toHaveCount(0);
 
-    const done = page.locator('.frog-board__column', { hasText: 'Done' }).first();
-    const last = (await done.boundingBox())!;
-    const board = (await page.locator('.frog-board').boundingBox())!;
+    for (const box of await page
+      .locator('.frog-board__column')
+      .evaluateAll((columns) => columns.map((column) => column.getBoundingClientRect().width))) {
+      expect(box).toBeCloseTo(272, 0);
+    }
 
-    expect(last.x + last.width).toBeLessThanOrEqual(board.x + board.width + 1);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+
+    for (const box of await page
+      .locator('.frog-board__column')
+      .evaluateAll((columns) => columns.map((column) => column.getBoundingClientRect().width))) {
+      expect(box).toBeCloseTo(272, 0);
+    }
+  });
+
+  test('the header "+" adds a card at the top, in the project the filter names', async ({
+    page,
+  }) => {
+    const projects = (await (
+      await page.request.get('/api/projects?where[name][equals]=Website%20relaunch&depth=0')
+    ).json()) as { docs: { id: number }[] };
+
+    const project = projects.docs[0].id;
+
+    await prepareView(page);
+
+    await page.goto(
+      `/collections/tasks/board?groupBy=status&sort=_order&where[or][0][and][0][project][equals]=${project}`,
+    );
+
+    const todo = page.locator('.frog-board__column', {
+      has: page.locator('.frog-board__column-header', { hasText: 'To do' }),
+    });
+
+    await todo.locator('.frog-board__column-header').hover();
+    await todo.getByRole('button', { name: 'Add to To do' }).click();
+    await page.keyboard.type('Ship it from the top');
+    await page.keyboard.press('Enter');
+
+    await expect(todo.locator('.frog-board__inline-input').last()).toBeFocused();
+    await expect(todo.locator('.frog-board__card:not(.frog-board__inline)').first()).toContainText(
+      'Ship it from the top',
+    );
+
+    const task = await findTask(page, 'Ship it from the top');
+
+    expect(task).toMatchObject({ project, status: 'todo' });
+    await page.request.delete(`/api/tasks/${task.id}`);
+
+    for (const key of ['collection-tasks', 'collection-tasks-view-board']) {
+      await page.request.delete(`/api/payload-preferences/${key}`);
+    }
   });
 
   test('a list row’s check circle completes the task, and the list shows one sort arrow', async ({

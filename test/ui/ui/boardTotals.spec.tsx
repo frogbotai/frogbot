@@ -75,3 +75,71 @@ describe('useBoardTotals', () => {
     expect(result.current.totals).toEqual({ 'string:todo': 3 });
   });
 });
+
+describe('useBoardTotals with ColumnTotals', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('adds a registered sum to the one request, and moves it with a card right away', async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      json({
+        groups: [
+          { group: { status: 'todo' }, values: { amount: 12_400, count: 15 } },
+          { group: { status: 'done' }, values: { amount: 0, count: 0 } },
+        ],
+      }),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+    const { result } = renderTotals();
+
+    await act(async () => {
+      result.current.register('amount', 'sum');
+      await Promise.resolve();
+    });
+
+    await vi.waitFor(() => expect(result.current.values).toBeDefined());
+
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).values).toEqual({
+      amount: { sum: 'amount' },
+      count: { count: true },
+    });
+
+    const todoKey = Object.keys(result.current.totals ?? {}).find((key) => key.includes('todo'))!;
+    const doneKey = Object.keys(result.current.totals ?? {}).find((key) => key.includes('done'))!;
+
+    act(() => {
+      result.current.adjust(todoKey, -1, { amount: 5000 });
+      result.current.adjust(doneKey, 1, { amount: 5000 });
+    });
+
+    expect(result.current.values?.[todoKey]?.amount).toBe(7400);
+    expect(result.current.values?.[doneKey]?.amount).toBe(5000);
+    expect(result.current.totals?.[todoKey]).toBe(14);
+  });
+});
+
+describe('useBoardTotals registrations', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps a total in the request while any column still shows it', async () => {
+    const fetch = vi.fn().mockImplementation(() => Promise.resolve(todo(1)));
+
+    vi.stubGlobal('fetch', fetch);
+    const { result } = renderTotals();
+    let undo: () => void = () => undefined;
+
+    act(() => {
+      undo = result.current.register('amount', 'sum');
+      result.current.register('amount', 'sum');
+    });
+
+    act(() => undo());
+    await act(() => result.current.refresh());
+
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).values).toHaveProperty('amount');
+  });
+});
