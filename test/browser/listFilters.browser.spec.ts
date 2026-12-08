@@ -73,8 +73,10 @@ test.describe('the filter builder', () => {
 
     const first = filterRow(page, 0);
 
-    await expect(first.locator('.fb-filter-builder__field')).toHaveText('Title');
-    await expect(first.locator('.fb-filter-builder__operator')).toHaveText('contains');
+    await expect(first.locator('.fb-filter-builder__field .rs__single-value')).toHaveText('Title');
+    await expect(first.locator('.fb-filter-builder__operator .rs__single-value')).toHaveText(
+      'contains',
+    );
     await expect(first.locator('.fb-filter-builder__value input')).toHaveAttribute(
       'placeholder',
       'Choose a value',
