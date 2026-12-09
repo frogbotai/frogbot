@@ -226,7 +226,7 @@ describe('FrogBot admin views', () => {
       initPageResult: {
         permissions: { collections: { posts: { create: true, delete: true } } },
         req: {
-          i18n: { t: (key: string) => key },
+          i18n: { language: 'en', t: (key: string) => key },
           payload: { count },
           query: { sort: '-createdAt', where: { status: { equals: 'draft' } } },
         },

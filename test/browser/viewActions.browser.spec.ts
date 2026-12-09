@@ -228,6 +228,8 @@ test.describe('view tabs', () => {
     await tabs(page).getByRole('button', { name: 'View menu' }).click();
     await expect(page.getByRole('menuitem', { name: 'Reset to default' })).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('menuitem', { name: 'Reset to default' })).toBeHidden();
+    await expect(tabs(page).getByRole('button', { name: 'View menu' })).toBeFocused();
 
     await tabs(page).getByRole('link', { name: 'List' }).focus();
     await page.keyboard.press('Tab');

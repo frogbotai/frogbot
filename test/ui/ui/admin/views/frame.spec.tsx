@@ -80,6 +80,7 @@ function args({
     hasCreatePermission: true,
     hasDeletePermission: false,
     i18n: {
+      language: 'en',
       t: (key: string, vars?: object) => (vars ? `${key} ${JSON.stringify(vars)}` : key),
     } as never,
     importMap: {},
