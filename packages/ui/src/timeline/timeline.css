@@ -378,9 +378,10 @@
   .frog-timeline__bar[data-label-hidden] > .frog-timeline__bar-content {
     display: none;
   }
-  /* A long bar's title stays at the visible edge while its start scrolls off, stopping 100px before its end (320). */
+  /* A long bar's title stays at the visible edge while its start scrolls off, stopping 100px before its end (320).
+     Sticky offsets ignore the bar's transform, so the bar's own x is taken off. */
   .frog-timeline__bar[data-long] > .frog-timeline__bar-content {
-    left: calc(var(--frog-timeline-label-width) + 8px);
+    left: calc(var(--frog-timeline-label-width) + 8px - var(--frog-timeline-bar-x, 0px));
     min-width: min(100%, 86px);
     position: sticky;
   }

@@ -350,6 +350,7 @@ export function Timeline<T extends TimelineItem>({
           {
             '--frog-timeline-bar-color': item.color,
             '--frog-timeline-label-room': bar.outside ? `${bar.labelRoom}px` : undefined,
+            '--frog-timeline-bar-x': bar.long ? `${bar.left}px` : undefined,
             top: TRACK_PADDING + bar.row * ROW_HEIGHT,
             transform: `translateX(${bar.left}px)`,
             width: bar.width,
