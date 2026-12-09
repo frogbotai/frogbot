@@ -4,7 +4,10 @@ import './undoToast.css';
 
 import type { UndoToastState } from './undoToasts.js';
 
-/** The Undo button of an undo toast: "Undo", then a spinner and "Undoing…" while it runs. */
+/**
+ * The Undo button of an undo toast: "Undo", then a spinner and "Undoing…" while it runs. A toast
+ * with an `extra` button shows it before Undo.
+ */
 export function UndoToastAction({
   labels,
   onUndo,
@@ -15,8 +18,7 @@ export function UndoToastAction({
   state: UndoToastState;
 }) {
   const undoing = state.status === 'undoing';
-
-  return (
+  const undo = (
     <button
       aria-busy={undoing}
       className="fb-undo-toast__action fb-slide-up-1"
@@ -31,5 +33,24 @@ export function UndoToastAction({
       {undoing ? <span aria-hidden className="fb-undo-toast__spinner" /> : null}
       {undoing ? labels.undoing : labels.undo}
     </button>
+  );
+
+  if (!state.extra || undoing) return undo;
+  const { label, run } = state.extra;
+
+  return (
+    <span className="fb-undo-toast__actions">
+      <button
+        className="fb-undo-toast__action fb-slide-up-1"
+        onClick={(event) => {
+          event.preventDefault();
+          run();
+        }}
+        type="button"
+      >
+        {label}
+      </button>
+      {undo}
+    </span>
   );
 }

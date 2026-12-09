@@ -90,6 +90,7 @@ export function CalendarDocumentEvent({
       className={recordClassName({ done, selected })}
       data-record-id={String(row.id)}
       data-record-order={order}
+      data-record-title={title}
       onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
       onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
       role="presentation"
