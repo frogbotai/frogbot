@@ -9,12 +9,7 @@ export {
   useBoard,
   type UseBoardProps,
 } from './board/useBoard.js';
-export {
-  Calendar,
-  type CalendarLabels,
-  type CalendarProps,
-  PHONE_CALENDAR_PX,
-} from './calendar/Calendar.js';
+export { Calendar, type CalendarLabels, type CalendarProps } from './calendar/Calendar.js';
 export { CalendarHeader, type CalendarHeaderLabels } from './calendar/CalendarHeader.js';
 export {
   type CalendarCellEvent,
@@ -74,7 +69,6 @@ export {
   type TimedMore,
 } from './calendar/core/layout/timed.js';
 export {
-  calendarTitle,
   formatEventTime,
   hourCycleFor,
   type WeekDay,
