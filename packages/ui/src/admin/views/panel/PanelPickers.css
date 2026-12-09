@@ -104,6 +104,7 @@
   }
 
   .fb-panel-date__calendar {
+    align-items: flex-start;
     display: flex;
     position: relative;
   }
@@ -111,8 +112,25 @@
   /* Payload stacks the time list under the month on small screens; the wrapper keeps that. */
   @media (max-width: 768px) {
     .fb-panel-date__calendar {
+      align-items: stretch;
       flex-direction: column;
     }
+
+    .fb-panel-date__calendar .react-datepicker__time-container {
+      border-left: 0;
+      border-top: var(--stroke-width-small) solid var(--color-border);
+      width: auto;
+    }
+
+    .fb-panel-date__calendar .react-datepicker__time-box {
+      width: auto;
+    }
+  }
+
+  .fb-panel-person .rs__placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .fb-panel-date__header {
