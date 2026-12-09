@@ -441,37 +441,157 @@
     margin: var(--spacer-1) 0 0;
   }
 
+  /*
+   * One grid for every row, so the labels share one column sized to the longest label (88-140 px,
+   * as in Asana) and rows are 36 px with no gap between them.
+   */
   .fb-record-panel-properties {
     border-bottom: 1px solid var(--color-border);
+    column-gap: var(--spacer-3);
     display: grid;
-    gap: var(--spacer-2);
-    margin-bottom: var(--spacer-5);
-    padding-bottom: var(--spacer-4);
+    grid-template-columns: minmax(88px, max-content) minmax(0, 1fr);
+    margin-bottom: var(--spacer-4);
+    padding-bottom: var(--spacer-2);
   }
 
-  /* A property its condition hides leaves an empty row, which would add a grid gap. */
+  .fb-record-panel-properties__row,
+  .fb-record-panel-properties__row > .field-type,
+  .fb-record-panel-properties__row > * > .field-type {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  /* A property its condition hides leaves an empty row. */
   .fb-record-panel-properties__row:empty {
     display: none;
+  }
+
+  .fb-record-panel-properties__row > *:not(.field-type) {
+    grid-column: 1 / -1;
   }
 
   .fb-record-panel-properties__row > .field-type,
   .fb-record-panel-properties__row > * > .field-type {
     align-items: center;
-    column-gap: var(--spacer-3);
-    display: grid;
-    grid-template-columns: minmax(96px, 32%) minmax(0, 1fr);
     margin: 0;
+    min-height: 36px;
   }
 
   .fb-record-panel-properties__row .field-type > .field-label,
   .fb-record-panel-properties__row .field-type > label {
     color: var(--color-text-secondary);
+    font-size: 13px;
     grid-column: 1;
+    line-height: 18px;
     margin: 0;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .fb-record-panel-properties__row .field-type > :not(.field-label, label) {
+    font-size: var(--text-body-medium-font-size);
     grid-column: 2;
+    min-width: 0;
+  }
+
+  /* Values sit in a 32 px box inside the 36 px row, with a 6 px radius for the hover fill. */
+  .fb-record-panel-properties__row
+    :is(input:not([type="checkbox"], [type="radio"]), .form-input-group, .rs__control) {
+    border-radius: 6px;
+    min-height: 32px;
+  }
+
+  .fb-record-panel-properties__row input:not([type="checkbox"], [type="radio"]),
+  .fb-record-panel-properties__row .rs__control {
+    height: 32px;
+    padding-bottom: 0;
+    padding-top: 0;
+  }
+
+  .fb-record-panel-properties__row .rs__value-container {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .fb-record-panel-properties__more {
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 32px;
+    padding: 0 var(--spacer-2);
+    margin-left: calc(var(--spacer-2) * -1);
+  }
+
+  .fb-record-panel-properties__more:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  .fb-record-panel-properties__more:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: var(--accessibility-outline-offset);
+  }
+
+  /* A finger needs 44 px, so rows on touch screens grow to it. */
+  @media (pointer: coarse) {
+    .fb-record-panel-properties__row > .field-type,
+    .fb-record-panel-properties__row > * > .field-type {
+      min-height: 44px;
+    }
+  }
+
+  /* A narrow panel or a phone fixes the labels at 96 px, so values keep the rest of the line. */
+  @container (width < 420px) {
+    .fb-record-panel-properties {
+      grid-template-columns: 96px minmax(0, 1fr);
+    }
+  }
+
+  /* Option pills: the value at rest, and every option in the picker with a check on the current one. */
+  .fb-panel-select__option {
+    align-items: center;
+    display: flex;
+    gap: var(--spacer-2);
+    min-width: 0;
+  }
+
+  .fb-panel-select__option .fb-option-pill {
+    min-height: 22px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-panel-select__check {
+    color: var(--color-icon-secondary);
+    flex: none;
+    margin-left: auto;
+  }
+
+  .fb-panel-select__menu .rs__option {
+    background: none;
+    color: var(--color-text);
+    min-height: 32px;
+    padding: var(--spacer-1) var(--spacer-2);
+  }
+
+  .fb-panel-select__menu .rs__option--is-focused,
+  .fb-panel-select__menu .rs__option--is-selected.rs__option--is-focused {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-panel-select .rs__single-value {
+    max-width: none;
   }
 
   /* Asana marks nothing as required in the panel; a missing value still shows its error. */
@@ -507,25 +627,26 @@
     background: var(--color-bg-hover);
   }
 
-  .fb-record-panel-properties__row
-    :is(
-      .rs__indicators,
-      .input-stepper,
-      .relationship-add-new,
-      .date-time-picker__input-wrapper > svg
-    ) {
+  .fb-record-panel-properties__row :is(.input-stepper, .date-time-picker__input-wrapper > svg) {
     visibility: hidden;
   }
 
   .fb-record-panel-properties__row
     .field-type:is(:hover, :focus-within)
-    :is(
-      .rs__indicators,
-      .input-stepper,
-      .relationship-add-new,
-      .date-time-picker__input-wrapper > svg
-    ) {
+    :is(.input-stepper, .date-time-picker__input-wrapper > svg) {
     visibility: visible;
+  }
+
+  /*
+   * Chevrons and the + button take no room at rest, so a value uses the whole line. Payload's own
+   * display rules sit outside the layers, so this takes them out of the flow instead.
+   */
+  .fb-record-panel-properties__row
+    .field-type:not(:hover, :focus-within)
+    :is(.rs__indicators, .relationship-add-new) {
+    pointer-events: none;
+    position: absolute;
+    visibility: hidden;
   }
 
   .fb-record-panel-properties__row

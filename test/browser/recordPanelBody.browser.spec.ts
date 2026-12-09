@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 const created: number[] = [];
+const contacts: number[] = [];
 const shots = process.env.RECORD_PANEL_BODY_DIR;
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
@@ -56,6 +57,8 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   for (const id of created.splice(0).reverse()) await page.request.delete(`/api/todos/${id}`);
+
+  for (const id of contacts.splice(0)) await page.request.delete(`/api/contacts/${id}`);
 });
 
 test('property values are flat at rest, filled on hover, editable on click, and show errors', async ({
@@ -274,4 +277,192 @@ test('Create new focuses the title, keeps what is typed at once, and Enter saves
   await expect(page).toHaveURL(/record=\d+/);
   await expect(title(page)).toBeFocused();
   created.push(Number(new URL(page.url()).searchParams.get('record')));
+});
+
+const labels = (page: Page) =>
+  panel(page).locator(
+    '.fb-record-panel-properties__row .field-type > .field-label, .fb-record-panel-properties__row .field-type > label',
+  );
+
+test('rows are 36 px with no gap, and the labels share one column sized to the longest label', async ({
+  page,
+}) => {
+  const id = await todo(page, { title: 'Compact rows' });
+  await openTodo(page, id, 'Compact rows');
+
+  const rows = panel(page).locator('.fb-record-panel-properties__row:not(:empty)');
+  await expect(rows.first()).toBeVisible();
+  const boxes = await rows.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect()).map(({ height, y }) => ({ height, y })),
+  );
+
+  for (const box of boxes) expect(box.height).toBe(36);
+
+  expect(boxes[4].y + boxes[4].height - boxes[0].y).toBeLessThanOrEqual(190);
+
+  const columns = await labels(page).evaluateAll((nodes) =>
+    nodes.map((node) => Math.round(node.getBoundingClientRect().x)),
+  );
+
+  expect(new Set(columns).size).toBe(1);
+
+  const values = await rows.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const value = node.querySelector('.field-type > :not(.field-label, label)');
+
+      return Math.round(value!.getBoundingClientRect().x);
+    }),
+  );
+
+  expect(new Set(values).size).toBe(1);
+  const gutter = values[0] - columns[0];
+  expect(gutter).toBeGreaterThanOrEqual(88);
+  expect(gutter).toBeLessThanOrEqual(140 + 12);
+  await shoot(page, 'rows-compact');
+});
+
+test('short fields show as rows after the pinned ones, long fields stay sections', async ({
+  page,
+}) => {
+  const id = await todo(page, {
+    label: 'bug',
+    notes: 'Long text',
+    stage: 'in-review',
+    title: 'Auto rows',
+  });
+
+  await openTodo(page, id, 'Auto rows');
+
+  const names = ['priority', 'due', 'owner', 'estimate', 'stage', 'label', 'parent'];
+  const tops: number[] = [];
+
+  for (const name of names) tops.push((await row(page, name).boundingBox())!.y);
+
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  await expect(panel(page).locator('.fb-record-panel-properties__row:not(:empty)')).toHaveCount(7);
+
+  await expect(panel(page).locator('.fb-record-panel-properties #field-notes')).toHaveCount(0);
+  await expect(panel(page).locator('.document-fields__edit #field-notes')).toBeVisible();
+  await expect(subtasks(page)).toBeVisible();
+  await expect(panel(page).locator('#field-stage')).toHaveCount(1);
+});
+
+test('a colored select reads as its pill, and its picker lists pills with a check on the current one', async ({
+  page,
+}) => {
+  const id = await todo(page, { label: 'bug', stage: 'in-review', title: 'Pills' });
+  await openTodo(page, id, 'Pills');
+
+  const stage = row(page, 'stage');
+  await expect(stage.locator('.fb-option-pill--purple')).toHaveText('In review');
+  await shoot(page, 'pill-rest');
+
+  await stage.locator('.rs__control').click();
+  const menu = page.locator('.fb-panel-select__menu');
+
+  await expect(menu.locator('.fb-option-pill')).toHaveText([
+    'To do',
+    'In progress',
+    'In review',
+    'Done',
+  ]);
+  await expect(
+    menu.locator('.rs__option', { has: page.locator('.fb-panel-select__check') }),
+  ).toHaveText('In review');
+
+  await shoot(page, 'pill-picker');
+
+  await page.keyboard.type('do');
+  await expect(menu.locator('.fb-option-pill')).toHaveText(['To do', 'Done']);
+  await page.keyboard.press('Enter');
+  await expect(stage.locator('.fb-option-pill--gray')).toHaveText('To do');
+
+  await bar(page).getByRole('button', { name: 'Save' }).click();
+
+  await expect
+    .poll(async () => ((await readTodo(page, id)) as { stage?: string }).stage)
+    .toBe('todo');
+});
+
+test('only an optional select offers clear, and only on hover', async ({ page }) => {
+  const id = await todo(page, { label: 'bug', stage: 'done', title: 'Clear on hover' });
+  await openTodo(page, id, 'Clear on hover');
+  await page.mouse.move(0, 0);
+
+  const label = row(page, 'label');
+  await expect(label.locator('.rs__clear-indicator')).toBeHidden();
+  await label.hover();
+  await expect(label.locator('.rs__clear-indicator')).toBeVisible();
+
+  const stage = row(page, 'stage');
+  await stage.hover();
+  await expect(stage.locator('.rs__dropdown-indicator')).toBeVisible();
+  await expect(stage.locator('.rs__clear-indicator')).toHaveCount(0);
+});
+
+test('past eight auto rows the rest wait behind "Show N more fields", remembered per user', async ({
+  page,
+}) => {
+  const response = await page.request.post('/api/contacts', {
+    data: {
+      aVeryLongLabelForThisFieldNameHere: 'x',
+      internalNotes: 'Panel never shows this',
+      title: 'Many fields',
+    },
+  });
+
+  const { doc } = (await response.json()) as { doc: { id: number } };
+  contacts.push(doc.id);
+
+  await page.request.post('/api/payload-preferences/collection-contacts-panel-rows', {
+    data: { value: { open: false } },
+  });
+
+  await page.goto(`/collections/contacts?record=${doc.id}`);
+  await expect(title(page)).toHaveValue('Many fields');
+
+  const rows = panel(page).locator('.fb-record-panel-properties__row');
+  await expect(rows).toHaveCount(8);
+  const more = panel(page).getByRole('button', { name: 'Show 4 more fields' });
+  await expect(more).toBeVisible();
+  await expect(panel(page).locator('#field-internalNotes')).toHaveCount(0);
+  await expect(panel(page).locator('.document-fields__edit #field-bio')).toBeVisible();
+  await shoot(page, 'rows-more');
+
+  await more.click();
+  await expect(rows).toHaveCount(12);
+  await expect(panel(page).locator('#field-address__street')).toBeVisible();
+  const long = labels(page).filter({ hasText: 'A very long label' });
+  await expect(long).toHaveAttribute('title', 'A very long label for this field');
+  expect(await long.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  await expect(panel(page).getByRole('button', { name: 'Show fewer fields' })).toBeVisible();
+
+  await page.reload();
+  await expect(title(page)).toHaveValue('Many fields');
+  await expect(rows).toHaveCount(12);
+
+  await page.goto(`/collections/contacts/${doc.id}`);
+  await expect(page.locator('#field-internalNotes')).toHaveValue('Panel never shows this');
+});
+
+test('on a 390 px phone the labels are 96 px and a value shows in full', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const parent = await todo(page, { title: 'Website relaunch' });
+  const id = await todo(page, { parent, stage: 'in-progress', title: 'Phone rows' });
+  await openTodo(page, id, 'Phone rows');
+  await page.mouse.move(0, 0);
+
+  const value = row(page, 'parent').locator('.relationship--single-value__text');
+  await expect(value).toHaveText('Website relaunch');
+  expect(await value.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+  const label = labels(page).first();
+  const valueX = await row(page, 'parent')
+    .locator('.field-type > :not(.field-label, label)')
+    .evaluate((node) => node.getBoundingClientRect().x);
+
+  const labelX = await label.evaluate((node) => node.getBoundingClientRect().x);
+  expect(Math.round(valueX - labelX)).toBe(96 + 12);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await shoot(page, 'rows-phone');
 });

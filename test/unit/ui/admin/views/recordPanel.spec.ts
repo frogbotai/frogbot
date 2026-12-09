@@ -5,7 +5,9 @@ import {
   clampPanelWidth,
   findPanelField,
   getPanelSettings,
+  isShortField,
   omitPanelFields,
+  resolveAutoRowPaths,
   resolvePropertyPaths,
   resolveTitlePath,
 } from '../../../../../packages/ui/src/admin/views/panel/config.js';
@@ -60,10 +62,120 @@ describe('record panel fields', () => {
     expect(findPanelField(fields, 'owner')).toBeUndefined();
   });
 
-  it('leaves the title and the properties out of the form, wherever they sit', () => {
+  it('leaves the title and the properties out of the form, and drops the boxes they empty', () => {
     const omitted = omitPanelFields(fields, new Set(['title', 'due', 'dates.start', 'meta.owner']));
 
-    expect(names(omitted)).toEqual(['status', [], [], [['notes'], []]]);
+    expect(names(omitted)).toEqual(['status', [['notes'], []]]);
+  });
+
+  it('keeps a row, collapsible or group that still holds a field', () => {
+    const omitted = omitPanelFields(
+      [
+        {
+          type: 'row',
+          fields: [
+            { name: 'a', type: 'text' },
+            { name: 'b', type: 'json' },
+          ],
+        },
+        {
+          name: 'g',
+          type: 'group',
+          fields: [
+            { name: 'c', type: 'text' },
+            { name: 'd', type: 'code' },
+          ],
+        },
+      ] as never,
+      new Set(['a', 'g.c']),
+    );
+
+    expect(names(omitted)).toEqual([['b'], ['d']]);
+  });
+
+  it('shows short fields as rows, in config order, through rows, collapsibles and groups, not tabs', () => {
+    const config = {
+      fields: [
+        { name: 'title', type: 'text' },
+        { name: 'done', type: 'checkbox' },
+        { name: 'priority', type: 'select', options: [] },
+        { name: 'notes', type: 'textarea' },
+        {
+          type: 'row',
+          fields: [
+            { name: 'due', type: 'date' },
+            { name: 'meta', type: 'json' },
+          ],
+        },
+        {
+          type: 'collapsible',
+          label: 'More',
+          fields: [
+            { name: 'score', type: 'number' },
+            { name: 'tags', type: 'relationship', hasMany: true },
+          ],
+        },
+        {
+          name: 'address',
+          type: 'group',
+          fields: [
+            { name: 'city', type: 'text' },
+            { name: 'geo', type: 'point' },
+            { name: 'body', type: 'richText' },
+          ],
+        },
+        { name: 'cover', type: 'upload', relationTo: 'media' },
+        { name: 'either', type: 'upload', relationTo: ['media', 'docs'] },
+        { name: 'secret', type: 'text', admin: { hidden: true } },
+        { name: 'off', type: 'text', admin: { disabled: true } },
+        { name: 'listOnly', type: 'text', admin: { disabled: { listView: true } } },
+        { name: 'internal', type: 'email' },
+        { name: 'radio', type: 'radio', options: [] },
+        { name: 'items', type: 'array', fields: [{ name: 'x', type: 'text' }] },
+        { name: 'subtasks', type: 'join', collection: 'tasks', on: 'parent' },
+        {
+          type: 'tabs',
+          tabs: [{ label: 'Tab', fields: [{ name: 'inTab', type: 'text' }] }],
+        },
+      ],
+      slug: 'tasks',
+    } as never;
+
+    expect(
+      resolveAutoRowPaths(config, new Set(['title', 'done', 'internal', 'address.geo'])),
+    ).toEqual(['priority', 'due', 'score', 'tags', 'address.city', 'either', 'listOnly', 'radio']);
+  });
+
+  it('leaves out a whole group that is hidden', () => {
+    const config = {
+      fields: [{ name: 'address', type: 'group', fields: [{ name: 'city', type: 'text' }] }],
+      slug: 'places',
+    } as never;
+
+    expect(resolveAutoRowPaths(config, new Set(['address']))).toEqual([]);
+  });
+
+  it('leaves the Account card’s fields out of an auth collection’s rows', () => {
+    const users = {
+      auth: true,
+      fields: [
+        { name: 'email', type: 'email' },
+        { name: 'enableAPIKey', type: 'checkbox' },
+        { name: 'apiKey', type: 'text' },
+        { name: 'name', type: 'text' },
+      ],
+      slug: 'users',
+    } as never;
+
+    expect(resolveAutoRowPaths(users, new Set())).toEqual(['name']);
+  });
+
+  it('counts an upload to one collection as a section, any other short type as a row', () => {
+    expect(isShortField({ name: 'cover', type: 'upload', relationTo: 'media' } as never)).toBe(
+      false,
+    );
+    expect(isShortField({ name: 'n', type: 'number' } as never)).toBe(true);
+    expect(isShortField({ name: 'body', type: 'textarea' } as never)).toBe(false);
   });
 
   it('defaults the properties to the sidebar fields, and keeps configured ones in order', () => {

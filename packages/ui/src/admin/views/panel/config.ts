@@ -125,7 +125,8 @@ function join(parent: string, name: string): string {
 
 /**
  * The fields with the given paths left out, wherever they sit, so the panel's form doesn't render
- * the title and the property list a second time.
+ * the title and the property rows a second time. A row, collapsible or group left with no fields
+ * goes too, so no empty box or heading stays behind.
  */
 export function omitPanelFields(
   fields: ClientField[],
@@ -153,16 +154,17 @@ export function omitPanelFields(
       const path = join(parentPath, field.name);
       if (paths.has(path)) return [];
 
-      return field.type === 'group'
-        ? [{ ...field, fields: omitPanelFields(field.fields, paths, path) }]
-        : [field];
+      if (field.type !== 'group') return [field];
+      const kept = omitPanelFields(field.fields, paths, path);
+
+      return field.fields.length && !kept.length ? [] : [{ ...field, fields: kept }];
     }
 
     const children = childFields(field);
+    if (!children) return [field];
+    const kept = omitPanelFields(children, paths, parentPath);
 
-    return children
-      ? [{ ...field, fields: omitPanelFields(children, paths, parentPath) }]
-      : [field];
+    return children.length && !kept.length ? [] : [{ ...field, fields: kept }];
   });
 }
 
@@ -187,3 +189,69 @@ export function resolveTitlePath(collectionConfig: ClientCollectionConfig): stri
 
   return found && ['email', 'text', 'textarea'].includes(found.field.type) ? path : undefined;
 }
+
+const SHORT_TYPES = new Set([
+  'checkbox',
+  'date',
+  'email',
+  'number',
+  'point',
+  'radio',
+  'relationship',
+  'select',
+  'text',
+  'upload',
+]);
+
+const AUTH_FIELDS = new Set(['apiKey', 'email', 'enableAPIKey', 'username']);
+
+/**
+ * Whether a field reads as one line, so the panel shows it as a property row: a short type, except
+ * an upload to one collection, which shows as an Attachments section. An auth collection's
+ * `email`, `username` and API key fields belong to its Account card instead.
+ */
+export function isShortField(field: ClientField): boolean {
+  if (!SHORT_TYPES.has(field.type)) return false;
+
+  return field.type !== 'upload' || typeof field.relationTo !== 'string';
+}
+
+/**
+ * The short fields the panel shows as rows after the pinned `properties`, in config order: top
+ * level, through unnamed rows and collapsibles, and inside named groups. Fields in tabs stay in
+ * their tabs. `exclude` holds the pinned, hidden, title and done paths.
+ */
+export function resolveAutoRowPaths(
+  collectionConfig: ClientCollectionConfig,
+  exclude: ReadonlySet<string>,
+): string[] {
+  const auth = Boolean(collectionConfig.auth);
+
+  const walk = (fields: ClientField[], parentPath: string): string[] =>
+    fields.flatMap((field) => {
+      if (field.type === 'tabs') return [];
+
+      if (!isNamed(field)) {
+        const children = childFields(field);
+
+        return children ? walk(children, parentPath) : [];
+      }
+
+      const path = join(parentPath, field.name);
+      if (field.admin?.hidden || field.admin?.disabled === true || exclude.has(path)) return [];
+      if (field.type === 'group') return walk(field.fields, path);
+      if (auth && !parentPath && AUTH_FIELDS.has(field.name)) return [];
+
+      return isShortField(field) ? [path] : [];
+    });
+
+  return walk(collectionConfig.fields, '');
+}
+
+/** The preference key that holds whether a user opened a collection's extra panel rows. */
+export function getPanelRowsPreferenceKey(collectionSlug: string): string {
+  return `collection-${collectionSlug}-panel-rows`;
+}
+
+/** Auto rows that show before "Show N more fields". */
+export const AUTO_ROWS_SHOWN = 8;
