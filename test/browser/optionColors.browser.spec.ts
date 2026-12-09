@@ -16,7 +16,7 @@ const shipped = {
   status: 'done',
   labels,
   dueAt: '2026-01-15T12:00:00.000Z',
-  endsAt: '2026-01-15T14:00:00.000Z',
+  endsAt: '2026-01-15T15:00:00.000Z',
 };
 
 const queued = { title: 'Queued', status: 'backlog' };

@@ -34,7 +34,7 @@ const tasks = {
     endsAt: '2026-09-08T22:00:00.000Z',
   },
   ...Object.fromEntries(
-    [1, 2, 3, 4].map((index) => [
+    [1, 2, 3, 4, 5].map((index) => [
       `busy${index}`,
       {
         title: `Busy ${index}`,
@@ -356,7 +356,7 @@ test('"+N more" opens the whole day', async ({ page }, testInfo) => {
 
   const list = page.getByRole('dialog');
 
-  await expect(list.locator('.frog-calendar__event')).toHaveCount(4);
+  await expect(list.locator('.frog-calendar__event')).toHaveCount(5);
   await attach(page, testInfo, 'more');
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);

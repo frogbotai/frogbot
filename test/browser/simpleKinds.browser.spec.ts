@@ -13,13 +13,13 @@ const full = {
   phone: '5551234567',
   sku: '0123456789012',
   dueAt: `${day}T12:00:00.000Z`,
-  endsAt: `${day}T14:00:00.000Z`,
+  endsAt: `${day}T15:00:00.000Z`,
 };
 
 const empty = {
   title: 'Empty',
   dueAt: `${day}T15:00:00.000Z`,
-  endsAt: `${day}T17:00:00.000Z`,
+  endsAt: `${day}T18:00:00.000Z`,
 };
 
 const zero = { title: 'Zero', progress: 0, timeSpent: 0 };

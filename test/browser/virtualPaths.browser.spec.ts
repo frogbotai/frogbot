@@ -41,14 +41,14 @@ test.beforeEach(async ({ page }) => {
     project: apollo,
     tags: [urgent, backend],
     dueAt: `${day}T12:00:00.000Z`,
-    endsAt: `${day}T14:00:00.000Z`,
+    endsAt: `${day}T15:00:00.000Z`,
   });
 
   await create(page, tasksSlug, {
     title: titles.zephyr,
     project: zephyr,
     dueAt: `${day}T15:00:00.000Z`,
-    endsAt: `${day}T17:00:00.000Z`,
+    endsAt: `${day}T18:00:00.000Z`,
   });
 
   await create(page, tasksSlug, { title: titles.loose });

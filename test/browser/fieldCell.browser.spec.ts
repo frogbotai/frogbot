@@ -9,14 +9,14 @@ const marked = {
   status: 'backlog',
   channel: 'slack',
   dueAt: `${day}T12:00:00.000Z`,
-  endsAt: `${day}T14:00:00.000Z`,
+  endsAt: `${day}T15:00:00.000Z`,
 };
 
 const plain = {
   title: 'File the report',
   status: 'backlog',
   dueAt: `${day}T15:00:00.000Z`,
-  endsAt: `${day}T17:00:00.000Z`,
+  endsAt: `${day}T18:00:00.000Z`,
 };
 
 const calendarPath = `/collections/${tasksSlug}/calendar?mode=day&date=${day}T00:00:00.000Z`;

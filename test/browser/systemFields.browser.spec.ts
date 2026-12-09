@@ -9,7 +9,7 @@ const task = {
   title: 'Order toner',
   status: 'backlog',
   dueAt: `${day}T12:00:00.000Z`,
-  endsAt: `${day}T14:00:00.000Z`,
+  endsAt: `${day}T15:00:00.000Z`,
 };
 
 const calendarPath = `/collections/${tasksSlug}/calendar?mode=day&date=${day}T00:00:00.000Z`;
