@@ -169,3 +169,25 @@ test('Create new on an autosave collection switches the panel to the saved draft
   created.push({ collection: 'journal', id: createdId });
   await expect.poll(() => recordParam(page), { timeout: 10_000 }).toBe(String(createdId));
 });
+
+test('Create new on an autosave collection keeps keys typed while the draft loads', async ({
+  page,
+}) => {
+  const seed = await create(page, 'journal', 'Seed typed at once');
+
+  await page.goto(`/collections/journal?record=${seed}`);
+  await expect(title(page)).toHaveValue('Seed typed at once');
+  await panel(page).getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-create').click();
+  await page.keyboard.type('Hello at once');
+  await expect(title(page)).toHaveValue('Hello at once');
+  await expect(title(page)).toBeFocused();
+  await expect.poll(() => recordParam(page), { timeout: 10_000 }).not.toBe(String(seed));
+
+  const id = Number(recordParam(page));
+  created.push({ collection: 'journal', id });
+
+  await expect
+    .poll(async () => (await read(page, 'journal', id, true)).title, { timeout: 10_000 })
+    .toBe('Hello at once');
+});
