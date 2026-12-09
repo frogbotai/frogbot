@@ -39,13 +39,13 @@ const read = async (page: Page, id: string) =>
     endsAt?: string | null;
   };
 
-async function dragRow(page: Page, title: string, to: { x: number; y: number }) {
+async function lift(page: Page, title: string) {
   const row = await boxOf(page.locator('.frog-tray__row', { hasText: title }));
 
   await page.mouse.move(row.x + 40, row.y + row.height / 2);
   await page.mouse.down();
   await page.mouse.move(row.x + 20, row.y + row.height / 2, { steps: 3 });
-  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await expect(page.locator('.frog-tray')).toHaveClass(/frog-tray--collapsed/);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -100,14 +100,11 @@ test('a row dropped on Tuesday 10:00 in week view takes 10:00 to 10:30, leaves t
     scroll.scrollTop = top;
   }, 7 * hour);
 
+  await lift(page, 'Plan hiring');
+
   const tuesday = await boxOf(page.locator('.frog-calendar__day-column').nth(2));
 
-  await dragRow(page, 'Plan hiring', {
-    x: tuesday.x + tuesday.width / 3,
-    y: tuesday.y + 10 * hour + 2,
-  });
-
-  await expect(tray).toHaveClass(/frog-tray--collapsed/);
+  await page.mouse.move(tuesday.x + tuesday.width / 3, tuesday.y + 10 * hour + 2, { steps: 8 });
   await expect(page.locator('.frog-calendar__draft--pending')).toContainText('Plan hiring');
   await attach(page, testInfo, 'calendar-tray-drop');
   await page.mouse.up();
@@ -129,16 +126,22 @@ test('a row dropped on a month cell takes that whole day, and Escape mid-drag sc
   await page.goto(month);
   await page.locator('.frog-tray-toggle').click();
 
-  const cell = await boxOf(page.locator('[data-calendar-day="2026-09-17"]'));
+  const toCell = async () => {
+    await lift(page, 'Plan hiring');
 
-  await dragRow(page, 'Plan hiring', { x: cell.x + cell.width / 2, y: cell.y + cell.height - 8 });
+    const cell = await boxOf(page.locator('[data-calendar-day="2026-09-17"]'));
+
+    await page.mouse.move(cell.x + cell.width / 2, cell.y + cell.height - 8, { steps: 8 });
+  };
+
+  await toCell();
   await expect(page.locator('[data-calendar-day="2026-09-17"][data-drop]')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await expect(page.locator('[data-drop]')).toHaveCount(0);
   expect((await read(page, id)).dueAt ?? null).toBeNull();
 
-  await dragRow(page, 'Plan hiring', { x: cell.x + cell.width / 2, y: cell.y + cell.height - 8 });
+  await toCell();
   await page.mouse.up();
 
   await expect.poll(async () => (await read(page, id)).dueAt).toBe('2026-09-17T07:00:00.000Z');
