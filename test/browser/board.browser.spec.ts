@@ -69,7 +69,14 @@ async function drag(page: Page, source: Locator, target: Locator, edge: 'top' | 
     steps: 12,
   });
 
+  await expect(
+    target.locator(
+      'xpath=ancestor-or-self::*[contains(concat(" ", normalize-space(@class), " "), " frog-board__column ")]',
+    ),
+  ).toHaveClass(/frog-board__column--placing/);
+
   await page.mouse.up();
+  await expect(page.locator('.frog-board__overlay')).toHaveCount(0);
 }
 
 const savedPreference = (page: Page) =>

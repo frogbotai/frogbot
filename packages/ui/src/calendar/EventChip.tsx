@@ -96,6 +96,7 @@ export function EventChip<T extends CalendarEvent>({
 
   const resize = (edge: CalendarResizeEdge) => (pointer: PointerEvent) => {
     pointer.stopPropagation();
+    pointer.preventDefault();
     onResizeStart?.(edge, pointer);
   };
 
@@ -150,6 +151,9 @@ export function EventChip<T extends CalendarEvent>({
               aria-label={`Resize ${edge}`}
               className={`frog-calendar__resize frog-calendar__resize--${edge} fb-slide-none`}
               key={edge}
+              onClick={(click) => click.stopPropagation()}
+              onMouseDown={(mouse) => mouse.stopPropagation()}
+              onTouchStart={(touch) => touch.stopPropagation()}
               onPointerDown={resize(edge)}
               type="button"
             />

@@ -39,6 +39,20 @@ describe('view config validation', () => {
     expect(didYouMean('zzzz', ['groupBy', 'filter'])).toBe('');
   });
 
+  it('wants defaultDuration in whole minutes of at least one snap step', () => {
+    for (const defaultDuration of [0, -30, 10, 22.5, '30']) {
+      expect(problems({ type: 'calendar', start: 'due', defaultDuration })).toEqual([
+        `[frogbot] Collection "tasks" calendar view "calendar" has defaultDuration ${JSON.stringify(defaultDuration)}; use whole minutes of at least its snap (15).`,
+      ]);
+    }
+
+    expect(problems({ type: 'calendar', start: 'due', defaultDuration: 15 })).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', defaultDuration: 5, snap: 5 })).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', snap: 0 })).toEqual([
+      '[frogbot] Collection "tasks" calendar view "calendar" has snap 0; use a whole number of minutes above 0.',
+    ]);
+  });
+
   it('accepts a valid view of every type', () => {
     expect(problems({ type: 'list', defaultFields: ['title', 'status'], summary: {} })).toEqual([]);
     expect(

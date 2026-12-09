@@ -24,8 +24,9 @@ export type BoardDraft = {
  * they were typed in: the collection's create hook reads the last order key, and parallel creates
  * would share it. `isReady` says whether a draft has every required value. The next draft keeps
  * the values picked for the last one, so several cards for one project need one pick. With
- * `keepSavedAbove`, `savedAbove` names the card a top draft just saved while the next one is open,
- * so the board draws it above that draft.
+ * `keepSavedAbove`, `savedAbove` lists the cards a run of top drafts saved, in the order they were
+ * typed, while the next one is open, so the board draws them above that draft. `onCreated` gets the
+ * card saved just before in that run, so the new one can go below it.
  */
 export function useInlineAdd({
   create,
@@ -36,13 +37,19 @@ export function useInlineAdd({
   create: (draft: BoardDraft) => Promise<BoardRow>;
   isReady?: (draft: BoardDraft) => boolean;
   keepSavedAbove?: boolean;
-  onCreated: (doc: BoardRow, draft: BoardDraft) => Promise<void> | void;
+  onCreated: (doc: BoardRow, draft: BoardDraft, after?: BoardRow['id']) => Promise<void> | void;
 }) {
   const [drafts, setDrafts] = useState<BoardDraft[]>([]);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextId = useRef(0);
   const current = useRef(drafts);
-  const [saved, setSaved] = useState<Record<string, BoardRow['id']>>({});
+  const savedRef = useRef<Record<string, BoardRow['id'][]>>({});
+  const [saved, setSaved] = useState(savedRef.current);
+
+  const keepSaved = (next: Record<string, BoardRow['id'][]>) => {
+    savedRef.current = next;
+    setSaved(next);
+  };
 
   const update = (next: (value: BoardDraft[]) => BoardDraft[]) => {
     current.current = next(current.current);
@@ -71,7 +78,9 @@ export function useInlineAdd({
     if (
       !current.current.some((draft) => draft.columnKey === columnKey && draft.position === 'top')
     ) {
-      setSaved(({ [columnKey]: _last, ...rest }) => rest);
+      const { [columnKey]: _run, ...rest } = savedRef.current;
+
+      keepSaved(rest);
     }
 
     nextId.current += 1;
@@ -111,12 +120,15 @@ export function useInlineAdd({
       try {
         const doc = await create(saving);
 
-        remove(id);
-        if (keepSavedAbove && draft.position === 'top') {
-          setSaved((list) => ({ ...list, [draft.columnKey]: doc.id }));
-        }
+        const run = savedRef.current[draft.columnKey] ?? [];
+        const keep = keepSavedAbove && draft.position === 'top';
 
-        await Promise.resolve(onCreated(doc, saving)).catch(() => undefined);
+        remove(id);
+        if (keep) keepSaved({ ...savedRef.current, [draft.columnKey]: [...run, doc.id] });
+
+        await Promise.resolve(onCreated(doc, saving, keep ? run.at(-1) : undefined)).catch(
+          () => undefined,
+        );
       } catch (error) {
         patch(id, {
           error: error instanceof Error ? error.message : 'Could not save the card',
@@ -140,8 +152,8 @@ export function useInlineAdd({
     remove,
     savedAbove: (columnKey: string) =>
       drafts.some((draft) => draft.columnKey === columnKey && draft.position === 'top')
-        ? saved[columnKey]
-        : undefined,
+        ? (saved[columnKey] ?? [])
+        : [],
     setValue: (id: string, path: string, value: unknown) => {
       const draft = current.current.find((candidate) => candidate.id === id);
 
