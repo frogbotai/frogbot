@@ -542,10 +542,12 @@ test.describe('editing', () => {
   }, testInfo) => {
     await page.setViewportSize({ height: 844, width: 390 });
     await page.goto(timeline('week'));
-    await expect(bar(page, tasks.plan.title)).toBeVisible();
 
     const scroll = page.locator('.frog-timeline__scroll');
     const label = page.locator('.frog-timeline__band-label').first();
+
+    await expect(label).toBeVisible();
+    await expect(page.locator('.frog-timeline')).not.toHaveAttribute('aria-busy', 'true');
     const before = await boxOf(label);
 
     expect(await scroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
