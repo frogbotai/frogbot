@@ -137,6 +137,16 @@ describe('record panel', () => {
     expect(panel.openId).toBeUndefined();
   });
 
+  it('switches to the draft an autosave collection creates as the form opens', async () => {
+    mocks.serverFunction.mockResolvedValueOnce({ data: { id: 9 }, Panel: <div id="form" /> });
+    render(<Tree />);
+    act(() => panel.create({}));
+
+    await waitFor(() => expect(panel.openId).toBe('9'));
+
+    expect(panel.state).toMatchObject({ id: '9', mode: 'edit' });
+  });
+
   it('switches to the record its own create form saved', async () => {
     const { rerender } = render(<Tree />);
     act(() => panel.create({}));

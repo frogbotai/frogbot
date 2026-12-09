@@ -352,7 +352,7 @@ test('at 375 px the bar stays one row and the title truncates in it', async ({ p
   expect(await title.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   expect((await header.boundingBox())!.height).toBeLessThan(64);
 
-  for (const name of ['More options', 'Open full page', 'Close']) {
+  for (const name of ['More options', 'Close']) {
     const box = (await header.getByRole('button', { name }).boundingBox())!;
     expect(box.width).toBe(32);
     expect(box.x + box.width).toBeLessThanOrEqual(375);

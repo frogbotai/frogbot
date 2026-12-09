@@ -21,7 +21,7 @@ async function openTodo(page: Page, id: number, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1680, height: 800 });
 });
 
 test.afterEach(async ({ page }) => {

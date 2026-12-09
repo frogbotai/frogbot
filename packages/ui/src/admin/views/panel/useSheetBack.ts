@@ -1,0 +1,89 @@
+'use client';
+
+import { type RefObject, useCallback, useEffect, useRef } from 'react';
+
+import { formatRecordParam, onSheetEntry, replaceRecordParam } from './panelNavigation.js';
+import type { RecordPanelForm, RecordPanelState } from './types.js';
+import { isPhone } from './usePhone.js';
+
+/**
+ * Back on a phone pops the entry the sheet pushed, so the sheet closes the way ✕ does: unsaved
+ * edits are saved first on autosave collections, and otherwise the entry comes back while the
+ * person is asked to leave. Back is seen from `popstate`, since Next doesn't always hand a popped
+ * shallow entry to `useSearchParams`. Returns the close that `?record=` disappearing calls.
+ */
+export function useSheetBack({
+  askToLeave,
+  close,
+  collectionSlug,
+  embedded,
+  formRef,
+  jump,
+  stateRef,
+}: {
+  askToLeave: (action: () => void, id: string | undefined, collection: string) => void;
+  close: () => void;
+  collectionSlug: string;
+  embedded: boolean;
+  formRef: RefObject<RecordPanelForm | undefined>;
+  jump: (next: RecordPanelState) => void;
+  stateRef: RefObject<RecordPanelState>;
+}): () => void {
+  const closingRef = useRef(false);
+
+  const closeFromBack = useCallback(() => {
+    const current = stateRef.current;
+    const form = formRef.current;
+
+    if (current.mode === 'closed' || closingRef.current) return;
+
+    if (!form?.modified) {
+      jump({ mode: 'closed' });
+
+      return;
+    }
+
+    const id = current.mode === 'edit' ? current.id : undefined;
+    const { collection } = current;
+
+    const stay = () => {
+      replaceRecordParam(
+        id === undefined ? undefined : formatRecordParam(collectionSlug, collection, id),
+        { push: isPhone() },
+      );
+
+      askToLeave(close, id, collection);
+    };
+
+    if (!form.autosave || !form.flush) {
+      stay();
+
+      return;
+    }
+
+    closingRef.current = true;
+
+    void form
+      .flush()
+      .then((saved) => (saved ? jump({ mode: 'closed' }) : stay()), stay)
+      .finally(() => {
+        closingRef.current = false;
+      });
+  }, [askToLeave, close, collectionSlug, formRef, jump, stateRef]);
+
+  useEffect(() => {
+    if (embedded) return;
+
+    const onPop = () => {
+      const record = new URL(window.location.href).searchParams.get('record');
+
+      if (isPhone() && !onSheetEntry() && record === null) closeFromBack();
+    };
+
+    window.addEventListener('popstate', onPop);
+
+    return () => window.removeEventListener('popstate', onPop);
+  }, [closeFromBack, embedded, stateRef]);
+
+  return closeFromBack;
+}

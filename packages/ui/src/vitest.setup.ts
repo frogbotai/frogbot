@@ -31,6 +31,14 @@ Object.defineProperty(Blob.prototype, 'text', {
   },
 });
 
+window.matchMedia = (query: string) =>
+  ({
+    addEventListener: () => undefined,
+    matches: false,
+    media: query,
+    removeEventListener: () => undefined,
+  }) as unknown as MediaQueryList;
+
 globalThis.ResizeObserver = class {
   disconnect() {}
   observe() {}

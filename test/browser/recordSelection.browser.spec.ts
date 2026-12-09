@@ -7,18 +7,26 @@ const title = 'Plan the launch';
 
 const views: Record<
   string,
-  { current?: (page: Page) => Locator; path: string; record: (page: Page) => Locator }
+  {
+    current?: (page: Page) => Locator;
+    path: string;
+    record: (page: Page) => Locator;
+    width: number;
+  }
 > = {
   board: {
+    width: 1280,
     path: `/collections/${tasksSlug}/board`,
     record: (page) => page.locator('.frog-board__card', { hasText: title }),
   },
   calendar: {
+    width: 1280,
     path: `/collections/${tasksSlug}/calendar?mode=week&date=${now}`,
     current: (page) => page.locator('.frog-calendar__event', { hasText: title }),
     record: (page) => page.locator('.frog-calendar__event .fb-record', { hasText: title }),
   },
   timeline: {
+    width: 1680,
     path: `/collections/${tasksSlug}/timeline?mode=week&date=${now}`,
     record: (page) => page.locator('.frog-timeline__bar', { hasText: title }),
   },
@@ -58,6 +66,7 @@ for (const [name, view] of Object.entries(views)) {
   test(`${name}: a click opens the record and marks it current, a second click closes it`, async ({
     page,
   }) => {
+    await page.setViewportSize({ height: 720, width: view.width });
     await page.goto(view.path);
 
     const record = view.record(page);

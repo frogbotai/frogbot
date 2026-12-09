@@ -18,7 +18,7 @@ import {
   useSidePanelEscape,
 } from '../../../components/side-panel-bar.js';
 import { useResizeHandle } from '../../../components/side-panel-resize.js';
-import { clampPanelWidth, PANEL_WIDTH } from './config.js';
+import { PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
 import { usePanelWidth, useTitleFocusRequests } from './panelHooks.js';
 import { isInsideOpenModal, isPlainKey, isTyping } from './panelKeys.js';
@@ -33,12 +33,12 @@ import { TitleFocusContext } from './titleFocus.js';
 import type { RecordPanelNav } from './types.js';
 import { useDelayed } from './useDelayed.js';
 import { useOnline } from './useOnline.js';
+import { usePanelPlacement } from './usePanelPlacement.js';
+import { usePanelSheet } from './usePanelSheet.js';
+import { usePhone } from './usePhone.js';
 
 const RENDER_RECORD_PANEL = 'frogbot-render-record-panel';
 const PANEL_DRAWER_SLUG = 'fb-record-panel';
-
-/** Below this viewport width the panel covers the view. */
-export const PANEL_FULL_SCREEN_BELOW = 768;
 
 const LOADING_DELAY = 150;
 
@@ -191,6 +191,13 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           Panel: result.Panel,
           record: recordKey,
         }));
+
+        const createdId = current.mode === 'create' ? result.data?.id : undefined;
+
+        if (createdId !== undefined && createdId !== null) {
+          savedRecord.current = `edit:${args.collectionSlug}:${createdId}`;
+          panelRef.current.switchTo(createdId);
+        }
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
@@ -420,14 +427,21 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, [open, viewRef]);
 
-  useLayoutEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    view.classList.toggle('collection-view--panel-open', shown);
-    view.style.setProperty('--fb-record-panel-width', `${width}px`);
+  const phone = usePhone() && !panel.embedded;
+  const { clampToView, layout, shownWidth } = usePanelPlacement({
+    embedded: panel.embedded,
+    phone,
+    shown,
+    viewRef,
+    width,
+  });
 
-    return () => view.classList.remove('collection-view--panel-open');
-  }, [shown, viewRef, width]);
+  usePanelSheet({
+    asideRef,
+    bodyRef,
+    enabled: open && phone,
+    onClose: () => panelRef.current.close(),
+  });
 
   const focusTitleKey = useRef((_event: KeyboardEvent) => {});
 
@@ -452,12 +466,19 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   }, [open]);
 
   const resize = useResizeHandle({
-    clamp: clampPanelWidth,
+    clamp: clampToView,
     onCommit: save,
     onResize: setWidth,
     panelRef: asideRef,
-    width,
+    width: shownWidth,
   });
+
+  const resetWidth = () => {
+    const configured = settings ? settings.width : PANEL_WIDTH.default;
+
+    setWidth(configured);
+    save(configured);
+  };
 
   if (!shown) return null;
 
@@ -479,7 +500,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           <SidePanelBar
             labels={{ close: t('general:close'), expand: 'Open full page' }}
             onClose={panel.close}
-            onExpand={panel.expand}
+            onExpand={phone ? undefined : panel.expand}
           />
         ) : null}
       </div>
@@ -544,22 +565,41 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   }
 
   return (
-    <aside
-      aria-label="Record"
-      className={baseClass}
-      data-phase={phase}
-      onAnimationEnd={settle}
-      ref={asideRef}
-      style={{ '--fb-record-panel-width': `${width}px` } as React.CSSProperties}
-      tabIndex={-1}
-    >
-      <button
-        aria-label={`Resize panel, ${width} px`}
-        className={`${baseClass}__resize fb-slide-none`}
-        type="button"
-        {...resize}
-      />
-      {sections}
-    </aside>
+    <>
+      {layout === 'sheet' ? (
+        <div
+          aria-hidden
+          className={`${baseClass}__scrim`}
+          data-phase={phase}
+          onClick={() => panel.close()}
+        />
+      ) : null}
+      <aside
+        aria-label="Record"
+        aria-modal={layout === 'sheet' || undefined}
+        className={baseClass}
+        data-layout={layout}
+        data-phase={phase}
+        onAnimationEnd={settle}
+        ref={asideRef}
+        role={layout === 'sheet' ? 'dialog' : undefined}
+        style={{ '--fb-record-panel-width': `${shownWidth}px` } as React.CSSProperties}
+        tabIndex={-1}
+      >
+        {layout === 'sheet' ? (
+          <div aria-hidden className={`${baseClass}__grabber`} />
+        ) : (
+          <button
+            aria-label={`Resize panel, ${shownWidth} px`}
+            className={`${baseClass}__resize fb-slide-none`}
+            onDoubleClick={resetWidth}
+            title="Drag to resize, double-click to reset"
+            type="button"
+            {...resize}
+          />
+        )}
+        {sections}
+      </aside>
+    </>
   );
 }

@@ -12,6 +12,7 @@ import {
   resolvePropertyPaths,
   resolveTitlePath,
 } from '../../../../../packages/ui/src/admin/views/panel/config.js';
+import { panelLayout } from '../../../../../packages/ui/src/admin/views/panel/panelLayout.js';
 import { adjacentRecord } from '../../../../../packages/ui/src/admin/views/panel/recordSteps.js';
 import { redirectRecordParam } from '../../../../../packages/ui/src/admin/views/panel/redirectRecord.js';
 import {
@@ -476,5 +477,25 @@ describe('adjacentRecord', () => {
   it('does nothing when the open record is not in the view', () => {
     expect(adjacentRecord(ids, 'z', 1)).toBeUndefined();
     expect(adjacentRecord([], 'a', -1)).toBeUndefined();
+  });
+});
+
+describe('panelLayout', () => {
+  it('pushes while the view keeps 720 px, and overlays below', () => {
+    expect(panelLayout(1400, 560, 'overlay')).toBe('push');
+    expect(panelLayout(1000, 560, 'push')).toBe('overlay');
+  });
+
+  it('holds the current layout inside the 100 px band around 720 px', () => {
+    expect(panelLayout(560 + 690, 560, 'push')).toBe('push');
+    expect(panelLayout(560 + 690, 560, 'overlay')).toBe('overlay');
+    expect(panelLayout(560 + 750, 560, 'overlay')).toBe('overlay');
+    expect(panelLayout(560 + 769, 560, 'overlay')).toBe('overlay');
+  });
+
+  it('switches once the room leaves the band', () => {
+    expect(panelLayout(560 + 669, 560, 'push')).toBe('overlay');
+    expect(panelLayout(560 + 670, 560, 'push')).toBe('push');
+    expect(panelLayout(560 + 770, 560, 'overlay')).toBe('push');
   });
 });

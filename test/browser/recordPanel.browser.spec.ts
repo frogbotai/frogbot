@@ -40,7 +40,7 @@ async function openOnBoard(page: Page, task: Task) {
 
 test.beforeEach(async ({ page }) => {
   await prepareView(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1680, height: 900 });
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
 
@@ -351,14 +351,15 @@ test('resizes between 400 and 960 px and remembers the width', async ({ page }) 
   await expect(panel(page)).toHaveCSS('width', '960px');
 });
 
-test('covers the view below 768 px with no sideways scroll', async ({ page }) => {
+test('opens as a full-width sheet on a phone with no sideways scroll', async ({ page }) => {
   const a = await createTask(page, 'narrow A');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${board}&record=${a.id}`);
   await expect(panelTitle(page)).toHaveValue(a.title);
+  await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
 
-  const box = (await panel(page).boundingBox())!;
-  expect(box).toMatchObject({ width: 390, x: 0, y: 0 });
+  await expect.poll(async () => (await panel(page).boundingBox())?.y).toBe(12);
+  expect(await panel(page).boundingBox()).toMatchObject({ height: 832, width: 390, x: 0 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

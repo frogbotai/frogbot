@@ -51,13 +51,47 @@ export function editURL(adminRoute: string, collectionSlug: string, id?: number 
   });
 }
 
-export function replaceRecordParam(param: string | undefined) {
+/** The `history.state` key on the entry a phone sheet pushed, so Back closes the sheet. */
+export const SHEET_HISTORY_STATE = 'fbPanel';
+
+/** Whether the current history entry is one a phone sheet pushed. */
+export function onSheetEntry(): boolean {
+  return Boolean((window.history.state as Record<string, unknown> | null)?.[SHEET_HISTORY_STATE]);
+}
+
+/**
+ * Writes `?record=` without a navigation. It replaces the history entry, so Back doesn't step
+ * through each record, except with `push`, which a phone sheet opening uses so Back closes it.
+ * Closing a sheet that pushed its entry goes back over it instead, leaving no entry behind;
+ * `keep` clears `?record=` but keeps that entry, for a sheet that stays open on a new record.
+ */
+export function replaceRecordParam(
+  param: string | undefined,
+  { keep = false, push = false }: { keep?: boolean; push?: boolean } = {},
+) {
   const url = new URL(window.location.href);
-  if ((url.searchParams.get('record') ?? undefined) === param) return;
+  if ((url.searchParams.get('record') ?? undefined) === param && !push) return;
+
+  const pushed = onSheetEntry();
+
+  if (param === undefined && pushed && !keep) {
+    window.history.back();
+
+    return;
+  }
+
   if (param === undefined) url.searchParams.delete('record');
   else url.searchParams.set('record', param);
 
-  window.history.replaceState({ [shallowRouteState]: true }, '', `${url.pathname}${url.search}`);
+  const state = {
+    [shallowRouteState]: true,
+    ...(push || pushed ? { [SHEET_HISTORY_STATE]: true } : {}),
+  };
+
+  const href = `${url.pathname}${url.search}`;
+
+  if (push) window.history.pushState(state, '', href);
+  else window.history.replaceState(state, '', href);
 }
 
 export function isNewTabClick(event?: RecordPanelOpenOptions) {

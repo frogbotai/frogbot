@@ -186,11 +186,13 @@ for (const theme of themes) {
       await expect(bar(page).locator('.fb-record-panel-header__complete-icon')).toBeVisible();
       expect((await bar(page).boundingBox())!.height).toBeLessThan(64);
 
-      for (const name of ['More options', 'Open full page', 'Close']) {
+      for (const name of ['More options', 'Close']) {
         const box = (await bar(page).getByRole('button', { name }).boundingBox())!;
         expect(box.width).toBe(32);
         expect(box.x + box.width).toBeLessThanOrEqual(375);
       }
+
+      await expect(bar(page).getByRole('button', { name: 'Open full page' })).toHaveCount(0);
 
       const crumbTitle = bar(page).locator('.fb-side-panel-bar__title');
       expect((await crumbTitle.boundingBox())!.width).toBeGreaterThan(30);
@@ -227,3 +229,128 @@ for (const theme of themes) {
     });
   });
 }
+
+test.describe('push or overlay', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.request.delete('/api/payload-preferences/collection-todos-panel');
+  });
+
+  test.afterEach(async ({ page }) => {
+    await page.request.delete('/api/payload-preferences/collection-todos-panel');
+  });
+
+  test('a wide window pushes the view; a 1000 px one floats the panel over it', async ({
+    page,
+  }) => {
+    await budget(page);
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await openFromList(page, 'Budget feature');
+
+    const view = page.locator('main.collection-view');
+    await expect(panel(page)).toHaveAttribute('data-layout', 'push');
+    await expect(view).toHaveClass(/collection-view--panel-open/);
+
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(panel(page)).toHaveAttribute('data-layout', 'overlay');
+    await expect(view).toHaveClass(/collection-view--panel-overlay/);
+    expect(await view.evaluate((node) => getComputedStyle(node).paddingRight)).toBe('0px');
+    expect(await panel(page).evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe('none');
+
+    await page.locator('main.collection-view .list-header__title').click();
+    await expect(panel(page)).toHaveCount(0);
+  });
+
+  test('a saved width wider than the window allows shows clamped, and a double click resets it', async ({
+    page,
+  }) => {
+    await budget(page);
+    const saved = await page.request.post('/api/payload-preferences/collection-todos-panel', {
+      data: { value: { width: 960 } },
+    });
+
+    expect(saved.ok()).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFromList(page, 'Budget feature');
+
+    const view = page.locator('main.collection-view');
+    const viewWidth = (await view.boundingBox())!.width;
+
+    await expect
+      .poll(async () => Math.round((await panel(page).boundingBox())!.width))
+      .toBe(Math.round(viewWidth - 360));
+
+    await panel(page)
+      .getByRole('button', { name: /^Resize panel/ })
+      .dblclick();
+
+    await expect.poll(async () => Math.round((await panel(page).boundingBox())!.width)).toBe(560);
+  });
+});
+
+test.describe('phone sheet', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  test('a row opens a sheet over a dimmed list, with a grab handle and no expand button', async ({
+    page,
+  }) => {
+    await budget(page);
+    await openFromList(page, 'Budget feature');
+
+    await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
+    await expect(page.locator('.fb-record-panel__scrim')).toBeVisible();
+    await expect(panel(page).locator('.fb-record-panel__grabber')).toBeVisible();
+    expect((await panel(page).boundingBox())!.y).toBe(12);
+    await expect(bar(page).getByRole('button', { name: 'Open full page' })).toHaveCount(0);
+
+    await bar(page).getByRole('button', { name: 'More options' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Open full page' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
+
+  test('a short swipe that stops springs back; a long one closes the sheet', async ({ page }) => {
+    await budget(page);
+    await openFromList(page, 'Budget feature');
+    const grab = await panel(page).locator('.fb-record-panel__header').boundingBox();
+    const x = grab!.x + 60;
+    const y = grab!.y + 10;
+
+    const swipe = async (distance: number, end: number) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+
+      for (let step = 1; step <= 6; step += 1) {
+        await page.mouse.move(x, y + (distance * step) / 6);
+      }
+
+      await page.mouse.move(x, y + end);
+      await page.mouse.up();
+    };
+
+    await swipe(60, 59);
+    await expect(panel(page)).toHaveCount(1);
+    await expect
+      .poll(() => panel(page).evaluate((node) => (node as HTMLElement).style.transform))
+      .toBe('');
+
+    await swipe(150, 150);
+    await expect(panel(page)).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.get('record')).toBeNull();
+  });
+
+  test('Back closes the sheet and stays on the list', async ({ page }) => {
+    await budget(page);
+    await openFromList(page, 'Budget feature');
+
+    await page.goBack();
+
+    await expect(panel(page)).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/collections/todos');
+    expect(new URL(page.url()).searchParams.get('record')).toBeNull();
+  });
+});

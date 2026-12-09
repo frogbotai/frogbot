@@ -39,6 +39,7 @@ import { useRecordPanel } from './RecordPanelProvider.client.js';
 import { useSaveDraft } from './saveDraft.js';
 import { panelSaveMode } from './status.js';
 import { useJoinParent } from './useJoinParent.js';
+import { usePhone } from './usePhone.js';
 
 const baseClass = 'fb-record-panel-header';
 
@@ -212,6 +213,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const [completing, setCompleting] = useState<'idle' | 'pending' | 'saving'>('idle');
   const completed = useRef(false);
   const [hasActions, setHasActions] = useState(false);
+  const phone = usePhone() && !panel.embedded;
   const {
     collectionSlug = panel.collectionSlug,
     data,
@@ -418,7 +420,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
 
   const canDuplicate = isEditing && canCreate && !collectionConfig.disableDuplicate;
   const canDelete = isEditing && Boolean(hasDeletePermission);
-  const hasMenu = isEditing || canCreate || hasActions || Boolean(opened);
+  const hasMenu = phone || isEditing || canCreate || hasActions || Boolean(opened);
 
   const menu = hasMenu ? (
     <>
@@ -433,6 +435,11 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           onSelect={() => panel.guard(() => void duplicate())}
         >
           {t('general:duplicate')}
+        </SidePanelMenuItem>
+      ) : null}
+      {phone ? (
+        <SidePanelMenuItem id="action-panel-expand" onSelect={panel.expand}>
+          Open full page
         </SidePanelMenuItem>
       ) : null}
       {canCreate ? (
@@ -500,7 +507,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
         }}
         menu={menu}
         onClose={panel.close}
-        onExpand={panel.expand}
+        onExpand={phone ? undefined : panel.expand}
         status={
           completing === 'idle' ? (
             <PanelSaveStatus

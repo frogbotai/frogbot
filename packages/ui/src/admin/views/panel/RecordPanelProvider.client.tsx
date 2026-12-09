@@ -46,6 +46,7 @@ import type {
   RecordPanelTitleFocus,
 } from './types.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
+import { isPhone } from './usePhone.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
 export {
@@ -145,18 +146,6 @@ export function RecordPanelProvider({
     setState(next);
   }, []);
 
-  useLinkedRecord({
-    adminRoute,
-    collectionSlug,
-    embedded,
-    enabled,
-    jump,
-    linked,
-    record,
-    recordParam,
-    stateRef,
-  });
-
   const go = useCallback(
     (
       next: RecordPanelState,
@@ -174,6 +163,10 @@ export function RecordPanelProvider({
           next.mode === 'edit'
             ? formatRecordParam(collectionSlug, next.collection, next.id)
             : undefined,
+          {
+            keep: next.mode === 'create',
+            push: next.mode !== 'closed' && stateRef.current.mode === 'closed' && isPhone(),
+          },
         );
       } else if (next.mode === 'closed') onCloseRef.current?.();
       else if (next.mode === 'edit') follow(next.id, label, next.collection);
@@ -204,6 +197,21 @@ export function RecordPanelProvider({
     },
     [openModal, rerender],
   );
+
+  useLinkedRecord({
+    adminRoute,
+    askToLeave,
+    close: () => go({ mode: 'closed' }),
+    collectionSlug,
+    embedded,
+    enabled,
+    formRef,
+    jump,
+    linked,
+    record,
+    recordParam,
+    stateRef,
+  });
 
   const guardIn = useCallback(
     (action: () => void, record: number | string | undefined, collection: string) => {
