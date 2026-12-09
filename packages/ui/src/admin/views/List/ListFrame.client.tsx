@@ -16,7 +16,7 @@ import {
   useWindowInfo,
 } from '@payloadcms/ui';
 import type { ListViewClientProps } from 'payload';
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef } from 'react';
 
 import type { ViewTab } from '../../elements/ViewTabs/index.client.js';
 import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
@@ -24,6 +24,7 @@ import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';
+import { DoneRecordsProvider } from '../records/DoneRecords.client.js';
 import { BulkUploadButton } from './BulkUploadButton.client.js';
 import { CellEditing } from './cellEdit/CellEditing.client.js';
 import { CellToggleProvider } from './cellEdit/CellToggle.client.js';
@@ -130,9 +131,11 @@ function RecordRows({
   footer?: (containerRef: RefObject<HTMLDivElement | null>) => ReactNode;
 }) {
   const ref = useRecordRows(doneIds);
+  const key = doneIds?.join('\n') ?? '';
+  const done = useMemo(() => new Set(key ? key.split('\n') : []), [key]);
 
   return (
-    <>
+    <DoneRecordsProvider value={done}>
       <div ref={ref}>
         {editableColumns?.length ? (
           <CellToggleProvider
@@ -163,7 +166,7 @@ function RecordRows({
         />
       ) : null}
       {footer?.(ref)}
-    </>
+    </DoneRecordsProvider>
   );
 }
 
