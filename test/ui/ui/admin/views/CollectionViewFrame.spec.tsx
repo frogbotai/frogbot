@@ -324,7 +324,7 @@ describe('CollectionViewFrame', () => {
     expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
   });
 
-  it("leaves the open record's breadcrumb, then brings back the view's own on close", () => {
+  it("keeps the view's own breadcrumb over an open record's, and after it closes", () => {
     function OwnTrail() {
       useEffect(() => {
         mocks.setStepNav([{ label: 'Roadmap' }]);
@@ -334,14 +334,15 @@ describe('CollectionViewFrame', () => {
     }
 
     const { rerender } = render(frame({ children: <OwnTrail /> }));
-    const record = [{ label: 'Tasks', url: '/admin/collections/tasks' }, { label: 'Spec' }];
 
     mocks.panelMode = 'open';
     rerender(frame({ children: <OwnTrail /> }));
-    act(() => mocks.setStepNav(record));
-    rerender(frame({ children: <OwnTrail /> }));
 
-    expect(mocks.setStepNav).toHaveBeenLastCalledWith(record);
+    act(() =>
+      mocks.setStepNav([{ label: 'Tasks', url: '/admin/collections/tasks' }, { label: 'Spec' }]),
+    );
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
 
     mocks.panelMode = 'closed';
     rerender(frame({ children: <OwnTrail /> }));
@@ -349,13 +350,11 @@ describe('CollectionViewFrame', () => {
     expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
   });
 
-  it('brings back the title when a record opened with the page closes', () => {
+  it('keeps the title when the page opens with a record', () => {
     mocks.panelMode = 'open';
-    const { rerender } = render(frame());
+    render(frame());
 
     act(() => mocks.setStepNav([{ label: 'Spec' }]));
-    mocks.panelMode = 'closed';
-    rerender(frame());
 
     const item = mocks.setStepNav.mock.lastCall?.[0][0] as {
       label: ReactElement<{ children: string }>;

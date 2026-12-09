@@ -154,11 +154,15 @@ test('the header row stays 56px tall with the title in it', async ({ page }) => 
   expect(Math.round((await page.locator('.app-header').boundingBox())!.height)).toBe(56);
 });
 
-test('the page keeps one h1 while a record is open in the panel', async ({ page }) => {
+test('the header keeps the title, and the page one h1, while a record is open', async ({
+  page,
+}) => {
   const id = await createTask(page, 'Write the header');
 
   await page.goto(`/collections/${tasksSlug}?record=${id}`);
-  await expect(stepNav(page)).toContainText('Write the header');
+  await expect(page.locator('.fb-record-panel-title__input')).toHaveValue('Write the header');
+  await expect(stepNav(page)).toHaveText('Tasks');
+  await expect(viewTitle(page)).toHaveText('Tasks');
 
   await expect(page.locator('h1')).toHaveCount(1);
 });

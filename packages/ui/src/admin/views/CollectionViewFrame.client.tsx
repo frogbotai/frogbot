@@ -133,7 +133,6 @@ function FrameStepNav({ isTrash, listHref, panelOpen, pluralLabel, title }: Fram
   const trashLabel = i18n.t('general:trash');
   const ownNav = useRef<typeof stepNav>(null);
   const closedNav = useRef<typeof stepNav>(null);
-  const wasOpen = useRef(panelOpen);
 
   useEffect(() => {
     const nav = isTrash
@@ -146,13 +145,16 @@ function FrameStepNav({ isTrash, listHref, panelOpen, pluralLabel, title }: Fram
   }, [isTrash, listHref, pathname, pluralLabel, setStepNav, title, trashLabel]);
 
   useEffect(() => {
-    if (wasOpen.current && !panelOpen) setStepNav(closedNav.current ?? ownNav.current ?? []);
-    wasOpen.current = panelOpen;
-  }, [panelOpen, setStepNav]);
+    if (!panelOpen) {
+      closedNav.current = stepNav;
 
-  useEffect(() => {
-    if (!panelOpen) closedNav.current = stepNav;
-  }, [panelOpen, stepNav]);
+      return;
+    }
+
+    const kept = closedNav.current?.length ? closedNav.current : ownNav.current;
+
+    if (kept && stepNav !== kept) setStepNav(kept);
+  }, [panelOpen, setStepNav, stepNav]);
 
   if (isTrash || !ownNav.current || stepNav === ownNav.current) return null;
 
