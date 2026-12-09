@@ -20,7 +20,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const system = { overrideAccess: true, depth: 0 };
 
-type Doc = { id: number | string; [key: string]: unknown };
+type Doc = { id: number | string };
 
 describe('asana dashboard My tasks rows', () => {
   let booted: BootedFrogBot;
