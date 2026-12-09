@@ -32,6 +32,26 @@ describe('timeline visible window (313)', () => {
     expect(isInWindow(area, bar(end + 200 + 101, end + 400))).toBe(false);
   });
 
+  it('covers the right edge of the visible track whatever the band column’s width', () => {
+    const edge = (scrollLeft: number, width: number, label: number) => {
+      const area = visibleWindow({
+        height: 600,
+        label,
+        left: stepScroll(scrollLeft),
+        top: 0,
+        width,
+      });
+      const right = scrollLeft + width - label;
+
+      return isInWindow(area, { bottom: 26, left: right - 4, right, top: 0 });
+    };
+
+    expect(edge(299, 1000, 200)).toBe(true);
+    expect(edge(299, 1000, 480)).toBe(true);
+    expect(edge(299, 390, 112)).toBe(true);
+    expect(edge(0, 390, 112)).toBe(true);
+  });
+
   it('counts a bar’s outside label as part of the bar', () => {
     const area = visibleWindow({ height: 600, left: 0, top: 0, width: 800 }, 0);
 
