@@ -191,7 +191,8 @@
     background: var(--color-bg-brand);
     color: var(--color-text-onbrand);
   }
-  .frog-calendar__month-outside .frog-calendar__month-date {
+  .frog-calendar__month-outside .frog-calendar__month-date,
+  .frog-calendar__month-outside .frog-calendar__compact-date {
     opacity: 0.4;
   }
   .frog-calendar--month .frog-calendar__body {

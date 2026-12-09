@@ -154,7 +154,7 @@ export function CalendarViewClient({
 
   const box = {
     ref: measured.ref,
-    width: panelClosed ? measured.width : (closedWidth ?? measured.width),
+    width: panelClosed || mode !== 'month' ? measured.width : (closedWidth ?? measured.width),
   };
 
   const days = shownDays(mode, box.width);

@@ -115,8 +115,8 @@ export function CompactMonth<T extends CalendarEvent>({
 }) {
   const keys = days.map((day) => format(day, 'yyyy-MM-dd'));
   const fallback = today !== null && today.startsWith(month) ? today : `${month}-01`;
-  const [picked, setPicked] = useState<string | null>(null);
-  const selected = picked?.startsWith(month) ? picked : fallback;
+  const [picked, setPicked] = useState<{ key: string; month: string } | null>(null);
+  const selected = picked?.month === month && keys.includes(picked.key) ? picked.key : fallback;
   const selectedDate = days[keys.indexOf(selected)] ?? days[0];
   const listed = cellsOn(selected).sort(
     (a, b) =>
@@ -149,7 +149,7 @@ export function CompactMonth<T extends CalendarEvent>({
               key={key}
               label={dayLabel(day)}
               more={cells.length > MAX_DOTS}
-              onSelect={() => setPicked(key)}
+              onSelect={() => setPicked({ key, month })}
               placing={placing.has(key)}
               selected={key === selected}
               today={key === today}

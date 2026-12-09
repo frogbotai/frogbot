@@ -54,7 +54,7 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
     );
 
   const phone = width !== undefined && width < PHONE_CALENDAR_PX;
-  const grid = { ...props, days };
+  const grid = { ...props, days, width };
 
   return (
     <section
