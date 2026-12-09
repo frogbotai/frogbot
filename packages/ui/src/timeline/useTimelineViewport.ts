@@ -1,6 +1,6 @@
 'use client';
 
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { stepScroll, type TimelineViewport } from './window.js';
 
@@ -78,23 +78,26 @@ export function useTimelineViewport(
 
 /**
  * Keeps `--frog-timeline-top` on the scroll box at its distance from the top of the page, so a
- * phone's timeline can fill the screen below it and the page itself doesn't scroll (314).
+ * phone's timeline can fill the screen below it and the page itself doesn't scroll (314). It is
+ * read after every render, so a notice or banner that appears above the timeline is followed.
  */
 export function useFillHeight(scroller: RefObject<HTMLElement | null>): void {
-  useEffect(() => {
+  const measure = useCallback(() => {
     const element = scroller.current;
 
     if (!element) return;
+    const top = `${Math.round(element.getBoundingClientRect().top + window.scrollY)}px`;
 
-    const measure = () => {
-      const top = element.getBoundingClientRect().top + window.scrollY;
+    if (element.style.getPropertyValue('--frog-timeline-top') !== top) {
+      element.style.setProperty('--frog-timeline-top', top);
+    }
+  }, [scroller]);
 
-      element.style.setProperty('--frog-timeline-top', `${Math.round(top)}px`);
-    };
+  useLayoutEffect(measure);
 
-    measure();
+  useEffect(() => {
     window.addEventListener('resize', measure);
 
     return () => window.removeEventListener('resize', measure);
-  }, [scroller]);
+  }, [measure]);
 }

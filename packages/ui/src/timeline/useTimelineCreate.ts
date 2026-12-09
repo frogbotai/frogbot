@@ -30,6 +30,7 @@ const HOVER_MODES: TimelineMode[] = ['day', 'week'];
  * row the last create was pressed on, where its placeholder sits while the form is open.
  */
 export function useTimelineCreate({
+  busy = false,
   dateOnly,
   dayWidth,
   mode,
@@ -37,6 +38,8 @@ export function useTimelineCreate({
   range,
   scroller,
 }: {
+  /** A bar is being dragged, so the track shows no create cue. */
+  busy?: boolean;
   dateOnly?: TimelineDateOnly;
   dayWidth: number;
   mode: TimelineMode;
@@ -62,12 +65,30 @@ export function useTimelineCreate({
     return Math.min(rows - 1, Math.max(0, Math.floor(offset / ROW_HEIGHT)));
   };
 
-  const onBar = (target: EventTarget) =>
-    target instanceof Element && Boolean(target.closest('.frog-timeline__bar'));
+  const onBar = (pointer: PointerEvent<HTMLElement>) => {
+    if (pointer.target instanceof Element && pointer.target.closest('.frog-timeline__bar')) {
+      return true;
+    }
+
+    const titles = pointer.currentTarget.querySelectorAll(
+      '.frog-timeline__bar[data-label-outside] > .frog-timeline__bar-content',
+    );
+
+    return [...titles].some((title) => {
+      const box = title.getBoundingClientRect();
+
+      return (
+        pointer.clientX >= box.left &&
+        pointer.clientX <= box.right &&
+        pointer.clientY >= box.top &&
+        pointer.clientY <= box.bottom
+      );
+    });
+  };
 
   const hover = (band: string) => (pointer: PointerEvent<HTMLElement>) => {
     if (!onCreate || pressing.current || pointer.pointerType !== 'mouse') return;
-    if (!HOVER_MODES.includes(mode) || onBar(pointer.target) || dayWidth <= 0) {
+    if (busy || !HOVER_MODES.includes(mode) || dayWidth <= 0 || onBar(pointer)) {
       if (draft) setDraft(null);
 
       return;
@@ -82,7 +103,7 @@ export function useTimelineCreate({
       band,
       drawing: false,
       first,
-      last: createSpan(first, undefined, mode, days).last,
+      last: createSpan(first, undefined, mode).last,
       row,
     });
   };
@@ -93,7 +114,7 @@ export function useTimelineCreate({
 
   const press = (band: string, pointer: PointerEvent<HTMLElement>, before?: () => void) => {
     if (!onCreate || pointer.button !== 0 || pointer.shiftKey || dayWidth <= 0) return false;
-    if (onBar(pointer.target)) return false;
+    if (busy || onBar(pointer)) return false;
 
     const track = pointer.currentTarget;
     const touch = pointer.pointerType === 'touch';
@@ -131,11 +152,11 @@ export function useTimelineCreate({
 
       if (next === to) return;
       to = next;
-      setDraft({ band, drawing: true, row, ...createSpan(from, to, mode, days) });
+      setDraft({ band, drawing: true, row, ...createSpan(from, to, mode) });
     };
 
     const finish = () => {
-      const span = createSpan(from, to, mode, days);
+      const span = createSpan(from, to, mode);
 
       stop();
       before?.();

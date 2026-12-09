@@ -503,7 +503,7 @@
 
   /* Phones: no side column; each band's name is a full-width header above its track, the
      timeline fills the screen below its top, and the page doesn't scroll behind it (314). */
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .frog-timeline {
       --frog-timeline-label-width: 0px;
     }
@@ -527,6 +527,9 @@
       top: 44px;
       width: var(--frog-timeline-view-width, 100%);
       z-index: 3;
+    }
+    .frog-timeline__grid--unlabeled .frog-timeline__band-label {
+      display: none;
     }
     .frog-timeline__band-head {
       flex: 1;

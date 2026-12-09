@@ -21,16 +21,16 @@ function dayValue(key: string, dateOnly: boolean | undefined, timeZone: string):
 
 /**
  * The days a create covers, as indexes into the range: from `from` to `to` in either order, or,
- * for a click (`to` undefined), the mode's default length from `from`. Never past the range's end.
+ * for a click (`to` undefined), the mode's default length from `from`, which may run past the
+ * range's end.
  */
 export function createSpan(
   from: number,
   to: number | undefined,
   mode: TimelineMode,
-  days: number,
 ): { first: number; last: number } {
   if (to === undefined) {
-    return { first: from, last: Math.min(days - 1, from + CREATE_DAYS[mode] - 1) };
+    return { first: from, last: from + CREATE_DAYS[mode] - 1 };
   }
 
   return { first: Math.min(from, to), last: Math.max(from, to) };

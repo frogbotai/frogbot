@@ -27,7 +27,7 @@ export type UseTimelineProps<T extends TimelineItem> = {
 const MOUSE_THRESHOLD = 4;
 const TOUCH_THRESHOLD = 8;
 
-const PHONE_QUERY = '(max-width: 768px)';
+const PHONE_QUERY = '(max-width: 767px)';
 
 /**
  * Drag state for a timeline. A press on a bar becomes a drag after 4px, or 8px for a touch, which

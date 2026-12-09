@@ -156,7 +156,16 @@ export function Timeline<T extends TimelineItem>({
   });
 
   useFillHeight(scroller);
-  const create = useTimelineCreate({ dateOnly, dayWidth, mode, onCreate, range, scroller });
+  const create = useTimelineCreate({
+    busy: Boolean(timeline.drag),
+    dateOnly,
+    dayWidth,
+    mode,
+    onCreate,
+    range,
+    scroller,
+  });
+
   const viewport = useTimelineViewport(scroller, labelled ? width : 0, card.close);
 
   const hovered = card.hover

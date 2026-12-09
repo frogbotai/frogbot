@@ -258,10 +258,7 @@ describe('timeline drag feedback (309)', () => {
   it('a touch on a phone never drags a bar', () => {
     const onMove = vi.fn();
 
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query.includes('768'),
-      media: query,
-    }));
+    vi.stubGlobal('matchMedia', widthQuery(390));
 
     const { container } = renderTimeline({ onMove });
     const bar = screen.getByText('Write copy').closest('.frog-timeline__bar') as HTMLElement;

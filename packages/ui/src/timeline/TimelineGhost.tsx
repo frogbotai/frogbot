@@ -114,7 +114,12 @@ export function TimelineBandGhosts({
   placeholder?: { row: number; span: TimelineSpan };
   range: TimelineRange;
 }) {
+  const days = range.days.length;
   const own = draft?.band === band ? draft : undefined;
+  const shown = (span: TimelineSpan) => ({
+    first: span.first,
+    last: Math.min(days - 1, span.last),
+  });
 
   return (
     <>
@@ -131,7 +136,7 @@ export function TimelineBandGhosts({
           dayWidth={dayWidth}
           kind={own.drawing ? 'draw' : 'hover'}
           row={own.row}
-          span={own}
+          span={shown(own)}
         />
       ) : null}
       {own?.drawing ? (
@@ -144,7 +149,7 @@ export function TimelineBandGhosts({
           dayWidth={dayWidth}
           kind="placeholder"
           row={placeholder.row}
-          span={placeholder.span}
+          span={shown(placeholder.span)}
         />
       ) : null}
     </>
