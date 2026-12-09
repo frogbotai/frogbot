@@ -118,6 +118,10 @@
       grid-column: 2;
     }
 
+    .fb-query-widget .fb-list__title {
+      line-height: 1.25rem;
+    }
+
     .fb-query-widget__context {
       display: none;
     }
