@@ -1005,9 +1005,18 @@ test('holding a card near the bottom of a column scrolls it', async ({ page }) =
   const scroller = column(page, 'Done').locator('.frog-board__column-scroll');
 
   await expect(titles(page, 'Done').first()).toBeVisible();
-  expect(await scroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
-    true,
-  );
+  await expect
+    .poll(() =>
+      scroller.evaluate((element) => {
+        element.scrollTo(0, element.scrollHeight);
+
+        return element.scrollHeight > element.clientHeight;
+      }),
+    )
+    .toBe(true);
+
+  await scroller.evaluate((element) => element.scrollTo(0, 0));
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
 
   await hold(page, titles(page, 'Todo').first());
 
