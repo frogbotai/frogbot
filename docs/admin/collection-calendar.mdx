@@ -16,7 +16,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `label` | `string` | No; defaults to `'Calendar'` | Label on the view's tab. |
 | `icon` | `AdminIcon` | No; `'calendar'` | Icon on the view's tab. |
 | `start` | `string` | Yes | Dot path to the date field used as each event's start. |
-| `end` | `string` | No | Dot path to the date field used as each event's end. Without it, events use the start as their end and can't be resized. |
+| `end` | `string` | No | Dot path to the date field used as each event's end. Without it, events use the start as their end and can't be resized. A record with only an end shows on its end date. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in button order, labelled Day, Week and Month in the admin language. Same key as the [timeline's](/admin/collection-timeline). |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`; button order doesn't change it. |
@@ -84,7 +84,7 @@ The `start` and `end` paths must resolve to date fields. Nested date fields use 
 - **Short events** read as one line, `Standup · 9:30a`; taller ones add a time line and a row of field values.
 - **All-day row:** all-day and multi-day events are bars that span their days, at most 4 rows (3 on a calendar narrower than 600 px). A crowded day shows **+N**, which expands the row; **Show less** collapses it, and the choice is saved per user and view.
 - **Month:** each day fits as many one-line events as its height allows, then **+N more** for exactly the hidden ones. Clicking a date opens that day.
-- **Phones and narrow panes:** the layout follows the calendar's own width, so a record panel that narrows it counts too. Below 720 px, week shows 3 days starting at the focused date, the mode reads **3 days**, and ‹ › page by 3 days (the URL still says `mode=week`). Below 560 px the header is one row with the modes in a menu. Below 480 px, month shows each day's number with up to three colored dots (**+** for more), and tapping a day lists its events under the grid; day view uses a 44 px hour gutter. Nothing scrolls sideways.
+- **Phones and narrow panes:** the layout follows the calendar's own width, so a record panel that narrows it counts too. Below 720 px, week shows 3 days starting at the focused date, the mode reads **3 days**, and ‹ › page by 3 days (the URL still says `mode=week`). Below 560 px the header is one row with the modes in a menu, and the Unscheduled button shows a tray icon with the count. Below 480 px, month shows each day's number with up to three colored dots (**+** for more), and tapping a day lists its events under the grid; day view uses a 44 px hour gutter. Nothing scrolls sideways.
 - **Touch:** hold a chip for 400 ms to move it, or hold empty grid for 400 ms to start creating; a quick swipe scrolls the grid and a quick tap opens the record.
 
 ## Creating, moving and resizing
@@ -98,6 +98,23 @@ The `start` and `end` paths must resolve to date fields. Nested date fields use 
 - **Cancel:** Esc, switching windows or tabs, or resizing the window drops the drag without saving. Dropping a chip on its own place saves nothing.
 - **Now:** a red line with the time marks now on today, and a faint line crosses the other days of the week.
 - **Colors:** events are tinted with their option color; events that have ended are dimmer, and the open record has an outline.
+
+## Unscheduled records
+
+Records with no start date and no end date can't be placed on the grid. When any match the view's filter, the current filters and the search, the header shows **Unscheduled (N)**, counted up to 99 and then shown as 99+. There's no option for it.
+
+| Action | Result |
+| --- | --- |
+| Click **Unscheduled (N)** | Opens a 280px tray on the right; the grid narrows to make room. |
+| Click a row, or focus it and press Enter | Opens the record in the record panel. |
+| Drag a row onto a week or day time slot | Starts it at the time under the pointer, snapped to `snap`, for `defaultDuration` minutes. A dashed block with its title shows where it lands. |
+| Drag a row onto an all-day or month cell | Gives it that whole day (noon UTC for a date-only field). |
+| **Undo** on the toast | Clears the dates, so the record returns to the tray. |
+
+- The tray shrinks to a strip while you drag. Press Escape to cancel.
+- A record with only an end date isn't unscheduled: it shows on its end date.
+- There is no button when the start field is required, since no record can be undated, or when the user can't change the date fields.
+- On a phone the tray covers the calendar, and rows open on tap; they can't be dragged.
 
 ## Loading, empty and error states
 

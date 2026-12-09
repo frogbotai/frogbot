@@ -173,3 +173,15 @@ export function BarHoverCard({
     </div>
   );
 }
+
+/** A bar's title, with a check when the record is done. */
+export function TimelineBarBody({ done, title }: { done: boolean; title: string }) {
+  return (
+    <span className="collection-timeline__title">
+      {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}
+      <span className="collection-timeline__title-text" data-record-title="">
+        {title}
+      </span>
+    </span>
+  );
+}

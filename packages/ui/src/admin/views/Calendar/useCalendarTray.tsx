@@ -1,0 +1,107 @@
+'use client';
+
+import { type ReactNode, useEffect, useState } from 'react';
+
+import { type CalendarDrop, locateCalendarDrop } from '../../../calendar/locateDrop.js';
+import type { CalendarCreate } from '../../../calendar/useCalendar.js';
+import { type SavedDoc } from '../records/saveRecord.js';
+import { useScheduleTray } from '../unscheduled/useScheduleTray.js';
+import type { Row } from './CalendarEvent.client.js';
+
+/**
+ * The calendar's Unscheduled tray (116) on the shared tray. A row dropped on a week or day time
+ * slot starts at the snapped time under the pointer for `defaultDuration` minutes; on an all-day or
+ * month cell it takes that day. While a row is dragged, the slot shows a dashed placeholder with
+ * the record's title and a day cell shows the placing outline.
+ */
+export function useCalendarTray({
+  apply,
+  canUpdate,
+  collectionSlug,
+  dateOnly,
+  defaultDuration,
+  end,
+  endDateOnly,
+  filter,
+  formatDate,
+  normalizeRow,
+  searchIndex,
+  setRows,
+  snap,
+  start,
+  timeZone,
+  titleOf,
+}: {
+  apply: (doc: SavedDoc) => void;
+  /** The person can change the dates and `start` isn't required; off, there's no tray. */
+  canUpdate: boolean;
+  collectionSlug: string;
+  dateOnly?: boolean;
+  defaultDuration: number;
+  end?: string;
+  endDateOnly?: boolean;
+  filter?: Record<string, unknown>;
+  formatDate: (value: string) => string;
+  normalizeRow: (doc: Record<string, unknown>) => Row;
+  searchIndex?: string;
+  setRows: (update: (rows: Row[]) => Row[]) => void;
+  snap: number;
+  start: string;
+  timeZone: string;
+  titleOf: (row: Row) => string;
+}): {
+  actions: ReactNode;
+  aside: ReactNode;
+  pill: ReactNode;
+  /** The time slot a dragged row would take, with its title, for the grid's placeholder. */
+  preview?: { label: string; range: CalendarCreate };
+} {
+  const locate = (point: { x: number; y: number }): CalendarDrop | undefined =>
+    locateCalendarDrop(point, { dateOnly, defaultDuration, endDateOnly, snap, timeZone });
+
+  const tray = useScheduleTray<Row>({
+    apply,
+    canUpdate,
+    collectionSlug,
+    end,
+    filter,
+    formatDate,
+    locate: (point) => {
+      const spot = locate(point);
+
+      return spot ? { range: { end: spot.end, start: spot.start } } : undefined;
+    },
+    normalizeRow,
+    searchIndex,
+    setRows,
+    start,
+    titleOf,
+    view: `calendar:${collectionSlug}`,
+  });
+
+  const [preview, setPreview] = useState<{ label: string; range: CalendarCreate }>();
+  const dragging = tray.dragging;
+
+  useEffect(() => {
+    if (!dragging) {
+      setPreview(undefined);
+
+      return;
+    }
+
+    const spot = locate(dragging);
+
+    spot?.cell?.setAttribute('data-drop', '');
+
+    setPreview(
+      spot && !spot.cell
+        ? { label: dragging.title, range: { end: spot.end, start: spot.start } }
+        : undefined,
+    );
+
+    return () => spot?.cell?.removeAttribute('data-drop');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- locate reads only props that stay put during a drag
+  }, [dragging]);
+
+  return { actions: tray.actions, aside: tray.aside, pill: tray.pill, preview };
+}

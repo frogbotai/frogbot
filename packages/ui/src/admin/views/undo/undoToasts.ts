@@ -7,7 +7,7 @@ export const UNDO_CLOSE_DELAY = 600;
 
 /** What kind of change a toast undoes. Changes of one kind on one view share one toast, which counts them. */
 export type UndoKind =
-  'added' | 'completed' | 'deleted' | 'duplicated' | 'edited' | 'moved' | 'resized';
+  'added' | 'completed' | 'deleted' | 'duplicated' | 'edited' | 'moved' | 'resized' | 'scheduled';
 
 /** An undo refused because someone changed the record after the change it would undo. */
 export class UndoConflictError extends Error {

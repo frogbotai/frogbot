@@ -36,6 +36,7 @@ It already draws readable bars and labels, the today line and weekend shading, a
 | `start` | `string` | Yes | Dot path to the date field each bar starts on. |
 | `end` | `string` | No | Dot path to the date field each bar ends on. Without it, every bar is one day long and can't be resized. |
 | `groupBy` | `string` | No | Dot path to the field that splits the timeline into bands. It takes the same fields as a [board's `groupBy`](/admin/collection-board). Without it, the timeline has one band. A select or radio field's bands follow its option order: reorder the options to reorder the bands. |
+| `collapsed` | `string[]` | No | Band values folded to a strip for a person who hasn't chosen, such as `['done']`. Their own choice wins until **Reset to default**. Same key and rules as the [board's `collapsed`](/admin/collection-board): `groupBy` must be a select, radio or checkbox field, and each value one of its options. Applies while the timeline is grouped by its configured `groupBy`. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each bar takes its option's color, and options without one are gray. |
 | `modes` | `TimelineMode[]` | No; `['day', 'week', 'month']` | Zoom levels people can switch between, in button order. Each is `'day'`, `'week'`, `'month'` or `'quarter'`, labelled Day, Week, Month and Quarter in the admin language (set `frogbot.modeDay`, `modeWeek`, `modeMonth` and `modeQuarter` in your `i18n.translations` to change them). The address bar carries the current one as `?mode=`. Same key as the [calendar's](/admin/collection-calendar). |
 | `defaultMode` | `TimelineMode \| 'auto'` | No; `'auto'` | The zoom level a person who hasn't picked one opens on. `'auto'` fits the next five upcoming records, as [Opening on the work](#opening-on-the-work) describes; it isn't a button. Otherwise it must be one of `modes`; button order doesn't change it. Use `'week'` to always open on Week. |
@@ -136,6 +137,17 @@ The **Fit** button (⤢) beside the arrows runs the same fit on the records load
 
 With `groupBy`, bands follow the board's rules: a select, radio or checkbox field shows every option in its declared order, even with no records, and other fields show the values records have. Records with no value sit in a last **No value** band, shown when it has any. Bars that overlap within a band stack into rows; bars that don't share a row.
 
+| Band | What it does |
+| --- | --- |
+| Count | Each band name shows how many of its records are in the range, such as **Website relaunch 14**. With the collection's `useAsDone`, it reads done of total, **9/14**. |
+| Fold | The chevron before the name folds the band to a 32px strip, with each bar drawn as a thin line in its color, so you still see when work happens. Clicking the strip unfolds it. **Collapse all** and **Expand all** are in the view menu. |
+| Name | A tall band keeps its name at the top while you scroll down through it. |
+| Width | Drag the band column's right edge between 160 and 480px (200 by default). Double-click it to reset. |
+
+Folded bands and the band column's width are saved per user and view, with the date and zoom. **Reset to default** in the view menu returns to the config.
+
+The timeline draws only the bars near the screen, so a range with hundreds of records scrolls and drags smoothly. It loads at most 1,000 records per range; past that, a note says how many there are, such as **Showing the first 1000 of 1,348 in this range. Zoom in or add a filter.**
+
 ## Loading, empty and error states
 
 While records load, every band shows placeholder bars. Paging keeps the bars that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note over the tracks: **Nothing scheduled in** the range, with a **Next** button to the next record's date, or **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**. A failed load shows over the tracks with **Retry**; a failed refresh keeps the bars and shows **Couldn't refresh** above them.
@@ -155,10 +167,64 @@ Each visible range loads only the records that overlap it, with the view's filte
 - **Move.** Drag a bar sideways to move it by whole days. Both dates move and keep their time of day, even across a daylight-saving change.
 - **Resize.** Drag a bar's left edge to change its start date, and its right edge to change its end date. An edge stops where the bar is one day long, so the end never moves before the start.
 
-On a touch screen:
+While you drag:
 
-- A sideways drag on a bar moves it, a vertical swipe scrolls the page, and a drag on the empty track scrolls the timeline.
-- Edge handles are 44px wide and reach up to 23px into the bar.
+| Cue | What it shows |
+| --- | --- |
+| Date chip | The new range above the bar, such as **Dec 9 – Dec 13**. A resize shows the moved edge's day and the length, such as **Dec 13 · 5 days**. |
+| Outline | A dashed outline stays where the bar started until you let go. |
+| Header | The day row is tinted over the days the bar would cover. |
+
+Every mode snaps to whole days, so a move at Quarter can still land on any day. Other bars stay put until you drop. Near the left or right edge of the tracks, the timeline scrolls sideways, faster the closer you get, and the drag keeps counting days. Drawing a new record scrolls the same way.
+
+On a tablet or other touch screen 768px or wider, a drag starts after 8px of movement, and edge handles are 44px wide, reaching up to 23px into the bar.
+
+## Creating records
+
+Users with create access can add records straight on the track:
+
+| Action | Result |
+| --- | --- |
+| Hover empty track at Day or Week | A faint outline shows what a click would create. |
+| Click | Opens the create form for the mode's default length, starting on the clicked day. |
+| Drag | Draws whole days, with a date chip; letting go opens the create form for that range. Press Escape to cancel. |
+
+| Mode | Default length |
+| --- | --- |
+| Day | 1 day |
+| Week | 5 days |
+| Month | 5 days |
+| Quarter | 15 days |
+
+The form opens with the start and end dates filled in, at noon, and with the band's value when the timeline is grouped. A dashed placeholder holds the days until you save or cancel; nothing is saved before you save. Clicking a folded band opens it and starts a create there. When the record panel is already open, a click on the track only closes it.
+
+## Unscheduled records
+
+Records with no start date, and no end date when the view has `end`, can't be drawn as bars. When any match the view's filter, the current filters and the search, the header shows **Unscheduled (N)**, counted up to 99 and then shown as 99+. There's no option for it.
+
+| Action | Result |
+| --- | --- |
+| Click **Unscheduled (N)** | Opens a 280px tray on the right; the tracks narrow to make room. |
+| Click a row, or focus it and press Enter | Opens the record in the record panel. |
+| Drag a row onto a band | Saves the mode's default length (above) from the day under the pointer. The tray shrinks to a strip while you drag. Press Escape to cancel. |
+| **Undo** on the toast | Clears the dates and puts the band back, so the record returns to the tray. |
+
+- When the timeline is grouped, the tray lists rows under their band, five per band, then **Show N more**. It loads 25 rows at a time as you scroll.
+- Dropping on another band also sets the grouped field, when you can change it.
+- The tray opens by itself once per user and view, when the range has no dated records but undated ones match. After that it opens only from the button.
+- There is no button when the start field is required, since no record can be undated, or when the user can't change the date fields.
+- On a phone the tray covers the timeline, and rows open on tap; they can't be dragged.
+
+## Phones
+
+Below 768px the timeline changes layout. There's no option to turn this off.
+
+- Band names become full-width headers above their tracks, and stay pinned below the date header while you scroll.
+- The header is one row: the arrows and Today, a short date range such as "Sep 6 – 12", the modes in a menu, and the Unscheduled button as a tray icon with the count. There's no Fit button.
+- Day mode shows 7 days, and a phone opens at Day unless the URL names a mode. When the view opens on its fitted day, Day centres the start of the first upcoming record, or today when that record is already running.
+- The timeline fills the screen below its top, so only the timeline scrolls.
+- A swipe always scrolls, even one that starts on a bar: bars can't be dragged or resized on a phone, so the edge handles are hidden. Tap a bar to open it.
+- Titles beside short bars stop at 160px.
 
 On a narrow bar, each handle covers at most a quarter of the bar, so the middle always opens or moves the bar.
 

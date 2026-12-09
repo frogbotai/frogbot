@@ -95,6 +95,15 @@ describe('timeline range', () => {
       formatTimelineRange(getTimelineRange({ date: '2026-06-14', mode: 'day' }), 'de-DE'),
     ).toBe('14. Juni – 4. Juli 2026');
   });
+
+  it('a phone header gets the short label, without the year or a repeated month (314 rule 2)', () => {
+    const week = getTimelineRange({ compact: true, date: '2026-09-06', mode: 'day' });
+    const short = (range: ReturnType<typeof getTimelineRange>) =>
+      formatTimelineRange(range, 'en-US', true).replace(/\s/g, ' ');
+
+    expect(short(week)).toBe('Sep 6 – 12');
+    expect(short(getTimelineRange({ date: '2026-06-14', mode: 'day' }))).toBe('Jun 14 – Jul 4');
+  });
 });
 
 describe('timeline header', () => {
