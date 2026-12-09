@@ -66,7 +66,6 @@ export const Tasks: CollectionConfig = {
     {
       name: 'status',
       type: 'select',
-      required: true,
       defaultValue: 'todo',
       options: [
         { label: 'To do', value: 'todo', color: 'gray' },

@@ -390,14 +390,14 @@ test('only an optional select offers clear, and only on hover', async ({ page })
   await page.mouse.move(0, 0);
 
   const label = row(page, 'label');
-  await expect(label.locator('.rs__clear-indicator')).toBeHidden();
+  await expect(label.locator('.clear-indicator')).toBeHidden();
   await label.hover();
-  await expect(label.locator('.rs__clear-indicator')).toBeVisible();
+  await expect(label.locator('.clear-indicator')).toBeVisible();
 
   const stage = row(page, 'stage');
   await stage.hover();
   await expect(stage.locator('.rs__dropdown-indicator')).toBeVisible();
-  await expect(stage.locator('.rs__clear-indicator')).toHaveCount(0);
+  await expect(stage.locator('.clear-indicator')).toHaveCount(0);
 });
 
 test('past eight auto rows the rest wait behind "Show N more fields", remembered per user', async ({
