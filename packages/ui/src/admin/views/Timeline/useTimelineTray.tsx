@@ -20,6 +20,10 @@ import {
 import { useTrayDrag } from '../unscheduled/useTrayDrag.js';
 import { useUnscheduled } from '../unscheduled/useUnscheduled.js';
 import { BarField } from './BarHoverCard.js';
+
+const isEmptyValue = (value: unknown) =>
+  value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
+
 import type { TimelineRow } from './TimelineView.client.js';
 
 /**
@@ -220,15 +224,16 @@ export function useTimelineTray({
         onPress={(row, pointer) => drag.press(row.id, titleOf(row), pointer)}
         renderAside={
           field
-            ? (row) => (
-                <BarField
-                  collectionSlug={collectionSlug}
-                  field={field.field}
-                  row={row}
-                  size={18}
-                  value={getPath(row, field.accessor)}
-                />
-              )
+            ? (row) =>
+                isEmptyValue(getPath(row, field.accessor)) ? null : (
+                  <BarField
+                    collectionSlug={collectionSlug}
+                    field={field.field}
+                    row={row}
+                    size={18}
+                    value={getPath(row, field.accessor)}
+                  />
+                )
             : undefined
         }
         rows={tray.rows}

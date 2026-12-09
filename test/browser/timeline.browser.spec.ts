@@ -1075,6 +1075,118 @@ test.describe('create (310)', () => {
   });
 });
 
+test.describe('unscheduled tray (308)', () => {
+  const undated = async (page: Page, title: string, status: string) => {
+    const response = await page.request.post(`/api/${tasksSlug}`, { data: { status, title } });
+
+    expect(response.ok()).toBe(true);
+
+    return String((await response.json()).doc.id);
+  };
+
+  const read = async (page: Page, id: string) =>
+    (await (await page.request.get(`/api/${tasksSlug}/${id}`)).json()) as {
+      dueAt?: string | null;
+      endsAt?: string | null;
+      status?: string | null;
+    };
+
+  test('lists undated tasks by band; a drag onto another band schedules it there, and Undo puts it back', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    const id = await undated(page, 'Plan hiring', 'backlog');
+
+    await undated(page, 'Draft the FAQ', 'backlog');
+    await undated(page, 'Pick a status page', 'done');
+    await page.goto(timeline('week'));
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    const toggle = page.locator('.frog-tray-toggle');
+
+    await expect(toggle).toHaveText('Unscheduled (3)');
+    await toggle.click();
+
+    const tray = page.locator('.frog-tray');
+
+    await expect(tray.locator('h3')).toHaveText(['Backlog', 'Done']);
+    await expect(tray.locator('.frog-tray__row')).toHaveCount(3);
+    await shoot(page, testInfo, 'timeline-tray');
+
+    const row = await boxOf(tray.locator('.frog-tray__row', { hasText: 'Plan hiring' }));
+    const lane = await boxOf(page.locator('.frog-timeline__track').nth(1));
+    const width = lane.width / 56;
+    const patches: string[] = [];
+
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH') patches.push(request.postData() ?? '');
+    });
+
+    await page.mouse.move(row.x + 40, row.y + row.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(row.x + 20, row.y + row.height / 2, { steps: 3 });
+    await page.mouse.move(lane.x + width * 10.5, lane.y + 12, { steps: 8 });
+    await expect(tray).toHaveClass(/frog-tray--collapsed/);
+    await expect(page.locator('.frog-timeline__ghost[data-kind="draw"]')).toBeVisible();
+    await page.mouse.up();
+
+    await expect(toggle).toHaveText('Unscheduled (2)');
+    await expect(bar(page, 'Plan hiring')).toBeVisible();
+
+    const first = timelineStart(now, 'week');
+    const day = (offset: number) =>
+      new Date(Date.parse(`${first}T12:00:00Z`) + offset * DAY).toISOString().slice(0, 10);
+
+    await expect.poll(async () => (await read(page, id)).status).toBe('done');
+
+    const saved = await read(page, id);
+
+    expect(saved.dueAt?.slice(0, 10)).toBe(day(10));
+    expect(saved.endsAt?.slice(0, 10)).toBe(day(14));
+    expect(JSON.parse(patches[0])).toMatchObject({ status: 'done' });
+    expect(Object.keys(JSON.parse(patches[0])).sort()).toEqual(['dueAt', 'endsAt', 'status']);
+
+    await page
+      .locator('.payload-toast-item.fb-undo-toast', { hasText: 'Scheduled Plan hiring' })
+      .getByRole('button', { name: 'Undo' })
+      .click();
+
+    await expect.poll(async () => (await read(page, id)).status).toBe('backlog');
+    expect((await read(page, id)).dueAt ?? null).toBeNull();
+    await expect(toggle).toHaveText('Unscheduled (3)');
+    await expect(bar(page, 'Plan hiring')).toHaveCount(0);
+  });
+
+  test('search narrows the count, and with nothing undated there is no button', async ({
+    page,
+  }) => {
+    await undated(page, 'Plan hiring', 'backlog');
+    await page.goto(timeline('week'));
+    await expect(page.locator('.frog-tray-toggle')).toHaveText('Unscheduled (1)');
+
+    await page.goto(`${timeline('week')}&search=launch`);
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+    await expect(page.locator('.frog-tray-toggle')).toHaveCount(0);
+  });
+
+  test('opens by itself once when the range has nothing dated, and not again after closing', async ({
+    page,
+  }) => {
+    await undated(page, 'Plan hiring', 'backlog');
+    await page.goto(`/collections/${tasksSlug}/timeline?mode=week&date=2027-03-07`);
+
+    const tray = page.locator('.frog-tray');
+
+    await expect(tray).toBeVisible();
+    await tray.getByRole('button', { name: 'Close' }).click();
+    await expect(tray).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.locator('.frog-tray-toggle')).toHaveText('Unscheduled (1)');
+    await expect(tray).toHaveCount(0);
+  });
+});
+
 test.describe('phone (314)', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { height: 844, width: 390 } });
 
