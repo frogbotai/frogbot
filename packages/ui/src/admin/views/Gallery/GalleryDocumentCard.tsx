@@ -1,6 +1,6 @@
 'use client';
 
-import type { ClientCollectionConfig, Column, PopulateType } from 'payload';
+import type { ClientCollectionConfig, Column } from 'payload';
 import type { ComponentType, KeyboardEvent, ReactNode } from 'react';
 
 import { type CardRow, RecordCard } from '../cards/RecordCard.js';
@@ -14,22 +14,14 @@ import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js
  */
 export function GalleryDocumentCard({
   Card,
-  canToggleDone,
   cardColumns,
   collectionConfig,
-  collectionSlug,
-  onToggled,
-  populate,
   row,
   thumbnail,
 }: {
   Card?: ComponentType<{ row: CardRow }>;
-  canToggleDone: boolean;
   cardColumns: Column[];
   collectionConfig: ClientCollectionConfig;
-  collectionSlug: string;
-  onToggled: (row: CardRow) => void;
-  populate?: PopulateType;
   row: CardRow;
   thumbnail: CardThumbnail;
 }) {
@@ -53,13 +45,8 @@ export function GalleryDocumentCard({
   } else {
     body = (
       <RecordCard
-        canToggleDone={canToggleDone}
         cardColumns={cardColumns}
-        collectionConfig={collectionConfig}
-        collectionSlug={collectionSlug}
         imageArea="always"
-        onSave={onToggled}
-        populate={populate}
         row={row}
         thumbnail={thumbnail}
         viewType="gallery"

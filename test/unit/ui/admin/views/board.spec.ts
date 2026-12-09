@@ -77,8 +77,8 @@ describe('collection board', () => {
     await expect(
       resolveGroups({ collectionSlug: 'posts', field, path: 'stage', req: {} as never }),
     ).resolves.toEqual([
-      { key: 'string:review', label: 'Review', value: 'review' },
-      { key: 'string:done', label: 'Done', value: 'done' },
+      { key: 'string:review', kind: 'option', label: 'Review', value: 'review' },
+      { key: 'string:done', kind: 'option', label: 'Done', value: 'done' },
     ]);
   });
 
@@ -103,10 +103,22 @@ describe('collection board', () => {
     });
 
     expect(columns).toStrictEqual([
-      { color: 'gray', key: 'string:backlog', label: 'Backlog', value: 'backlog' },
-      { color: 'green', key: 'string:done', label: 'Done', value: 'done' },
-      { color: 'gray', key: 'string:archived', label: 'archived', value: 'archived' },
-      { color: 'gray', key: 'string:constructor', label: 'constructor', value: 'constructor' },
+      { color: 'gray', key: 'string:backlog', kind: 'option', label: 'Backlog', value: 'backlog' },
+      { color: 'green', key: 'string:done', kind: 'option', label: 'Done', value: 'done' },
+      {
+        color: 'gray',
+        key: 'string:archived',
+        kind: 'option',
+        label: 'archived',
+        value: 'archived',
+      },
+      {
+        color: 'gray',
+        key: 'string:constructor',
+        kind: 'option',
+        label: 'constructor',
+        value: 'constructor',
+      },
     ]);
   });
 
@@ -130,7 +142,7 @@ describe('collection board', () => {
         path: 'stage',
         req,
       }),
-    ).resolves.toEqual([{ key: 'number:1', label: 'One', value: 1 }]);
+    ).resolves.toEqual([{ key: 'number:1', kind: 'relation', label: 'One', value: 1 }]);
     expect(findDistinct).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'posts', field: 'stage', overrideAccess: false, req }),
     );
@@ -241,9 +253,9 @@ describe('collection board', () => {
         req: {} as never,
       }),
     ).resolves.toEqual([
-      { key: 'string:bug', label: 'Bug', value: 'bug' },
-      { key: 'string:feature', label: 'feature', value: 'feature' },
-      { key: 'string:question', label: 'question', value: 'question' },
+      { key: 'string:bug', kind: 'option', label: 'Bug', value: 'bug' },
+      { key: 'string:feature', kind: 'option', label: 'feature', value: 'feature' },
+      { key: 'string:question', kind: 'option', label: 'question', value: 'question' },
     ]);
   });
 
