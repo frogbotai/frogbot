@@ -14,40 +14,72 @@ import {
 
 import { resolveGroupField } from '../groups/resolve.js';
 
+/** A required field with no default, which a new card needs a value for. */
+export type BoardRequiredField = {
+  path: string;
+  /** Whether a small picker on the inline card can set it: select, radio, one relationship, date, text or number. */
+  pickable: boolean;
+};
+
 /** How a board's "+ Add" creates a card: inline by title, or through the prefilled create form. */
 export type BoardInlineAdd = {
   /** Uncategorized opens the form even when `inline` is on, because the group field is required. */
   groupRequired: boolean;
   inline: boolean;
+  /**
+   * Required fields with no `defaultValue` and no `beforeValidate` hook, besides the title and the
+   * group field. The board fills them from the filter, else asks with a picker, else opens the form.
+   */
+  required: BoardRequiredField[];
 };
 
-function hasBlockingField(fields: Field[], skip: Set<string>, prefix = ''): boolean {
-  return fields.some((field) => {
+const PICKABLE = new Set(['date', 'email', 'number', 'radio', 'select', 'text', 'textarea']);
+
+function isPickable(field: Field): boolean {
+  if (field.type === 'relationship') return !field.hasMany && !Array.isArray(field.relationTo);
+  if (field.type === 'select') return !field.hasMany;
+  if (field.type === 'number' || field.type === 'text') return !field.hasMany;
+
+  return PICKABLE.has(field.type);
+}
+
+function collectRequired(
+  fields: Field[],
+  skip: Set<string>,
+  prefix = '',
+  found: BoardRequiredField[] = [],
+): BoardRequiredField[] {
+  for (const field of fields) {
     if (field.type === 'tabs') {
-      return field.tabs.some((tab) =>
-        tabHasName(tab)
-          ? hasBlockingField(tab.fields, skip, `${prefix}${tab.name}.`)
-          : hasBlockingField(tab.fields, skip, prefix),
-      );
+      for (const tab of field.tabs) {
+        collectRequired(
+          tab.fields,
+          skip,
+          tabHasName(tab) ? `${prefix}${tab.name}.` : prefix,
+          found,
+        );
+      }
+    } else if (!fieldAffectsData(field)) {
+      if (fieldHasSubFields(field)) collectRequired(field.fields, skip, prefix, found);
+    } else if (field.type === 'group') {
+      collectRequired(field.fields, skip, `${prefix}${field.name}.`, found);
+    } else {
+      const path = `${prefix}${field.name}`;
+
+      if (
+        !skip.has(path) &&
+        !fieldIsVirtual(field) &&
+        'required' in field &&
+        field.required === true &&
+        field.defaultValue === undefined &&
+        !field.hooks?.beforeValidate?.length
+      ) {
+        found.push({ path, pickable: isPickable(field) });
+      }
     }
+  }
 
-    if (!fieldAffectsData(field)) {
-      return fieldHasSubFields(field) && hasBlockingField(field.fields, skip, prefix);
-    }
-
-    const path = `${prefix}${field.name}`;
-
-    if (field.type === 'group') return hasBlockingField(field.fields, skip, `${path}.`);
-
-    return (
-      !skip.has(path) &&
-      !fieldIsVirtual(field) &&
-      'required' in field &&
-      field.required === true &&
-      field.defaultValue === undefined &&
-      !field.hooks?.beforeValidate?.length
-    );
-  });
+  return found;
 }
 
 /** Whether field permissions let the user set the field at a path on create. */
@@ -67,9 +99,9 @@ export function canCreateField(
 }
 
 /**
- * Decides on the server, where defaults and hooks are visible, whether "+ Add" can save a card
- * from its title alone. Collection hooks and custom `validate` functions can't be read, so a save
- * can still fail; the card then offers the form.
+ * Decides on the server, where defaults and hooks are visible, whether "+ Add" can type a card in
+ * place, and which required fields it still needs. Collection hooks and custom `validate`
+ * functions can't be read, so a save can still fail; the card then offers the form.
  */
 export function getInlineAdd({
   collectionConfig,
@@ -86,7 +118,7 @@ export function getInlineAdd({
   );
 
   const useAsTitle = collectionConfig.admin.useAsTitle;
-  if (!useAsTitle || useAsTitle === 'id') return { groupRequired, inline: false };
+  if (!useAsTitle || useAsTitle === 'id') return { groupRequired, inline: false, required: [] };
 
   const title = (flattenTopLevelFields(collectionConfig.fields) as Field[]).find(
     (field) => fieldAffectsData(field) && field.name === useAsTitle,
@@ -100,8 +132,11 @@ export function getInlineAdd({
     canCreateField(permissions?.fields, [useAsTitle]) &&
     canCreateField(permissions?.fields, groupBy.split('.')) &&
     !collectionConfig.upload &&
-    !local &&
-    !hasBlockingField(collectionConfig.fields, new Set([useAsTitle, groupBy]));
+    !local;
 
-  return { groupRequired, inline };
+  return {
+    groupRequired,
+    inline,
+    required: collectRequired(collectionConfig.fields, new Set([useAsTitle, groupBy])),
+  };
 }

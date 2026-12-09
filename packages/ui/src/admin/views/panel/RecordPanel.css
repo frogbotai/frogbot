@@ -449,6 +449,32 @@
     padding-bottom: var(--spacer-4);
   }
 
+  .fb-panel-menu-property__value {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--spacer-2);
+    border: 0 solid transparent;
+    border-radius: var(--radius-medium);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+  }
+
+  .fb-panel-menu-property__value:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-panel-menu-property__value:disabled {
+    cursor: default;
+  }
+
+  .fb-panel-menu-property__placeholder {
+    color: var(--color-text-secondary);
+  }
+
   /* A property its condition hides leaves an empty row, which would add a grid gap. */
   .fb-record-panel-properties__row:empty {
     display: none;

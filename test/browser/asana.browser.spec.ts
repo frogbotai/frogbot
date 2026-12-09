@@ -238,8 +238,8 @@ test.describe('the task panel', () => {
       /^Project/,
       'Status',
     ]);
-    await expect(row(page, 'startDate').locator('input')).toHaveValue('Jun 11');
-    await expect(row(page, 'dueDate').locator('input')).toHaveValue('Jun 17');
+    await expect(row(page, 'startDate').locator('#field-startDate')).toHaveText('Jun 11');
+    await expect(row(page, 'dueDate').locator('#field-dueDate')).toHaveText('Jun 17');
     await expect(panel(page).locator('.relationship--single-value__drawer-toggler')).toHaveCount(0);
     await expect(
       panel(page).locator(
@@ -269,11 +269,11 @@ test.describe('the task panel', () => {
     await expect(panel(page).locator('.fb-pill-tabs')).toBeInViewport();
     await shootPanel(page, '00-baseline-open-task');
 
-    await row(page, 'dueDate').locator('input').hover();
+    await row(page, 'dueDate').locator('#field-dueDate').hover();
     await shootPanel(page, '03-hover-due-date');
 
-    await row(page, 'status').locator('.rs__control').click();
-    await expect(page.locator('.rs__menu')).toBeVisible();
+    await row(page, 'status').locator('#field-status').click();
+    await expect(page.locator('.fb-option-menu')).toBeVisible();
     await shootPanel(page, '04-edit-priority-dropdown');
     await page.keyboard.press('Escape');
 
@@ -360,8 +360,7 @@ test.describe('the task panel', () => {
       ['startDate', 'No start date'],
       ['dueDate', 'No due date'],
     ]) {
-      await expect(row(page, name).locator('input')).toHaveValue('');
-      await expect(row(page, name).locator('input')).toHaveAttribute('placeholder', placeholder);
+      await expect(row(page, name).locator(`#field-${name}`)).toHaveText(placeholder);
     }
 
     await expect(section.locator('.fb-panel-section__heading')).toHaveText('Attachments');
@@ -537,7 +536,7 @@ test.describe('the task panel', () => {
     await expect(
       column('In progress').locator('.frog-board__card', { hasText: 'Book the launch review' }),
     ).toBeVisible();
-    await expect(row(page, 'status').locator('.rs__single-value')).toHaveText('In progress');
+    await expect(row(page, 'status').locator('#field-status')).toHaveText('In progress');
     await shootPanel(page, '06-completed-task-full');
 
     await undo.getByRole('button', { name: 'Undo' }).click();
@@ -617,7 +616,7 @@ test.describe('the task panel', () => {
         await openTask(page, task.id, 'Design the pricing page');
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(panel(page).locator('.fb-comments__item')).toHaveCount(2);
-        await expect(row(page, 'dueDate').locator('input')).toHaveValue('Jun 17');
+        await expect(row(page, 'dueDate').locator('#field-dueDate')).toHaveText('Jun 17');
         await expect(panel(page).locator('.fb-panel-upload__file')).toHaveCount(1);
         await shootPanel(page, `panel-${theme}-${viewport.width}`);
       }
@@ -685,7 +684,7 @@ test.describe('views and shell', () => {
     expect(errors).toEqual([]);
   });
 
-  test('board cards show an avatar and a short date with no captions, and four columns fit at 1280px', async ({
+  test('board cards show an avatar and a short date with no captions, in fixed 272px columns', async ({
     page,
   }) => {
     await prepareView(page);
@@ -695,15 +694,62 @@ test.describe('views and shell', () => {
     const card = page.locator('.frog-board__card', { hasText: 'Write the homepage copy' });
 
     await expect(card.locator('.fb-card__meta .fb-card__avatar')).toHaveCount(1);
-    await expect(card.locator('.fb-card__avatar')).toHaveAttribute('title', 'Browser Tester');
+    await expect(card.locator('.fb-card__avatar')).toHaveAttribute('aria-label', 'Browser Tester');
     await expect(card.locator('.fb-card__meta')).toHaveText(/^BT[A-Z][a-z]{2} \d{1,2}$/);
     await expect(page.locator('.frog-board .fb-card__field-label')).toHaveCount(0);
 
-    const done = page.locator('.frog-board__column', { hasText: 'Done' }).first();
-    const last = (await done.boundingBox())!;
-    const board = (await page.locator('.frog-board').boundingBox())!;
+    for (const box of await page
+      .locator('.frog-board__column')
+      .evaluateAll((columns) => columns.map((column) => column.getBoundingClientRect().width))) {
+      expect(box).toBeCloseTo(272, 0);
+    }
 
-    expect(last.x + last.width).toBeLessThanOrEqual(board.x + board.width + 1);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+
+    for (const box of await page
+      .locator('.frog-board__column')
+      .evaluateAll((columns) => columns.map((column) => column.getBoundingClientRect().width))) {
+      expect(box).toBeCloseTo(272, 0);
+    }
+  });
+
+  test('the header "+" adds a card at the top, in the project the filter names', async ({
+    page,
+  }) => {
+    const projects = (await (
+      await page.request.get('/api/projects?where[name][equals]=Website%20relaunch&depth=0')
+    ).json()) as { docs: { id: number }[] };
+
+    const project = projects.docs[0].id;
+
+    await prepareView(page);
+
+    await page.goto(
+      `/collections/tasks/board?groupBy=status&sort=_order&where[or][0][and][0][project][equals]=${project}`,
+    );
+
+    const todo = page.locator('.frog-board__column', {
+      has: page.locator('.frog-board__column-header', { hasText: 'To do' }),
+    });
+
+    await todo.locator('.frog-board__column-header').hover();
+    await todo.getByRole('button', { name: 'Add to To do' }).click();
+    await page.keyboard.type('Ship it from the top');
+    await page.keyboard.press('Enter');
+
+    await expect(todo.locator('.frog-board__inline-input').last()).toBeFocused();
+    await expect(todo.locator('.frog-board__card:not(.frog-board__inline)').first()).toContainText(
+      'Ship it from the top',
+    );
+
+    const task = await findTask(page, 'Ship it from the top');
+
+    expect(task).toMatchObject({ project, status: 'todo' });
+    await page.request.delete(`/api/tasks/${task.id}`);
+
+    for (const key of ['collection-tasks', 'collection-tasks-view-board']) {
+      await page.request.delete(`/api/payload-preferences/${key}`);
+    }
   });
 
   test('a list row’s check circle completes the task, and the list shows one sort arrow', async ({

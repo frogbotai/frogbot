@@ -39,7 +39,7 @@ Add a board entry to `admin.views` to show documents as cards grouped into colum
 | `beforeColumns` | `FrogBotComponent[]` | No; `[]` | Renders before the columns. |
 | `afterColumns` | `FrogBotComponent[]` | No; `[]` | Renders after the columns. |
 | `ColumnHeader` | `FrogBotComponent` | No; built-in header | Replaces each column header. See [Column headers](#column-headers). |
-| `Card` | `FrogBotComponent` | No; built-in card | Replaces each card and receives the document as its `row` and `disabled` props. Wrap it in `BoardCard` from `@frogbotai/ui` to keep dragging. |
+| `Card` | `FrogBotComponent` | No; built-in card | Replaces each card's body and receives `BoardCardProps`: the document as `row`, and `disabled` when the user can't move it. The board draws the card around it, so it still drags, opens the record panel and shows the hover, focus and selected states. See [Custom cards](#custom-cards). |
 | `Loading` | `FrogBotComponent` | No; skeleton cards | Replaces the columns while the board's first records load. |
 | `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in empty state above the columns, shown when the board has no records yet or its search or filters match none. The columns stay. |
 
@@ -74,9 +74,9 @@ export const Tasks: CollectionConfig = {
 }
 ```
 
-The group field must be a single select or relationship field. Select option order controls column order. Documents without a value appear in **Uncategorized**.
+The group field must be a single select or relationship field. Select option order controls column order. Documents without a value appear in a column named by the field's `admin.placeholder` ("No assignee"), else **Uncategorized**. Columns are 272px wide at every screen size, and the board scrolls sideways when they don't fit; set `--frog-board-column-width` in CSS to change it.
 
-Dragging a card performs a normal collection update, including access checks, validation, and hooks. A rejected update restores the card to its original column and displays the error.
+Dragging a card performs a normal collection update, including access checks, validation, and hooks. A rejected update restores the card to its original column and displays the error. When the group field is required, the no-value column fades while a card is dragged, says "Status is required", and ignores a drop.
 
 When the board is sorted by its manual order, dragging a card within a column saves its new position. The order is the collection's hidden `_order` field, so every board on one collection shares a single manual order, and new documents go to the bottom.
 
@@ -84,7 +84,12 @@ Nested fields use dot paths such as `workflow.stage` and `details.dueDate`.
 
 Board views use `pagination.defaultLimit` for each column, defaulting to 50. Columns lazy-load subsequent pages and virtualize their cards. `pagination.limits` applies only to list page-size controls. Omitting `admin.views` creates one default list view without a tab row, using FrogBot's normal list pagination defaults.
 
-A built-in card shows its title, then the `defaultFields` values on one quiet row with no captions, leaving out empty ones. A single relationship to the users collection shows as a small avatar with the person's initials and, on hover, the users collection's `useAsTitle` (the email when that's empty), and a date reads as every view writes it (`Tomorrow`, `Dec 11`, red once it passes on an open record); see [Dates](/admin/overview#dates).
+A built-in card shows its title (14px, cut after three lines, with the full title on hover), then the `defaultFields` values on one quiet row with no captions, leaving out empty ones and the field the board groups by: grouped by `assignee`, cards show no avatar, and grouped by `status`, no status pill. The row puts people first, then the due date, then the rest. Values that don't fit fold into **+2**, whose tooltip lists them.
+
+- **People.** A relationship to the users collection shows as a 22px avatar with the person's initials on a color of their own (their picture when the users collection is an upload collection), and their name (the users collection's `useAsTitle`) and email on hover. A `hasMany` relationship stacks up to three, then **+2**.
+- **Due date.** The first date field among the card's fields with `due`, `deadline` or `end` as a word of its name (`dueDate`, `end_at`) reads as every view writes dates (`Tomorrow`, `Dec 11`; see [Dates](/admin/overview#dates)), after a calendar icon. Cards show a time only today or tomorrow, and not at midnight: `Today 3 PM`. It is red once it passes (a due time today turns red at that time), amber today and tomorrow, and muted on a done record. With a date field named like `start` on the card too, it reads as a range: `Dec 7 – 11`; with no due date, the start date shows like any other value. A due date with another name goes in a [custom card](#custom-cards) as `<DueDate field="closeDate" />`.
+
+Hovering a card lifts its border, Tab moves between cards with a focus ring, and Enter or Space opens one. A card the user can't move keeps its pointer and still opens. Screen readers name each card by its title and column ("Write the pricing FAQ, To do").
 
 Cards show the collection's [`admin.useAsThumbnail`](/configuration/collections#card-images) image, which defaults to the first upload field. A card with no image has no image area, so it stays compact. Set `useAsThumbnail: false` to show no images on the board.
 
@@ -94,19 +99,23 @@ With the collection's [`admin.useAsDone`](/configuration/collections#done-record
 
 ## Adding cards
 
-Users who can create documents in the collection see **+ Add** at the foot of each column. It opens an empty card with a title input, and the new document gets that column's group value:
+Users who can create documents in the collection see **+ Add** at the foot of each column, and a **+** in each column header (on hover or focus; always on touch screens) that adds at the top. A collapsed column's strip shows the same **+** on hover, which expands it. Either opens an empty card with a title input, and the new document gets that column's group value:
 
-- **Enter** saves the card and opens the next one, so several cards can be added in a row. Cards are saved one at a time, in the order they were typed.
-- **Escape** discards the card. Leaving the input saves its text, or removes the card when it is empty.
+- **Enter** saves the card and opens the next one, so several cards can be added in a row. Cards are saved one at a time, in the order they were typed. With the manual order, cards added at the top are saved above the column's first card, and the next card opens just below the one saved. On a sorted board, a card added at the top moves to its sorted place once saved.
+- **Escape**, or **Backspace** in an empty title, discards the card. Leaving the card saves it when it can, or removes it when it is empty.
 - A save that fails keeps the card and its text, shows the error, and offers **Open form**.
 
-**+ Add** opens the create form, prefilled with the column's value, instead of an inline card when a title alone can't create a document:
+A new card takes, in order: each field's `defaultValue`, the values the board's and the person's filter pin on the collection's own fields (an `equals`, or an `in` with one value, at the top level; an `or` with several branches pins nothing), then the column's value, which wins: a card added in the no-value column gets no value even under a filter on the group field. Filtered to project "Website", a new card lands in Website.
+
+A required field with no `defaultValue`, no field-level `beforeValidate` hook and no pinned value gets a small picker under the title: a list for select, radio and single relationship fields, and an input for date, number, text, email and textarea fields. The card saves once each is set, and the next card keeps the picks. Fields inside arrays and blocks don't count.
+
+**+ Add** opens the create form instead, prefilled with the column's value, the pinned values and the typed title, when a title and pickers can't create a document:
 
 - `useAsTitle` is unset, `id`, or not a top-level Text or Textarea field, or the user can't set it.
 - The collection is an upload collection, or an auth collection using the local strategy.
-- Another field is required and has no `defaultValue` and no field-level `beforeValidate` hook. Fields inside arrays and blocks don't count.
+- A required field has no picker, such as an upload, array, `hasMany` or blocks field.
 
-When the group field itself is required, **Uncategorized** always opens the form.
+When the group field itself is required, the no-value column always opens the form.
 
 ## Loading, empty and error states
 
@@ -114,23 +123,52 @@ While cards load, each column shows placeholder cards under its real header, nev
 
 ## Collapsing and hiding columns
 
-Each column's menu collapses it to a narrow strip showing its label and total, or hides it. A collapsed column still accepts dropped cards, and clicking the strip expands it. Hidden columns are listed under **Hidden** after the last column, where each can be shown again. Both are remembered per user in the board's preferences.
+Each column's menu has **Add card**, **Collapse column**, **Collapse empty columns** (every column with no cards, once) and **Hide column**, and lists hidden columns under **Show hidden (2)**. A collapsed column still accepts dropped cards, and clicking the strip expands it. Hidden columns are also listed under **Hidden** after the last column, where each can be shown again. Both are remembered per user in the board's preferences.
 
 A column with no cards shows **No cards** and still accepts dropped cards.
 
 ## Column headers
 
-Each column header shows the column's label and the total number of matching documents in it, including those not loaded yet. When the group field is a select or radio field with [option colors](/fields/select#option-colors), each option's header shows its label as a coloured pill, and options without a colour show as `gray`. **Uncategorized** always keeps a plain label.
+Each column header is 44px tall and shows the column's label and the total number of matching documents in it, including those not loaded yet, with "15 cards in To do" on hover. A select, radio or checkbox option shows as a pill in its [option color](/fields/select#option-colors), gray without one. A person (a relationship to the users collection) shows with their avatar. The no-value column keeps a plain, quieter label.
 
-A `ColumnHeader` component replaces the whole header and receives these props:
+A `ColumnHeader` component replaces the header's label and count (the **+** and menu stay) and receives these props:
 
 | Prop | Type | Behavior |
 | --- | --- | --- |
 | `column.key` | `string` | Stable key for the column. |
-| `column.label` | `string` | Label shown in the header, such as the option label or the related document's title. **Uncategorized** for documents without a value. |
-| `column.value` | `unknown` | Stored group value for the column. `undefined` for **Uncategorized**. |
-| `column.color` | `OptionColor \| undefined` | The option's colour. Set only when the group field has option colors, and never for **Uncategorized**. |
+| `column.label` | `string` | Label shown in the header, such as the option label or the related document's title. The no-value column's label for documents without a value. |
+| `column.value` | `unknown` | Stored group value for the column. `undefined` for the no-value column. |
+| `column.color` | `OptionColor \| undefined` | The option's colour. Set only when the group field has option colors, and never for the no-value column. |
+| `column.kind` | `'option' \| 'user' \| 'relation' \| undefined` | What the value is: an option, a person, or another document. |
+| `column.user` | `{ id, name?, email? } \| undefined` | The person, when `kind` is `'user'`. |
 | `count` | `number` | Total matching documents in the column, including those not loaded yet. |
+
+Start from `DefaultColumnHeader`, exported from `@frogbotai/ui/admin`, to keep the built-in label, pill, avatar and count tooltip, and put extras after the count. `ColumnTotal` adds one total for the column, such as the sum of a number field. Every `ColumnTotal` on the board joins the board's one aggregate request, and moving a card changes both columns' totals right away:
+
+```tsx
+'use client'
+
+import { ColumnTotal, DefaultColumnHeader, type BoardColumnHeaderProps } from '@frogbotai/ui/admin'
+
+export function PipelineHeader({ column, count }: BoardColumnHeaderProps) {
+  return (
+    <DefaultColumnHeader column={column} count={count}>
+      <ColumnTotal column={column} field="amount" op="sum" />
+    </DefaultColumnHeader>
+  )
+}
+```
+
+The header reads "Negotiation 15 · $12,400", with "Sum of Amount" on hover.
+
+| Prop | Component | Type | Behavior |
+| --- | --- | --- | --- |
+| `column`, `count` | `DefaultColumnHeader` | as above | The column and its count. |
+| `children` | `DefaultColumnHeader` | `ReactNode` | Shown after the count. |
+| `noun` | `DefaultColumnHeader` | `{ singular, plural }`; default `cards` | The count tooltip's noun: "15 deals in Negotiation". |
+| `column` | `ColumnTotal` | `{ key }` | The column to total. |
+| `field` | `ColumnTotal` | `string` | A number or date field's dot path. |
+| `op` | `ColumnTotal` | `'count' \| 'sum' \| 'avg' \| 'min' \| 'max'` | The total, as the list's [summary row](/admin/collection-list) writes it. |
 
 Use `OptionPill` from `@frogbotai/ui` to draw the same pill as the built-in header. It accepts these props:
 
@@ -169,3 +207,47 @@ export function StageHeader({ column, count }: StageHeaderProps) {
   components: { ColumnHeader: '/components/StageHeader#StageHeader' },
 }
 ```
+
+## Custom cards
+
+A `Card` component replaces each card's body; the board keeps the card around it. Build it from the blocks the built-in card is made of, exported from `@frogbotai/ui/admin`, so it keeps the built-in sizes, the one-line row and its **+2** overflow:
+
+| Block | Props | Renders |
+| --- | --- | --- |
+| `RecordTitle` | `row` | The done check (with [`useAsDone`](/configuration/collections#done-records)) and the `useAsTitle` value, cut after three lines. |
+| `CardField` | `row`, `field`, `label?` | One field's value as the list's cells write it: option fields as colored pills, dates, money and the rest by their kind. `label` adds the field's label before it. |
+| `CardMeta` | `children` | The one-line row. Children that don't fit fold into **+2**. |
+| `AssigneeAvatars` | `row`, `field`, `size?` | People in a relationship to the users collection, single or `hasMany`. |
+| `DueDate` | `row`, `field`, `start?` | A due date, red when overdue, amber today and tomorrow, muted when done; a range with `start`. |
+
+```tsx
+'use client'
+
+import { AssigneeAvatars, CardField, CardMeta, DueDate, RecordTitle, type BoardCardProps } from '@frogbotai/ui/admin'
+
+export function DealCard({ row }: BoardCardProps) {
+  return (
+    <>
+      <RecordTitle row={row} />
+      <CardField row={row} field="amount" />
+      <CardMeta>
+        <AssigneeAvatars row={row} field="owner" />
+        <DueDate row={row} field="closeDate" />
+        <CardField row={row} field="stage" label />
+      </CardMeta>
+    </>
+  )
+}
+```
+
+```ts
+{
+  type: 'board',
+  groupBy: 'stage',
+  defaultFields: ['amount', 'owner', 'closeDate'],
+  components: { Card: '/components/DealCard#DealCard' },
+}
+```
+
+The same blocks work in a [gallery](/admin/collection-gallery)'s `Card`.
+
