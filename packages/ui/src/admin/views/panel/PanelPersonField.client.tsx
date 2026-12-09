@@ -56,16 +56,19 @@ function PersonLabel({ email, name }: Omit<Person, 'id'>) {
 /**
  * A relationship to people, as a property row: an avatar and the name at rest, and a picker whose
  * rows show the avatar, the name and the email, with you first and marked "(you)". Typing searches
- * the name and email on the server. An empty value offers "Assign to me". People pickers are
- * relationships to an auth collection, or fields with `admin.custom.frogbot.person: true`.
+ * the name and email on the server, within the field's `filterOptions` as Payload's relationship
+ * input applies them. An empty value offers "Assign to me" when the filter lets you in. People
+ * pickers are relationships to an auth collection, or fields with `admin.custom.frogbot.person: true`.
  */
 export function PanelPersonField({ field, path, readOnly = false }: PanelPersonFieldProps) {
   const { i18n } = useTranslation();
   const t = i18n.t as Translate;
   const { user } = useAuth();
   const { config, getEntityConfig } = useConfig();
-  const { setValue, showError, value } = useField<unknown>({ path });
+  const { filterOptions, setValue, showError, value } = useField<unknown>({ path });
   const relationTo = field.relationTo as string;
+  const filter = filterOptions?.[relationTo];
+  const scope = typeof filter === 'object' ? filter : undefined;
   const target = getEntityConfig({ collectionSlug: relationTo });
   const titleField = target?.admin?.useAsTitle;
   const hasEmail =
@@ -81,7 +84,16 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
   const [loading, setLoading] = useState(false);
   const latest = useRef(0);
   const requested = useRef(new Set<string>());
-  const me = user && user.collection === relationTo ? (user as { id: Id }).id : undefined;
+  const emailQueryable = useRef(true);
+  const viewer = user && user.collection === relationTo ? (user as { id: Id }).id : undefined;
+  const [allowed, setAllowed] = useState<{ id: Id; scope: string; yes: boolean }>();
+  const scopeKey = JSON.stringify(scope ?? null);
+  const me =
+    viewer === undefined || filter === false
+      ? undefined
+      : !scope || (allowed?.id === viewer && allowed.scope === scopeKey && allowed.yes)
+        ? viewer
+        : undefined;
 
   const toPerson = useMemo(
     () =>
@@ -122,27 +134,69 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
       });
   }, [api, me, people, relationTo, selectedId, toPerson]);
 
-  const load = (term: string) => {
-    const words = term.trim();
-    const or = [
-      ...(titleField && titleField !== 'id' ? [{ [titleField]: { like: words } }] : []),
-      ...(hasEmail ? [{ email: { like: words } }] : []),
-    ];
-
+  useEffect(() => {
+    if (viewer === undefined || scopeKey === 'null') return;
     const query = qs.stringify(
-      { depth: 0, limit: LIMIT, ...(words && or.length ? { where: { or } } : {}) },
+      { depth: 0, limit: 1, where: { and: [{ id: { equals: viewer } }, JSON.parse(scopeKey)] } },
       { addQueryPrefix: true },
     );
-
-    const request = ++latest.current;
-    setLoading(true);
 
     void fetch(formatAdminURL({ apiRoute: api, path: `/${relationTo}${query}` }), {
       credentials: 'include',
     })
       .then((response) => (response.ok ? response.json() : undefined))
-      .then((result?: { docs: Record<string, unknown>[] }) => {
+      .then((result?: { docs: Record<string, unknown>[] }) =>
+        setAllowed({
+          id: viewer,
+          scope: scopeKey,
+          yes: Boolean(result?.docs.some((doc) => String(doc.id) === String(viewer))),
+        }),
+      );
+  }, [api, relationTo, scopeKey, viewer]);
+
+  const load = (term: string) => {
+    const request = ++latest.current;
+
+    if (filter === false) {
+      setFound([]);
+      setLoading(false);
+
+      return;
+    }
+
+    const words = term.trim();
+    const withEmail = hasEmail && emailQueryable.current;
+    const or = [
+      ...(titleField && titleField !== 'id' ? [{ [titleField]: { like: words } }] : []),
+      ...(withEmail ? [{ email: { like: words } }] : []),
+    ];
+
+    const match = words && or.length ? { or } : undefined;
+    const where = match && scope ? { and: [scope, match] } : (match ?? scope);
+    const query = qs.stringify(
+      { depth: 0, limit: LIMIT, ...(where ? { where } : {}) },
+      { addQueryPrefix: true },
+    );
+
+    setLoading(true);
+
+    void fetch(formatAdminURL({ apiRoute: api, path: `/${relationTo}${query}` }), {
+      credentials: 'include',
+    })
+      .then(
+        async (response): Promise<'retry' | undefined | { docs: Record<string, unknown>[] }> => {
+          if (response.status === 400 && withEmail && match) {
+            emailQueryable.current = false;
+
+            return 'retry';
+          }
+
+          return response.ok ? response.json() : undefined;
+        },
+      )
+      .then((result) => {
         if (request !== latest.current) return;
+        if (result === 'retry') return load(term);
         const docs = result?.docs ?? [];
 
         setPeople((known) => ({

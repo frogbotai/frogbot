@@ -6,7 +6,20 @@ export type QuickPick = {
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTHS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -156,7 +169,7 @@ function readDay(text: string, now: Date, locale: string): Date | null | undefin
 
   if (named) {
     const [monthWord, dayText] = /^\d/.test(named[1]) ? [named[2], named[1]] : [named[1], named[2]];
-    const month = MONTHS.findIndex((name) => monthWord.length >= 3 && monthWord.startsWith(name));
+    const month = MONTHS.findIndex((full) => monthWord.length >= 3 && full.startsWith(monthWord));
     if (month < 0) return undefined;
 
     return validDay(named[3] ? Number(named[3]) : now.getFullYear(), month, Number(dayText));
@@ -168,28 +181,64 @@ function readDay(text: string, now: Date, locale: string): Date | null | undefin
 /**
  * Reads a typed date in English: "today", "tomorrow", "fri", "next mon", "dec 9", "9 dec 2027",
  * "12/9" (in the locale's day and month order), "2026-12-09", with an optional time such as
- * "3pm", "9:30" or "15:00". A time alone applies to `base`, else today. Anything else is
+ * "3pm", "9:30" or "15:00". A time alone applies to `base`, else today; on a date-only field
+ * (`withTime: false`) the base's day is its UTC date, the day Payload stored. Anything else is
  * `undefined`.
  */
 export function parseTypedDate(
   text: string,
-  { base, locale = 'en-US', now }: { base?: Date | null; locale?: string; now: Date },
+  {
+    base,
+    locale = 'en-US',
+    now,
+    withTime = true,
+  }: { base?: Date | null; locale?: string; now: Date; withTime?: boolean },
 ): undefined | { date: Date; hasTime: boolean } {
   const read = readTime(text.trim());
   if (!read) return undefined;
   const day = readDay(read.rest, now, locale);
   if (day === undefined) return undefined;
   if (day === null && !read.time) return undefined;
-  const date = day ?? startOfDay(base ?? now);
+  const baseDay =
+    base && !withTime
+      ? new Date(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate())
+      : startOfDay(base ?? now);
+
+  const date = day ?? baseDay;
 
   if (read.time) date.setHours(read.time.hours, read.time.minutes, 0, 0);
 
   return { date, hasTime: Boolean(read.time) };
 }
 
+const wallClock = (date: Date) =>
+  Date.UTC(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds(),
+  );
+
+function fromWallClock(time: number): Date {
+  const wall = new Date(time);
+
+  return new Date(
+    wall.getUTCFullYear(),
+    wall.getUTCMonth(),
+    wall.getUTCDate(),
+    wall.getUTCHours(),
+    wall.getUTCMinutes(),
+    wall.getUTCSeconds(),
+    wall.getUTCMilliseconds(),
+  );
+}
+
 /**
  * Keeps a start and end pair in order when one of them changes: a start moved past the end moves
- * the end by as much (the duration stays), and an end set before the start swaps the two, as in
+ * the end by as much on the local clock (the duration stays, across DST too), and an end set before the start swaps the two, as in
  * Asana. Returns the pair to save.
  */
 export function pairRange({
@@ -207,7 +256,8 @@ export function pairRange({
 
   if (changed === 'end') return { end: start, start: end };
 
-  const delta = previous ? start.getTime() - previous.getTime() : start.getTime() - end.getTime();
+  const delta = wallClock(start) - wallClock(previous ?? end);
+  const moved = fromWallClock(wallClock(end) + Math.max(delta, 0));
 
-  return { end: new Date(Math.max(end.getTime() + Math.max(delta, 0), start.getTime())), start };
+  return { end: moved.getTime() < start.getTime() ? start : moved, start };
 }

@@ -196,7 +196,7 @@ function PickerHeader({ children, className, state }: ContainerProps & { state: 
     if (event.key !== 'Enter') return;
     event.preventDefault();
     event.stopPropagation();
-    const parsed = parseTypedDate(typed, { base: current, locale: i18n.language, now });
+    const parsed = parseTypedDate(typed, { base: current, locale: i18n.language, now, withTime });
 
     if (!parsed) {
       setInvalid(false);
