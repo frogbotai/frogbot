@@ -298,6 +298,7 @@ test.describe('view toolbar', () => {
     await expect
       .poll(() => focused('.fb-record-panel input, .fb-record-panel textarea'))
       .toBe(true);
+
     await page.keyboard.press('Escape');
     await expect.poll(() => focused('.fb-record-panel')).toBe(true);
     await page.keyboard.press('Escape');
