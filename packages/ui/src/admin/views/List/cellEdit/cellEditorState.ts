@@ -107,3 +107,25 @@ export function rowFormState(values: Data, paths: string[]): { data: Data; state
 
   return { data, state };
 }
+
+/**
+ * Sends a cell's save as its own multipart `PATCH`, the body Payload's form sends, rather than
+ * through the form's request queue, which a form-state refresh lost while offline can hold so a
+ * Retry never goes out. Resolves `undefined` when the request never reached the server.
+ */
+export function patchCell(
+  action: string,
+  language: string,
+  data: Record<string, unknown>,
+): Promise<Response | undefined> {
+  const body = new FormData();
+
+  body.set('_payload', JSON.stringify(data));
+
+  return fetch(action, {
+    body,
+    credentials: 'include',
+    headers: { 'Accept-Language': language },
+    method: 'PATCH',
+  }).catch(() => undefined);
+}

@@ -286,6 +286,12 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
   await amount.click();
   await expect(editor(amount).locator('input')).toBeFocused();
   await page.context().setOffline(true);
+
+  const offlineRefresh = page.waitForEvent(
+    'requestfailed',
+    (request) => request.method() === 'POST' && Boolean(request.headers()['next-action']),
+  );
+
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('42');
   await page.keyboard.press('Enter');
@@ -294,6 +300,7 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
 
   await expect(message).toContainText('Not saved — offline.');
   await expect(editor(amount).locator('input')).toHaveValue('42');
+  await offlineRefresh;
 
   await page.context().setOffline(false);
   await page.waitForFunction(() => navigator.onLine);

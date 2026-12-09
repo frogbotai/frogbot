@@ -17,6 +17,7 @@ import type { ClientField, Where } from 'payload';
 import { type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { patchPreference } from '../../preferences.js';
 import { headerAccessor } from '../grid/grid.js';
 import { GroupSubtotals } from './GroupSubtotals.client.js';
@@ -120,6 +121,7 @@ export function ListSummary({
   const { config } = useConfig();
   const { serverFunction } = useServerFunctions();
   const { i18n } = useTranslation();
+  const dates = useRecordDateContext();
   const { columns: tableColumns } = useTableColumns();
   const target = useTableTarget(containerRef);
   const locale = useLocale();
@@ -210,7 +212,7 @@ export function ListSummary({
                     value={
                       operation && values
                         ? formatSummary({
-                            dateFormat: config.admin.dateFormat,
+                            dates,
                             field,
                             i18n,
                             kind: column.kind,

@@ -281,7 +281,7 @@ test('moving through chat, Settings, and a board labels each page without a relo
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain('Users - FrogBot');
   await recordTitles(page);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/create$`));
   await expect(composerInput(page)).toBeVisible();
@@ -357,7 +357,7 @@ test('a custom view that sets no label shows only the Dashboard crumb', async ({
   await expectTabTitle(page, 'Users');
   await recordTitles(page);
 
-  await sidebar(page).getByRole('button', { name: 'Reports', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'Reports', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
   await expectLabel(page);
@@ -375,7 +375,7 @@ test('a labelled custom view follows its label and clears it on an unlabelled vi
   await expectTabTitle(page, 'Users');
   await recordTitles(page);
 
-  await sidebar(page).getByRole('button', { name: 'Insights', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'Insights', exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`${insightsPath}$`));
   await expect(page.getByRole('heading', { name: 'Insights' })).toBeVisible();
@@ -384,7 +384,7 @@ test('a labelled custom view follows its label and clears it on an unlabelled vi
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain('Users - FrogBot');
 
   await recordTitles(page);
-  await sidebar(page).getByRole('button', { name: 'Reports', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'Reports', exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`${reportsPath}$`));
   await expectLabel(page);
@@ -414,10 +414,7 @@ test('moving between threads follows the new label despite identical server meta
 });
 
 test('saving a new task labels its edit page with the task title', async ({ page }) => {
-  await openFirstPage(page, `/collections/${tasksSlug}`);
-  await expectViewTitle(page, 'Tasks');
-
-  await page.locator('#create-new-doc').click();
+  await openFirstPage(page, `/collections/${tasksSlug}/create`);
 
   await expectTabTitle(page, 'Create New');
   await recordTitles(page);
@@ -453,7 +450,7 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
 
   await openFirstPage(page, `/collections/${usersSlug}`);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
   await expectLabel(page);
@@ -525,7 +522,7 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain(`${renamedTitle} - FrogBot`);
 
   await recordTitles(page);
-  await sidebar(page).getByRole('button', { name: 'Insights', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'Insights', exact: true }).click();
 
   await expectLabel(page, 'Insights');
   await expectTabTitle(page, 'Insights');
@@ -543,7 +540,7 @@ test('a new chat is listed first under Today in Recents while its reply is held'
   await createChat(page, threadTitle);
   await openFirstPage(page, `/collections/${usersSlug}`);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
   await expect(composerInput(page)).toBeVisible();
 
   await send(page, firstMessage);
@@ -590,7 +587,7 @@ test('New Chat after a new thread clears the screen and sends the next message t
 
   await openFirstPage(page, `/collections/${usersSlug}`);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
 
@@ -605,7 +602,7 @@ test('New Chat after a new thread clears the screen and sends the next message t
   await expectTabTitle(page, placeholderTitle);
   await recordTitles(page);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/create$`));
   await expect(page.getByText('Here is the summary.', { exact: true })).toHaveCount(0);
@@ -660,7 +657,7 @@ test('Back after New Chat from a new thread shows the first conversation again',
 
   await openFirstPage(page, `/collections/${usersSlug}`);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
 
@@ -675,7 +672,7 @@ test('Back after New Chat from a new thread shows the first conversation again',
   await expectTabTitle(page, placeholderTitle);
   await recordTitles(page);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/create$`));
   await expect(chatView(page).getByText('Here is the summary.', { exact: true })).toHaveCount(0);
@@ -726,7 +723,7 @@ test('a navigation replaced before it finishes never shows its label', async ({ 
 
   await collectionsNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
   await tasksRequest;
-  await sidebar(page).getByRole('button', { name: 'Reports', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'Reports', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
   await expectLabel(page);
@@ -756,7 +753,7 @@ test('the first conversation stays on screen after a new chat moves to its threa
 
   await openFirstPage(page, `/collections/${usersSlug}`);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
 
@@ -792,7 +789,7 @@ test('a message sent right after the first reply continues the same chat', async
 
   await openFirstPage(page, `/collections/${usersSlug}`);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
 
@@ -827,7 +824,7 @@ test('a reply streaming on the new thread page stays on screen until it finishes
 
   await openFirstPage(page, `/collections/${usersSlug}`);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
 
@@ -866,7 +863,7 @@ test('stopping the first reply keeps the new chat and continues it with the next
 
   await openFirstPage(page, `/collections/${usersSlug}`);
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
 
@@ -908,7 +905,7 @@ test('Back from a new thread returns to the page before the new chat and Forward
 
   await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
 
-  await sidebar(page).getByRole('button', { name: 'New Chat', exact: true }).click();
+  await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
 

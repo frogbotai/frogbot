@@ -1,10 +1,16 @@
 'use client';
 
-import { useField, useTranslation } from '@payloadcms/ui';
+import { useConfig, useField, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 
-import { formatShortDate, isDayOnly } from '../../../fields/shortDate.js';
+import { type WeekDay, weekStartFor } from '../../../../calendar/core/locale.js';
+import {
+  formatRecordDate,
+  readDateSettings,
+  type RecordDateField,
+} from '../../../fields/formatRecordDate.js';
+import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { CellPopover } from './CellPopover.client.js';
 import { dateValue, dayKey, parseDateInput, readDay } from './dateInput.js';
 import type { CellMenuDone } from './OptionMenu.client.js';
@@ -14,6 +20,14 @@ type DateField = ClientField & {
   required?: boolean;
   timezone?: unknown;
 };
+
+function isDayOnly(field: ClientField): boolean {
+  const { admin, type } = field as DateField;
+
+  return (
+    type === 'date' && [undefined, 'default', 'dayOnly'].includes(admin?.date?.pickerAppearance)
+  );
+}
 
 /**
  * Whether a date field edits through `DateMenu`: a day, or a day and time, saved in the viewer's
@@ -35,9 +49,9 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-function monthDays(month: Date): Date[] {
+function monthDays(month: Date, weekStart: WeekDay): Date[] {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
-  const start = addDays(first, -first.getDay());
+  const start = addDays(first, -((first.getDay() - weekStart + 7) % 7));
 
   return Array.from({ length: 42 }, (_, index) => addDays(start, index));
 }
@@ -77,6 +91,14 @@ export function DateMenu({
   const dateField = field as DateField;
   const withTime = dateField.admin?.date?.pickerAppearance === 'dayAndTime';
   const { i18n } = useTranslation();
+  const dateContext = useRecordDateContext();
+  const { config } = useConfig();
+  const weekStart = weekStartFor(i18n.language, {
+    configured: readDateSettings(config.admin).weekStartsOn,
+    dateFNS: i18n.dateFNS,
+  });
+
+  const weekdays = [...WEEKDAYS.slice(weekStart), ...WEEKDAYS.slice(0, weekStart)];
   const { setValue, value } = useField<null | string>({ path });
   const selected = readDay(value, { dayOnly: !withTime });
   const [month, setMonth] = useState(() => selected ?? new Date());
@@ -137,7 +159,7 @@ export function DateMenu({
   if (settling) {
     return (
       <span className="fb-cell-menu__value">
-        {formatShortDate(value, { locale: i18n.language }) ?? ''}
+        {formatRecordDate(value, { ...dateContext, field: field as RecordDateField })?.text ?? ''}
       </span>
     );
   }
@@ -211,12 +233,12 @@ export function DateMenu({
           </button>
         </div>
         <div className="fb-date-menu__grid" role="grid">
-          {WEEKDAYS.map((day, index) => (
+          {weekdays.map((day, index) => (
             <span aria-hidden className="fb-date-menu__weekday" key={index}>
               {day}
             </span>
           ))}
-          {monthDays(month).map((day) => (
+          {monthDays(month, weekStart).map((day) => (
             <button
               aria-pressed={selected !== undefined && dayKey(day) === dayKey(selected)}
               className="fb-date-menu__day fb-slide-none"

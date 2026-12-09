@@ -15,6 +15,9 @@ import type { ViewTypes } from 'payload';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
+import { CreateDefaultsProvider } from './controls/createDefaults.client.js';
+import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
+import type { ViewDefaults } from './controls/toolbarState.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
 import { ListSkeleton } from './List/ListSkeleton.js';
 import { RecordPanel } from './panel/RecordPanel.client.js';
@@ -38,7 +41,13 @@ export type CollectionViewFrameProps = {
   collectionSlug: string;
   /** Payload list controls props the list view passes through, such as rendered filters. */
   controls?: Partial<ViewControlsProps>;
+  /** The collection's own `CreateButton`, in place of the create button named for the record. */
+  CreateButton?: ReactNode;
+  /** The create button's label, `New task`. */
+  createLabel: string;
   Description?: ReactNode;
+  /** The view's own choices for the toolbar's `Display` menu, such as the list's row height. */
+  displayOptions?: ReactNode;
   enableColumns: boolean;
   enableSort?: boolean;
   /** Below the view, such as the list's page controls. */
@@ -53,6 +62,7 @@ export type CollectionViewFrameProps = {
   /** The view's own `NoResults` component, for client views that say why they're empty. */
   CustomNoResults?: ReactNode;
   isEmpty: boolean;
+  /** Collection actions for the toolbar's menu, such as AI bulk runs. View actions go in `viewMenuItems`. */
   listMenuItems?: ReactNode[];
   manualSortField?: string;
   newDocumentURL: string;
@@ -63,6 +73,10 @@ export type CollectionViewFrameProps = {
   TitleActions?: ReactNode[];
   Toolbar?: ReactNode[];
   type: string;
+  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
+  viewDefaults?: ViewDefaults;
+  /** The active view's own actions, in the menu on its tab. */
+  viewMenuItems?: ReactNode[];
   viewType?: ViewTypes;
 };
 
@@ -76,7 +90,9 @@ export type CollectionViewFrameProps = {
 export function CollectionViewFrame(props: CollectionViewFrameProps) {
   return (
     <RecordPanelProvider collectionSlug={props.collectionSlug}>
-      <Frame {...props} />
+      <CreateDefaultsProvider>
+        <Frame {...props} />
+      </CreateDefaultsProvider>
     </RecordPanelProvider>
   );
 }
@@ -182,6 +198,11 @@ function Frame(props: CollectionViewFrameProps) {
     <div className="list-header__actions">{props.HeaderActions}</div>
   ) : null;
 
+  const menu = [
+    ...(props.tabs.length > 1 ? [] : (props.viewMenuItems ?? [])),
+    ...(props.listMenuItems ?? []),
+  ];
+
   const slots = useMemo(
     () => ({ Loading: props.CustomLoading, NoResults: props.CustomNoResults }),
     [props.CustomLoading, props.CustomNoResults],
@@ -224,7 +245,11 @@ function Frame(props: CollectionViewFrameProps) {
               <div className={`${baseClass}__tabs-row`}>
                 {hasTabs ? (
                   <ViewLoadingContext value={loading.start}>
-                    <ViewTabs collectionSlug={props.collectionSlug} tabs={tabs} />
+                    <ViewTabs
+                      collectionSlug={props.collectionSlug}
+                      menuItems={props.viewMenuItems}
+                      tabs={tabs}
+                    />
                   </ViewLoadingContext>
                 ) : null}
                 {!isTrash && (titleActions || headerActions) ? (
@@ -241,13 +266,25 @@ function Frame(props: CollectionViewFrameProps) {
           beforeActions={props.Toolbar}
           collectionConfig={collectionConfig}
           collectionSlug={props.collectionSlug}
+          disableQueryPresets
+          displayOptions={props.displayOptions}
           enableColumns={props.enableColumns}
+          enableGroupBy={props.type !== 'calendar'}
           enableSort={props.enableSort}
-          hasCreatePermission={props.hasCreatePermission && !props.hasCreateButton && !isTrash}
+          hasCreatePermission={false}
           hasDeletePermission={props.hasDeletePermission}
-          listMenuItems={props.listMenuItems?.length ? props.listMenuItems : undefined}
+          layoutToggle={
+            isTrash
+              ? undefined
+              : (props.CreateButton ??
+                (props.hasCreatePermission ? (
+                  <CreateRecordButton label={props.createLabel} />
+                ) : undefined))
+          }
+          listMenuItems={menu.length ? menu : undefined}
           manualSortField={props.manualSortField}
           newDocumentURL={props.newDocumentURL}
+          viewDefaults={props.viewDefaults}
           viewType={props.viewType}
           {...props.controls}
         />

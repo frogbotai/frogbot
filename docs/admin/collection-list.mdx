@@ -115,7 +115,7 @@ Each column starts at a width that suits its field: 320 px for the title, 96 px 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `rowHeight` | `'compact' \| 'default' \| 'tall' \| number` | `'default'` | The height rows start at: `'compact'` 32 px, `'default'` 36 px, `'tall'` 56 px with text on two lines, or pixels rounded and clamped to 28–128. Each person can pick their own height under **Row height**, which shows "Default (N px)" for a number. |
+| `rowHeight` | `'compact' \| 'default' \| 'tall' \| number` | `'default'` | The height rows start at: `'compact'` 32 px, `'default'` 36 px, `'tall'` 56 px with text on two lines, or pixels rounded and clamped to 28–128. Each person can pick their own height in the toolbar's **Display** menu, which shows "Default (N px)" for a number. |
 | `color` | `string` | — | A `select` or `radio` field whose option color draws a 4 px pill at each row's left edge, as on the board, calendar and timeline. An empty or unlisted value draws none. |
 
 ```ts
@@ -132,7 +132,7 @@ Below 768 px each record is a two-line row instead of a table: the title on top 
 | --- | --- |
 | Tap a row | Opens the record |
 | Long-press a row | Selects it; checkboxes show on every row until nothing is selected, and a tap then selects instead of opening |
-| **Row height** › **On phones** › **Table** | Shows the full table instead, saved for that person and view |
+| **View options** › **On phones** › **Table** | Shows the full table instead, saved for that person and view |
 
 Column order decides what the second line shows, so put the columns people scan first right after the title.
 
@@ -199,7 +199,7 @@ export const Deals: CollectionConfig = {
 
 `count` counts the records, whatever the column. Startup fails on a path that isn't a field, a pairing the field can't take, or a field that is hidden or has its own `access.read`: the footer leaves those columns out by design, so they have no total for anyone. Filtering on a field with its own `access.read` keeps the other columns' totals for a user its rule allows.
 
-Totals use the column's format: money and percent fields keep their currency and precision, other numbers and counts follow the admin language, and dates use the field's display format. A column with no value shows nothing, and `0` shows as `0`.
+Totals use the column's format: money and percent fields keep their currency and precision, other numbers and counts follow the admin language, and dates read as the column's cells do. Date cells follow the app's [date settings](/admin/overview#dates): the field's `displayFormat`, then the root `admin.dateFormat`, then FrogBot's short form. A column with no value shows nothing, and `0` shows as `0`.
 
 ### Changing a total
 

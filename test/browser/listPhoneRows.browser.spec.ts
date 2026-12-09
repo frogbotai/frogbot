@@ -94,11 +94,11 @@ test('tapping a row opens the record, and a long press selects it instead', asyn
   await expect(page).toHaveURL(/record=/);
 });
 
-test('the Row height menu switches phones back to the table, saved per view', async ({ page }) => {
+test('View options switches phones back to the table, saved per view', async ({ page }) => {
   await page.goto(list);
   await expect(rows(page).first()).toBeVisible();
 
-  await page.getByRole('button', { name: /Row height/ }).click();
+  await page.locator('#view-options').click();
   await page.getByRole('menuitemradio', { name: 'Table' }).click();
 
   await expect(grid(page).locator('.table thead').first()).toBeVisible();
@@ -107,19 +107,19 @@ test('the Row height menu switches phones back to the table, saved per view', as
   await page.reload();
   await expect(grid(page).locator('.table thead').first()).toBeVisible();
 
-  await page.getByRole('button', { name: /Row height/ }).click();
+  await page.locator('#view-options').click();
   await page.getByRole('menuitemradio', { name: 'Rows' }).click();
 
   await expect(grid(page).locator('.table thead')).toBeHidden();
   await expect.poll(async () => (await storedPreference(page)).phoneLayout).toBeUndefined();
 });
 
-test('the phone choices stay out of the Row height menu on a wide screen', async ({ page }) => {
+test('the phone choices stay out of the Display menu on a wide screen', async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 1280 });
   await page.goto(list);
   await expect(rows(page).first()).toBeVisible();
 
-  await page.getByRole('button', { name: /Row height/ }).click();
+  await page.locator('#toggle-display').click();
   await expect(page.getByRole('menuitemradio', { name: 'Compact' })).toBeVisible();
   await expect(page.getByText('On phones')).toBeHidden();
 });

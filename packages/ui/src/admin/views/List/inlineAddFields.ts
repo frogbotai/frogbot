@@ -6,7 +6,7 @@ import type {
 } from 'payload';
 import { fieldAffectsData, fieldIsVirtual, flattenTopLevelFields } from 'payload/shared';
 
-import { blockingFieldPaths, canCreateField } from '../Board/inlineAdd.js';
+import { canCreateField, collectRequired } from '../Board/inlineAdd.js';
 import { getPath } from '../cells.js';
 import { newRecordData, type WhereDefaultField } from '../groups/whereDefaults.js';
 import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
@@ -87,7 +87,9 @@ export function resolveInlineAdd({
     return { hasMany: 'hasMany' in found && found.hasMany === true };
   };
 
-  const required = blockingFieldPaths(collectionConfig.fields, new Set([titlePath]));
+  const required = collectRequired(collectionConfig.fields, new Set([titlePath])).map(
+    ({ path }) => path,
+  );
 
   return (group) => {
     const data = newRecordData({ field, group, where });

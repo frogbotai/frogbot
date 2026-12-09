@@ -293,7 +293,7 @@ export function Timeline<T extends TimelineItem>({
     onOpen?.(item, keyboard);
   };
 
-  const renderTimelineBar = (bar: TimelineBar<T>) => {
+  const renderTimelineBar = (bar: TimelineBar<T>, band: number) => {
     const { item } = bar;
     const editable = canEdit(item);
     const edges: TimelineEdge[] =
@@ -318,6 +318,8 @@ export function Timeline<T extends TimelineItem>({
         aria-current={isCurrent?.(item) || undefined}
         className={classes.filter(Boolean).join(' ')}
         data-id={item.id}
+        data-record-id={item.id}
+        data-record-order={band * 10000 + bar.first}
         key={item.id}
         onClick={open(item)}
         onKeyDown={onKeyDown(item)}
@@ -388,7 +390,7 @@ export function Timeline<T extends TimelineItem>({
                 </span>
               ))}
             </div>
-            {bands.map((band) => {
+            {bands.map((band, bandIndex) => {
               const layout = layoutTimelineBars(
                 timeline.items.filter((item) => getBand(item) === band.key),
                 range,
@@ -435,7 +437,7 @@ export function Timeline<T extends TimelineItem>({
                             }}
                           />
                         ))
-                      : layout.bars.map(renderTimelineBar)}
+                      : layout.bars.map((bar) => renderTimelineBar(bar, bandIndex))}
                   </div>
                 </Fragment>
               );

@@ -19,6 +19,7 @@ import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewSetup } from '../viewSetup.js';
+import { resolveWeekStart } from '../weekStart.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
 import { resolveTooltipFields } from './tooltipFields.js';
 
@@ -143,6 +144,7 @@ export async function TimelineView(input: AdminViewServerProps) {
           i18n: req.i18n,
           paths: timeline.defaultFields,
         })}
+        weekStartsOn={resolveWeekStart(req)}
       />
     </CollectionViewShell>
   );

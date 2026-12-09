@@ -6,6 +6,7 @@ export { FrogBotNav, type FrogBotNavProps } from '../elements/Nav/index.js';
 export { RecentsSection, type RecentsSectionProps } from '../elements/Nav/RecentsSection.js';
 export { RenderServerComponent } from '../elements/RenderServerComponent.js';
 export { SignInButtons } from '../elements/SignInButtons/index.js';
+export { ViewerTimeProvider, type ViewerTimeProviderProps } from '../fields/ViewerTime/index.js';
 export { FrogBotIcon } from '../graphics/FrogBotIcon.js';
 export { FrogBotLogo } from '../graphics/FrogBotLogo.js';
 export { DefaultTemplate, type DefaultTemplateProps } from '../templates/Default/index.js';

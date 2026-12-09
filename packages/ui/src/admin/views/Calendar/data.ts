@@ -1,6 +1,9 @@
+import { TZDate } from '@date-fns/tz';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ColumnPreference, FlattenedField } from 'payload';
 
+import { parseCalendarDate } from '../../../calendar/core/index.js';
+import { type CalendarCreate, createCalendarRange } from '../../../calendar/useCalendar.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 
 const eventBorderColors: Record<OptionColor, string> = {
@@ -164,4 +167,34 @@ export function getRangeWhere({
       },
     ],
   };
+}
+
+/**
+ * What the toolbar's create button fills in on a calendar: the selected day at the next round hour,
+ * one hour long, or just the day for a day-only field.
+ */
+export function calendarCreateRange({
+  date,
+  dateOnly,
+  endDateOnly,
+  now,
+  timeZone,
+}: {
+  date: string;
+  dateOnly?: boolean;
+  endDateOnly?: boolean;
+  now: number;
+  timeZone: string;
+}): CalendarCreate {
+  const day = parseCalendarDate(date, timeZone);
+  const hour = Math.min(new TZDate(now, timeZone).getHours() + 1, 23);
+  const start = new TZDate(day.getFullYear(), day.getMonth(), day.getDate(), hour, 0, 0, timeZone);
+
+  return createCalendarRange(
+    start.toISOString(),
+    new Date(start.getTime() + 3_600_000).toISOString(),
+    60,
+    timeZone,
+    { dateOnly, endDateOnly },
+  );
 }

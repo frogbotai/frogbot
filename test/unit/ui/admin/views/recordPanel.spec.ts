@@ -110,29 +110,35 @@ describe('record panel fields', () => {
 });
 
 describe('redirectRecordParam', () => {
-  const config = (panel: unknown) => {
+  const config = (panel: unknown, slug = 'notes') => {
     const admin: SanitizedCollectionConfig['admin'] = { custom: { frogbot: { panel } } };
 
-    return { admin, slug: 'notes' } as SanitizedCollectionConfig;
+    return { admin, slug } as SanitizedCollectionConfig;
   };
+
+  const companies = config(false, 'companies');
+  const projects = config({ width: 560 }, 'projects');
 
   it('sends ?record to the edit page only when the panel is off', () => {
     const redirect = vi.fn();
 
     redirectRecordParam({
       collectionConfig: config(false),
+      collections: [],
       record: '4 2',
       redirect,
     });
 
     redirectRecordParam({
       collectionConfig: config({ width: 560 }),
+      collections: [],
       record: '9',
       redirect,
     });
 
     redirectRecordParam({
       collectionConfig: config(false),
+      collections: [],
       record: undefined,
       redirect,
     });
@@ -143,9 +149,40 @@ describe('redirectRecordParam', () => {
   it.each(['.', '..'])('does not redirect ?record=%s, a path step rather than an id', (record) => {
     const redirect = vi.fn();
 
-    redirectRecordParam({ collectionConfig: config(false), record, redirect });
+    redirectRecordParam({ collectionConfig: config(false), collections: [], record, redirect });
 
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('sends ?record=<slug>:<id> to that edit page when either collection has no panel', () => {
+    const redirect = vi.fn();
+    const collections = [config({ width: 560 }), companies, projects];
+
+    redirectRecordParam({
+      collectionConfig: config({ width: 560 }),
+      collections,
+      record: 'companies:9',
+      redirect,
+    });
+
+    redirectRecordParam({
+      collectionConfig: config(false),
+      collections,
+      record: 'projects:4',
+      redirect,
+    });
+
+    redirectRecordParam({
+      collectionConfig: config({ width: 560 }),
+      collections,
+      record: 'projects:5',
+      redirect,
+    });
+
+    expect(redirect.mock.calls).toEqual([
+      ['/collections/companies/9'],
+      ['/collections/projects/4'],
+    ]);
   });
 });
 
