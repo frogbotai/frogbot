@@ -8,8 +8,6 @@ import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { getItemDays, type TimelineDateOnly } from '../../../timeline/core.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
-import { isShortDate } from '../../fields/shortDate.js';
-import { ShortDateCell } from '../../fields/ShortDateCell/index.client.js';
 import { getPath } from '../cells.js';
 import type { TimelineRow } from './TimelineView.client.js';
 
@@ -111,10 +109,8 @@ export function BarField({
     );
   }
 
-  const Cell = isShortDate(field) ? ShortDateCell : FieldCell;
-
   return (
-    <Cell
+    <FieldCell
       cellData={value}
       collectionSlug={collectionSlug}
       field={field}

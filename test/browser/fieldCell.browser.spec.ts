@@ -9,11 +9,17 @@ const marked = {
   status: 'backlog',
   channel: 'slack',
   dueAt: `${day}T12:00:00.000Z`,
+  endsAt: `${day}T15:00:00.000Z`,
 };
 
-const plain = { title: 'File the report', status: 'backlog', dueAt: `${day}T15:00:00.000Z` };
+const plain = {
+  title: 'File the report',
+  status: 'backlog',
+  dueAt: `${day}T15:00:00.000Z`,
+  endsAt: `${day}T18:00:00.000Z`,
+};
 
-const calendarPath = `/collections/${tasksSlug}/calendar?mode=month&date=${day}T00:00:00.000Z`;
+const calendarPath = `/collections/${tasksSlug}/calendar?mode=day&date=${day}T00:00:00.000Z`;
 
 async function expectBadge(scope: Locator) {
   const badge = scope.locator('.channel-cell');
@@ -65,7 +71,7 @@ test('a Calendar event shows the channel badge', async ({ page }) => {
 
   await expectBadge(event);
 
-  await expect(event.locator('.collection-calendar__field', { hasText: /^Status/ })).toContainText(
+  await expect(event.locator('.collection-calendar__field-value[title="Status"]')).toContainText(
     'Backlog',
   );
 });

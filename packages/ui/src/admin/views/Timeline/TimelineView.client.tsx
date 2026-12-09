@@ -14,6 +14,7 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
 import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
+import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
 import { useIsMobile } from '../../../hooks/use-mobile.js';
@@ -107,6 +108,7 @@ export function TimelineViewClient({
   startRequired,
   unscheduledShown,
   viewSlug,
+  weekStartsOn,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
   /** The band column width the user last chose, in px. */
@@ -142,6 +144,7 @@ export function TimelineViewClient({
   /** Whether the tray already opened itself once for this user and view. */
   unscheduledShown: boolean;
   viewSlug: string;
+  weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
@@ -257,6 +260,8 @@ export function TimelineViewClient({
   });
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed') return;
+
     if (event.type === 'deleted') {
       setRows((current) => current.filter((item) => item.id !== String(event.id)));
 
@@ -549,6 +554,7 @@ export function TimelineViewClient({
             modes={modes}
             status={states.status}
             timeZone={timeZone}
+            weekStartsOn={weekStartsOn}
           />
         ) : null}
         {tray.pill}

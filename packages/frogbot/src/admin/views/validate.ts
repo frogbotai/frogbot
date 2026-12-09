@@ -24,7 +24,17 @@ const CARD_KEYS = ['thumbnailFit', 'useAsThumbnail'];
 /** The keys each view type takes, besides the shared ones. */
 export const VIEW_KEYS: Record<CollectionView['type'], readonly string[]> = {
   board: [...CARD_KEYS, 'collapsed', 'color', 'groupBy', 'pagination'],
-  calendar: ['color', 'defaultMode', 'end', 'modes', 'snap', 'start'],
+  calendar: [
+    'color',
+    'defaultDuration',
+    'defaultMode',
+    'end',
+    'hourHeight',
+    'modes',
+    'snap',
+    'start',
+    'workHours',
+  ],
   custom: ['component', 'shell'],
   gallery: [...CARD_KEYS, 'pagination'],
   list: ['editable', 'groupBy', 'pagination', 'summary'],

@@ -1,6 +1,5 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
   RelationshipProvider,
   useConfig,
@@ -12,44 +11,38 @@ import {
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
-import type { ClientCollectionConfig, Column } from 'payload';
 import type { ComponentType } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import {
   getFloatingRange,
   getVisibleRange,
+  shownDays,
   stepCalendarDate,
 } from '../../../calendar/core/index.js';
+import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
-import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
-import { FieldCell } from '../../fields/FieldCell/index.client.js';
+import { useWidth } from '../../../calendar/useWidth.js';
 import { getPath, setPath } from '../cells.js';
-import { type Translate } from '../notify.js';
-import {
-  toggleRecord,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../panel/RecordPanelProvider.client.js';
+import { type Translate, useNotify } from '../notify.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
-import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
+import {
+  CalendarDocumentEvent,
+  type CalendarEventProps,
+  type Row,
+} from './CalendarEvent.client.js';
+import { useSaveCalendarPreference } from './CalendarPreference.client.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
-
-type Row = Record<string, unknown> & {
-  color?: string;
-  end?: string;
-  id: string;
-  start: string;
-};
 
 function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
   return values.reduce<Record<string, unknown>>((result, value) => {
@@ -67,98 +60,47 @@ function mergePaths(...values: Record<string, unknown>[]): Record<string, unknow
   }, {});
 }
 
-function CalendarDocumentEvent({
-  cardColumns,
-  collectionConfig,
-  collectionSlug,
-  Event,
-  row,
-}: {
-  cardColumns: Column[];
-  collectionConfig: ClientCollectionConfig;
-  collectionSlug: string;
-  Event?: ComponentType<{ row: Row }>;
-  row: Row;
-}) {
-  const panel = useRecordPanel();
-  const selected = panel.openId === String(row.id);
-  const done = isRecordDone(row, getUseAsDone(collectionConfig));
-  const { i18n } = useTranslation();
-  const { config } = useConfig();
-  const title = formatDocTitle({
-    collectionConfig,
-    data: row,
-    dateFormat: config.admin.dateFormat,
-    i18n,
-  });
-
-  return (
-    <div
-      className={recordClassName({ done, selected })}
-      data-record-id={String(row.id)}
-      onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
-      onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
-      role="presentation"
-    >
-      {Event ? (
-        <Event row={row} />
-      ) : (
-        <>
-          <div className="collection-calendar__title">
-            {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}{' '}
-            {title}
-          </div>
-          {cardColumns.map(({ accessor, field }) => (
-            <div className="collection-calendar__field" key={accessor}>
-              <span className="collection-calendar__field-label">
-                {getTranslation(('label' in field ? field.label : undefined) || accessor, i18n)}
-              </span>
-              <span className="collection-calendar__field-value">
-                <FieldCell
-                  cellData={getPath(row, accessor)}
-                  collectionSlug={collectionSlug}
-                  field={field}
-                  link={false}
-                  rowData={row}
-                  viewType="calendar"
-                />
-              </span>
-            </div>
-          ))}
-        </>
-      )}
-    </div>
-  );
-}
-
 export function CalendarViewClient({
+  allDayExpanded: initialAllDayExpanded,
   canCreate,
   canUpdate,
   collectionSlug,
   color,
   date,
   dateOnly,
+  defaultDuration,
   end,
   endDateOnly,
   Event,
   filter,
+  hourHeight,
   mode: resolvedMode,
   modes,
   optionColors,
   searchIndex,
   snap,
   start,
+  viewSlug,
+  weekStartsOn,
+  workHours,
+  zoom: initialZoom,
 }: {
+  /** Whether the all-day row opened expanded, from the user's saved preference. */
+  allDayExpanded?: boolean;
   canUpdate: boolean;
   canCreate: boolean;
   collectionSlug: string;
   color?: string;
   date: string;
   dateOnly?: boolean;
+  /** Minutes a click on empty time grid creates. */
+  defaultDuration?: number;
   end?: string;
   endDateOnly?: boolean;
-  Event?: ComponentType<{ row: Row }>;
+  Event?: ComponentType<CalendarEventProps>;
   filter?: Record<string, unknown>;
+  /** The view's starting hour height in px, already clamped to 24–160. */
+  hourHeight: number;
   mode: CalendarMode;
   modes?: CalendarMode[];
   optionColors?: Record<string, OptionColor>;
@@ -166,6 +108,11 @@ export function CalendarViewClient({
   searchIndex?: string;
   snap?: number;
   start: string;
+  viewSlug: string;
+  weekStartsOn: WeekDay;
+  workHours?: { end: number; start: number };
+  /** The user's saved zoom steps for this `hourHeight`. */
+  zoom?: number;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n, t: translate } = useTranslation();
@@ -200,6 +147,29 @@ export function CalendarViewClient({
 
   const mode: CalendarMode = autoDay && !searchParams.has('mode') ? 'day' : resolvedMode;
   const timeZone = useBrowserTimeZone();
+  const notify = useNotify();
+  const shownZone = useRef(timeZone);
+  const measured = useWidth<HTMLDivElement>();
+  const [closedWidth, setClosedWidth] = useState(measured.width);
+  const panelClosed = panel.state.mode === 'closed';
+
+  if (panelClosed && measured.width !== closedWidth) setClosedWidth(measured.width);
+
+  const box = {
+    ref: measured.ref,
+    width: panelClosed ? measured.width : (closedWidth ?? measured.width),
+  };
+
+  const days = shownDays(mode, box.width);
+
+  useEffect(() => {
+    if (shownZone.current && timeZone && shownZone.current !== timeZone) {
+      notify.success('frogbot:calendarZoneChanged', { zone: timeZone });
+    }
+
+    shownZone.current = timeZone;
+  }, [notify, timeZone]);
+
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
     color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
@@ -208,24 +178,37 @@ export function CalendarViewClient({
     start: String(getPath(row, start)),
   });
 
-  const toRange = (value: string, zone: string): RecordRange => {
-    const zoned = getVisibleRange({ date: value, mode, timeZone: zone });
-    const range = dateOnly ? getFloatingRange(zoned) : zoned;
+  const shownRange = (value: string, zone: string) => {
+    const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });
 
-    return { end: range.end, key: `${mode}:${range.start}`, start: range.start };
+    return dateOnly ? getFloatingRange(zoned) : zoned;
+  };
+
+  const toRange = (value: string, zone: string): RecordRange => {
+    const visible = shownRange(value, zone);
+    const step = (direction: -1 | 1) =>
+      shownRange(stepCalendarDate({ date: value, days, direction, mode, timeZone: zone }), zone);
+
+    return {
+      end: step(1).end,
+      key: `${mode}:${days}:${visible.start}`,
+      start: step(-1).start,
+      visible: { end: visible.end, start: visible.start },
+    };
   };
 
   const records = useRangeRecords({
     collectionSlug,
     filter,
     limit: LIMIT,
-    neighbours: timeZone
-      ? ([-1, 1] as const).map((direction) =>
-          toRange(stepCalendarDate({ date, direction, mode, timeZone }), timeZone),
-        )
-      : [],
+    neighbours:
+      timeZone && box.width
+        ? ([-1, 1] as const).map((direction) =>
+            toRange(stepCalendarDate({ date, days, direction, mode, timeZone }), timeZone),
+          )
+        : [],
     normalize: normalizeRow,
-    range: timeZone ? toRange(date, timeZone) : undefined,
+    range: timeZone && box.width ? toRange(date, timeZone) : undefined,
     rangeWhere: (range) => getRangeWhere({ end, range, start }),
     searchIndex,
     start,
@@ -245,7 +228,7 @@ export function CalendarViewClient({
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     onCreate: canCreate ? () => panel.create({}) : undefined,
-    rangeLabel: `this ${mode}`,
+    rangeLabel: days === 3 ? 'in these 3 days' : `this ${mode}`,
     ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
@@ -253,6 +236,12 @@ export function CalendarViewClient({
   });
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed' || (event.type === 'saved' && event.operation === 'create')) {
+      setPending(null);
+    }
+
+    if (event.type === 'closed') return;
+
     if (event.type === 'deleted') {
       setRows((current) => current.filter((item) => item.id !== String(event.id)));
 
@@ -268,11 +257,24 @@ export function CalendarViewClient({
     );
   });
 
-  const navigate = (key: 'date' | 'mode', value: string) => {
+  const navigate = (key: 'date' | 'mode', value: string, also?: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
+
+    for (const [name, item] of Object.entries(also ?? {})) params.set(name, item);
+
     void router.replace(`${pathname}?${params}`);
   };
+
+  const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
+  const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
+  const [pending, setPending] = useState<{ end: string; start: string } | null>(null);
+  const [zoom, setZoom] = useState(initialZoom ?? 0);
+  const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
+
+  useEffect(() => {
+    if (panel.state.mode !== 'create') setPending(null);
+  }, [panel.state.mode]);
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -359,14 +361,26 @@ export function CalendarViewClient({
 
   return (
     <RelationshipProvider>
-      <div className="collection-calendar">
+      <div className="collection-calendar" ref={box.ref}>
         {records.data?.truncated ? (
           <div className="collection-calendar__notice">
             Showing the first {LIMIT} events in this range.
           </div>
         ) : null}
-        {timeZone ? (
+        {timeZone && box.width ? (
           <Calendar
+            allDayExpanded={allDayExpanded}
+            hourHeight={hourHeight}
+            labels={{
+              count: (count) =>
+                `${count} ${count === 1 ? labels(collectionSlug).singular : labels(collectionSlug).plural}`,
+              mode: t('frogbot:calendarMode'),
+              modes: { ...getModeLabels(t), threeDays: t('frogbot:calendarThreeDays') },
+              next: t('frogbot:calendarNext'),
+              previous: t('frogbot:calendarPrevious'),
+              today: t('frogbot:calendarToday'),
+            }}
+            locale={i18n.language}
             canEdit={() => canUpdate}
             canResize={Boolean(end)}
             date={date}
@@ -375,41 +389,65 @@ export function CalendarViewClient({
             events={events}
             loading={states.loading}
             mode={mode}
-            modeLabels={getModeLabels(t)}
             modes={modes}
+            defaultDuration={defaultDuration}
             onCreate={
               canCreate
-                ? (value) =>
+                ? (value) => {
+                    setPending(value);
+
                     panel.create(
                       mergePaths(
                         setPath(start, value.start),
                         ...(end ? [setPath(end, value.end)] : []),
                       ),
-                    )
+                    );
+                  }
                 : undefined
             }
+            overlayOpen={panel.state.mode !== 'closed'}
+            pending={panel.state.mode === 'create' ? pending : null}
+            pendingLabel={t('frogbot:calendarNewRecord', {
+              label: labels(collectionSlug).singular.toLowerCase(),
+            })}
             onMove={({ end: nextEnd, event, start: nextStart }) =>
               change('moved', event, nextStart, nextEnd)
             }
+            onAllDayExpandedChange={(next) => {
+              setAllDayExpanded(next);
+              savePreference({ allDayExpanded: next });
+            }}
             onNavigate={(value) => navigate('date', value)}
+            onOpenDay={(value) => navigate('date', value, { mode: dayMode })}
             onResize={({ end: nextEnd, event, start: nextStart }) =>
               change('resized', event, nextStart, nextEnd)
             }
             onSetMode={(value) => navigate('mode', value)}
+            onZoomChange={(next) => {
+              setZoom(next);
+              savePreference({ zoom: { hourHeight, steps: next } });
+            }}
             overlay={states.overlay}
-            refreshing={states.refreshing}
-            renderEvent={(row) => (
+            refreshing={states.refreshing || records.status === 'loading'}
+            renderEvent={(row, layout) => (
               <CalendarDocumentEvent
                 Event={Event}
                 cardColumns={cardColumns}
                 collectionConfig={collectionConfig}
                 collectionSlug={collectionSlug}
+                layout={layout}
                 row={row}
+                timeZone={timeZone}
               />
             )}
+            selectedId={panel.openId}
             snap={snap}
             status={states.status}
             timeZone={timeZone}
+            weekStartsOn={weekStartsOn}
+            width={box.width}
+            workHours={workHours}
+            zoom={zoom}
           />
         ) : null}
       </div>

@@ -15,7 +15,18 @@ const views = {
 const title = 'Plan the launch';
 
 const pressedMode = (page: Page) =>
-  page.locator('.frog-calendar__modes button[aria-pressed="true"]');
+  page.locator(
+    '.frog-calendar__modes button[aria-pressed="true"], .frog-calendar__mode-menu option:checked',
+  );
+
+async function pickMode(page: Page, label: string) {
+  const menu = page.getByRole('combobox', { name: 'Mode' });
+
+  if (await menu.isVisible()) return menu.selectOption({ label });
+
+  await page.locator('.frog-calendar__modes button', { hasText: label.toLowerCase() }).focus();
+  await page.keyboard.press('Enter');
+}
 
 const savedMode = async (page: Page) => {
   const response = await page.request.get(
@@ -77,7 +88,8 @@ test.describe('at 390px', () => {
     await page.goto(`${views.calendar}&mode=week`);
     await expect(page.locator('.collection-view__view')).toHaveAttribute('data-width', 'phone');
     await expect(page).toHaveURL(/mode=week/);
-    await expect(pressedMode(page)).toHaveText('Week');
+    await expect(pressedMode(page)).toHaveText('3 days');
+    await expect(page.locator('.frog-calendar__day-column')).toHaveCount(3);
   });
 
   test('a list first loaded empty is measured once results appear', async ({ page }) => {
@@ -113,7 +125,7 @@ for (const width of [1280, 1440]) {
 
     await page.locator('.frog-calendar__event .fb-record', { hasText: title }).click();
     await expect(page.locator('.fb-record-panel')).toBeVisible();
-    await expect(pressedMode(page)).toHaveText('Week');
+    await expect(pressedMode(page)).toHaveText(/^(Week|3 days)$/);
     await expect(page).not.toHaveURL(/mode=day/);
 
     await page.keyboard.press('Escape');
@@ -128,8 +140,7 @@ test('at 1280px with the panel open, picking Day is saved', async ({ page }) => 
   await expect(page.locator('.fb-record-panel')).toBeVisible();
   await expect.poll(() => savedMode(page)).toBe('week');
 
-  await page.locator('.frog-calendar__modes button', { hasText: 'day' }).focus();
-  await page.keyboard.press('Enter');
+  await pickMode(page, 'Day');
   await expect(page).toHaveURL(/mode=day/);
   await expect.poll(() => savedMode(page)).toBe('day');
 });

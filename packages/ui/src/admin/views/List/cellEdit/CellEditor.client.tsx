@@ -35,6 +35,7 @@ import {
   useState,
 } from 'react';
 
+import { useRecordDateField } from '../../../fields/RecordDate/useRecordDateField.client.js';
 import { getPath, setPath } from '../../cells.js';
 import { mergePatch } from '../../records/saveQueue.js';
 
@@ -150,6 +151,7 @@ function CellEditorFields({
   savedRef: RefObject<boolean>;
 }) {
   const { getFields, submit } = useForm();
+  const shown = useRecordDateField(field, paths[0] ?? '');
   const modified = useFormModified();
   const rootRef = useRef<HTMLDivElement>(null);
   const selectAllRef = useRef(selectAll);
@@ -301,7 +303,7 @@ function CellEditorFields({
       role="group"
     >
       <RenderFields
-        fields={[field]}
+        fields={[shown]}
         forceRender
         parentIndexPath=""
         parentPath={parentPath}

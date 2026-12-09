@@ -331,10 +331,11 @@ export function Timeline<T extends TimelineItem>({
       }
     >
       <CalendarHeader<TimelineMode>
+        compact={compact}
         date={date}
         label={formatTimelineRange(range, locale)}
         mode={mode}
-        modeLabels={modeLabels}
+        labels={{ fit: modeLabels?.fit, modes: modeLabels }}
         modes={modes}
         navigate={navigate}
         onFit={onFit}

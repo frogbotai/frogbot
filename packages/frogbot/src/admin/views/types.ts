@@ -218,7 +218,10 @@ export type CalendarView = ViewConfig & {
       afterCalendar?: FrogBotComponent[];
       /** Above the calendar. */
       beforeCalendar?: FrogBotComponent[];
-      /** Replaces each event's body. It receives the document as `row`. */
+      /**
+       * Replaces each event's body. It receives `CalendarEventProps`: the document as `row`, its
+       * `timeLabel` in the viewer's clock, and the chip's `layout`.
+       */
       Event?: FrogBotComponent;
     };
   /**
@@ -232,18 +235,41 @@ export type CalendarView = ViewConfig & {
    */
   end?: string;
   /**
+   * Minutes an event lasts when created with one click on the time grid.
+   * @default 30
+   */
+  defaultDuration?: number;
+  /**
+   * The starting height of one hour in week and day mode, in px (24–160; values outside are
+   * clamped with a warning). Hours still grow to fill a tall screen, and each person can zoom from
+   * here with ⇧⌘. and ⇧⌘, (⇧⌘0 resets), saved in their preferences.
+   * @default 48
+   */
+  hourHeight?: number;
+  /**
    * The modes people can switch between, in order.
    * @default ['month', 'week', 'day']
    */
   modes?: CalendarMode[];
   /**
-   * Minutes a drag or resize snaps to.
-   * @default 30
+   * Minutes create, move and resize snap to. Holding Alt (Option) snaps to 5 and Shift to 60.
+   * @default 15
    */
   snap?: number;
   /** The date field each event starts on. */
   start: string;
   type: 'calendar';
+  /**
+   * Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day
+   * shade the hours outside them and open at their start when today isn't shown.
+   * @default none: nothing is shaded and the grid opens at 8 AM
+   */
+  workHours?: {
+    /** The hour work ends, from 0 to 24, such as `17.5` for 5:30 PM. */
+    end: number;
+    /** The hour work starts, from 0 to 24, such as `9`. */
+    start: number;
+  };
 };
 
 /**

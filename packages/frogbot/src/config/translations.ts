@@ -1,5 +1,12 @@
 const FROGBOT_TRANSLATIONS = {
   back: 'Back',
+  calendarMode: 'Mode',
+  calendarNewRecord: 'New {{label}}',
+  calendarNext: 'Next',
+  calendarPrevious: 'Previous',
+  calendarThreeDays: '3 days',
+  calendarToday: 'Today',
+  calendarZoneChanged: 'Times now shown in {{zone}}',
   chatDetail: 'Chat detail',
   chatDetailDescription:
     'How much of the assistant’s work your chats show. Normal folds each run of steps into one line you can open; Focus shows only the answers.',
