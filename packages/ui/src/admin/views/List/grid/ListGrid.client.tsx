@@ -1,6 +1,7 @@
 'use client';
 
 import './ListGrid.css';
+import './PhoneRows.css';
 
 import { useServerFunctions } from '@payloadcms/ui';
 import {
@@ -27,9 +28,11 @@ import {
   fitTitleWidth,
   type GridSettings,
   headerAccessor,
+  type PhoneLayout,
   rowHeightPx,
   type RowHeightValue,
 } from './grid.js';
+import { usePhoneSelect } from './usePhoneSelect.js';
 
 const baseClass = 'fb-list-grid';
 
@@ -42,9 +45,11 @@ export type ListGridSettings = GridSettings & {
 
 type ListGridContext = {
   getWidth: (accessor: string) => number | undefined;
+  phoneLayout: PhoneLayout;
   resize: (accessor: string, width: number) => void;
   rowHeight: RowHeightValue;
   save: () => void;
+  setPhoneLayout: (layout: PhoneLayout) => void;
   setRowHeight: (rowHeight: RowHeightValue) => void;
   settings: ListGridSettings;
   widths: ColumnWidths;
@@ -75,17 +80,23 @@ export function ListGridProvider({
 }) {
   const { serverFunction } = useServerFunctions();
   const { preferenceKey, startHeight } = settings;
-  const savedKey = JSON.stringify([settings.widths, settings.rowHeight]);
+  const savedKey = JSON.stringify([settings.widths, settings.rowHeight, settings.phoneLayout]);
   const [widths, setWidths] = useState(settings.widths);
   const [rowHeight, setRowHeightState] = useState(settings.rowHeight);
+  const [phoneLayout, setPhoneLayoutState] = useState(settings.phoneLayout);
   const latest = useRef(widths);
 
   useEffect(() => {
-    const [saved, height] = JSON.parse(savedKey) as [ColumnWidths, RowHeightValue];
+    const [saved, height, layout] = JSON.parse(savedKey) as [
+      ColumnWidths,
+      RowHeightValue,
+      PhoneLayout,
+    ];
 
     latest.current = saved;
     setWidths(saved);
     setRowHeightState(height);
+    setPhoneLayoutState(layout);
   }, [savedKey]);
 
   const patch = (value: Record<string, unknown>) =>
@@ -99,8 +110,13 @@ export function ListGridProvider({
       latest.current = next;
       setWidths(next);
     },
+    phoneLayout,
     rowHeight,
     save: () => patch({ widths: latest.current }),
+    setPhoneLayout: (layout) => {
+      setPhoneLayoutState(layout);
+      patch({ phoneLayout: layout === 'table' ? 'table' : undefined });
+    },
     setRowHeight: (next) => {
       const chosen = next !== startHeight;
 
@@ -271,7 +287,7 @@ export function ListGrid({
   /** Each row's option color by record id, for the pill at its left edge. */
   rowColors?: Record<string, string>;
 }) {
-  const { rowHeight, settings, widths } = useListGrid();
+  const { phoneLayout, rowHeight, settings, widths } = useListGrid();
   const ref = useRef<HTMLDivElement>(null);
   const { available, cells, controls } = useGridMeasure(ref);
   const resolved: ColumnWidths = { ...settings.defaultWidths, ...widths };
@@ -279,6 +295,7 @@ export function ListGrid({
   const title = settings.titleColumn;
 
   useRowMarks(ref, rowColors, title);
+  usePhoneSelect(ref, phoneLayout === 'rows');
 
   if (title && columns.includes(title) && available > 0) {
     resolved[title] = fitTitleWidth({
@@ -298,6 +315,7 @@ export function ListGrid({
     <div
       className={baseClass}
       data-pending={pending ? '' : undefined}
+      data-phone-rows={phoneLayout === 'rows' ? '' : undefined}
       data-row-height={custom ? 'custom' : rowHeight}
       data-row-lines={custom && lines > 2 ? Math.min(lines, 4) : undefined}
       data-row-wrap={lines > 1 ? '' : undefined}

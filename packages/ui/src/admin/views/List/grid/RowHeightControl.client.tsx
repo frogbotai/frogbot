@@ -13,7 +13,7 @@ const labels: Record<RowHeight, string> = { compact: 'Compact', default: 'Defaul
  * differs from the view's starting height.
  */
 export function RowHeightControl() {
-  const { rowHeight, setRowHeight, settings } = useListGrid();
+  const { phoneLayout, rowHeight, setPhoneLayout, setRowHeight, settings } = useListGrid();
   const { startHeight } = settings;
   const choices: Array<{ label: string; value: RowHeightValue }> = [
     ...(typeof startHeight === 'number'
@@ -29,20 +29,40 @@ export function RowHeightControl() {
       id="row-height"
       popupType="menu"
       render={({ close }) => (
-        <PopupList.RadioGroup>
-          {choices.map(({ label, value }) => (
-            <PopupList.RadioGroupItem
-              active={value === rowHeight}
-              key={String(value)}
-              onClick={() => {
-                setRowHeight(value);
-                close();
-              }}
-            >
-              {label}
-            </PopupList.RadioGroupItem>
-          ))}
-        </PopupList.RadioGroup>
+        <>
+          <div className="fb-row-height__phone">
+            <PopupList.GroupLabel label="On phones" />
+            <PopupList.RadioGroup>
+              {(['rows', 'table'] as const).map((layout) => (
+                <PopupList.RadioGroupItem
+                  active={layout === phoneLayout}
+                  key={layout}
+                  onClick={() => {
+                    setPhoneLayout(layout);
+                    close();
+                  }}
+                >
+                  {layout === 'rows' ? 'Rows' : 'Table'}
+                </PopupList.RadioGroupItem>
+              ))}
+            </PopupList.RadioGroup>
+            <PopupList.Divider />
+          </div>
+          <PopupList.RadioGroup>
+            {choices.map(({ label, value }) => (
+              <PopupList.RadioGroupItem
+                active={value === rowHeight}
+                key={String(value)}
+                onClick={() => {
+                  setRowHeight(value);
+                  close();
+                }}
+              >
+                {label}
+              </PopupList.RadioGroupItem>
+            ))}
+          </PopupList.RadioGroup>
+        </>
       )}
       renderButton={({ active, onClick, onKeyDown, ...ariaProps }) => (
         <Button

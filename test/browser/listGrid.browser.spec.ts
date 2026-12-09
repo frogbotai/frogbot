@@ -311,7 +311,7 @@ test('freezes the selection and title columns while the grid scrolls sideways', 
   expect(selected).not.toBe(resting);
 });
 
-test('on a phone the title scrolls, the header swipes, and Row height is reachable', async ({
+test('on a phone set to Table, the title scrolls, the header swipes, and Row height is reachable', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -326,6 +326,7 @@ test('on a phone the title scrolls, the header swipes, and Row height is reachab
 
   const page = await context.newPage();
 
+  await savePreference(page, { phoneLayout: 'table' });
   await page.goto(plainList);
 
   const scroller = page.locator('.fb-list-grid .table').first();
