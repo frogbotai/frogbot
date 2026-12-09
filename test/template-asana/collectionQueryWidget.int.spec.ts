@@ -42,7 +42,7 @@ describe('asana dashboard My tasks rows', () => {
   });
 
   it('read only the row facts, so depth 1 populates only the chosen relationship', async () => {
-    const create = (args: object) => frogbot.create(args as never) as Promise<Doc>;
+    const create = async (args: object) => (await frogbot.create(args as never)) as Doc;
     const user = await create({
       collection: 'users',
       data: { email: 'rows@frogbot.local', password: 'frogbot-test', roles: ['admin'] },
