@@ -18,7 +18,7 @@ import {
   useWindowInfo,
 } from '@payloadcms/ui';
 import type { ListViewClientProps } from 'payload';
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef } from 'react';
 
 import type { ViewTab } from '../../elements/ViewTabs/index.client.js';
 import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
@@ -28,6 +28,7 @@ import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';
 import { getViewPreferenceKey } from '../preferences.js';
+import { DoneRecordsProvider } from '../records/DoneRecords.client.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
@@ -168,9 +169,11 @@ function RecordRows({
   footer?: (containerRef: RefObject<HTMLDivElement | null>) => ReactNode;
 }) {
   const ref = useRecordRows(doneIds);
+  const key = doneIds?.join('\n') ?? '';
+  const done = useMemo(() => new Set(key ? key.split('\n') : []), [key]);
 
   return (
-    <>
+    <DoneRecordsProvider value={done}>
       <div ref={ref}>
         {editableColumns?.length ? (
           <CellToggleProvider
@@ -201,7 +204,7 @@ function RecordRows({
         />
       ) : null}
       {footer?.(ref)}
-    </>
+    </DoneRecordsProvider>
   );
 }
 

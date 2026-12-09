@@ -36,6 +36,7 @@ import {
 } from '../fields/baseFields/autonumber/collection.js';
 import { resolveAutonumberKeys } from '../fields/baseFields/autonumber/key.js';
 import { assertRichTextEditor } from '../fields/config/assertRichTextEditor.js';
+import { withTimestampCells } from '../fields/config/timestamps.js';
 import { initFrogBotFromPayload } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
 import { ensureFrogBotInstance, getFrogBotInstance } from '../instanceRegistry.js';
@@ -81,8 +82,7 @@ import type {
 } from './sanitized.js';
 import { assertJobs } from './sanitizeJobs.js';
 import type { FrogBotConfig, OnInit } from './types.js';
-import type { ValidationMode } from './validationContext.js';
-import { getValidationMode } from './validationContext.js';
+import { getValidationMode, type ValidationMode } from './validationContext.js';
 import type { AttachFrogBot, ResolveFrogBot } from './wrapRequest.js';
 
 function validateInternalPathReservations(
@@ -524,6 +524,7 @@ export function sanitize(
       for (const collection of built.collections) {
         if (collection.custom?.frogbot?.signInCollection) validateSignInFields(collection);
         wrapCollectionAccess(collection, attachFrogBot);
+        withTimestampCells(collection);
         coordinateAuthEndpoints({ collection, attachFrogBot });
       }
 
@@ -536,9 +537,8 @@ export function sanitize(
       );
 
       hideBuiltInGraphQL(built);
-      declareWidgetFields(built);
 
-      return rewriteComponentPaths(built);
+      return rewriteComponentPaths(declareWidgetFields(built));
     })
     .catch((error: unknown) => {
       throw toBuildError(error);

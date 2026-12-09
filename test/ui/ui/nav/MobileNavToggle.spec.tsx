@@ -23,7 +23,15 @@ describe('MobileNavToggle', () => {
     ).not.toBeNull();
   });
 
-  it.each(['mobile-nav-open', 'desktop-nav-open', 'desktop-nav-closed'] as const)(
+  it('stays mounted while the drawer is open, so focus can return to it', () => {
+    render(<MobileNavToggle navState="mobile-nav-open" onOpen={vi.fn()} />);
+
+    expect(
+      screen.getByRole('button', { name: 'Open navigation' }).getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
+  it.each(['desktop-nav-open', 'desktop-nav-closed'] as const)(
     'is absent in the %s state',
     (navState) => {
       render(<MobileNavToggle navState={navState} onOpen={vi.fn()} />);
