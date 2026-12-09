@@ -2,14 +2,25 @@
 
 import { Button, ChevronIcon, Popup, PopupList } from '@payloadcms/ui';
 
-import { ROW_HEIGHTS, type RowHeight } from './grid.js';
+import { ROW_HEIGHTS, type RowHeight, type RowHeightValue } from './grid.js';
 import { useListGrid } from './ListGrid.client.js';
 
 const labels: Record<RowHeight, string> = { compact: 'Compact', default: 'Default', tall: 'Tall' };
 
-/** The list toolbar's "Row height" menu, built like Payload's group-by control. */
+/**
+ * The list toolbar's "Row height" menu, built like Payload's group-by control. A view that starts
+ * at a pixel height offers it first as "Default (N px)". The button lights up while the choice
+ * differs from the view's starting height.
+ */
 export function RowHeightControl() {
-  const { rowHeight, setRowHeight } = useListGrid();
+  const { rowHeight, setRowHeight, settings } = useListGrid();
+  const { startHeight } = settings;
+  const choices: Array<{ label: string; value: RowHeightValue }> = [
+    ...(typeof startHeight === 'number'
+      ? [{ label: `Default (${startHeight} px)`, value: startHeight }]
+      : []),
+    ...ROW_HEIGHTS.map((height) => ({ label: labels[height], value: height })),
+  ];
 
   return (
     <Popup
@@ -19,16 +30,16 @@ export function RowHeightControl() {
       popupType="menu"
       render={({ close }) => (
         <PopupList.RadioGroup>
-          {ROW_HEIGHTS.map((height) => (
+          {choices.map(({ label, value }) => (
             <PopupList.RadioGroupItem
-              active={height === rowHeight}
-              key={height}
+              active={value === rowHeight}
+              key={String(value)}
               onClick={() => {
-                setRowHeight(height);
+                setRowHeight(value);
                 close();
               }}
             >
-              {labels[height]}
+              {label}
             </PopupList.RadioGroupItem>
           ))}
         </PopupList.RadioGroup>
@@ -40,7 +51,7 @@ export function RowHeightControl() {
           icon={<ChevronIcon direction={active ? 'up' : 'down'} size={16} />}
           id="toggle-row-height"
           onClick={onClick}
-          selected={active || rowHeight !== 'default'}
+          selected={active || rowHeight !== startHeight}
           size="medium"
           {...ariaProps}
         >

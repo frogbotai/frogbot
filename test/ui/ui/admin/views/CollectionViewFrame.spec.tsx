@@ -55,6 +55,10 @@ vi.mock('@payloadcms/ui', () => ({
   usePathname: () => mocks.pathname,
   usePreferences: () => ({ setPreference: mocks.setPreference }),
   useRouter: () => ({ push: mocks.push }),
+  useRouteTransition: () => ({
+    isTransitioning: false,
+    startRouteTransition: (fn: () => void) => fn(),
+  }),
   useStepNav: () => ({ setStepNav: mocks.setStepNav }),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   useWindowInfo: () => ({ breakpoints: { s: mocks.smallBreak } }),

@@ -1,10 +1,14 @@
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 
+import { readBackground, setAdminTheme } from './__helpers/adminTheme';
+import { contrast, flatten, shownBackground } from './__helpers/color';
+import { timelineStart } from './__helpers/timelineDate';
 import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T21:30:00.000Z';
 const DAY = 86_400_000;
-const timeline = (scale = 'day') => `/collections/${tasksSlug}/timeline?mode=${scale}&date=${now}`;
+const timeline = (scale = 'day') =>
+  `/collections/${tasksSlug}/timeline?mode=${scale}&date=${timelineStart(now, scale)}`;
 
 const calendar = `/collections/${tasksSlug}/calendar?mode=week&date=${now}`;
 
@@ -41,14 +45,14 @@ async function dayWidth(page: Page) {
   return page
     .locator('.frog-timeline__track')
     .first()
-    .evaluate((track) => track.getBoundingClientRect().width / 14);
+    .evaluate((track) => track.getBoundingClientRect().width / 21);
 }
 
 async function dayOf(page: Page, title: string) {
   const track = await boxOf(page.locator('.frog-timeline__track').first());
   const box = await boxOf(bar(page, title));
 
-  return Math.floor((box.x - track.x + 4) / (track.width / 14));
+  return Math.floor((box.x - track.x + 4) / (track.width / 21));
 }
 
 async function calendarColumn(page: Page, title: string) {
@@ -90,6 +94,62 @@ async function pressAt(page: Page, touch: boolean, { x, y }: { x: number; y: num
   if (touch) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }
+
+type Box = { bottom: number; id: string; left: number; right: number; top: number };
+
+async function findOverlaps(page: Page) {
+  const found = await page.locator('.frog-timeline__bar').evaluateAll((bars) =>
+    bars.map((element) => {
+      const content = element.querySelector('.frog-timeline__bar-content') as HTMLElement;
+      const track = element.closest('.frog-timeline__track') as HTMLElement;
+      const shown = getComputedStyle(content).display !== 'none';
+      const box = (node: Element) => {
+        const rect = node.getBoundingClientRect();
+
+        return {
+          bottom: rect.bottom,
+          id: element.dataset.id ?? '',
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+        };
+      };
+
+      return {
+        boxes: shown ? [box(element), box(content)] : [box(element)],
+        label: shown
+          ? {
+              inside:
+                content.getBoundingClientRect().right <= track.getBoundingClientRect().right + 1,
+              leftOfBar:
+                content.getBoundingClientRect().left < element.getBoundingClientRect().left - 1,
+              width: content.getBoundingClientRect().width,
+            }
+          : undefined,
+        id: element.dataset.id ?? '',
+      };
+    }),
+  );
+
+  const boxes: Box[] = found.flatMap((bar) => bar.boxes);
+  const overlaps = (a: Box, b: Box) =>
+    a.id !== b.id &&
+    a.left < b.right - 0.5 &&
+    b.left < a.right - 0.5 &&
+    a.top < b.bottom - 0.5 &&
+    b.top < a.bottom - 0.5;
+
+  return {
+    hits: boxes.flatMap((a, index) =>
+      boxes.slice(index + 1).flatMap((b) => (overlaps(a, b) ? [[a.id, b.id]] : [])),
+    ),
+    labels: found.filter(
+      ({ label }) => label && (!label.inside || label.leftOfBar || label.width <= 28),
+    ),
+  };
+}
+
+test.use({ reducedMotion: 'reduce' });
 
 test.beforeEach(async ({ page }) => {
   problems = [];
@@ -259,14 +319,48 @@ test.describe('editing', () => {
     expect((await task(page, 'dueOnly')).endsAt).toBe(tasks.dueOnly.endsAt);
   });
 
-  test("a bar's tooltip lists the view's defaultFields under its title", async ({ page }) => {
+  test('hovering a bar shows its full title, dates and defaultFields in a card', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
     await page.goto(timeline());
+    await bar(page, tasks.plan.title).hover();
 
-    await expect(bar(page, tasks.plan.title)).toHaveAttribute(
-      'title',
-      'Plan the launch\nStatus: Backlog',
-    );
-    await expect(bar(page, tasks.evening.title)).toHaveAttribute('title', 'Evening review');
+    const card = page.getByRole('tooltip');
+
+    await expect(card).toContainText(tasks.plan.title);
+    await expect(card).toContainText('3 days');
+    await expect(card).toContainText('Backlog');
+    await expect(bar(page, tasks.plan.title)).toHaveAttribute('aria-describedby', /.+/);
+    await expect(page.locator('.frog-timeline__scale-hover')).toHaveCount(1);
+
+    await page.mouse.move(5, 5);
+    await expect(card).toHaveCount(0);
+
+    await bar(page, tasks.evening.title).focus();
+    await page.keyboard.press('Shift+Tab');
+
+    const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
+
+    await expect(page.getByRole('tooltip')).toContainText(focused);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  });
+
+  test('one now line runs across every band, with a pill in the header', async ({ page }) => {
+    await page.goto(timeline('week'));
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+    await expect(page.locator('.frog-timeline__band-label')).toHaveCount(3);
+    await expect(page.locator('.frog-timeline__now')).toHaveCount(1);
+    await expect(page.locator('.frog-timeline__now-pill')).toHaveText('8');
+
+    const line = await boxOf(page.locator('.frog-timeline__now'));
+    const tracks = page.locator('.frog-timeline__track');
+    const first = await boxOf(tracks.first());
+    const last = await boxOf(tracks.last());
+
+    expect(line.y).toBeLessThanOrEqual(first.y + 1);
+    expect(line.y + line.height).toBeGreaterThanOrEqual(last.y + last.height - 1);
   });
 
   test('clicking a bar opens the record panel', async ({ page }) => {
@@ -365,30 +459,102 @@ test.describe('editing', () => {
     });
   });
 
-  test('switches scale and steps through time from the header', async ({ page }) => {
+  test('switches mode around the middle day and steps half a track from the header', async ({
+    page,
+  }) => {
+    const label = page.locator('.frog-calendar__header strong');
+
     await page.goto(timeline());
-    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 6 – Sep 19, 2026');
+    await expect(label).toHaveText('Sep 6 – Sep 26, 2026');
 
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – Sep 26, 2026');
+    await expect(label).toHaveText('Sep 13 – Oct 3, 2026');
     await expect(bar(page, tasks.plan.title)).toHaveCount(0);
     await expect(bar(page, tasks.dueOnly.title)).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'month' }).click();
+    await page.getByRole('button', { name: 'Month' }).click();
     await expect(page).toHaveURL(/mode=month/);
-    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 1 – Nov 30, 2026');
+    await expect(label).toHaveText('Jun 23 – Dec 22, 2026');
+
+    await page.getByRole('button', { name: 'Week' }).click();
+    await expect(label).toHaveText('Aug 25 – Oct 19, 2026');
 
     await page.getByRole('button', { name: 'Today' }).click();
-    await expect(page).toHaveURL(/date=2026-09-08/);
+    await expect(page).toHaveURL(/date=2026-08-11/);
 
     await expect(async () => {
       await page.goto(`/collections/${tasksSlug}/timeline`);
 
-      await expect(page.locator('.frog-calendar__header strong')).toHaveText(
-        'Sep 1 – Nov 30, 2026',
-        { timeout: 1_000 },
-      );
+      await expect(label).toHaveText('Aug 11 – Oct 5, 2026', { timeout: 1_000 });
     }).toPass();
+  });
+
+  test('the top header row keeps its week at the left edge while the track scrolls', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(timeline('week'));
+
+    const week = page.locator('.frog-timeline__scale-row--top .frog-timeline__tick-label').first();
+    const scroll = page.locator('.frog-timeline__scroll');
+
+    await expect(week).toHaveText(/^Aug 23\s–\s29, 2026$/);
+
+    const before = await boxOf(week);
+
+    await scroll.evaluate((element) => {
+      element.scrollLeft = 40;
+    });
+
+    await expect.poll(async () => Math.round((await boxOf(week)).x)).toBe(Math.round(before.x));
+    await expect(
+      page.locator('.frog-timeline__scale-row--bottom .frog-timeline__tick'),
+    ).toHaveCount(56);
+  });
+
+  test('Fit on an empty range jumps to the next upcoming tasks at week', async ({ page }) => {
+    await page.goto(`/collections/${tasksSlug}/timeline?mode=month&date=2027-03-01`);
+    await expect(bar(page, tasks.plan.title)).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Fit to tasks' }).click();
+    await expect(page).toHaveURL(/mode=week/);
+    await expect(page).toHaveURL(/date=2026-08-30/);
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+  });
+
+  test('a fresh visit opens on the upcoming work with about 200px before it', async ({ page }) => {
+    const today = new Date();
+    const at = (days: number) =>
+      new Date(
+        Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + days, 17),
+      );
+
+    await page.request.post('/api/browser/reset');
+
+    for (const [title, days] of [
+      ['Far kickoff', 90],
+      ['Far review', 94],
+    ] as const) {
+      const response = await page.request.post(`/api/${tasksSlug}`, {
+        data: { dueAt: at(days).toISOString(), endsAt: at(days).toISOString(), title },
+      });
+
+      expect(response.ok()).toBe(true);
+    }
+
+    await page.goto(`/collections/${tasksSlug}/timeline`);
+
+    await expect(page.getByRole('button', { name: 'Week' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(bar(page, 'Far kickoff')).toBeVisible();
+
+    const track = await boxOf(page.locator('.frog-timeline__track').first());
+    const kickoff = await boxOf(bar(page, 'Far kickoff'));
+
+    expect(kickoff.x - track.x).toBeGreaterThan(180);
+    expect(kickoff.x - track.x).toBeLessThan(260);
   });
 
   test('at 390px the track scrolls inside the view and band names stay pinned', async ({
@@ -509,5 +675,110 @@ test.describe('search', () => {
     await page.goto(`${timeline('week')}&search=pricing`);
     await expect(bar(page, tasks.evening.title)).toBeVisible();
     await expect(bar(page, tasks.plan.title)).toHaveCount(0);
+  });
+});
+
+test.describe('readable bars', () => {
+  test.use({ timezoneId: 'America/Los_Angeles', viewport: { height: 900, width: 1280 } });
+
+  const cluster = [
+    'Kickoff: Support handbook v2',
+    'Team lunch',
+    'Deploy freeze window',
+    'Submit expense reports',
+    'Retro',
+  ];
+
+  test.beforeEach(async ({ page }) => {
+    for (const [index, title] of cluster.entries()) {
+      const day = new Date(Date.parse('2026-09-07T17:00:00.000Z') + (index % 3) * DAY);
+
+      await page.request.post(`/api/${tasksSlug}`, {
+        data: {
+          dueAt: day.toISOString(),
+          endsAt: day.toISOString(),
+          status: index === 4 ? 'done' : 'backlog',
+          title,
+        },
+      });
+    }
+  });
+
+  for (const scale of ['week', 'month']) {
+    test(`no two labels or bars overlap at ${scale} scale`, async ({ page }, testInfo) => {
+      await page.goto(timeline(scale));
+      await expect(bar(page, 'Team lunch')).toBeVisible();
+
+      const { hits, labels } = await findOverlaps(page);
+
+      expect(hits).toEqual([]);
+      expect(labels).toEqual([]);
+      await shoot(page, testInfo, `timeline-labels-${scale}`);
+    });
+  }
+
+  test('one-day items are solid chips one day wide', async ({ page }) => {
+    await page.goto(timeline('week'));
+
+    const chip = bar(page, 'Team lunch');
+
+    await expect(chip).toHaveAttribute('data-label-outside', 'end');
+    expect(await chip.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(
+      /rgba\(.*, 0\)/,
+    );
+    expect((await boxOf(chip)).width).toBeLessThanOrEqual(24);
+  });
+
+  test('an uncoloured chip keeps 3:1 contrast with the dark band background', async ({ page }) => {
+    await setAdminTheme(page, 'dark');
+    await page.goto(timeline('week'));
+
+    const chip = bar(page, 'Team lunch');
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(chip).toHaveAttribute('data-label-outside', 'end');
+
+    const background = await shownBackground(page.locator('.frog-timeline__track').first());
+    const fill = flatten(await readBackground(chip), background);
+
+    expect(contrast({ text: fill, background })).toBeGreaterThanOrEqual(3);
+  });
+
+  test('a long bar keeps its title at the visible edge while its start scrolls off', async ({
+    page,
+  }) => {
+    await page.request.post(`/api/${tasksSlug}`, {
+      data: {
+        dueAt: '2026-08-31T17:00:00.000Z',
+        endsAt: '2026-09-27T17:00:00.000Z',
+        title: 'Four weeks',
+      },
+    });
+
+    await page.goto(timeline('week'));
+
+    const long = bar(page, 'Four weeks');
+    const title = long.locator('.frog-timeline__bar-content');
+    const scroll = page.locator('.frog-timeline__scroll');
+
+    await expect(long).toHaveAttribute('data-long', '');
+
+    await scroll.evaluate((element) => {
+      element.scrollLeft = 400;
+    });
+
+    const visibleLeft = await page.evaluate(() => {
+      const box = document.querySelector('.frog-timeline__scroll')?.getBoundingClientRect();
+      const label = document.querySelector('.frog-timeline__band-label')?.getBoundingClientRect();
+
+      return (box?.left ?? 0) + (label?.width ?? 0);
+    });
+
+    const titleBox = await boxOf(title);
+    const barBox = await boxOf(long);
+
+    expect(barBox.x).toBeLessThan(visibleLeft);
+    expect(Math.abs(titleBox.x - (visibleLeft + 8))).toBeLessThanOrEqual(1);
+    expect(titleBox.x).toBeLessThanOrEqual(barBox.x + barBox.width - 100 + 1);
   });
 });

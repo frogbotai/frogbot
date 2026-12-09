@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { renderNavIcon } from '../elements/Nav/renderNavIcon.js';
 import type { ViewTab } from '../elements/ViewTabs/index.client.js';
 import type { RuntimeCollectionView } from './collectionViews.js';
+import { fieldLabelAt } from './List/listEmpty.js';
 import { ResetViewMenuItem } from './ResetViewMenuItem.client.js';
 
 /** A view's tab icon when it sets none. */
@@ -33,6 +34,8 @@ export type FrameSlotsArgs = {
   hasDeletePermission: boolean;
   i18n: I18nClient;
   importMap: ImportMap;
+  /** Extra props for the view's own `NoResults`, such as the list's `reason`. */
+  noResultsProps?: Record<string, unknown>;
   runtime: RuntimeCollectionView[];
   serverProps: object;
   view?: RuntimeCollectionView;
@@ -84,16 +87,26 @@ export function buildViewTabs({
     });
 
   const isListPage = viewType !== 'trash' && viewType !== 'hierarchy';
-  const tabs: ViewTab[] = views.map((view) => ({
-    active: isListPage && view.slug === activeSlug,
-    href: href(view.path),
-    icon: icon(
-      runtime.find(({ slug: key }) => key === view.slug)?.icon ?? VIEW_TYPE_ICONS[view.type],
-    ),
-    label: view.label,
-    remember: true,
-    slug: view.slug,
-  }));
+  const tabs: ViewTab[] = views.map((view) => {
+    const config = runtime.find(({ slug: key }) => key === view.slug);
+    const columns =
+      config?.type === 'list'
+        ? (config.defaultFields?.length
+            ? config.defaultFields
+            : [collectionConfig.admin.useAsTitle ?? 'id']
+          ).map((path) => fieldLabelAt(collectionConfig, path, i18n))
+        : undefined;
+
+    return {
+      active: isListPage && view.slug === activeSlug,
+      ...(columns ? { columns } : {}),
+      href: href(view.path),
+      icon: icon(config?.icon ?? VIEW_TYPE_ICONS[view.type]),
+      label: view.label,
+      remember: true,
+      slug: view.slug,
+    };
+  });
 
   if (collectionConfig.hierarchy) {
     tabs.push({
@@ -157,9 +170,14 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
   });
 
   const clientProps = { collectionSlug, hasCreatePermission, hasDeletePermission, newDocumentURL };
-  const render = (Component: SlotComponent) =>
+  const render = (Component: SlotComponent, extra?: Record<string, unknown>) =>
     Component
-      ? RenderServerComponent({ Component, clientProps, importMap, serverProps: args.serverProps })
+      ? RenderServerComponent({
+          Component,
+          clientProps: extra ? { ...clientProps, ...extra } : clientProps,
+          importMap,
+          serverProps: args.serverProps,
+        })
       : undefined;
 
   const slots = slotsFor(args.view);
@@ -189,7 +207,7 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
     ) : undefined);
 
   const label = getTranslation(collectionConfig.labels.singular, i18n);
-  const CustomNoResults = render(slots.NoResults);
+  const CustomNoResults = render(slots.NoResults, args.noResultsProps);
   const NoResults =
     CustomNoResults ??
     (isTrash ? (

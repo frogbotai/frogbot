@@ -43,7 +43,7 @@ import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
-import { getRangeWhere, resolveEventColor } from './data.js';
+import { getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
 
@@ -445,6 +445,7 @@ export function CalendarViewClient({
             events={events}
             loading={states.loading}
             mode={mode}
+            modeLabels={getModeLabels(t)}
             modes={modes}
             onCreate={
               canCreate

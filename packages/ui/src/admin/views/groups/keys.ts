@@ -81,3 +81,39 @@ export function adjustGroupCount(
 ): Record<string, number> {
   return { ...counts, [key]: Math.max(0, (counts[key] ?? 0) + delta) };
 }
+
+/**
+ * The values a filter pins: each top-level `equals`, or `in` with one value, under the root, its
+ * `and`, or an `or` with one branch (the filter bar's `{ or: [{ and: [...] }] }`). An `or` with
+ * several branches pins nothing. A new record made under the filter takes these, so it
+ * stays visible: filtered to project "Website", a new card gets project "Website".
+ */
+export function pinnedValues(where: unknown): Record<string, unknown> {
+  const pinned: Record<string, unknown> = {};
+
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+
+    for (const [key, condition] of Object.entries(node)) {
+      if (key === 'and' || key === 'or') {
+        if (Array.isArray(condition) && (key === 'and' || condition.length === 1)) {
+          condition.forEach(walk);
+        }
+
+        continue;
+      }
+
+      if (!condition || typeof condition !== 'object') continue;
+
+      const { equals, in: within } = condition as { equals?: unknown; in?: unknown };
+      const list = typeof within === 'string' ? within.split(',') : within;
+
+      if (equals !== undefined && equals !== null) pinned[key] = equals;
+      else if (Array.isArray(list) && list.length === 1) pinned[key] = list[0];
+    }
+  };
+
+  walk(where);
+
+  return pinned;
+}
