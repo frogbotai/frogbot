@@ -4,14 +4,7 @@ import type { PointerEvent, ReactNode, RefObject } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import ChevronRightIcon from '../icons/icons/ChevronRightIcon.js';
-
-/** The band column's default, narrowest and widest width, in px (312). */
-export const BAND_WIDTH = { default: 200, max: 480, min: 160 } as const;
-
-/** A band column width clamped to 160–480px. */
-export function clampBandWidth(width: number): number {
-  return Math.round(Math.min(BAND_WIDTH.max, Math.max(BAND_WIDTH.min, width)));
-}
+import { clampBandWidth } from './bandWidth.js';
 
 /**
  * A band's name cell: a chevron that folds it when `onToggle` is given, the name, and its count,

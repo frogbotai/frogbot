@@ -14,6 +14,7 @@ import {
 import { CalendarHeader } from '../calendar/CalendarHeader.js';
 import { Skeleton } from '../components/skeleton.js';
 import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
+import { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 import {
   centerTimelineDate,
   formatTimelineRange,
@@ -35,12 +36,7 @@ import {
 import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
 import { BAR_GAP, LABEL_GAP } from './labels.js';
 import { getTicks } from './ticks.js';
-import {
-  BAND_WIDTH,
-  clampBandWidth,
-  TimelineBandLabel,
-  TimelineBandResizer,
-} from './TimelineBandLabel.js';
+import { TimelineBandLabel, TimelineBandResizer } from './TimelineBandLabel.js';
 import { TimelineHoverCard, useBarHoverCard } from './TimelineHoverCard.js';
 import { TimelineScale } from './TimelineScale.js';
 import { useTimeline, type UseTimelineProps } from './useTimeline.js';
@@ -53,7 +49,7 @@ import {
 import { useTimelineViewport } from './useTimelineViewport.js';
 import { isInWindow, type TimelineWindow, visibleWindow } from './window.js';
 
-export { BAND_WIDTH, clampBandWidth } from './TimelineBandLabel.js';
+export { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 
 /** One horizontal band of the timeline: a group, or the whole timeline when there is no grouping. */
 export type TimelineBand = {
