@@ -232,12 +232,7 @@ function useRowMarks(
           const id = rowRecordId(row);
           const color = id === undefined ? undefined : byId[id];
 
-          for (const cell of Array.from(row.cells)) {
-            cell.toggleAttribute(
-              'data-title-cell',
-              titleClass !== undefined && cell.classList.contains(titleClass),
-            );
-          }
+          markPhoneCells(Array.from(row.cells), titleClass);
 
           if (row.dataset.rowColor === color) return;
           if (color) row.dataset.rowColor = color;
@@ -252,6 +247,35 @@ function useRowMarks(
 
     return () => observer.disconnect();
   }, [key, ref, titleClass]);
+}
+
+const isDataCell = (cell: HTMLTableCellElement) =>
+  !Array.from(cell.classList).some((name) => name.startsWith('cell-_'));
+
+function isEmptyCell(cell: HTMLTableCellElement): boolean {
+  const placeholder = cell.querySelector('.empty-cell')?.textContent ?? '';
+  const text = (cell.textContent ?? '').replace(placeholder, '').trim();
+
+  return !text && !cell.querySelector('img, input');
+}
+
+function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
+  const data = cells.filter(isDataCell);
+  const title = titleClass ? data.find((cell) => cell.classList.contains(titleClass)) : undefined;
+  const lead = title ?? data[0];
+  const meta = data.filter((cell) => cell !== lead && !isEmptyCell(cell)).slice(0, 3);
+
+  for (const cell of cells) {
+    cell.toggleAttribute('data-title-cell', cell === title);
+    cell.toggleAttribute('data-phone-title', cell === lead);
+
+    const index = meta.indexOf(cell);
+
+    if (index < 0) delete cell.dataset.phoneMeta;
+    else if (cell.dataset.phoneMeta !== String(index + 1)) {
+      cell.dataset.phoneMeta = String(index + 1);
+    }
+  }
 }
 
 function tabToHandle(event: KeyboardEvent<HTMLDivElement>) {

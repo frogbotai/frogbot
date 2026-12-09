@@ -8,8 +8,9 @@ const PHONE = '(max-width: 768px)';
 
 /**
  * Long-pressing a phone row selects it, the way phone lists enter selection mode; the row's
- * checkboxes then show until nothing is selected. The click that ends the press doesn't open the
- * row: it is caught on the window, ahead of the record links' document listener.
+ * checkboxes then show until nothing is selected, and a tap toggles a row instead of opening it.
+ * The click that ends the press doesn't open the row: clicks are caught on the window, ahead of the
+ * record links' document listener.
  */
 export function usePhoneSelect(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
@@ -50,11 +51,30 @@ export function usePhoneSelect(ref: RefObject<HTMLElement | null>, enabled: bool
     };
 
     const onClick = (event: MouseEvent) => {
-      if (!swallow) return;
+      if (swallow) {
+        swallow = false;
+        event.preventDefault();
+        event.stopPropagation();
 
-      swallow = false;
+        return;
+      }
+
+      const target = event.target as Element | null;
+      const row = target?.closest<HTMLTableRowElement>('tbody > tr');
+
+      if (
+        !row ||
+        !container.contains(row) ||
+        !window.matchMedia(PHONE).matches ||
+        target?.closest('.cell-_select') ||
+        !container.querySelector('.cell-_select input:checked')
+      ) {
+        return;
+      }
+
       event.preventDefault();
       event.stopPropagation();
+      row.querySelector<HTMLInputElement>('.cell-_select input[type="checkbox"]')?.click();
     };
 
     const onContextMenu = (event: Event) => {

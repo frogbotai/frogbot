@@ -50,7 +50,7 @@
       font-size: var(--text-body-small-font-size);
     }
 
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] {
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] {
       display: flex;
       flex: 1 0 100%;
       align-items: center;
@@ -61,7 +61,7 @@
       font-weight: 600;
     }
 
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] > a {
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] > a {
       display: block;
       min-width: 0;
       min-height: 0;
@@ -72,31 +72,43 @@
       white-space: nowrap;
     }
 
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] a::after {
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] a::after {
       content: "";
       position: absolute;
       inset: 0;
     }
 
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] .fb-cell-rename,
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] [aria-label="Rename"] {
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] .fb-cell-rename,
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] [aria-label="Rename"] {
       display: none;
     }
 
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] + td,
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] + td + td,
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] + td + td + td {
-      display: inline-flex;
-      align-items: center;
-      max-width: 40%;
-      overflow: hidden;
-      white-space: nowrap;
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] {
+      order: -1;
     }
 
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] + td + td::before,
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-title-cell] + td + td + td::before {
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-meta] {
+      display: inline-flex;
+      flex: 0 1 auto;
+      align-items: center;
+      max-width: 30%;
+      overflow: hidden;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .fb-list-grid[data-phone-rows]
+      .table
+      tbody
+      > tr
+      > td[data-phone-meta]:not([data-phone-meta="1"])::before {
       content: "·";
       margin-inline-end: var(--spacer-1-5);
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] .fb-list-done {
+      position: relative;
+      z-index: 1;
     }
 
     .fb-list-grid[data-phone-rows] .table tbody > tr[data-row-color] > :first-child::before {
@@ -127,11 +139,11 @@
       .table
       tbody
       > tr
-      > td[data-title-cell] {
+      > td[data-phone-title] {
       flex-basis: calc(100% - 40px);
     }
 
-    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked) td[data-title-cell] a::after {
+    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked) td[data-phone-title] a::after {
       content: none;
     }
 
@@ -159,6 +171,16 @@
 
     .fb-list-grid[data-phone-rows] .table tfoot > tr > td[colspan] {
       flex: 1 1 100%;
+    }
+
+    .fb-list-group__header .table-section__header-inner {
+      flex-wrap: wrap;
+    }
+
+    .fb-list-group__header .list-selection {
+      position: static;
+      flex-basis: 100%;
+      order: 1;
     }
 
     .fb-list-group__header {

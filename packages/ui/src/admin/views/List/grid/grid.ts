@@ -15,10 +15,10 @@ export const ROW_HEIGHT_RANGE = { max: 128, min: 28 } as const;
 /** Column widths in pixels, keyed by column accessor. */
 export type ColumnWidths = Record<string, number>;
 
-/** The list grid's setup: the row height, and the widths people set and the type defaults. */
 /** The phone list's layout, chosen per person per view. */
 export type PhoneLayout = 'rows' | 'table';
 
+/** The list grid's setup: the row height, and the widths people set and the type defaults. */
 export type GridSettings = {
   /** Each active column's width from its field type. */
   defaultWidths: ColumnWidths;
