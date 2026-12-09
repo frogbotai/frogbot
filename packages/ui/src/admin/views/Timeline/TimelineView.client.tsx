@@ -6,11 +6,12 @@ import {
   usePathname,
   useRouter,
   useSearchParams,
+  useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
-import type { ComponentType } from 'react';
+import { type ComponentType, useMemo } from 'react';
 
 import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
@@ -21,11 +22,14 @@ import {
   getTimelineRange,
   stepTimelineDate,
   type TimelineDateOnly,
-  type TimelineScale,
+  type TimelineMode,
+  todayKey,
 } from '../../../timeline/core.js';
+import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
-import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
-import { getPath, setPath, toCellData } from '../cells.js';
+import { pickOptionColor } from '../../fields/optionColor.js';
+import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
+import { getPath, mergePaths, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { type Translate } from '../notify.js';
@@ -34,13 +38,17 @@ import {
   useRecordPanel,
   useRecordPanelEvents,
 } from '../panel/RecordPanelProvider.client.js';
+import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
-import { getBarTooltip, type TooltipField } from './tooltip.js';
+import { BarField, BarHoverCard, formatBarDates } from './BarHoverCard.js';
+import { getUpcomingQuery, toFitItem } from './fit.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -52,22 +60,6 @@ export type TimelineRow = Record<string, unknown> & {
 
 const LIMIT = 1000;
 const DAY = 86_400_000;
-
-function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
-  return values.reduce<Record<string, unknown>>((result, value) => {
-    for (const [key, item] of Object.entries(value)) {
-      result[key] =
-        item && typeof item === 'object' && !Array.isArray(item)
-          ? mergePaths(
-              (result[key] as Record<string, unknown>) ?? {},
-              item as Record<string, unknown>,
-            )
-          : item;
-    }
-
-    return result;
-  }, {});
-}
 
 function readDate(row: Record<string, unknown>, path: string | undefined): string | undefined {
   if (!path) return undefined;
@@ -98,12 +90,11 @@ export function TimelineViewClient({
   groups,
   noValueLabel,
   optionColors,
-  scale,
-  scales,
+  mode,
+  modes,
   searchIndex,
   sort,
   start,
-  tooltipFields,
   weekStartsOn,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
@@ -118,15 +109,13 @@ export function TimelineViewClient({
   groups?: ResolvedGroup[];
   noValueLabel: string;
   optionColors?: Record<string, OptionColor>;
-  scale: TimelineScale;
-  scales: TimelineScale[];
+  mode: TimelineMode;
+  modes: TimelineMode[];
   /** The collection's lexical search index, ORed into search as ranked matches. */
   searchIndex?: string;
   /** The view's `defaultSort`, which also orders the bars within each band. */
   sort?: string;
   start: string;
-  /** The view's `defaultFields`, listed in each bar's tooltip. */
-  tooltipFields: TooltipField[];
   weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
@@ -142,21 +131,32 @@ export function TimelineViewClient({
   const undo = useUndoableChange();
   const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
+  const { columns: columnState } = useTableColumns();
+  const useAsTitle = collectionConfig?.admin?.useAsTitle;
+  const fields = useMemo(
+    () => getViewCardColumns(columnState, useAsTitle),
+    [columnState, useAsTitle],
+  );
+
+  const barColor = (value: unknown) =>
+    pickOptionColor(optionColors, Array.isArray(value) ? value[0] : value) === 'gray'
+      ? undefined
+      : resolveEventColor({ optionColors, value });
 
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
     ...row,
-    color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
+    color: color ? barColor(getPath(row, color)) : undefined,
     end: readDate(row, end),
     id: String(row.id),
     start: readDate(row, start),
   });
 
   const toRange = (value: string, zone: string): RecordRange => {
-    const visible = getTimelineRange({ date: value, scale, timeZone: zone, weekStartsOn });
+    const visible = getTimelineRange({ date: value, mode, timeZone: zone });
 
     return {
       end: new Date(Date.parse(visible.end) + DAY).toISOString(),
-      key: `${scale}:${visible.start}`,
+      key: `${mode}:${visible.start}`,
       start: new Date(Date.parse(visible.start) - DAY).toISOString(),
       visible: { end: visible.end, start: visible.start },
     };
@@ -168,7 +168,7 @@ export function TimelineViewClient({
     limit: LIMIT,
     neighbours: timeZone
       ? ([-1, 1] as const).map((direction) =>
-          toRange(stepTimelineDate({ date, direction, scale, timeZone }), timeZone),
+          toRange(stepTimelineDate({ date, direction, mode, timeZone }), timeZone),
         )
       : [],
     normalize: normalizeRow,
@@ -197,12 +197,20 @@ export function TimelineViewClient({
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     rangeLabel: timeZone
-      ? `in ${formatTimelineRange(getTimelineRange({ date, scale, timeZone, weekStartsOn }))}`
+      ? `in ${formatTimelineRange(getTimelineRange({ date, mode, timeZone }), i18n.language)}`
       : undefined,
     ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
     variant: 'pill',
+  });
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
   });
 
   useRecordPanelEvents((event) => {
@@ -254,10 +262,32 @@ export function TimelineViewClient({
     ];
   };
 
-  const navigate = (key: 'date' | 'mode', value: string) => {
+  const navigate = (key: 'date' | 'mode', value: string, more: Record<string, string> = {}) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
+
+    for (const [name, item] of Object.entries(more)) params.set(name, item);
+
     void router.replace(`${pathname}?${params}`);
+  };
+
+  const fit = async () => {
+    if (!timeZone) return;
+    const today = todayKey(timeZone);
+    const upcoming = !rows.length;
+    const items = upcoming
+      ? await findRecords<{ docs: Record<string, unknown>[] }>({
+          api: config.routes.api,
+          collectionSlug,
+          query: getUpcomingQuery({ end, filter, start, today }),
+        })
+          .then(({ docs }) => docs.map((doc) => toFitItem(doc, start, end)))
+          .catch(() => [])
+      : rows;
+
+    const next = fitRange({ dateOnly, items, modes, timeZone, today, upcoming });
+
+    navigate('mode', next.mode, { date: next.date });
   };
 
   const apply = (doc: SavedDoc) => {
@@ -337,19 +367,18 @@ export function TimelineViewClient({
                 selected: panel.openId === row.id,
               })
             }
-            barTitle={(row) =>
-              tooltipFields.length
-                ? getBarTooltip({ fields: tooltipFields, formatDate, row, title: titleOf(row) })
-                : undefined
-            }
             canEdit={() => canUpdate}
             isCurrent={(row) => panel.openId === row.id}
             canResize={Boolean(end)}
             date={date}
             dateOnly={dateOnly}
             getBand={getBand}
+            getLabel={titleOf}
+            isDone={(row) => isRecordDone(row, useAsDone)}
             items={rows}
             loading={states.loading}
+            locale={i18n.language}
+            onFit={() => void fit()}
             onMove={save('moved')}
             onNavigate={(value) => navigate('date', value)}
             onOpen={(row, event) =>
@@ -360,10 +389,34 @@ export function TimelineViewClient({
               )
             }
             onResize={save('resized')}
-            onSetScale={(value) => navigate('mode', value)}
+            onSetMode={(value, from) => navigate('mode', value, { date: from })}
             ordered={Boolean(sort)}
             overlay={states.overlay}
             refreshing={states.refreshing}
+            renderAside={
+              fields[0]
+                ? (row) => (
+                    <BarField
+                      collectionSlug={collectionSlug}
+                      field={fields[0].field}
+                      row={row}
+                      size={18}
+                      value={getPath(row, fields[0].accessor)}
+                    />
+                  )
+                : undefined
+            }
+            renderHover={(row) => (
+              <BarHoverCard
+                collectionSlug={collectionSlug}
+                columns={fields}
+                dates={formatBarDates({ dateOnly, locale: i18n.language, row, timeZone })}
+                done={isRecordDone(row, useAsDone)}
+                hint={canUpdate ? 'Click to open · Drag to move' : 'Click to open'}
+                row={row}
+                title={titleOf(row)}
+              />
+            )}
             renderBar={(row) =>
               Bar ? (
                 <Bar row={row} />
@@ -371,8 +424,9 @@ export function TimelineViewClient({
                 <TimelineBarBody done={isRecordDone(row, useAsDone)} title={titleOf(row)} />
               )
             }
-            scale={scale}
-            scales={scales}
+            mode={mode}
+            modeLabels={getModeLabels(t)}
+            modes={modes}
             status={states.status}
             timeZone={timeZone}
             weekStartsOn={weekStartsOn}

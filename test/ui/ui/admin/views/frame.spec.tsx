@@ -72,6 +72,7 @@ function args({
     adminRoute: '/admin',
     collectionConfig: {
       admin: { components: CreateButton ? { CreateButton } : {} },
+      fields: [],
       labels: { plural: 'Deals', singular: 'Deal' },
       slug: 'deals',
       trash: Boolean(trash),

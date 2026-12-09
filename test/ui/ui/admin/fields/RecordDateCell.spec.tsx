@@ -107,6 +107,30 @@ describe('RecordDateCell', () => {
     expect(container.querySelector('time')?.className).toBe('fb-record-date');
   });
 
+  it('hides the time on a board card, as the due date does, and keeps it in the list', () => {
+    process.env.TZ = 'UTC';
+
+    const startsAt = {
+      admin: { date: { pickerAppearance: 'dayAndTime' } },
+      name: 'startsAt',
+      type: 'date',
+    } as ClientField;
+
+    const cell = (viewType?: 'board') =>
+      render(
+        <ViewerTimeClient now={serverNow} timeZone="UTC">
+          <RecordDateCell
+            {...props('2026-12-20T15:30:00.000Z')}
+            field={startsAt}
+            viewType={viewType}
+          />
+        </ViewerTimeClient>,
+      ).container.querySelector('time')?.textContent;
+
+    expect(cell('board')).toBe('Dec 20');
+    expect(cell()).toContain('3:30');
+  });
+
   it('draws nothing for no date', () => {
     expect(
       render(

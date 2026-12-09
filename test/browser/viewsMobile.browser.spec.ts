@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { timelineStart } from './__helpers/timelineDate';
 import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T21:30:00.000Z';
@@ -8,7 +9,7 @@ const views = {
   list: `/collections/${tasksSlug}`,
   board: `/collections/${tasksSlug}/board`,
   calendar: `/collections/${tasksSlug}/calendar?date=${now}`,
-  timeline: `/collections/${tasksSlug}/timeline?mode=week&date=${now}`,
+  timeline: `/collections/${tasksSlug}/timeline?mode=week&date=${timelineStart(now, 'week')}`,
 };
 
 const title = 'Plan the launch';
@@ -93,7 +94,7 @@ test.describe('at 390px', () => {
 
   test('a list first loaded empty is measured once results appear', async ({ page }) => {
     await page.goto(`/collections/${tasksSlug}?search=zzznothing`);
-    await expect(page.locator('.collection-view__view')).toHaveCount(0);
+    await expect(page.locator('.fb-view-state__empty')).toBeVisible();
 
     await page
       .locator('main.collection-view')

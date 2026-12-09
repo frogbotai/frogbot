@@ -35,6 +35,7 @@ import type { SearchCollection } from '../search/types.js';
 import { withLocalizedRowRepair } from '../versions/repairLocalizedRows.js';
 import type { AutonumberEntry, AutonumberKeyDeclaration } from './sanitized.js';
 import { resolveSourceDir } from './sourceDir.js';
+import { frogbotTranslations } from './translations.js';
 import type { FrogBotConfig } from './types.js';
 import { wrapGraphQLExtension } from './wrapGraphQLExtension.js';
 import {
@@ -60,68 +61,6 @@ const noopEmailAdapter: PayloadEmailAdapter<void> = ({ payload }) => ({
     return Promise.resolve();
   },
 });
-
-const FROGBOT_TRANSLATIONS = {
-  back: 'Back',
-  calendarDay: 'Day',
-  calendarMode: 'Mode',
-  calendarMonth: 'Month',
-  calendarNext: 'Next',
-  calendarPrevious: 'Previous',
-  calendarThreeDays: '3 days',
-  calendarToday: 'Today',
-  calendarWeek: 'Week',
-  calendarZoneChanged: 'Times now shown in {{zone}}',
-  chatDetail: 'Chat detail',
-  chatDetailDescription:
-    'How much of the assistant’s work your chats show. Normal folds each run of steps into one line you can open; Focus shows only the answers.',
-  chatDetail_default: 'Agent default',
-  chatDetail_focus: 'Focus',
-  chatDetail_normal: 'Normal',
-  chatDetail_verbose: 'Verbose',
-  continueWith: 'Continue with {{label}}',
-  or: 'or',
-  signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
-  signInSignUpClosed: "This app doesn't let new people sign up. Ask an admin to add you.",
-  signInUnverifiedEmail: 'Verify your email with the provider, then try again.',
-  signInExpired: 'That sign-in took too long. Try again.',
-  signInFailed: 'Sign-in failed. Try again, or ask an admin.',
-  toastAdded: '{{object}} added',
-  toastAddedMany: '{{count}} {{objects}} added',
-  toastChanged: '{{field}} changed to {{value}}',
-  toastChangedMany: '{{count}} {{objects}} changed',
-  toastChecked: '{{field}} checked',
-  toastCleared: '{{field}} cleared',
-  toastCompleted: '{{object}} completed',
-  toastCompletedMany: '{{count}} {{objects}} completed',
-  toastConflict: 'This {{object}} changed elsewhere. Reload',
-  toastCouldNotAdd: "Couldn't add {{object}}",
-  toastCouldNotCopy: "Couldn't copy the link",
-  toastCouldNotLoad: "Couldn't load {{objects}}",
-  toastCouldNotSave: "Couldn't save {{object}}",
-  toastCouldNotSwitchAgent: "Couldn't switch the agent",
-  toastCouldNotUndoMany: "Couldn't undo {{count}} changes",
-  toastCouldNotUndoOne: "Couldn't undo 1 change",
-  toastCouldNotUpload: "Couldn't upload the file",
-  toastDeleted: '{{object}} deleted',
-  toastDeletedMany: '{{count}} {{objects}} deleted',
-  toastDuplicated: '{{object}} duplicated',
-  toastFieldChanged: '{{field}} changed',
-  toastLinkCopied: 'Link copied',
-  toastMoved: 'Moved {{title}} to {{target}}',
-  toastMovedMany: '{{count}} {{objects}} moved',
-  toastNoAccess: "You don't have access to change this {{object}}",
-  toastOffline: "You're offline",
-  toastRecord: 'record',
-  toastResized: 'Resized {{title}} to {{target}}',
-  toastResizedMany: '{{count}} {{objects}} resized',
-  toastRetry: 'Retry',
-  toastUndo: 'Undo',
-  toastUndoConflict: "Can't undo, the record changed",
-  toastUnchecked: '{{field}} unchecked',
-  toastUndoing: 'Undoing…',
-  toastUnreachable: "Couldn't reach the server",
-};
 
 export function buildPayloadConfig({
   config,
@@ -504,7 +443,7 @@ export function buildPayloadConfig({
         language,
         {
           ...own,
-          frogbot: { ...FROGBOT_TRANSLATIONS, ...own?.frogbot },
+          frogbot: frogbotTranslations(language, own?.frogbot),
           ...(language === 'en'
             ? {
                 general: { payloadSettings: 'FrogBot Settings', ...own?.general },
