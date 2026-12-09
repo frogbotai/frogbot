@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { aiField } from '../../../../../packages/frogbot/src/fields/baseFields/ai/index.js';
 import {
   buildBoardReorderBody,
+  describeBoardSort,
   getBoardCardColumns,
   getBoardGroupBy,
   getBoardPreferenceKey,
@@ -317,6 +318,15 @@ describe('collection board', () => {
     expect(parseSort(['stage', '-priority'])).toEqual(rows);
     expect(parseSort('')).toEqual([]);
     expect(serializeSort(rows)).toBe('stage,-priority');
+  });
+
+  it('says how a sorted board is sorted: one field with its direction, or how many', () => {
+    const label = (field: string) => ({ due: 'Due date' })[field] ?? field;
+
+    expect(describeBoardSort(parseSort('due'), label)).toBe('Sorted by Due date ↑');
+    expect(describeBoardSort(parseSort('-due'), label)).toBe('Sorted by Due date ↓');
+    expect(describeBoardSort(parseSort('due,-title'), label)).toBe('Sorted by 2 fields');
+    expect(describeBoardSort([], label)).toBeUndefined();
   });
 
   it('synchronizes external sort while preserving unsaved empty rows', () => {
