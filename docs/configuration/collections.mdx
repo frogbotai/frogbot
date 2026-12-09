@@ -245,7 +245,7 @@ Every view renders in one frame:
 
 - The collection title.
 - A row of view tabs under the title.
-- One toolbar: search, Filters, Group by, Columns, Sort, and the create button named for the record (**New task** from `labels.singular`), in the same order on every view. It opens the record panel to create a record, or the create page when the collection has no panel.
+- One toolbar: search, Filters, Group by, Columns, Sort, and the create button named for the record (**New task** from `labels.singular`), in the same order on every view. It opens the record panel to create a record, or the create page when the collection has no panel; on a calendar the new record starts on the selected day at the next round hour.
 - The view's slots and its empty state.
 
 The array order sets the tab order. The first view, of any type, is the collection's default: it opens at `/collections/<slug>`, and every other view opens at `/collections/<slug>/<viewSlug>`. A collection can have at most one list view, in any position, so a collection can open on a board and still have a List tab. Relationship drawers always show the list.

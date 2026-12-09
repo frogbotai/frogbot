@@ -14,7 +14,16 @@
     overflow: hidden;
   }
 
-  /* Every tab once, out of sight, so the row knows their widths before it hides any. */
+  /* Every tab once, out of sight, so the row knows their widths before it hides any. The box clips
+     the strip, which would otherwise widen the page when the tabs don't fit. */
+  .fb-view-tabs__strip-box {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   .fb-view-tabs__strip {
     position: absolute;
     inset-block-start: 0;
@@ -65,10 +74,11 @@
     color: var(--color-text);
   }
 
+  /* Inside the tab: the row clips what overflows it, which would cut an outside ring. */
   .fb-view-tabs__tab:focus-visible {
     border-radius: var(--radius-small);
     outline: var(--accessibility-outline);
-    outline-offset: var(--accessibility-outline-offset);
+    outline-offset: -2px;
   }
 
   .fb-view-tabs__measure--active {

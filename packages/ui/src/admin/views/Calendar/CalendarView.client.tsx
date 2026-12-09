@@ -26,6 +26,7 @@ import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath, setPath } from '../cells.js';
+import { useCreateDefaults } from '../controls/createDefaults.client.js';
 import { type Translate } from '../notify.js';
 import {
   toggleRecord,
@@ -40,7 +41,7 @@ import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
-import { getRangeWhere, resolveEventColor } from './data.js';
+import { calendarCreateRange, getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
 
@@ -200,6 +201,28 @@ export function CalendarViewClient({
 
   const mode: CalendarMode = autoDay && !searchParams.has('mode') ? 'day' : resolvedMode;
   const timeZone = useBrowserTimeZone();
+  const createDefaults = useMemo(
+    () =>
+      canCreate && timeZone
+        ? () => {
+            const value = calendarCreateRange({
+              date,
+              dateOnly,
+              endDateOnly,
+              now: Date.now(),
+              timeZone,
+            });
+
+            return mergePaths(
+              setPath(start, value.start),
+              ...(end ? [setPath(end, value.end)] : []),
+            );
+          }
+        : undefined,
+    [canCreate, date, dateOnly, end, endDateOnly, start, timeZone],
+  );
+
+  useCreateDefaults(createDefaults);
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
     color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
@@ -244,7 +267,7 @@ export function CalendarViewClient({
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
-    onCreate: canCreate ? () => panel.create({}) : undefined,
+    onCreate: createDefaults ? () => panel.create(createDefaults()) : undefined,
     rangeLabel: `this ${mode}`,
     ranged: records.data?.hasAny,
     records,

@@ -15,6 +15,7 @@ import type { ViewTypes } from 'payload';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
+import { CreateDefaultsProvider } from './controls/createDefaults.client.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
 import { ListSkeleton } from './List/ListSkeleton.js';
@@ -83,7 +84,9 @@ export type CollectionViewFrameProps = {
 export function CollectionViewFrame(props: CollectionViewFrameProps) {
   return (
     <RecordPanelProvider collectionSlug={props.collectionSlug}>
-      <Frame {...props} />
+      <CreateDefaultsProvider>
+        <Frame {...props} />
+      </CreateDefaultsProvider>
     </RecordPanelProvider>
   );
 }

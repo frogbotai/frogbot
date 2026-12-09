@@ -201,12 +201,14 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
 
   return (
     <nav aria-label="Collection views" className={baseClass}>
-      <div aria-hidden className={`${baseClass}__strip`} ref={stripRef}>
-        {ordered.map((item) => tab(item, true))}
-        <span className={`${baseClass}__measure`} data-measure-more="">
-          <span className={`${baseClass}__label`}>{`${ordered.length} more`}</span>
-          <ChevronIcon size={16} />
-        </span>
+      <div aria-hidden className={`${baseClass}__strip-box`}>
+        <div className={`${baseClass}__strip`} ref={stripRef}>
+          {ordered.map((item) => tab(item, true))}
+          <span className={`${baseClass}__measure`} data-measure-more="">
+            <span className={`${baseClass}__label`}>{`${ordered.length} more`}</span>
+            <ChevronIcon size={16} />
+          </span>
+        </div>
       </div>
       <div className={`${baseClass}__row`} ref={rowRef}>
         {start.map((item) => tab(item))}

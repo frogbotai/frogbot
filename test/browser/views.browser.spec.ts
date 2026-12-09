@@ -153,6 +153,48 @@ test('puts the tabs that do not fit into a More menu, and keeps the chosen one i
   await expect(more).toHaveCount(0);
 });
 
+test('keeps the focused tab ring inside the row, and tabs too wide for the window off the page width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/collections/tasks');
+
+  const list = tabs(page).getByRole('link', { name: 'List' });
+
+  await list.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(list).toBeFocused();
+
+  const ring = await list.evaluate((tab) => {
+    const style = getComputedStyle(tab);
+    const grow = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const box = tab.getBoundingClientRect();
+    const row = tab.closest('.fb-view-tabs__row')!.getBoundingClientRect();
+
+    return {
+      inside:
+        box.top - grow >= row.top &&
+        box.bottom + grow <= row.bottom &&
+        box.left - grow >= row.left &&
+        box.right + grow <= row.right,
+      visible: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
+    };
+  });
+
+  expect(ring).toEqual({ inside: true, visible: true });
+
+  await page.addStyleTag({ content: '.fb-view-tabs__measure { padding-inline: 40rem; }' });
+
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    )
+    .toBe(true);
+});
+
 test('names the create button after the record and opens the panel to create one', async ({
   page,
 }) => {
