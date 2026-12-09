@@ -64,6 +64,21 @@ export function dateValue(day: Date, { time }: { time?: string } = {}): string {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes).toISOString();
 }
 
+/**
+ * The value the date menu saves for a picked day. A `dayOnly` field stores the day at noon UTC
+ * and reads it in UTC, the same day everywhere. A `dayAndTime` field stores `time` in the viewer's
+ * zone. Any other date field holds an instant that reads in the viewer's zone, so it stores noon
+ * there, the picked day for the viewer.
+ */
+export function pickedDateValue(
+  day: Date,
+  { pickerAppearance, time }: { pickerAppearance?: string; time?: string },
+): string {
+  if (pickerAppearance === 'dayOnly') return dateValue(day);
+
+  return dateValue(day, { time: pickerAppearance === 'dayAndTime' && time ? time : '12:00' });
+}
+
 /** A stored date value as the local day it shows on, reading day-only values by their date. */
 export function readDay(value: unknown, { dayOnly }: { dayOnly: boolean }): Date | undefined {
   if (typeof value !== 'string' || !value) return undefined;
