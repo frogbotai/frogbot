@@ -18,6 +18,7 @@ vi.mock('@payloadcms/ui', () => ({
   RenderFields: ({ fields }: { fields: Array<{ name: string }> }) => (
     <div data-testid="row">{fields[0].name}</div>
   ),
+  useConfig: () => ({ getEntityConfig: () => undefined }),
   useDocumentInfo: () => ({ docPermissions: { fields: true }, hasSavePermission: true }),
   useFormFields: (selector: (state: [Record<string, unknown>]) => unknown) =>
     selector([mocks.fields]),
