@@ -459,7 +459,7 @@ export function Timeline<T extends TimelineItem>({
               }
               ticks={ticks}
             />
-            {bands.map((band) => {
+            {bands.map((band, index) => {
               const laid = layout.get(band.key) ?? { bars: [], rows: 0 };
               const folded = labelled && collapsed.includes(band.key) && !loading;
               const height = loading ? bandHeight(3, false) : bandHeight(laid.rows, folded);
@@ -482,13 +482,14 @@ export function Timeline<T extends TimelineItem>({
                     label={band.label}
                     name={name}
                     onToggle={labelled ? toggle : undefined}
+                    row={index + 2}
                   />
                   {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the band's chevron button is the keyboard path */}
                   <div
                     className={`frog-timeline__track${folded ? ' frog-timeline__track--collapsed' : ''}`}
                     data-band={band.key}
                     onClick={folded && toggle ? toggle : undefined}
-                    style={{ height }}
+                    style={{ gridRow: index + 2, height }}
                   >
                     {ticks.lines.map((line) => (
                       <span

@@ -49,8 +49,10 @@
     top: 0;
     z-index: 3;
   }
+  /* Every cell names its column: the resizer spans column 1, so nothing may auto-place (312). */
   .frog-timeline__corner {
     border-right: 1px solid var(--color-border);
+    grid-area: 1 / 1;
     left: 0;
     z-index: 4;
   }
@@ -59,6 +61,7 @@
   }
   /* clip, not hidden: hidden would make the scale a scroll box and stop the sticky labels (304). */
   .frog-timeline__scale {
+    grid-area: 1 / 2;
     overflow: clip;
   }
   .frog-timeline__scale-row {
@@ -137,9 +140,10 @@
     box-sizing: border-box;
     font-size: 13px;
     font-weight: 500;
+    grid-column: 1;
     left: 0;
     min-width: 0;
-    overflow: clip;
+    overflow-x: clip;
     padding: 10px 8px 10px 12px;
     position: sticky;
     z-index: 2;
@@ -168,6 +172,7 @@
     justify-content: center;
     margin-left: -4px;
     padding: 2px;
+    position: relative;
   }
   .frog-timeline__band-toggle:hover {
     background: var(--color-bg-tertiary);
@@ -188,11 +193,12 @@
     font-variant-numeric: tabular-nums;
     font-weight: 400;
   }
+  /* Sticks at the column's edge, so it stays under the pointer when the bars scroll sideways. */
   .frog-timeline__band-resizer {
     cursor: col-resize;
     grid-column: 1;
     justify-self: end;
-    left: 0;
+    left: calc(var(--frog-timeline-label-width) - 3px);
     margin-right: -3px;
     position: sticky;
     touch-action: none;
@@ -208,6 +214,7 @@
     background-image: var(--frog-timeline-minor-lines, none), var(--frog-timeline-weekends, none);
     border-bottom: 1px solid var(--color-border);
     box-sizing: border-box;
+    grid-column: 2;
     position: relative;
   }
   .frog-timeline__track--collapsed {
@@ -498,7 +505,16 @@
     }
     .frog-timeline__band-label {
       font-size: 12px;
-      padding-inline: 8px 4px;
+      padding-inline: 12px 4px;
+    }
+    .frog-timeline__band-toggle {
+      margin-left: 0;
+    }
+    /* A 44px target around the 20px chevron (714); the label clips only sideways, so it fits. */
+    .frog-timeline__band-toggle::before {
+      content: "";
+      inset: -12px;
+      position: absolute;
     }
     .frog-timeline__band-resizer {
       display: none;

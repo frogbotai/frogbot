@@ -24,6 +24,7 @@ export function TimelineBandLabel({
   label,
   name,
   onToggle,
+  row,
 }: {
   /** Records in the band, or undefined to show none, as while loading. */
   count?: number;
@@ -32,10 +33,13 @@ export function TimelineBandLabel({
   label: ReactNode;
   name: string;
   onToggle?: () => void;
+  /** The grid row the band sits on. */
+  row: number;
 }) {
   return (
     <div
       className={`frog-timeline__band-label${folded ? ' frog-timeline__band-label--collapsed' : ''}`}
+      style={{ gridRow: row }}
     >
       <div className="frog-timeline__band-head">
         {onToggle ? (
