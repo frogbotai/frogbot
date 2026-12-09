@@ -124,6 +124,7 @@ export function useTimelineTray({
   }, [autoOpened, nothingDated, tray.count]);
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed') return;
     if (event.type === 'deleted') return tray.remove(String(event.id));
     const dated =
       !isEmptyValue(getPath(event.doc, start)) || (end && !isEmptyValue(getPath(event.doc, end)));
