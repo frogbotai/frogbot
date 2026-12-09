@@ -101,6 +101,9 @@ const FLIP_MS = 500;
 const FLIP_AGAIN_MS = 1000;
 
 /**
+ * dnd-kit's drag delta grows by however far the board scrolled sideways since the drag started,
+ * so the pointer here takes that scroll back off.
+ *
  * Scrolls while a dragged card is held near an edge: the column under it near its top or bottom,
  * the board near its sides. On a phone (`flip`) the sides instead snap the board one column on,
  * after the card has rested in the 40px at either side of the screen for half a second.
@@ -112,6 +115,7 @@ export function useDragEdges(boardRef: RefObject<HTMLElement | null>, onScrolled
   const flipper = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef(onScrolled);
   const phone = useRef(false);
+  const startScroll = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     latest.current = onScrolled;
@@ -127,6 +131,7 @@ export function useDragEdges(boardRef: RefObject<HTMLElement | null>, onScrolled
     clearInterval(ticker.current);
     ticker.current = undefined;
     point.current = undefined;
+    startScroll.current = undefined;
     stopFlip();
   };
 
@@ -190,7 +195,11 @@ export function useDragEdges(boardRef: RefObject<HTMLElement | null>, onScrolled
   };
 
   const move = (event: Pick<DragMoveEvent, 'activatorEvent' | 'delta'>, flip: boolean) => {
-    point.current = boardPointer(event);
+    const scrollLeft = boardRef.current?.scrollLeft ?? 0;
+    const at = boardPointer(event);
+
+    startScroll.current ??= scrollLeft;
+    point.current = at && { x: at.x - (scrollLeft - startScroll.current), y: at.y };
     phone.current = flip;
     ticker.current ??= setInterval(() => tick(), BOARD_EDGE_SCROLL.interval);
     if (!flip) return;

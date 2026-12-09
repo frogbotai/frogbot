@@ -172,8 +172,11 @@ export function BoardColumn<T>({
   const placedAt = useRef(0);
   const [pulse, setPulse] = useState(0);
 
+  const wasPlaced = useRef(false);
+
   useLayoutEffect(() => {
-    if (placement) placedAt.current = Date.now();
+    if (wasPlaced.current && !placement) placedAt.current = Date.now();
+    wasPlaced.current = Boolean(placement);
   }, [placement]);
 
   useLayoutEffect(() => {
