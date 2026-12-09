@@ -226,6 +226,28 @@ describe('timeline tray drop and undo', () => {
     });
   });
 
+  it('a drop on the "No value" band clears a hasMany group field to an empty list', async () => {
+    const { result } = renderHook(() =>
+      useTimelineTray(
+        base({
+          bands: [
+            { key: 'web', label: 'Web' },
+            { key: '', label: 'No status' },
+          ],
+          groupMany: true,
+        }),
+      ),
+    );
+
+    await dropOn(result, '');
+
+    expect(saveRecord.mock.calls[0][0].patch).toEqual({
+      dueDate: WEEK.end,
+      startDate: WEEK.start,
+      status: [],
+    });
+  });
+
   it('auto-opens once when nothing is dated, remembers it, and never again after closing', () => {
     const remember = vi.fn();
     const { rerender, result } = renderHook((props: Props) => useTimelineTray(props), {
