@@ -67,12 +67,20 @@
     margin-inline-end: var(--spacer-1-5);
   }
 
+  .fb-list-grid .table tfoot.fb-list-subtotal :is(td, th).fb-list-subtotal__cell {
+    overflow: visible;
+    white-space: normal;
+  }
+
   .fb-list-subtotal__value {
+    display: inline-flex;
+    flex-wrap: wrap;
+    column-gap: var(--spacer-1);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .fb-list-subtotal__operation {
-    margin-inline-end: var(--spacer-1);
     color: var(--color-text-tertiary);
   }
 
