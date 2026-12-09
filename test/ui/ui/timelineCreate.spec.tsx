@@ -362,6 +362,26 @@ describe('timeline create edges (309, 310, 314)', () => {
     pointer(window, 'pointerup', 5 * DAY_WIDTH);
   });
 
+  it('the fill height leaves room for the padding and borders below the timeline', () => {
+    const { container } = render(
+      <div style={{ borderBottom: '1px solid', paddingBottom: '24px' }}>
+        <div style={{ marginBottom: '16px' }}>
+          <Timeline<Task>
+            date="2026-06-14"
+            items={tasks}
+            mode="week"
+            renderBar={(task) => task.title}
+            timeZone="UTC"
+          />
+        </div>
+      </div>,
+    );
+
+    const scroll = container.querySelector<HTMLElement>('.frog-timeline__scroll') as HTMLElement;
+
+    expect(scroll.style.getPropertyValue('--frog-timeline-below')).toBe('41px');
+  });
+
   it('the fill height follows content that appears above the timeline', () => {
     let top = 100;
 

@@ -976,7 +976,7 @@ test.describe('create (310)', () => {
 
     const lane = await boxOf(doneTrack(page));
     const width = lane.width / 56;
-    const at = { x: lane.x + width * 20.5, y: lane.y + 12 };
+    const at = { x: lane.x + width * 10.5, y: lane.y + 12 };
 
     await page.mouse.move(at.x, at.y);
 
@@ -1006,8 +1006,8 @@ test.describe('create (310)', () => {
       new Date(Date.parse(`${first}T12:00:00Z`) + offset * DAY).toISOString().slice(0, 10);
 
     expect(doc.status).toBe('done');
-    expect(doc.dueAt?.slice(0, 10)).toBe(day(20));
-    expect(doc.endsAt?.slice(0, 10)).toBe(day(24));
+    expect(doc.dueAt?.slice(0, 10)).toBe(day(10));
+    expect(doc.endsAt?.slice(0, 10)).toBe(day(14));
     await expect(page.locator('.frog-timeline__ghost[data-kind="placeholder"]')).toHaveCount(0);
   });
 
