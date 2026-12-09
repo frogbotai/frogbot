@@ -17,7 +17,6 @@ import { type ComponentType, useEffect, useMemo, useState } from 'react';
 import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
-import { useIsMobile } from '../../../hooks/use-mobile.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import {
   formatTimelineRange,
@@ -28,7 +27,7 @@ import {
   todayKey,
 } from '../../../timeline/core.js';
 import type { TimelineCreateRange } from '../../../timeline/create.js';
-import { fitRange, refitTimelineDate } from '../../../timeline/fit.js';
+import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
@@ -54,6 +53,7 @@ import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { toggleBand } from './bands.js';
 import { BarField, BarHoverCard, formatBarDates } from './BarHoverCard.js';
 import { getUpcomingQuery, toFitItem } from './fit.js';
+import { useTimelineOpening } from './useTimelineOpening.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -145,14 +145,7 @@ export function TimelineViewClient({
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const phone = useIsMobile();
-  const mode: TimelineMode =
-    phone && !searchParams.has('mode') && modes.includes('day') ? 'day' : chosenMode;
-
-  const date =
-    dateFitted && mode !== chosenMode
-      ? refitTimelineDate({ compact: true, date: openDate, fitted: chosenMode, mode })
-      : openDate;
+  const { date, mode, phone } = useTimelineOpening({ chosenMode, dateFitted, modes, openDate });
 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);
