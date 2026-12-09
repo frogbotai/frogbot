@@ -180,21 +180,31 @@ test('keeps a failed card, rolls back the total and offers the form', async ({ p
   ]);
 });
 
-test('opens the prefilled form when the collection needs more than a title', async ({ page }) => {
+test('asks for a required field on the inline card, then adds the card with it', async ({
+  page,
+}) => {
   await page.goto(`/collections/${approvalsSlug}`);
   await page.getByRole('button', { name: 'Add a card to Doing' }).click();
+  await page.keyboard.type('Budget');
+  await page.keyboard.press('Enter');
 
-  await expect(column(page, 'Doing').locator('.frog-board__inline')).toHaveCount(0);
+  const draft = column(page, 'Doing').locator('.frog-board__inline');
 
-  const panel = page.locator('.fb-record-panel');
+  await expect(draft).toContainText('Add an approver');
+  await expect(count(page, 'Doing')).toHaveText('0');
 
-  await expect(panel.locator('#field-status')).toContainText('Doing');
-  await panel.locator('#field-title').fill('Budget');
-  await panel.locator('#field-approver').fill('Ana');
-  await panel.locator('.fb-record-panel-header__save').click();
+  await draft.getByRole('textbox', { name: 'Approver' }).fill('Ana');
+  await draft.getByRole('textbox', { name: 'Card title' }).press('Enter');
 
   await expect(titles(page, 'Doing')).toHaveText(['Budget']);
   await expect(count(page, 'Doing')).toHaveText('1');
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+
+  const docs = (await stored(page, approvalsSlug)) as (Story & { approver?: string })[];
+
+  expect(docs.map(({ approver, status, title }) => ({ approver, status, title }))).toEqual([
+    { approver: 'Ana', status: 'doing', title: 'Budget' },
+  ]);
 });
 
 const pixel = Buffer.from(
@@ -777,4 +787,37 @@ test('waits for a pending save before leaving through the sidebar', async ({ pag
   saves.release();
   await expect(page).toHaveURL(new RegExp(`/collections/${tasksSlug}`));
   await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
+test('a card lifts on hover, rings on keyboard focus only, and names itself with its column', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Write the pricing FAQ' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const card = column(page, 'Todo').locator('.frog-board__card', {
+    hasText: 'Write the pricing FAQ',
+  });
+
+  await expect(card).toHaveAttribute('aria-label', 'Write the pricing FAQ, Todo');
+  await expect(card).toHaveAttribute('aria-roledescription', 'card');
+  await expect(card).toHaveCSS('cursor', 'pointer');
+
+  const idle = await card.screenshot();
+  const resting = await card.evaluate((element) => getComputedStyle(element).boxShadow);
+
+  await card.hover();
+
+  await expect
+    .poll(() => card.evaluate((element) => getComputedStyle(element).boxShadow))
+    .not.toBe(resting);
+  expect((await card.screenshot()).equals(idle)).toBe(false);
+
+  await page.mouse.move(0, 0);
+  await expect(card).not.toHaveCSS('outline-style', 'solid');
+  await card.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(card).toBeFocused();
+  await expect(card).toHaveCSS('outline-style', 'solid');
 });

@@ -1,6 +1,8 @@
 import type { DragMoveEvent } from '@dnd-kit/core';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Calendar } from '../../../packages/ui/src/calendar/Calendar.js';
@@ -164,6 +166,59 @@ describe('calendar gesture cancel and close-first rules', () => {
   });
 });
 
+function BesidePanel({ mode, onCreate }: { mode: 'day' | 'month'; onCreate: () => void }) {
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    const close = () => flushSync(() => setOpen(false));
+    document.addEventListener('pointerdown', close, true);
+
+    return () => document.removeEventListener('pointerdown', close, true);
+  }, []);
+
+  return (
+    <Calendar<Row>
+      date="2026-12-09T17:00:00.000Z"
+      events={rows}
+      mode={mode}
+      onCreate={onCreate}
+      onNavigate={vi.fn()}
+      onSetMode={vi.fn()}
+      overlayOpen={open}
+      renderEvent={(row) => row.title}
+      timeZone="America/New_York"
+      width={1000}
+    />
+  );
+}
+
+describe('a press that closes a panel', () => {
+  it('creates nothing on the time grid, even though the panel closes before the grid hears it', () => {
+    const onCreate = vi.fn();
+    const view = render(<BesidePanel mode="day" onCreate={onCreate} />);
+    const column = view.container.querySelector<HTMLElement>('.frog-calendar__day-column')!;
+
+    fireEvent(column, pointer('pointerdown', at(14)));
+
+    act(() => {
+      window.dispatchEvent(pointer('pointerup', at(14)));
+    });
+
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(view.container.querySelector('.frog-calendar__draft')).toBeNull();
+  });
+
+  it('creates nothing in an empty month cell', async () => {
+    const onCreate = vi.fn();
+    const user = userEvent.setup();
+    render(<BesidePanel mode="month" onCreate={onCreate} />);
+
+    await user.click(document.querySelectorAll<HTMLElement>('.frog-calendar__month-cell')[20]);
+
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe('move grab', () => {
   type Ev = { end: string; id: string; start: string };
   const event: Ev = { end: '2026-09-07T11:00:00.000Z', id: 'e', start: '2026-09-07T10:00:00.000Z' };
@@ -222,6 +277,30 @@ describe('move grab', () => {
 
     expect(onMove).toHaveBeenCalledWith(
       expect.objectContaining({ start: '2026-09-08T10:00:00.000Z' }),
+    );
+  });
+
+  it('redraws at the calendar step when Alt is let go mid-move, and drops there', async () => {
+    const { hook, onMove } = setup();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { altKey: true, key: 'Alt' }));
+    });
+
+    act(() => hook.result.current.handlers.onDragMove(drag('2026-09-07', 0, 8)));
+
+    expect(hook.result.current.placement?.start).toBe('2026-09-07T10:10:00.000Z');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keyup', { altKey: false, key: 'Alt' }));
+    });
+
+    expect(hook.result.current.placement?.start).toBe('2026-09-07T10:15:00.000Z');
+
+    await act(() => hook.result.current.handlers.onDragEnd(drag('2026-09-07', 0, 8)));
+
+    expect(onMove).toHaveBeenCalledWith(
+      expect.objectContaining({ start: '2026-09-07T10:15:00.000Z' }),
     );
   });
 });

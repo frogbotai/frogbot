@@ -6,8 +6,6 @@ import {
   differenceInCalendarDays,
   format,
   startOfDay,
-  startOfMonth,
-  startOfWeek,
 } from 'date-fns';
 
 export type CalendarMode = 'day' | 'month' | 'week';
@@ -83,22 +81,27 @@ export function getVisibleRange({
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 }): CalendarRange {
   const zonedDate = parseCalendarDate(date, timeZone);
-  let start = startOfDay(zonedDate);
-  let end = addDays(start, 1);
+  const focused = format(zonedDate, 'yyyy-MM-dd');
+  const weekStart = (key: string) =>
+    shiftDay(key, -((new Date(`${key}T00:00:00Z`).getUTCDay() - weekStartsOn + 7) % 7));
 
-  if (mode === 'week' && days !== undefined && days < 7) {
-    end = addDays(start, days);
-  } else if (mode === 'week') {
-    start = startOfWeek(zonedDate, { weekStartsOn });
-    end = addDays(start, 7);
-  }
+  const [first, count] =
+    mode === 'month'
+      ? [weekStart(`${focused.slice(0, 7)}-01`), 42]
+      : mode === 'week' && days !== undefined && days < 7
+        ? [focused, days]
+        : mode === 'week'
+          ? [weekStart(focused), 7]
+          : [focused, 1];
 
-  if (mode === 'month') {
-    start = startOfWeek(startOfMonth(zonedDate), { weekStartsOn });
-    end = addDays(start, 42);
-  }
+  const midnight = (key: string) =>
+    new TZDate(wallTimeToInstant(key, 0, timeZone), timeZone).toISOString();
 
-  return { end: end.toISOString(), start: start.toISOString(), timeZone };
+  return { end: midnight(shiftDay(first, count)), start: midnight(first), timeZone };
+}
+
+function shiftDay(key: string, days: number): string {
+  return new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** The date one page before or after `date`: a day, a week or a month, by mode. */
@@ -259,17 +262,20 @@ export function snapMinutes(minutes: number, step: number): number {
 /**
  * An instant snapped to the nearest step of the display zone's wall clock (§6): 10:07 → 10:00 and
  * 10:07:30 → 10:15 at 15, 23:53 → the next midnight, a half-hour zone still snaps to its own :00.
+ * It moves by real time when that lands on a step, so 01:20 EST stays EST on the fall-back day.
  */
 export function snapWall(instant: number, timeZone: string, step: number): number {
   if (!Number.isInteger(step) || step <= 0) {
     throw new RangeError('step must be a positive whole number of minutes');
   }
 
-  return wallTimeToInstant(
-    dayKey(instant, timeZone),
-    snapMinutes(wallMinutes(instant, timeZone), step),
-    timeZone,
-  );
+  const wall = wallMinutes(instant, timeZone);
+  const minutes = snapMinutes(wall, step);
+  const near = instant + Math.round((minutes - wall) * 60_000);
+
+  if (snapMinutes(wallMinutes(near, timeZone), step) === wallMinutes(near, timeZone)) return near;
+
+  return wallTimeToInstant(dayKey(instant, timeZone), minutes, timeZone);
 }
 
 /**
@@ -325,7 +331,8 @@ export function classifyEvent(
 }
 
 /**
- * The display zone's short name over the visible days, from each day's start, such as `EST`,
+ * The display zone's short name over the visible days, from each day's start and the last day's
+ * end, such as `EST`,
  * `GMT+1`, or `EDT → EST` on a week the clocks change; `long` gives the full name for a tooltip.
  */
 export function zoneLabel(
@@ -338,11 +345,14 @@ export function zoneLabel(
     timeZoneName: style === 'long' ? 'long' : 'short',
   });
 
-  const names = days.map(
-    (day) =>
-      format
-        .formatToParts(wallTimeToInstant(day, 0, timeZone))
-        .find((part) => part.type === 'timeZoneName')?.value ?? timeZone,
+  const instants = days.map((day) => wallTimeToInstant(day, 0, timeZone));
+  const last = days.at(-1);
+
+  if (last) instants.push(wallTimeToInstant(last, MINUTES_PER_DAY, timeZone) - 1);
+
+  const names = instants.map(
+    (instant) =>
+      format.formatToParts(instant).find((part) => part.type === 'timeZoneName')?.value ?? timeZone,
   );
 
   return names.filter((name, index) => index === 0 || name !== names[index - 1]).join(' → ');

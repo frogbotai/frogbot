@@ -171,24 +171,29 @@ export function resizeDays({
   const dayEdge = (key: string, zone: string, days: number) =>
     addDays(new TZDate(wallTimeToInstant(key, 0, zone), zone), days).getTime();
 
+  const noonDays = dateOnly && endDateOnly;
+
   if (edge === 'end') {
     const target = day < firstDay ? firstDay : day;
     const moved = shift(end, endZone, daysBetween(lastDay, target), endDateOnly);
+    const floor = noonDays
+      ? `${firstDay}T12:00:00.000Z`
+      : new Date(dayEdge(firstDay, startZone, 1)).toISOString();
 
-    return {
-      end:
-        Date.parse(moved) > start ? moved : new Date(dayEdge(firstDay, startZone, 1)).toISOString(),
-      start: event.start,
-    };
+    const fits = noonDays ? Date.parse(moved) >= start : Date.parse(moved) > start;
+
+    return { end: fits ? moved : floor, start: event.start };
   }
 
   const target = day > lastDay ? lastDay : day;
   const moved = shift(start, startZone, daysBetween(firstDay, target), dateOnly);
+  const floor = noonDays
+    ? `${lastDay}T12:00:00.000Z`
+    : new Date(dayEdge(lastDay, endZone, 0)).toISOString();
 
-  return {
-    end: event.end ?? event.start,
-    start: Date.parse(moved) < end ? moved : new Date(dayEdge(lastDay, endZone, 0)).toISOString(),
-  };
+  const fits = noonDays ? Date.parse(moved) <= end : Date.parse(moved) < end;
+
+  return { end: event.end ?? event.start, start: fits ? moved : floor };
 }
 
 /** A bar's days as a pill reads them: `Dec 7 – 11 · 5 days`; a range across New Year adds the years. */

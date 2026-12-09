@@ -5,7 +5,18 @@ import type { ReactNode } from 'react';
 
 import { type CalendarMode, parseCalendarDate } from './core/index.js';
 
-const LABELS: Record<string, string> = {
+/** The header's words, translated by the app; English when left out. */
+export type CalendarHeaderLabels = {
+  /** Names the phone header's mode menu. */
+  mode?: string;
+  next?: string;
+  previous?: string;
+  today?: string;
+};
+
+type HeaderMode = CalendarMode | 'quarter';
+
+const LABELS: Record<HeaderMode | 'fit', string> = {
   day: 'Day',
   fit: 'Fit to tasks',
   month: 'Month',
@@ -13,35 +24,23 @@ const LABELS: Record<string, string> = {
   week: 'Week',
 };
 
-/** The header's words, translated by the app; English when left out. */
-export type CalendarHeaderLabels = {
-  /** The Fit button's name and tooltip. */
-  fit?: string;
-  /** Names the phone header's mode menu. */
-  mode?: string;
-  /** Each mode's button word; `threeDays` replaces Week's when week draws 3 days. */
-  modes?: Partial<Record<string, string>>;
-  next?: string;
-  previous?: string;
-  today?: string;
-};
-
-export function CalendarHeader<TMode extends string = CalendarMode>({
+export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   actions,
   compact = false,
   date,
   label,
   labels,
   mode,
+  modeLabels,
   modes = ['month', 'week', 'day'] as TMode[],
   navigate,
   onFit,
   setMode,
   timeZone = 'UTC',
-  todayOutside = false,
   todayShown = false,
+  todayOutside = false,
 }: {
-  /** After the mode buttons, such as the Unscheduled button. */
+  /** Controls after the mode switch, such as the Unscheduled button. */
   actions?: ReactNode;
   /** A phone-narrow calendar: one row, and the modes in a menu instead of buttons. */
   compact?: boolean;
@@ -50,27 +49,28 @@ export function CalendarHeader<TMode extends string = CalendarMode>({
   label?: string;
   labels?: CalendarHeaderLabels;
   mode: TMode;
+  /** Translated button labels. @default 'Day', 'Week', 'Month', 'Quarter' and 'Fit to tasks' */
+  modeLabels?: Partial<Record<TMode | 'fit', string>>;
   modes?: TMode[];
   navigate: (direction: 'next' | 'previous' | 'today') => void;
   /** Shows a Fit button after the arrows, which fits the view to the work. */
   onFit?: () => void;
   setMode?: (mode: TMode) => void;
   timeZone?: string;
-  /** Marks Today with a dot when today isn't in view, so it's clear the button moves the view. */
-  todayOutside?: boolean;
   /** Today is already on screen, so the Today button has nothing to do. */
   todayShown?: boolean;
+  /** Marks Today with a dot when today isn't in view, so it's clear the button moves the view. */
+  todayOutside?: boolean;
 }) {
   const zoned = parseCalendarDate(date, timeZone);
   const title = label ?? format(zoned, mode === 'day' ? 'EEEE, MMMM d, yyyy' : 'MMMM yyyy');
-  const word = (candidate: TMode) => labels?.modes?.[candidate] ?? LABELS[candidate] ?? candidate;
-  const fit = labels?.fit ?? LABELS.fit;
 
   return (
     <header className={`frog-calendar__header${compact ? ' frog-calendar__header--compact' : ''}`}>
       <div className="frog-calendar__navigation">
         <button
           aria-label={labels?.previous ?? 'Previous'}
+          data-calendar-page="-1"
           className="fb-slide-left-1"
           onClick={() => navigate('previous')}
           type="button"
@@ -89,6 +89,7 @@ export function CalendarHeader<TMode extends string = CalendarMode>({
         </button>
         <button
           aria-label={labels?.next ?? 'Next'}
+          data-calendar-page="1"
           className="fb-slide-right-1"
           onClick={() => navigate('next')}
           type="button"
@@ -97,10 +98,10 @@ export function CalendarHeader<TMode extends string = CalendarMode>({
         </button>
         {onFit ? (
           <button
-            aria-label={fit}
+            aria-label={modeLabels?.fit ?? LABELS.fit}
             className="fb-slide-up-1 frog-calendar__fit"
             onClick={onFit}
-            title={fit}
+            title={modeLabels?.fit ?? LABELS.fit}
             type="button"
           >
             ⤢
@@ -118,7 +119,7 @@ export function CalendarHeader<TMode extends string = CalendarMode>({
           >
             {modes.map((candidate) => (
               <option key={candidate} value={candidate}>
-                {word(candidate)}
+                {modeLabels?.[candidate] ?? LABELS[candidate]}
               </option>
             ))}
           </select>
@@ -135,7 +136,7 @@ export function CalendarHeader<TMode extends string = CalendarMode>({
                   onClick={() => setMode?.(candidate)}
                   type="button"
                 >
-                  {word(candidate)}
+                  {modeLabels?.[candidate] ?? LABELS[candidate]}
                 </button>
               ))
             : null}

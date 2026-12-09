@@ -16,6 +16,7 @@ import {
 import type { PopulateType } from 'payload';
 import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
+import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import type { CardRow } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
 import { useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
@@ -65,25 +66,28 @@ export function GalleryViewClient({
 
   return (
     <RelationshipProvider>
-      <CardGrid
-        ariaLabel={getTranslation(collectionConfig.labels.plural, i18n)}
-        className="collection-gallery"
-        getKey={(row) => String(row.id)}
-        items={rows}
-        renderItem={(row) => (
-          <GalleryDocumentCard
-            Card={Card}
-            canToggleDone={canToggleDone}
-            cardColumns={cardColumns}
-            collectionConfig={collectionConfig}
-            collectionSlug={collectionSlug}
-            onToggled={replace}
-            populate={populate}
-            row={row}
-            thumbnail={thumbnail}
-          />
-        )}
-      />
+      <CardProvider
+        canToggleDone={canToggleDone}
+        collectionSlug={collectionSlug}
+        onSave={replace}
+        populate={populate}
+      >
+        <CardGrid
+          ariaLabel={getTranslation(collectionConfig.labels.plural, i18n)}
+          className="collection-gallery"
+          getKey={(row) => String(row.id)}
+          items={rows}
+          renderItem={(row) => (
+            <GalleryDocumentCard
+              Card={Card}
+              cardColumns={cardColumns}
+              collectionConfig={collectionConfig}
+              row={row}
+              thumbnail={thumbnail}
+            />
+          )}
+        />
+      </CardProvider>
     </RelationshipProvider>
   );
 }

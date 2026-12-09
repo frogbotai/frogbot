@@ -164,6 +164,51 @@ test('moving shows the new range where it will land, grabbed where it was held',
     .toMatchObject({ dueAt: '2026-09-09T18:15:00.000Z', endsAt: '2026-09-09T19:15:00.000Z' });
 });
 
+test('switching windows mid-move cancels it and saves nothing', async ({ page }) => {
+  await page.goto(week);
+  const { hour } = await grid(page);
+  const chip = page.locator('.frog-calendar__event', { hasText: review.title });
+  const from = await boxOf(chip);
+  const x = from.x + from.width / 2;
+  let patches = 0;
+
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') patches += 1;
+  });
+
+  await page.mouse.move(x, from.y + hour / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, from.y + hour / 2 + 1.25 * hour, { steps: 12 });
+  await expect(page.locator('.frog-calendar__draft--move')).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.locator('.frog-calendar__draft--move')).toHaveCount(0);
+  await page.mouse.up();
+
+  await expect(chip).toBeVisible();
+  expect(patches).toBe(0);
+});
+
+test('a click on empty grid with a panel open only closes the panel', async ({ page }) => {
+  await page.goto(week);
+  const { tuesday, y } = await grid(page);
+
+  await page.locator('.frog-calendar__event', { hasText: review.title }).click();
+  await expect(page.locator('.fb-record-panel #field-title')).toHaveValue(review.title);
+  await expect(page.locator('.loading-overlay')).toHaveCount(0);
+  await page.mouse.click(tuesday.x + tuesday.width / 3, y(14));
+
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  await expect(page.locator('.frog-calendar__draft--pending')).toHaveCount(0);
+
+  await page.mouse.click(tuesday.x + tuesday.width / 3, y(9));
+  await expect(page.locator('.fb-record-panel #field-title')).toBeVisible();
+  await expect(page.locator('.loading-overlay')).toHaveCount(0);
+  await page.mouse.click(tuesday.x + tuesday.width / 3, y(14));
+
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  await expect(page.locator('.frog-calendar__draft--pending')).toHaveCount(0);
+});
+
 test('resizing shows the moving edge time beside the chip', async ({ page }, testInfo) => {
   await page.goto(week);
   const { hour } = await grid(page);
@@ -246,6 +291,30 @@ test('holding a moved chip at the right edge pages to next week, and the drop sa
       return (await saved.json()) as { dueAt: string; endsAt: string };
     })
     .toMatchObject({ dueAt: '2026-09-19T17:00:00.000Z', endsAt: '2026-09-19T18:00:00.000Z' });
+});
+
+test('holding a moved chip over the header › pages to next week, and Esc keeps it unsaved', async ({
+  page,
+}) => {
+  await page.goto(week);
+  await grid(page);
+  const chip = page.locator('.frog-calendar__event', { hasText: review.title });
+  const from = await boxOf(chip);
+  const next = await boxOf(
+    page.locator('.frog-calendar__header').getByRole('button', { name: 'Next' }),
+  );
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(next.x + next.width / 2, next.y + next.height / 2, { steps: 16 });
+
+  await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – 19, 2026');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+
+  const saved = await page.request.get(`/api/${tasksSlug}/${reviewId}`);
+
+  expect(((await saved.json()) as { dueAt: string }).dueAt).toBe(review.dueAt);
 });
 
 test('dragging a bar end in month stretches it by whole days, with a day-count pill', async ({

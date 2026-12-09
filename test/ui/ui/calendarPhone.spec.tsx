@@ -185,3 +185,40 @@ describe('time zone label (118)', () => {
     resolved.mockRestore();
   });
 });
+
+describe('phone fixes from the independent review', () => {
+  it('tapping Nov 30 in the December compact grid lists Nov 30', () => {
+    calendar({
+      events: [
+        {
+          end: '2026-11-30T15:30:00.000Z',
+          id: 'nov30',
+          start: '2026-11-30T15:00:00.000Z',
+          title: 'Month end',
+        },
+      ],
+      mode: 'month',
+      width: 390,
+    });
+
+    fireEvent.click(gridDay('Monday, November 30'));
+
+    expect(screen.getByRole('region', { name: 'Monday, November 30' }).textContent).toContain(
+      'Month end',
+    );
+  });
+
+  it('the 3-day title in Santiago names only the 3 shown days', () => {
+    const view = calendar({
+      date: '2026-09-06T15:00:00.000Z',
+      events: [],
+      mode: 'week',
+      timeZone: 'America/Santiago',
+      width: 600,
+    });
+
+    expect(view.container.querySelector('.frog-calendar__header strong')?.textContent).toBe(
+      'Sep 6 – 8, 2026',
+    );
+  });
+});

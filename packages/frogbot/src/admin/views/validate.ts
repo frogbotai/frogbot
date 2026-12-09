@@ -37,7 +37,7 @@ export const VIEW_KEYS: Record<CollectionView['type'], readonly string[]> = {
   ],
   custom: ['component', 'shell'],
   gallery: [...CARD_KEYS, 'pagination'],
-  list: ['editable', 'groupBy', 'pagination', 'summary'],
+  list: ['color', 'editable', 'groupBy', 'pagination', 'rowHeight', 'summary'],
   timeline: ['collapsed', 'color', 'defaultMode', 'end', 'groupBy', 'modes', 'start'],
 };
 
@@ -279,6 +279,30 @@ function checkModes(view: View, problems: string[], prefix: string) {
   }
 }
 
+function checkTiming(view: View, problems: string[], prefix: string) {
+  if (view.type !== 'calendar') return;
+
+  const { defaultDuration, snap } = view as { defaultDuration?: unknown; snap?: unknown };
+  const isMinutes = (value: unknown, least: number) =>
+    Number.isInteger(value) && (value as number) >= least;
+
+  if (snap !== undefined && !isMinutes(snap, 1)) {
+    problems.push(
+      `${prefix} has snap ${JSON.stringify(snap)}; use a whole number of minutes above 0.`,
+    );
+
+    return;
+  }
+
+  const step = (snap as number | undefined) ?? 15;
+
+  if (defaultDuration !== undefined && !isMinutes(defaultDuration, step)) {
+    problems.push(
+      `${prefix} has defaultDuration ${JSON.stringify(defaultDuration)}; use whole minutes of at least its snap (${step}).`,
+    );
+  }
+}
+
 function checkFields(collection: CollectionConfig, view: View, problems: string[], prefix: string) {
   for (const path of view.defaultFields ?? []) {
     const match = matchPath(collection, String(path), { throughRelations: true });
@@ -366,7 +390,7 @@ function checkCollapsed(
 }
 
 function checkColor(collection: CollectionConfig, view: View, problems: string[], prefix: string) {
-  if (view.type !== 'board' || !view.color) return;
+  if ((view.type !== 'board' && view.type !== 'list') || !view.color) return;
 
   const match = matchPath(collection, view.color, { builtIns: [] });
 
@@ -374,6 +398,19 @@ function checkColor(collection: CollectionConfig, view: View, problems: string[]
 
   problems.push(
     `${prefix} has color "${view.color}", which must name a select or radio field.${match.ok ? '' : didYouMean(view.color, match.names)}`,
+  );
+}
+
+function checkRowHeight(view: View, problems: string[], prefix: string) {
+  if (view.type !== 'list' || view.rowHeight === undefined) return;
+
+  const { rowHeight } = view as { rowHeight: unknown };
+
+  if (rowHeight === 'compact' || rowHeight === 'default' || rowHeight === 'tall') return;
+  if (typeof rowHeight === 'number' && Number.isFinite(rowHeight)) return;
+
+  problems.push(
+    `${prefix} has rowHeight ${JSON.stringify(rowHeight)}, which must be 'compact', 'default', 'tall' or a number of pixels.`,
   );
 }
 
@@ -440,10 +477,12 @@ export function findViewConfigProblems(
 
     checkKeys(view, problems, prefix);
     checkModes(view, problems, prefix);
+    checkTiming(view, problems, prefix);
     checkFields(collection, view, problems, prefix);
     checkPagination(view, problems, prefix, opening);
     checkCollapsed(collection, view, problems, prefix);
     checkColor(collection, view, problems, prefix);
+    checkRowHeight(view, problems, prefix);
   }
 
   checkPanel(collection, problems);

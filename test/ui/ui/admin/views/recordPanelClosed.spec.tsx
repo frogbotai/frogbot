@@ -23,6 +23,7 @@ vi.mock('@payloadcms/ui', () => ({
   LoadingOverlay: () => null,
   RenderFields: () => null,
   toast: { error: vi.fn() },
+  useAuth: () => ({ permissions: { collections: {} } }),
   useConfig: () => ({
     config: { routes: { admin: '/admin', api: '/api' } },
     getEntityConfig: () => ({

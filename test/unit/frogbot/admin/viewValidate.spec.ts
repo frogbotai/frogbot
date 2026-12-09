@@ -39,6 +39,20 @@ describe('view config validation', () => {
     expect(didYouMean('zzzz', ['groupBy', 'filter'])).toBe('');
   });
 
+  it('wants defaultDuration in whole minutes of at least one snap step', () => {
+    for (const defaultDuration of [0, -30, 10, 22.5, '30']) {
+      expect(problems({ type: 'calendar', start: 'due', defaultDuration })).toEqual([
+        `[frogbot] Collection "tasks" calendar view "calendar" has defaultDuration ${JSON.stringify(defaultDuration)}; use whole minutes of at least its snap (15).`,
+      ]);
+    }
+
+    expect(problems({ type: 'calendar', start: 'due', defaultDuration: 15 })).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', defaultDuration: 5, snap: 5 })).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', snap: 0 })).toEqual([
+      '[frogbot] Collection "tasks" calendar view "calendar" has snap 0; use a whole number of minutes above 0.',
+    ]);
+  });
+
   it('accepts a valid view of every type', () => {
     expect(problems({ type: 'list', defaultFields: ['title', 'status'], summary: {} })).toEqual([]);
     expect(
@@ -176,6 +190,17 @@ describe('view config validation', () => {
     expect(
       problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: 'done' })[0],
     ).toContain('collapsed must be a list of band values.');
+  });
+
+  it('checks the list row color and starting row height', () => {
+    expect(problems({ type: 'list', color: 'status', rowHeight: 'compact' })).toEqual([]);
+    expect(problems({ type: 'list', rowHeight: 44 })).toEqual([]);
+    expect(problems({ type: 'list', color: 'notes' })[0]).toContain(
+      'has color "notes", which must name a select or radio field.',
+    );
+    expect(problems({ type: 'list', rowHeight: 'huge' })).toEqual([
+      `[frogbot] Collection "tasks" list view "list" has rowHeight "huge", which must be 'compact', 'default', 'tall' or a number of pixels.`,
+    ]);
   });
 
   it('checks the panel hidden fields', () => {

@@ -2,7 +2,7 @@
 
 import { TZDate } from '@date-fns/tz';
 import type { DragEndEvent, DragMoveEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import { DEFAULT_SNAP, moveStart, snapStep } from './core/gesture.js';
@@ -28,7 +28,7 @@ import {
   resolveCalendarDrop,
   sameInstant,
 } from './moves.js';
-import { useLivePointer, useSnapKeys } from './useGesture.js';
+import { cancelDrag, useLivePointer, useSnapKeys } from './useGesture.js';
 
 /** Where a drop lands: a `day` cell keeps the event's time of day, a `time` slot sets its start. */
 export type CalendarPlacement = { end: string; key: string; kind: 'day' | 'time'; start: string };
@@ -163,7 +163,7 @@ export function useCalendar<T extends CalendarEvent>({
   const lastMove = useRef<DragMoveEvent | null>(null);
   const held = useRef<{ cell: unknown; event: T } | null>(null);
   const live = useLivePointer();
-  const keys = useSnapKeys();
+  const keys = useSnapKeys(() => refreshMove());
   const [activeHeight, setActiveHeight] = useState(0);
   const [placement, setPlacement] = useState<CalendarPlacement | null>(null);
   const placementRef = useRef<CalendarPlacement | null>(null);
@@ -304,6 +304,14 @@ export function useCalendar<T extends CalendarEvent>({
         : null,
     );
   };
+
+  useEffect(() => {
+    if (activeId === null) return;
+
+    window.addEventListener('blur', cancelDrag);
+
+    return () => window.removeEventListener('blur', cancelDrag);
+  }, [activeId]);
 
   const onDragOver = ({ over }: DragOverEvent) => {
     if (lastMove.current) onDragMove({ ...lastMove.current, over });

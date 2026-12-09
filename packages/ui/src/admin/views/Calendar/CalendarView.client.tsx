@@ -32,6 +32,7 @@ import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
@@ -162,7 +163,7 @@ export function CalendarViewClient({
 
   const box = {
     ref: measured.ref,
-    width: panelClosed ? measured.width : (closedWidth ?? measured.width),
+    width: panelClosed || mode !== 'month' ? measured.width : (closedWidth ?? measured.width),
   };
 
   const days = shownDays(mode, box.width);
@@ -226,6 +227,24 @@ export function CalendarViewClient({
     [panel.openId, rows],
   );
 
+  const useAsTitle = collectionConfig.admin?.useAsTitle;
+  const order = new Map(
+    rows
+      .map((row) => ({
+        end: row.end ?? '',
+        id: row.id,
+        start: row.start,
+        title: String(useAsTitle ? (getPath(row, useAsTitle) ?? '') : ''),
+      }))
+      .sort(
+        (a, b) =>
+          Date.parse(a.start) - Date.parse(b.start) ||
+          Date.parse(a.end || a.start) - Date.parse(b.end || b.start) ||
+          a.title.localeCompare(b.title),
+      )
+      .map(({ id }, index) => [id, index]),
+  );
+
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
@@ -270,6 +289,14 @@ export function CalendarViewClient({
 
     void router.replace(`${pathname}?${params}`);
   };
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
+  });
 
   const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
@@ -399,7 +426,7 @@ export function CalendarViewClient({
               count: (count) =>
                 `${count} ${count === 1 ? labels(collectionSlug).singular : labels(collectionSlug).plural}`,
               mode: t('frogbot:calendarMode'),
-              modes: { ...getModeLabels(t), threeDays: t('frogbot:calendarThreeDays') },
+              threeDays: t('frogbot:calendarThreeDays'),
               next: t('frogbot:calendarNext'),
               previous: t('frogbot:calendarPrevious'),
               today: t('frogbot:calendarToday'),
@@ -413,6 +440,7 @@ export function CalendarViewClient({
             events={events}
             loading={states.loading}
             mode={mode}
+            modeLabels={getModeLabels(t)}
             modes={modes}
             defaultDuration={defaultDuration}
             onCreate={
@@ -462,6 +490,7 @@ export function CalendarViewClient({
                 cardColumns={cardColumns}
                 collectionConfig={collectionConfig}
                 collectionSlug={collectionSlug}
+                order={order.get(row.id)}
                 layout={layout}
                 row={row}
                 timeZone={timeZone}

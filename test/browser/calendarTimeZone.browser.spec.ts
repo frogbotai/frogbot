@@ -565,3 +565,77 @@ test.describe('across daylight saving in New York', () => {
       .toBe('2026-03-08T07:30:00.000Z');
   });
 });
+
+test.describe('beside the record panel and at narrow widths', () => {
+  for (const width of [1280, 1000]) {
+    test(`at ${width} px a record panel that narrows the calendar gives 3 days that fit`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 800, width });
+      await page.goto(calendar('week'));
+
+      const columns = page.locator('.frog-calendar__day-column');
+
+      await expect(columns.first()).toBeVisible();
+      await chip(page, tasks.planning.title).click();
+      await expect(page.locator('.fb-record-panel')).toBeVisible();
+      await expect(columns).toHaveCount(3);
+      await expect(async () => {
+        const box = await boxOf(page.locator('.frog-calendar'));
+        const last = await boxOf(columns.last());
+
+        expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      }).toPass();
+    });
+  }
+
+  test('a calendar 455–490 px wide keeps one gutter width', async ({ page }) => {
+    await page.goto(calendar('day'));
+    await expect(page.locator('.frog-calendar__time-grid')).toBeVisible();
+
+    const widths = [455, 460, 465, 470, 475, 480, 485, 490];
+    const gutters: string[][] = [];
+
+    for (const px of widths) {
+      const seen = await page.locator('.frog-calendar').evaluate(
+        (element, wide) =>
+          new Promise<string[]>((resolve) => {
+            Object.assign((element as HTMLElement).style, {
+              flex: 'none',
+              maxWidth: `${wide}px`,
+              width: `${wide}px`,
+            });
+
+            const grid = element.querySelector<HTMLElement>('.frog-calendar__time-grid')!;
+            const values: string[] = [];
+            const tick = () => {
+              values.push(grid.style.getPropertyValue('--frog-calendar-gutter'));
+
+              if (values.length < 40) requestAnimationFrame(tick);
+              else resolve([...new Set(values.slice(15))]);
+            };
+
+            requestAnimationFrame(tick);
+          }),
+        px,
+      );
+
+      gutters.push(seen);
+    }
+
+    expect(gutters.map((seen) => seen.length)).toEqual(widths.map(() => 1));
+  });
+
+  test('days outside the month are dimmed in the compact month', async ({ page }) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(calendar('month'));
+
+    const color = (name: string) =>
+      page
+        .getByRole('button', { name })
+        .locator('.frog-calendar__compact-date')
+        .evaluate((element) => getComputedStyle(element).opacity);
+
+    expect(await color('Monday, August 31')).not.toBe(await color('Thursday, September 10'));
+  });
+});

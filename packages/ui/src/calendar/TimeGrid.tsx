@@ -69,6 +69,8 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   selectedId?: string | null;
   /** Working hours in the display zone: shades the rest and sets where the grid opens. */
   workHours?: WorkHours;
+  /** The calendar's own width in px; it picks the hour column's width and the all-day cap. */
+  width?: number;
   /** The user's zoom, in 8 px steps from `hourHeight`. */
   zoom?: number;
 };
@@ -166,8 +168,9 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   );
 
   const allDayItems = toDayItems([...allDayEvents.values()], calendar.range);
-  const timesPx = columns.size + TIMES_PX < NARROW_GUTTER_PX ? NARROW_TIMES_PX : TIMES_PX;
-  const cap = columns.size + timesPx < NARROW_CALENDAR_PX ? 3 : 4;
+  const calendarPx = props.width ?? columns.size + TIMES_PX;
+  const timesPx = calendarPx < NARROW_GUTTER_PX ? NARROW_TIMES_PX : TIMES_PX;
+  const cap = calendarPx < NARROW_CALENDAR_PX ? 3 : 4;
   const allDayLayout = layoutWeekRow(allDayItems, packRows(allDayItems), {
     cap: expanded ? Infinity : cap,
     days: dayCount,

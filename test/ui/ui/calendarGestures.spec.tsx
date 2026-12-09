@@ -267,4 +267,20 @@ describe('calendar resize labels (114)', () => {
       expect.objectContaining({ end: '2026-12-09T16:45:00.000Z' }),
     );
   });
+
+  it('a press and release on a resize handle without moving changes nothing', () => {
+    const onResize = vi.fn();
+    const view = calendar({ onResize });
+    const handle = view.container.querySelector<HTMLElement>('.frog-calendar__resize--end');
+
+    fireEvent(handle!, pointer('pointerdown', at(10 + 52 / 60)));
+
+    act(() => {
+      window.dispatchEvent(pointer('pointermove', at(10 + 52 / 60) - 2));
+      window.dispatchEvent(pointer('pointerup', at(10 + 52 / 60) - 2));
+    });
+
+    expect(onResize).not.toHaveBeenCalled();
+    expect(view.container.querySelector('.frog-calendar__edge-time')).toBeNull();
+  });
 });

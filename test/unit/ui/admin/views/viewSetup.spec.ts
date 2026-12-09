@@ -10,10 +10,13 @@ vi.mock('@payloadcms/ui/utilities/upsertPreferences', () => mocks);
 const { clearStoredLimit, isFreshQuery, mergeViewSetup, pickViewSetup, resolveViewSetup } =
   await import('../../../../../packages/ui/src/admin/views/viewSetup.js');
 
+const { configBase } = await import('../../../../../packages/ui/src/admin/views/viewBase.js');
+
 const count = vi.fn();
 const req = { payload: { count }, user: { collection: 'users', id: 'u1' } } as never;
-const queryError = () =>
+const queryError = (paths: string[] = []) =>
   Object.assign(new Error('The following path cannot be queried'), {
+    data: paths.map((path) => ({ path })),
     name: 'QueryError',
   });
 
@@ -159,6 +162,94 @@ describe('view setups', () => {
     expect(setup.preference).toEqual({ sort: 'title' });
   });
 
+  it('reports a refused saved filter but leaves it stored when the caller clears it later', async () => {
+    count.mockRejectedValue(queryError());
+
+    mocks.getPreferences.mockResolvedValue({
+      id: 1,
+      value: { sort: 'title', where: { renamed: { equals: 'x' } } },
+    });
+
+    const setup = await resolveViewSetup({
+      clearRefused: false,
+      collectionSlug: 'tasks',
+      query: {},
+      req,
+      viewSlug: 'list',
+    });
+
+    expect(mocks.upsertPreferences).not.toHaveBeenCalled();
+    expect(setup.refusedWhere).toEqual(['renamed']);
+    expect(setup.query).toEqual({ sort: 'title' });
+  });
+
+  it('names only the fields Payload refused', async () => {
+    count.mockRejectedValue(queryError(['owner']));
+
+    mocks.getPreferences.mockResolvedValue({
+      id: 1,
+      value: {
+        where: { or: [{ and: [{ status: { equals: 'done' } }, { owner: { equals: 'x' } }] }] },
+      },
+    });
+
+    const setup = await resolveViewSetup({
+      clearRefused: false,
+      collectionSlug: 'tasks',
+      query: {},
+      req,
+      viewSlug: 'list',
+    });
+
+    expect(setup.refusedWhere).toEqual(['owner']);
+  });
+
+  it('checks a stored filter again on a redirect that announces it, and keeps one that works', async () => {
+    const where = { title: { like: 'a' } };
+
+    mocks.getPreferences.mockResolvedValue({ id: 1, value: { sort: 'title', where } });
+
+    mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
+      Promise.resolve(customMerge({ sort: 'title', where }, value)),
+    );
+
+    const setup = await resolveViewSetup({
+      checkStoredWhere: true,
+      clearRefused: false,
+      collectionSlug: 'tasks',
+      query: { sort: 'title', where },
+      req,
+      viewSlug: 'list',
+    });
+
+    expect(setup.refusedWhere).toBeUndefined();
+    expect(setup.preference).toEqual({ sort: 'title', where });
+  });
+
+  it('keeps a refused stored filter through the announcing redirect, so a repeat render still names it', async () => {
+    const where = { renamed: { equals: 'x' } };
+
+    count.mockRejectedValue(queryError(['renamed']));
+    mocks.getPreferences.mockResolvedValue({ id: 1, value: { sort: 'title', where } });
+
+    mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
+      Promise.resolve(customMerge({ sort: 'title', where }, value)),
+    );
+
+    const setup = await resolveViewSetup({
+      checkStoredWhere: true,
+      clearRefused: false,
+      collectionSlug: 'tasks',
+      query: { sort: 'title' },
+      req,
+      viewSlug: 'list',
+    });
+
+    expect(setup.refusedWhere).toEqual(['renamed']);
+    expect(setup.preference).toEqual({ sort: 'title', where });
+    expect(setup.query).toEqual({ sort: 'title' });
+  });
+
   it('still fails on errors other than a refused query', async () => {
     count.mockRejectedValue(new Error('database down'));
 
@@ -260,6 +351,105 @@ describe('view setups', () => {
       await clearStoredLimit(listReq as never, 'collection-logs');
 
       expect(update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('config fingerprints', () => {
+    const config = { columns: ['title', 'status'], groupBy: 'status', sort: 'title' };
+    const base = configBase(config);
+
+    it('opens without a stored key whose config changed, keeping the others', async () => {
+      mocks.getPreferences.mockResolvedValue({
+        id: 1,
+        value: {
+          base: { columns: 'stale', sort: base.sort },
+          columns: '["title"]',
+          sort: '-dueDate',
+        },
+      });
+
+      const setup = await resolveViewSetup({
+        collectionSlug: 'tasks',
+        config,
+        query: {},
+        req,
+        viewSlug: 'list',
+      });
+
+      expect(setup.saved).toEqual({ sort: '-dueDate' });
+      expect(setup.dropped).toEqual(['columns']);
+      expect(setup.adjusted).toBe(true);
+      expect(setup.base).toEqual(base);
+    });
+
+    it('saves URL keys with the config fingerprint, also on a first save', async () => {
+      mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
+        Promise.resolve(
+          customMerge(
+            { base: { columns: 'stale' }, columns: '["title"]', widths: { a: 1 } },
+            value,
+          ),
+        ),
+      );
+
+      const setup = await resolveViewSetup({
+        collectionSlug: 'tasks',
+        config,
+        query: { groupBy: 'status', sort: '-title' },
+        req,
+        viewSlug: 'list',
+      });
+
+      expect(mocks.upsertPreferences).toHaveBeenCalledWith(
+        expect.objectContaining({
+          value: {
+            base: { groupBy: base.groupBy, sort: base.sort },
+            groupBy: 'status',
+            sort: '-title',
+          },
+        }),
+      );
+      expect(setup.preference).toEqual({
+        base: { groupBy: base.groupBy, sort: base.sort },
+        groupBy: 'status',
+        sort: '-title',
+        widths: { a: 1 },
+      });
+    });
+
+    it('says nothing is adjusted when the stored grouping is the configured one', async () => {
+      mocks.getPreferences.mockResolvedValue({ id: 1, value: { groupBy: 'status' } });
+
+      const setup = await resolveViewSetup({
+        collectionSlug: 'tasks',
+        config,
+        query: {},
+        req,
+        viewSlug: 'list',
+      });
+
+      expect(setup.adjusted).toBe(false);
+      expect(setup.dropped).toBeUndefined();
+    });
+
+    it('reports a stale key dropped on a visit with a query string', async () => {
+      const existing = { base: { sort: configBase({ sort: '-dueDate' }).sort }, sort: '-dueDate' };
+
+      mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
+        Promise.resolve(customMerge(existing, value)),
+      );
+
+      const setup = await resolveViewSetup({
+        clearRefused: false,
+        collectionSlug: 'tasks',
+        config: { columns: ['title', 'estimate'], groupBy: 'project', sort: 'title' },
+        query: { where: { title: { like: 'x' } } },
+        req,
+        viewSlug: 'list',
+      });
+
+      expect(setup.preference).not.toHaveProperty('sort');
+      expect(setup.dropped).toEqual(['sort']);
     });
   });
 });
