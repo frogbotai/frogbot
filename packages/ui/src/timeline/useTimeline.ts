@@ -25,11 +25,12 @@ export type UseTimelineProps<T extends TimelineItem> = {
 };
 
 const DRAG_THRESHOLD = 4;
+const DRAGGING = 'frog-timeline__bar--dragging';
 
 /**
  * Drag state for a timeline. A press on a bar becomes a drag after a few pixels; each whole day
  * of travel shifts the preview, and a move inside the same day changes nothing, so it renders
- * nothing. Release saves through `onMove` or `onResize`. The bar keeps
+ * nothing: the pressed `bar` element gets its dragging class straight on the DOM. Release saves through `onMove` or `onResize`. The bar keeps
  * its new dates until its own save settles, whatever refetches land meanwhile, and goes back if
  * the save fails.
  */
@@ -94,13 +95,15 @@ export function useTimeline<T extends TimelineItem>({
     kind: TimelineDrag['kind'],
     pointer: { button: number; clientX: number },
     dayWidth: number,
+    bar?: Element | null,
   ) => {
     dragged.current = false;
     if (pointer.button !== 0 || !canEdit(item) || dayWidth <= 0) return;
     const startX = pointer.clientX;
-    let latest: TimelineDrag | null = null;
+    let latest: TimelineDrag = { days: 0, id: item.id, kind };
 
     const stop = () => {
+      bar?.classList.remove(DRAGGING);
       setDrag(null);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', finish);
@@ -111,10 +114,15 @@ export function useTimeline<T extends TimelineItem>({
     const move = (event: PointerEvent) => {
       const distance = event.clientX - startX;
       if (!dragged.current && Math.abs(distance) < DRAG_THRESHOLD) return;
-      dragged.current = true;
+
+      if (!dragged.current) {
+        dragged.current = true;
+        bar?.classList.add(DRAGGING);
+      }
+
       const days = Math.round(distance / dayWidth);
 
-      if (latest?.days === days) return;
+      if (latest.days === days) return;
       latest = { days, id: item.id, kind };
       setDrag(latest);
     };
@@ -122,7 +130,7 @@ export function useTimeline<T extends TimelineItem>({
     const finish = () => {
       const next = latest;
       stop();
-      if (next && next.days !== 0) void commit(item, next);
+      if (next.days !== 0) void commit(item, next);
     };
 
     const cancel = (event: KeyboardEvent) => {

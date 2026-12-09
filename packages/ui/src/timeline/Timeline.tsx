@@ -277,7 +277,14 @@ export function Timeline<T extends TimelineItem>({
   const press = (item: T, kind: 'move' | TimelineEdge) => (pointer: PointerEvent<HTMLElement>) => {
     if (kind !== 'move') pointer.stopPropagation();
     card.close();
-    timeline.begin(item, kind, pointer, dayWidth);
+
+    timeline.begin(
+      item,
+      kind,
+      pointer,
+      dayWidth,
+      pointer.currentTarget.closest('.frog-timeline__bar'),
+    );
   };
 
   const open = (item: T) => (event: MouseEvent | KeyboardEvent) => {

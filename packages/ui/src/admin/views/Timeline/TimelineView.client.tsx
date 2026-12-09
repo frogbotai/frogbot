@@ -12,7 +12,7 @@ import {
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
-import { type ComponentType, useMemo, useState } from 'react';
+import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
 import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
@@ -143,8 +143,17 @@ export function TimelineViewClient({
   const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
   const { serverFunction } = useServerFunctions();
+  const savedBands = JSON.stringify([initialCollapsed, initialBandWidth ?? null]);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [bandWidth, setBandWidth] = useState(initialBandWidth);
+
+  useEffect(() => {
+    const [saved, width] = JSON.parse(savedBands) as [string[], null | number];
+
+    setCollapsed(saved);
+    setBandWidth(width ?? undefined);
+  }, [savedBands]);
+
   const remember = (patch: Record<string, unknown>) =>
     void patchPreference({
       key: getViewPreferenceKey(collectionSlug, viewSlug),
@@ -297,7 +306,7 @@ export function TimelineViewClient({
     getBandControlsKey(collectionSlug, viewSlug),
     bands?.length
       ? {
-          collapseAll: () => fold(bands.map((band) => band.key)),
+          collapseAll: () => fold([...new Set([...collapsed, ...bands.map((band) => band.key)])]),
           expandAll: () => fold([]),
         }
       : undefined,
