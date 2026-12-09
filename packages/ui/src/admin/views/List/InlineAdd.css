@@ -153,6 +153,19 @@
     padding-inline: var(--spacer-3);
   }
 
+  @media (max-width: 767px) {
+    .fb-list-add__open {
+      position: sticky;
+      inset-inline-start: 0;
+      width: min(100%, calc(100vw - var(--spacer-6) * 2));
+    }
+
+    .fb-list-add__input {
+      flex: 1 1 6rem;
+      min-width: 6rem;
+    }
+  }
+
   @media (pointer: coarse) {
     .fb-list-add__button,
     .fb-list-add__picker,

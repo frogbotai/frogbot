@@ -330,7 +330,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       collectionConfig,
       enabled: view.inlineAdd !== false,
       permissions: permissions?.collections?.[collectionSlug],
-      where: query.where as Where | undefined,
+      where: combineWhereConstraints([query.where as Where | undefined, clientProps.baseFilter]),
     });
 
     const groupBy =

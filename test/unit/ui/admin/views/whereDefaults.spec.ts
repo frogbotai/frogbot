@@ -91,4 +91,15 @@ describe('newRecordData', () => {
       priority: 'high',
     });
   });
+
+  it("prefills both conditions of the filter builder's one or-branch", () => {
+    const where = {
+      or: [{ and: [{ status: { equals: 'done' } }, { priority: { equals: 'high' } }] }],
+    };
+
+    expect(whereDefaults(where as never, () => ({ hasMany: false }))).toEqual({
+      priority: 'high',
+      status: 'done',
+    });
+  });
 });

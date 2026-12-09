@@ -71,6 +71,13 @@ export const cellDrafts: CollectionConfig = {
     useAsTitle: 'title',
     views: [
       { type: 'list', defaultFields: ['title', 'note', 'extra'], editable: ['note', 'extra'] },
+      {
+        type: 'list',
+        defaultFields: ['title', 'note'],
+        filter: { note: { equals: 'starred' } },
+        label: 'Starred',
+        slug: 'starred',
+      },
     ],
   },
   versions: { drafts: true },

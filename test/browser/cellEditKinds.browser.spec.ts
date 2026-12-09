@@ -255,3 +255,25 @@ test('inlineAdd: false hides the add rows, which another list keeps', async ({ p
   await open(page, cellDraftsSlug, title);
   await expect(page.getByRole('button', { name: /^Add / })).toBeVisible();
 });
+
+test("a new row takes the value the view's filter fixes", async ({ page }) => {
+  const title = `Starred ${stamp()}`;
+
+  await page.goto(`/collections/${cellDraftsSlug}`);
+  await page.getByRole('link', { name: 'Starred' }).click();
+  await page.getByRole('button', { name: /^Add / }).click();
+  await page.keyboard.type(title);
+  await page.keyboard.press('Enter');
+
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        `/api/${cellDraftsSlug}?draft=true&where[title][equals]=${encodeURIComponent(title)}`,
+      );
+
+      const { docs } = (await response.json()) as { docs: { note?: string }[] };
+
+      return docs[0]?.note;
+    })
+    .toBe('starred');
+});

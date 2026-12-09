@@ -33,9 +33,11 @@ function collect(where: unknown, field: (path: string) => WhereDefaultField): Co
     }
 
     if (key === 'or') {
-      const found = Array.isArray(value) ? value.flatMap((item) => collect(item, field)) : [];
+      const branches = Array.isArray(value)
+        ? value.map((item) => collect(item, field)).filter((found) => found.length > 0)
+        : [];
 
-      return found.length === 1 ? found : [];
+      return branches.length === 1 ? (branches[0] ?? []) : [];
     }
 
     const condition = usable(key, value);
@@ -46,8 +48,8 @@ function collect(where: unknown, field: (path: string) => WhereDefaultField): Co
 
 /**
  * The values a filter fixes for a new record, the way Airtable prefills from its filters: each
- * `equals`, or `in` with one value, through nested `and`. An `or` with two or more usable
- * conditions fixes nothing, and a field the person can't set is left out.
+ * `equals`, or `in` with one value, through nested `and`. An `or` counts only when one of its
+ * branches fixes values, as the filter builder's single `or: [{ and }]` does, and a field the person can't set is left out.
  */
 export function whereDefaults(
   where: undefined | Where,

@@ -160,30 +160,19 @@ export function GroupSection({
             </Button>
           ) : null}
         </TableSection.Header>
-        {!collapsed && children ? (
+        {!collapsed && (children || (inlineAdd && count === 0)) ? (
           <TableSection.Content>
             <div id={contentId} ref={contentRef}>
               {children}
               {inlineAdd ? (
                 <InlineAddRows
+                  autoOpen={count === 0}
                   collectionSlug={collectionSlug}
                   containerRef={contentRef}
                   openSignal={openSignal}
                   setup={inlineAdd}
                 />
               ) : null}
-            </div>
-          </TableSection.Content>
-        ) : !collapsed && inlineAdd && count === 0 ? (
-          <TableSection.Content>
-            <div id={contentId} ref={contentRef}>
-              <InlineAddRows
-                autoOpen
-                collectionSlug={collectionSlug}
-                containerRef={contentRef}
-                openSignal={openSignal}
-                setup={inlineAdd}
-              />
             </div>
           </TableSection.Content>
         ) : !collapsed && skeleton ? (

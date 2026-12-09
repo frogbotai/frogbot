@@ -128,32 +128,40 @@ function pickerState(setup: InlineAddSetup): FormState {
 
 function AddInput({
   fields,
+  focus,
   invalid,
   label,
   onClose,
   onSubmit,
+  onTitle,
   rowRef,
   setup,
+  title,
 }: {
   fields: Record<string, ClientField>;
+  focus: RefObject<boolean>;
   invalid: boolean;
   label: string;
   onClose: () => void;
   onSubmit: (title: string, picks: Record<string, unknown>) => boolean;
+  onTitle: (title: string) => void;
   rowRef: RefObject<HTMLTableRowElement | null>;
   setup: InlineAddSetup;
+  title: string;
 }) {
   const { getData } = useForm();
-  const [title, setTitle] = useState('');
+  const setTitle = onTitle;
   const input = useRef<HTMLInputElement>(null);
   const titleRef = useRef(title);
 
   titleRef.current = title;
 
   useEffect(() => {
+    if (!focus.current) return;
+
     input.current?.focus();
     input.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
+  }, [focus]);
 
   const picks = useCallback(
     () =>
@@ -171,10 +179,11 @@ function AddInput({
     if (!onSubmit(value, picks())) return false;
 
     setTitle('');
+    focus.current = true;
     input.current?.focus();
 
     return true;
-  }, [onSubmit, picks]);
+  }, [focus, onSubmit, picks, setTitle]);
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -198,8 +207,7 @@ function AddInput({
       if (!submit() && !title.trim()) onClose();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      if (title.trim()) submit();
-      onClose();
+      if (!title.trim() || submit()) onClose();
     } else if (event.key === 'Backspace' && !title) {
       event.preventDefault();
       onClose();
@@ -264,6 +272,8 @@ export function InlineAddRows({
   const target = useTable(containerRef, setup.titlePath);
   const ghosts = useGhostRows(target?.table ?? null, ghost);
   const [open, setOpen] = useState(autoOpen);
+  const [title, setTitle] = useState('');
+  const focus = useRef(!autoOpen);
   const [invalid, setInvalid] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [refreshing, startRefresh] = useTransition();
@@ -284,7 +294,9 @@ export function InlineAddRows({
   );
 
   useEffect(() => {
-    if (openSignal) setOpen(true);
+    if (!openSignal) return;
+    focus.current = true;
+    setOpen(true);
   }, [openSignal]);
 
   useEffect(() => {
@@ -447,6 +459,7 @@ export function InlineAddRows({
               <Form initialState={pickerState(setup)}>
                 <AddInput
                   fields={fields}
+                  focus={focus}
                   invalid={invalid}
                   label={label}
                   onClose={() => {
@@ -454,15 +467,20 @@ export function InlineAddRows({
                     setOpen(autoOpen);
                   }}
                   onSubmit={submit}
+                  onTitle={setTitle}
                   rowRef={rowRef}
                   setup={setup}
+                  title={title}
                 />
               </Form>
             </OperationProvider>
           ) : (
             <button
               className={`${baseClass}__button fb-slide-right-1`}
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                focus.current = true;
+                setOpen(true);
+              }}
               type="button"
             >
               <PlusSignIcon aria-hidden size={16} />
@@ -476,7 +494,10 @@ export function InlineAddRows({
           aria-hidden
           className={`${baseClass}__ghost`}
           key={`ghost-${index}`}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            focus.current = true;
+            setOpen(true);
+          }}
         >
           {lead ?? <td />}
           <td colSpan={columns.rest} />
