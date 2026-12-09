@@ -993,9 +993,9 @@ test('Esc mid-drag puts the card back where it started', async ({ page }) => {
 });
 
 test('holding a card near the bottom of a column scrolls it', async ({ page }) => {
-  await page.setViewportSize({ height: 420, width: 1280 });
+  await page.setViewportSize({ height: 900, width: 1280 });
 
-  for (let index = 0; index < 12; index += 1) {
+  for (let index = 0; index < 30; index += 1) {
     await create(page, { status: 'done', title: `Done ${String(index).padStart(2, '0')}` });
   }
 
@@ -1055,9 +1055,13 @@ test.describe('on a phone', () => {
       'true',
     );
 
-    const doing = (await column(page, 'Doing').boundingBox())!;
+    await expect
+      .poll(async () => {
+        const doing = (await column(page, 'Doing').boundingBox())!;
 
-    expect(Math.abs(doing.x + doing.width / 2 - 195)).toBeLessThan(4);
+        return Math.abs(doing.x + doing.width / 2 - 195);
+      })
+      .toBeLessThan(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,
     );
