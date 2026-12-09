@@ -182,7 +182,9 @@ test('Create new on an autosave collection keeps keys typed while the draft load
   await page.keyboard.type('Hello at once');
   await expect(title(page)).toHaveValue('Hello at once');
   await expect(title(page)).toBeFocused();
-  await expect.poll(() => recordParam(page), { timeout: 10_000 }).not.toBe(String(seed));
+  await expect
+    .poll(() => recordParam(page), { timeout: 10_000 })
+    .toMatch(new RegExp(`^(?!${seed}$)\\d+$`));
 
   const id = Number(recordParam(page));
   created.push({ collection: 'journal', id });
