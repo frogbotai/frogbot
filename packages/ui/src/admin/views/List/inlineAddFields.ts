@@ -128,6 +128,18 @@ function isShown(
   });
 }
 
+function emptiedPaths(data: Record<string, unknown>, prefix = ''): string[] {
+  return Object.entries(data).flatMap(([key, value]) => {
+    const path = `${prefix}${key}`;
+
+    if (value === null || (Array.isArray(value) && value.length === 0)) return [path];
+
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? emptiedPaths(value as Record<string, unknown>, `${path}.`)
+      : [];
+  });
+}
+
 function isRowPicker(field: PickerField): boolean {
   if (fieldIsVirtual(field) || field.hasMany === true) return false;
   if (field.admin?.components && 'Field' in field.admin.components) return false;
@@ -141,7 +153,8 @@ function isRowPicker(field: PickerField): boolean {
  * list adds no rows inline: `inlineAdd: false`, no create access, no text title, or an upload or
  * auth collection, whose create needs a file or a password. New records take the filters' values,
  * then the group's; field defaults are left to the create. A required field whose `admin.condition`
- * hides it on the new record needs no value, as on Payload's create.
+ * hides it on the new record needs no value, as on Payload's create, and one the "No value" group
+ * empties needs one even when it has a default, because an explicit empty value skips the default.
  */
 export function resolveInlineAdd({
   canCreate,
@@ -200,11 +213,26 @@ export function resolveInlineAdd({
   return (group) => {
     const data = newRecordData({ field, group, where });
     const created = mergePatch(defaults, data);
-    const empty = required.filter((path) => {
+    const emptied = emptiedPaths(group ?? {}).filter((path) => {
+      const found = resolveFieldAtPath<Field>(collectionConfig.fields, path)?.field;
+
+      return (
+        !required.includes(path) &&
+        found !== undefined &&
+        'required' in found &&
+        found.required === true &&
+        !fieldIsVirtual(found)
+      );
+    });
+
+    const empty = [...required, ...emptied].filter((path) => {
       const value = getPath(data, path);
 
       return (
-        (value === undefined || value === null || value === '') &&
+        (value === undefined ||
+          value === null ||
+          value === '' ||
+          (Array.isArray(value) && value.length === 0)) &&
         isShown(collectionConfig.fields, path, created, user)
       );
     });
