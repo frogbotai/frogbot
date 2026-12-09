@@ -32,7 +32,7 @@ describe('phone calendar mode menu and compact month paging', () => {
       within(menu)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['month', '3 days', 'day']);
+    ).toEqual(['Month', '3 days', 'Day']);
   });
 
   it('the phone mode menu reads "3 days" for week while Month is shown', () => {
