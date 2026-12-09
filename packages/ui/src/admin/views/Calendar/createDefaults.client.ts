@@ -42,7 +42,7 @@ export function useCalendarCreateDefaults({
   end?: string;
   endDateOnly?: boolean;
   start: string;
-  timeZone?: string;
+  timeZone?: string | null;
 }): (() => Record<string, unknown>) | undefined {
   const createDefaults = useMemo(
     () =>
