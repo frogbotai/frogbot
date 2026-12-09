@@ -38,7 +38,7 @@ From the top, the panel shows:
 
    | Row | At rest | Picker |
    | --- | --- | --- |
-   | Person: a single relationship to an auth collection, or any single relationship with `admin: { custom: { frogbot: { person: true } } }` | Avatar and name | Search by name and email on the server; you come first, marked "(you)"; a check on the current person. An empty value offers **Assign to me**. |
+   | Person: a single relationship to an auth collection, or any single relationship with `admin: { custom: { frogbot: { person: true } } }` | Avatar and name | Search by name and email on the server, within the field's `filterOptions`, and by name alone when you can't read email; you come first, marked "(you)"; a check on the current person. An empty value offers **Assign to me** when `filterOptions` lets you in. |
    | Date: a `date` field without a timezone, day only or day and time | "Nov 24" or "Nov 24, 2:30 PM" | A box to type a date ("fri 3pm", "next monday", "dec 10", "2026-12-10", or the locale's numbers such as "12/10" or "10.12."), then **Today**, **Tomorrow**, **Next week (Mon)**, **+1 week** and, for an optional field, **Clear**. The time list opens at the current time, or the nearest step to now. |
 
    When a view of the collection names a `start` and an `end` field, such as a calendar or timeline, the panel keeps the pair in order: moving the start past the end moves the end by as much, so the length stays, and setting the end before the start swaps them. A relationship to many people, or to several collections, keeps the standard relationship input. Typed dates are read in English.
