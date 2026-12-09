@@ -49,6 +49,7 @@ export function CalendarHeader<TMode extends string = CalendarMode>({
       <div className="frog-calendar__navigation">
         <button
           aria-label={labels?.previous ?? 'Previous'}
+          data-calendar-page="-1"
           className="fb-slide-left-1"
           onClick={() => navigate('previous')}
           type="button"
@@ -67,6 +68,7 @@ export function CalendarHeader<TMode extends string = CalendarMode>({
         </button>
         <button
           aria-label={labels?.next ?? 'Next'}
+          data-calendar-page="1"
           className="fb-slide-right-1"
           onClick={() => navigate('next')}
           type="button"

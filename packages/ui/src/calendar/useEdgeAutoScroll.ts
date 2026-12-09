@@ -162,8 +162,18 @@ export function useEdgePaging({
     move: (pointer) => {
       const rect = area.current?.getBoundingClientRect();
       const near = (edge: number) => Math.abs(pointer.x - edge) <= EDGE_PAGE_ZONE_PX;
-      const direction =
-        !rect || pointer.y < rect.top || pointer.y > rect.bottom
+      const button = document
+        .elementsFromPoint(pointer.x, pointer.y)
+        .find(
+          (element): element is HTMLElement =>
+            element instanceof HTMLElement &&
+            'calendarPage' in element.dataset &&
+            element.closest('.frog-calendar') === area.current?.closest('.frog-calendar'),
+        );
+
+      const direction = button
+        ? (Number(button.dataset.calendarPage) as -1 | 1)
+        : !rect || pointer.y < rect.top || pointer.y > rect.bottom
           ? null
           : near(rect.left)
             ? -1

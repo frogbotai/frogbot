@@ -108,6 +108,7 @@ describe('side-edge paging (115 rule 4)', () => {
     const onPage = vi.fn();
     const { result } = renderHook(() => useEdgePaging({ area: { current: area }, onPage }));
 
+    document.elementsFromPoint = () => [];
     result.current.move({ x: 890, y: 300 });
     vi.advanceTimersByTime(599);
 
@@ -139,6 +140,48 @@ describe('side-edge paging (115 rule 4)', () => {
     expect(onPage).toHaveBeenLastCalledWith(-1);
 
     result.current.end();
+  });
+});
+
+describe('paging over the header arrows (115 rule 4)', () => {
+  it("pages while a drag is held over this calendar's › or ‹, not another calendar's", () => {
+    vi.useFakeTimers();
+    const calendar = document.createElement('div');
+    const other = document.createElement('div');
+    const area = document.createElement('div');
+    const next = document.createElement('button');
+    const elsewhere = document.createElement('button');
+
+    calendar.className = 'frog-calendar';
+    other.className = 'frog-calendar';
+    next.dataset.calendarPage = '1';
+    elsewhere.dataset.calendarPage = '-1';
+    calendar.append(next, area);
+    other.append(elsewhere);
+    document.body.append(calendar, other);
+
+    vi.spyOn(area, 'getBoundingClientRect').mockReturnValue(
+      rect({ bottom: 600, left: 100, right: 900, top: 100 }),
+    );
+
+    const onPage = vi.fn();
+    const { result } = renderHook(() => useEdgePaging({ area: { current: area }, onPage }));
+
+    document.elementsFromPoint = () => [elsewhere];
+    result.current.move({ x: 500, y: 40 });
+    vi.advanceTimersByTime(2000);
+
+    expect(onPage).not.toHaveBeenCalled();
+
+    document.elementsFromPoint = () => [next];
+    result.current.move({ x: 500, y: 40 });
+    vi.advanceTimersByTime(600);
+
+    expect(onPage).toHaveBeenLastCalledWith(1);
+
+    result.current.end();
+    calendar.remove();
+    other.remove();
   });
 });
 

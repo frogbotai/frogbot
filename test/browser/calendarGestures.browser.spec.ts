@@ -293,6 +293,30 @@ test('holding a moved chip at the right edge pages to next week, and the drop sa
     .toMatchObject({ dueAt: '2026-09-19T17:00:00.000Z', endsAt: '2026-09-19T18:00:00.000Z' });
 });
 
+test('holding a moved chip over the header › pages to next week, and Esc keeps it unsaved', async ({
+  page,
+}) => {
+  await page.goto(week);
+  await grid(page);
+  const chip = page.locator('.frog-calendar__event', { hasText: review.title });
+  const from = await boxOf(chip);
+  const next = await boxOf(
+    page.locator('.frog-calendar__header').getByRole('button', { name: 'Next' }),
+  );
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(next.x + next.width / 2, next.y + next.height / 2, { steps: 16 });
+
+  await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – 19, 2026');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+
+  const saved = await page.request.get(`/api/${tasksSlug}/${reviewId}`);
+
+  expect(((await saved.json()) as { dueAt: string }).dueAt).toBe(review.dueAt);
+});
+
 test('dragging a bar end in month stretches it by whole days, with a day-count pill', async ({
   page,
 }, testInfo) => {
