@@ -1,0 +1,251 @@
+'use client';
+
+import './PanelPickers.css';
+
+import { getTranslation } from '@payloadcms/translations';
+import {
+  FieldError,
+  FieldLabel,
+  ReactSelect,
+  type ReactSelectOption,
+  useAuth,
+  useConfig,
+  useField,
+  useTranslation,
+} from '@payloadcms/ui';
+import type { RelationshipFieldClient } from 'payload';
+import { formatAdminURL } from 'payload/shared';
+import * as qs from 'qs-esm';
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+import { UserAvatar } from '../../../components/user-avatar.js';
+import CheckIcon from '../../../icons/icons/CheckIcon.js';
+import type { Translate } from '../notify.js';
+
+type Id = number | string;
+
+/** A person as the picker shows them: a name, an email when the collection has one, and an id. */
+export type Person = { email?: string; id: Id; name?: string };
+
+export type PanelPersonFieldProps = {
+  field: RelationshipFieldClient;
+  path: string;
+  readOnly?: boolean;
+};
+
+const LIMIT = 10;
+
+function toId(value: unknown): Id | undefined {
+  if (typeof value === 'number' || typeof value === 'string') return value;
+  if (typeof value === 'object' && value !== null && 'id' in value) return value.id as Id;
+
+  return undefined;
+}
+
+const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
+
+function PersonLabel({ email, name }: Omit<Person, 'id'>) {
+  return (
+    <>
+      <UserAvatar email={email} name={name} size={20} />
+      <span className="fb-panel-person__name">{name ?? email}</span>
+    </>
+  );
+}
+
+/**
+ * A relationship to people, as a property row: an avatar and the name at rest, and a picker whose
+ * rows show the avatar, the name and the email, with you first and marked "(you)". Typing searches
+ * the name and email on the server. An empty value offers "Assign to me". People pickers are
+ * relationships to an auth collection, or fields with `admin.custom.frogbot.person: true`.
+ */
+export function PanelPersonField({ field, path, readOnly = false }: PanelPersonFieldProps) {
+  const { i18n } = useTranslation();
+  const t = i18n.t as Translate;
+  const { user } = useAuth();
+  const { config, getEntityConfig } = useConfig();
+  const { setValue, showError, value } = useField<unknown>({ path });
+  const relationTo = field.relationTo as string;
+  const target = getEntityConfig({ collectionSlug: relationTo });
+  const titleField = target?.admin?.useAsTitle;
+  const hasEmail =
+    Boolean(target?.auth) || target?.fields.some((f) => 'name' in f && f.name === 'email');
+
+  const api = config.routes.api;
+  const id = path.replace(/\./g, '__');
+  const inputId = `field-${id}-input`;
+  const selectedId = toId(value);
+  const [people, setPeople] = useState<Record<string, Person>>({});
+  const [found, setFound] = useState<Id[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
+  const latest = useRef(0);
+  const me = user && user.collection === relationTo ? (user as { id: Id }).id : undefined;
+
+  const toPerson = useMemo(
+    () =>
+      (doc: Record<string, unknown>): Person => ({
+        email: text(doc.email),
+        id: doc.id as Id,
+        name: titleField && titleField !== 'id' ? text(doc[titleField]) : undefined,
+      }),
+    [titleField],
+  );
+
+  useEffect(() => {
+    const missing = [selectedId, me].filter(
+      (one): one is Id => one !== undefined && !people[String(one)],
+    );
+
+    if (!missing.length) return;
+    const query = qs.stringify(
+      { depth: 0, limit: missing.length, where: { id: { in: missing } } },
+      { addQueryPrefix: true },
+    );
+
+    void fetch(formatAdminURL({ apiRoute: api, path: `/${relationTo}${query}` }), {
+      credentials: 'include',
+    })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((result?: { docs: Record<string, unknown>[] }) => {
+        if (!result) return;
+
+        setPeople((known) => ({
+          ...known,
+          ...Object.fromEntries(result.docs.map((doc) => [String(doc.id), toPerson(doc)])),
+        }));
+      });
+  }, [api, me, people, relationTo, selectedId, toPerson]);
+
+  const load = (term: string) => {
+    const words = term.trim();
+    const or = [
+      ...(titleField && titleField !== 'id' ? [{ [titleField]: { like: words } }] : []),
+      ...(hasEmail ? [{ email: { like: words } }] : []),
+    ];
+
+    const query = qs.stringify(
+      { depth: 0, limit: LIMIT, ...(words && or.length ? { where: { or } } : {}) },
+      { addQueryPrefix: true },
+    );
+
+    const request = ++latest.current;
+    setLoading(true);
+
+    void fetch(formatAdminURL({ apiRoute: api, path: `/${relationTo}${query}` }), {
+      credentials: 'include',
+    })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((result?: { docs: Record<string, unknown>[] }) => {
+        if (request !== latest.current) return;
+        const docs = result?.docs ?? [];
+
+        setPeople((known) => ({
+          ...known,
+          ...Object.fromEntries(docs.map((doc) => [String(doc.id), toPerson(doc)])),
+        }));
+
+        setFound(docs.map((doc) => doc.id as Id));
+      })
+      .finally(() => {
+        if (request === latest.current) setLoading(false);
+      });
+  };
+
+  const person = (one: Id): Person => people[String(one)] ?? { id: one };
+  const pinned = me !== undefined && (!search || found.includes(me)) ? [me] : [];
+  const ids = [...pinned, ...found.filter((one) => one !== me)];
+  const options: ReactSelectOption[] = ids.map((one) => ({
+    label: person(one).name ?? person(one).email ?? String(one),
+    value: one,
+  }));
+
+  const selected =
+    selectedId === undefined
+      ? []
+      : [{ label: person(selectedId).name ?? String(selectedId), value: selectedId }];
+
+  const placeholder = (field.admin as { placeholder?: Record<string, string> | string } | undefined)
+    ?.placeholder;
+
+  return (
+    <div
+      className={['field-type', 'fb-panel-person', showError && 'error', readOnly && 'read-only']
+        .filter(Boolean)
+        .join(' ')}
+      id={`field-${id}`}
+    >
+      <FieldLabel
+        htmlFor={inputId}
+        label={field.label}
+        localized={field.localized}
+        path={path}
+        required={field.required}
+      />
+      <div className="field-type__wrap fb-panel-person__wrap">
+        <FieldError path={path} showError={showError} />
+        <div className="fb-panel-person__input">
+          <ReactSelect
+            classNames={{ menu: () => 'fb-panel-person__menu' }}
+            disabled={readOnly}
+            filterOption={() => true}
+            formatOptionLabel={(option, { context }) => {
+              const one = person(option.value as Id);
+
+              return (
+                <span className="fb-panel-person__option">
+                  <PersonLabel email={one.email} name={one.name ?? String(option.label)} />
+                  {context === 'menu' && one.id === me ? (
+                    <span className="fb-panel-person__you">{t('frogbot:panelPersonYou')}</span>
+                  ) : null}
+                  {context === 'menu' && one.email && one.name ? (
+                    <span className="fb-panel-person__email">{one.email}</span>
+                  ) : null}
+                  {context === 'menu' && one.id === selectedId ? (
+                    <CheckIcon aria-hidden className="fb-panel-select__check" size={16} />
+                  ) : null}
+                </span>
+              );
+            }}
+            inputId={inputId}
+            isClearable={!field.required}
+            isLoading={loading}
+            onChange={(next) => {
+              const option = Array.isArray(next) ? next[0] : next;
+              setValue(option ? (option as ReactSelectOption).value : null);
+            }}
+            onInputChange={(term) => {
+              setSearch(term);
+              load(term);
+            }}
+            onMenuOpen={() => load(search)}
+            options={options}
+            placeholder={placeholder ? String(getTranslation(placeholder, i18n)) : undefined}
+            showError={showError}
+            value={selected}
+          />
+        </div>
+        {selectedId === undefined && me !== undefined && !readOnly ? (
+          <button
+            className="fb-panel-person__me fb-slide-right-1"
+            onClick={() => setValue(me)}
+            type="button"
+          >
+            {t('frogbot:panelAssignToMe')}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Whether a relationship row picks people: one auth collection, or `admin.custom.frogbot.person`. */
+export function isPersonField(
+  field: RelationshipFieldClient,
+  isAuth: (slug: string) => boolean,
+): boolean {
+  if (field.hasMany || typeof field.relationTo !== 'string') return false;
+  const custom = field.admin?.custom?.frogbot as { person?: unknown } | undefined;
+
+  return custom?.person === true || isAuth(field.relationTo);
+}

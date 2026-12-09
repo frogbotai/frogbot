@@ -416,6 +416,7 @@ const testProjects = [
       'cssLayers.browser.spec.ts',
       'payloadDialog.browser.spec.ts',
       'recordPanelBody.browser.spec.ts',
+      'recordPanelPickers.browser.spec.ts',
       'recordPanelMotion.browser.spec.ts',
       'recordPanelSlots.browser.spec.ts',
       'sidePanelMatrix.browser.spec.ts',

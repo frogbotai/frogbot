@@ -17,10 +17,14 @@ import {
 /** A field the panel renders as a label and value row. */
 export type PanelRow = { field: ClientField; parentPath: string; path: string };
 
+/** The other end of a calendar or timeline range, for a field that is one end of it. */
+export type PanelRange = { other: string; role: 'end' | 'start' };
+
 type PanelLayout = {
   autoRows: PanelRow[];
   collectionConfig: ClientCollectionConfig;
   properties: PanelRow[];
+  ranges: Record<string, PanelRange>;
   titlePath?: string;
 };
 
@@ -84,8 +88,23 @@ export function PanelConfig({
       ),
     };
 
+    const views = (collectionConfig.admin?.custom?.frogbot as { views?: unknown[] } | undefined)
+      ?.views as Array<{ end?: unknown; start?: unknown }> | undefined;
+
+    const range = views?.find(
+      (view) => typeof view.start === 'string' && typeof view.end === 'string',
+    );
+
+    const ranges: Record<string, PanelRange> =
+      range && range.start !== range.end
+        ? {
+            [range.end as string]: { other: range.start as string, role: 'end' },
+            [range.start as string]: { other: range.end as string, role: 'start' },
+          }
+        : {};
+
     return {
-      layout: { autoRows, collectionConfig, properties, titlePath },
+      layout: { autoRows, collectionConfig, properties, ranges, titlePath },
       panelConfig: next,
     };
   }, [collectionConfig, collectionSlug, config]);

@@ -384,6 +384,7 @@ export interface Contact {
   source?: ('web' | 'referral') | null;
   owner?: (number | null) | User;
   followUp?: string | null;
+  closeBy?: string | null;
   city?: string | null;
   country?: string | null;
   address?: {
@@ -653,6 +654,7 @@ export interface ContactsSelect {
   source?: boolean;
   owner?: boolean;
   followUp?: boolean;
+  closeBy?: boolean;
   city?: boolean;
   country?: boolean;
   address?:

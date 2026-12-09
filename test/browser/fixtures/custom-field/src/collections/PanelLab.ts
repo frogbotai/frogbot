@@ -132,12 +132,17 @@ export const Todos: CollectionConfig = {
 };
 
 /**
- * Twelve short fields as auto rows (eight, then "Show 4 more fields"), a group's field among them,
- * long fields as sections, a field `panel.hidden` keeps to the edit page, and a field in tabs.
+ * Thirteen short fields as auto rows (eight, then "Show 5 more fields"), a group's field among
+ * them, a calendar range of two date-and-time fields, long fields as sections, a field
+ * `panel.hidden` keeps to the edit page, and a field in tabs.
  */
 export const Contacts: CollectionConfig = {
   slug: 'contacts',
-  admin: { ...admin, panel: { hidden: ['internalNotes'] } },
+  admin: {
+    ...admin,
+    panel: { hidden: ['internalNotes'] },
+    views: [{ type: 'list' }, { type: 'calendar', start: 'followUp', end: 'closeBy' }],
+  },
   fields: [
     { name: 'title', type: 'text', required: true },
     { name: 'email', type: 'email' },
@@ -154,7 +159,16 @@ export const Contacts: CollectionConfig = {
     },
     { name: 'source', type: 'radio', options: ['web', 'referral'] },
     { name: 'owner', type: 'relationship', relationTo: 'users' },
-    { name: 'followUp', type: 'date' },
+    {
+      name: 'followUp',
+      type: 'date',
+      admin: { date: { pickerAppearance: 'dayAndTime', timeIntervals: 30 } },
+    },
+    {
+      name: 'closeBy',
+      type: 'date',
+      admin: { date: { pickerAppearance: 'dayAndTime', timeIntervals: 30 } },
+    },
     { name: 'city', type: 'text' },
     { name: 'country', type: 'text' },
     { name: 'address', type: 'group', fields: [{ name: 'street', type: 'text' }] },

@@ -2,6 +2,7 @@
 
 import {
   RenderFields,
+  useConfig,
   useDocumentInfo,
   useFormFields,
   useOperation,
@@ -11,7 +12,9 @@ import {
 } from '@payloadcms/ui';
 import type {
   ClientField,
+  DateFieldClient,
   RadioFieldClient,
+  RelationshipFieldClient,
   SanitizedFieldPermissions,
   SanitizedFieldsPermissions,
   SelectFieldClient,
@@ -23,7 +26,9 @@ import { hasOptionColors } from '../../fields/optionColor.js';
 import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
 import { type Translate } from '../notify.js';
 import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
-import { type PanelRow, usePanelLayout } from './PanelConfig.client.js';
+import { type PanelRange, type PanelRow, usePanelLayout } from './PanelConfig.client.js';
+import { PanelDateField } from './PanelDateField.client.js';
+import { isPersonField, PanelPersonField } from './PanelPersonField.client.js';
 import { PanelSelectField } from './PanelSelectField.client.js';
 
 function permissionsAt(
@@ -40,7 +45,7 @@ function permissionsAt(
   }, fields);
 }
 
-type RowProps = { field: ClientField; path: string; readOnly: boolean };
+type RowProps = { field: ClientField; path: string; range?: PanelRange; readOnly: boolean };
 
 const SelectRow = withCondition(({ field, path, readOnly }: RowProps) => (
   <PanelSelectField
@@ -50,9 +55,29 @@ const SelectRow = withCondition(({ field, path, readOnly }: RowProps) => (
   />
 ));
 
-function rowComponent(field: ClientField): ComponentType<RowProps> | undefined {
+const PersonRow = withCondition(({ field, path, readOnly }: RowProps) => (
+  <PanelPersonField field={field as RelationshipFieldClient} path={path} readOnly={readOnly} />
+));
+
+const DateRow = withCondition(({ field, path, range, readOnly }: RowProps) => (
+  <PanelDateField field={field as DateFieldClient} path={path} range={range} readOnly={readOnly} />
+));
+
+function rowComponent(
+  field: ClientField,
+  isAuth: (slug: string) => boolean,
+): ComponentType<RowProps> | undefined {
   if ((field.type === 'select' || field.type === 'radio') && hasOptionColors(field)) {
     return SelectRow;
+  }
+
+  if (field.type === 'relationship' && isPersonField(field, isAuth)) return PersonRow;
+
+  if (field.type === 'date' && !field.timezone) {
+    const date = field.admin?.date as { pickerAppearance?: string } | undefined;
+    const appearance = date?.pickerAppearance ?? 'default';
+
+    return ['dayAndTime', 'dayOnly', 'default'].includes(appearance) ? DateRow : undefined;
   }
 
   return undefined;
@@ -74,8 +99,11 @@ function PanelProperty({
 }: PanelPropertyProps) {
   const shown = useRecordDateField(field, path);
   const operation = useOperation();
+  const { getEntityConfig } = useConfig();
+  const layout = usePanelLayout();
   const custom = useFormFields(([fields]) => fields?.[path]?.customComponents?.Field);
-  const Row = custom === undefined ? rowComponent(shown) : undefined;
+  const isAuth = (collectionSlug: string) => Boolean(getEntityConfig({ collectionSlug })?.auth);
+  const Row = custom === undefined ? rowComponent(shown, isAuth) : undefined;
 
   if (!Row) {
     return (
@@ -106,6 +134,7 @@ function PanelProperty({
       <Row
         field={shown}
         path={path}
+        range={layout?.ranges[path]}
         readOnly={
           !access.operation ||
           (shown.admin?.readOnly === false ? false : readOnly || Boolean(shown.admin?.readOnly))

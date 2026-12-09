@@ -423,14 +423,14 @@ test('past eight auto rows the rest wait behind "Show N more fields", remembered
 
   const rows = panel(page).locator('.fb-record-panel-properties__row');
   await expect(rows).toHaveCount(8);
-  const more = panel(page).getByRole('button', { name: 'Show 4 more fields' });
+  const more = panel(page).getByRole('button', { name: 'Show 5 more fields' });
   await expect(more).toBeVisible();
   await expect(panel(page).locator('#field-internalNotes')).toHaveCount(0);
   await expect(panel(page).locator('.document-fields__edit #field-bio')).toBeVisible();
   await shoot(page, 'rows-more');
 
   await more.click();
-  await expect(rows).toHaveCount(12);
+  await expect(rows).toHaveCount(13);
   await expect(panel(page).locator('#field-address__street')).toBeVisible();
   const long = labels(page).filter({ hasText: 'A very long label' });
   await expect(long).toHaveAttribute('title', 'A very long label for this field');
@@ -454,7 +454,7 @@ test('past eight auto rows the rest wait behind "Show N more fields", remembered
 
   await page.reload();
   await expect(title(page)).toHaveValue('Many fields');
-  await expect(rows).toHaveCount(12);
+  await expect(rows).toHaveCount(13);
 
   await page.goto(`/collections/contacts/${doc.id}`);
   await expect(page.locator('#field-internalNotes')).toHaveValue('Panel never shows this');
