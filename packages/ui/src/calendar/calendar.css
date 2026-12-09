@@ -605,18 +605,18 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .frog-calendar--phone .frog-calendar__header {
+  .frog-calendar__header--compact {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     padding: 8px;
   }
-  .frog-calendar--phone .frog-calendar__header > strong {
+  .frog-calendar__header--compact > strong {
     flex: 1 1 0;
     font-size: 15px;
     text-align: center;
   }
-  .frog-calendar--phone .frog-calendar__header button,
+  .frog-calendar__header--compact button,
   .frog-calendar__mode-menu {
     min-height: 36px;
   }

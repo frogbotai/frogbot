@@ -67,7 +67,7 @@ export function CalendarHeader<TMode extends string = CalendarMode>({
   const fit = labels?.fit ?? LABELS.fit;
 
   return (
-    <header className="frog-calendar__header">
+    <header className={`frog-calendar__header${compact ? ' frog-calendar__header--compact' : ''}`}>
       <div className="frog-calendar__navigation">
         <button
           aria-label={labels?.previous ?? 'Previous'}
