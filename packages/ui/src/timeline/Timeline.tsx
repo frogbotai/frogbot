@@ -43,6 +43,7 @@ import { TimelineScale } from './TimelineScale.js';
 import {
   bandHeight,
   BAR_HEIGHT,
+  barParts,
   getSkeletonBars,
   HEADER_HEIGHT,
   percent,
@@ -188,7 +189,14 @@ export function Timeline<T extends TimelineItem>({
   const press = (item: T, kind: 'move' | TimelineEdge) => (pointer: PointerEvent<HTMLElement>) => {
     if (kind !== 'move') pointer.stopPropagation();
     card.close();
-    timeline.begin(item, kind, pointer, dayWidth);
+
+    timeline.begin(
+      item,
+      kind,
+      pointer,
+      dayWidth,
+      pointer.currentTarget.closest('.frog-timeline__bar'),
+    );
   };
 
   const open = (item: T) => (event: MouseEvent | KeyboardEvent) => {
@@ -217,22 +225,13 @@ export function Timeline<T extends TimelineItem>({
     const { item } = bar;
     const editable = canEdit(item);
     const done = isDone?.(item) ?? false;
-    const edges: TimelineEdge[] =
-      editable && canResize
-        ? [
-            ...(bar.clippedStart ? [] : (['start'] as const)),
-            ...(bar.clippedEnd ? [] : (['end'] as const)),
-          ]
-        : [];
-
-    const classes = [
-      'frog-timeline__bar',
-      editable ? 'frog-timeline__bar--editable' : '',
-      timeline.drag?.id === item.id ? 'frog-timeline__bar--dragging' : '',
-      bar.clippedStart ? 'frog-timeline__bar--clipped-start' : '',
-      bar.clippedEnd ? 'frog-timeline__bar--clipped-end' : '',
-      barClassName?.(item) ?? '',
-    ];
+    const { classes, edges } = barParts({
+      bar,
+      dragging: timeline.drag?.id === item.id,
+      editable,
+      extra: barClassName?.(item),
+      resizable: canResize,
+    });
 
     const hover = card.barProps(item.id);
 
@@ -241,7 +240,7 @@ export function Timeline<T extends TimelineItem>({
         key={item.id}
         {...hover}
         aria-current={isCurrent?.(item) || undefined}
-        className={classes.filter(Boolean).join(' ')}
+        className={classes}
         data-id={item.id}
         data-label-hidden={bar.outside && bar.labelRoom === 0 ? '' : undefined}
         data-label-outside={bar.outside ? 'end' : undefined}

@@ -63,8 +63,8 @@ export function TimelineBandLabel({
 
 /**
  * The band column's right edge: dragging it sets the column's width live through
- * `--frog-timeline-band-width` on `root`, clamped to 160–480px, and saves it on release; a
- * double-click resets it.
+ * `--frog-timeline-band-width` on `root`, clamped to 160–480px, and saves it on release. A cancelled drag puts
+ * the width back and saves nothing; a double-click resets it.
  */
 export function TimelineBandResizer({
   bands,
@@ -83,6 +83,7 @@ export function TimelineBandResizer({
     if (pointer.button !== 0 || !section) return;
     pointer.preventDefault();
     const startX = pointer.clientX;
+    const before = section.style.getPropertyValue('--frog-timeline-band-width');
     let next = width;
 
     const move = (event: globalThis.PointerEvent) => {
@@ -90,10 +91,17 @@ export function TimelineBandResizer({
       section.style.setProperty('--frog-timeline-band-width', `${next}px`);
     };
 
-    const stop = () => {
+    const stop = (event: globalThis.PointerEvent) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
       window.removeEventListener('pointercancel', stop);
+
+      if (event.type === 'pointercancel') {
+        section.style.setProperty('--frog-timeline-band-width', before || null);
+
+        return;
+      }
+
       if (next !== width) onChange(next);
     };
 

@@ -163,6 +163,7 @@ export function TimelineViewClient({
   const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
   const { serverFunction } = useServerFunctions();
+  const savedBands = JSON.stringify([initialCollapsed, initialBandWidth ?? null]);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [bandWidth, setBandWidth] = useState(initialBandWidth);
   const [pending, setPending] = useState<{ band: string; range: TimelineCreateRange }>();
@@ -171,6 +172,13 @@ export function TimelineViewClient({
   useEffect(() => {
     if (!creating) setPending(undefined);
   }, [creating]);
+
+  useEffect(() => {
+    const [saved, width] = JSON.parse(savedBands) as [string[], null | number];
+
+    setCollapsed(saved);
+    setBandWidth(width ?? undefined);
+  }, [savedBands]);
 
   const remember = (patch: Record<string, unknown>) =>
     void patchPreference({
@@ -345,7 +353,7 @@ export function TimelineViewClient({
     getBandControlsKey(collectionSlug, viewSlug),
     bands?.length
       ? {
-          collapseAll: () => fold(bands.map((band) => band.key)),
+          collapseAll: () => fold([...new Set([...collapsed, ...bands.map((band) => band.key)])]),
           expandAll: () => fold([]),
         }
       : undefined,
