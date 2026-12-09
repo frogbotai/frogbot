@@ -292,6 +292,14 @@ test.describe('view toolbar', () => {
     await expect(page.locator('.fb-record-panel')).toBeVisible();
     expect((await controls(page).boundingBox())!.height).toBeLessThanOrEqual(48);
 
+    const focused = (selector: string) =>
+      page.evaluate((match) => document.activeElement?.matches(match) ?? false, selector);
+
+    await expect
+      .poll(() => focused('.fb-record-panel input, .fb-record-panel textarea'))
+      .toBe(true);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => focused('.fb-record-panel')).toBe(true);
     await page.keyboard.press('Escape');
     await expect(page.locator('.fb-record-panel')).toBeHidden();
     await page.setViewportSize({ width: 1100, height: 900 });
