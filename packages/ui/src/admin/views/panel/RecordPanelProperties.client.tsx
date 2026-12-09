@@ -118,8 +118,9 @@ function PanelProperty({
 /**
  * The panel's property rows, one grid with one label column: the pinned `properties` first, then
  * every other short field in config order. Past eight of those, the rest wait behind "Show N more
- * fields", which each user's preferences remember per collection, and which opens by itself while
- * one of them has an error. Labels cut off with an ellipsis show in full as their tooltip.
+ * fields", which each user's preferences remember per collection, and which opens by itself, without
+ * saving, when one of them has an error, and stays open after it's fixed. Labels cut off with an
+ * ellipsis show in full as their tooltip.
  */
 export function RecordPanelProperties() {
   const layout = usePanelLayout();
@@ -149,6 +150,10 @@ export function RecordPanelProperties() {
       current = false;
     };
   }, [getPreference, key, slug]);
+
+  useEffect(() => {
+    if (failing) setOpen(true);
+  }, [failing]);
 
   useEffect(() => {
     for (const label of list.current?.querySelectorAll<HTMLElement>(

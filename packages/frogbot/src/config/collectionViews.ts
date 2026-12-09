@@ -319,6 +319,21 @@ const VIEW_COMPONENTS: Record<CollectionView['type'], string> = {
   timeline: '@frogbotai/ui/admin/rsc#TimelineView',
 };
 
+function hasOwnField(field: Field): boolean {
+  return Boolean(
+    (field.admin as { components?: { Field?: unknown } } | undefined)?.components?.Field,
+  );
+}
+
+function getNamedPaths(fields: Field[], prefix: string): string[] {
+  return fields.flatMap((field): string[] => {
+    if (field.type === 'tabs') return [];
+    if ('name' in field && typeof field.name === 'string') return [`${prefix}${field.name}`];
+
+    return 'fields' in field ? getNamedPaths(field.fields, prefix) : [];
+  });
+}
+
 function getOwnFieldPaths(fields: Field[], prefix = ''): string[] {
   return fields.flatMap((field): string[] => {
     if (field.type === 'tabs') return [];
@@ -326,17 +341,19 @@ function getOwnFieldPaths(fields: Field[], prefix = ''): string[] {
     const named = 'name' in field && typeof field.name === 'string' ? field.name : undefined;
 
     if (field.type === 'row' || field.type === 'collapsible') {
-      return getOwnFieldPaths(field.fields, prefix);
+      return hasOwnField(field)
+        ? getNamedPaths(field.fields, prefix)
+        : getOwnFieldPaths(field.fields, prefix);
     }
 
     if (field.type === 'group') {
+      if (named && hasOwnField(field)) return [`${prefix}${named}`];
+      if (!named && hasOwnField(field)) return getNamedPaths(field.fields, prefix);
+
       return getOwnFieldPaths(field.fields, named ? `${prefix}${named}.` : prefix);
     }
 
-    const component = (field.admin as { components?: { Field?: unknown } } | undefined)?.components
-      ?.Field;
-
-    return named && component && !getFieldKindType(field) ? [`${prefix}${named}`] : [];
+    return named && hasOwnField(field) && !getFieldKindType(field) ? [`${prefix}${named}`] : [];
   });
 }
 

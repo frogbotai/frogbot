@@ -30,12 +30,16 @@ function toOptions(field: PanelSelectFieldProps['field']): OptionObject[] {
 /**
  * A select or radio property row whose options have colors: the value and every option in the
  * picker as the same `OptionPill` the board and list draw, with a check on the current option.
- * Typing filters the options and Enter picks the first match. The clear button shows on hover,
- * and never on a required field.
+ * Typing filters the options and Enter picks the first match. Like Payload's select, it lists
+ * only the options `filterOptions` allows and honors `admin.isClearable`; the clear button shows on
+ * hover, and never on a required field.
  */
 export function PanelSelectField({ field, path, readOnly = false }: PanelSelectFieldProps) {
   const { i18n } = useTranslation();
-  const { setValue, showError, value } = useField<null | string | string[]>({ path });
+  const { disabled, selectFilterOptions, setValue, showError, value } = useField<
+    null | string | string[]
+  >({ path });
+
   const hasMany = field.type === 'select' && Boolean(field.hasMany);
   const required = Boolean(field.required);
   const id = path.replace(/\./g, '__');
@@ -46,14 +50,19 @@ export function PanelSelectField({ field, path, readOnly = false }: PanelSelectF
     value: option.value,
   }));
 
+  const allowed = selectFilterOptions?.map((option) =>
+    typeof option === 'string' ? option : option.value,
+  );
+
   const values = (Array.isArray(value) ? value : value ? [value] : []).map(String);
   const selected = values.map(
     (current) =>
       options.find((option) => option.value === current) ?? { label: current, value: current },
   );
 
-  const placeholder = (field.admin as { placeholder?: Record<string, string> | string } | undefined)
-    ?.placeholder;
+  const { isClearable = true, placeholder } =
+    (field.admin as
+      { isClearable?: boolean; placeholder?: Record<string, string> | string } | undefined) ?? {};
 
   return (
     <div
@@ -82,7 +91,7 @@ export function PanelSelectField({ field, path, readOnly = false }: PanelSelectF
           aria-invalid={showError || undefined}
           className="fb-panel-select__input"
           classNames={{ menu: () => 'fb-panel-select__menu' }}
-          disabled={readOnly}
+          disabled={readOnly || disabled}
           formatOptionLabel={(option, { context }) => {
             const current = context === 'menu' && values.includes(String(option.value));
 
@@ -98,7 +107,7 @@ export function PanelSelectField({ field, path, readOnly = false }: PanelSelectF
             );
           }}
           inputId={inputId}
-          isClearable={!required}
+          isClearable={!required && isClearable}
           isMulti={hasMany}
           onChange={(next) => {
             if (hasMany) {
@@ -111,7 +120,9 @@ export function PanelSelectField({ field, path, readOnly = false }: PanelSelectF
             const option = Array.isArray(next) ? next[0] : next;
             setValue(option ? String((option as ReactSelectOption).value) : null);
           }}
-          options={options}
+          options={
+            allowed ? options.filter((option) => allowed.includes(String(option.value))) : options
+          }
           placeholder={placeholder ? getTranslation(placeholder, i18n) : undefined}
           showError={showError}
           value={hasMany ? selected : selected.slice(0, 1)}
