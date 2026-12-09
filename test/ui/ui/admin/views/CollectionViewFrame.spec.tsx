@@ -283,10 +283,11 @@ describe('CollectionViewFrame', () => {
 
   it('sets the title as the one step-nav item, again on a new collection', () => {
     const { rerender } = render(frame());
-    const item = (): {
-      label: ReactElement<{ children: string; className: string }>;
-      url?: string;
-    } => mocks.setStepNav.mock.lastCall?.[0][0];
+    const item = () =>
+      mocks.setStepNav.mock.lastCall?.[0][0] as {
+        label: ReactElement<{ children: string; className: string }>;
+        url?: string;
+      };
 
     expect(mocks.setStepNav.mock.lastCall?.[0]).toHaveLength(1);
     expect(item().url).toBeUndefined();
