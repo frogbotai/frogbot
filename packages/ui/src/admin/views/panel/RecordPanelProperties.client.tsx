@@ -1,15 +1,12 @@
 'use client';
 
-import { RenderFields, useDocumentInfo, useFormFields } from '@payloadcms/ui';
-import type {
-  ClientField,
-  DateFieldClient,
-  SanitizedFieldPermissions,
-  SanitizedFieldsPermissions,
-} from 'payload';
+import { RenderFields, useDocumentInfo, useFormFields, useOperation } from '@payloadcms/ui';
+import type { ClientField, SanitizedFieldPermissions, SanitizedFieldsPermissions } from 'payload';
+import { getFieldPermissions } from 'payload/shared';
 
-import { isShortDate, shortDateDisplayFormat } from '../../fields/shortDate.js';
+import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
 import { usePanelLayout } from './PanelConfig.client.js';
+import { isPanelMenuField, PanelMenuProperty } from './PanelMenuProperty.client.js';
 
 function permissionsAt(
   fields: SanitizedFieldsPermissions | undefined,
@@ -23,19 +20,6 @@ function permissionsAt(
 
     return field === true ? true : (field?.fields ?? (field ? true : undefined));
   }, fields);
-}
-
-function useShortDate(field: ClientField, path: string): ClientField {
-  const value = useFormFields(([fields]) => (field.type === 'date' ? fields[path]?.value : null));
-
-  if (field.type !== 'date' || !isShortDate(field)) return field;
-
-  const date: object = field.admin?.date ?? {};
-
-  return {
-    ...field,
-    admin: { ...field.admin, date: { ...date, displayFormat: shortDateDisplayFormat(value) } },
-  } as DateFieldClient;
 }
 
 function PanelProperty({
@@ -53,7 +37,30 @@ function PanelProperty({
   readOnly: boolean;
   slug: string;
 }) {
-  const shown = useShortDate(field, path);
+  const shown = useRecordDateField(field, path);
+  const operation = useOperation();
+  const customField = useFormFields(([fields]) => fields[path]?.customComponents?.Field);
+
+  if (isPanelMenuField(field) && customField === undefined) {
+    const access = getFieldPermissions({
+      field,
+      operation: operation ?? 'update',
+      parentName: parentPath.split('.').at(-1) ?? '',
+      permissions,
+    });
+
+    if (!access.read) return null;
+
+    const locked = (readOnly || field.admin?.readOnly) && field.admin?.readOnly !== false;
+
+    return (
+      <PanelMenuProperty
+        field={field}
+        path={path}
+        readOnly={Boolean(locked) || !access.operation}
+      />
+    );
+  }
 
   return (
     <RenderFields

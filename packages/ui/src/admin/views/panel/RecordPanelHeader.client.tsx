@@ -50,7 +50,7 @@ function useTitleScrolledOut(ref: React.RefObject<HTMLElement | null>): boolean 
     if (!header || !body) return;
 
     const update = () => {
-      const title = body.querySelector('.fb-record-panel-title');
+      const title = body.querySelector('.fb-record-panel__layer .fb-record-panel-title');
 
       setScrolledOut(
         Boolean(title) &&
@@ -352,7 +352,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
 
   const copyLink = async () => {
     const url = new URL(window.location.href);
-    url.searchParams.set('record', String(id));
+    url.searchParams.set('record', panel.recordParam(id ?? ''));
 
     try {
       await navigator.clipboard.writeText(url.toString());

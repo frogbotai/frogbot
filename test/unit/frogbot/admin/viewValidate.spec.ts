@@ -178,6 +178,17 @@ describe('view config validation', () => {
     ).toContain('collapsed must be a list of band values.');
   });
 
+  it('checks the list row color and starting row height', () => {
+    expect(problems({ type: 'list', color: 'status', rowHeight: 'compact' })).toEqual([]);
+    expect(problems({ type: 'list', rowHeight: 44 })).toEqual([]);
+    expect(problems({ type: 'list', color: 'notes' })[0]).toContain(
+      'has color "notes", which must name a select or radio field.',
+    );
+    expect(problems({ type: 'list', rowHeight: 'huge' })).toEqual([
+      `[frogbot] Collection "tasks" list view "list" has rowHeight "huge", which must be 'compact', 'default', 'tall' or a number of pixels.`,
+    ]);
+  });
+
   it('checks the panel hidden fields', () => {
     const withPanel = (panel: Record<string, unknown>) =>
       findViewConfigProblems({ ...tasks, admin: { panel } }, [], {

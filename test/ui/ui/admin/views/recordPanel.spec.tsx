@@ -1,7 +1,7 @@
 import { act, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useRef } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   docInfo: {} as Record<string, unknown>,
@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ permissions: { collections: {} } }),
   ConfirmationModal: (props: { modalSlug: string; onConfirm: () => void }) => {
     if (props.modalSlug === 'fb-record-panel-leave') mocks.leave = props;
 
@@ -35,6 +36,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentEvents: () => ({ mostRecentUpdate: mocks.mostRecentUpdate }),
   useDocumentInfo: () => mocks.docInfo,
+  useFormInitializing: () => false,
   useField: () => ({ setValue: vi.fn(), value: 'Hello' }),
   useModal: () => ({ closeModal: vi.fn(), modalState: {}, openModal: mocks.openModal }),
   usePreferences: () => ({
@@ -261,6 +263,26 @@ describe('record panel drill-in', () => {
     await waitFor(() => expect(panel.openId).toBe(id));
     act(() => panel.setForm({ modified: false, title }));
   }
+
+  it('moves with push into a record opened from the panel, pop on back, and switch otherwise', async () => {
+    render(<Tree />);
+    await openFromView('1', 'Budget feature');
+
+    expect(panel.lastNav).toBe('switch');
+
+    act(() => panel.open('2', { from: 'panel' }));
+
+    expect(panel.lastNav).toBe('push');
+
+    act(() => panel.back());
+    await waitFor(() => expect(panel.openId).toBe('1'));
+
+    expect(panel.lastNav).toBe('pop');
+
+    act(() => panel.open('3'));
+
+    expect(panel.lastNav).toBe('switch');
+  });
 
   it('remembers the parent of a record opened from inside the panel, in memory only', async () => {
     render(<Tree />);
@@ -510,5 +532,151 @@ describe('record panel drill-in', () => {
 
     expect(mocks.openModal).toHaveBeenCalledTimes(1);
     expect(panel.openId).toBe('1');
+  });
+});
+
+describe('record panel motion', () => {
+  const aside = () => document.querySelector<HTMLElement>('aside.fb-record-panel');
+
+  it('stays mounted while it slides out, then leaves and gives the view its width back', async () => {
+    render(<Tree />);
+    act(() => panel.open('1'));
+    await waitFor(() => expect(document.getElementById('form')).not.toBeNull());
+
+    expect(aside()?.dataset.phase).toBe('open');
+    expect(document.querySelector('main')?.classList).toContain('collection-view--panel-open');
+
+    act(() => panel.close());
+
+    expect(aside()?.dataset.phase).toBe('closing');
+    expect(document.querySelector('main')?.classList).toContain('collection-view--panel-open');
+
+    act(() => {
+      aside()!.dispatchEvent(new Event('animationend', { bubbles: true }));
+    });
+
+    expect(aside()).toBeNull();
+    expect(document.querySelector('main')?.classList).not.toContain('collection-view--panel-open');
+  });
+
+  it('slides a copy of the parent out of the way when a record opens from inside the panel', async () => {
+    render(<Tree />);
+    act(() => panel.open('1'));
+    await waitFor(() => expect(document.getElementById('form')).not.toBeNull());
+
+    act(() => panel.open('2', { from: 'panel' }));
+
+    await waitFor(() =>
+      expect(document.querySelector('.fb-record-panel__layer')?.getAttribute('data-record')).toBe(
+        'edit:tasks:2',
+      ),
+    );
+
+    const copy = document.querySelector<HTMLElement>('.fb-record-panel__copy');
+
+    expect(document.querySelector('.fb-record-panel__layer')?.getAttribute('data-nav')).toBe(
+      'push',
+    );
+    expect(copy?.dataset.nav).toBe('push');
+    expect(copy?.inert).toBe(true);
+    expect(copy?.querySelector('[id]')).toBeNull();
+    expect(document.querySelectorAll('#form')).toHaveLength(1);
+  });
+
+  describe('after a drill-in', () => {
+    const layer = () => document.querySelector<HTMLElement>('.fb-record-panel__layer');
+    const copies = () => document.querySelectorAll('.fb-record-panel__copy');
+
+    beforeEach(() => {
+      mocks.serverFunction.mockImplementation(({ args }: { args: { id?: string } }) =>
+        Promise.resolve({
+          data: {},
+          Panel: (
+            <div data-id={args.id} id="form">
+              <input defaultValue={`Record ${args.id}`} id="field-title" name="title" />
+            </div>
+          ),
+        }),
+      );
+    });
+
+    afterEach(() => {
+      document.querySelector('.app-header')?.remove();
+    });
+
+    async function drillIn() {
+      act(() => panel.open('1'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:1'));
+      act(() => panel.open('2', { from: 'panel' }));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:2'));
+
+      expect(panel.lastNav).toBe('push');
+
+      copies().forEach((node) => node.remove());
+    }
+
+    it('treats a record reached through the URL as a switch, with no push slide', async () => {
+      const { rerender } = render(<Tree />);
+      await drillIn();
+
+      window.history.replaceState(null, '', '/admin/collections/tasks?record=3');
+      mocks.search = new URLSearchParams('record=3');
+      rerender(<Tree />);
+
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:3'));
+
+      expect(panel.lastNav).toBe('switch');
+      expect(layer()?.dataset.nav).not.toBe('push');
+      expect(copies()).toHaveLength(0);
+    });
+
+    it('treats a Duplicate as a switch, with no push slide', async () => {
+      render(<Tree />);
+      await drillIn();
+
+      act(() => panel.switchTo('9', { from: '2' }));
+
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:9'));
+
+      expect(panel.lastNav).toBe('switch');
+      expect(layer()?.dataset.nav).not.toBe('push');
+      expect(copies()).toHaveLength(0);
+    });
+
+    it('keeps the copy until its own slide ends, not a child animation', async () => {
+      render(<Tree />);
+      act(() => panel.open('1'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:1'));
+      act(() => panel.open('2', { from: 'panel' }));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:2'));
+
+      const copy = document.querySelector<HTMLElement>('.fb-record-panel__copy')!;
+
+      copy.querySelector('input')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+
+      expect(copy.isConnected).toBe(true);
+
+      copy.dispatchEvent(new Event('animationend', { bubbles: true }));
+
+      expect(copy.isConnected).toBe(false);
+    });
+
+    it('keeps the pinned top through the closing slide when the header has scrolled away', async () => {
+      const header = document.createElement('header');
+
+      header.className = 'app-header';
+      header.getBoundingClientRect = () => ({ bottom: -300 }) as DOMRect;
+      document.body.prepend(header);
+      render(<Tree />);
+      act(() => panel.open('1'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:1'));
+
+      expect(aside()?.style.getPropertyValue('--fb-record-panel-top')).toBe('0px');
+
+      act(() => panel.close());
+
+      expect(aside()?.dataset.phase).toBe('closing');
+      expect(aside()?.style.getPropertyValue('--fb-record-panel-top')).toBe('0px');
+    });
   });
 });
