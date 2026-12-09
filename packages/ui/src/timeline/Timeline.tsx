@@ -308,7 +308,7 @@ export function Timeline<T extends TimelineItem>({
 
   const shownBars = (bars: TimelineBarLayout<T>[], top: number, view?: TimelineWindow) =>
     bars.filter((bar) => {
-      if (timeline.drag?.id === bar.item.id) return true;
+      if (timeline.drag?.id === bar.item.id || isCurrent?.(bar.item)) return true;
       const rowTop = top + TRACK_PADDING + bar.row * ROW_HEIGHT;
 
       return isInWindow(view, {
