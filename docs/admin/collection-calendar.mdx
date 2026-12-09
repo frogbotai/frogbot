@@ -16,7 +16,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `label` | `string` | No; defaults to `'Calendar'` | Label on the view's tab. |
 | `icon` | `AdminIcon` | No; `'calendar'` | Icon on the view's tab. |
 | `start` | `string` | Yes | Dot path to the date field used as each event's start. |
-| `end` | `string` | No | Dot path to the date field used as each event's end. Without it, events use the start as their end and can't be resized. |
+| `end` | `string` | No | Dot path to the date field used as each event's end. Without it, events use the start as their end and can't be resized. A record with only an end shows on its end date. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order, labelled in the admin language. Same key as the [timeline's](/admin/collection-timeline). |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`. |
@@ -98,6 +98,23 @@ The `start` and `end` paths must resolve to date fields. Nested date fields use 
 - **Cancel:** Esc, switching windows or tabs, or resizing the window drops the drag without saving. Dropping a chip on its own place saves nothing.
 - **Now:** a red line with the time marks now on today, and a faint line crosses the other days of the week.
 - **Colors:** events are tinted with their option color; events that have ended are dimmer, and the open record has an outline.
+
+## Unscheduled records
+
+Records with no start date and no end date can't be placed on the grid. When any match the view's filter, the current filters and the search, the header shows **Unscheduled (N)**, counted up to 99 and then shown as 99+. There's no option for it.
+
+| Action | Result |
+| --- | --- |
+| Click **Unscheduled (N)** | Opens a 280px tray on the right; the grid narrows to make room. |
+| Click a row, or focus it and press Enter | Opens the record in the record panel. |
+| Drag a row onto a week or day time slot | Starts it at the time under the pointer, snapped to `snap`, for `defaultDuration` minutes. A dashed block with its title shows where it lands. |
+| Drag a row onto an all-day or month cell | Gives it that whole day (noon UTC for a date-only field). |
+| **Undo** on the toast | Clears the dates, so the record returns to the tray. |
+
+- The tray shrinks to a strip while you drag. Press Escape to cancel.
+- A record with only an end date isn't unscheduled: it shows on its end date.
+- There is no button when the start field is required, since no record can be undated, or when the user can't change the date fields.
+- On a phone the tray covers the calendar, and rows open on tap; they can't be dragged.
 
 ## Loading, empty and error states
 

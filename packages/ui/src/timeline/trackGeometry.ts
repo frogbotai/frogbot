@@ -80,3 +80,16 @@ export function barParts({
 
   return { classes: classes.filter(Boolean).join(' '), edges };
 }
+
+/**
+ * The scroll box's on-screen box without the sticky band column, where bars show: the edges a
+ * drag scrolls the timeline from. Undefined before the box exists.
+ */
+export function visibleTrack(scroller: HTMLElement | null) {
+  if (!scroller) return undefined;
+
+  const box = scroller.getBoundingClientRect();
+  const label = scroller.querySelector<HTMLElement>('.frog-timeline__track')?.offsetLeft ?? 0;
+
+  return { bottom: box.bottom, left: box.left + label, right: box.right, top: box.top };
+}

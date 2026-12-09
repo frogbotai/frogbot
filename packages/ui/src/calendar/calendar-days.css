@@ -46,7 +46,8 @@
     min-width: 0;
   }
   .frog-calendar__all-day-cell--placing,
-  .frog-calendar__month-cell--placing {
+  .frog-calendar__month-cell--placing,
+  .frog-calendar [data-calendar-day][data-drop] {
     background: var(--color-bg-transparent-pressed);
     outline: 1px dashed var(--special-border-translucent-strong);
     outline-offset: -2px;

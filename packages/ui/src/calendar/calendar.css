@@ -650,11 +650,18 @@
     text-align: center;
   }
 
+  .frog-calendar__frame {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+  }
   .frog-calendar__body {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
     position: relative;
   }
 

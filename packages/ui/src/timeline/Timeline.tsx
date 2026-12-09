@@ -120,10 +120,11 @@ export function Timeline<T extends TimelineItem>({
   timeZone,
   weekStartsOn = 0,
 }: TimelineProps<T>) {
-  const timeline = useTimeline({ canEdit, dateOnly, items, onMove, onResize, timeZone });
   const root = useRef<HTMLElement | null>(null);
   const tracks = useRef<HTMLDivElement | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);
+  const timeline = useTimeline({ canEdit, dateOnly, items, onMove, onResize, scroller, timeZone });
+
   const range = getTimelineRange({ compact, date, mode, timeZone });
   const days = range.days.length;
   const now = useNow();

@@ -1213,9 +1213,8 @@ test.describe('phone (314)', () => {
     expect((await boxOf(lane)).y).toBeGreaterThan((await boxOf(label)).y);
     expect((await boxOf(lane)).width / 7).toBeGreaterThanOrEqual(40);
     await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 6 – Sep 12, 2026');
-    await expect(page.locator('.frog-calendar__modes button[aria-pressed="true"]')).toHaveText(
-      'Day',
-    );
+    await expect(page.locator('.frog-calendar__mode-menu option:checked')).toHaveText('Day');
+    expect((await boxOf(page.locator('.frog-calendar__header'))).height).toBeLessThanOrEqual(60);
     await expect
       .poll(() =>
         page.evaluate(

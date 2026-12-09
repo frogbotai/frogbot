@@ -15,6 +15,7 @@ import type { ComponentType } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
+import { DEFAULT_DURATION, DEFAULT_SNAP } from '../../../calendar/core/gesture.js';
 import {
   getFloatingRange,
   getVisibleRange,
@@ -41,6 +42,7 @@ import {
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
+import { useCalendarTray } from './useCalendarTray.js';
 
 const LIMIT = 1000;
 
@@ -80,6 +82,7 @@ export function CalendarViewClient({
   searchIndex,
   snap,
   start,
+  startRequired,
   viewSlug,
   weekStartsOn,
   workHours,
@@ -108,6 +111,8 @@ export function CalendarViewClient({
   searchIndex?: string;
   snap?: number;
   start: string;
+  /** The start field is required, so no record can be undated and there's no Unscheduled tray. */
+  startRequired: boolean;
   viewSlug: string;
   weekStartsOn: WeekDay;
   workHours?: { end: number; start: number };
@@ -175,7 +180,7 @@ export function CalendarViewClient({
     color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
     end: end ? String(getPath(row, end) ?? '') || undefined : undefined,
     id: String(row.id),
-    start: String(getPath(row, start)),
+    start: String(getPath(row, start) ?? (end ? getPath(row, end) : undefined) ?? ''),
   });
 
   const shownRange = (value: string, zone: string) => {
@@ -209,7 +214,7 @@ export function CalendarViewClient({
         : [],
     normalize: normalizeRow,
     range: timeZone && box.width ? toRange(date, timeZone) : undefined,
-    rangeWhere: (range) => getRangeWhere({ end, range, start }),
+    rangeWhere: (range) => getRangeWhere({ end, endOnly: true, range, start }),
     searchIndex,
     start,
   });
@@ -322,12 +327,7 @@ export function CalendarViewClient({
 
     apply(doc);
 
-    const title = formatDocTitle({
-      collectionConfig,
-      data: row,
-      dateFormat: config.admin.dateFormat,
-      i18n,
-    });
+    const title = titleOf(row);
 
     const { plural } = labels(collectionSlug);
     const target = kind === 'moved' ? when(nextStart) : when(nextEnd);
@@ -359,6 +359,28 @@ export function CalendarViewClient({
     });
   };
 
+  const titleOf = (row: Row) =>
+    formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
+
+  const tray = useCalendarTray({
+    apply,
+    canUpdate: canUpdate && !startRequired,
+    collectionSlug,
+    dateOnly,
+    defaultDuration: defaultDuration ?? DEFAULT_DURATION,
+    end,
+    endDateOnly,
+    filter,
+    formatDate: when,
+    normalizeRow,
+    searchIndex,
+    setRows,
+    snap: snap ?? DEFAULT_SNAP,
+    start,
+    timeZone: timeZone ?? 'UTC',
+    titleOf,
+  });
+
   return (
     <RelationshipProvider>
       <div className="collection-calendar" ref={box.ref}>
@@ -369,7 +391,9 @@ export function CalendarViewClient({
         ) : null}
         {timeZone && box.width ? (
           <Calendar
+            actions={tray.actions}
             allDayExpanded={allDayExpanded}
+            aside={tray.aside}
             hourHeight={hourHeight}
             labels={{
               count: (count) =>
@@ -406,10 +430,13 @@ export function CalendarViewClient({
                 : undefined
             }
             overlayOpen={panel.state.mode !== 'closed'}
-            pending={panel.state.mode === 'create' ? pending : null}
-            pendingLabel={t('frogbot:calendarNewRecord', {
-              label: labels(collectionSlug).singular.toLowerCase(),
-            })}
+            pending={tray.preview?.range ?? (panel.state.mode === 'create' ? pending : null)}
+            pendingLabel={
+              tray.preview?.label ??
+              t('frogbot:calendarNewRecord', {
+                label: labels(collectionSlug).singular.toLowerCase(),
+              })
+            }
             onMove={({ end: nextEnd, event, start: nextStart }) =>
               change('moved', event, nextStart, nextEnd)
             }
@@ -450,6 +477,7 @@ export function CalendarViewClient({
             zoom={zoom}
           />
         ) : null}
+        {tray.pill}
       </div>
     </RelationshipProvider>
   );
