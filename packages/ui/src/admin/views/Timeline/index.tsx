@@ -61,6 +61,8 @@ export async function TimelineView(input: AdminViewServerProps) {
     start: isDateOnly(fieldAt(timeline.start)),
   };
 
+  const startField = fieldAt(timeline.start);
+
   const chosenMode = resolveCalendarMode({
     configuredModes: modes,
     defaultMode: defaultMode === 'auto' ? undefined : defaultMode,
@@ -195,6 +197,9 @@ export async function TimelineView(input: AdminViewServerProps) {
         bandWidth={bandState.bandWidth}
         collapsed={bandState.collapsed}
         canCreate={Boolean(permissions?.create)}
+        canGroup={Boolean(
+          groupBy && permissions?.update && canUpdateField(permissions.fields, groupBy),
+        )}
         canUpdate={canUpdate}
         collectionSlug={collectionSlug}
         color={timeline.color}
@@ -216,6 +221,8 @@ export async function TimelineView(input: AdminViewServerProps) {
             : timeline.defaultSort
         }
         start={timeline.start}
+        startRequired={Boolean(startField && 'required' in startField && startField.required)}
+        unscheduledShown={preferenceValue?.unscheduledShown === true}
         viewSlug={timeline.slug}
       />
     </CollectionViewShell>

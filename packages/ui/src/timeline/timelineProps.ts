@@ -3,6 +3,7 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import type { TimelineDateOnly, TimelineItem, TimelineMode } from './core.js';
 import type { TimelineCreateRange } from './create.js';
 import type { UseTimelineProps } from './useTimeline.js';
+import type { TimelineDropTarget } from './useTimelineDrop.js';
 
 /** One horizontal band of the timeline: a group, or the whole timeline when there is no grouping. */
 export type TimelineBand = {
@@ -13,6 +14,10 @@ export type TimelineBand = {
 };
 
 export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
+  /** At the right of the header, after the mode buttons, such as the Unscheduled button. */
+  actions?: ReactNode;
+  /** Beside the tracks on the right, which narrow to make room, such as the Unscheduled tray. */
+  aside?: ReactNode;
   /** Bands from top to bottom. Leave it out for one unlabeled band. */
   bands?: TimelineBand[];
   /** The band column's width in px, 160 to 480. @default 200 */
@@ -27,6 +32,13 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   canResize?: boolean;
   /** A phone's shorter track: one week at day instead of three (314). */
   compact?: boolean;
+  /**
+   * The pointer of a drag from outside the timeline, such as a tray row. The track under it shows
+   * the mode's create length from that day, and `onDropTarget` hears where a drop would land.
+   */
+  dropping?: { x: number; y: number };
+  /** The band and dates a drop would save now, or undefined off the tracks. */
+  onDropTarget?: (target: TimelineDropTarget | undefined) => void;
   /** The first visible day, as a `yyyy-MM-dd` key or an ISO string; the mode decides how far the track runs. */
   date: string;
   /** Which of the items' dates are date-only values, read on their UTC day. */

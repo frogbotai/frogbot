@@ -52,6 +52,7 @@ import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { toggleBand } from './bands.js';
 import { BarField, BarHoverCard, formatBarDates } from './BarHoverCard.js';
 import { getUpcomingQuery, toFitItem } from './fit.js';
+import { useTimelineTray } from './useTimelineTray.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -84,6 +85,7 @@ export function TimelineViewClient({
   Bar,
   bandWidth: initialBandWidth,
   canCreate,
+  canGroup,
   canUpdate,
   collapsed: initialCollapsed,
   collectionSlug,
@@ -102,6 +104,8 @@ export function TimelineViewClient({
   searchIndex,
   sort,
   start,
+  startRequired,
+  unscheduledShown,
   viewSlug,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
@@ -109,6 +113,8 @@ export function TimelineViewClient({
   bandWidth?: number;
   /** Whether the user can create records, which turns on click-and-drag create on the tracks. */
   canCreate: boolean;
+  /** Whether the user can change the group field, so a drop from the tray into a band sets it. */
+  canGroup: boolean;
   canUpdate: boolean;
   /** Band keys folded for this user: their own choice, else the view's `collapsed`. */
   collapsed: string[];
@@ -131,6 +137,10 @@ export function TimelineViewClient({
   /** The view's `defaultSort`, which also orders the bars within each band. */
   sort?: string;
   start: string;
+  /** The start field is required, so no record can be undated and there's no Unscheduled tray. */
+  startRequired: boolean;
+  /** Whether the tray already opened itself once for this user and view. */
+  unscheduledShown: boolean;
   viewSlug: string;
 }) {
   const { config, getEntityConfig } = useConfig();
@@ -419,6 +429,30 @@ export function TimelineViewClient({
       });
     };
 
+  const tray = useTimelineTray({
+    apply,
+    bandData,
+    bands,
+    canGroup,
+    canUpdate: canUpdate && !startRequired,
+    collectionSlug,
+    end,
+    field: fields[0],
+    filter,
+    formatDate,
+    getBand,
+    groupBy,
+    normalizeRow,
+    nothingDated: records.status === 'ready' && !rows.length,
+    remember,
+    searchIndex,
+    setRows,
+    sort,
+    start,
+    titleOf,
+    unscheduledShown,
+  });
+
   return (
     <RelationshipProvider>
       <div className="collection-timeline">
@@ -431,6 +465,8 @@ export function TimelineViewClient({
         ) : null}
         {timeZone ? (
           <Timeline
+            actions={tray.actions}
+            aside={tray.aside}
             bandWidth={bandWidth}
             bands={bands}
             collapsed={collapsed}
@@ -446,6 +482,7 @@ export function TimelineViewClient({
             canResize={Boolean(end)}
             date={date}
             dateOnly={dateOnly}
+            dropping={tray.dropping}
             getBand={getBand}
             getLabel={titleOf}
             isDone={useAsDone ? (row) => isRecordDone(row, useAsDone) : undefined}
@@ -453,6 +490,7 @@ export function TimelineViewClient({
             loading={states.loading}
             locale={i18n.language}
             onCreate={canCreate ? createAt : undefined}
+            onDropTarget={tray.onDropTarget}
             onFit={() => void fit()}
             onBandWidth={(width) => {
               setBandWidth(width);
@@ -512,6 +550,7 @@ export function TimelineViewClient({
             timeZone={timeZone}
           />
         ) : null}
+        {tray.pill}
       </div>
     </RelationshipProvider>
   );

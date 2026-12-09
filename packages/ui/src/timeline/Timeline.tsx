@@ -45,6 +45,7 @@ import { TimelineScale } from './TimelineScale.js';
 import {
   bandHeight,
   BAR_HEIGHT,
+  barParts,
   getSkeletonBars,
   HEADER_HEIGHT,
   percent,
@@ -54,6 +55,7 @@ import {
 } from './trackGeometry.js';
 import { useTimeline } from './useTimeline.js';
 import { useTimelineCreate } from './useTimelineCreate.js';
+import { useTimelineDrop } from './useTimelineDrop.js';
 import {
   measureBar,
   type TimelineBarLayout,
@@ -78,6 +80,8 @@ const SINGLE_BAND: TimelineBand[] = [{ key: '' }];
  * show their counts, and only the bars near the screen are drawn.
  */
 export function Timeline<T extends TimelineItem>({
+  actions,
+  aside,
   bands = SINGLE_BAND,
   bandWidth,
   barClassName,
@@ -88,6 +92,7 @@ export function Timeline<T extends TimelineItem>({
   compact = false,
   date,
   dateOnly = {},
+  dropping,
   getBand = () => bands[0]?.key ?? '',
   getLabel,
   isDone,
@@ -96,6 +101,7 @@ export function Timeline<T extends TimelineItem>({
   locale = 'en-US',
   onBandWidth,
   onCreate,
+  onDropTarget,
   onFit,
   onMove,
   onNavigate,
@@ -157,7 +163,7 @@ export function Timeline<T extends TimelineItem>({
 
   useFillHeight(scroller);
   const create = useTimelineCreate({
-    busy: Boolean(timeline.drag),
+    busy: Boolean(timeline.drag || dropping),
     dateOnly,
     dayWidth,
     mode,
@@ -166,15 +172,20 @@ export function Timeline<T extends TimelineItem>({
     scroller,
   });
 
+  const drop = useTimelineDrop({ dateOnly, dropping, mode, onDropTarget, range, tracks });
+
   const viewport = useTimelineViewport(scroller, labelled ? width : 0, card.close);
 
   const hovered = card.hover
     ? timeline.items.find((item) => item.id === card.hover?.id)
     : undefined;
 
-  const hoveredBar = hovered
-    ? [...layout.values()].flatMap((band) => band.bars).find((bar) => bar.item.id === hovered.id)
-    : undefined;
+  const findBar = (id: string | undefined) =>
+    id === undefined
+      ? undefined
+      : [...layout.values()].flatMap((band) => band.bars).find((bar) => bar.item.id === id);
+
+  const hoveredBar = findBar(hovered?.id);
 
   const navigate = (direction: 'next' | 'previous' | 'today') => {
     if (direction === 'today') {
@@ -218,22 +229,13 @@ export function Timeline<T extends TimelineItem>({
     const { item } = bar;
     const editable = canEdit(item);
     const done = isDone?.(item) ?? false;
-    const edges: TimelineEdge[] =
-      editable && canResize
-        ? [
-            ...(bar.clippedStart ? [] : (['start'] as const)),
-            ...(bar.clippedEnd ? [] : (['end'] as const)),
-          ]
-        : [];
-
-    const classes = [
-      'frog-timeline__bar',
-      editable ? 'frog-timeline__bar--editable' : '',
-      timeline.drag?.id === item.id ? 'frog-timeline__bar--dragging' : '',
-      bar.clippedStart ? 'frog-timeline__bar--clipped-start' : '',
-      bar.clippedEnd ? 'frog-timeline__bar--clipped-end' : '',
-      barClassName?.(item) ?? '',
-    ];
+    const { classes, edges } = barParts({
+      bar,
+      dragging: timeline.drag?.id === item.id,
+      editable,
+      extra: barClassName?.(item),
+      resizable: canResize,
+    });
 
     const hover = card.barProps(item.id);
 
@@ -241,7 +243,7 @@ export function Timeline<T extends TimelineItem>({
       <div
         {...hover}
         aria-current={isCurrent?.(item) || undefined}
-        className={classes.filter(Boolean).join(' ')}
+        className={classes}
         data-id={item.id}
         data-label-hidden={bar.outside && bar.labelRoom === 0 ? '' : undefined}
         data-label-outside={bar.outside ? 'end' : undefined}
@@ -290,18 +292,14 @@ export function Timeline<T extends TimelineItem>({
   };
 
   const shaded = dayWidth >= WEEKEND_MIN_DAY;
-  const draggedBar = timeline.drag
-    ? [...layout.values()]
-        .flatMap((band) => band.bars)
-        .find((bar) => bar.item.id === timeline.drag?.id)
-    : undefined;
+  const draggedBar = findBar(timeline.drag?.id);
 
   const dragged = draggedBar && timeline.drag?.days ? preview(draggedBar) : undefined;
   const placed = placeholder
     ? layoutTimelineBars([{ id: '', ...placeholder.range }], range, { dateOnly }).bars[0]
     : undefined;
 
-  const drawn = create.draft?.drawing ? create.draft : undefined;
+  const drawn = create.draft?.drawing ? create.draft : drop;
   const marked = dragged ?? drawn ?? hoveredBar;
 
   const area = visibleWindow(viewport);
@@ -347,182 +345,191 @@ export function Timeline<T extends TimelineItem>({
           ((next) => onSetMode(next, centerTimelineDate(getRangeCenter(range), next, compact)))
         }
         timeZone={timeZone}
+        actions={actions}
         todayOutside={nowOffset === undefined}
       />
       {status}
-      <div className="frog-timeline__body">
-        <div className="frog-timeline__scroll" ref={scroller}>
-          <div
-            className={`frog-timeline__grid${labelled ? '' : ' frog-timeline__grid--unlabeled'}${shaded ? ' frog-timeline__grid--weekends' : ''}${ticks.minor ? ' frog-timeline__grid--minor' : ''}`}
-            ref={tracks}
-            style={
-              {
-                '--frog-timeline-days': days,
-                '--frog-timeline-day-width': `${MODE_SPEC[mode].minDayWidth}px`,
-                '--frog-timeline-minor-offset': ticks.minor?.offset,
-                '--frog-timeline-minor-period': ticks.minor?.period,
-                '--frog-timeline-view-width': viewport.width ? `${viewport.width}px` : undefined,
-                ...weekendStripe(range, weekend),
-              } as CSSProperties
-            }
-          >
-            <div className="frog-timeline__corner" />
-            <TimelineScale
-              days={days}
-              active={Boolean(dragged ?? drawn)}
-              hovered={marked}
-              now={
-                nowOffset === undefined
-                  ? undefined
-                  : {
-                      label:
-                        mode === 'day'
-                          ? 'Today'
-                          : String(Number(range.days[Math.floor(nowOffset)].slice(8))),
-                      offset: nowOffset,
-                    }
+      <div className="frog-timeline__frame">
+        <div className="frog-timeline__body">
+          <div className="frog-timeline__scroll" ref={scroller}>
+            <div
+              className={`frog-timeline__grid${labelled ? '' : ' frog-timeline__grid--unlabeled'}${shaded ? ' frog-timeline__grid--weekends' : ''}${ticks.minor ? ' frog-timeline__grid--minor' : ''}`}
+              ref={tracks}
+              style={
+                {
+                  '--frog-timeline-days': days,
+                  '--frog-timeline-day-width': `${MODE_SPEC[mode].minDayWidth}px`,
+                  '--frog-timeline-minor-offset': ticks.minor?.offset,
+                  '--frog-timeline-minor-period': ticks.minor?.period,
+                  '--frog-timeline-view-width': viewport.width ? `${viewport.width}px` : undefined,
+                  ...weekendStripe(range, weekend),
+                } as CSSProperties
               }
-              ticks={ticks}
-            />
-            {bands.map((band, index) => {
-              const laid = layout.get(band.key) ?? { bars: [], rows: 0 };
-              const folded = labelled && collapsed.includes(band.key) && !loading;
-              const height = loading ? bandHeight(3, false) : bandHeight(laid.rows, folded);
-              const top = bandTop;
-              const name = band.name ?? (typeof band.label === 'string' ? band.label : band.key);
-              const doneCount = isDone
-                ? laid.bars.filter((bar) => isDone(bar.item)).length
-                : undefined;
-
-              bandTop += height;
-
-              const toggle = onToggleBand ? () => onToggleBand(band.key, !folded) : undefined;
-
-              return (
-                <Fragment key={band.key}>
-                  <TimelineBandLabel
-                    count={labelled && !loading ? laid.bars.length : undefined}
-                    done={doneCount}
-                    folded={folded}
-                    label={band.label}
-                    name={name}
-                    onToggle={labelled ? toggle : undefined}
-                    row={index * 2 + 2}
-                  />
-                  {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the band's chevron button is the keyboard path */}
-                  <div
-                    className={`frog-timeline__track${folded ? ' frog-timeline__track--collapsed' : ''}${onCreate && !loading ? ' frog-timeline__track--create' : ''}`}
-                    data-band={band.key}
-                    onClick={folded && toggle && !onCreate ? toggle : undefined}
-                    onPointerDown={
-                      loading
-                        ? undefined
-                        : (pointer) => create.press(band.key, pointer, folded ? toggle : undefined)
-                    }
-                    onPointerLeave={create.leave}
-                    onPointerMove={folded || loading ? undefined : create.hover(band.key)}
-                    style={
-                      {
-                        '--frog-timeline-band-row': index * 2 + 2,
-                        '--frog-timeline-track-row': index * 2 + 3,
-                        height,
-                      } as CSSProperties
-                    }
-                  >
-                    {ticks.lines.map((line) => (
-                      <span
-                        className="frog-timeline__line"
-                        data-faint={line.faint ? '' : undefined}
-                        key={line.first}
-                        style={{ left: percent(line.first, days) }}
-                      />
-                    ))}
-                    {loading
-                      ? getSkeletonBars(band.key, days).map(({ first, length }, row) => (
-                          <Skeleton
-                            className="frog-timeline__skeleton"
-                            key={row}
-                            style={{
-                              left: percent(first, days),
-                              top: TRACK_PADDING + row * ROW_HEIGHT,
-                              width: `calc(${percent(length, days)} - ${BAR_GAP}px)`,
-                            }}
-                          />
-                        ))
-                      : !measured
-                        ? null
-                        : folded
-                          ? laid.bars
-                              .filter((bar) =>
-                                isInWindow(area, {
-                                  bottom: top + height,
-                                  left: bar.left,
-                                  right: bar.left + bar.width,
-                                  top,
-                                }),
-                              )
-                              .map((bar) => (
-                                <span
-                                  aria-hidden="true"
-                                  className="frog-timeline__density"
-                                  key={bar.item.id}
-                                  style={
-                                    {
-                                      '--frog-timeline-bar-color': bar.item.color,
-                                      transform: `translateX(${bar.left}px)`,
-                                      width: bar.width,
-                                    } as CSSProperties
-                                  }
-                                />
-                              ))
-                          : shownBars(laid.bars, top, area).map(renderTimelineBar)}
-                    {measured && !folded && !loading ? (
-                      <TimelineBandGhosts
-                        band={band.key}
-                        dayWidth={dayWidth}
-                        drag={
-                          draggedBar && dragged && getBand(draggedBar.item) === band.key
-                            ? { from: draggedBar, kind: timeline.drag?.kind ?? 'move', to: dragged }
-                            : undefined
-                        }
-                        draft={create.draft}
-                        locale={locale}
-                        placeholder={
-                          placed && placeholder?.band === band.key
-                            ? { row: create.placeholderRow(), span: placed }
-                            : undefined
-                        }
-                        range={range}
-                      />
-                    ) : null}
-                  </div>
-                </Fragment>
-              );
-            })}
-            {labelled && onBandWidth ? (
-              <TimelineBandResizer
-                bands={bands.length}
-                onChange={onBandWidth}
-                root={root}
-                width={width}
-              />
-            ) : null}
-            {nowOffset === undefined ? null : (
-              <CurrentTimeIndicator
-                rows={bands.length * 2}
-                column={mode === 'day' || mode === 'week' ? Math.floor(nowOffset) : undefined}
+            >
+              <div className="frog-timeline__corner" />
+              <TimelineScale
                 days={days}
-                offset={nowOffset}
+                active={Boolean(dragged ?? drawn)}
+                hovered={marked}
+                now={
+                  nowOffset === undefined
+                    ? undefined
+                    : {
+                        label:
+                          mode === 'day'
+                            ? 'Today'
+                            : String(Number(range.days[Math.floor(nowOffset)].slice(8))),
+                        offset: nowOffset,
+                      }
+                }
+                ticks={ticks}
               />
-            )}
+              {bands.map((band, index) => {
+                const laid = layout.get(band.key) ?? { bars: [], rows: 0 };
+                const folded = labelled && collapsed.includes(band.key) && !loading;
+                const height = loading ? bandHeight(3, false) : bandHeight(laid.rows, folded);
+                const top = bandTop;
+                const name = band.name ?? (typeof band.label === 'string' ? band.label : band.key);
+                const doneCount = isDone
+                  ? laid.bars.filter((bar) => isDone(bar.item)).length
+                  : undefined;
+
+                bandTop += height;
+
+                const toggle = onToggleBand ? () => onToggleBand(band.key, !folded) : undefined;
+
+                return (
+                  <Fragment key={band.key}>
+                    <TimelineBandLabel
+                      count={labelled && !loading ? laid.bars.length : undefined}
+                      done={doneCount}
+                      folded={folded}
+                      label={band.label}
+                      name={name}
+                      onToggle={labelled ? toggle : undefined}
+                      row={index * 2 + 2}
+                    />
+                    {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the band's chevron button is the keyboard path */}
+                    <div
+                      className={`frog-timeline__track${folded ? ' frog-timeline__track--collapsed' : ''}${onCreate && !loading ? ' frog-timeline__track--create' : ''}`}
+                      data-band={band.key}
+                      onClick={folded && toggle && !onCreate ? toggle : undefined}
+                      onPointerDown={
+                        loading
+                          ? undefined
+                          : (pointer) =>
+                              create.press(band.key, pointer, folded ? toggle : undefined)
+                      }
+                      onPointerLeave={create.leave}
+                      onPointerMove={folded || loading ? undefined : create.hover(band.key)}
+                      style={
+                        {
+                          '--frog-timeline-band-row': index * 2 + 2,
+                          '--frog-timeline-track-row': index * 2 + 3,
+                          height,
+                        } as CSSProperties
+                      }
+                    >
+                      {ticks.lines.map((line) => (
+                        <span
+                          className="frog-timeline__line"
+                          data-faint={line.faint ? '' : undefined}
+                          key={line.first}
+                          style={{ left: percent(line.first, days) }}
+                        />
+                      ))}
+                      {loading
+                        ? getSkeletonBars(band.key, days).map(({ first, length }, row) => (
+                            <Skeleton
+                              className="frog-timeline__skeleton"
+                              key={row}
+                              style={{
+                                left: percent(first, days),
+                                top: TRACK_PADDING + row * ROW_HEIGHT,
+                                width: `calc(${percent(length, days)} - ${BAR_GAP}px)`,
+                              }}
+                            />
+                          ))
+                        : !measured
+                          ? null
+                          : folded
+                            ? laid.bars
+                                .filter((bar) =>
+                                  isInWindow(area, {
+                                    bottom: top + height,
+                                    left: bar.left,
+                                    right: bar.left + bar.width,
+                                    top,
+                                  }),
+                                )
+                                .map((bar) => (
+                                  <span
+                                    aria-hidden="true"
+                                    className="frog-timeline__density"
+                                    key={bar.item.id}
+                                    style={
+                                      {
+                                        '--frog-timeline-bar-color': bar.item.color,
+                                        transform: `translateX(${bar.left}px)`,
+                                        width: bar.width,
+                                      } as CSSProperties
+                                    }
+                                  />
+                                ))
+                            : shownBars(laid.bars, top, area).map(renderTimelineBar)}
+                      {measured && !folded && !loading ? (
+                        <TimelineBandGhosts
+                          band={band.key}
+                          dayWidth={dayWidth}
+                          drag={
+                            draggedBar && dragged && getBand(draggedBar.item) === band.key
+                              ? {
+                                  from: draggedBar,
+                                  kind: timeline.drag?.kind ?? 'move',
+                                  to: dragged,
+                                }
+                              : undefined
+                          }
+                          draft={create.draft ?? (drop ? { ...drop, drawing: true } : null)}
+                          locale={locale}
+                          placeholder={
+                            placed && placeholder?.band === band.key
+                              ? { row: create.placeholderRow(), span: placed }
+                              : undefined
+                          }
+                          range={range}
+                        />
+                      ) : null}
+                    </div>
+                  </Fragment>
+                );
+              })}
+              {labelled && onBandWidth ? (
+                <TimelineBandResizer
+                  bands={bands.length}
+                  onChange={onBandWidth}
+                  root={root}
+                  width={width}
+                />
+              ) : null}
+              {nowOffset === undefined ? null : (
+                <CurrentTimeIndicator
+                  rows={bands.length * 2}
+                  column={mode === 'day' || mode === 'week' ? Math.floor(nowOffset) : undefined}
+                  days={days}
+                  offset={nowOffset}
+                />
+              )}
+            </div>
           </div>
+          {overlay}
+          {hovered && card.hover && renderHover ? (
+            <TimelineHoverCard anchor={card.hover.anchor} id={card.cardId} onClose={card.close}>
+              {renderHover(hovered)}
+            </TimelineHoverCard>
+          ) : null}
         </div>
-        {overlay}
-        {hovered && card.hover && renderHover ? (
-          <TimelineHoverCard anchor={card.hover.anchor} id={card.cardId} onClose={card.close}>
-            {renderHover(hovered)}
-          </TimelineHoverCard>
-        ) : null}
+        {aside}
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import { format } from 'date-fns';
+import type { ReactNode } from 'react';
 
 import { type CalendarMode, parseCalendarDate } from './core/index.js';
 
@@ -15,6 +16,7 @@ const LABELS: Record<HeaderMode | 'fit', string> = {
 };
 
 export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
+  actions,
   date,
   label,
   mode,
@@ -26,6 +28,8 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   timeZone = 'UTC',
   todayOutside = false,
 }: {
+  /** After the mode buttons, such as the Unscheduled button. */
+  actions?: ReactNode;
   date: string;
   /** Replaces the date label, for views that show a range. */
   label?: string;
@@ -94,6 +98,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
             {modeLabels?.[candidate] ?? LABELS[candidate]}
           </button>
         ))}
+        {actions}
       </div>
     </header>
   );

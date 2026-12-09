@@ -5,6 +5,8 @@ import type { CalendarPreferenceValue } from '../Calendar/data.js';
 export type TimelinePreferenceValue = CalendarPreferenceValue & {
   bandWidth?: number;
   collapsed?: string[];
+  /** The Unscheduled tray already opened itself once, so it never does again. */
+  unscheduledShown?: boolean;
 };
 
 /**

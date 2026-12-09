@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-import type { TimelineRange } from './core.js';
+import type { TimelineEdge, TimelineRange } from './core.js';
 
 /** A bar row's height, the track's padding above and below its rows, and a bar's height, in px. */
 export const ROW_HEIGHT = 32;
@@ -45,4 +45,38 @@ export function weekendStripe(range: TimelineRange, weekend: [number, number]): 
     '--frog-timeline-weekend-b': b,
     '--frog-timeline-weekend-c': c,
   } as CSSProperties;
+}
+
+/** A bar's class names, and the edges it can be resized by: none when clipped or not editable. */
+export function barParts({
+  bar,
+  dragging,
+  editable,
+  extra,
+  resizable,
+}: {
+  bar: { clippedEnd?: boolean; clippedStart?: boolean };
+  dragging: boolean;
+  editable: boolean;
+  extra?: string;
+  resizable: boolean;
+}): { classes: string; edges: TimelineEdge[] } {
+  const edges: TimelineEdge[] =
+    editable && resizable
+      ? [
+          ...(bar.clippedStart ? [] : (['start'] as const)),
+          ...(bar.clippedEnd ? [] : (['end'] as const)),
+        ]
+      : [];
+
+  const classes = [
+    'frog-timeline__bar',
+    editable ? 'frog-timeline__bar--editable' : '',
+    dragging ? 'frog-timeline__bar--dragging' : '',
+    bar.clippedStart ? 'frog-timeline__bar--clipped-start' : '',
+    bar.clippedEnd ? 'frog-timeline__bar--clipped-end' : '',
+    extra ?? '',
+  ];
+
+  return { classes: classes.filter(Boolean).join(' '), edges };
 }

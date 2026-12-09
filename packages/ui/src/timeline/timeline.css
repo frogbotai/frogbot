@@ -13,7 +13,13 @@
     overflow: hidden;
   }
 
+  .frog-timeline__frame {
+    display: flex;
+    position: relative;
+  }
   .frog-timeline__body {
+    flex: 1;
+    min-width: 0;
     position: relative;
   }
 
