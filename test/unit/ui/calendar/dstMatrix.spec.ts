@@ -1,4 +1,3 @@
-import { TZDate } from '@date-fns/tz';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,9 +9,16 @@ import {
 
 const STEP = 15 * 60_000;
 const wallOf = (t: number, zone: string) => {
-  const z = new TZDate(t, zone);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    hourCycle: 'h23',
+    minute: 'numeric',
+    timeZone: zone,
+  }).formatToParts(t);
 
-  return { day: dayKey(t, zone), m: z.getHours() * 60 + z.getMinutes() };
+  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value);
+
+  return { day: dayKey(t, zone), m: part('hour') * 60 + part('minute') };
 };
 
 function wrongs(zone: string, days: string[]) {
