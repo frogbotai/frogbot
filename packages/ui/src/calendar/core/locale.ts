@@ -56,9 +56,9 @@ export function hourCycleFor(lang: string): 'h12' | 'h23' {
   return hour12 === false ? 'h23' : 'h12';
 }
 
-/** Intl text with the narrow and regular no-break spaces ICU emits turned into plain spaces. */
+/** Intl text with the no-break and thin spaces ICU emits turned into plain spaces. */
 export function plainSpaces(text: string): string {
-  return text.replace(/[\u00a0\u202f]/g, ' ');
+  return text.replace(/[\u00a0\u2009\u202f]/g, ' ');
 }
 
 type ClockParts = { hour: string; minute: string; period?: string; zone: string };
@@ -150,4 +150,49 @@ export function formatEventTime(
   const startText = `${clock(from, hour12)}${fromPeriod === toPeriod ? '' : suffix(fromPeriod)}`;
 
   return `${startText} – ${clock(to, hour12)}${suffix(toPeriod)}`;
+}
+
+type TitleRange = { end: string; start: string; timeZone: string };
+
+/**
+ * The header title for the visible range, in the admin language: `December 2026` for a month,
+ * `Dec 6 – 12, 2026` for a week (`Nov 29 – Dec 5, 2026` across months, `Dec 27, 2026 – Jan 2, 2027`
+ * across years), and `Saturday, December 5, 2026` for a day.
+ */
+export function calendarTitle(
+  mode: 'day' | 'month' | 'week',
+  range: TitleRange,
+  locale: string,
+): string {
+  const start = new Date(range.start);
+  const { timeZone } = range;
+
+  if (mode === 'day') {
+    return plainSpaces(
+      new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'long',
+        timeZone,
+        weekday: 'long',
+        year: 'numeric',
+      }).format(start),
+    );
+  }
+
+  if (mode === 'month') {
+    const middle = new Date((start.getTime() + new Date(range.end).getTime()) / 2);
+
+    return plainSpaces(
+      new Intl.DateTimeFormat(locale, { month: 'long', timeZone, year: 'numeric' }).format(middle),
+    );
+  }
+
+  return plainSpaces(
+    new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+      timeZone,
+      year: 'numeric',
+    }).formatRange(start, new Date(new Date(range.end).getTime() - 1)),
+  );
 }
