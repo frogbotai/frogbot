@@ -1,4 +1,4 @@
-import { clampBandWidth } from '../../../timeline/Timeline.js';
+import { clampBandWidth } from '../../../timeline/bandWidth.js';
 import type { CalendarPreferenceValue } from '../Calendar/data.js';
 
 /** What a timeline remembers per user and view: its date and zoom, folded bands and band column width. */

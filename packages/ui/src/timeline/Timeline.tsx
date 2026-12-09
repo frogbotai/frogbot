@@ -13,6 +13,7 @@ import {
 import { CalendarHeader } from '../calendar/CalendarHeader.js';
 import { Skeleton } from '../components/skeleton.js';
 import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
+import { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 import {
   centerTimelineDate,
   formatTimelineRange,
@@ -32,12 +33,7 @@ import {
 import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
 import { BAR_GAP, LABEL_GAP } from './labels.js';
 import { getTicks } from './ticks.js';
-import {
-  BAND_WIDTH,
-  clampBandWidth,
-  TimelineBandLabel,
-  TimelineBandResizer,
-} from './TimelineBandLabel.js';
+import { TimelineBandLabel, TimelineBandResizer } from './TimelineBandLabel.js';
 import { TimelineBandGhosts } from './TimelineGhost.js';
 import { TimelineHoverCard, useBarHoverCard } from './TimelineHoverCard.js';
 import type { TimelineBand, TimelineProps } from './timelineProps.js';
@@ -65,7 +61,7 @@ import {
 import { useFillHeight, useTimelineViewport } from './useTimelineViewport.js';
 import { isInWindow, type TimelineWindow, visibleWindow } from './window.js';
 
-export { BAND_WIDTH, clampBandWidth } from './TimelineBandLabel.js';
+export { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 export type { TimelineBand, TimelineProps } from './timelineProps.js';
 export { bandHeight, getSkeletonBars } from './trackGeometry.js';
 
@@ -90,6 +86,7 @@ export function Timeline<T extends TimelineItem>({
   canEdit = () => true,
   canResize = true,
   compact = false,
+  createPaused = false,
   date,
   dateOnly = {},
   dropping,
@@ -163,7 +160,7 @@ export function Timeline<T extends TimelineItem>({
 
   useFillHeight(scroller);
   const create = useTimelineCreate({
-    busy: Boolean(timeline.drag || dropping),
+    busy: Boolean(timeline.drag || dropping) || createPaused,
     dateOnly,
     dayWidth,
     mode,
@@ -264,6 +261,7 @@ export function Timeline<T extends TimelineItem>({
           {
             '--frog-timeline-bar-color': item.color,
             '--frog-timeline-label-room': bar.outside ? `${bar.labelRoom}px` : undefined,
+            '--frog-timeline-bar-x': bar.long ? `${bar.left}px` : undefined,
             top: TRACK_PADDING + bar.row * ROW_HEIGHT,
             transform: `translateX(${bar.left}px)`,
             width: bar.width,

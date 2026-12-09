@@ -26,10 +26,12 @@ describe('timeline visible window (313)', () => {
     const visibleTrack = 1000;
     const end = visibleTrack + 800 - 200;
 
-    expect(isInWindow(area, bar(0, visibleTrack - 200 - 1))).toBe(false);
-    expect(isInWindow(area, bar(0, visibleTrack - 200))).toBe(true);
-    expect(isInWindow(area, bar(end + 200 + 100, end + 400))).toBe(true);
-    expect(isInWindow(area, bar(end + 200 + 101, end + 400))).toBe(false);
+    const margin = (800 - 200) / 4;
+
+    expect(isInWindow(area, bar(0, visibleTrack - margin - 1))).toBe(false);
+    expect(isInWindow(area, bar(0, visibleTrack - margin))).toBe(true);
+    expect(isInWindow(area, bar(end + margin + 100, end + 400))).toBe(true);
+    expect(isInWindow(area, bar(end + margin + 101, end + 400))).toBe(false);
   });
 
   it('covers the right edge of the visible track whatever the band column’s width', () => {

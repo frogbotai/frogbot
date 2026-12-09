@@ -125,6 +125,39 @@ describe('timeline create (310)', () => {
     );
   });
 
+  it('while paused, such as with the record panel open, a press creates nothing even if it ends after the pause', () => {
+    const onCreate = vi.fn();
+    const props = { createPaused: true, onCreate };
+    const { container, rerender } = renderTimeline(props);
+
+    pointer(track(container, 'mobile'), 'pointermove', 3 * DAY_WIDTH + 10);
+
+    expect(ghost(container)).toBeNull();
+
+    pointer(track(container, 'mobile'), 'pointerdown', 3 * DAY_WIDTH + 10);
+
+    rerender(
+      <Timeline<Task>
+        bands={[
+          { key: 'web', label: 'Website' },
+          { key: 'mobile', label: 'Mobile' },
+        ]}
+        createPaused={false}
+        date="2026-06-14"
+        getBand={(task) => task.band}
+        items={tasks}
+        mode="week"
+        onCreate={onCreate}
+        renderBar={(task) => task.title}
+        timeZone="UTC"
+      />,
+    );
+
+    pointer(window, 'pointerup', 3 * DAY_WIDTH + 10);
+
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   it('a drag draws whole days with their dates in a chip, and creates that range', () => {
     const onCreate = vi.fn();
     const { container } = renderTimeline({ onCreate });
@@ -327,6 +360,30 @@ describe('timeline create edges (309, 310, 314)', () => {
     expect(container.querySelector('.frog-timeline__ghost[data-kind="hover"]')).toBeNull();
 
     pointer(window, 'pointerup', 5 * DAY_WIDTH);
+  });
+
+  it('the fill height leaves room for the padding and borders below the timeline', () => {
+    document.body.style.margin = '0';
+
+    const { container } = render(
+      <div style={{ borderBottom: '1px solid', paddingBottom: '24px' }}>
+        <div style={{ marginBottom: '16px' }}>
+          <Timeline<Task>
+            date="2026-06-14"
+            items={tasks}
+            mode="week"
+            renderBar={(task) => task.title}
+            timeZone="UTC"
+          />
+        </div>
+      </div>,
+    );
+
+    const scroll = container.querySelector<HTMLElement>('.frog-timeline__scroll') as HTMLElement;
+
+    expect(scroll.style.getPropertyValue('--frog-timeline-below')).toBe('41px');
+
+    document.body.style.margin = '';
   });
 
   it('the fill height follows content that appears above the timeline', () => {

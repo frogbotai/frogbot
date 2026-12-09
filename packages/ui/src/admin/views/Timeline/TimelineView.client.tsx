@@ -489,6 +489,7 @@ export function TimelineViewClient({
             items={rows}
             loading={states.loading}
             locale={i18n.language}
+            createPaused={panel.state.mode !== 'closed'}
             onCreate={canCreate ? createAt : undefined}
             onDropTarget={tray.onDropTarget}
             onFit={() => void fit()}

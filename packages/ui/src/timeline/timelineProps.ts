@@ -61,6 +61,11 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
    * mode's default length, or dragged across. Without it, the track creates nothing.
    */
   onCreate?: (range: TimelineCreateRange, band: string) => void;
+  /**
+   * Stops the track creating and shows no create cue, such as while the record panel is open,
+   * when a click on the track should only close it. A press made while paused never creates.
+   */
+  createPaused?: boolean;
   /** A create whose form is open, drawn as a dashed outline until it's saved or cancelled. */
   placeholder?: { band: string; range: TimelineCreateRange };
   /** Called with the new first visible day when the header's arrows or Today move the range. */
