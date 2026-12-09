@@ -606,9 +606,9 @@ describe('record panel motion', () => {
 
     async function drillIn() {
       act(() => panel.open('1'));
-      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:1'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:1'));
       act(() => panel.open('2', { from: 'panel' }));
-      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:2'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:2'));
 
       expect(panel.lastNav).toBe('push');
 
@@ -623,7 +623,7 @@ describe('record panel motion', () => {
       mocks.search = new URLSearchParams('record=3');
       rerender(<Tree />);
 
-      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:3'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:3'));
 
       expect(panel.lastNav).toBe('switch');
       expect(layer()?.dataset.nav).not.toBe('push');
@@ -636,7 +636,7 @@ describe('record panel motion', () => {
 
       act(() => panel.switchTo('9', { from: '2' }));
 
-      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:9'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:9'));
 
       expect(panel.lastNav).toBe('switch');
       expect(layer()?.dataset.nav).not.toBe('push');
@@ -646,9 +646,9 @@ describe('record panel motion', () => {
     it('keeps the copy until its own slide ends, not a child animation', async () => {
       render(<Tree />);
       act(() => panel.open('1'));
-      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:1'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:1'));
       act(() => panel.open('2', { from: 'panel' }));
-      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:2'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:2'));
 
       const copy = document.querySelector<HTMLElement>('.fb-record-panel__copy')!;
 
@@ -669,7 +669,7 @@ describe('record panel motion', () => {
       document.body.prepend(header);
       render(<Tree />);
       act(() => panel.open('1'));
-      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:1'));
+      await waitFor(() => expect(layer()?.dataset.record).toBe('edit:tasks:1'));
 
       expect(aside()?.style.getPropertyValue('--fb-record-panel-top')).toBe('0px');
 
