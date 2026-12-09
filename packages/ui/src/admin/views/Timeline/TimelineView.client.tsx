@@ -28,7 +28,7 @@ import {
   todayKey,
 } from '../../../timeline/core.js';
 import type { TimelineCreateRange } from '../../../timeline/create.js';
-import { fitRange } from '../../../timeline/fit.js';
+import { fitRange, refitTimelineDate } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
@@ -90,7 +90,8 @@ export function TimelineViewClient({
   collapsed: initialCollapsed,
   collectionSlug,
   color,
-  date,
+  date: openDate,
+  dateFitted,
   dateOnly,
   end,
   filter,
@@ -118,6 +119,8 @@ export function TimelineViewClient({
   collectionSlug: string;
   color?: string;
   date: string;
+  /** The server fitted `date` to the work for `mode`, as no URL or last visit named one. */
+  dateFitted?: boolean;
   dateOnly: TimelineDateOnly;
   end?: string;
   filter?: Record<string, unknown>;
@@ -145,6 +148,11 @@ export function TimelineViewClient({
   const phone = useIsMobile();
   const mode: TimelineMode =
     phone && !searchParams.has('mode') && modes.includes('day') ? 'day' : chosenMode;
+
+  const date =
+    dateFitted && mode !== chosenMode
+      ? refitTimelineDate({ compact: true, date: openDate, fitted: chosenMode, mode })
+      : openDate;
 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);

@@ -1138,12 +1138,60 @@ test.describe('phone (314)', () => {
     await shoot(page, testInfo, 'timeline-phone');
   });
 
-  test('a swipe across a bar scrolls and never moves it', async ({ page }) => {
+  test('opening with no date or mode shows the record that runs today', async ({ page }) => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    await page.request.post('/api/browser/reset');
+
+    const response = await page.request.post(`/api/${tasksSlug}`, {
+      data: {
+        status: 'backlog',
+        dueAt: `${today}T16:00:00.000Z`,
+        endsAt: new Date(Date.parse(`${today}T18:00:00.000Z`) + 2 * DAY).toISOString(),
+        title: 'Runs today',
+      },
+    });
+
+    expect(response.ok()).toBe(true);
+    await page.goto(`/collections/${tasksSlug}/timeline`);
+
+    const shown = bar(page, 'Runs today');
+
+    await expect(shown).toBeVisible();
+
+    const lane = await boxOf(page.locator('.frog-timeline__track').first());
+    const box = await boxOf(shown);
+
+    expect(box.y - lane.y).toBeLessThan(40);
+    expect(box.x).toBeGreaterThanOrEqual(lane.x);
+    expect(box.x).toBeLessThan(lane.x + lane.width);
+  });
+
+  test('a bar and its handles let a sideways swipe scroll, as the empty track does', async ({
+    page,
+  }) => {
     await page.goto(timeline());
 
     const plan = bar(page, tasks.plan.title);
+    const actions = await plan.evaluate((element) => ({
+      bar: getComputedStyle(element).touchAction,
+      handle: getComputedStyle(element.querySelector('[data-edge="end"]') as Element).touchAction,
+      track: getComputedStyle(element.closest('.frog-timeline__track') as Element).touchAction,
+    }));
+
+    expect(actions).toEqual({ bar: 'auto', handle: 'auto', track: 'auto' });
+    await expect(plan.locator('[data-edge="end"]')).toBeHidden();
+  });
+
+  test('a swipe across a bar scrolls and never moves it', async ({ page }) => {
+    await page.goto(timeline('week'));
+
+    const plan = bar(page, tasks.plan.title);
+    const scroll = page.locator('.frog-timeline__scroll');
 
     await plan.scrollIntoViewIfNeeded();
+
+    const scrolled = await scroll.evaluate((element) => element.scrollLeft);
 
     const box = await boxOf(plan);
     const session = await page.context().newCDPSession(page);
@@ -1162,6 +1210,9 @@ test.describe('phone (314)', () => {
 
     await touch('touchEnd', x - 80);
 
+    await expect
+      .poll(() => scroll.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(scrolled);
     expect(await task(page, 'plan')).toMatchObject({
       dueAt: tasks.plan.dueAt,
       endsAt: tasks.plan.endsAt,
