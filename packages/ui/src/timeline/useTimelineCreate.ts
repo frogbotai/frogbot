@@ -51,6 +51,7 @@ export function useTimelineCreate({
   const pressing = useRef(false);
   const busyNow = useRef(busy);
   const busyAtPress = useRef(false);
+
   busyNow.current = busy;
 
   useEffect(() => {
