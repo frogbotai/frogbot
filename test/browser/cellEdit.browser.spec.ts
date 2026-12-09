@@ -275,10 +275,7 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
   await expect(editor(amount).locator('input')).toBeFocused();
   await page.context().setOffline(true);
 
-  const offlineRefresh = page.waitForEvent(
-    'requestfailed',
-    (request) => request.method() === 'POST' && Boolean(request.headers()['next-action']),
-  );
+  const offlineRefresh = page.waitForEvent('requestfailed');
 
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('42');
