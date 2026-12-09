@@ -55,7 +55,13 @@ async function stored(page: Page, slug = storiesSlug) {
   return ((await response.json()) as { docs: Story[] }).docs;
 }
 
-async function drag(page: Page, source: Locator, target: Locator, edge: 'top' | 'middle') {
+async function drag(
+  page: Page,
+  source: Locator,
+  target: Locator,
+  edge: 'top' | 'middle',
+  { settle = true } = {},
+) {
   const from = (await source.boundingBox())!;
   const to = (await target.boundingBox())!;
   const startX = from.x + from.width / 2;
@@ -76,7 +82,7 @@ async function drag(page: Page, source: Locator, target: Locator, edge: 'top' | 
   ).toHaveClass(/frog-board__column--placing/);
 
   await page.mouse.up();
-  await expect(page.locator('.frog-board__overlay')).toHaveCount(0);
+  if (settle) await expect(page.locator('.frog-board__overlay')).toHaveCount(0);
 }
 
 const savedPreference = (page: Page) =>
@@ -1002,7 +1008,10 @@ test('a card can be picked up again while it is still settling from the last dro
 
   await create(page, { status: 'todo', title: 'Again' });
   await page.goto(`/collections/${storiesSlug}`);
-  await drag(page, titles(page, 'Todo').first(), column(page, 'Doing'), 'middle');
+
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Doing'), 'middle', {
+    settle: false,
+  });
 
   const card = titles(page, 'Doing').first();
   const settling = page.locator('.frog-board__overlay');
