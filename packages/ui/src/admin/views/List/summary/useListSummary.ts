@@ -10,27 +10,28 @@ export type AggregateGroup = { group?: Record<string, unknown>; values?: Record<
 type AggregateResponse = { groups?: AggregateGroup[] };
 
 /**
- * Every column's total from one aggregate request, sent again only when the body changes, so
- * paging doesn't refetch. Keeps the last totals while a request is pending; clears them on failure.
+ * Every column's total from one aggregate request, sent again only when the body or the server's
+ * `version` of the list changes, so paging doesn't refetch but a save does. Keeps the last totals
+ * while a request is pending; clears them on failure.
  */
-export function useListSummary(options: {
+export function useListSummary(options: AggregateOptions): Record<string, unknown> | undefined {
+  return useAggregateGroups(options)?.[0]?.values;
+}
+
+type AggregateOptions = {
   api: string;
   body: SummaryRequest | undefined;
   collectionSlug: string;
-}): Record<string, unknown> | undefined {
-  return useAggregateGroups(options)?.[0]?.values;
-}
+  version?: string;
+};
 
 /** The rows of one aggregate request, with `useListSummary`'s caching and failure rules. */
 export function useAggregateGroups({
   api,
   body,
   collectionSlug,
-}: {
-  api: string;
-  body: SummaryRequest | undefined;
-  collectionSlug: string;
-}): AggregateGroup[] | undefined {
+  version,
+}: AggregateOptions): AggregateGroup[] | undefined {
   const [values, setValues] = useState<AggregateGroup[]>();
   const key = body ? JSON.stringify(body) : '';
 
@@ -64,7 +65,7 @@ export function useAggregateGroups({
     void load();
 
     return () => controller.abort();
-  }, [api, collectionSlug, key]);
+  }, [api, collectionSlug, key, version]);
 
   return values;
 }

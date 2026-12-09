@@ -47,6 +47,8 @@ export type ListSummaryProps = {
   groupBy?: string;
   preferenceKey: string;
   saved: SummaryChoices;
+  /** A fingerprint of the rows and counts the server rendered, so totals refetch after a save. */
+  version?: string;
   where?: Where;
 };
 
@@ -116,6 +118,7 @@ export function ListSummary({
   groupBy,
   preferenceKey,
   saved,
+  version,
   where,
 }: ListSummaryProps) {
   const { config } = useConfig();
@@ -146,7 +149,7 @@ export function ListSummary({
     where,
   });
 
-  const values = useListSummary({ api: config.routes.api, body, collectionSlug });
+  const values = useListSummary({ api: config.routes.api, body, collectionSlug, version });
 
   const choose = async (path: string, choice: SummaryChoice) => {
     const next = { ...choices };
@@ -244,6 +247,7 @@ export function ListSummary({
           fields={fields}
           groupBy={groupBy}
           summary={summary}
+          version={version}
         />
       ) : null}
     </>
