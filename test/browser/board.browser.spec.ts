@@ -976,6 +976,49 @@ test('the lifted card tilts with a neutral shadow, and the column under it rings
   await page.mouse.up();
 });
 
+test('a card can be picked up again while it is still settling from the last drop', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+
+    Element.prototype.animate = function (keyframes, options) {
+      return animate.call(
+        this,
+        keyframes,
+        typeof options === 'object'
+          ? { ...options, duration: Number(options.duration) * 10 }
+          : options,
+      );
+    };
+  });
+
+  await create(page, { status: 'todo', title: 'Again' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Doing'), 'middle');
+
+  const card = titles(page, 'Doing').first();
+  const settling = page.locator('.frog-board__overlay');
+
+  await expect
+    .poll(async () => {
+      const [overlay, slot] = [await settling.boundingBox(), await card.boundingBox()];
+
+      return Boolean(
+        overlay &&
+        slot &&
+        Math.abs(overlay.x - slot.x) < slot.width / 4 &&
+        Math.abs(overlay.y - slot.y) < slot.height / 4,
+      );
+    })
+    .toBe(true);
+
+  await drag(page, card, column(page, 'Done'), 'middle');
+
+  await expect(titles(page, 'Done')).toHaveText(['Again']);
+  await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
 test('Esc mid-drag puts the card back where it started', async ({ page }) => {
   for (const title of ['A', 'B']) await create(page, { status: 'todo', title });
 
