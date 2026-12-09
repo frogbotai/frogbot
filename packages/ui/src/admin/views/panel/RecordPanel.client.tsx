@@ -75,6 +75,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<PanelError & { record: string }>();
   const [retries, setRetries] = useState(0);
+  const [createdKey, setCreatedKey] = useState<string>();
   const asideRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const savedRecord = useRef<string>(undefined);
@@ -118,7 +119,8 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     }
   }, [focusRequest]);
 
-  const typingAhead = state.mode === 'create' && shownRecord !== recordKey;
+  const typingAhead =
+    (state.mode === 'create' || recordKey === createdKey) && shownRecord !== recordKey;
 
   useEffect(() => {
     if (!typingAhead) return;
@@ -180,6 +182,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
 
           if (pending?.key === recordKey) titleFocus.pending.current = { ...pending, key };
           savedRecord.current = key;
+          setCreatedKey(key);
           panelRef.current.switchTo(result.created);
 
           return;
