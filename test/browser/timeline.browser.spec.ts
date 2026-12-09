@@ -1038,6 +1038,24 @@ test.describe('create (310)', () => {
     expect(await created(page)).toEqual([]);
   });
 
+  test('the title beside a short bar is not empty track: no ghost, and a click there creates nothing', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline('week'));
+
+    const chip = bar(page, 'Evening review');
+
+    await expect(chip).toHaveAttribute('data-label-outside', 'end');
+
+    const title = await boxOf(chip.locator('.frog-timeline__bar-content'));
+
+    await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2);
+    await expect(page.locator('.frog-timeline__ghost')).toHaveCount(0);
+    await page.mouse.click(title.x + title.width / 2, title.y + title.height / 2);
+    await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  });
+
   test('with the form open, a click on empty track closes it and creates nothing', async ({
     page,
   }) => {

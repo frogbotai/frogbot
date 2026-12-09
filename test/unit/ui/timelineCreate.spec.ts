@@ -16,8 +16,8 @@ describe('timeline create (310)', () => {
     expect(createSpan(3, undefined, 'day', 21)).toEqual({ first: 3, last: 3 });
   });
 
-  it('stops at the range’s end, and a drag covers its days in either direction', () => {
-    expect(createSpan(54, undefined, 'week', 56)).toEqual({ first: 54, last: 55 });
+  it('keeps the default length at the range’s end, and a drag covers its days either way', () => {
+    expect(createSpan(54, undefined, 'week', 56)).toEqual({ first: 54, last: 58 });
     expect(createSpan(9, 7, 'week', 56)).toEqual({ first: 7, last: 9 });
   });
 

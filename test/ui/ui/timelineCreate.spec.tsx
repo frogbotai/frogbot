@@ -276,3 +276,102 @@ describe('timeline drag feedback (309)', () => {
     vi.unstubAllGlobals();
   });
 });
+
+const widthQuery = (width: number) => (query: string) => {
+  const max = /max-width:\s*(\d+)px/.exec(query);
+
+  return {
+    matches: max ? width <= Number(max[1]) : false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+};
+
+describe('timeline create edges (309, 310, 314)', () => {
+  it('a click near the range end still creates the mode’s default length', () => {
+    const onCreate = vi.fn();
+    const { container } = renderTimeline({ onCreate });
+
+    pointer(track(container, 'mobile'), 'pointerdown', 54 * DAY_WIDTH + 2);
+    pointer(window, 'pointerup', 54 * DAY_WIDTH + 3);
+
+    const [range] = onCreate.mock.calls[0];
+    const days = (Date.parse(range.end) - Date.parse(range.start)) / 86_400_000 + 1;
+
+    expect(days).toBe(5);
+  });
+
+  it('at 768px, a tablet width, a touch still drags a bar', () => {
+    const onMove = vi.fn();
+
+    vi.stubGlobal('matchMedia', widthQuery(768));
+
+    renderTimeline({ onMove });
+    const bar = screen.getByText('Write copy').closest('.frog-timeline__bar') as HTMLElement;
+
+    pointer(bar, 'pointerdown', 100, 'touch');
+    pointer(window, 'pointermove', 300, 'touch');
+    pointer(window, 'pointerup', 300, 'touch');
+
+    expect(onMove).toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
+  });
+
+  it('no create ghost appears on another band while a bar is being dragged', () => {
+    const { container } = renderTimeline({ onCreate: vi.fn(), onMove: vi.fn() });
+    const bar = screen.getByText('Write copy').closest('.frog-timeline__bar') as HTMLElement;
+
+    pointer(bar, 'pointerdown', 3 * DAY_WIDTH);
+    pointer(window, 'pointermove', 5 * DAY_WIDTH);
+    pointer(track(container, 'mobile'), 'pointermove', 5 * DAY_WIDTH);
+
+    expect(container.querySelector('.frog-timeline__ghost[data-kind="hover"]')).toBeNull();
+
+    pointer(window, 'pointerup', 5 * DAY_WIDTH);
+  });
+
+  it('the fill height follows content that appears above the timeline', () => {
+    let top = 100;
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('frog-timeline__scroll')) {
+        return { bottom: 0, height: 0, left: 0, right: 0, top, width: 0, x: 0, y: top } as DOMRect;
+      }
+
+      const width = this.classList.contains('frog-timeline__track') ? DAY_WIDTH * 56 : 0;
+
+      return { bottom: 0, height: 0, left: 0, right: width, top: 0, width, x: 0, y: 0 } as DOMRect;
+    });
+
+    const view = renderTimeline({ status: null });
+    const scroll = view.container.querySelector<HTMLElement>(
+      '.frog-timeline__scroll',
+    ) as HTMLElement;
+
+    expect(scroll.style.getPropertyValue('--frog-timeline-top')).toBe('100px');
+
+    top = 160;
+
+    view.rerender(
+      <Timeline<Task>
+        bands={[
+          { key: 'web', label: 'Website' },
+          { key: 'mobile', label: 'Mobile' },
+        ]}
+        date="2026-06-14"
+        getBand={(task) => task.band}
+        items={tasks}
+        mode="week"
+        renderBar={(task) => task.title}
+        status={<div style={{ height: 60 }}>Could not load tasks</div>}
+        timeZone="UTC"
+      />,
+    );
+
+    expect(scroll.style.getPropertyValue('--frog-timeline-top')).toBe('160px');
+  });
+});
