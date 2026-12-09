@@ -26,6 +26,10 @@ const collapseSaved = (page: Page) =>
       response.request().method() === 'POST',
   );
 
+async function waitForHydration(page: Page) {
+  await expect(page.locator('.fb-nav-shell')).toHaveAttribute('data-nav-hydrated', 'true');
+}
+
 async function savedSetup(page: Page) {
   const response = await page.request.get(`/api/payload-preferences/${setupKey}`);
 
@@ -69,6 +73,7 @@ test.afterEach(async ({ page }) => {
 
 test('opens grouped by the view groupBy, in option order, with true counts', async ({ page }) => {
   await page.goto('/collections/deals');
+  await waitForHydration(page);
 
   await expect(page).toHaveURL(/groupBy=stage/);
   await expect(page.locator('#toggle-group-by')).toContainText('Stage');
@@ -89,6 +94,7 @@ test('opens grouped by the view groupBy, in option order, with true counts', asy
 
 test('shows empty option groups with 0 under a filter', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=stage&where[name][like]=Inbound');
+  await waitForHydration(page);
 
   await expect(count(page, 'Lead')).toHaveText(
     String(await total(page, 'where[name][like]=Inbound')),
@@ -100,6 +106,7 @@ test('shows empty option groups with 0 under a filter', async ({ page }) => {
 
 test('keeps a collapsed group collapsed after a reload, and reset clears it', async ({ page }) => {
   await page.goto('/collections/deals');
+  await waitForHydration(page);
   await expect(rows(page, 'Lead').first()).toBeVisible();
 
   const saved = collapseSaved(page);
@@ -109,6 +116,7 @@ test('keeps a collapsed group collapsed after a reload, and reset clears it', as
 
   await saved;
   await page.reload();
+  await waitForHydration(page);
 
   await expect(group(page, 'Lead').getByRole('button', { name: 'Expand Lead' })).toBeVisible();
   await expect(rows(page, 'Lead')).toHaveCount(0);
@@ -131,6 +139,7 @@ test('keeps a collapsed group collapsed after a reload, and reset clears it', as
 
 test('collapsing a group after changing the sort keeps the new sort saved', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=stage&sort=name');
+  await waitForHydration(page);
   await expect(group(page, 'Lost')).toBeVisible();
 
   let saved = collapseSaved(page);
@@ -152,6 +161,8 @@ test('collapsing a group after changing the sort keeps the new sort saved', asyn
   expect(await savedSetup(page)).toMatchObject({ sort: '-name' });
 
   await page.goto('/collections/deals');
+
+  await waitForHydration(page);
   await expect(page).toHaveURL(/sort=-name/);
 });
 
@@ -168,6 +179,8 @@ test('deleting the selected rows of one group leaves the other groups alone', as
   }
 
   await page.goto('/collections/deals?groupBy=stage&limit=2&where[name][like]=Grouped%20delete');
+
+  await waitForHydration(page);
 
   const lost = group(page, 'Lost');
   await expect(lost.locator('.fb-list-group__count')).toHaveText('3');
@@ -186,6 +199,7 @@ test('deleting the selected rows of one group leaves the other groups alone', as
 
 test('pages one group without moving the others', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=stage&limit=10');
+  await waitForHydration(page);
 
   const lead = group(page, 'Lead');
   const first = await rows(page, 'Lead').first().getAttribute('data-id');
@@ -201,6 +215,7 @@ test('pages one group without moving the others', async ({ page }) => {
 
 test('adds a deal in a group with the stage filled in', async ({ page }) => {
   await page.goto('/collections/deals');
+  await waitForHydration(page);
 
   const before = Number(await count(page, 'Qualified').innerText());
   const qualified = group(page, 'Qualified');
@@ -227,6 +242,7 @@ test('a collapsed group\'s "+ Add" opens the create form with the stage filled i
   page,
 }) => {
   await page.goto('/collections/deals');
+  await waitForHydration(page);
 
   const saved = collapseSaved(page);
 
@@ -241,15 +257,19 @@ test('a collapsed group\'s "+ Add" opens the create form with the stage filled i
 
 test('keeps a person choosing no grouping over the view default', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=');
+  await waitForHydration(page);
   await expect(groups(page)).toHaveCount(0);
 
   await page.goto('/collections/deals');
+
+  await waitForHydration(page);
   await expect(page.locator('main.collection-view table').first()).toBeVisible();
   await expect(groups(page)).toHaveCount(0);
 });
 
 test('hides the Group control on the calendar', async ({ page }) => {
   await page.goto('/collections/tasks/calendar');
+  await waitForHydration(page);
   await page.locator('main.collection-view .list-controls').waitFor();
 
   await expect(page.locator('main.collection-view .group-by-control')).toBeHidden();
@@ -259,6 +279,7 @@ test('a group toggle slides right on hover, like the other disclosure toggles', 
   page,
 }) => {
   await page.goto('/collections/deals');
+  await waitForHydration(page);
 
   const toggle = group(page, 'Lead').getByRole('button', { name: 'Collapse Lead' });
 
