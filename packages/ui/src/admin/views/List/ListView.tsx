@@ -203,6 +203,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
 
   redirectRecordParam({
     collectionConfig,
+    collections: payload.config.collections,
     record: req.query?.record,
     redirect: (path) =>
       server.redirect(formatAdminURL({ adminRoute: payload.config.routes.admin, path })),

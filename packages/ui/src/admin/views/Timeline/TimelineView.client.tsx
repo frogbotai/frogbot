@@ -44,6 +44,7 @@ import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BarField, BarHoverCard, formatBarDates } from './BarHoverCard.js';
@@ -202,6 +203,14 @@ export function TimelineViewClient({
     records,
     timeZone: timeZone ?? undefined,
     variant: 'pill',
+  });
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
   });
 
   useRecordPanelEvents((event) => {
