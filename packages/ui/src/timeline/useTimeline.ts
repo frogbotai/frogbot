@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
@@ -49,10 +49,18 @@ export function useTimeline<T extends TimelineItem>({
   const [drag, setDrag] = useState<TimelineDrag | null>(null);
   const dragged = useRef(false);
 
-  const apply = (item: T, next: TimelineDrag | null): T => {
-    const override = overrides[item.id];
-    const current = override ? { ...item, ...override } : item;
-    if (!next || next.id !== item.id || next.days === 0) return current;
+  const rest = useMemo(
+    () =>
+      items.map((item) => {
+        const override = overrides[item.id];
+
+        return override ? { ...item, ...override } : item;
+      }),
+    [items, overrides],
+  );
+
+  const preview = (current: T, next: TimelineDrag | null): T => {
+    if (!next || next.id !== current.id || next.days === 0) return current;
     const change =
       next.kind === 'move'
         ? moveTimelineItem(current, next.days, timeZone, dateOnly)
@@ -61,10 +69,11 @@ export function useTimeline<T extends TimelineItem>({
     return { ...current, end: change.end, start: change.start };
   };
 
-  const shown = items.map((item) => apply(item, drag));
+  const shown = rest.map((item) => preview(item, drag));
 
   const commit = async (item: T, next: TimelineDrag) => {
-    const current = apply(item, null);
+    const override = overrides[item.id];
+    const current = override ? { ...item, ...override } : item;
     const change =
       next.kind === 'move'
         ? moveTimelineItem(current, next.days, timeZone, dateOnly)
@@ -127,5 +136,6 @@ export function useTimeline<T extends TimelineItem>({
     drag,
     wasDragged: () => dragged.current,
     items: shown,
+    rest,
   };
 }

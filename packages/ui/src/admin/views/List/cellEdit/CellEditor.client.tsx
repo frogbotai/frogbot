@@ -13,6 +13,7 @@ import {
   useFormInitializing,
   useFormModified,
   useLocale,
+  usePreferences,
   useServerFunctions,
 } from '@payloadcms/ui';
 import type {
@@ -45,6 +46,7 @@ import {
   fieldPermissionsAt,
   menuKind,
   pickPaths,
+  primeDocPreferences,
   typeInto,
   valuesAt,
 } from './cellEditorState.js';
@@ -434,6 +436,7 @@ export function CellEditor({
   const { user } = useAuth();
   const locale = useLocale();
   const { getFormState } = useServerFunctions();
+  const { syncPreference } = usePreferences();
   const [loaded, setLoaded] = useState<{ data: Data; state: FormState }>();
   const savedRef = useRef(false);
   const [error, setError] = useState<CellEditorError>();
@@ -460,7 +463,17 @@ export function CellEditor({
 
     void (async () => {
       try {
-        const response = await fetch(action, { credentials: 'include', signal: controller.signal });
+        const [response, docPreferences] = await Promise.all([
+          fetch(action, { credentials: 'include', signal: controller.signal }),
+          primeDocPreferences({
+            apiRoute,
+            collectionSlug,
+            id,
+            signal: controller.signal,
+            syncPreference,
+          }),
+        ]);
+
         if (!response.ok) throw new Error(response.statusText);
 
         const data = (await response.json()) as Data;
@@ -469,7 +482,7 @@ export function CellEditor({
           collectionSlug,
           data,
           docPermissions: permissions,
-          docPreferences: { fields: {} },
+          docPreferences,
           id,
           operation: 'update',
           renderAllFields: true,
@@ -485,7 +498,7 @@ export function CellEditor({
     })();
 
     return () => controller.abort();
-  }, [action, collectionSlug, getFormState, id, onDone, permissions]);
+  }, [action, apiRoute, collectionSlug, getFormState, id, onDone, permissions, syncPreference]);
 
   const paths = useMemo(() => pathsKey.split('\n'), [pathsKey]);
 
