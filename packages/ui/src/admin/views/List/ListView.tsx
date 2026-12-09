@@ -26,7 +26,7 @@ import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
 import { getGroupsPreferenceKey, resolveViewColumnPreferences } from '../preferences.js';
 import { isRecordDone } from '../records/state.js';
-import { viewConfigValues } from '../viewBase.js';
+import { fingerprint, viewConfigValues } from '../viewBase.js';
 import {
   clearStoredKeys,
   clearStoredLimit,
@@ -37,12 +37,13 @@ import {
   type ViewSetup,
 } from '../viewSetup.js';
 import { getEditableColumns } from './cellEdit/editable.js';
-import { findEditableCells } from './cellEdit/editableCells.js';
+import { findEditableCells, isUnconditional, readCellValues } from './cellEdit/editableCells.js';
 import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 import { DefaultListView } from './DefaultListView.client.js';
 import { defaultColumnWidth, readGridSettings, type WidthField } from './grid/grid.js';
 import type { ListGridSettings } from './grid/ListGrid.client.js';
 import { type GroupedTable, renderGroupedTable } from './groupedTable.js';
+import { type InlineAddSetup, resolveInlineAdd } from './inlineAddFields.js';
 import { fieldLabelAt, type ListEmpty, resolveListEmpty } from './listEmpty.js';
 import { ListFrameClient, type ListFrameSummary } from './ListFrame.client.js';
 import { isCollectionRoot, isDrawer, renderFirstView, renderListRoute } from './rootView.js';
@@ -265,6 +266,8 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
   });
 
   let grouped: GroupedTable | undefined;
+  let summaryGroupBy: string | undefined;
+  let inlineAdd: InlineAddSetup | undefined;
   let droppedFilter: string | undefined;
   let loadError: string | undefined;
   const query = req.query ?? {};
@@ -324,6 +327,15 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       loadError = payload.config.debug ? setup.queryError : 'Try again, or reset the view.';
     }
 
+    const addSetup = resolveInlineAdd({
+      canCreate: clientProps.hasCreatePermission && clientProps.viewType !== 'trash',
+      collectionConfig,
+      enabled: view.inlineAdd !== false && !inDrawer,
+      permissions: permissions?.collections?.[collectionSlug],
+      user,
+      where: combineWhereConstraints([query.where as Where | undefined, clientProps.baseFilter]),
+    });
+
     const groupBy =
       typeof query.groupBy === 'string'
         ? query.groupBy
@@ -353,6 +365,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
         enableRowSelections: clientProps.enableRowSelections ?? true,
         fieldPermissions: permissions?.collections?.[collectionSlug]?.fields,
         groupBy,
+        inlineAdd: addSetup,
         limit,
         navigationLabel,
         preferenceKey: groupsKey,
@@ -367,7 +380,11 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
                 : undefined)),
         viewType: clientProps.viewType,
       });
+
+      if (grouped) summaryGroupBy = groupBy.replace(/^-/, '');
     }
+
+    if (!groupBy) inlineAdd = addSetup?.();
 
     grid = {
       ...readGridSettings(setup.preference, {
@@ -487,17 +504,22 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       AfterListTable={clientProps.AfterListTable}
       BeforeList={clientProps.BeforeList}
       BeforeListTable={clientProps.BeforeListTable}
+      cellValues={readCellValues({
+        columns: editableColumns.filter((path) => isUnconditional(collectionConfig.fields, path)),
+        docs: rows,
+      })}
       Description={clientProps.Description ?? slots.Description}
       doneEditable={doneEditable}
       doneIds={doneIds}
       droppedFilter={droppedFilter}
       empty={empty}
       grid={grid}
+      inlineAdd={loadError ? undefined : inlineAdd}
       editableCells={editableCells}
       editableColumns={editableColumns}
       isEmpty={isEmpty}
       loadError={loadError}
-      listMenuItems={[...(clientProps.listMenuItems ?? []), ...(slots.listMenuItems ?? [])]}
+      listMenuItems={clientProps.listMenuItems}
       listProps={{
         ...clientProps,
         Table: grouped?.Table ?? withRowIds(clientProps.Table, navigationLabel),
@@ -505,7 +527,20 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       pagedGroups={grouped?.pagedGroups}
       adjusted={adjusted}
       rowColors={rowColors}
-      summary={summary && summaryBase ? { ...summary, base: summaryBase } : summary}
+      summary={
+        summary && {
+          ...summary,
+          ...(summaryBase ? { base: summaryBase } : {}),
+          ...(summaryGroupBy ? { groupBy: summaryGroupBy } : {}),
+          page: (data as { page?: number } | undefined)?.page,
+          version: fingerprint({
+            counts: grouped?.counts,
+            rows,
+            totalDocs:
+              grouped?.totalDocs ?? (data as { totalDocs?: number } | undefined)?.totalDocs,
+          }),
+        }
+      }
       viewSlug={view?.slug}
     />
   );

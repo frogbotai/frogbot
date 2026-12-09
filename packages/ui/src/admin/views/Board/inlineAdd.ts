@@ -43,7 +43,11 @@ function isPickable(field: Field): boolean {
   return PICKABLE.has(field.type);
 }
 
-function collectRequired(
+/**
+ * The required fields a create from a title alone would leave empty: required, with no
+ * `defaultValue` and no field `beforeValidate` hook to fill them, and not in `skip`, by dot path.
+ */
+export function collectRequired(
   fields: Field[],
   skip: Set<string>,
   prefix = '',

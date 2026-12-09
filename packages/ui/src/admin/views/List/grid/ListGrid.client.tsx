@@ -1,6 +1,7 @@
 'use client';
 
 import './ListGrid.css';
+import './PhoneRows.css';
 
 import { useServerFunctions } from '@payloadcms/ui';
 import {
@@ -27,9 +28,11 @@ import {
   fitTitleWidth,
   type GridSettings,
   headerAccessor,
+  type PhoneLayout,
   rowHeightPx,
   type RowHeightValue,
 } from './grid.js';
+import { usePhoneSelect } from './usePhoneSelect.js';
 
 const baseClass = 'fb-list-grid';
 
@@ -42,9 +45,11 @@ export type ListGridSettings = GridSettings & {
 
 type ListGridContext = {
   getWidth: (accessor: string) => number | undefined;
+  phoneLayout: PhoneLayout;
   resize: (accessor: string, width: number) => void;
   rowHeight: RowHeightValue;
   save: () => void;
+  setPhoneLayout: (layout: PhoneLayout) => void;
   setRowHeight: (rowHeight: RowHeightValue) => void;
   settings: ListGridSettings;
   widths: ColumnWidths;
@@ -75,17 +80,23 @@ export function ListGridProvider({
 }) {
   const { serverFunction } = useServerFunctions();
   const { preferenceKey, startHeight } = settings;
-  const savedKey = JSON.stringify([settings.widths, settings.rowHeight]);
+  const savedKey = JSON.stringify([settings.widths, settings.rowHeight, settings.phoneLayout]);
   const [widths, setWidths] = useState(settings.widths);
   const [rowHeight, setRowHeightState] = useState(settings.rowHeight);
+  const [phoneLayout, setPhoneLayoutState] = useState(settings.phoneLayout);
   const latest = useRef(widths);
 
   useEffect(() => {
-    const [saved, height] = JSON.parse(savedKey) as [ColumnWidths, RowHeightValue];
+    const [saved, height, layout] = JSON.parse(savedKey) as [
+      ColumnWidths,
+      RowHeightValue,
+      PhoneLayout,
+    ];
 
     latest.current = saved;
     setWidths(saved);
     setRowHeightState(height);
+    setPhoneLayoutState(layout);
   }, [savedKey]);
 
   const patch = (value: Record<string, unknown>) =>
@@ -99,8 +110,13 @@ export function ListGridProvider({
       latest.current = next;
       setWidths(next);
     },
+    phoneLayout,
     rowHeight,
     save: () => patch({ widths: latest.current }),
+    setPhoneLayout: (layout) => {
+      setPhoneLayoutState(layout);
+      patch({ phoneLayout: layout === 'table' ? 'table' : undefined });
+    },
     setRowHeight: (next) => {
       const chosen = next !== startHeight;
 
@@ -216,12 +232,7 @@ function useRowMarks(
           const id = rowRecordId(row);
           const color = id === undefined ? undefined : byId[id];
 
-          for (const cell of Array.from(row.cells)) {
-            cell.toggleAttribute(
-              'data-title-cell',
-              titleClass !== undefined && cell.classList.contains(titleClass),
-            );
-          }
+          markPhoneCells(Array.from(row.cells), titleClass);
 
           if (row.dataset.rowColor === color) return;
           if (color) row.dataset.rowColor = color;
@@ -236,6 +247,42 @@ function useRowMarks(
 
     return () => observer.disconnect();
   }, [key, ref, titleClass]);
+}
+
+const isDataCell = (cell: HTMLTableCellElement) =>
+  !Array.from(cell.classList).some((name) => name.startsWith('cell-_'));
+
+const isActionCell = (cell: HTMLTableCellElement) =>
+  cell.querySelector('button:not(.fb-cell-pencil, .fb-done-check)') !== null;
+
+function isEmptyCell(cell: HTMLTableCellElement): boolean {
+  const placeholder = cell.querySelector('.empty-cell')?.textContent ?? '';
+  const text = (cell.textContent ?? '').replace(placeholder, '').trim();
+
+  return !text && !cell.querySelector('img, input');
+}
+
+function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
+  const data = cells.filter(isDataCell);
+  const title = titleClass ? data.find((cell) => cell.classList.contains(titleClass)) : undefined;
+  const lead = title ?? data[0];
+  const actions = data.filter((cell) => cell !== lead && isActionCell(cell));
+  const meta = data
+    .filter((cell) => cell !== lead && !actions.includes(cell) && !isEmptyCell(cell))
+    .slice(0, 3);
+
+  for (const cell of cells) {
+    cell.toggleAttribute('data-title-cell', cell === title);
+    cell.toggleAttribute('data-phone-title', cell === lead);
+    cell.toggleAttribute('data-phone-action', actions.includes(cell));
+
+    const index = meta.indexOf(cell);
+
+    if (index < 0) delete cell.dataset.phoneMeta;
+    else if (cell.dataset.phoneMeta !== String(index + 1)) {
+      cell.dataset.phoneMeta = String(index + 1);
+    }
+  }
 }
 
 function tabToHandle(event: KeyboardEvent<HTMLDivElement>) {
@@ -271,7 +318,7 @@ export function ListGrid({
   /** Each row's option color by record id, for the pill at its left edge. */
   rowColors?: Record<string, string>;
 }) {
-  const { rowHeight, settings, widths } = useListGrid();
+  const { phoneLayout, rowHeight, settings, widths } = useListGrid();
   const ref = useRef<HTMLDivElement>(null);
   const { available, cells, controls } = useGridMeasure(ref);
   const resolved: ColumnWidths = { ...settings.defaultWidths, ...widths };
@@ -279,6 +326,7 @@ export function ListGrid({
   const title = settings.titleColumn;
 
   useRowMarks(ref, rowColors, title);
+  usePhoneSelect(ref, phoneLayout === 'rows');
 
   if (title && columns.includes(title) && available > 0) {
     resolved[title] = fitTitleWidth({
@@ -298,6 +346,7 @@ export function ListGrid({
     <div
       className={baseClass}
       data-pending={pending ? '' : undefined}
+      data-phone-rows={phoneLayout === 'rows' ? '' : undefined}
       data-row-height={custom ? 'custom' : rowHeight}
       data-row-lines={custom && lines > 2 ? Math.min(lines, 4) : undefined}
       data-row-wrap={lines > 1 ? '' : undefined}

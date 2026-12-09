@@ -95,6 +95,14 @@
     overflow: visible;
   }
 
+  /* The dashboard's content, greeting included, stops at 1200px and centres on wide screens. */
+  .dashboard {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(75rem + 2 * var(--gutter-h));
+    margin-inline: auto;
+  }
+
   /* Payload stacks beforeDashboard and afterDashboard against the widgets with no gap. */
   .dashboard > * + * {
     margin-block-start: 1.5rem;

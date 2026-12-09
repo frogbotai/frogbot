@@ -203,7 +203,10 @@ export async function BoardView(input: AdminViewServerProps) {
         canToggleDone={Boolean(
           permissions?.update && useAsDone && canUpdateField(permissions.fields, useAsDone),
         )}
-        inlineAdd={getInlineAdd({ collectionConfig, groupBy, permissions })}
+        inlineAdd={{
+          ...getInlineAdd({ collectionConfig, groupBy, permissions }),
+          ...(board.inlineAdd === false ? { inline: false } : {}),
+        }}
         canUpdate={Boolean(permissions?.update && canUpdateField(permissions.fields, groupBy))}
         Card={resolve<
           NonNullable<BoardViewClientProps['Card']> extends ComponentType<infer P> ? P : never

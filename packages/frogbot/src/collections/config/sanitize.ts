@@ -153,6 +153,20 @@ function sanitizeUpload(
   };
 }
 
+const warnedPresets = new Set<string>();
+
+function warnQueryPresets(c: CollectionConfig): void {
+  if (!c.enableQueryPresets || warnedPresets.has(c.slug)) return;
+  if (process.env.NODE_ENV === 'production') return;
+
+  warnedPresets.add(c.slug);
+
+  // eslint-disable-next-line no-console -- config warnings go to the terminal
+  console.warn(
+    `[frogbot] Collection '${c.slug}' sets enableQueryPresets. FrogBot views don't support query presets: they show on the list view only and don't save its sort.`,
+  );
+}
+
 export function sanitizeCollection(
   c: CollectionConfig,
   attachFrogBot: AttachFrogBot,
@@ -170,6 +184,7 @@ export function sanitizeCollection(
     resolveFrogBot: ResolveFrogBot;
   },
 ): PayloadCollectionConfig {
+  warnQueryPresets(c);
   const signIn = validateSignIn(c);
   const pluginSignIn = !signIn.length && enablesSignIn(c);
   if (pluginSignIn) assertSignInCollection(c);

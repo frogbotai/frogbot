@@ -25,6 +25,7 @@ import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
 import { getPath, setPath } from '../cells.js';
+import { useCreateDefaults } from '../controls/createDefaults.client.js';
 import { type Translate, useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
@@ -41,7 +42,13 @@ import {
   type Row,
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
-import { anchoredDate, getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
+import {
+  anchoredDate,
+  calendarCreateRange,
+  getModeLabels,
+  getRangeWhere,
+  resolveEventColor,
+} from './data.js';
 
 const LIMIT = 1000;
 
@@ -172,6 +179,29 @@ export function CalendarViewClient({
     shownZone.current = timeZone;
   }, [notify, timeZone]);
 
+  const createDefaults = useMemo(
+    () =>
+      canCreate && timeZone
+        ? () => {
+            const value = calendarCreateRange({
+              date,
+              dateOnly,
+              endDateOnly,
+              now: Date.now(),
+              timeZone,
+            });
+
+            return mergePaths(
+              setPath(start, value.start),
+              ...(end ? [setPath(end, value.end)] : []),
+            );
+          }
+        : undefined,
+    [canCreate, date, dateOnly, end, endDateOnly, start, timeZone],
+  );
+
+  useCreateDefaults(createDefaults);
+
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
     color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
@@ -255,7 +285,7 @@ export function CalendarViewClient({
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
-    onCreate: canCreate ? () => panel.create({}) : undefined,
+    onCreate: createDefaults ? () => panel.create(createDefaults()) : undefined,
     rangeLabel: days === 3 ? 'in these 3 days' : `this ${mode}`,
     ranged: records.data?.hasAny,
     records,

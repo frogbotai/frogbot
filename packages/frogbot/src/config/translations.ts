@@ -62,6 +62,15 @@ const FROGBOT_TRANSLATIONS = {
   toastUnchecked: '{{field}} unchecked',
   toastUndoing: 'Undoing…',
   toastUnreachable: "Couldn't reach the server",
+  clearFilters: 'Clear filters',
+  clearGrouping: 'Clear grouping',
+  clearSort: 'Clear sort',
+  display: 'Display',
+  group: 'Group',
+  openSearch: 'Search',
+  rowHeight: 'Row height',
+  view: 'View',
+  viewOptions: 'View options',
 };
 
 const MODE_LABELS: Record<

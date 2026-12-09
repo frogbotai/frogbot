@@ -129,6 +129,12 @@ export type ListView = ViewConfig & {
    * @default not grouped
    */
   groupBy?: string;
+  /**
+   * `false` hides the "+ Add" rows at the end of the list and of each group. New rows take the
+   * fields' `defaultValue`s, then the filters' values, then the group's. Same key as the board.
+   * @default on when the person can create
+   */
+  inlineAdd?: false;
   /** Rows per page and the sizes people can pick. */
   pagination?: ViewPagination;
   /**
@@ -196,6 +202,12 @@ export type BoardView = ViewConfig &
      * @default none; the board asks the person to pick a field
      */
     groupBy?: string;
+    /**
+     * `false` makes "+ Add" open the create form instead of a card typed in the column. Same key
+     * as the list.
+     * @default on when a card can be saved from its title
+     */
+    inlineAdd?: false;
     /** Cards per column page; more load as a column scrolls. */
     pagination?: ViewPagination;
     type: 'board';

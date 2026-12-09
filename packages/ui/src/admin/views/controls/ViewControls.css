@@ -1,4 +1,8 @@
 @layer frogbot {
+  .fb-create-record .btn__content {
+    gap: var(--spacer-1);
+  }
+
   .collection-view--calendar .group-by-control {
     display: none;
   }
@@ -99,38 +103,379 @@
     }
   }
 
-  /* The search box gives up room before the buttons do, so "Reset view" never pushes them off. */
-  @media (min-width: 769px) {
-    .view-controls .list-controls__left {
-      flex: 0 1 auto;
-      min-width: 160px;
-    }
-
-    .view-controls .list-controls__left > .search-input {
-      width: 100%;
-      min-width: 0;
-    }
-  }
-
   @media (max-width: 768px) {
     .sort-builder {
       padding: var(--spacer-2);
     }
+  }
 
-    .view-controls .list-controls__left > .search-input {
-      flex: 1 1 auto;
+  /* One toolbar row: search, the view's own controls, Filters, Group, Sort, Display, create, menu. */
+  .view-controls {
+    container: fb-view-controls / inline-size;
+  }
+
+  .view-controls .list-controls {
+    padding-block: var(--spacer-1-5);
+  }
+
+  .view-controls .list-controls__search-row {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .view-controls .list-controls__left {
+    flex: 0 1 15rem;
+    min-width: 0;
+  }
+
+  .view-controls .list-controls__left > .search-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .view-controls .search-input,
+  .view-controls .search-input__input {
+    box-sizing: border-box;
+    height: 2rem;
+  }
+
+  /* Payload's own narrow-screen rules wrap the row and stretch Sort; this toolbar never does. */
+  .view-controls .list-controls__actions {
+    width: auto;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    gap: var(--spacer-1);
+  }
+
+  .view-controls .list-controls__actions > * {
+    flex: none;
+  }
+
+  .view-controls .list-controls__spacer {
+    display: block;
+  }
+
+  .view-controls .list-controls__actions > *,
+  .view-controls__toolbar {
+    order: 7;
+  }
+
+  .view-controls__toolbar {
+    display: contents;
+  }
+
+  .view-controls__toolbar > * {
+    order: 0;
+  }
+
+  .view-controls__toolbar :is(.btn, .fb-button) {
+    height: 2rem;
+    min-height: 2rem;
+    margin: 0;
+  }
+
+  .view-controls .list-controls__actions > #toggle-list-filters {
+    order: 1;
+  }
+
+  .view-controls .fb-tool-clear--filters {
+    order: 2;
+  }
+
+  .view-controls .list-controls__actions > .group-by-control {
+    order: 3;
+  }
+
+  .view-controls .fb-tool-clear--group {
+    order: 4;
+  }
+
+  .view-controls .list-controls__toggle-sort {
+    order: 5;
+  }
+
+  .view-controls .fb-tool-clear--sort {
+    order: 6;
+  }
+
+  .view-controls .list-controls__actions .btn {
+    margin: 0;
+  }
+
+  .view-controls .list-controls__actions .btn--size-medium {
+    height: 2rem;
+    min-height: 2rem;
+  }
+
+  .view-controls .fb-tool.btn {
+    padding: 0 var(--spacer-2);
+    border-color: transparent;
+    border-radius: var(--radius-medium);
+    background: transparent;
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    transition: background-color 120ms ease;
+  }
+
+  .view-controls .fb-tool.btn:hover,
+  .view-controls .fb-tool.btn[aria-expanded="true"] {
+    background: var(--color-bg-hover);
+  }
+
+  .view-controls .fb-tool .btn__content {
+    gap: 0.375rem;
+  }
+
+  .view-controls .fb-tool .btn__content::before {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    background-color: currentColor;
+    content: "";
+    mask: var(--fb-tool-icon) center / 1rem no-repeat;
+  }
+
+  .view-controls #toggle-list-sort .btn__content::before {
+    rotate: 90deg;
+  }
+
+  .view-controls .fb-tool .btn__icon {
+    display: none;
+  }
+
+  .view-controls .fb-tool[data-active],
+  .view-controls .fb-tool[data-active]:hover {
+    border-color: var(--color-border-success);
+    background: var(--color-bg-success-tertiary);
+  }
+
+  .view-controls .fb-tool .btn__label[data-value]::after {
+    margin-inline-start: var(--spacer-1);
+    content: "· " attr(data-value);
+  }
+
+  /* Each active button is joined to its clear button, which flex order places right after it. */
+  .view-controls .fb-tool[data-active] {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .fb-display__column {
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-1);
+  }
+
+  .fb-display__column > .popup-button-list__button {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .fb-display__drag {
+    display: inline-flex;
+    align-items: center;
+    padding-inline-start: var(--spacer-1);
+    color: var(--color-text-secondary);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .fb-display__column--dragging {
+    position: relative;
+    z-index: 1;
+    opacity: 0.6;
+  }
+
+  .fb-tool-clear {
+    display: inline-flex;
+    width: 1.5rem;
+    height: 2rem;
+    align-items: center;
+    justify-content: center;
+    margin-inline-start: calc(-1 * var(--spacer-1));
+    padding: 0;
+    border: var(--stroke-width-small) solid var(--color-border-success);
+    border-inline-start: none;
+    border-start-end-radius: var(--radius-medium);
+    border-end-end-radius: var(--radius-medium);
+    background: var(--color-bg-success-tertiary);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+
+  .fb-tool-clear:hover {
+    color: var(--color-text);
+  }
+
+  /* A narrower toolbar keeps the icons: labels stay for screen readers and in each tooltip. */
+  @container fb-view-controls (width < 900px) {
+    .view-controls .list-controls__left {
+      flex: 0 0 2rem;
+      transition: flex-basis 150ms ease;
     }
 
-    .view-controls__toolbar {
-      display: contents;
+    .view-controls .list-controls__left:focus-within,
+    .view-controls .list-controls__left:has(input:not(:placeholder-shown)) {
+      flex-basis: 15rem;
     }
 
-    .list-controls :is(.list-controls__toggle-sort, .list-controls__toggle-group-by) {
-      flex: 0 0 auto;
+    .view-controls .fb-tool.btn {
+      position: relative;
+      width: 2rem;
+      padding: 0;
+      justify-content: center;
     }
 
-    .view-controls__toolbar > * {
-      order: -1;
+    .view-controls .fb-tool .btn__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
+
+    .view-controls .fb-tool .btn__content {
+      gap: 0;
+    }
+
+    .view-controls .fb-tool-clear {
+      display: none;
+    }
+
+    .view-controls .fb-tool[data-active] {
+      border-radius: var(--radius-medium);
+    }
+
+    .view-controls .fb-tool[data-active]::after {
+      position: absolute;
+      top: 0.25rem;
+      right: 0.25rem;
+      width: 0.375rem;
+      height: 0.375rem;
+      border-radius: 50%;
+      background: var(--color-border-success);
+      content: "";
+    }
+  }
+
+  /* The phone toolbar: search icon, Filter, View options, then a square create button. */
+  .fb-phone-tools {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: var(--spacer-2);
+    padding: var(--spacer-1) var(--gutter-h);
+    border-bottom: var(--stroke-width-small) solid var(--color-border);
+  }
+
+  .fb-phone-tools__icon,
+  .fb-phone-tools__button {
+    display: inline-flex;
+    height: 2.25rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0 var(--spacer-2);
+    border: var(--stroke-width-small) solid transparent;
+    border-radius: var(--radius-medium);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .fb-phone-tools__icon {
+    width: 2.25rem;
+    padding: 0;
+  }
+
+  .fb-phone-tools__button {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .fb-phone-tools__button > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-phone-tools__button > svg {
+    flex: none;
+  }
+
+  .fb-phone-tools__button[data-active] {
+    border-color: var(--color-border-success);
+    background: var(--color-bg-success-tertiary);
+  }
+
+  .fb-phone-tools__search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .fb-phone-tools__search .search-input__input {
+    height: 2.25rem;
+  }
+
+  .fb-phone-tools:has(.fb-phone-tools__search) > :not(.fb-phone-tools__search) {
+    display: none;
+  }
+
+  .fb-phone-tools__spacer {
+    flex: 1 1 auto;
+  }
+
+  .fb-phone-tools__create .btn {
+    border-radius: var(--radius-medium);
+    width: 2.25rem;
+    height: 2.25rem;
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .fb-phone-tools__create .btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Payload's controls kept only for what the phone row can't hold: the query preset bar and Empty trash. */
+  .fb-phone-tools__extras .list-controls__search-row {
+    gap: var(--spacer-2);
+    padding-block: var(--spacer-1);
+  }
+
+  .fb-phone-tools__extras .list-controls__left > :not(.query-preset-bar),
+  .fb-phone-tools__extras .list-controls__actions > :not(#empty-trash-button) {
+    display: none;
+  }
+
+  .fb-phone-tools__sheet {
+    max-height: 80dvh;
+    overflow-y: auto;
+  }
+
+  .fb-phone-tools__section + .fb-phone-tools__section {
+    margin-top: var(--spacer-3);
+    padding-top: var(--spacer-3);
+    border-top: var(--stroke-width-small) solid var(--color-border);
+  }
+
+  .fb-phone-tools__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacer-2);
   }
 }

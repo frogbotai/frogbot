@@ -70,6 +70,7 @@ test.describe('on a phone', () => {
     expect(await smallFields(page), 'chat').toEqual([]);
 
     await page.goto(`/collections/${tasksSlug}`);
+    await page.getByRole('button', { exact: true, name: 'Search' }).click();
     await expect(page.locator('.search-input__input')).toBeVisible();
     expect(await smallFields(page), 'list').toEqual([]);
 

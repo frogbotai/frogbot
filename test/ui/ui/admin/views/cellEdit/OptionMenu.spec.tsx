@@ -93,7 +93,7 @@ describe('OptionMenu', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(mocks.setValue).not.toHaveBeenCalled();
-    expect(onPick).toHaveBeenCalledWith('saved');
+    expect(onPick).toHaveBeenCalledWith('saved', expect.anything());
   });
 
   it('moves with the arrows, and Enter on the current option keeps it', () => {
@@ -104,7 +104,7 @@ describe('OptionMenu', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(mocks.setValue).not.toHaveBeenCalled();
-    expect(onPick).toHaveBeenCalledWith('saved');
+    expect(onPick).toHaveBeenCalledWith('saved', expect.anything());
     expect(screen.getByRole('option', { name: 'Medium' }).hasAttribute('data-active')).toBe(true);
   });
 
@@ -118,7 +118,7 @@ describe('OptionMenu', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(mocks.setValue).toHaveBeenCalledWith('high');
-    expect(onPick).toHaveBeenCalledWith('saved');
+    expect(onPick).toHaveBeenCalledWith('saved', expect.objectContaining({ value: 'high' }));
   });
 
   it('picks with Tab and moves on, or back with Shift+Tab', () => {
@@ -128,11 +128,11 @@ describe('OptionMenu', () => {
     fireEvent.keyDown(input, { key: 'Tab' });
 
     expect(mocks.setValue).toHaveBeenCalledWith('high');
-    expect(onPick).toHaveBeenLastCalledWith('next');
+    expect(onPick).toHaveBeenLastCalledWith('next', expect.objectContaining({ value: 'high' }));
 
     fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
 
-    expect(onPick).toHaveBeenLastCalledWith('prev');
+    expect(onPick).toHaveBeenLastCalledWith('prev', expect.anything());
   });
 
   it('picks "No value" as an empty value', () => {
@@ -141,7 +141,7 @@ describe('OptionMenu', () => {
     fireEvent.click(screen.getByRole('option', { name: 'No value' }));
 
     expect(mocks.setValue).toHaveBeenCalledWith(null);
-    expect(onPick).toHaveBeenCalledWith('saved');
+    expect(onPick).toHaveBeenCalledWith('saved', expect.objectContaining({ value: null }));
   });
 
   it('lists plain labels for a select without option colors, as its cell shows them', () => {

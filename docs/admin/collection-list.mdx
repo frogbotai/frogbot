@@ -74,7 +74,7 @@ Clicking anywhere else saves a valid change. After an edit, focus returns to the
 
 ### Saving
 
-A save is one `PATCH` of that field, so validation, hooks, and access run as on the edit page.
+A cell opens at once on the value its row shows: text, number, email, date, select, radio and single relationship cells don't wait for the record to load. A save is one `PATCH` of that field, so validation, hooks, and access run as on the edit page.
 
 - **An invalid value** rings the cell in red with the field's error under it and sends nothing.
 - **A failed save** keeps the editor open with the server's message under the cell, and the cell keeps what you typed until you fix it or press Esc. Offline, it says "Not saved — offline." with **Retry**. Closing or reloading the page with an unsaved cell asks first.
@@ -82,13 +82,40 @@ A save is one `PATCH` of that field, so validation, hooks, and access run as on 
 - **In a collection with drafts,** a cell saves a draft and never publishes.
 - **A saved cell** updates its row, and it updates an open record panel that shows the same record.
 
+## Adding rows
+
+A list with rows ends with a **+ Add task** row (the label is the collection's singular), and so does each expanded group. Click it, type a title and press Enter: the record saves in place, and the caret moves to a fresh add row for the next one. An empty group shows its add row open; an empty list shows its empty state instead. A list picked from a relationship field's drawer adds no rows inline. Below a short list, up to three empty rows start an add on click too.
+
+| Key in the add row | Does |
+| --- | --- |
+| Enter | Saves and opens a fresh add row |
+| Esc | Saves what you typed and closes; closes an empty row |
+| Backspace on an empty row | Closes it |
+
+A new record takes its values in this order, later wins:
+
+1. Each field's `defaultValue`, which the create applies.
+2. Values the filters fix: `equals`, or `in` with one value, through nested `and`. An `or` counts only when exactly one of its branches fixes values, as the filter builder's `or: [{ and: [...] }]` does. Fields the person can't set are skipped.
+3. The group's value, which wins over a filter on the same field. A row added under **No value** leaves the field empty, without its default.
+4. The typed title.
+
+A required field still empty after that, and not hidden by its `admin.condition` on the new record, shows in the add row as a picker, such as **Choose project**, with the same menu its cell uses. A required field that can't edit in a row (blocks, arrays, uploads, rich text) sends Enter to the create form with the title kept. Each save offers **Undo**, which deletes the record. A failed save keeps the row with its error, **Retry** and **Discard**.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `inlineAdd` | `false` | on when the person can create | `false` hides the add rows; the group header's **+ Add** then opens the create form. Same key as the board. Upload and auth collections, and collections whose title isn't a text field, never add inline. |
+
+```ts
+{ type: 'list', groupBy: 'status', inlineAdd: false }
+```
+
 ## Columns and rows
 
 Each column starts at a width that suits its field: 320 px for the title, 96 px for short key-like text, 110 px for numbers, 120 px for dates (160 px with a time), 140 px for selects, 160 px for people, 180 px for other relationships, 200 px for text and 72 px for checkboxes. When the columns don't fill the list, the title takes the spare room up to 480 px and an empty column takes the rest, so rows always span the list. When they don't fit, the table scrolls sideways with a fade at the right edge. Grouped and plain lists use the same widths. A person can resize any column, which is saved for them and stops the title from growing.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `rowHeight` | `'compact' \| 'default' \| 'tall' \| number` | `'default'` | The height rows start at: `'compact'` 32 px, `'default'` 36 px, `'tall'` 56 px with text on two lines, or pixels rounded and clamped to 28–128. Each person can pick their own height under **Row height**, which shows "Default (N px)" for a number. |
+| `rowHeight` | `'compact' \| 'default' \| 'tall' \| number` | `'default'` | The height rows start at: `'compact'` 32 px, `'default'` 36 px, `'tall'` 56 px with text on two lines, or pixels rounded and clamped to 28–128. Each person can pick their own height in the toolbar's **Display** menu, which shows "Default (N px)" for a number. |
 | `color` | `string` | — | A `select` or `radio` field whose option color draws a 4 px pill at each row's left edge, as on the board, calendar and timeline. An empty or unlisted value draws none. |
 
 ```ts
@@ -96,6 +123,18 @@ Each column starts at a width that suits its field: 320 px for the title, 96 px 
 ```
 
 Empty cells show nothing; screen readers still hear "No amount".
+
+### On phones
+
+Below 768 px each record is a two-line row instead of a table: the title on top (the first visible column when the title is hidden), the next three columns that have a value as a muted line under it, and the row color as a bar at the left. The page never scrolls sideways.
+
+| Gesture | Result |
+| --- | --- |
+| Tap a row | Opens the record |
+| Long-press a row | Selects it; checkboxes show on every row until nothing is selected, and a tap then selects instead of opening |
+| **View options** › **On phones** › **Table** | Shows the full table instead, saved for that person and view |
+
+Column order decides what the second line shows, so put the columns people scan first right after the title.
 
 ## Filters
 
@@ -166,4 +205,4 @@ Totals use the column's format: money and percent fields keep their currency and
 
 Clicking a footer cell opens a menu of the operations its column takes, plus **None**. The choice is saved for that user and that view with the rest of the view's setup, so it wins over `summary` on the next visit, and **Reset to default** in the view menu returns to the config. `summary` sets defaults only; it doesn't lock a column.
 
-The footer reads every total with one [`aggregate`](/queries/aggregate#totals-without-groups) request, sent again when the filters, search, columns or choices change, not when the page changes. Totals read each record's newest draft, the same values its row shows. When rows are grouped, one footer for the whole list follows the last group.
+The footer reads every total with one [`aggregate`](/queries/aggregate#totals-without-groups) request, sent again when the filters, search, columns or choices change, not when the page changes. Totals read each record's newest draft, the same values its row shows. When rows are grouped, one footer for the whole list follows the last group, and each group gets a **Subtotal** row from one more `aggregate` request grouped by the group field: see [Grouping](/configuration/collections#grouping).

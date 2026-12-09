@@ -13,13 +13,11 @@ import {
   useFormInitializing,
   useFormModified,
   useLocale,
-  usePreferences,
-  useServerFunctions,
+  useTranslation,
 } from '@payloadcms/ui';
 import type {
   ClientField,
   Data,
-  FormState,
   SanitizedCollectionPermission,
   SanitizedFieldPermissions,
 } from 'payload';
@@ -44,15 +42,18 @@ import {
   cellPaths,
   fieldError,
   fieldPermissionsAt,
+  isInstantField,
   menuKind,
+  patchCell,
   pickPaths,
-  primeDocPreferences,
+  rowFormState,
   typeInto,
   valuesAt,
 } from './cellEditorState.js';
 import { CellPopover } from './CellPopover.client.js';
 import { DateMenu } from './DateMenu.client.js';
 import { OptionMenu } from './OptionMenu.client.js';
+import { useCellRecord } from './useCellRecord.js';
 
 /** How an edit ended: cancelled, saved, or saved and moving to the next or previous cell. */
 export type CellEditorDone = 'cancel' | 'next' | 'prev' | 'saved';
@@ -80,6 +81,11 @@ export type CellEditorProps = {
   selectAll?: boolean;
   /** Saved and waiting for the refreshed rows: shown read-only so the cell keeps its new value. */
   settling?: boolean;
+  /**
+   * The row's own values for the cell's paths, from the server-rendered list. With them, a field
+   * the row holds faithfully opens on the first frame, without fetching the record.
+   */
+  values?: Data;
   onDone: (done: CellEditorDone) => void;
   /** Called after a save, before `onDone`. */
   onSaved: (saved: CellEditorSaved) => void;
@@ -108,6 +114,7 @@ function CellEditorFields({
   handleRef,
   initialText,
   onDone,
+  onResponse,
   parentPath,
   paths,
   pendingDone,
@@ -124,6 +131,7 @@ function CellEditorFields({
   action: string;
   drafts: boolean;
   error?: CellEditorError;
+  onResponse: (response: Response) => Promise<void>;
   paths: string[];
   settling: boolean;
   permissions: SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions>;
@@ -131,7 +139,8 @@ function CellEditorFields({
   savedRef: RefObject<boolean>;
   setError: (error: CellEditorError | undefined) => void;
 }) {
-  const { getFields, setSubmitted, submit, validateForm } = useForm();
+  const { getFields, setModified, setSubmitted, validateForm } = useForm();
+  const { i18n } = useTranslation();
   const shown = useRecordDateField(field, paths[0] ?? '');
   const [cell, setCell] = useState<HTMLTableCellElement | null>(null);
   const modified = useFormModified();
@@ -168,18 +177,13 @@ function CellEditorFields({
 
       refusedRef.current = false;
 
-      const fields = getFields();
-      const others = Object.keys(getDataFromFormState(fields, true)).map((key) => [key, undefined]);
-
-      await submit({
-        action,
-        method: 'PATCH',
-        overrides: {
-          ...Object.fromEntries(others),
-          ...getDataFromFormState(pickPaths(fields, paths), true),
-          ...(drafts ? { _status: 'draft' } : {}),
-        },
+      const response = await patchCell(action, i18n.language, {
+        ...getDataFromFormState(pickPaths(getFields(), paths), true),
+        ...(drafts ? { _status: 'draft' } : {}),
       });
+
+      if (response?.ok) setModified(false);
+      if (response) await onResponse(response);
 
       if (!savedRef.current && !refusedRef.current) {
         setError({ message: "Not saved — couldn't reach the server.", retry: true });
@@ -197,12 +201,14 @@ function CellEditorFields({
     action,
     drafts,
     getFields,
+    i18n.language,
+    onResponse,
     paths,
     refusedRef,
     savedRef,
     setError,
+    setModified,
     setSubmitted,
-    submit,
     validateForm,
   ]);
 
@@ -431,13 +437,17 @@ export function CellEditor({
   permissions,
   selectAll,
   settling = false,
+  values,
 }: CellEditorProps) {
   const { config, getEntityConfig } = useConfig();
   const { user } = useAuth();
   const locale = useLocale();
-  const { getFormState } = useServerFunctions();
-  const { syncPreference } = usePreferences();
-  const [loaded, setLoaded] = useState<{ data: Data; state: FormState }>();
+  const [instant] = useState(() =>
+    values && Object.hasOwn(values, path) && isInstantField(field)
+      ? rowFormState(values, cellPaths(field, path))
+      : undefined,
+  );
+
   const savedRef = useRef(false);
   const [error, setError] = useState<CellEditorError>();
   const refusedRef = useRef(false);
@@ -458,47 +468,15 @@ export function CellEditor({
     path: `/${collectionSlug}/${encodeURIComponent(id)}${query}`,
   });
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void (async () => {
-      try {
-        const [response, docPreferences] = await Promise.all([
-          fetch(action, { credentials: 'include', signal: controller.signal }),
-          primeDocPreferences({
-            apiRoute,
-            collectionSlug,
-            id,
-            signal: controller.signal,
-            syncPreference,
-          }),
-        ]);
-
-        if (!response.ok) throw new Error(response.statusText);
-
-        const data = (await response.json()) as Data;
-
-        const { state } = await getFormState({
-          collectionSlug,
-          data,
-          docPermissions: permissions,
-          docPreferences,
-          id,
-          operation: 'update',
-          renderAllFields: true,
-          schemaPath: collectionSlug,
-          signal: controller.signal,
-          skipValidation: true,
-        });
-
-        if (!controller.signal.aborted && state) setLoaded({ data, state });
-      } catch {
-        if (!controller.signal.aborted) onDone('cancel');
-      }
-    })();
-
-    return () => controller.abort();
-  }, [action, apiRoute, collectionSlug, getFormState, id, onDone, permissions, syncPreference]);
+  const loaded = useCellRecord({
+    action,
+    apiRoute,
+    collectionSlug,
+    id,
+    instant,
+    onDone,
+    permissions,
+  });
 
   const paths = useMemo(() => pathsKey.split('\n'), [pathsKey]);
 
@@ -575,7 +553,6 @@ export function CellEditor({
             .filter(Boolean)
             .join(' ')}
           disableSuccessStatus
-          handleResponse={handleResponse}
           initialState={loaded.state}
           schemaPath={collectionSlug}
         >
@@ -589,6 +566,7 @@ export function CellEditor({
             initialText={initialText}
             pendingDone={pendingDone}
             onDone={onDone}
+            onResponse={handleResponse}
             parentPath={parentPath}
             paths={paths}
             permissions={fieldPermissionsAt(permissions, parentPath)}

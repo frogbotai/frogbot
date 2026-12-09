@@ -445,5 +445,21 @@ export function countFilters(
   where: unknown,
   kindOf: (field: string) => FilterKind | undefined,
 ): number {
-  return whereState(where, kindOf).rows.filter((row) => rowWhere(row, kindOf(row.field))).length;
+  return whereState(where, kindOf).rows.reduce((total, row) => {
+    if (row.raw) return total + leafCount(row.raw);
+
+    return rowWhere(row, kindOf(row.field)) ? total + 1 : total;
+  }, 0);
+}
+
+function leafCount(where: unknown): number {
+  if (!isRecord(where)) return 0;
+
+  return Object.entries(where).reduce((total, [key, value]) => {
+    if ((key === 'and' || key === 'or') && Array.isArray(value)) {
+      return total + value.reduce((sum: number, item) => sum + leafCount(item), 0);
+    }
+
+    return total + (isRecord(value) ? Math.max(Object.keys(value).length, 1) : 1);
+  }, 0);
 }

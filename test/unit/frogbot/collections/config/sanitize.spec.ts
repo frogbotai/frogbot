@@ -70,3 +70,24 @@ describe('sanitizeCollection upload', () => {
     expect(upload(false)).toBe(false);
   });
 });
+
+describe('sanitizeCollection query presets', () => {
+  it('warns once per collection that turns on query presets, and never for the others', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const build = (slug: string, enableQueryPresets?: boolean) =>
+      sanitizeCollection({ slug, enableQueryPresets, fields: [] }, vi.fn(), {
+        resolveFrogBot: vi.fn(),
+      });
+
+    build('presetTasks', true);
+    build('presetTasks', true);
+    build('plainTasks');
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      "[frogbot] Collection 'presetTasks' sets enableQueryPresets. FrogBot views don't support query presets: they show on the list view only and don't save its sort.",
+    );
+
+    warn.mockRestore();
+  });
+});

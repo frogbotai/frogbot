@@ -15,10 +15,15 @@ export const ROW_HEIGHT_RANGE = { max: 128, min: 28 } as const;
 /** Column widths in pixels, keyed by column accessor. */
 export type ColumnWidths = Record<string, number>;
 
+/** The phone list's layout, chosen per person per view. */
+export type PhoneLayout = 'rows' | 'table';
+
 /** The list grid's setup: the row height, and the widths people set and the type defaults. */
 export type GridSettings = {
   /** Each active column's width from its field type. */
   defaultWidths: ColumnWidths;
+  /** How the list shows below 768px: two-line rows, or the table scrolled sideways. */
+  phoneLayout: PhoneLayout;
   rowHeight: RowHeightValue;
   /** The height the view starts at, from its `rowHeight`. */
   startHeight: RowHeightValue;
@@ -151,6 +156,7 @@ export function readGridSettings(
 
   return {
     defaultWidths,
+    phoneLayout: value.phoneLayout === 'table' ? 'table' : 'rows',
     rowHeight: isRowHeight(value.rowHeight) ? value.rowHeight : startHeight,
     startHeight,
     ...(titleColumn ? { titleColumn } : {}),

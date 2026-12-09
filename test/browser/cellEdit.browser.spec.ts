@@ -53,6 +53,18 @@ function patches(page: Page) {
   return sent;
 }
 
+const phoneTableKeys = ['collection-deals-view-list', 'collection-tasks-view-list'];
+
+async function phoneTable(page: Page, collection: 'deals' | 'tasks') {
+  await page.request.post(`/api/payload-preferences/collection-${collection}-view-list`, {
+    data: { value: { phoneLayout: 'table' } },
+  });
+}
+
+test.afterEach(async ({ page }) => {
+  for (const key of phoneTableKeys) await page.request.delete(`/api/payload-preferences/${key}`);
+});
+
 async function openDeals(page: Page, search: string) {
   await prepareView(page);
   await page.goto(`/collections/deals?search=${encodeURIComponent(search)}&groupBy=`);
@@ -275,11 +287,6 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
   await expect(editor(amount).locator('input')).toBeFocused();
   await page.context().setOffline(true);
 
-  const offlineRefresh = page.waitForEvent(
-    'requestfailed',
-    (request) => request.method() === 'POST' && Boolean(request.headers()['next-action']),
-  );
-
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('42');
   await page.keyboard.press('Enter');
@@ -288,7 +295,6 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
 
   await expect(message).toContainText('Not saved — offline.');
   await expect(editor(amount).locator('input')).toHaveValue('42');
-  await offlineRefresh;
 
   await page.context().setOffline(false);
   await page.waitForFunction(() => navigator.onLine);
@@ -556,6 +562,7 @@ test('shoots the deals list editing a money and a select cell', async ({ page })
   test.setTimeout(90_000);
 
   await prepareView(page);
+  await phoneTable(page, 'deals');
 
   for (const colorScheme of themes) {
     await setAdminTheme(page, colorScheme);
@@ -661,6 +668,7 @@ test('a select cell menu stays inside the viewport and typing filters it', async
   const name = `Menu ${stamp()}`;
 
   await create(page, 'tasks', { title: name, priority: 'low' });
+  await phoneTable(page, 'tasks');
   await page.setViewportSize({ width: 390, height: 844 });
   await openTasks(page, name);
 

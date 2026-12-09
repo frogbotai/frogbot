@@ -104,6 +104,7 @@ function frame({
   return (
     <CollectionViewFrame
       collectionSlug={collectionSlug}
+      createLabel="New task"
       enableColumns
       hasCreateButton={false}
       hasCreatePermission
