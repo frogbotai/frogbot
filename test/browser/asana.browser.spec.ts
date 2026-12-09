@@ -635,6 +635,8 @@ test.describe('views and shell', () => {
     for (const task of restore.splice(0)) {
       await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: task.completed } });
     }
+
+    await page.request.delete('/api/payload-preferences/dashboard-layout');
   });
 
   test('the dashboard opens on a greeting, My tasks and Projects, with no collection cards', async ({
@@ -741,6 +743,78 @@ test.describe('views and shell', () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+  });
+
+  test('a saved layout’s data.fields picks the row facts', async ({ page }) => {
+    await prepareView(page);
+
+    const rows = page.locator('.fb-query-widget .fb-list__item');
+    const layout = (fields: string[]) =>
+      page.request.post('/api/payload-preferences/dashboard-layout', {
+        data: {
+          value: {
+            layouts: [
+              {
+                id: 'collection-query-0',
+                data: {
+                  title: 'Picked facts',
+                  relatedCollection: 'tasks',
+                  sortField: 'dueDate',
+                  sortDirection: 'asc',
+                  limit: 8,
+                  fields,
+                },
+                maxWidth: 'full',
+                minWidth: 'x-small',
+                width: 'large',
+              },
+            ],
+          },
+        },
+      });
+
+    await page.setViewportSize({ width: 1600, height: 1000 });
+
+    expect((await layout(['status'])).ok()).toBe(true);
+    await page.goto('/');
+    await expect(page.locator('.fb-query-widget').getByText('Picked facts')).toBeVisible();
+    await expect(rows.first().locator('.fb-query-widget__fact--select')).toBeVisible();
+    await expect(page.locator('.fb-query-widget__context')).toHaveCount(0);
+
+    expect((await layout(['project'])).ok()).toBe(true);
+    await page.reload();
+    await expect(rows.first().locator('.fb-query-widget__context')).toBeVisible();
+    await expect(page.locator('.fb-query-widget__fact--select')).toHaveCount(0);
+  });
+
+  test('dashboard rows stay on one line in a widget 480px wide and up', async ({ page }) => {
+    await prepareView(page);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto('/');
+
+    const rows = page.locator('.fb-query-widget .fb-list__item');
+
+    await expect(rows.first().locator('.fb-query-widget__context')).toBeVisible();
+
+    for (const width of [480, 500, 540, 600]) {
+      await page.locator('.fb-query-widget__content').evaluate((element, w) => {
+        element.style.boxSizing = 'content-box';
+        element.style.width = `${w}px`;
+      }, width);
+
+      const measured = await rows.evaluateAll((items) =>
+        items.map((item) => ({
+          height: item.getBoundingClientRect().height,
+          meta: item.querySelector('.fb-list__meta')!.getBoundingClientRect().top,
+          title: item.querySelector('.fb-list__title')!.getBoundingClientRect().top,
+        })),
+      );
+
+      for (const row of measured) {
+        expect(row.height, `${width}px`).toBeLessThanOrEqual(40);
+        expect(row.meta - row.title, `${width}px`).toBeLessThanOrEqual(8);
+      }
+    }
   });
 
   test('the Projects widget lists each project with open and overdue counts and a progress bar', async ({
