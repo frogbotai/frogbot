@@ -59,7 +59,13 @@ test('a phone shows each record as a two-line row, with no sideways scroll', asy
   const metaBox = await meta.boundingBox();
 
   expect(titleBox && rowBox && metaBox).toBeTruthy();
-  expect(rowBox!.height).toBeLessThanOrEqual(72);
+
+  for (const box of await rows(page).evaluateAll((all) =>
+    all.map((row) => row.getBoundingClientRect().height),
+  )) {
+    expect(box).toBeLessThanOrEqual(72);
+  }
+
   expect(metaBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height - 1);
   expect(
     await page.evaluate(
