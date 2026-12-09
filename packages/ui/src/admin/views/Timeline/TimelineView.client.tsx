@@ -30,7 +30,7 @@ import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
-import { getPath, mergePaths, setPath, toCellData } from '../cells.js';
+import { getDatePath, getPath, mergePaths, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { type Translate } from '../notify.js';
@@ -65,13 +65,6 @@ export type TimelineRow = Record<string, unknown> & {
 
 const LIMIT = 1000;
 const DAY = 86_400_000;
-
-function readDate(row: Record<string, unknown>, path: string | undefined): string | undefined {
-  if (!path) return undefined;
-  const value = getPath(row, path);
-
-  return typeof value === 'string' && value ? value : undefined;
-}
 
 export function TimelineViewClient({
   Bar,
@@ -156,6 +149,7 @@ export function TimelineViewClient({
   const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
   const { serverFunction } = useServerFunctions();
+  const savedBands = JSON.stringify([initialCollapsed, initialBandWidth ?? null]);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [bandWidth, setBandWidth] = useState(initialBandWidth);
   const [pending, setPending] = useState<{ band: string; range: TimelineCreateRange }>();
@@ -164,6 +158,13 @@ export function TimelineViewClient({
   useEffect(() => {
     if (!creating) setPending(undefined);
   }, [creating]);
+
+  useEffect(() => {
+    const [saved, width] = JSON.parse(savedBands) as [string[], null | number];
+
+    setCollapsed(saved);
+    setBandWidth(width ?? undefined);
+  }, [savedBands]);
 
   const remember = (patch: Record<string, unknown>) =>
     void patchPreference({
@@ -192,9 +193,9 @@ export function TimelineViewClient({
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
     ...row,
     color: color ? barColor(getPath(row, color)) : undefined,
-    end: readDate(row, end),
+    end: getDatePath(row, end),
     id: String(row.id),
-    start: readDate(row, start),
+    start: getDatePath(row, start),
   });
 
   const toRange = (value: string, zone: string): RecordRange => {
@@ -340,7 +341,7 @@ export function TimelineViewClient({
     getBandControlsKey(collectionSlug, viewSlug),
     bands?.length
       ? {
-          collapseAll: () => fold(bands.map((band) => band.key)),
+          collapseAll: () => fold([...new Set([...collapsed, ...bands.map((band) => band.key)])]),
           expandAll: () => fold([]),
         }
       : undefined,

@@ -366,9 +366,15 @@ function checkCollapsed(
     return;
   }
 
-  const match = view.groupBy ? matchPath(collection, view.groupBy) : undefined;
+  if (!view.groupBy) {
+    problems.push(`${prefix} collapsed needs groupBy, because only grouped ${unit}s can fold.`);
 
-  if (!match?.ok || !match.field) return;
+    return;
+  }
+
+  const match = matchPath(collection, view.groupBy);
+
+  if (!match.ok || !match.field) return;
 
   const values = columnValues(match.field);
 

@@ -190,6 +190,9 @@ describe('view config validation', () => {
     expect(
       problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: 'done' })[0],
     ).toContain('collapsed must be a list of band values.');
+    expect(problems({ type: 'timeline', start: 'due', collapsed: ['done'] })).toEqual([
+      '[frogbot] Collection "tasks" timeline view "timeline" collapsed needs groupBy, because only grouped bands can fold.',
+    ]);
   });
 
   it('checks the list row color and starting row height', () => {

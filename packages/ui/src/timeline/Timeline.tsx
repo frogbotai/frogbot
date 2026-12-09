@@ -32,7 +32,7 @@ import {
   todayKey,
 } from './core.js';
 import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
-import { BAR_GAP, LABEL_GAP } from './labels.js';
+import { BAR_GAP } from './labels.js';
 import { getTicks } from './ticks.js';
 import { TimelineBandLabel, TimelineBandResizer } from './TimelineBandLabel.js';
 import { TimelineBandGhosts } from './TimelineGhost.js';
@@ -41,7 +41,6 @@ import type { TimelineBand, TimelineProps } from './timelineProps.js';
 import { TimelineScale } from './TimelineScale.js';
 import {
   bandHeight,
-  BAR_HEIGHT,
   barParts,
   getSkeletonBars,
   HEADER_HEIGHT,
@@ -60,7 +59,7 @@ import {
   useTrackMetrics,
 } from './useTimelineLayout.js';
 import { useFillHeight, useTimelineViewport } from './useTimelineViewport.js';
-import { isInWindow, type TimelineWindow, visibleWindow } from './window.js';
+import { isBarInWindow, isInWindow, visibleWindow } from './window.js';
 
 export { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 export type { TimelineBand, TimelineProps } from './timelineProps.js';
@@ -199,7 +198,14 @@ export function Timeline<T extends TimelineItem>({
   const press = (item: T, kind: 'move' | TimelineEdge) => (pointer: PointerEvent<HTMLElement>) => {
     if (kind !== 'move') pointer.stopPropagation();
     card.close();
-    timeline.begin(item, kind, pointer, dayWidth);
+
+    timeline.begin(
+      item,
+      kind,
+      pointer,
+      dayWidth,
+      pointer.currentTarget.closest('.frog-timeline__bar'),
+    );
   };
 
   const open = (item: T) => (event: MouseEvent | KeyboardEvent) => {
@@ -306,21 +312,11 @@ export function Timeline<T extends TimelineItem>({
   const marked = dragged ?? drawn ?? hoveredBar;
 
   const area = visibleWindow(viewport);
-  const reach = (bar: TimelineBarLayout<T>) =>
-    bar.left + bar.width + (bar.outside && bar.labelRoom > 0 ? LABEL_GAP + bar.labelRoom : 0);
-
-  const shownBars = (bars: TimelineBarLayout<T>[], top: number, view?: TimelineWindow) =>
-    bars.filter((bar) => {
-      if (timeline.drag?.id === bar.item.id || isCurrent?.(bar.item)) return true;
-      const rowTop = top + TRACK_PADDING + bar.row * ROW_HEIGHT;
-
-      return isInWindow(view, {
-        bottom: rowTop + BAR_HEIGHT,
-        left: bar.left,
-        right: reach(bar),
-        top: rowTop,
-      });
-    });
+  const shownBars = (bars: TimelineBarLayout<T>[], top: number) =>
+    bars.filter(
+      (bar) =>
+        timeline.drag?.id === bar.item.id || isCurrent?.(bar.item) || isBarInWindow(area, bar, top),
+    );
 
   let bandTop = HEADER_HEIGHT;
 
@@ -480,9 +476,7 @@ export function Timeline<T extends TimelineItem>({
                                     }
                                   />
                                 ))
-                            : shownBars(laid.bars, top, area).map((bar) =>
-                                renderTimelineBar(bar, index),
-                              )}
+                            : shownBars(laid.bars, top).map((bar) => renderTimelineBar(bar, index))}
                       {measured && !folded && !loading ? (
                         <TimelineBandGhosts
                           band={band.key}
