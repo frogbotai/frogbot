@@ -82,7 +82,6 @@ export {
   type CalendarDropData,
   type CalendarPlacement,
   type CalendarResizeEdge,
-  createCalendarDay,
   createCalendarRange,
   isCalendarNoopDrop,
   moveCalendarEvent,
