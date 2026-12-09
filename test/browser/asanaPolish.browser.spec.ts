@@ -132,14 +132,17 @@ test('list rows stay on one line with the panel open, and the table scrolls side
   expect((await titleCell.boundingBox())!.width).toBeGreaterThanOrEqual(200);
 });
 
-test('the board toolbar’s Sort pill fits its label at 760px', async ({ page }) => {
+test('the board toolbar keeps one row at 760px', async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 900 });
   await page.goto('/collections/tasks/board');
 
-  const sort = page.locator('.list-controls__toggle-sort');
+  const controls = page.locator('.view-controls');
 
-  await expect(sort).toBeVisible();
-  expect((await sort.boundingBox())!.width).toBeLessThan(120);
+  await expect(page.locator('.fb-phone-tools, .list-controls').first()).toBeVisible();
+  expect((await controls.boundingBox())!.height).toBeLessThanOrEqual(48);
+  expect(await controls.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+    true,
+  );
 });
 
 test('timeline bars are never slivers or empty, and inside labels end in an ellipsis', async ({

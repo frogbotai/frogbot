@@ -24,6 +24,7 @@ import type { ViewTab } from '../../elements/ViewTabs/index.client.js';
 import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
 import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
+import type { ViewDefaults } from '../controls/toolbarState.js';
 import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';
@@ -42,7 +43,7 @@ import {
   type ListGridSettings,
   useListGrid,
 } from './grid/ListGrid.client.js';
-import { RowHeightControl } from './grid/RowHeightControl.client.js';
+import { RowHeightOptions } from './grid/RowHeightOptions.client.js';
 import { ListDoneChecks } from './ListDoneChecks.client.js';
 import type { ListEmpty } from './listEmpty.js';
 import { ListErrorBoundary } from './ListErrorBoundary.client.js';
@@ -98,6 +99,8 @@ export type ListFrameClientProps = {
   summary?: ListFrameSummary;
   tabs: ViewTab[];
   Toolbar?: ReactNode[];
+  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
+  viewDefaults?: ViewDefaults;
   /** The list view's own actions and Reset to default, in the menu on its tab. */
   viewMenuItems?: ReactNode[];
   viewSlug?: string;
@@ -431,6 +434,7 @@ function ListFrameInner({
             renderedFilters: listProps.renderedFilters,
             resolvedFilterOptions: listProps.resolvedFilterOptions,
           }}
+          displayOptions={grid ? <RowHeightOptions /> : undefined}
           enableColumns
           Footer={footer}
           hasCreatePermission={listProps.hasCreatePermission}
@@ -455,7 +459,6 @@ function ListFrameInner({
             grid
               ? [
                   ...(frame.Toolbar ?? []),
-                  <RowHeightControl key="row-height" />,
                   <ListResetView
                     adjusted={adjusted}
                     collectionSlug={collectionSlug}

@@ -361,16 +361,21 @@ export default buildConfig({
     cellAccess,
     {
       slug: timesheetsSlug,
+      enableQueryPresets: true,
       admin: {
         useAsTitle: 'title',
         views: [
           { type: 'board', components: { actions: ['/components/BoardAction#TimesheetAction'] } },
+          { type: 'list' },
+          { type: 'calendar', start: 'day' },
+          { type: 'timeline', start: 'day' },
         ],
       },
       versions: { drafts: true },
       fields: [
         { name: 'title', type: 'text', required: true },
         durationField({ name: 'logged', format: 'h:mm' }),
+        { name: 'day', type: 'date' },
       ],
     },
   ],

@@ -17,6 +17,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
 import { CreateDefaultsProvider } from './controls/createDefaults.client.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
+import type { ViewDefaults } from './controls/toolbarState.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
 import { ListSkeleton } from './List/ListSkeleton.js';
 import { RecordPanel } from './panel/RecordPanel.client.js';
@@ -45,6 +46,8 @@ export type CollectionViewFrameProps = {
   /** The create button's label, `New task`. */
   createLabel: string;
   Description?: ReactNode;
+  /** The view's own choices for the toolbar's `Display` menu, such as the list's row height. */
+  displayOptions?: ReactNode;
   enableColumns: boolean;
   enableSort?: boolean;
   /** Below the view, such as the list's page controls. */
@@ -70,6 +73,8 @@ export type CollectionViewFrameProps = {
   TitleActions?: ReactNode[];
   Toolbar?: ReactNode[];
   type: string;
+  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
+  viewDefaults?: ViewDefaults;
   /** The active view's own actions, in the menu on its tab. */
   viewMenuItems?: ReactNode[];
   viewType?: ViewTypes;
@@ -206,7 +211,10 @@ function Frame(props: CollectionViewFrameProps) {
           beforeActions={props.Toolbar}
           collectionConfig={collectionConfig}
           collectionSlug={props.collectionSlug}
+          disableQueryPresets
+          displayOptions={props.displayOptions}
           enableColumns={props.enableColumns}
+          enableGroupBy={props.type !== 'calendar'}
           enableSort={props.enableSort}
           hasCreatePermission={false}
           hasDeletePermission={props.hasDeletePermission}
@@ -221,6 +229,7 @@ function Frame(props: CollectionViewFrameProps) {
           listMenuItems={menu.length ? menu : undefined}
           manualSortField={props.manualSortField}
           newDocumentURL={props.newDocumentURL}
+          viewDefaults={props.viewDefaults}
           viewType={props.viewType}
           {...props.controls}
         />

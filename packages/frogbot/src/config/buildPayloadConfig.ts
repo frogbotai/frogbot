@@ -69,8 +69,15 @@ const FROGBOT_TRANSLATIONS = {
   chatDetail_focus: 'Focus',
   chatDetail_normal: 'Normal',
   chatDetail_verbose: 'Verbose',
+  clearFilters: 'Clear filters',
+  clearGrouping: 'Clear grouping',
+  clearSort: 'Clear sort',
   continueWith: 'Continue with {{label}}',
+  display: 'Display',
+  group: 'Group',
   or: 'or',
+  rowHeight: 'Row height',
+  openSearch: 'Search',
   signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
   signInSignUpClosed: "This app doesn't let new people sign up. Ask an admin to add you.",
   signInUnverifiedEmail: 'Verify your email with the provider, then try again.',
@@ -111,6 +118,8 @@ const FROGBOT_TRANSLATIONS = {
   toastUnchecked: '{{field}} unchecked',
   toastUndoing: 'Undoing…',
   toastUnreachable: "Couldn't reach the server",
+  view: 'View',
+  viewOptions: 'View options',
 };
 
 export function buildPayloadConfig({

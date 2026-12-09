@@ -153,7 +153,7 @@ The following options are available:
 | `disableBulkDelete` | `boolean` | `false` | Disables bulk delete in the admin panel and the REST API. |
 | `disableBulkEdit` | `boolean` | `false` | Disables bulk edit in the admin panel and the REST API. |
 | `disableDuplicate` | `boolean` | `false` | Hides the **Duplicate** button and makes `duplicate` fail in every API. |
-| `enableQueryPresets` | `boolean` | `false` | Lets users save and share list filters, columns, and sorts for this collection. Configure access with the root [`queryPresets`](/configuration/overview#query-presets). |
+| `enableQueryPresets` | `boolean` | `false` | Saved list presets that people share: filters, columns and grouping, but not sort. FrogBot views are configured in code and don't support them: the preset bar shows on the list view only, never on a board, calendar, timeline or gallery, and startup prints a warning. Configure access with the root [`queryPresets`](/configuration/overview#query-presets). |
 | `endpoints` | `Endpoint[]` | — | Custom REST routes under this collection's path. [More details](/rest-api/overview#custom-endpoints). |
 | `hierarchy` | `boolean \| HierarchyConfig` | `false` | Makes records nest under each other, with parent fields and generated paths. `folders` and `tags` are presets of it. |
 | `tags` | `boolean \| TagsConfig` | `false` | Makes this collection a tag tree that other collections link to with `createTagField({ relationTo })`. Can't be combined with `folders` or `hierarchy`. |
@@ -245,7 +245,10 @@ Every view renders in one frame:
 
 - The collection title.
 - A row of view tabs under the title.
-- One toolbar: search, Filters, Group by, Columns, Sort, and the create button named for the record (**New task** from `labels.singular`), in the same order on every view. It opens the record panel to create a record, or the create page when the collection has no panel; on a calendar the new record starts on the selected day at the next round hour.
+- One toolbar row on every view: search, the view's `toolbar` components, **Filters**, **Group**, **Sort** where the view sorts, **Display** (the list's row height, and the columns a view shows, each turned on or off and dragged by its handle to reorder), and the create button named for the record (**New task** from `labels.singular`). The create button opens the record panel, or the create page when the collection has no panel; on a calendar the new record starts on the selected day at the next round hour.
+- An active filter, grouping or sort shows on its button, as `Filters · 2`, `Group by Assignee` or `Sort · Due date`, with a clear button that removes the filters, or returns the grouping and sort to the view's `groupBy` and `defaultSort`. A board's manual order is no sort.
+- Below 900px of toolbar width the buttons keep only their icons, with a dot on an active one and the label in the tooltip; search shrinks to an icon that widens when focused. An open record panel counts, because the toolbar measures itself, not the window.
+- Below 640px the phone toolbar takes over: a search icon that opens a full-width search, **Filter**, **View options** and a square create button. **View options** opens a bottom sheet with Group, Sort, Display, the view's `toolbar` components and the toolbar menu's items. The toolbar's own words, such as **View options**, **Display**, **Row height** and **Clear filters**, are the `frogbot` translation keys (`viewOptions`, `display`, `rowHeight`, `clearFilters`), which an app can override per language in `i18n.translations`.
 - The view's slots and its empty state.
 
 The array order sets the tab order. The first view, of any type, is the collection's default: it opens at `/collections/<slug>`, and every other view opens at `/collections/<slug>/<viewSlug>`. A collection can have at most one list view, in any position, so a collection can open on a board and still have a List tab. Relationship drawers always show the list.
@@ -327,7 +330,7 @@ These shell slots are shared by list, board, gallery, calendar, timeline, and cu
 | Property | Type | Required / default | Behavior |
 | --- | --- | --- | --- |
 | `actions` | `FrogBotComponent[]` | No; `[]` | Renders in the page header, top right, on every view type. |
-| `toolbar` | `FrogBotComponent[]` | No; `[]` | Renders in the toolbar, before Filters, on every view type. Below the small breakpoint it moves into a row under the toolbar. Not shown in relationship drawers. |
+| `toolbar` | `FrogBotComponent[]` | No; `[]` | Renders in the toolbar, before Filters, on every view type. In the phone toolbar (below 640px of toolbar width) it moves into the **View options** sheet. Not shown in relationship drawers. |
 | `menuItems` | `FrogBotComponent[]` | No; `[]` | Adds entries to the view menu on the open view's tab, before **Reset to default**. A list's entries stay in the toolbar's menu, with collection actions such as Export. |
 | `beforeView` | `FrogBotComponent[]` | No; `[]` | Renders inside the frame before the header. |
 | `afterView` | `FrogBotComponent[]` | No; `[]` | Renders inside the frame after the view body. |
@@ -576,7 +579,7 @@ The following options are available:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `CreateButton` | `FrogBotComponent` | Built-in **New task** | Replaces the create button named for the record in the toolbar and the list view's empty state, on every view type. It renders whatever `create` access says and receives `hasCreatePermission`; `create` access still governs REST and GraphQL create, the document view and relationship drawers. Below the small breakpoint it follows `toolbar`. [More details](/custom-components/list-view#createbutton). |
+| `CreateButton` | `FrogBotComponent` | Built-in **New task** | Replaces the create button named for the record in the toolbar and the list view's empty state, on every view type. It renders whatever `create` access says and receives `hasCreatePermission`; `create` access still governs REST and GraphQL create, the document view and relationship drawers. In the phone toolbar it shows as a square icon button. [More details](/custom-components/list-view#createbutton). |
 | `Description` | `FrogBotComponent` | Built-in description | Replaces the collection description. [More details](/custom-components/list-view#description). |
 | `edit` | `object` | — | Edit View component slots. [More details](#edit-view-options). |
 | `panel` | `RecordPanelComponents` | — | Record side panel slots: `actions`, `beforeFields`, `afterFields`, `footer`, `Header` and `Component`. [More details](/admin/record-panel#components). |

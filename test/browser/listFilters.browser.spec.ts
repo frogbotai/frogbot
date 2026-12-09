@@ -195,11 +195,12 @@ test.describe('a config change reaches a user with a stored setup', () => {
     await expect(resetView(page)).toBeHidden();
   });
 
-  test('shows "Reset view" on a phone screen', async ({ page }) => {
+  test('shows "Reset view" in the phone toolbar\'s View options', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.request.post(viewPreference, { data: { value: { sort: '-dueDate' } } });
 
     await page.goto('/collections/tasks');
+    await page.locator('#view-options').click();
     await expect(resetView(page)).toBeInViewport();
 
     await resetView(page).click();
