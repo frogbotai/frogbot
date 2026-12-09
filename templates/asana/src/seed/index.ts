@@ -162,9 +162,16 @@ function paragraph(text: string) {
 }
 
 function daysFrom(today: Date, days: number | undefined): string | undefined {
-  return days === undefined
-    ? undefined
-    : new Date(today.getTime() + days * DAY).toISOString();
+  if (days === undefined) return undefined;
+
+  const noon = Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate(),
+    12,
+  );
+
+  return new Date(noon + days * DAY).toISOString();
 }
 
 /** Whether the app already has the starter's records; Seed only fills an empty app. */

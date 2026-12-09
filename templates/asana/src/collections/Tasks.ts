@@ -85,7 +85,10 @@ export const Tasks: CollectionConfig = {
     {
       name: 'dueDate',
       type: 'date',
-      admin: { placeholder: 'No due date' },
+      admin: {
+        date: { pickerAppearance: 'dayOnly' },
+        placeholder: 'No due date',
+      },
     },
     {
       name: 'description',
@@ -108,7 +111,10 @@ export const Tasks: CollectionConfig = {
     {
       name: 'startDate',
       type: 'date',
-      admin: { placeholder: 'No start date' },
+      admin: {
+        date: { pickerAppearance: 'dayOnly' },
+        placeholder: 'No start date',
+      },
     },
     {
       name: 'parent',
