@@ -92,6 +92,18 @@ describe('resizeDays (128)', () => {
     ).toEqual({ end: timed.end, start: '2026-12-09T05:00:00.000Z' });
   });
 
+  it('keeps a one-day timed bar whose end time is before its start time the right way round', () => {
+    const late = { end: '2026-12-09T15:00:00.000Z', start: '2026-12-07T20:00:00.000Z' };
+
+    expect(
+      resizeDays({ day: '2026-12-07', edge: 'end', event: late, timeZone: 'America/New_York' }),
+    ).toEqual({ end: '2026-12-08T05:00:00.000Z', start: late.start });
+
+    expect(
+      resizeDays({ day: '2026-12-09', edge: 'start', event: late, timeZone: 'America/New_York' }),
+    ).toEqual({ end: late.end, start: '2026-12-09T05:00:00.000Z' });
+  });
+
   it('reads the days a bar covers', () => {
     expect(barDays(timed, { timeZone: 'America/New_York' })).toEqual(['2026-12-07', '2026-12-09']);
   });

@@ -153,6 +153,7 @@ export function EventChip<T extends CalendarEvent>({
               key={edge}
               onClick={(click) => click.stopPropagation()}
               onMouseDown={(mouse) => mouse.stopPropagation()}
+              onTouchStart={(touch) => touch.stopPropagation()}
               onPointerDown={resize(edge)}
               type="button"
             />

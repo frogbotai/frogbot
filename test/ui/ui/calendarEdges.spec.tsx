@@ -81,7 +81,7 @@ describe('edge auto-scroll loop (115)', () => {
 });
 
 describe('side-edge paging (115 rule 4)', () => {
-  it('pages after 600 ms at a side, then every 700 ms, and stops away from it', () => {
+  it('pages after 600 ms at a side, then every 700 ms, and never off the calendar', () => {
     vi.useFakeTimers();
     const area = document.createElement('div');
 
@@ -106,6 +106,13 @@ describe('side-edge paging (115 rule 4)', () => {
     expect(onPage).toHaveBeenCalledTimes(2);
 
     result.current.move({ x: 500, y: 300 });
+    vi.advanceTimersByTime(2000);
+
+    expect(onPage).toHaveBeenCalledTimes(2);
+
+    result.current.move({ x: 50, y: 300 });
+    vi.advanceTimersByTime(2000);
+    result.current.move({ x: 890, y: 700 });
     vi.advanceTimersByTime(2000);
 
     expect(onPage).toHaveBeenCalledTimes(2);
@@ -266,6 +273,79 @@ describe('multi-day bar resize (128)', () => {
 
     expect(onResize).not.toHaveBeenCalled();
     expect(view.container.querySelector('.frog-calendar__edge-time--bar')).toBeNull();
+  });
+
+  it('stretches date-only bars to noon UTC', () => {
+    const onResize = vi.fn();
+    const view = render(
+      <MonthGrid<Row>
+        date="2026-09-07T12:00:00.000Z"
+        dateOnly
+        endDateOnly
+        events={[
+          {
+            end: '2026-09-09T12:00:00.000Z',
+            id: 'trip',
+            start: '2026-09-08T12:00:00.000Z',
+            title: 'Trip',
+          },
+        ]}
+        mode="month"
+        onResize={onResize}
+        renderEvent={(row) => row.title}
+        timeZone="America/Los_Angeles"
+      />,
+    );
+
+    document.elementsFromPoint = () => [
+      view.container.querySelector<HTMLElement>('[data-calendar-day="2026-09-11"]')!,
+    ];
+
+    const handle = view.container.querySelector<HTMLElement>(
+      '.frog-calendar__event--bar .frog-calendar__resize--end',
+    )!;
+
+    fireEvent(handle, pointer('pointerdown', 9, 5));
+
+    act(() => {
+      window.dispatchEvent(pointer('pointermove', 11, 5));
+    });
+
+    expect(view.container.querySelector('.frog-calendar__edge-time--bar')?.textContent).toBe(
+      'Sep 8 – 11 · 4 days',
+    );
+
+    act(() => {
+      window.dispatchEvent(pointer('pointerup', 11, 5));
+    });
+
+    expect(onResize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        end: '2026-09-11T12:00:00.000Z',
+        start: '2026-09-08T12:00:00.000Z',
+      }),
+    );
+  });
+
+  it('a held touch on a handle never also starts a move', () => {
+    vi.useFakeTimers();
+    const { view } = month();
+    const handle = view.container.querySelector<HTMLElement>(
+      '.frog-calendar__event--bar .frog-calendar__resize--end',
+    )!;
+
+    fireEvent(handle, Object.assign(pointer('pointerdown', 9, 5), { pointerType: 'touch' }));
+    fireEvent.touchStart(handle, { touches: [{ clientX: 9, clientY: 5 }] });
+
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+
+    expect(view.container.querySelector('.frog-calendar__event--dragging')).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
   });
 
   it('gives a bar no handles without an end field or edit rights', () => {

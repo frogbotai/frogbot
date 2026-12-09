@@ -314,7 +314,9 @@ export function useCalendar<T extends CalendarEvent>({
   };
 
   const resizeBar = async (change: CalendarChange<T>) => {
-    if (!canResize || !canEdit(change.event)) return;
+    if (!canResize || !canEdit(change.event) || Date.parse(change.end) < Date.parse(change.start)) {
+      return;
+    }
 
     if (
       sameInstant(change.start, change.event.start) &&
