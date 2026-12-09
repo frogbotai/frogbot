@@ -13,15 +13,19 @@ import {
 import { addDays, format } from 'date-fns';
 import type { CSSProperties, ReactNode } from 'react';
 
+import { Skeleton } from '../components/skeleton.js';
 import { AllDayRow } from './AllDayRow.js';
 import { type CalendarEvent, getRangeDays } from './core/index.js';
 import { DayColumn } from './DayColumn.js';
 import { EventChip } from './EventChip.js';
+import { SKELETON_HOURS } from './skeleton.js';
 import { useCalendar, type UseCalendarProps } from './useCalendar.js';
 
 export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   hourHeight?: number;
   isAllDay?: (event: T) => boolean;
+  /** Draws skeleton chips in every day while the first events load. */
+  loading?: boolean;
   renderEvent: (event: T) => ReactNode;
 };
 
@@ -101,6 +105,25 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
               );
             })}
           </div>
+          {props.loading ? (
+            <div
+              aria-hidden
+              className="frog-calendar__skeleton"
+              style={{ gridTemplateColumns: `repeat(${dayCount}, minmax(0, 1fr))` }}
+            >
+              {days.map((day, index) => (
+                <div className="frog-calendar__skeleton-day" key={day.toISOString()}>
+                  {SKELETON_HOURS.filter((_, slot) => (slot + index) % 2 === 0).map((hour) => (
+                    <Skeleton
+                      className="frog-calendar__skeleton-chip"
+                      key={hour}
+                      style={{ height: hourHeight, top: hour * hourHeight }}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
       <DragOverlay>

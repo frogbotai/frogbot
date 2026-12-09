@@ -221,16 +221,11 @@ describe('CollectionViewFrame', () => {
     expect(container.querySelector('.collection-view__toolbar')).toBeNull();
   });
 
-  it('replaces the view with its empty state, or keeps it under the empty state', () => {
-    const { getByText, queryByTestId, rerender } = render(frame({ isEmpty: true }));
+  it('replaces the view with its empty state', () => {
+    const { getByText, queryByTestId } = render(frame({ isEmpty: true }));
 
     expect(getByText('Nothing here')).toBeTruthy();
     expect(queryByTestId('view')).toBeNull();
-
-    rerender(frame({ isEmpty: true, keepViewWhenEmpty: true }));
-
-    expect(getByText('Nothing here')).toBeTruthy();
-    expect(queryByTestId('view')).not.toBeNull();
   });
 
   it('places the slots around the view in the same order on every view', () => {

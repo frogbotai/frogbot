@@ -46,6 +46,8 @@ export type FrameSlots = {
   AfterListTable?: ReactNode;
   BeforeList?: ReactNode;
   BeforeListTable?: ReactNode;
+  /** The view's own `NoResults` component, when it sets one. */
+  CustomNoResults?: ReactNode;
   Description?: ReactNode;
   hasCreateButton: boolean;
   listMenuItems?: ReactNode[];
@@ -184,8 +186,9 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
     ) : undefined);
 
   const label = getTranslation(collectionConfig.labels.singular, i18n);
+  const CustomNoResults = render(slots.NoResults);
   const NoResults =
-    render(slots.NoResults) ??
+    CustomNoResults ??
     (isTrash ? (
       <NoListResults
         description={i18n.t('general:noTrashResults', {
@@ -224,6 +227,7 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
           BeforeList: render(slots.beforeView),
           BeforeListTable: render(slots.beforeTable),
         }),
+    CustomNoResults,
     Description,
     hasCreateButton: Boolean(CreateButton),
     listMenuItems: [

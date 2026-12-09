@@ -11,6 +11,10 @@
     overflow: hidden;
   }
 
+  .frog-timeline__body {
+    position: relative;
+  }
+
   .frog-timeline__scroll {
     max-height: 70vh;
     min-width: 0;
@@ -246,5 +250,16 @@
       font-size: 12px;
       padding: 12px 8px;
     }
+  }
+
+  .frog-timeline__skeleton {
+    position: absolute;
+    height: 26px;
+    margin-left: 2px;
+    pointer-events: none;
+  }
+
+  .frog-timeline--refreshing .frog-timeline__bar {
+    opacity: 0.5;
   }
 }

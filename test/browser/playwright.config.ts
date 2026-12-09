@@ -393,6 +393,7 @@ const testProjects = [
       'calendarTimeZone.browser.spec.ts',
       'timeline.browser.spec.ts',
       'board.browser.spec.ts',
+      'viewStates.browser.spec.ts',
       'boardFirst.browser.spec.ts',
       'cellEditKinds.browser.spec.ts',
       'colorField.browser.spec.ts',

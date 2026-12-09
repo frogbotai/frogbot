@@ -1,4 +1,5 @@
 import { appendQuery } from '../cells.js';
+import { readViewLoadError } from './useViewRecords.js';
 
 export type FindRecordsProps = {
   api: string;
@@ -60,7 +61,7 @@ export async function findRecords<T>({
     signal,
   });
 
-  if (!response.ok) throw new Error(response.statusText);
+  if (!response.ok) throw await readViewLoadError(response);
 
   return (await response.json()) as T;
 }

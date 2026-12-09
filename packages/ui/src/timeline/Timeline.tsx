@@ -16,6 +16,7 @@ import {
 
 import { CalendarHeader } from '../calendar/CalendarHeader.js';
 import { dayKey } from '../calendar/core/index.js';
+import { Skeleton } from '../components/skeleton.js';
 import {
   formatTimelineRange,
   getTimelineRange,
@@ -49,12 +50,20 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   dateOnly?: TimelineDateOnly;
   /** The band an item belongs to, by key. Items in no listed band are not shown. */
   getBand?: (item: T) => string;
+  /** Draws skeleton bars in every band while the first records load. */
+  loading?: boolean;
   onNavigate?: (date: string) => void;
   onOpen?: (item: T, event: MouseEvent | KeyboardEvent) => void;
   onSetScale?: (scale: TimelineScale) => void;
   renderBar: (item: T) => ReactNode;
+  /** Over the tracks, which stay usable around it, such as an empty-range card. */
+  overlay?: ReactNode;
+  /** Dims the bars on screen while newer ones load. */
+  refreshing?: boolean;
   scale: TimelineScale;
   scales?: TimelineScale[];
+  /** Between the header and the tracks, such as a progress bar or an error banner. */
+  status?: ReactNode;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 };
 
@@ -65,6 +74,23 @@ const BAR_GAP = 4;
 const SINGLE_BAND: TimelineBand[] = [{ key: '' }];
 
 type Tick = { first: number; label: string; today: boolean };
+
+/** Three skeleton bars for a band, at offsets and lengths (2 to 6 days) fixed by its key. */
+export function getSkeletonBars(key: string, days: number): { first: number; length: number }[] {
+  let seed = [...key].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const next = () => {
+    seed = (seed * 1_103_515_245 + 12_345) >>> 0;
+
+    return seed / 2 ** 32;
+  };
+
+  return [0, 1, 2].map((row) => {
+    const length = Math.min(days, 2 + Math.floor(next() * 5));
+    const first = Math.floor(((row + next()) / 3) * Math.max(1, days - length));
+
+    return { first, length };
+  });
+}
 
 function getTicks(range: TimelineRange, scale: TimelineScale, today: string): Tick[] {
   return range.days.flatMap((key, index) => {
@@ -201,14 +227,18 @@ export function Timeline<T extends TimelineItem>({
   dateOnly = {},
   getBand = () => bands[0]?.key ?? '',
   items,
+  loading = false,
   onMove,
   onNavigate,
   onOpen,
   onResize,
   onSetScale,
+  overlay,
+  refreshing = false,
   renderBar,
   scale,
   scales = TIMELINE_SCALES,
+  status,
   timeZone,
   weekStartsOn = 0,
 }: TimelineProps<T>) {
@@ -309,7 +339,10 @@ export function Timeline<T extends TimelineItem>({
   };
 
   return (
-    <section className="frog-timeline">
+    <section
+      aria-busy={loading || refreshing || undefined}
+      className={`frog-timeline${refreshing ? ' frog-timeline--refreshing' : ''}`}
+    >
       <CalendarHeader
         date={date}
         label={formatTimelineRange(range)}
@@ -319,66 +352,85 @@ export function Timeline<T extends TimelineItem>({
         setMode={onSetScale}
         timeZone={timeZone}
       />
-      <div className="frog-timeline__scroll">
-        <div
-          className={`frog-timeline__grid${labelled ? '' : ' frog-timeline__grid--unlabeled'}`}
-          ref={tracks}
-          style={
-            {
-              '--frog-timeline-days': days,
-              '--frog-timeline-day-width': `${TIMELINE_DAY_WIDTH[scale]}px`,
-            } as CSSProperties
-          }
-        >
-          <div className="frog-timeline__corner" />
-          <div className="frog-timeline__scale">
-            {ticks.map((tick) => (
-              <span
-                className={`frog-timeline__tick${tick.today ? ' frog-timeline__tick--today' : ''}`}
-                key={tick.first}
-                style={{ left: percent(tick.first, days) }}
-              >
-                {tick.label}
-              </span>
-            ))}
-          </div>
-          {bands.map((band) => {
-            const layout = layoutTimelineBars(
-              timeline.items.filter((item) => getBand(item) === band.key),
-              range,
-              dateOnly,
-              Math.ceil((MIN_BAR_WIDTH + BAR_GAP) / TIMELINE_DAY_WIDTH[scale]),
-            );
-
-            return (
-              <Fragment key={band.key}>
-                <div className="frog-timeline__band-label">
-                  <span className="frog-timeline__band-name">{band.label}</span>
-                </div>
-                <div
-                  className="frog-timeline__track"
-                  data-band={band.key}
-                  style={{ height: Math.max(1, layout.rows) * ROW_HEIGHT + TRACK_PADDING * 2 }}
+      {status}
+      <div className="frog-timeline__body">
+        <div className="frog-timeline__scroll">
+          <div
+            className={`frog-timeline__grid${labelled ? '' : ' frog-timeline__grid--unlabeled'}`}
+            ref={tracks}
+            style={
+              {
+                '--frog-timeline-days': days,
+                '--frog-timeline-day-width': `${TIMELINE_DAY_WIDTH[scale]}px`,
+              } as CSSProperties
+            }
+          >
+            <div className="frog-timeline__corner" />
+            <div className="frog-timeline__scale">
+              {ticks.map((tick) => (
+                <span
+                  className={`frog-timeline__tick${tick.today ? ' frog-timeline__tick--today' : ''}`}
+                  key={tick.first}
+                  style={{ left: percent(tick.first, days) }}
                 >
-                  {ticks.map((tick) => (
-                    <span
-                      className="frog-timeline__line"
-                      key={tick.first}
-                      style={{ left: percent(tick.first, days) }}
-                    />
-                  ))}
-                  {todayIndex >= 0 ? (
-                    <span
-                      className="frog-timeline__today"
-                      style={{ left: percent(todayIndex, days), width: percent(1, days) }}
-                    />
-                  ) : null}
-                  {layout.bars.map(renderTimelineBar)}
-                </div>
-              </Fragment>
-            );
-          })}
+                  {tick.label}
+                </span>
+              ))}
+            </div>
+            {bands.map((band) => {
+              const layout = layoutTimelineBars(
+                timeline.items.filter((item) => getBand(item) === band.key),
+                range,
+                dateOnly,
+                Math.ceil((MIN_BAR_WIDTH + BAR_GAP) / TIMELINE_DAY_WIDTH[scale]),
+              );
+
+              return (
+                <Fragment key={band.key}>
+                  <div className="frog-timeline__band-label">
+                    <span className="frog-timeline__band-name">{band.label}</span>
+                  </div>
+                  <div
+                    className="frog-timeline__track"
+                    data-band={band.key}
+                    style={{
+                      height:
+                        Math.max(loading ? 3 : 1, layout.rows) * ROW_HEIGHT + TRACK_PADDING * 2,
+                    }}
+                  >
+                    {ticks.map((tick) => (
+                      <span
+                        className="frog-timeline__line"
+                        key={tick.first}
+                        style={{ left: percent(tick.first, days) }}
+                      />
+                    ))}
+                    {todayIndex >= 0 ? (
+                      <span
+                        className="frog-timeline__today"
+                        style={{ left: percent(todayIndex, days), width: percent(1, days) }}
+                      />
+                    ) : null}
+                    {loading
+                      ? getSkeletonBars(band.key, days).map(({ first, length }, row) => (
+                          <Skeleton
+                            className="frog-timeline__skeleton"
+                            key={row}
+                            style={{
+                              left: percent(first, days),
+                              top: TRACK_PADDING + row * ROW_HEIGHT,
+                              width: `calc(${percent(length, days)} - ${BAR_GAP}px)`,
+                            }}
+                          />
+                        ))
+                      : layout.bars.map(renderTimelineBar)}
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
         </div>
+        {overlay}
       </div>
     </section>
   );

@@ -38,7 +38,7 @@ Add a board entry to `admin.views` to show documents as cards grouped into colum
 | `afterColumns` | `FrogBotComponent[]` | No; `[]` | Renders after the columns. |
 | `ColumnHeader` | `FrogBotComponent` | No; built-in header | Replaces each column header. See [Column headers](#column-headers). |
 | `Card` | `FrogBotComponent` | No; built-in card | Replaces each card and receives the document as its `row` and `disabled` props. Wrap it in `BoardCard` from `@frogbotai/ui` to keep dragging. |
-| `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the columns when the board's filters or search match no records. An unfiltered empty board shows its columns instead. |
+| `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in empty state above the columns, shown when the board has no records yet or its search or filters match none. The columns stay. |
 
 ```ts
 export const Tasks: CollectionConfig = {
@@ -104,6 +104,10 @@ Users who can create documents in the collection see **+ Add** at the foot of ea
 - Another field is required and has no `defaultValue` and no field-level `beforeValidate` hook. Fields inside arrays and blocks don't count.
 
 When the group field itself is required, **Uncategorized** always opens the form.
+
+## Loading, empty and error states
+
+While cards load, each column shows placeholder cards under its real header, never **No cards**. A search, filter or sort change keeps the cards on screen, dimmed, until the new ones arrive. When nothing matches, a message above the columns says why and offers one step: **Clear search**, **Clear filters**, or **New** when the collection has no records yet. A failed load shows in place with **Retry**: in its column when one column failed, or instead of the board when all did.
 
 ## Collapsing and hiding columns
 

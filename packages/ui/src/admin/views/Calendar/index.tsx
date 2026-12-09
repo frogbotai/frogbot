@@ -127,7 +127,7 @@ export async function CalendarView(input: AdminViewServerProps) {
       columnState={columnState}
       enableSort={false}
       query={initialQuery}
-      keepViewWhenEmpty
+      showEmptyState={false}
       preference={setup.preference}
       preferenceKey={setup.preferenceKey}
       view={calendar}

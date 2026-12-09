@@ -13,6 +13,7 @@ import {
 import { addDays, format } from 'date-fns';
 import type { ReactNode } from 'react';
 
+import { Skeleton } from '../components/skeleton.js';
 import {
   type CalendarCellEvent,
   type CalendarEvent,
@@ -21,18 +22,21 @@ import {
 } from './core/index.js';
 import { EventChip } from './EventChip.js';
 import { MonthMore } from './MonthMore.js';
+import { SKELETON_MONTH_BARS } from './skeleton.js';
 import { type CalendarPlacement, useCalendar, type UseCalendarProps } from './useCalendar.js';
 
 function MonthCell<T extends CalendarEvent>({
   activeId,
   cells,
   date,
+  loading,
   placement,
   renderEvent,
 }: {
   activeId: string | null;
   cells: CalendarCellEvent<T>[];
   date: Date;
+  loading?: boolean;
   placement: CalendarPlacement | null;
   renderEvent: (event: T) => ReactNode;
 }) {
@@ -57,6 +61,11 @@ function MonthCell<T extends CalendarEvent>({
       ref={drop.setNodeRef}
     >
       <span className="frog-calendar__month-date">{format(date, 'd')}</span>
+      {loading
+        ? Array.from({ length: SKELETON_MONTH_BARS }, (_, index) => (
+            <Skeleton aria-hidden className="frog-calendar__skeleton-bar" key={index} />
+          ))
+        : null}
       {visible.map(({ event }) => (
         <EventChip
           cell={key}
@@ -81,6 +90,8 @@ function MonthCell<T extends CalendarEvent>({
 }
 
 export type MonthGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
+  /** Draws skeleton bars in every day while the first events load. */
+  loading?: boolean;
   renderEvent: (event: T) => ReactNode;
 };
 
@@ -114,6 +125,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                 activeId={calendar.activeId}
                 cells={calendar.cells.filter((cell) => cell.cell === key)}
                 date={day}
+                loading={props.loading}
                 placement={calendar.placement}
                 renderEvent={props.renderEvent}
               />

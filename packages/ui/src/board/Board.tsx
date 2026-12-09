@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../components/dropdown-menu.js';
-import { BoardColumn, type BoardColumnInfo } from './BoardColumn.js';
+import { BoardColumn, type BoardColumnInfo, type BoardColumnStatus } from './BoardColumn.js';
 import { hideEmptyNoValue, useBoard, type UseBoardProps } from './useBoard.js';
 
 /** Which columns are collapsed to a strip and which are hidden, by column key. */
@@ -27,12 +27,16 @@ export type BoardColumnState = { collapsed: string[]; hidden: string[] };
 
 export type BoardProps<T> = UseBoardProps<T> & {
   columnState?: BoardColumnState;
+  /** Each column's load state; a column not listed is ready. */
+  columnStatus?: Record<string, BoardColumnStatus>;
   emptyLabel?: string;
   hasMore?: Record<string, boolean>;
   onColumnStateChange?: (state: BoardColumnState) => void;
   onReachEnd?: (key: string) => void;
   renderCard: (row: T) => ReactNode;
   renderColumnEnd?: (column: BoardColumnInfo) => ReactNode;
+  /** What a column whose load failed shows in its body, such as a message and Retry. */
+  renderColumnError?: (column: BoardColumnInfo) => ReactNode;
   renderColumnFooter?: (column: BoardColumnInfo) => ReactNode;
   renderColumnHeader?: (column: BoardColumnInfo, count: number) => ReactNode;
   totals?: Record<string, number>;
@@ -81,6 +85,11 @@ export function Board<T>(props: BoardProps<T>) {
                 count={props.totals?.[column.key]}
                 emptyLabel={props.emptyLabel}
                 end={props.renderColumnEnd?.(info)}
+                error={
+                  props.columnStatus?.[column.key] === 'error'
+                    ? props.renderColumnError?.(info)
+                    : undefined
+                }
                 footer={props.renderColumnFooter?.(info)}
                 getId={props.getId}
                 hasMore={props.hasMore?.[column.key]}
@@ -97,6 +106,7 @@ export function Board<T>(props: BoardProps<T>) {
                 renderCard={props.renderCard}
                 renderColumnHeader={props.renderColumnHeader}
                 rows={column.rows}
+                status={props.columnStatus?.[column.key]}
               />
             );
           })}
