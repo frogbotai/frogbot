@@ -448,6 +448,7 @@ export function TimelineViewClient({
     formatDate,
     getBand,
     groupBy,
+    groupMany,
     normalizeRow,
     nothingDated: records.status === 'ready' && !rows.length,
     remember,

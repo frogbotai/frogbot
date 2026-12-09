@@ -3,15 +3,22 @@
 import { useTranslation } from '@payloadcms/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { mergePaths, setPath } from '../cells.js';
+import { getPath, mergePaths, setPath } from '../cells.js';
 import { type Translate } from '../notify.js';
-import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import {
+  toggleRecord,
+  useRecordPanel,
+  useRecordPanelEvents,
+} from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { TrayDragPill, UnscheduledButton, UnscheduledTray } from './UnscheduledTray.js';
 import { type TrayDrag, useTrayDrag } from './useTrayDrag.js';
 import { useUnscheduled } from './useUnscheduled.js';
+
+const isEmptyValue = (value: unknown) =>
+  value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
 
 /** Where a tray row dropped: the dates it gets, and any other fields the spot sets. */
 export type ScheduleTarget = {
@@ -27,7 +34,7 @@ export type ScheduleRow = { end?: string; id: string; start?: string };
  * beside the grid, the pill that follows a dragged row, and the save when it drops. `locate` turns
  * the pointer and the dragged record into a spot, or nothing off the grid. The drop shows at once, saves through the save
  * queue and offers Undo, which clears the dates (and whatever `also` set) so the record returns to
- * the tray. With `autoOpen`, the tray opens itself once per person and view when nothing in range
+ * the tray. A record dated or deleted in the record panel leaves the tray. With `autoOpen`, the tray opens itself once per person and view when nothing in range
  * has a date but undated records match.
  */
 export function useScheduleTray<T extends ScheduleRow>({
@@ -108,6 +115,16 @@ export function useScheduleTray<T extends ScheduleRow>({
     setOpen(true);
     rememberRef.current?.();
   }, [autoOpened, nothingDated, tray.count]);
+
+  useRecordPanelEvents((event) => {
+    if (event.type === 'deleted') return tray.remove(String(event.id));
+    if (event.type !== 'saved') return;
+    const dated =
+      !isEmptyValue(getPath(event.doc, start)) || (end && !isEmptyValue(getPath(event.doc, end)));
+
+    if (dated) tray.remove(String(event.doc.id));
+    else tray.refresh();
+  });
 
   const describe = (row: T) =>
     row.start && row.end && row.end.slice(0, 10) !== row.start.slice(0, 10)

@@ -17,7 +17,7 @@ const isEmptyValue = (value: unknown) =>
 /**
  * The timeline's Unscheduled tray (308) on the shared tray: a drag from a row onto a band saves the
  * mode's create length from the day under the pointer and, for a band of another group, that
- * group, which Undo puts back. The tray opens itself once per person and view when the range has
+ * group ("No value" clears it), which Undo puts back. The tray opens itself once per person and view when the range has
  * no dated records but undated ones match.
  */
 export function useTimelineTray({
@@ -33,6 +33,7 @@ export function useTimelineTray({
   formatDate,
   getBand,
   groupBy,
+  groupMany,
   normalizeRow,
   nothingDated,
   remember,
@@ -57,6 +58,7 @@ export function useTimelineTray({
   formatDate: (value: string) => string;
   getBand: (row: TimelineRow) => string;
   groupBy?: string;
+  groupMany?: boolean;
   normalizeRow: (doc: Record<string, unknown>) => TimelineRow;
   nothingDated: boolean;
   remember: (patch: Record<string, unknown>) => void;
@@ -93,13 +95,18 @@ export function useTimelineTray({
       const target = dropTarget.current;
 
       if (!target) return undefined;
-      if (!canGroup || !groupBy || target.band === getBand(item)) {
-        return { range: target.range };
-      }
+      const after =
+        !canGroup || !groupBy || target.band === getBand(item)
+          ? {}
+          : target.band === ''
+            ? setPath(groupBy, groupMany ? [] : null)
+            : bandData(target.band);
+
+      if (!groupBy || !Object.keys(after).length) return { range: target.range };
 
       return {
         also: {
-          after: bandData(target.band),
+          after,
           before: setPath(groupBy, getPath(item, groupBy) ?? null),
         },
         range: target.range,
