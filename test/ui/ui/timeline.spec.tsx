@@ -600,15 +600,32 @@ describe('timeline bands and windowing (312, 313)', () => {
     expect(onBandWidth.mock.calls).toEqual([[480], [160], [undefined]]);
   });
 
-  it('renders nothing new while a drag stays inside the same day', async () => {
+  it('saves nothing and puts the width back when a band column drag is cancelled', () => {
+    const onBandWidth = vi.fn();
+    const { container } = renderTimeline({ bandWidth: 240, onBandWidth });
+    const handle = container.querySelector('.frog-timeline__band-resizer') as HTMLElement;
+    const section = container.querySelector('.frog-timeline') as HTMLElement;
+
+    pointer(handle, 'pointerdown', 240);
+    pointer(window, 'pointermove', 400);
+    pointer(window, 'pointercancel', 400);
+
+    expect(onBandWidth).not.toHaveBeenCalled();
+    expect(section.style.getPropertyValue('--frog-timeline-band-width')).toBe('240px');
+  });
+
+  it('renders nothing new while a drag stays inside the same day, including its first move', async () => {
     const renderBar = vi.fn((task: Task) => task.title);
 
     renderTimeline({ onMove: vi.fn(), renderBar });
 
     pointer(bar('Write copy'), 'pointerdown', 100);
-    act(() => pointer(window, 'pointermove', 110));
 
     const after = renderBar.mock.calls.length;
+
+    act(() => pointer(window, 'pointermove', 110));
+
+    expect(bar('Write copy').classList).toContain('frog-timeline__bar--dragging');
 
     act(() => {
       pointer(window, 'pointermove', 115);
@@ -626,6 +643,8 @@ describe('timeline bands and windowing (312, 313)', () => {
       pointer(window, 'pointerup', 100 + DAY_WIDTH);
       await Promise.resolve();
     });
+
+    expect(bar('Write copy').classList).not.toContain('frog-timeline__bar--dragging');
   });
 
   it('draws only the rows near the screen once the scroll box has a size', () => {
