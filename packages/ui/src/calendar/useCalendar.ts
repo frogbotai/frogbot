@@ -3,7 +3,7 @@
 import { TZDate } from '@date-fns/tz';
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core';
 import { addDays } from 'date-fns';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import { DEFAULT_SNAP, moveStart, snapStep } from './core/gesture.js';
@@ -21,7 +21,7 @@ import {
   stepCalendarDate,
   wallTimeToInstant,
 } from './core/index.js';
-import { useSnapKeys } from './useGesture.js';
+import { cancelDrag, useSnapKeys } from './useGesture.js';
 
 /** Where a drop lands: a `day` cell keeps the event's time of day, a `time` slot sets its start. */
 export type CalendarPlacement = { end: string; key: string; kind: 'day' | 'time'; start: string };
@@ -281,7 +281,11 @@ export function useCalendar<T extends CalendarEvent>({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overTime, setOverTime] = useState(false);
   const grab = useRef<number | null>(null);
-  const keys = useSnapKeys();
+  const lastMove = useRef<DragMoveEvent | null>(null);
+  const keys = useSnapKeys(() => {
+    if (lastMove.current) onDragMove(lastMove.current);
+  });
+
   const [activeHeight, setActiveHeight] = useState(0);
   const [placement, setPlacement] = useState<CalendarPlacement | null>(null);
   const placementRef = useRef<CalendarPlacement | null>(null);
@@ -320,6 +324,7 @@ export function useCalendar<T extends CalendarEvent>({
     setActiveHeight(0);
     setOverTime(false);
     grab.current = null;
+    lastMove.current = null;
     place(null);
   };
 
@@ -390,6 +395,7 @@ export function useCalendar<T extends CalendarEvent>({
   };
 
   const onDragMove = (drag: DragMoveEvent) => {
+    lastMove.current = drag;
     const id = String(drag.active.data.current?.eventId ?? drag.active.id);
     const event = displayedEvents.find((candidate) => getId(candidate) === id);
     if (!event || !canEdit(event)) return place(null);
@@ -403,6 +409,14 @@ export function useCalendar<T extends CalendarEvent>({
         : null,
     );
   };
+
+  useEffect(() => {
+    if (activeId === null) return;
+
+    window.addEventListener('blur', cancelDrag);
+
+    return () => window.removeEventListener('blur', cancelDrag);
+  }, [activeId]);
 
   const onDragCancel = reset;
   const onDragEnd = async (drag: DragEndEvent) => {

@@ -10,7 +10,7 @@ import {
   type CalendarResizeEdge,
   resizeCalendarEvent,
 } from './useCalendar.js';
-import { popoverOpen, trackGesture, useSnapKeys } from './useGesture.js';
+import { trackGesture, useOpenAtPress, useSnapKeys } from './useGesture.js';
 
 const LONG_PRESS_MS = 400;
 const LONG_PRESS_TOLERANCE_PX = 6;
@@ -50,8 +50,7 @@ export function useColumnGestures<T extends CalendarEvent>({
   const [draft, setDraft] = useState<CalendarDraft | null>(null);
   const [edge, setEdge] = useState<CalendarResizeEdge | null>(null);
   const redraw = useRef<(() => void) | null>(null);
-  const overlay = useRef(overlayOpen);
-  overlay.current = overlayOpen;
+  const openAtPress = useOpenAtPress(overlayOpen);
   const keys = useSnapKeys(() => redraw.current?.());
   const step = () => snapStep(snap, keys.current);
 
@@ -109,7 +108,7 @@ export function useColumnGestures<T extends CalendarEvent>({
       return;
     }
 
-    if (overlay.current || popoverOpen()) return;
+    if (openAtPress()) return;
 
     const column = pointer.currentTarget;
     const press = {
@@ -182,20 +181,21 @@ export function useColumnGestures<T extends CalendarEvent>({
     };
 
     redraw.current = () => setPreview(at(last));
-    setEdge(resized);
 
     trackGesture({
-      dragging: true,
       element: press.currentTarget as HTMLElement,
       onCancel: stop,
       onDrag: (point) => {
         last = point.y;
+        setEdge(resized);
         redraw.current?.();
       },
-      onEnd: (point) => {
+      onEnd: (point, dragged) => {
         const change = at(point.y);
         stop();
-        resize(event, resized, resized === 'start' ? change.start : change.end, step());
+        if (dragged) {
+          resize(event, resized, resized === 'start' ? change.start : change.end, step());
+        }
       },
       press,
     });

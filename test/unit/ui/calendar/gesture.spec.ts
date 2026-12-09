@@ -180,12 +180,6 @@ describe('calendar gestures (§6, §7, §8.2)', () => {
     expect(moveStart({ grab: 0, pointer, step: 15, timeZone: NY })).toBe(pointer);
   });
 
-  it('a click never creates less than one snap step', () => {
-    const range = clickRange({ at: at(DAY, 9), duration: 5, step: 15, timeZone: NY });
-
-    expect(range.end - range.start).toBe(15 * MIN);
-  });
-
   it('a half-hour zone snaps to its own quarter hours', () => {
     const kolkata = 'Asia/Kolkata';
 

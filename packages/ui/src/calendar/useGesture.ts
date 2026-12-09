@@ -136,6 +136,14 @@ export function trackGesture({
   return cancel;
 }
 
+/**
+ * Cancels the chip drag in progress. dnd-kit's pointer sensors cancel on a window
+ * `visibilitychange` but not on `blur`, so switching windows sends them that event (§8.2).
+ */
+export function cancelDrag() {
+  window.dispatchEvent(new Event('visibilitychange'));
+}
+
 /** Whether a calendar "+N" popover is open: a press on empty grid then only closes it (113 rule 1). */
 export function popoverOpen(): boolean {
   return (
@@ -144,11 +152,34 @@ export function popoverOpen(): boolean {
 }
 
 /**
+ * Whether a panel or "+N" popover was open when the current press began (113 rule 1). It is read
+ * in a window capture listener, which runs before the panel's own outside-press handler closes it.
+ */
+export function useOpenAtPress(overlayOpen: boolean): () => boolean {
+  const open = useRef(overlayOpen);
+  const atPress = useRef(false);
+  open.current = overlayOpen;
+
+  useEffect(() => {
+    const note = () => {
+      atPress.current = open.current || popoverOpen();
+    };
+
+    window.addEventListener('pointerdown', note, true);
+
+    return () => window.removeEventListener('pointerdown', note, true);
+  }, []);
+
+  return () => atPress.current;
+}
+
+/**
  * Click-to-create on an empty month or all-day cell (113): a click that lands on no chip, date or
  * "+N" creates. When a panel or popover was open at the press, the click only closes it.
  */
 export function useCellCreate(overlayOpen: boolean, create: (() => void) | undefined) {
   const blocked = useRef(false);
+  const openAtPress = useOpenAtPress(overlayOpen);
 
   if (!create) return {};
 
@@ -159,7 +190,7 @@ export function useCellCreate(overlayOpen: boolean, create: (() => void) | undef
       create();
     },
     onPointerDown: (event: { button: number }) => {
-      blocked.current = overlayOpen || popoverOpen() || event.button !== 0;
+      blocked.current = openAtPress() || event.button !== 0;
     },
   };
 }

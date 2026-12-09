@@ -403,7 +403,11 @@ describe('calendar in Los Angeles', () => {
 
     expect(chip().style.height).toBe(`${hourHeight}px`);
 
-    fireEvent.pointerDown(screen.getByLabelText('Resize end'));
+    fireEvent(
+      screen.getByLabelText('Resize end'),
+      new MouseEvent('pointerdown', { bubbles: true, clientY: 11 * hourHeight }),
+    );
+
     pointer('pointermove', 13 * hourHeight);
 
     expect(chip().style.height).toBe(`${3 * hourHeight}px`);
@@ -416,7 +420,11 @@ describe('calendar in Los Angeles', () => {
 
     expect(onResize).not.toHaveBeenCalled();
 
-    fireEvent.pointerDown(screen.getByLabelText('Resize end'));
+    fireEvent(
+      screen.getByLabelText('Resize end'),
+      new MouseEvent('pointerdown', { bubbles: true, clientY: 11 * hourHeight }),
+    );
+
     pointer('pointermove', 12 * hourHeight);
 
     expect(chip().style.height).toBe(`${2 * hourHeight}px`);
@@ -638,7 +646,7 @@ describe('calendar layout guards', () => {
     );
 
     const handle = chipOf('D').querySelector<HTMLElement>('.frog-calendar__resize--start')!;
-    fireEvent.pointerDown(handle, { button: 0, clientY: 10 * hourHeight });
+    fireEvent(handle, new MouseEvent('pointerdown', { bubbles: true, clientY: 10 * hourHeight }));
 
     act(() => {
       window.dispatchEvent(new MouseEvent('pointermove', { clientY: 9.5 * hourHeight }));
@@ -695,7 +703,7 @@ describe('calendar layout guards', () => {
     );
 
     const handle = chipOf('D').querySelector<HTMLElement>('.frog-calendar__resize--start')!;
-    fireEvent.pointerDown(handle, { button: 0, clientY: 10 * hourHeight });
+    fireEvent(handle, new MouseEvent('pointerdown', { bubbles: true, clientY: 10 * hourHeight }));
 
     act(() => {
       window.dispatchEvent(new MouseEvent('pointermove', { clientY: 9.5 * hourHeight }));
