@@ -51,7 +51,7 @@ function useTitleScrolledOut(ref: React.RefObject<HTMLElement | null>): boolean 
     if (!header || !body) return;
 
     const update = () => {
-      const title = body.querySelector('.fb-record-panel-title');
+      const title = body.querySelector('.fb-record-panel__layer .fb-record-panel-title');
 
       setScrolledOut(
         Boolean(title) &&
