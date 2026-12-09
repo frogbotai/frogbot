@@ -79,6 +79,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/undo/useUndoableChange.js', 
 }));
 
 const base: ComponentProps<typeof TimelineViewClient> = {
+  canCreate: true,
   canUpdate: true,
   collapsed: [],
   collectionSlug: 'tasks',
