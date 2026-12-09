@@ -99,6 +99,19 @@
     }
   }
 
+  /* The search box gives up room before the buttons do, so "Reset view" never pushes them off. */
+  @media (min-width: 769px) {
+    .view-controls .list-controls__left {
+      flex: 0 1 auto;
+      min-width: 160px;
+    }
+
+    .view-controls .list-controls__left > .search-input {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
   @media (max-width: 768px) {
     .sort-builder {
       padding: var(--spacer-2);

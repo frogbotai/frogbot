@@ -374,6 +374,29 @@ test.describe('editing', () => {
     await expect(bar(page, tasks.evening.title)).toHaveClass(/fb-record--selected/);
   });
 
+  test('clicking another bar switches the panel, and j steps to the next bar', async ({ page }) => {
+    await page.goto(timeline());
+    await bar(page, tasks.evening.title).click();
+    await expect(page).toHaveURL(new RegExp(`record=${ids.evening}`));
+
+    await bar(page, tasks.plan.title).click();
+
+    await expect(page).toHaveURL(new RegExp(`record=${ids.plan}`));
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+    await expect(bar(page, tasks.plan.title)).toHaveAttribute('data-record-id', ids.plan);
+
+    const order = await page
+      .locator('.frog-timeline__bar[data-record-id]')
+      .evaluateAll((bars) => bars.map((element) => (element as HTMLElement).dataset.recordId));
+
+    const next = order[order.indexOf(ids.plan) + 1];
+
+    await page.locator('.fb-record-panel').focus();
+    await page.keyboard.press('j');
+
+    await expect(page).toHaveURL(new RegExp(`record=${next}`));
+  });
+
   for (const { scale, touch, width } of [
     { scale: 'month', touch: false, width: 1440 },
     { scale: 'month', touch: false, width: 390 },

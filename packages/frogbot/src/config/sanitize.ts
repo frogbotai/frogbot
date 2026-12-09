@@ -36,6 +36,7 @@ import {
 } from '../fields/baseFields/autonumber/collection.js';
 import { resolveAutonumberKeys } from '../fields/baseFields/autonumber/key.js';
 import { assertRichTextEditor } from '../fields/config/assertRichTextEditor.js';
+import { withTimestampCells } from '../fields/config/timestamps.js';
 import { initFrogBotFromPayload } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
 import { ensureFrogBotInstance, getFrogBotInstance } from '../instanceRegistry.js';
@@ -523,6 +524,7 @@ export function sanitize(
       for (const collection of built.collections) {
         if (collection.custom?.frogbot?.signInCollection) validateSignInFields(collection);
         wrapCollectionAccess(collection, attachFrogBot);
+        withTimestampCells(collection);
         coordinateAuthEndpoints({ collection, attachFrogBot });
       }
 

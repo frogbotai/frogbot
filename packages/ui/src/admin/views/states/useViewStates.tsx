@@ -36,6 +36,22 @@ export type UseViewStatesProps = {
   variant: 'block' | 'pill';
 };
 
+/** Clears the view's search and the person's filters, the way the search box's own × does. */
+export function useClearQuery(): () => void {
+  const { hasActiveFilters, query, refineListData } = useListQuery();
+  const search = typeof query.search === 'string' ? query.search : undefined;
+
+  return () => {
+    if (hasActiveFilters) void refineListData({ where: {} });
+    if (!search?.trim()) return;
+
+    const clearInput = document.querySelector<HTMLButtonElement>(SEARCH_CLEAR);
+
+    if (clearInput) clearInput.click();
+    else void refineListData({ search: '' });
+  };
+}
+
 /** What a view draws for its records' state, from one place for every view. */
 export type ViewStates = {
   /** The overlay takes the records' place: a failed first load, or the view's own `Loading`. */
@@ -67,7 +83,7 @@ export function useViewStates({
 }: UseViewStatesProps): ViewStates {
   const { i18n } = useTranslation();
   const { Loading: customLoading, NoResults: custom } = useContext(ViewSlotsContext);
-  const { hasActiveFilters, query, refineListData } = useListQuery();
+  const { hasActiveFilters, query } = useListQuery();
   const loading = useDelayedFlag(records.status === 'loading', SKELETON_DELAY, SKELETON_HOLD);
   const progress = useDelayedFlag(records.status === 'refreshing', PROGRESS_DELAY);
   const plural = getTranslation(collectionConfig.labels.plural, i18n).toLowerCase();
@@ -76,15 +92,7 @@ export function useViewStates({
   const hasData = records.data !== undefined;
   const reason = getEmptyReason({ hasFilters: hasActiveFilters, ranged, search });
 
-  const clear = () => {
-    if (hasActiveFilters) void refineListData({ where: {} });
-    if (!search?.trim()) return;
-
-    const clearInput = document.querySelector<HTMLButtonElement>(SEARCH_CLEAR);
-
-    if (clearInput) clearInput.click();
-    else void refineListData({ search: '' });
-  };
+  const clear = useClearQuery();
 
   const action = (() => {
     if (reason === 'search' || reason === 'filters') {

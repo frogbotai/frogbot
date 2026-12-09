@@ -7,7 +7,7 @@ const shots = process.env.RECORD_PANEL_BODY_DIR;
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
 const bar = (page: Page) => page.locator('.fb-record-panel-header');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 const subtasks = (page: Page) => panel(page).locator('.fb-panel-join');
 const row = (page: Page, name: string) =>
   panel(page).locator('.fb-record-panel-properties__row', {
@@ -65,7 +65,7 @@ test('property values are flat at rest, filled on hover, editable on click, and 
   await openTodo(page, id, 'Flat rows');
 
   const estimate = row(page, 'estimate').locator('.form-input-group');
-  const due = row(page, 'due').locator('input');
+  const due = row(page, 'due').locator('#field-due');
   await page.mouse.move(0, 0);
   expect(await styleOf(estimate)).toEqual({ background: transparent, border: transparent });
   expect(await styleOf(due)).toEqual({ background: transparent, border: transparent });
@@ -80,11 +80,9 @@ test('property values are flat at rest, filled on hover, editable on click, and 
   await shoot(page, 'flat-hover');
 
   const priority = row(page, 'priority');
-  await expect(priority.locator('.rs__indicators')).toBeHidden();
-  await priority.locator('.rs__control').click();
-  await expect(page.locator('.rs__menu')).toBeVisible();
-  await page.locator('.rs__option', { hasText: 'high' }).click();
-  await expect(priority.locator('.rs__single-value')).toHaveText('high');
+  await priority.locator('#field-priority').click();
+  await page.locator('.fb-option-menu').getByRole('option', { name: 'high' }).click();
+  await expect(priority.locator('#field-priority')).toHaveText('high');
 
   await estimate.locator('input').fill('-1');
   await bar(page).getByRole('button', { name: 'Save' }).click();
@@ -233,4 +231,45 @@ test('the header sits above the scrolling body, outside what Payload renders', a
   await title(page).fill('Pinned header saved');
   await bar(page).locator('.fb-record-panel-header__save').click();
   await expect.poll(async () => (await readTodo(page, id)).title).toBe('Pinned header saved');
+});
+
+test('Esc leaves the title first and keeps the panel, a second Esc closes it through the leave guard', async ({
+  page,
+}) => {
+  const id = await todo(page, { title: 'Budget feature' });
+
+  await openTodo(page, id, 'Budget feature');
+  await title(page).click();
+  await title(page).press('End');
+  await page.keyboard.type(' v2');
+  await page.keyboard.press('Escape');
+
+  await expect(panel(page)).toBeVisible();
+  await expect(title(page)).toHaveValue('Budget feature v2');
+  expect(await page.evaluate(() => document.activeElement?.matches('.fb-record-panel'))).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave anyway' }).click();
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test('Create new focuses the title, keeps what is typed at once, and Enter saves', async ({
+  page,
+}) => {
+  const id = await todo(page, { title: 'Budget feature' });
+
+  await openTodo(page, id, 'Budget feature');
+  await bar(page).getByRole('button', { name: 'More options' }).click();
+  await page.getByRole('menuitem', { name: 'Create New' }).click();
+  await page.keyboard.type('Hello');
+
+  await expect(title(page)).toHaveValue('Hello');
+  await expect(title(page)).toBeFocused();
+  await shoot(page, 'create-focus');
+
+  await page.keyboard.press('Enter');
+  await expect(page).not.toHaveURL(new RegExp(`record=${id}(&|$)`));
+  await expect(page).toHaveURL(/record=\d+/);
+  await expect(title(page)).toBeFocused();
+  created.push(Number(new URL(page.url()).searchParams.get('record')));
 });

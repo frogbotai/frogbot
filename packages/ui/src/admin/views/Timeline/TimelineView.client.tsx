@@ -14,6 +14,7 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
 import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
+import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
 import { useIsMobile } from '../../../hooks/use-mobile.js';
@@ -46,6 +47,7 @@ import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
@@ -103,6 +105,7 @@ export function TimelineViewClient({
   sort,
   start,
   viewSlug,
+  weekStartsOn,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
   /** The band column width the user last chose, in px. */
@@ -132,6 +135,7 @@ export function TimelineViewClient({
   sort?: string;
   start: string;
   viewSlug: string;
+  weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
@@ -244,6 +248,14 @@ export function TimelineViewClient({
     records,
     timeZone: timeZone ?? undefined,
     variant: 'pill',
+  });
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
   });
 
   useRecordPanelEvents((event) => {
@@ -511,6 +523,7 @@ export function TimelineViewClient({
             modes={modes}
             status={states.status}
             timeZone={timeZone}
+            weekStartsOn={weekStartsOn}
           />
         ) : null}
       </div>

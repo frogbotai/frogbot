@@ -1,6 +1,6 @@
 import { getTranslation } from '@payloadcms/translations';
 import { CollectionQueryWidget as PayloadCollectionQueryWidget } from '@payloadcms/ui/rsc';
-import type { CollectionSlug, Option, Where, WidgetServerProps } from 'payload';
+import type { CollectionSlug, FlattenedField, Option, Where, WidgetServerProps } from 'payload';
 import { formatAdminURL, sortableFieldTypes } from 'payload/shared';
 import * as qs from 'qs-esm';
 
@@ -9,6 +9,7 @@ import { EmptyState } from '../../../components/empty-state.js';
 import { List, ListItem } from '../../../components/list.js';
 import { OptionPill } from '../../../components/option-pill.js';
 import { Value } from '../../../components/value.js';
+import type { RecordDateField } from '../../fields/formatRecordDate.js';
 import { getFieldKind } from '../../fields/kind.js';
 import { getOptionColors, pickOptionColor } from '../../fields/optionColor.js';
 import { getPath } from '../../views/cells.js';
@@ -80,6 +81,7 @@ export async function CollectionQueryWidget(props: Props) {
     ? Boolean(await collection.access.update({ req, slug: relatedCollection }))
     : false;
 
+  const dateField = toDateField(sortField ?? 'updatedAt', sortFieldConfig);
   const plural = getTranslation(collection.labels.plural, i18n);
   const facts = pickRowFacts({
     fields,
@@ -136,8 +138,9 @@ export async function CollectionQueryWidget(props: Props) {
                       ))}
                       {dateSort ? (
                         <RowDate
-                          field={sortField ?? 'updatedAt'}
-                          locale={i18n.language}
+                          done={useAsDone ? getPath(doc, useAsDone) === true : undefined}
+                          field={dateField}
+                          savedTimeZone={sortField ? doc[`${sortField}_tz`] : undefined}
                           value={sortField ? doc[sortField] : (doc.updatedAt ?? doc.createdAt)}
                         />
                       ) : null}
@@ -161,6 +164,25 @@ export async function CollectionQueryWidget(props: Props) {
 }
 
 const STAMP_FIELDS = new Set(['createdAt', 'updatedAt']);
+
+function toDateField(name: string, field: FlattenedField | undefined): RecordDateField {
+  const date = (field?.admin as { date?: { displayFormat?: unknown; pickerAppearance?: unknown } })
+    ?.date;
+
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+  return {
+    admin: {
+      date: {
+        displayFormat: text(date?.displayFormat),
+        pickerAppearance: text(date?.pickerAppearance),
+      },
+    },
+    name,
+    timezone: field && 'timezone' in field ? Boolean(field.timezone) : undefined,
+    type: 'date',
+  };
+}
 
 function readUseAsDone(custom: unknown): string | undefined {
   const frogbot = (custom as { frogbot?: { useAsDone?: unknown } } | undefined)?.frogbot;
