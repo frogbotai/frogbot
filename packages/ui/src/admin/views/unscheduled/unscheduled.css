@@ -148,6 +148,11 @@
   .frog-tray-toggle[aria-pressed="true"] {
     background: var(--color-bg-secondary-hover);
   }
+  .frog-calendar__header .frog-calendar__modes .frog-tray-toggle {
+    border-radius: 5px;
+    margin-left: 8px;
+    white-space: nowrap;
+  }
 
   @media (max-width: 767px) {
     .frog-tray {
