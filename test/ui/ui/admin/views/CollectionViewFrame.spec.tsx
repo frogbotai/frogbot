@@ -354,9 +354,11 @@ describe('CollectionViewFrame', () => {
     mocks.panelMode = 'closed';
     rerender(frame());
 
-    const label: ReactElement<{ children: string }> = mocks.setStepNav.mock.lastCall?.[0][0].label;
+    const item = mocks.setStepNav.mock.lastCall?.[0][0] as {
+      label: ReactElement<{ children: string }>;
+    };
 
-    expect(label.props.children).toBe('Tasks');
+    expect(item.label.props.children).toBe('Tasks');
   });
 
   it('keeps the collection and Trash breadcrumb on the trash view', () => {
