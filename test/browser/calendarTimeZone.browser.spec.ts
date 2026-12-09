@@ -122,6 +122,7 @@ test.beforeEach(async ({ page }) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
   });
 
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await page.clock.setFixedTime(now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
@@ -212,8 +213,6 @@ test('Next opens each week at its first event, past an overnight tail', async ({
     expect((await page.request.post(`/api/${tasksSlug}`, { data })).ok()).toBe(true);
   }
 
-  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
-
   const scroll = page.locator('.frog-calendar__time-scroll');
   const opensAt = (hours: number, hourHeight: number) =>
     expect
@@ -277,7 +276,6 @@ test('day view shows the local day', async ({ page }, testInfo) => {
 });
 
 test('a month drag keeps the time of day', async ({ page }, testInfo) => {
-  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await page.setViewportSize(tall);
   await page.goto(calendar('month'));
 
@@ -329,11 +327,12 @@ test('a resize previews while dragging and saves the new end', async ({ page }, 
   const standup = chip(page, tasks.standup.title);
   const handle = standup.getByLabel('Resize end');
   const box = await boxOf(handle);
+  const column = await boxOf(page.locator('.frog-calendar__day-column').nth(2));
 
   await standup.hover();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2, box.y + 2 * hourHeight, { steps: 8 });
+  await page.mouse.move(box.x + box.width / 2, column.y + 11.5 * hourHeight, { steps: 8 });
   await expect(standup).toHaveCSS('height', `${2.5 * hourHeight}px`);
   await attach(page, testInfo, 'resize-preview');
   await page.mouse.up();
@@ -506,7 +505,6 @@ test.describe('across daylight saving in New York', () => {
 
     const id = String(((await response.json()) as { doc: { id: string } }).doc.id);
 
-    await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
     await page.goto(march);
     await hourOf(page);
 
