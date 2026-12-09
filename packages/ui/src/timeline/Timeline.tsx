@@ -16,9 +16,8 @@ import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
 import { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 import {
   centerTimelineDate,
-  daysBetween,
   formatTimelineRange,
-  getItemDays,
+  getItemSpan,
   getNowOffset,
   getRangeCenter,
   getTimelineRange,
@@ -299,11 +298,6 @@ export function Timeline<T extends TimelineItem>({
     : undefined;
 
   const dragged = draggedBar && timeline.drag?.days ? preview(draggedBar) : undefined;
-  const draggedDays = dragged && getItemDays(dragged.item, range.timeZone, dateOnly);
-  const dragDates = draggedDays && {
-    first: daysBetween(range.days[0], draggedDays.first),
-    last: daysBetween(range.days[0], draggedDays.last),
-  };
 
   const placed = placeholder
     ? layoutTimelineBars([{ id: '', ...placeholder.range }], range, { dateOnly }).bars[0]
@@ -493,7 +487,7 @@ export function Timeline<T extends TimelineItem>({
                         drag={
                           draggedBar && dragged && getBand(draggedBar.item) === band.key
                             ? {
-                                dates: dragDates ?? dragged,
+                                dates: getItemSpan(dragged.item, range, dateOnly) ?? dragged,
                                 from: draggedBar,
                                 kind: timeline.drag?.kind ?? 'move',
                                 to: dragged,
