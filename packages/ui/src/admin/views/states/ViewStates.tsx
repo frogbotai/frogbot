@@ -47,6 +47,8 @@ export function getEmptyReason({
 export type ViewEmptyProps = {
   /** The one next step: New, Clear search, Clear filters or the next record's date. */
   action?: { label: string; onClick: () => void };
+  /** For `filters`: the active filters in words, such as `Status is Done`. */
+  filters?: string[];
   /** The collection's plural label in lower case, such as `tasks`. */
   plural: string;
   reason: ViewEmptyReason;
@@ -55,6 +57,8 @@ export type ViewEmptyProps = {
   search?: string;
   /** `pill` sits small over a grid that stays usable around it. */
   variant?: 'block' | 'pill';
+  /** For `filters`: the view's own filter in words, which the person can't clear. */
+  viewFilters?: string[];
 };
 
 const ICONS: Record<ViewEmptyReason, ReactNode> = {
@@ -64,17 +68,24 @@ const ICONS: Record<ViewEmptyReason, ReactNode> = {
   search: <SearchIcon />,
 };
 
-function emptyCopy({ plural, rangeLabel, reason, search }: ViewEmptyProps) {
+function emptyCopy({ filters, plural, rangeLabel, reason, search, viewFilters }: ViewEmptyProps) {
   switch (reason) {
     case 'filters':
-      return { description: 'Nothing matches these filters.', title: `No ${plural} match` };
+      return {
+        description: filters?.length
+          ? filters.join(' · ')
+          : viewFilters?.length
+            ? `This view only shows ${plural} where ${viewFilters.join(' and ')}.`
+            : undefined,
+        title: `No ${plural} match these filters`,
+      };
     case 'range':
       return { title: `Nothing scheduled ${rangeLabel ?? 'here'}` };
     case 'search':
-      return { description: `Nothing matches "${search?.trim()}".`, title: `No ${plural} match` };
+      return { title: `No ${plural} match "${search?.trim()}"` };
     default:
       return {
-        description: `${plural[0]?.toUpperCase()}${plural.slice(1)} you create show up here.`,
+        description: `${plural[0]?.toUpperCase()}${plural.slice(1)} you add show up here.`,
         title: `No ${plural} yet`,
       };
   }
@@ -117,6 +128,8 @@ export function ViewEmpty(props: ViewEmptyProps) {
 
 export type ViewErrorProps = {
   error?: Error;
+  /** Puts the view back on its config defaults, for an error the person's own setup caused. */
+  onReset?: () => void;
   onRetry: () => void;
   /** The collection's plural label in lower case, such as `tasks`. */
   plural: string;
@@ -128,7 +141,7 @@ export type ViewErrorProps = {
 };
 
 /** A failed load, shown in the view with Retry, never as a toast message. */
-export function ViewError({ error, onRetry, plural, variant = 'block' }: ViewErrorProps) {
+export function ViewError({ error, onReset, onRetry, plural, variant = 'block' }: ViewErrorProps) {
   const retry = (
     <Button
       buttonStyle={variant === 'block' ? 'primary' : 'secondary'}
@@ -164,7 +177,18 @@ export function ViewError({ error, onRetry, plural, variant = 'block' }: ViewErr
 
   return (
     <EmptyState
-      action={retry}
+      action={
+        onReset ? (
+          <div className="fb-view-state__actions">
+            {retry}
+            <Button buttonStyle="secondary" margin={false} onClick={onReset}>
+              Reset view
+            </Button>
+          </div>
+        ) : (
+          retry
+        )
+      }
       className="fb-view-state__error"
       description={describeLoadError(error)}
       icon={<InfoCircleIcon />}

@@ -18,8 +18,8 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `start` | `string` | Yes | Dot path to the date field used as each event's start. |
 | `end` | `string` | No | Dot path to the date field used as each event's end. Without it, events use the start as their end and can't be resized. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
-| `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order. |
-| `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`. |
+| `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in button order, labelled Day, Week and Month in the admin language. Same key as the [timeline's](/admin/collection-timeline). |
+| `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`; button order doesn't change it. |
 | `snap` | `number` | No; `30` | Minute interval used when creating, moving, or resizing events. |
 | `defaultFields` | `string[]` | No | Dot paths to fields rendered on each event, in display order. |
 | `filter` | `Where` | No | Invisible base filter applied to every calendar query, as plain data. |
