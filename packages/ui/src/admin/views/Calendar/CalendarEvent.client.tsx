@@ -49,7 +49,7 @@ export function CalendarDocumentEvent({
   collectionSlug: string;
   Event?: ComponentType<CalendarEventProps>;
   layout?: CalendarEventLayout;
-  /** The event's place in the view's reading order, for stepping through records. */
+  /** The chip's place in the visible order, for the panel's previous and next. */
   order?: number;
   row: Row;
   timeZone: string;

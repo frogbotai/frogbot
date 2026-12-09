@@ -250,11 +250,6 @@ export function CalendarViewClient({
     void router.replace(`${pathname}?${params}`);
   };
 
-  const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
-  const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
-  const [zoom, setZoom] = useState(initialZoom ?? 0);
-  const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
-
   useRevealRecord({
     collectionSlug,
     dates: [start, end],
@@ -262,6 +257,11 @@ export function CalendarViewClient({
     navigate: (value) => navigate('date', value),
     rows,
   });
+
+  const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
+  const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
+  const [zoom, setZoom] = useState(initialZoom ?? 0);
+  const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -414,8 +414,8 @@ export function CalendarViewClient({
                 cardColumns={cardColumns}
                 collectionConfig={collectionConfig}
                 collectionSlug={collectionSlug}
-                layout={layout}
                 order={order.get(row.id)}
+                layout={layout}
                 row={row}
                 timeZone={timeZone}
               />
