@@ -340,7 +340,7 @@ export function useBoard<T>({
     activeId,
     columns: grouped,
     flashId,
-    handlers: { onDragCancel, onDragEnd, onDragMove, onDragStart },
+    handlers: { onDragCancel, onDragEnd, onDragMove, onDragOver: onDragMove, onDragStart },
     hint,
     placement,
   };
