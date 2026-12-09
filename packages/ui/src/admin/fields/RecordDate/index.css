@@ -1,0 +1,10 @@
+@layer frogbot {
+  .fb-record-date {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .fb-record-date--overdue {
+    color: var(--color-text-danger);
+  }
+}

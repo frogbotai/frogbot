@@ -9,8 +9,6 @@ import type { ClientCollectionConfig, ClientField, Column, PopulateType } from '
 
 import { UserAvatar } from '../../../components/user-avatar.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
-import { isShortDate } from '../../fields/shortDate.js';
-import { ShortDateCell } from '../../fields/ShortDateCell/index.client.js';
 import { getPath } from '../cells.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
@@ -184,11 +182,9 @@ function BoardMeta<TRow extends CardRow>({
           );
         }
 
-        const Cell = isShortDate(field) ? ShortDateCell : FieldCell;
-
         return (
           <span className="fb-card__fact" data-field={accessor} key={accessor}>
-            <Cell
+            <FieldCell
               cellData={value}
               collectionSlug={collectionSlug}
               field={field}
