@@ -39,6 +39,20 @@ describe('view config validation', () => {
     expect(didYouMean('zzzz', ['groupBy', 'filter'])).toBe('');
   });
 
+  it('wants defaultDuration in whole minutes of at least one snap step', () => {
+    for (const defaultDuration of [0, -30, 10, 22.5, '30']) {
+      expect(problems({ type: 'calendar', start: 'due', defaultDuration })).toEqual([
+        `[frogbot] Collection "tasks" calendar view "calendar" has defaultDuration ${JSON.stringify(defaultDuration)}; use whole minutes of at least its snap (15).`,
+      ]);
+    }
+
+    expect(problems({ type: 'calendar', start: 'due', defaultDuration: 15 })).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', defaultDuration: 5, snap: 5 })).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', snap: 0 })).toEqual([
+      '[frogbot] Collection "tasks" calendar view "calendar" has snap 0; use a whole number of minutes above 0.',
+    ]);
+  });
+
   it('accepts a valid view of every type', () => {
     expect(problems({ type: 'list', defaultFields: ['title', 'status'], summary: {} })).toEqual([]);
     expect(
@@ -81,8 +95,20 @@ describe('view config validation', () => {
     expect(
       problems({ type: 'timeline', start: 'due', modes: ['week'], defaultMode: 'weak' }),
     ).toEqual([
-      '[frogbot] Collection "tasks" timeline view "timeline" has defaultMode "weak", which is not one of its modes (week). Did you mean "week"?',
+      '[frogbot] Collection "tasks" timeline view "timeline" has defaultMode "weak", which is not one of its modes (week). Add it to modes or pick one of them. Did you mean "week"?',
     ]);
+  });
+
+  it('lets only the timeline have quarter and auto', () => {
+    expect(
+      problems({ type: 'timeline', start: 'due', modes: ['week', 'quarter'], defaultMode: 'auto' }),
+    ).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', modes: ['quarter'] })[0]).toContain(
+      "has modes [\"quarter\"]; use a non-empty list of distinct 'day', 'week', 'month'.",
+    );
+    expect(problems({ type: 'calendar', start: 'due', defaultMode: 'auto' })[0]).toContain(
+      'has defaultMode "auto", which is not one of its modes',
+    );
   });
 
   it('checks defaultFields names', () => {

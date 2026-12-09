@@ -88,7 +88,28 @@ export const timelineNoStart: CollectionView = { type: 'timeline', end: 'dueDate
 export const timelineQuarter: CollectionView = {
   type: 'timeline',
   start: 'startDate',
-  // @ts-expect-error Modes are day, week and month.
+  modes: ['week', 'month', 'quarter'],
+  defaultMode: 'auto',
+};
+
+export const timelineYear: CollectionView = {
+  type: 'timeline',
+  start: 'startDate',
+  // @ts-expect-error Modes are day, week, month and quarter.
+  modes: ['year'],
+};
+
+export const calendarAuto: CollectionView = {
+  type: 'calendar',
+  start: 'due',
+  // @ts-expect-error Only the timeline fits itself to the work.
+  defaultMode: 'auto',
+};
+
+export const calendarQuarter: CollectionView = {
+  type: 'calendar',
+  start: 'due',
+  // @ts-expect-error The calendar has no quarter.
   modes: ['quarter'],
 };
 
@@ -139,3 +160,19 @@ export const boardSummary: CollectionView = {
   // @ts-expect-error Summaries are a list footer.
   summary: { amount: 'sum' },
 };
+
+export const timelinePagination: CollectionView = {
+  type: 'timeline',
+  start: 'startDate',
+  // @ts-expect-error A timeline loads its visible range; it has no pages.
+  pagination: { defaultLimit: 50 },
+};
+
+export const timelineSearchable: CollectionView = {
+  type: 'timeline',
+  start: 'startDate',
+  // @ts-expect-error Search uses the collection's search config.
+  searchableFields: ['title'],
+};
+
+export const timelineMinimal: TimelineView = { type: 'timeline', start: 'startDate' };

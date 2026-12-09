@@ -42,6 +42,7 @@ export const Tasks: CollectionConfig = {
         end: 'dueDate',
         groupBy: 'project',
         color: 'status',
+        defaultFields: ['assignee'],
       },
     ],
   },
@@ -73,6 +74,16 @@ export const Tasks: CollectionConfig = {
         { label: 'In review', value: 'in-review', color: 'purple' },
         { label: 'Done', value: 'done', color: 'green' },
       ],
+    },
+    {
+      name: 'priority',
+      type: 'select',
+      options: [
+        { label: 'Low', value: 'low', color: 'blue' },
+        { label: 'Medium', value: 'medium', color: 'yellow' },
+        { label: 'High', value: 'high', color: 'red' },
+      ],
+      admin: { placeholder: 'No priority' },
     },
     {
       name: 'assignee',

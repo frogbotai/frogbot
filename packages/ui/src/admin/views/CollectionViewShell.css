@@ -6,6 +6,15 @@
     padding-bottom: var(--spacing-view-bottom);
   }
 
+  .collection-view--board {
+    flex: none;
+  }
+
+  .collection-view--calendar {
+    max-height: calc(100vh - var(--app-header-height));
+    min-height: 0;
+  }
+
   .collection-view__view {
     display: flex;
     flex: 1 1 auto;

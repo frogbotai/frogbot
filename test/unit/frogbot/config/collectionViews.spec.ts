@@ -243,7 +243,8 @@ describe('collection views', () => {
       'timeline view "timeline" has an unsupported groupBy field "notes"',
     );
     expect(() => compile({ modes: [] })).toThrow('has modes []');
-    expect(() => compile({ modes: ['quarter'] })).toThrow('has modes ["quarter"]');
+    expect(() => compile({ modes: ['year'] })).toThrow('has modes ["year"]');
+    expect(() => compile({ modes: ['quarter'], defaultMode: 'auto' })).not.toThrow();
     expect(() => compile({ modes: ['week', 'week'] })).toThrow('has modes ["week","week"]');
     expect(() => compile({ modes: ['week'], defaultMode: 'day' })).toThrow(
       'has defaultMode "day", which is not one of its modes (week)',
@@ -662,6 +663,80 @@ describe('collection views', () => {
     });
     expect(admin).not.toHaveProperty('panel');
     expect(admin?.components).not.toHaveProperty('panel');
+  });
+
+  it('names the fields with their own Field component, other than FrogBot kinds', () => {
+    const admin = compileCollectionViews({
+      collection: {
+        slug: 'users',
+        fields: [
+          { name: 'twoFactor', type: 'checkbox', admin: { components: { Field: './TwoFactor' } } },
+          { name: 'plain', type: 'text', admin: { components: { Field: false } } },
+          {
+            name: 'price',
+            type: 'number',
+            admin: {
+              components: { Field: './Money' },
+              custom: { frogbot: { kind: { type: 'money' } } },
+            },
+          },
+          {
+            type: 'row',
+            fields: [
+              {
+                name: 'meta',
+                type: 'group',
+                fields: [{ name: 'badge', type: 'text', admin: { components: { Field: './B' } } }],
+              },
+            ],
+          },
+        ],
+      },
+    } as never);
+
+    expect(admin?.custom?.frogbot.panel).toEqual({
+      ownFields: ['twoFactor', 'meta.badge'],
+      width: 560,
+    });
+  });
+
+  it('names a container with its own Field component instead of walking into it', () => {
+    const admin = compileCollectionViews({
+      collection: {
+        slug: 'places',
+        fields: [
+          { name: 'title', type: 'text' },
+          {
+            name: 'address',
+            type: 'group',
+            admin: { components: { Field: './AddressMap#AddressMap' } },
+            fields: [
+              { name: 'city', type: 'text' },
+              { name: 'zip', type: 'text' },
+            ],
+          },
+          {
+            type: 'row',
+            admin: { components: { Field: './Row' } },
+            fields: [
+              { name: 'lat', type: 'number' },
+              { name: 'geo', type: 'group', fields: [{ name: 'lng', type: 'number' }] },
+            ],
+          },
+          {
+            type: 'collapsible',
+            label: 'More',
+            admin: { components: { Field: './More' } },
+            fields: [{ name: 'note', type: 'text' }],
+          },
+        ],
+      },
+    } as never);
+
+    expect(admin?.custom?.frogbot.panel).toEqual({
+      ownFields: ['address', 'lat', 'geo', 'note'],
+      width: 560,
+    });
   });
 
   it('turns the panel on with the default width when unset, and off with false', () => {

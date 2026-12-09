@@ -181,6 +181,14 @@ describe('typed dates', () => {
     expect(day('')).toBeUndefined();
   });
 
+  it('reads words that only start like a month as nothing', () => {
+    for (const text of ['junk 5', 'decide 9', 'marshmallow 3', 'mayday 1', '5 octopus']) {
+      expect(day(text), text).toBeUndefined();
+    }
+
+    expect(day('sept 3')).toEqual([2026, 9, 3]);
+  });
+
   it('stores day-only dates at noon UTC and reads them back by their date', () => {
     expect(dateValue(new Date(2026, 11, 12))).toBe('2026-12-12T12:00:00.000Z');
     expect(readDay('2026-12-12T12:00:00.000Z', { dayOnly: true })?.getDate()).toBe(12);
