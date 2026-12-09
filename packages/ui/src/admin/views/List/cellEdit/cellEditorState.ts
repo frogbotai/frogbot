@@ -6,6 +6,7 @@ import type {
   SanitizedFieldPermissions,
 } from 'payload';
 
+import { getFieldKind } from '../../../fields/kind.js';
 import { getPath, setPath } from '../../cells.js';
 import { mergePatch } from '../../records/saveQueue.js';
 import { isDateMenuField } from './DateMenu.client.js';
@@ -70,4 +71,39 @@ export function menuKind(field: ClientField): 'date' | 'option' | undefined {
   if (isDateMenuField(field)) return 'date';
 
   return isOptionField(field) ? 'option' : undefined;
+}
+
+const INSTANT_TYPES = new Set(['date', 'email', 'number', 'radio', 'select', 'text', 'textarea']);
+
+/**
+ * Whether the row's own value is all a cell editor needs: a plain text, number, email, date, select
+ * or radio field, or a single relationship, with Payload's own field component. Anything else, such
+ * as a FrogBot field kind or a custom `Field`, loads the record first.
+ */
+export function isInstantField(field: ClientField): boolean {
+  const components: unknown = (field.admin as { components?: unknown } | undefined)?.components;
+
+  if ((components as { Field?: unknown } | undefined)?.Field || getFieldKind(field)) return false;
+  if ('hasMany' in field && field.hasMany === true) return false;
+
+  if (field.type === 'relationship') {
+    return typeof (field as { relationTo?: unknown }).relationTo === 'string';
+  }
+
+  return INSTANT_TYPES.has(field.type);
+}
+
+/** A cell editor's form, built from the row's own values at the cell's paths. */
+export function rowFormState(values: Data, paths: string[]): { data: Data; state: FormState } {
+  let data: Data = {};
+  const state: FormState = {};
+
+  for (const path of paths) {
+    const value = Object.hasOwn(values, path) ? (values[path] as unknown) : null;
+
+    data = mergePatch(data, setPath(path, value));
+    state[path] = { initialValue: value, passesCondition: true, valid: true, value };
+  }
+
+  return { data, state };
 }

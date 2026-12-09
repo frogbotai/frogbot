@@ -74,13 +74,40 @@ Clicking anywhere else saves a valid change. After an edit, focus returns to the
 
 ### Saving
 
-A save is one `PATCH` of that field, so validation, hooks, and access run as on the edit page.
+A cell opens at once on the value its row shows: text, number, email, date, select, radio and single relationship cells don't wait for the record to load. A save is one `PATCH` of that field, so validation, hooks, and access run as on the edit page.
 
 - **An invalid value** rings the cell in red with the field's error under it and sends nothing.
 - **A failed save** keeps the editor open with the server's message under the cell, and the cell keeps what you typed until you fix it or press Esc. Offline, it says "Not saved — offline." with **Retry**. Closing or reloading the page with an unsaved cell asks first.
 - **While the save lands,** a small spinner shows at the cell's right edge.
 - **In a collection with drafts,** a cell saves a draft and never publishes.
 - **A saved cell** updates its row, and it updates an open record panel that shows the same record.
+
+## Adding rows
+
+Every list ends with a **+ Add task** row (the label is the collection's singular), and so does each expanded group. Click it, type a title and press Enter: the record saves in place, and the caret moves to a fresh add row for the next one. An empty group shows its add row open. Below a short list, up to three empty rows start an add on click too.
+
+| Key in the add row | Does |
+| --- | --- |
+| Enter | Saves and opens a fresh add row |
+| Esc | Saves what you typed and closes; closes an empty row |
+| Backspace on an empty row | Closes it |
+
+A new record takes its values in this order, later wins:
+
+1. Each field's `defaultValue`, which the create applies.
+2. Values the filters fix: `equals`, or `in` with one value, through nested `and`. An `or` with two or more such conditions fixes nothing, and fields the person can't set are skipped.
+3. The group's value, which wins over a filter on the same field.
+4. The typed title.
+
+A required field still empty after that shows in the add row as a picker, such as **Choose project**, with the same menu its cell uses. A required field that can't edit in a row (blocks, arrays, uploads, rich text) sends Enter to the create form with the title kept. Each save offers **Undo**, which deletes the record. A failed save keeps the row with its error, **Retry** and **Discard**.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `inlineAdd` | `false` | on when the person can create | `false` hides the add rows; the group header's **+ Add** then opens the create form. Same key as the board. Upload and auth collections, and collections whose title isn't a text field, never add inline. |
+
+```ts
+{ type: 'list', groupBy: 'status', inlineAdd: false }
+```
 
 ## Columns and rows
 

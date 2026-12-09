@@ -21,32 +21,36 @@ export type BoardInlineAdd = {
   inline: boolean;
 };
 
-function hasBlockingField(fields: Field[], skip: Set<string>, prefix = ''): boolean {
-  return fields.some((field) => {
+/**
+ * The required fields a create from a title alone would leave empty: required, with no
+ * `defaultValue` and no field `beforeValidate` hook to fill them, and not in `skip`, by dot path.
+ */
+export function blockingFieldPaths(fields: Field[], skip: Set<string>, prefix = ''): string[] {
+  return fields.flatMap((field): string[] => {
     if (field.type === 'tabs') {
-      return field.tabs.some((tab) =>
+      return field.tabs.flatMap((tab) =>
         tabHasName(tab)
-          ? hasBlockingField(tab.fields, skip, `${prefix}${tab.name}.`)
-          : hasBlockingField(tab.fields, skip, prefix),
+          ? blockingFieldPaths(tab.fields, skip, `${prefix}${tab.name}.`)
+          : blockingFieldPaths(tab.fields, skip, prefix),
       );
     }
 
     if (!fieldAffectsData(field)) {
-      return fieldHasSubFields(field) && hasBlockingField(field.fields, skip, prefix);
+      return fieldHasSubFields(field) ? blockingFieldPaths(field.fields, skip, prefix) : [];
     }
 
     const path = `${prefix}${field.name}`;
 
-    if (field.type === 'group') return hasBlockingField(field.fields, skip, `${path}.`);
+    if (field.type === 'group') return blockingFieldPaths(field.fields, skip, `${path}.`);
 
-    return (
-      !skip.has(path) &&
+    return !skip.has(path) &&
       !fieldIsVirtual(field) &&
       'required' in field &&
       field.required === true &&
       field.defaultValue === undefined &&
       !field.hooks?.beforeValidate?.length
-    );
+      ? [path]
+      : [];
   });
 }
 
@@ -101,7 +105,7 @@ export function getInlineAdd({
     canCreateField(permissions?.fields, groupBy.split('.')) &&
     !collectionConfig.upload &&
     !local &&
-    !hasBlockingField(collectionConfig.fields, new Set([useAsTitle, groupBy]));
+    blockingFieldPaths(collectionConfig.fields, new Set([useAsTitle, groupBy])).length === 0;
 
   return { groupRequired, inline };
 }

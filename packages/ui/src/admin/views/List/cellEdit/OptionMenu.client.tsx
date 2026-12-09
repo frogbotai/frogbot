@@ -140,7 +140,8 @@ export function OptionMenu({
   initialQuery?: string;
   /** Closes the menu on a click outside or Esc, where no cell editor does it. */
   onDismiss?: () => void;
-  onPick: (done: CellMenuDone) => void;
+  /** Called with how the menu ended and the option picked, as its label shows it. */
+  onPick: (done: CellMenuDone, choice: { label: string; value: null | number | string }) => void;
   path: string;
   settling: boolean;
 }) {
@@ -185,7 +186,7 @@ export function OptionMenu({
 
     setPicked(choice);
     if (choice.value !== current) setValue(choice.value);
-    onPick(done);
+    onPick(done, { label: choice.label, value: choice.value });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

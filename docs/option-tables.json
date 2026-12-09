@@ -1928,5 +1928,10 @@
     "page": "admin/collection-list",
     "heading": "Columns and rows",
     "type": "Pick<import('frogbot').ListView, 'rowHeight' | 'color'>"
+  },
+  {
+    "page": "admin/collection-list",
+    "heading": "Adding rows",
+    "type": "Pick<import('frogbot').ListView, 'inlineAdd'>"
   }
 ]

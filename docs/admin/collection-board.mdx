@@ -23,6 +23,7 @@ Add a board entry to `admin.views` to show documents as cards grouped into colum
 | `thumbnailFit` | `'cover' \| 'contain'` | No; `'cover'` | `'cover'` fills the image area and crops. `'contain'` fits the whole image, for logos. |
 | `filter` | `Where` | No | Invisible base filter applied to every board query, as plain data. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial card order within columns. Prefix a field with `-` for descending order. |
+| `inlineAdd` | `false` | No; on when a card can be saved from its title | `false` makes **+ Add** open the create form instead of a card typed into the column. Same key as the list. |
 | `pagination` | `ViewPagination` | No; `defaultLimit: 50` | Sets the documents fetched per column. Each column lazy-loads additional pages and virtualizes rendered cards. `limits` only drives list page-size choices. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the board without replacing collection operation access. |
 | `components` | `ViewComponents & BoardComponents` | No | Configures shared view slots and board components. |

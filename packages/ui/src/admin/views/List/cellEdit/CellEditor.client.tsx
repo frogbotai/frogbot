@@ -42,8 +42,10 @@ import {
   cellPaths,
   fieldError,
   fieldPermissionsAt,
+  isInstantField,
   menuKind,
   pickPaths,
+  rowFormState,
   typeInto,
   valuesAt,
 } from './cellEditorState.js';
@@ -77,6 +79,11 @@ export type CellEditorProps = {
   selectAll?: boolean;
   /** Saved and waiting for the refreshed rows: shown read-only so the cell keeps its new value. */
   settling?: boolean;
+  /**
+   * The row's own values for the cell's paths, from the server-rendered list. With them, a field
+   * the row holds faithfully opens on the first frame, without fetching the record.
+   */
+  values?: Data;
   onDone: (done: CellEditorDone) => void;
   /** Called after a save, before `onDone`. */
   onSaved: (saved: CellEditorSaved) => void;
@@ -427,12 +434,17 @@ export function CellEditor({
   permissions,
   selectAll,
   settling = false,
+  values,
 }: CellEditorProps) {
   const { config, getEntityConfig } = useConfig();
   const { user } = useAuth();
   const locale = useLocale();
   const { getFormState } = useServerFunctions();
-  const [loaded, setLoaded] = useState<{ data: Data; state: FormState }>();
+  const [instant] = useState(() =>
+    values && isInstantField(field) ? rowFormState(values, cellPaths(field, path)) : undefined,
+  );
+
+  const [loaded, setLoaded] = useState<{ data: Data; state: FormState } | undefined>(instant);
   const savedRef = useRef(false);
   const [error, setError] = useState<CellEditorError>();
   const refusedRef = useRef(false);
@@ -454,6 +466,8 @@ export function CellEditor({
   });
 
   useEffect(() => {
+    if (instant) return;
+
     const controller = new AbortController();
 
     void (async () => {
@@ -483,7 +497,7 @@ export function CellEditor({
     })();
 
     return () => controller.abort();
-  }, [action, collectionSlug, getFormState, id, onDone, permissions]);
+  }, [action, collectionSlug, getFormState, id, instant, onDone, permissions]);
 
   const paths = useMemo(() => pathsKey.split('\n'), [pathsKey]);
 

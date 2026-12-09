@@ -1,6 +1,7 @@
 import { isId } from 'frogbot/internal';
 import type { PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
 
+import { getPath } from '../../cells.js';
 import { type AnyField, readField, resolveFieldAtPath } from './fieldPath.js';
 
 type Row = Record<string, unknown>;
@@ -96,4 +97,45 @@ export async function findEditableCells({
   );
 
   return cells;
+}
+
+function cellValue(value: unknown): unknown {
+  if (value && typeof value === 'object' && !Array.isArray(value) && 'id' in value) {
+    return value.id;
+  }
+
+  return value ?? null;
+}
+
+/**
+ * Each row's own values for the editable columns, by row id and path, so a cell editor opens on
+ * the value the row shows without fetching the record. A populated relationship is its id, and a
+ * date with a time zone brings its `_tz` value.
+ */
+export function readCellValues({
+  columns,
+  docs,
+}: {
+  columns: string[];
+  docs: Row[];
+}): Record<string, Record<string, unknown>> | undefined {
+  if (!columns.length || !docs.length) return undefined;
+
+  return Object.fromEntries(
+    docs.flatMap((doc) => {
+      if (!isId(doc.id)) return [];
+
+      const values: Record<string, unknown> = {};
+
+      for (const path of columns) {
+        values[path] = cellValue(getPath(doc, path));
+
+        const zone = getPath(doc, `${path}_tz`);
+
+        if (typeof zone === 'string') values[`${path}_tz`] = zone;
+      }
+
+      return [[String(doc.id), values]];
+    }),
+  );
 }

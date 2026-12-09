@@ -38,6 +38,7 @@ export const cellKinds: CollectionConfig = {
           'tags',
         ],
         editable: true,
+        inlineAdd: false,
       },
     ],
   },

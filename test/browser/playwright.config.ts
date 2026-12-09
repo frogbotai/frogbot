@@ -498,6 +498,7 @@ const testProjects = [
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
       'listGrouping.browser.spec.ts',
+      'listInlineAdd.browser.spec.ts',
       'listFilters.browser.spec.ts',
       'listStates.browser.spec.ts',
       'listSummary.browser.spec.ts',

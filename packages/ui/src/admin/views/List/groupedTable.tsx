@@ -23,6 +23,7 @@ import {
   resolveStrayGroups,
 } from '../groups/resolve.js';
 import { GroupSection } from './GroupSection.client.js';
+import type { InlineAddSetup } from './inlineAddFields.js';
 import { withRowIds } from './rowIds.js';
 
 type Row = Record<string, unknown>;
@@ -79,6 +80,7 @@ export async function renderGroupedTable({
   enableRowSelections,
   fieldPermissions,
   groupBy,
+  inlineAdd,
   limit,
   navigationLabel,
   preferenceKey,
@@ -96,6 +98,8 @@ export async function renderGroupedTable({
   enableRowSelections: boolean;
   fieldPermissions?: SanitizedFieldsPermissions;
   groupBy: string;
+  /** Each group's add row from its create data; absent when the list adds no rows inline. */
+  inlineAdd?: (group?: Record<string, unknown>) => InlineAddSetup;
   limit: number;
   /** Turns on Payload's keyboard grid in each group's table. */
   navigationLabel?: string;
@@ -181,8 +185,10 @@ export async function renderGroupedTable({
     .map(({ data, group, isCollapsed }) => {
       if (data) docs.push(...(data.docs as Row[]));
 
+      const groupCanCreate = group.value === null ? canCreate : canPrefill;
+
       return renderGroup({
-        canCreate: group.value === null ? canCreate : canPrefill,
+        canCreate: groupCanCreate,
         clientCollectionConfig,
         collapsed: isCollapsed,
         collectionConfig,
@@ -193,6 +199,7 @@ export async function renderGroupedTable({
         group,
         groupBy,
         hasMany,
+        inlineAdd: groupCanCreate ? inlineAdd : undefined,
         path,
         navigationLabel,
         preferenceKey,
@@ -221,6 +228,7 @@ function renderGroup({
   group,
   groupBy,
   hasMany,
+  inlineAdd,
   path,
   navigationLabel,
   preferenceKey,
@@ -238,6 +246,7 @@ function renderGroup({
   group: CountedGroup;
   groupBy: string;
   hasMany: boolean;
+  inlineAdd?: (group?: Record<string, unknown>) => InlineAddSetup;
   path: string;
   navigationLabel?: string;
   preferenceKey: string;
@@ -270,9 +279,12 @@ function renderGroup({
       )
     : undefined;
 
+  const prefill = toPrefill(path, group.value, hasMany);
+
   return (
     <GroupSection
       canCreate={canCreate}
+      inlineAdd={inlineAdd?.(prefill)}
       collapsed={collapsed}
       collectionSlug={collectionSlug}
       color={group.color}
@@ -281,7 +293,7 @@ function renderGroup({
       groupKey={group.key}
       key={group.key}
       label={group.label}
-      prefill={toPrefill(path, group.value, hasMany)}
+      prefill={prefill}
       preferenceKey={preferenceKey}
       tableId={tableId}
       viewType={viewType}

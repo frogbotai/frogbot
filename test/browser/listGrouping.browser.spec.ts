@@ -198,18 +198,15 @@ test('adds a deal in a group with the stage filled in', async ({ page }) => {
   await page.goto('/collections/deals');
 
   const before = Number(await count(page, 'Qualified').innerText());
+  const qualified = group(page, 'Qualified');
 
-  await group(page, 'Qualified').getByRole('button', { name: 'Add to Qualified' }).click();
-
-  const drawer = page.locator('.drawer--is-open, dialog[open]').last();
-
-  await expect(drawer.locator('#field-stage')).toContainText('Qualified');
-  await drawer.locator('#field-name').fill('Grouped add deal');
-  await drawer.getByRole('button', { name: 'Save' }).click();
-  await expect(drawer).toBeHidden();
+  await qualified.getByRole('button', { name: 'Add to Qualified' }).click();
+  await expect(qualified.locator('.fb-list-add__input')).toBeFocused();
+  await page.keyboard.type('Grouped add deal');
+  await page.keyboard.press('Enter');
 
   await expect(count(page, 'Qualified')).toHaveText(String(before + 1));
-  await expect(group(page, 'Qualified')).toContainText('Grouped add deal');
+  await expect(qualified.locator('tbody tr', { hasText: 'Grouped add deal' })).toBeVisible();
 
   const created = await page.request.get(
     '/api/deals?where[name][equals]=Grouped%20add%20deal&depth=0',
@@ -219,6 +216,22 @@ test('adds a deal in a group with the stage filled in', async ({ page }) => {
 
   expect(docs.map((doc) => doc.stage)).toEqual(['qualified']);
   await page.request.delete(`/api/deals/${docs[0].id}`);
+});
+
+test('a collapsed group\'s "+ Add" opens the create form with the stage filled in', async ({
+  page,
+}) => {
+  await page.goto('/collections/deals');
+
+  const saved = collapseSaved(page);
+
+  await group(page, 'Qualified').getByRole('button', { name: 'Collapse Qualified' }).click();
+  await saved;
+  await group(page, 'Qualified').getByRole('button', { name: 'Add to Qualified' }).click();
+
+  const drawer = page.locator('.drawer--is-open, dialog[open]').last();
+
+  await expect(drawer.locator('#field-stage')).toContainText('Qualified');
 });
 
 test('keeps a person choosing no grouping over the view default', async ({ page }) => {
