@@ -281,3 +281,19 @@ export {
 } from './nav/RecentChats.js';
 export { type SidebarState, useSidebarState } from './nav/sidebarState.js';
 export { Placeholder } from './placeholder.js';
+export {
+  getTimelineRange,
+  layoutTimelineBars,
+  moveTimelineItem,
+  resizeTimelineItem,
+  type TimelineBar,
+  type TimelineChange,
+  type TimelineDateOnly,
+  type TimelineEdge,
+  type TimelineItem,
+  type TimelineLayoutOptions,
+  type TimelineMode,
+  type TimelineRange,
+} from './timeline/core.js';
+export { Timeline, type TimelineBand, type TimelineProps } from './timeline/Timeline.js';
+export { type TimelineDrag, useTimeline, type UseTimelineProps } from './timeline/useTimeline.js';
