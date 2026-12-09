@@ -20,7 +20,8 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order. |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`. |
-| `snap` | `number` | No; `30` | Minute interval used when creating, moving, or resizing events. |
+| `snap` | `number` | No; `15` | Minute interval used when creating, moving, or resizing events. Hold Alt (Option) for 5 minutes or Shift for 60 while dragging. |
+| `defaultDuration` | `number` | No; `30` | Minutes an event lasts when created with one click on the time grid. |
 | `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160; values outside are clamped with a server warning). Hours still grow to fill a tall screen. Each person can zoom from here with ⇧⌘. and ⇧⌘, while the grid has focus (⇧⌘0 resets); the zoom is saved in their preferences and resets when `hourHeight` changes. |
 | `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day shade the hours outside them and open at `start` when today isn't shown. |
 | `defaultFields` | `string[]` | No | Dot paths to fields rendered on each week and day event as one row of values, in display order. Each value's label shows on hover. Month cells show only the time and title. |
@@ -84,7 +85,15 @@ The `start` and `end` paths must resolve to date fields. Nested date fields use 
 - **All-day row:** all-day and multi-day events are bars that span their days, at most 4 rows (3 on a calendar narrower than 600 px). A crowded day shows **+N**, which expands the row; **Show less** collapses it, and the choice is saved per user and view.
 - **Month:** each day fits as many one-line events as its height allows, then **+N more** for exactly the hidden ones. Clicking a date opens that day.
 - **Phones and narrow panes:** the layout follows the calendar's own width, so a record panel that narrows it counts too. Below 720 px, week shows 3 days starting at the focused date, the mode reads **3 days**, and ‹ › page by 3 days (the URL still says `mode=week`). Below 560 px the header is one row with the modes in a menu. Below 480 px, month shows each day's number with up to three colored dots (**+** for more), and tapping a day lists its events under the grid; day view uses a 44 px hour gutter. Nothing scrolls sideways.
-- **Touch:** hold a chip for 400 ms to move it; a quick swipe scrolls the grid and a quick tap opens the record.
+- **Touch:** hold a chip for 400 ms to move it, or hold empty grid for 400 ms to start creating; a quick swipe scrolls the grid and a quick tap opens the record.
+
+## Creating, moving and resizing
+
+- **Drag to create:** drag on empty time grid to draw a block that shows its time range and length (`9 – 10:30a`, `1 h 30 m`). On release the create panel opens, and a dashed **New task** block holds the place until the panel closes or saves.
+- **Click to create:** one click creates `defaultDuration` minutes (30) at the nearest `snap` step. A click on an empty month or all-day cell creates a whole-day item. When a record panel is open, a click on empty grid only closes it.
+- **Move and resize:** the block under the pointer shows the new range while you drag, and a resize shows the moving edge's time beside it. A chip stays where you grabbed it, so grabbing its middle keeps the pointer at its middle.
+- **Snap keys:** hold Alt (Option) for 5-minute steps or Shift for 1-hour steps while dragging.
+- **Cancel:** Esc, switching windows or tabs, or resizing the window drops the drag without saving. Dropping a chip on its own place saves nothing.
 - **Now:** a red line with the time marks now on today, and a faint line crosses the other days of the week.
 - **Colors:** events are tinted with their option color; events that have ended are dimmer, and the open record has an outline.
 

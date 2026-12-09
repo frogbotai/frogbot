@@ -9,11 +9,23 @@ import type { CalendarEvent } from './core/index.js';
 import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, type WeekRowLayout } from './core/layout/allDay.js';
 import type { CalendarEventLayout } from './EventChip.js';
 import type { CalendarPlacement } from './useCalendar.js';
+import { useCellCreate } from './useGesture.js';
 
 const TOP_PAD = 2;
 
-function AllDayCell({ day, placing }: { day: Date; placing: boolean }) {
+function AllDayCell({
+  day,
+  onCreate,
+  overlayOpen,
+  placing,
+}: {
+  day: Date;
+  onCreate?: (day: string) => void;
+  overlayOpen: boolean;
+  placing: boolean;
+}) {
   const key = format(day, 'yyyy-MM-dd');
+  const create = useCellCreate(overlayOpen, onCreate ? () => onCreate(key) : undefined);
   const drop = useDroppable({
     data: {
       slotAt: (): CalendarPlacement => ({
@@ -28,8 +40,15 @@ function AllDayCell({ day, placing }: { day: Date; placing: boolean }) {
 
   return (
     <div
-      className={`frog-calendar__all-day-cell${placing ? ' frog-calendar__all-day-cell--placing' : ''}`}
+      className={[
+        'frog-calendar__all-day-cell',
+        placing && 'frog-calendar__all-day-cell--placing',
+        onCreate && 'frog-calendar__all-day-cell--creatable',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       ref={drop.setNodeRef}
+      {...create}
     />
   );
 }
@@ -47,7 +66,9 @@ export function AllDayRow<T extends CalendarEvent>({
   height,
   isPast,
   layout,
+  onCreate,
   onExpandedChange,
+  overlayOpen = false,
   placing,
   renderEvent,
   rowRef,
@@ -61,7 +82,10 @@ export function AllDayRow<T extends CalendarEvent>({
   height: number;
   isPast: (event: T) => boolean;
   layout: WeekRowLayout;
+  /** Creates a whole-day item on a clicked empty day (113). */
+  onCreate?: (day: string) => void;
   onExpandedChange: (expanded: boolean) => void;
+  overlayOpen?: boolean;
   placing: Set<string>;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   /** The row's element, so the grid can move by the height actually drawn. */
@@ -90,6 +114,8 @@ export function AllDayRow<T extends CalendarEvent>({
         <AllDayCell
           day={day}
           key={day.toISOString()}
+          onCreate={onCreate}
+          overlayOpen={overlayOpen}
           placing={placing.has(format(day, 'yyyy-MM-dd'))}
         />
       ))}

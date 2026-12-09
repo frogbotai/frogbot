@@ -264,6 +264,10 @@ export function snapMinutes(minutes: number, step: number): number {
  * 10:07:30 → 10:15 at 15, 23:53 → the next midnight, a half-hour zone still snaps to its own :00.
  */
 export function snapWall(instant: number, timeZone: string, step: number): number {
+  if (!Number.isInteger(step) || step <= 0) {
+    throw new RangeError('step must be a positive whole number of minutes');
+  }
+
   return wallTimeToInstant(
     dayKey(instant, timeZone),
     snapMinutes(wallMinutes(instant, timeZone), step),
@@ -349,17 +353,4 @@ export function zoneLabel(
   );
 
   return names.filter((name, index) => index === 0 || name !== names[index - 1]).join(' → ');
-}
-
-export function snapTo(date: string, minutes: number, timeZone = 'UTC'): string {
-  if (!Number.isInteger(minutes) || minutes <= 0) {
-    throw new RangeError('minutes must be a positive integer');
-  }
-
-  const interval = minutes * 60_000;
-  const offset = tzOffset(timeZone, new Date(date)) * 60_000;
-
-  return new Date(
-    Math.round((Date.parse(date) + offset) / interval) * interval - offset,
-  ).toISOString();
 }

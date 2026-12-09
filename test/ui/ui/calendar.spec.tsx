@@ -763,9 +763,7 @@ describe('calendar layout guards', () => {
     );
   });
 
-  it('keeps the drop preview out of the create strip', () => {
-    expect(rule('.frog-calendar__preview')).toMatch(
-      /right:\s*(calc\()?var\(--frog-calendar-create-gap/,
-    );
+  it('lets drafts pass the pointer through to the grid under them', () => {
+    expect(rule('.frog-calendar__draft')).toMatch(/pointer-events:\s*none/);
   });
 });

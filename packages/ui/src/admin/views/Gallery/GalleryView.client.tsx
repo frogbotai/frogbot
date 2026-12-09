@@ -56,7 +56,9 @@ export function GalleryViewClient({
 
   useEffect(() => setRows(docs), [docs]);
 
-  useRecordPanelEvents(() => router.refresh());
+  useRecordPanelEvents((event) => {
+    if (event.type !== 'closed') router.refresh();
+  });
 
   const replace = (doc: CardRow) =>
     setRows((current) => current.map((row) => (row.id === doc.id ? doc : row)));

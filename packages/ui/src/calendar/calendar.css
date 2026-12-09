@@ -391,15 +391,91 @@
   .frog-calendar__resize--end {
     bottom: 0;
   }
-  .frog-calendar__preview {
-    background: var(--color-bg-transparent-pressed);
-    border: 1px dashed var(--special-border-translucent-strong);
+  .frog-calendar__draft {
+    background: color-mix(in srgb, var(--color-bg-brand) 12%, var(--color-bg));
+    border-left: 1.5px solid var(--color-bg-brand);
     border-radius: 5px;
-    left: 2px;
+    box-sizing: border-box;
+    color: var(--color-text);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    overflow: hidden;
+    padding: 2px 6px;
     pointer-events: none;
     position: absolute;
-    right: calc(var(--frog-calendar-create-gap) + 2px);
     z-index: 50;
+  }
+  .frog-calendar__draft--move {
+    box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
+    opacity: 0.9;
+  }
+  .frog-calendar__draft--pending {
+    border: 1px dashed var(--color-bg-brand);
+    border-left-width: 1.5px;
+    border-left-style: solid;
+  }
+  .frog-calendar__draft-title {
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .frog-calendar__draft-time {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .frog-calendar__draft--pending .frog-calendar__draft-time {
+    color: var(--color-text-secondary);
+    font-weight: 400;
+  }
+  .frog-calendar__draft-duration {
+    color: var(--color-text-secondary);
+    font-size: 11px;
+  }
+  .frog-calendar__edge-time {
+    background: var(--color-text);
+    border-radius: 999px;
+    color: var(--color-bg);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    left: 4px;
+    line-height: 16px;
+    padding: 0 6px;
+    pointer-events: none;
+    position: absolute;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    z-index: 60;
+  }
+  .frog-calendar__time-grid--moving .frog-calendar__day-column .frog-calendar__event--dragging {
+    opacity: 0.35;
+  }
+  .frog-calendar__month-cell--creatable,
+  .frog-calendar__all-day-cell--creatable {
+    cursor: cell;
+    position: relative;
+  }
+  .frog-calendar__month-cell--creatable:hover::after,
+  .frog-calendar__all-day-cell--creatable:hover::after {
+    align-items: center;
+    background: var(--color-bg-secondary);
+    border-radius: 4px;
+    color: var(--color-text-secondary);
+    content: "+";
+    display: flex;
+    font-size: 14px;
+    height: 18px;
+    justify-content: center;
+    pointer-events: none;
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    width: 18px;
   }
   .frog-calendar__overlay .frog-calendar__event {
     box-shadow: 0 8px 24px color-mix(in srgb, var(--color-text) 25%, transparent);
