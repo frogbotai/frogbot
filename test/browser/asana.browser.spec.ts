@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 
 import { setAdminTheme } from './__helpers/adminTheme';
+import { timelineStart } from './__helpers/timelineDate';
 import { prepareView, shootView, themes } from './__helpers/viewShots';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -20,10 +21,14 @@ const projectRow = (page: Page, name: string) =>
 const views = [
   { name: 'tasks-list', path: '/collections/tasks' },
   { name: 'tasks-board', path: '/collections/tasks/board' },
-  { name: 'tasks-timeline', path: `/collections/tasks/timeline?date=${todayDate}`, bars: true },
+  {
+    name: 'tasks-timeline',
+    path: `/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`,
+    bars: true,
+  },
   {
     name: 'tasks-timeline-day',
-    path: `/collections/tasks/timeline?date=${todayDate}&mode=day`,
+    path: `/collections/tasks/timeline?date=${timelineStart(todayDate, 'day')}&mode=day`,
     bars: true,
   },
 ];
@@ -70,7 +75,7 @@ for (const view of views) {
 
 test('the tasks timeline shows every seeded task in its project band', async ({ page }) => {
   await prepareView(page);
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
+  await page.goto(`/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`);
 
   const labels = page.locator('.frog-timeline__band-label');
 
@@ -101,11 +106,11 @@ test('a bar too short for its title shows the title beside it, clear of other ba
 }) => {
   await prepareView(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
+  await page.goto(`/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`);
 
   const audit = page.locator('.frog-timeline__bar', { hasText: 'Run a performance audit' });
 
-  await expect(audit).toHaveAttribute('data-label-outside', /^(end|start)$/);
+  await expect(audit).toHaveAttribute('data-label-outside', 'end');
 
   const bar = (await audit.boundingBox())!;
   const title = (await audit.locator('.frog-timeline__bar-content').boundingBox())!;
@@ -966,7 +971,10 @@ test.describe('views and shell', () => {
     await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: true } });
     await prepareView(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
+
+    await page.goto(
+      `/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`,
+    );
 
     const bar = page.locator('.frog-timeline__bar', { hasText: 'Write the homepage copy' });
     const icon = (await bar.locator('.fb-record__done-icon').boundingBox())!;

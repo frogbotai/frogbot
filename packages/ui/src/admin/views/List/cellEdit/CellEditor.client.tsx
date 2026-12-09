@@ -13,13 +13,11 @@ import {
   useFormInitializing,
   useFormModified,
   useLocale,
-  useServerFunctions,
   useTranslation,
 } from '@payloadcms/ui';
 import type {
   ClientField,
   Data,
-  FormState,
   SanitizedCollectionPermission,
   SanitizedFieldPermissions,
 } from 'payload';
@@ -55,6 +53,7 @@ import {
 import { CellPopover } from './CellPopover.client.js';
 import { DateMenu } from './DateMenu.client.js';
 import { OptionMenu } from './OptionMenu.client.js';
+import { useCellRecord } from './useCellRecord.js';
 
 /** How an edit ended: cancelled, saved, or saved and moving to the next or previous cell. */
 export type CellEditorDone = 'cancel' | 'next' | 'prev' | 'saved';
@@ -443,14 +442,12 @@ export function CellEditor({
   const { config, getEntityConfig } = useConfig();
   const { user } = useAuth();
   const locale = useLocale();
-  const { getFormState } = useServerFunctions();
   const [instant] = useState(() =>
     values && Object.hasOwn(values, path) && isInstantField(field)
       ? rowFormState(values, cellPaths(field, path))
       : undefined,
   );
 
-  const [loaded, setLoaded] = useState<{ data: Data; state: FormState } | undefined>(instant);
   const savedRef = useRef(false);
   const [error, setError] = useState<CellEditorError>();
   const refusedRef = useRef(false);
@@ -471,39 +468,15 @@ export function CellEditor({
     path: `/${collectionSlug}/${encodeURIComponent(id)}${query}`,
   });
 
-  useEffect(() => {
-    if (instant) return;
-
-    const controller = new AbortController();
-
-    void (async () => {
-      try {
-        const response = await fetch(action, { credentials: 'include', signal: controller.signal });
-        if (!response.ok) throw new Error(response.statusText);
-
-        const data = (await response.json()) as Data;
-
-        const { state } = await getFormState({
-          collectionSlug,
-          data,
-          docPermissions: permissions,
-          docPreferences: { fields: {} },
-          id,
-          operation: 'update',
-          renderAllFields: true,
-          schemaPath: collectionSlug,
-          signal: controller.signal,
-          skipValidation: true,
-        });
-
-        if (!controller.signal.aborted && state) setLoaded({ data, state });
-      } catch {
-        if (!controller.signal.aborted) onDone('cancel');
-      }
-    })();
-
-    return () => controller.abort();
-  }, [action, collectionSlug, getFormState, id, instant, onDone, permissions]);
+  const loaded = useCellRecord({
+    action,
+    apiRoute,
+    collectionSlug,
+    id,
+    instant,
+    onDone,
+    permissions,
+  });
 
   const paths = useMemo(() => pathsKey.split('\n'), [pathsKey]);
 

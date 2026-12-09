@@ -5,9 +5,14 @@ import { tasksSlug } from './fixtures/question/shared';
 
 const day = '2026-01-15';
 
-const task = { title: 'Order toner', status: 'backlog', dueAt: `${day}T12:00:00.000Z` };
+const task = {
+  title: 'Order toner',
+  status: 'backlog',
+  dueAt: `${day}T12:00:00.000Z`,
+  endsAt: `${day}T15:00:00.000Z`,
+};
 
-const calendarPath = `/collections/${tasksSlug}/calendar?mode=month&date=${day}T00:00:00.000Z`;
+const calendarPath = `/collections/${tasksSlug}/calendar?mode=day&date=${day}T00:00:00.000Z`;
 
 const listPath = `/collections/${tasksSlug}?columns=${encodeURIComponent(
   JSON.stringify(['title', 'number', 'createdBy']),
@@ -32,13 +37,7 @@ async function storedNumber(page: Page, id: ID): Promise<number> {
 }
 
 function fieldValue(scope: Locator, label: string) {
-  return scope
-    .locator('.collection-calendar__field', {
-      has: scope
-        .page()
-        .locator('.collection-calendar__field-label', { hasText: new RegExp(`^${label}$`) }),
-    })
-    .locator('.collection-calendar__field-value');
+  return scope.locator(`.collection-calendar__field-value[title="${label}"]`);
 }
 
 test.beforeEach(async ({ page }) => {

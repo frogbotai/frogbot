@@ -24,7 +24,7 @@ const CARD_KEYS = ['thumbnailFit', 'useAsThumbnail'];
 /** The keys each view type takes, besides the shared ones. */
 export const VIEW_KEYS: Record<CollectionView['type'], readonly string[]> = {
   board: [...CARD_KEYS, 'collapsed', 'color', 'groupBy', 'inlineAdd', 'pagination'],
-  calendar: ['color', 'defaultMode', 'end', 'modes', 'snap', 'start'],
+  calendar: ['color', 'defaultMode', 'end', 'hourHeight', 'modes', 'snap', 'start', 'workHours'],
   custom: ['component', 'shell'],
   gallery: [...CARD_KEYS, 'pagination'],
   list: ['color', 'editable', 'groupBy', 'inlineAdd', 'pagination', 'rowHeight', 'summary'],
@@ -239,16 +239,17 @@ function checkModes(view: View, problems: string[], prefix: string) {
 
   const modes: unknown = view.modes;
   const listed = Array.isArray(modes) ? (modes as unknown[]) : undefined;
+  const known = view.type === 'timeline' ? [...MODES, 'quarter'] : MODES;
 
   if (
     modes !== undefined &&
     (!listed ||
       listed.length === 0 ||
-      listed.some((mode) => !MODES.includes(mode as string)) ||
+      listed.some((mode) => !known.includes(mode as string)) ||
       new Set(listed).size !== listed.length)
   ) {
     problems.push(
-      `${prefix} has modes ${JSON.stringify(modes)}; use a non-empty list of distinct ${MODES.map((mode) => `'${mode}'`).join(', ')}.`,
+      `${prefix} has modes ${JSON.stringify(modes)}; use a non-empty list of distinct ${known.map((mode) => `'${mode}'`).join(', ')}.`,
     );
 
     return;
@@ -259,9 +260,11 @@ function checkModes(view: View, problems: string[], prefix: string) {
     (listed as string[] | undefined) ??
     (view.type === 'calendar' ? ['month', 'week', 'day'] : MODES);
 
-  if (defaultMode !== undefined && !options.includes(defaultMode as string)) {
+  const auto = view.type === 'timeline' && defaultMode === 'auto';
+
+  if (defaultMode !== undefined && !auto && !options.includes(defaultMode as string)) {
     problems.push(
-      `${prefix} has defaultMode ${JSON.stringify(defaultMode)}, which is not one of its modes (${options.join(', ')}).${didYouMean(String(defaultMode), options)}`,
+      `${prefix} has defaultMode ${JSON.stringify(defaultMode)}, which is not one of its modes (${options.join(', ')}). Add it to modes or pick one of them.${didYouMean(String(defaultMode), options)}`,
     );
   }
 }
