@@ -531,6 +531,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
           ...summary,
           ...(summaryBase ? { base: summaryBase } : {}),
           ...(summaryGroupBy ? { groupBy: summaryGroupBy } : {}),
+          page: (data as { page?: number } | undefined)?.page,
           version: fingerprint({
             counts: grouped?.counts,
             rows,
