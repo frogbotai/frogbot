@@ -5,7 +5,10 @@ import { createPortal } from 'react-dom';
 
 import SidebarLeftIcon from '../../../icons/icons/SidebarLeftIcon.js';
 
-const slotSelector = '.app-header__sidebar-toggle .btn__icon';
+/** Payload's header button that opens the phone drawer. */
+export const headerToggleSelector = '.app-header__sidebar-toggle';
+
+const slotSelector = `${headerToggleSelector} .btn__icon`;
 
 /**
  * Draws the sidebar icon inside Payload's header toggle, which opens the phone drawer, so

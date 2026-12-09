@@ -551,8 +551,8 @@ function PanelLink({ href, ...props }: NavLinkProps) {
 | --- | --- | --- | --- |
 | `Link` | `ComponentType<NavLinkProps>` | An `<a>` | Renders every link, with `href`, `className`, `aria-current` and the children. |
 | `pathname` | `string` | `location.pathname` | The current path, which marks the active item. |
-| `navigate` | `(path: string) => void` | `location.assign` | Called by sidebar buttons, such as a nav item on the rail or Home. |
+| `navigate` | `(path: string) => void` | `location.assign` | Called on a plain click of a nav item or Home. Cmd, Ctrl, Shift and middle clicks open the link's `href` the browser's way, such as in a new tab. |
 | `preferences` | `{ get(key), set(key, value) }` | In memory | Where the sidebar saves its open state (under `nav`) and each section's collapsed state. |
 | `drawer` | `{ open, setOpen, hydrated, ref? }` | The shell's own state | The open state, when your layout also needs it. |
 
-Below 768px the shell is a drawer with a menu button, a backdrop and Escape to close it; on wider screens it is a rail that collapses to icons, with a label tooltip on hover. Without `accountPath` the bottom rail has no account menu.
+Below 768px the shell is a modal drawer with a menu button: it moves focus to its first link, keeps Tab inside, locks page scroll, and closes on Escape or a backdrop tap, returning focus to the menu button; on wider screens it is a rail that collapses to icons, with a label tooltip on hover. Without `accountPath` the bottom rail has no account menu.
