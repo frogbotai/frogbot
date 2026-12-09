@@ -105,6 +105,10 @@ test('moving the start past the end keeps the duration, and an end before the st
     title: 'Range pair',
   });
 
+  await page.request.post('/api/payload-preferences/collection-contacts-panel-rows', {
+    data: { value: { open: true } },
+  });
+
   await open(page, 'contacts', id, 'Range pair');
 
   await typeDate(page, 'followUp', 'dec 10 2027');

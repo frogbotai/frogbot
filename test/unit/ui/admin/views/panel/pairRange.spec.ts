@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { pairRange } from '../../../../../../packages/ui/src/admin/views/panel/pairRange.js';
 
@@ -38,5 +38,26 @@ describe('pairRange', () => {
     const moved = pairRange({ changed: 'start', end: at(7), previous: at(10), start: at(11) });
 
     expect(moved.end!.getTime()).toBeGreaterThanOrEqual(moved.start!.getTime());
+  });
+});
+
+describe('pairRange across zones', () => {
+  const zone = process.env.TZ;
+
+  afterEach(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+
+  it('moves the end by whole days across a DST change, keeping its time of day', () => {
+    process.env.TZ = 'America/New_York';
+    const pair = pairRange({
+      changed: 'start',
+      end: new Date(2026, 2, 10, 9),
+      previous: new Date(2026, 2, 1, 9),
+      start: new Date(2026, 2, 12, 9),
+    });
+
+    expect(local(pair.end)).toBe('2026-3-21 9:00');
   });
 });
