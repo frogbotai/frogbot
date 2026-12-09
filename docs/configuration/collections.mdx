@@ -328,7 +328,7 @@ These shell slots are shared by list, board, gallery, calendar, timeline, and cu
 | --- | --- | --- | --- |
 | `actions` | `FrogBotComponent[]` | No; `[]` | Renders in the page header, top right, on every view type. |
 | `toolbar` | `FrogBotComponent[]` | No; `[]` | Renders in the toolbar, before Filters, on every view type. Below the small breakpoint it moves into a row under the toolbar. Not shown in relationship drawers. |
-| `menuItems` | `FrogBotComponent[]` | No; `[]` | Adds entries to the view menu on the open view's tab, before **Reset to default**. A list's entries stay in the toolbar's menu, where Payload puts collection actions such as Export. |
+| `menuItems` | `FrogBotComponent[]` | No; `[]` | Adds entries to the view menu on the open view's tab, before **Reset to default**. A list's entries stay in the toolbar's menu, with collection actions such as Export. |
 | `beforeView` | `FrogBotComponent[]` | No; `[]` | Renders inside the frame before the header. |
 | `afterView` | `FrogBotComponent[]` | No; `[]` | Renders inside the frame after the view body. |
 | `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the empty state shown when the view matches no records. It replaces the list's table and the gallery's grid, and the board's columns when filters or a search match nothing (an unfiltered empty board keeps its columns, each with its own empty state and add button); the calendar and timeline keep their grid under it. Not shown in relationship drawers. |
