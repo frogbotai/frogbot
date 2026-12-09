@@ -170,7 +170,8 @@ test('says filters hide everything on every view, and keeps the board and calend
   const filtered = page.getByRole('status').filter({ hasText: 'No tasks match' });
 
   await page.goto(`/collections/tasks?${nothing}`);
-  await expect(page.locator('main.collection-view .no-results')).toBeVisible();
+  await expect(filtered.getByRole('button', { name: 'Clear filters' })).toBeVisible();
+  await expect(page.locator('.fb-list-grid thead th#heading-title')).toBeVisible();
 
   await page.goto(`/collections/tasks/board?${nothing}`);
   await expect(filtered.getByRole('button', { name: 'Clear filters' })).toBeVisible();

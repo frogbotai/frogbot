@@ -24,6 +24,7 @@ import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.c
 import { type Translate } from '../notify.js';
 import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
 import { type PanelRow, usePanelLayout } from './PanelConfig.client.js';
+import { isPanelMenuField, PanelMenuProperty } from './PanelMenuProperty.client.js';
 import { PanelSelectField } from './PanelSelectField.client.js';
 
 function permissionsAt(
@@ -51,7 +52,7 @@ const SelectRow = withCondition(({ field, path, readOnly }: RowProps) => (
 ));
 
 function rowComponent(field: ClientField): ComponentType<RowProps> | undefined {
-  if ((field.type === 'select' || field.type === 'radio') && hasOptionColors(field)) {
+  if (field.type === 'select' && hasOptionColors(field)) {
     return SelectRow;
   }
 
@@ -75,7 +76,29 @@ function PanelProperty({
   const shown = useRecordDateField(field, path);
   const operation = useOperation();
   const custom = useFormFields(([fields]) => fields?.[path]?.customComponents?.Field);
-  const Row = custom === undefined ? rowComponent(shown) : undefined;
+  const menu = custom === undefined && isPanelMenuField(field);
+  const Row = custom === undefined && !menu ? rowComponent(shown) : undefined;
+
+  if (menu) {
+    const access = getFieldPermissions({
+      field,
+      operation: operation ?? 'update',
+      parentName: parentPath.split('.').at(-1) ?? '',
+      permissions,
+    });
+
+    if (!access.read) return null;
+
+    const locked = (readOnly || field.admin?.readOnly) && field.admin?.readOnly !== false;
+
+    return (
+      <PanelMenuProperty
+        field={field}
+        path={path}
+        readOnly={Boolean(locked) || !access.operation}
+      />
+    );
+  }
 
   if (!Row) {
     return (
@@ -157,7 +180,7 @@ export function RecordPanelProperties() {
 
   useEffect(() => {
     for (const label of list.current?.querySelectorAll<HTMLElement>(
-      '.field-type > .field-label, .field-type > label, .checkbox-input__wrap > .field-label, .radio-group > div:first-child > .field-label',
+      '.field-type > .field-label, .field-type > label, .checkbox-input__wrap > .field-label',
     ) ?? []) {
       label.title = [...label.childNodes]
         .filter((node) => !(node instanceof Element && node.classList.contains('required')))
