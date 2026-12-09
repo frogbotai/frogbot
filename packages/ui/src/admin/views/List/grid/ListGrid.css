@@ -136,9 +136,12 @@
     .table
     td:has(> .fb-list-done:not(:empty))
     > :not(.fb-list-done) {
+    display: inline-block;
     max-width: min(32rem, calc(100% - 26px));
     overflow: hidden;
     text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
   }
 
   .fb-list-grid .table tbody tr:is(:hover, :focus-within) {

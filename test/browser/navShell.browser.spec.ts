@@ -5,10 +5,11 @@ import { composerInput } from './__helpers/composer';
 import { createMessage, deleteMessage, type SavedMessage } from './__helpers/messages';
 import {
   collectionNavIcon,
-  expectTwoPixelStroke,
+  expectStroke,
   navStates,
   recordNavStates,
   setNavPreference,
+  sidebarIconStroke,
   waitForNavPreferenceSave,
   waitForNavSettled,
 } from './__helpers/sidebar';
@@ -152,7 +153,7 @@ test.describe('nav shell on desktop', () => {
         .getByRole('link', { name: 'Chats' }),
     ).toHaveCount(1);
     await expect(shell(page).getByText('Collections', { exact: true })).toHaveCount(1);
-    await expect(shell(page).getByRole('button', { name: 'New Chat' })).toHaveCount(0);
+    await expect(shell(page).getByRole('link', { name: 'New Chat' })).toHaveCount(0);
     await expect(page.locator('#frogbot-nav-section-recents')).toHaveCount(0);
   });
 
@@ -306,14 +307,16 @@ test.describe('nav shell on desktop', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`sidebar collection icons draw 2px in the ${theme} theme`, async ({ page }) => {
+    test(`sidebar collection icons draw their 18px grid stroke in the ${theme} theme`, async ({
+      page,
+    }) => {
       await setAdminTheme(page, theme);
       await loadWithSidebarOpen(page);
 
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
       for (const slug of ['chats', 'files']) {
-        await expectTwoPixelStroke(collectionNavIcon(page, slug));
+        await expectStroke(collectionNavIcon(page, slug), sidebarIconStroke);
       }
     });
   }
