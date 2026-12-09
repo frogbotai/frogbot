@@ -28,6 +28,8 @@ export type NavDrawer = {
   setOpen: (open: boolean) => void;
   hydrated: boolean;
   ref?: Ref<HTMLDivElement>;
+  /** The host's control that opens the drawer; it gets focus back when the drawer closes. */
+  toggle?: () => HTMLElement | null;
 };
 
 /** What the nav needs from its host: links, the current path, navigation and preferences. */
