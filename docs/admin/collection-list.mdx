@@ -84,7 +84,7 @@ A cell opens at once on the value its row shows: text, number, email, date, sele
 
 ## Adding rows
 
-Every list ends with a **+ Add task** row (the label is the collection's singular), and so does each expanded group. Click it, type a title and press Enter: the record saves in place, and the caret moves to a fresh add row for the next one. An empty group shows its add row open. Below a short list, up to three empty rows start an add on click too.
+A list with rows ends with a **+ Add task** row (the label is the collection's singular), and so does each expanded group. Click it, type a title and press Enter: the record saves in place, and the caret moves to a fresh add row for the next one. An empty group shows its add row open; an empty list shows its empty state instead. A list picked from a relationship field's drawer adds no rows inline. Below a short list, up to three empty rows start an add on click too.
 
 | Key in the add row | Does |
 | --- | --- |
@@ -95,11 +95,11 @@ Every list ends with a **+ Add task** row (the label is the collection's singula
 A new record takes its values in this order, later wins:
 
 1. Each field's `defaultValue`, which the create applies.
-2. Values the filters fix: `equals`, or `in` with one value, through nested `and`. An `or` with two or more such conditions fixes nothing, and fields the person can't set are skipped.
-3. The group's value, which wins over a filter on the same field.
+2. Values the filters fix: `equals`, or `in` with one value, through nested `and`. An `or` counts only when exactly one of its branches fixes values, as the filter builder's `or: [{ and: [...] }]` does. Fields the person can't set are skipped.
+3. The group's value, which wins over a filter on the same field. A row added under **No value** leaves the field empty, without its default.
 4. The typed title.
 
-A required field still empty after that shows in the add row as a picker, such as **Choose project**, with the same menu its cell uses. A required field that can't edit in a row (blocks, arrays, uploads, rich text) sends Enter to the create form with the title kept. Each save offers **Undo**, which deletes the record. A failed save keeps the row with its error, **Retry** and **Discard**.
+A required field still empty after that, and not hidden by its `admin.condition` on the new record, shows in the add row as a picker, such as **Choose project**, with the same menu its cell uses. A required field that can't edit in a row (blocks, arrays, uploads, rich text) sends Enter to the create form with the title kept. Each save offers **Undo**, which deletes the record. A failed save keeps the row with its error, **Retry** and **Discard**.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
