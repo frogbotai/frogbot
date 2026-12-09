@@ -8,6 +8,11 @@ import type { CalendarResizeEdge } from './useCalendar.js';
 
 const EDGES: CalendarResizeEdge[] = ['start', 'end'];
 
+/**
+ * One event on the calendar grid: draggable, resizable at its edges, and focusable. Enter or
+ * Space runs `onClick`, or, without one, clicks the rendered event, so content that opens the
+ * record on click opens it from the keyboard too.
+ */
 export function EventChip<T extends CalendarEvent>({
   cell,
   disabled,
@@ -54,16 +59,21 @@ export function EventChip<T extends CalendarEvent>({
     }
 
     keyboard.preventDefault();
-    onClick?.();
+
+    if (onClick) onClick();
+    else if (keyboard.currentTarget.firstElementChild instanceof HTMLElement) {
+      keyboard.currentTarget.firstElementChild.click();
+    }
   };
 
   return (
     <div
       {...drag.attributes}
       {...drag.listeners}
+      aria-current={event.current || undefined}
       className={`frog-calendar__event${hidden || drag.isDragging ? ' frog-calendar__event--dragging' : ''}`}
       onClick={onClick}
-      onKeyDown={onClick ? onKeyDown : undefined}
+      onKeyDown={onKeyDown}
       ref={drag.setNodeRef}
       style={
         {

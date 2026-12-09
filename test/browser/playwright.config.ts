@@ -396,6 +396,8 @@ const testProjects = [
       'board.browser.spec.ts',
       'viewStates.browser.spec.ts',
       'boardFirst.browser.spec.ts',
+      'recordSelection.browser.spec.ts',
+      'viewsMobile.browser.spec.ts',
       'cellEditKinds.browser.spec.ts',
       'colorField.browser.spec.ts',
       'galleryCard.browser.spec.ts',

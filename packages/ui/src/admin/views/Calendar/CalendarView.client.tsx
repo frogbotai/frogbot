@@ -14,7 +14,7 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ClientCollectionConfig, Column } from 'payload';
 import type { ComponentType } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import {
@@ -27,7 +27,11 @@ import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath, setPath } from '../cells.js';
 import { type Translate } from '../notify.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import {
+  toggleRecord,
+  useRecordPanel,
+  useRecordPanelEvents,
+} from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
@@ -35,6 +39,7 @@ import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { useViewWidth } from '../viewWidth.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
@@ -92,7 +97,7 @@ function CalendarDocumentEvent({
       className={recordClassName({ done, selected })}
       data-record-id={String(row.id)}
       onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
-      onClick={(event) => panel.open(row.id, event.nativeEvent)}
+      onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
       role="presentation"
     >
       {Event ? (
@@ -137,7 +142,7 @@ export function CalendarViewClient({
   endDateOnly,
   Event,
   filter,
-  mode,
+  mode: resolvedMode,
   modes,
   optionColors,
   searchIndex,
@@ -179,6 +184,21 @@ export function CalendarViewClient({
 
   const panel = useRecordPanel();
   const saveRecord = useSaveRecord();
+  const viewWidth = useViewWidth();
+  const [autoDay, setAutoDay] = useState<boolean>();
+
+  if (viewWidth !== undefined && autoDay === undefined) {
+    setAutoDay(
+      viewWidth === 'phone' &&
+        panel.openId === undefined &&
+        !searchParams.has('mode') &&
+        (modes ?? ['day']).includes('day'),
+    );
+  } else if (autoDay && viewWidth === 'wide') {
+    setAutoDay(false);
+  }
+
+  const mode: CalendarMode = autoDay && !searchParams.has('mode') ? 'day' : resolvedMode;
   const timeZone = useBrowserTimeZone();
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
@@ -212,7 +232,12 @@ export function CalendarViewClient({
   });
 
   const { setRows } = records;
-  const rows = records.data?.rows ?? [];
+  const rows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
+  const events = useMemo(
+    () => rows.map((row) => (row.id === panel.openId ? { ...row, current: true } : row)),
+    [panel.openId, rows],
+  );
+
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
@@ -347,7 +372,7 @@ export function CalendarViewClient({
             date={date}
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
-            events={rows}
+            events={events}
             loading={states.loading}
             mode={mode}
             modes={modes}

@@ -6,7 +6,7 @@ import './records/records.css';
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, usePathname, useStepNav, useTranslation } from '@payloadcms/ui';
 import type { ViewTypes } from 'payload';
-import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
@@ -15,6 +15,7 @@ import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider
 import { useRecordLinks } from './panel/useRecordLinks.js';
 import { SaveStatus } from './records/SaveStatus.client.js';
 import { ViewSlotsContext } from './states/ViewSlots.js';
+import { useMeasuredViewWidth, ViewWidthContext } from './viewWidth.js';
 
 const baseClass = 'collection-view';
 
@@ -74,6 +75,15 @@ function Frame(props: CollectionViewFrameProps) {
   const { enabled, openId, state } = useRecordPanel();
   const mainRef = useRef<HTMLElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
+  const [viewWidth, measureView] = useMeasuredViewWidth();
+  const setView = useCallback(
+    (element: HTMLDivElement | null) => {
+      viewRef.current = element;
+      measureView(element);
+    },
+    [measureView],
+  );
+
   const panelOpen = state.mode !== 'closed';
   const { getEntityConfig } = useConfig();
   const { setStepNav } = useStepNav();
@@ -155,9 +165,12 @@ function Frame(props: CollectionViewFrameProps) {
             className={`${baseClass}__view`}
             data-open-record={openId}
             data-record-panel={enabled ? '' : undefined}
-            ref={viewRef}
+            data-width={viewWidth}
+            ref={setView}
           >
-            <ViewSlotsContext value={slots}>{props.children}</ViewSlotsContext>
+            <ViewWidthContext value={viewWidth}>
+              <ViewSlotsContext value={slots}>{props.children}</ViewSlotsContext>
+            </ViewWidthContext>
           </div>
         ) : null}
         {props.AfterListTable}

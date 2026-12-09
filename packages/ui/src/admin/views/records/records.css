@@ -3,8 +3,19 @@
   .fb-record--selected.collection-gallery__card,
   .fb-record--selected.frog-timeline__bar,
   .frog-calendar__event:has(> .fb-record--selected) {
-    border-color: var(--color-border-selected-strong);
-    box-shadow: 0 0 0 1px var(--color-border-selected-strong);
+    background-image: linear-gradient(var(--fb-selected-bg), var(--fb-selected-bg));
+    border-color: var(--fb-selected-ring);
+    box-shadow: inset 0 0 0 1px var(--fb-selected-ring);
+  }
+
+  :is(
+    .frog-board__card,
+    .collection-gallery__card,
+    .frog-timeline__bar,
+    .frog-calendar__event
+  ):focus-visible {
+    outline: var(--fb-focus-ring);
+    outline-offset: var(--fb-focus-ring-offset);
   }
 
   .fb-record--done .fb-card__title,
@@ -20,7 +31,11 @@
   }
 
   .collection-view--list tr[data-selected] td {
-    background: var(--color-bg-selected);
+    background: linear-gradient(var(--fb-selected-bg), var(--fb-selected-bg)), var(--color-bg);
+  }
+
+  .collection-view--list tr[data-selected] td:first-child {
+    box-shadow: inset 2px 0 0 var(--fb-selected-ring);
   }
 
   .collection-view__view[data-record-panel] .table tbody > tr {

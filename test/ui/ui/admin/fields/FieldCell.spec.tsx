@@ -338,6 +338,17 @@ describe('FieldCell', () => {
     ]);
   });
 
+  it.each(['list', 'board', 'calendar', 'timeline'] as const)(
+    'draws the same pill in the %s view',
+    (viewType) => {
+      render(<FieldCell {...cell(statusField, 'done')} viewType={viewType} />);
+
+      expect(renderPills()).toStrictEqual([
+        { className: 'fb-option-pill fb-option-pill--green', text: 'Done' },
+      ]);
+    },
+  );
+
   it.each(['archived', 'constructor'])('draws the unmatched value %s as a gray pill', (value) => {
     render(<FieldCell {...cell(statusField, value)} />);
 

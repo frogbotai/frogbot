@@ -20,6 +20,8 @@ export type CalendarRange = {
 
 export type CalendarEvent = {
   color?: string;
+  /** The event is the open record: its chip gets `aria-current`. */
+  current?: boolean;
   end?: string;
   id: string;
   start: string;
