@@ -160,7 +160,7 @@ const createdUsers: number[] = [];
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
 const bar = (page: Page) => page.locator('.fb-record-panel-header');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 const subtasks = (page: Page) => panel(page).locator('.fb-panel-join');
 const footer = (page: Page) => panel(page).locator('.fb-record-panel__footer');
 const row = (page: Page, name: string) =>

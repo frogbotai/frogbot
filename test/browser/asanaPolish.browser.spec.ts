@@ -13,7 +13,7 @@ const projects: number[] = [];
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
 const panelBody = (page: Page) => panel(page).locator('.fb-record-panel__body');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 
 async function findTask(page: Page, name: string) {
   const response = await page.request.get(
