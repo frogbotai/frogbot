@@ -14,7 +14,10 @@ import {
   wallTimeToInstant,
   zoneLabel,
 } from '../../../../packages/ui/src/calendar/core/index.js';
-import { formatEventTime } from '../../../../packages/ui/src/calendar/core/locale.js';
+import {
+  calendarTitle,
+  formatEventTime,
+} from '../../../../packages/ui/src/calendar/core/locale.js';
 
 const NY = 'America/New_York';
 const iso = (instant: number) => new Date(instant).toISOString();
@@ -279,5 +282,45 @@ describe('days shown by calendar width (121)', () => {
         timeZone: NY,
       }),
     ).toBe('2026-12-12T15:00:00.000Z');
+  });
+});
+
+describe('days whose midnight is skipped', () => {
+  it('a 3-day week in Santiago starting 6 September ends at the third midnight', () => {
+    const shown = getVisibleRange({
+      date: '2026-09-06T15:00:00.000Z',
+      days: 3,
+      mode: 'week',
+      timeZone: 'America/Santiago',
+    });
+
+    expect(Date.parse(shown.start)).toBe(wallTimeToInstant('2026-09-06', 0, 'America/Santiago'));
+    expect(Date.parse(shown.end)).toBe(wallTimeToInstant('2026-09-09', 0, 'America/Santiago'));
+    expect(calendarTitle('week', shown, 'en-US')).toBe('Sep 6 – 8, 2026');
+  });
+
+  it('day and 7-day views in Havana on 8 March end at the next midnight', () => {
+    const zone = 'America/Havana';
+    const day = getVisibleRange({ date: '2026-03-08T17:00:00.000Z', mode: 'day', timeZone: zone });
+    const week = getVisibleRange({
+      date: '2026-03-08T17:00:00.000Z',
+      mode: 'week',
+      timeZone: zone,
+    });
+
+    expect(Date.parse(day.end)).toBe(wallTimeToInstant('2026-03-09', 0, zone));
+    expect(Date.parse(week.end)).toBe(wallTimeToInstant('2026-03-15', 0, zone));
+  });
+});
+
+describe('the zone label sees a change on the last shown day', () => {
+  it('day view of 8 March in New York reads EST → EDT', () => {
+    expect(zoneLabel(['2026-03-08'], NY)).toBe('EST → EDT');
+  });
+
+  it('a Monday-start week ending 8 March reads EST → EDT', () => {
+    const days = ['02', '03', '04', '05', '06', '07', '08'].map((day) => `2026-03-${day}`);
+
+    expect(zoneLabel(days, NY)).toBe('EST → EDT');
   });
 });
