@@ -21,7 +21,7 @@ const crumbs = (page: Page) =>
   );
 
 const body = (page: Page) => page.locator('.fb-record-panel__body');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 
 async function todo(page: Page, data: Record<string, unknown>) {
   const response = await page.request.post('/api/todos', { data });

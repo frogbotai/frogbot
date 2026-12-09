@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  FilterBuilder: vi.fn(() => null),
   ListControls: vi.fn(),
   SortBuilder: vi.fn(() => null),
   smallBreak: false,
@@ -29,9 +30,15 @@ vi.mock('@payloadcms/ui', async () => {
         createElement('div', { className: 'list-controls__actions', 'data-testid': 'actions' }),
       );
     },
+    useListQuery: () => ({ query: {} }),
     useWindowInfo: () => ({ breakpoints: { s: mocks.smallBreak } }),
   };
 });
+
+vi.mock('../../../../../packages/ui/src/admin/views/controls/FilterBuilder.client.js', () => ({
+  FilterBuilder: mocks.FilterBuilder,
+  useFilterFields: () => [],
+}));
 
 vi.mock('../../../../../packages/ui/src/admin/views/controls/SortBuilder.client.js', () => ({
   SortBuilder: mocks.SortBuilder,
@@ -52,6 +59,7 @@ const renderControls = (props: Record<string, unknown> = {}) =>
   );
 
 beforeEach(() => {
+  mocks.FilterBuilder.mockClear();
   mocks.ListControls.mockClear();
   mocks.SortBuilder.mockClear();
   mocks.smallBreak = false;
@@ -102,6 +110,26 @@ describe('ViewControls', () => {
 
     expect(tool.closest('.view-controls__toolbar')?.parentElement).toBe(
       screen.getAllByTestId('actions').at(-1),
+    );
+  });
+
+  it("opens FrogBot's filter builder from Payload's Filters button", async () => {
+    renderControls({ enableSort: true });
+
+    const controls = () =>
+      mocks.ListControls.mock.lastCall![0] as { isWhereOpen: boolean; onWhereToggle: () => void };
+
+    expect(controls()).toMatchObject({ isWhereOpen: false, wherePanelID: 'list-controls-where' });
+    expect(mocks.FilterBuilder).not.toHaveBeenCalled();
+
+    act(() => controls().onWhereToggle());
+
+    await waitFor(() => expect(controls().isWhereOpen).toBe(true));
+
+    expect(document.getElementById('list-controls-where')).not.toBeNull();
+    expect(mocks.FilterBuilder).toHaveBeenCalledWith(
+      expect.objectContaining({ collectionSlug: 'posts' }),
+      undefined,
     );
   });
 });

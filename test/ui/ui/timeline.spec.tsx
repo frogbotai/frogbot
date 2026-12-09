@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { viewRecordIds } from '../../../packages/ui/src/admin/views/panel/recordSteps.js';
 import { CalendarHeader } from '../../../packages/ui/src/calendar/CalendarHeader.js';
-import type { TimelineItem } from '../../../packages/ui/src/timeline/core.js';
-import { Timeline, type TimelineProps } from '../../../packages/ui/src/timeline/Timeline.js';
+import { Timeline, type TimelineItem, type TimelineProps } from '../../../packages/ui/src/index.js';
 
 type Task = TimelineItem & { band: string; title: string };
 
@@ -36,11 +36,11 @@ function renderTimeline(props: Partial<TimelineProps<Task>> = {}) {
         { key: 'mobile', label: 'Mobile' },
         { key: 'ops', label: 'Ops' },
       ]}
-      date="2026-06-17"
+      date="2026-06-14"
       getBand={(task) => task.band}
       items={tasks}
       renderBar={(task) => task.title}
-      scale="day"
+      mode="day"
       timeZone="UTC"
       {...props}
     />,
@@ -57,6 +57,13 @@ function pointer(target: Element | Window, type: string, clientX: number) {
   fireEvent(target, new MouseEvent(type, { bubbles: true, button: 0, clientX }));
 }
 
+function hover(target: Element, pointerType: string) {
+  const event = new MouseEvent('pointerover', { bubbles: true });
+
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  fireEvent(target, event);
+}
+
 function drag(target: Element, from: number, to: number) {
   pointer(target, 'pointerdown', from);
   pointer(window, 'pointermove', from + (to - from) / 2);
@@ -70,7 +77,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    const width = this.classList.contains('frog-timeline__track') ? DAY_WIDTH * 14 : 0;
+    const width = this.classList.contains('frog-timeline__track') ? DAY_WIDTH * 21 : 0;
 
     return { bottom: 0, height: 0, left: 0, right: width, top: 0, width, x: 0, y: 0 } as DOMRect;
   });
@@ -89,19 +96,220 @@ describe('timeline UI', () => {
     );
 
     expect(labels).toEqual(['Website', 'Mobile', 'Ops']);
-    expect(screen.getByText('Jun 14 – Jun 27, 2026')).toBeTruthy();
+    expect(screen.getByText('Jun 14 – Jul 4, 2026')).toBeTruthy();
 
-    expect(bar('Write copy').style.left).toBe(`${(1 / 14) * 100}%`);
-    expect(bar('Write copy').style.width).toBe('calc(28.5714% - 4px)');
+    expect(bar('Write copy').style.left).toBe(`${(1 / 21) * 100}%`);
+    expect(bar('Write copy').style.width).toBe('calc(19.0476% - 4px)');
     expect(bar('Design pricing').style.top).not.toBe(bar('Write copy').style.top);
-    expect(bar('Invite testers').style.left).toBe(`${(10 / 14) * 100}%`);
-    expect(bar('Invite testers').style.width).toBe('calc(7.14286% - 4px)');
+    expect(bar('Invite testers').style.left).toBe(`${(10 / 21) * 100}%`);
+    expect(bar('Invite testers').style.width).toBe('calc(4.7619% - 4px)');
     expect(screen.queryByText('No dates')).toBeNull();
 
     const ops = container.querySelector('[data-band="ops"]') as HTMLElement;
 
     expect(within(ops).queryAllByRole('button')).toHaveLength(0);
-    expect(container.querySelector('.frog-timeline__tick--today')?.textContent).toBe('Wed 17');
+    expect(container.querySelectorAll('.frog-timeline__now')).toHaveLength(1);
+    expect(container.querySelector('.frog-timeline__now-pill')?.textContent).toBe('Today');
+  });
+
+  it('draws one now line across every band, at the time of day by day and mid-day by week', () => {
+    const { container, unmount } = renderTimeline();
+    const line = container.querySelector<HTMLElement>('.frog-timeline__now');
+
+    expect(line?.style.left).toBe(`${(3.5 / 21) * 100}%`);
+    expect(line?.style.gridRow).toBe('2 / 5');
+    expect(container.querySelectorAll('.frog-timeline__today')).toHaveLength(1);
+
+    unmount();
+
+    const week = renderTimeline({ mode: 'week' });
+
+    expect(week.container.querySelector('.frog-timeline__now-pill')?.textContent).toBe('17');
+    expect(week.container.querySelectorAll('.frog-timeline__now')).toHaveLength(1);
+    expect(week.container.querySelector('.frog-calendar__today--away')).toBeNull();
+
+    week.unmount();
+
+    const away = renderTimeline({ date: '2026-09-01' });
+
+    expect(away.container.querySelector('.frog-timeline__now')).toBeNull();
+    expect(away.container.querySelector('.frog-calendar__today--away')).toBeTruthy();
+  });
+
+  it('puts a short bar’s title beside it as a chip and keeps that room free in its row', () => {
+    const at = (day: number) => `2026-06-${day}T12:00:00.000Z`;
+    const chips: Task[] = [15, 16, 17].map((day) => ({
+      band: 'web',
+      end: at(day),
+      id: `chip-${day}`,
+      start: at(day),
+      title: `Team lunch ${day}`,
+    }));
+
+    renderTimeline({
+      getLabel: (task) => task.title,
+      isDone: (task) => task.id === 'chip-16',
+      items: [
+        ...tasks,
+        ...chips,
+        {
+          ...chips[0],
+          end: '2026-07-04T12:00:00.000Z',
+          id: 'edge',
+          start: '2026-07-04T12:00:00.000Z',
+          title: 'At the edge',
+        },
+      ],
+    });
+
+    const tops = chips.map(({ title }) => bar(title).style.top);
+
+    expect(new Set(tops).size).toBe(3);
+    expect(bar('Team lunch 15').dataset.labelOutside).toBe('end');
+    expect(bar('Team lunch 15').style.getPropertyValue('--frog-timeline-label-room')).toMatch(
+      /^\d/,
+    );
+    expect(bar('Team lunch 16').querySelector('.frog-timeline__chip-check')).toBeTruthy();
+    expect(bar('Team lunch 15').querySelector('.frog-timeline__chip-check')).toBeNull();
+    expect(bar('At the edge').dataset.labelHidden).toBe('');
+    expect(bar('Write copy').dataset.labelOutside).toBeUndefined();
+    expect(bar('Write copy').dataset.long).toBe('');
+  });
+
+  it('shades the weekend from the week start: Sat and Sun, or Fri and Sat for Saturday weeks', () => {
+    const vars = (grid: HTMLElement) =>
+      ['a', 'b', 'c'].map((key) => grid.style.getPropertyValue(`--frog-timeline-weekend-${key}`));
+
+    const sunday = renderTimeline();
+    const grid = sunday.container.querySelector<HTMLElement>('.frog-timeline__grid') as HTMLElement;
+
+    expect(grid.className).toContain('frog-timeline__grid--weekends');
+    expect(vars(grid)).toEqual(['1', '6', '7']);
+    expect(
+      [...sunday.container.querySelectorAll('.frog-timeline__tick[data-weekend]')].map(
+        (tick) => tick.textContent,
+      ),
+    ).toEqual(['S 14', 'S 20', 'S 21', 'S 27', 'S 28', 'S 4']);
+
+    sunday.unmount();
+
+    const saturday = renderTimeline({ weekStartsOn: 6 });
+
+    expect(
+      [...saturday.container.querySelectorAll('.frog-timeline__tick[data-weekend]')].map(
+        (tick) => tick.textContent,
+      ),
+    ).toEqual(['F 19', 'S 20', 'F 26', 'S 27', 'F 3', 'S 4']);
+
+    saturday.unmount();
+
+    const monday = renderTimeline({ mode: 'week', weekStartsOn: 1 });
+    const weeks = monday.container.querySelectorAll<HTMLElement>(
+      '.frog-timeline__scale-row--top .frog-timeline__tick',
+    );
+
+    expect(weeks[0].textContent).toMatch(/^Jun 8\s–\s14, 2026$/);
+    expect(weeks[1].style.left).toBe(`${(1 / 56) * 100}%`);
+  });
+
+  it('draws a two-row header: month over days, quarters over month names at quarter', () => {
+    const rows = (container: HTMLElement) =>
+      ['top', 'bottom'].map((row) =>
+        [
+          ...container.querySelectorAll(`.frog-timeline__scale-row--${row} .frog-timeline__tick`),
+        ].map((tick) => tick.textContent),
+      );
+
+    const day = renderTimeline();
+
+    expect(rows(day.container)[0]).toEqual(['June 2026', 'July 2026']);
+    expect(rows(day.container)[1].slice(0, 2)).toEqual(['S 14', 'M 15']);
+    expect(day.container.querySelectorAll('[data-band="web"] .frog-timeline__line')).toHaveLength(
+      21,
+    );
+
+    day.unmount();
+
+    const quarter = renderTimeline({ date: '2026-10-01', mode: 'quarter' });
+
+    expect(rows(quarter.container)).toEqual([
+      ['Q4 2026', 'Q1 2027', 'Q2 2027', 'Q3 2027'],
+      ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'],
+    ]);
+    expect(
+      quarter.container.querySelectorAll('[data-band="web"] .frog-timeline__line[data-faint]'),
+    ).toHaveLength(8);
+
+    quarter.unmount();
+
+    const week = renderTimeline({ mode: 'week' });
+    const grid = week.container.querySelector<HTMLElement>('.frog-timeline__grid') as HTMLElement;
+
+    expect(grid.className).toContain('frog-timeline__grid--minor');
+    expect(grid.style.getPropertyValue('--frog-timeline-minor-period')).toBe('1');
+    expect(week.container.querySelector('.frog-timeline__now-pill')?.parentElement?.className).toBe(
+      'frog-timeline__scale',
+    );
+  });
+
+  it('shows the hover card after 400ms of mouse hover, and Escape hides it', async () => {
+    renderTimeline({ renderHover: (task) => `Card for ${task.title}` });
+
+    hover(bar('Write copy'), 'mouse');
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect((await screen.findByRole('tooltip', {}, { timeout: 1_000 })).textContent).toBe(
+      'Card for Write copy',
+    );
+    expect(bar('Write copy').getAttribute('aria-describedby')).toBe(screen.getByRole('tooltip').id);
+
+    fireEvent.keyDown(bar('Write copy'), { key: 'Escape' });
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    hover(bar('Design pricing'), 'touch');
+
+    await act(() => new Promise((resolve) => window.setTimeout(resolve, 500)));
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('moves the card to each bar tabbed to, not only every other one', async () => {
+    const matches = Element.prototype.matches;
+
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? document.activeElement === this
+        : matches.call(this, selector);
+    });
+
+    renderTimeline({ renderHover: (task) => `Card for ${task.title}` });
+
+    const seen: string[] = [];
+
+    for (const title of ['Write copy', 'Design pricing', 'Invite testers']) {
+      act(() => bar(title).focus());
+      await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+      seen.push(screen.queryByRole('tooltip')?.textContent ?? 'none');
+    }
+
+    expect(seen).toEqual([
+      'Card for Write copy',
+      'Card for Design pricing',
+      'Card for Invite testers',
+    ]);
+  });
+
+  it('points aria-describedby at a card only when one renders', async () => {
+    renderTimeline();
+
+    hover(bar('Write copy'), 'mouse');
+    await act(() => new Promise((resolve) => window.setTimeout(resolve, 450)));
+
+    expect(bar('Write copy').getAttribute('aria-describedby')).toBeNull();
   });
 
   it('moves a bar by whole days and saves both dates once', async () => {
@@ -120,11 +328,25 @@ describe('timeline UI', () => {
       end: '2026-06-21T17:00:00.000Z',
       start: '2026-06-18T17:00:00.000Z',
     });
-    expect(bar('Write copy').style.left).toBe(`${(4 / 14) * 100}%`);
+    expect(bar('Write copy').style.left).toBe(`${(4 / 21) * 100}%`);
 
     fireEvent.click(bar('Write copy'));
 
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('lands a drop on a weekend day, which is shaded but never skipped', async () => {
+    const onMove = vi.fn();
+
+    renderTimeline({ onMove });
+
+    await act(async () => {
+      drag(bar('Write copy'), 100, 100 + DAY_WIDTH * 5);
+      await Promise.resolve();
+    });
+
+    expect(onMove.mock.calls[0][0]).toMatchObject({ start: '2026-06-20T17:00:00.000Z' });
+    expect(new Date('2026-06-20T17:00:00.000Z').getUTCDay()).toBe(6);
   });
 
   it('puts a bar back when its save fails', async () => {
@@ -138,7 +360,7 @@ describe('timeline UI', () => {
     });
 
     expect(onMove).toHaveBeenCalledTimes(1);
-    expect(bar('Write copy').style.left).toBe(`${(1 / 14) * 100}%`);
+    expect(bar('Write copy').style.left).toBe(`${(1 / 21) * 100}%`);
   });
 
   it('resizes from either edge and fills in a missing start', async () => {
@@ -212,18 +434,43 @@ describe('timeline UI', () => {
     expect(bar('Write copy').className).toContain('frog-timeline__bar--editable');
   });
 
-  it('navigates and switches scale from the shared calendar header', () => {
+  it('navigates and switches mode from the shared calendar header', () => {
     const onNavigate = vi.fn();
-    const onSetScale = vi.fn();
-    const { container } = renderTimeline({ onNavigate, onSetScale, scale: 'week' });
+    const onSetMode = vi.fn();
+    const { container } = renderTimeline({ onNavigate, onSetMode, mode: 'week' });
 
-    expect(container.querySelectorAll('.frog-timeline__tick')).toHaveLength(8);
+    expect(
+      container.querySelectorAll('.frog-timeline__scale-row--top .frog-timeline__tick'),
+    ).toHaveLength(8);
 
     fireEvent.click(screen.getByLabelText('Next'));
-    fireEvent.click(screen.getByRole('button', { name: 'month' }));
 
-    expect(onNavigate.mock.calls[0][0]).toMatch(/^2026-07-15/);
-    expect(onSetScale).toHaveBeenCalledWith('month');
+    expect(
+      [...container.querySelectorAll('.frog-calendar__modes button')].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(['Day', 'Week', 'Month']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+
+    expect(onNavigate.mock.calls.map(([date]) => date)).toEqual(['2026-07-12', '2026-05-20']);
+    expect(onSetMode).toHaveBeenCalledWith('month', '2026-04-12');
+  });
+
+  it('shows Fit beside Today only when given onFit', () => {
+    const onFit = vi.fn();
+    const view = renderTimeline({ modeLabels: { fit: 'Einpassen' }, onFit });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Einpassen' }));
+
+    expect(onFit).toHaveBeenCalledTimes(1);
+
+    view.unmount();
+    renderTimeline();
+
+    expect(screen.queryByRole('button', { name: 'Fit to tasks' })).toBeNull();
   });
 
   it('draws one unlabeled band without bands and clips bars at the range', () => {
@@ -247,9 +494,39 @@ describe('timeline UI', () => {
     expect(bar('Long').querySelectorAll('.frog-timeline__resize')).toHaveLength(0);
   });
 
+  it('labels the mode buttons from translations, in the order given', () => {
+    const { container } = renderTimeline({
+      mode: 'week',
+      modeLabels: { day: 'Tag', month: 'Monat', week: 'Woche' },
+      modes: ['month', 'week'],
+    });
+
+    expect(
+      [...container.querySelectorAll('.frog-calendar__modes button')].map((button) => [
+        button.textContent,
+        button.getAttribute('aria-pressed'),
+      ]),
+    ).toEqual([
+      ['Monat', 'false'],
+      ['Woche', 'true'],
+    ]);
+  });
+
   it('keeps the calendar header label unless given one', () => {
     render(<CalendarHeader date="2026-06-17" mode="month" navigate={vi.fn()} timeZone="UTC" />);
 
     expect(screen.getByText('June 2026')).toBeTruthy();
+  });
+
+  it('steps band by band, then by start, even when a sort stacks the bars', () => {
+    const items: Task[] = [
+      { band: 'web', end: '2026-06-19', id: 'late', start: '2026-06-18', title: 'Late web' },
+      { band: 'web', end: '2026-06-16', id: 'early', start: '2026-06-15', title: 'Early web' },
+      { band: 'mobile', end: '2026-06-15', id: 'mobile', start: '2026-06-14', title: 'Mobile' },
+    ];
+
+    const { container } = renderTimeline({ items, ordered: true });
+
+    expect(viewRecordIds(container)).toEqual(['early', 'late', 'mobile']);
   });
 });

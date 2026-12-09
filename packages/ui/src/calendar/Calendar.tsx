@@ -24,11 +24,15 @@ export const PHONE_CALENDAR_PX = 560;
 export type CalendarLabels = CalendarHeaderLabels & {
   /** The compact month's day list count, such as `11 tasks`; the bare number when left out. */
   count?: (count: number) => string;
+  /** Week's button word when week draws 3 days. @default '3 days' */
+  threeDays?: string;
 };
 
 export type CalendarProps<T extends CalendarEvent> = TimeGridProps<T> & {
-  /** The header's button words, translated by the app. */
+  /** The header's words, translated by the app. */
   labels?: CalendarLabels;
+  /** Translated labels for the mode buttons. @default 'Day', 'Week' and 'Month' */
+  modeLabels?: Partial<Record<CalendarMode, string>>;
   modes?: CalendarMode[];
   /** Over the grid, which stays usable around it, such as an empty-range pill. */
   overlay?: ReactNode;
@@ -73,16 +77,12 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
         compact={phone}
         date={props.date}
         label={calendarTitle(props.mode, navigation.range, props.locale ?? 'en-US')}
-        labels={{
-          ...props.labels,
-          modes: {
-            ...props.labels?.modes,
-            ...(shownDays('week', width) === 3
-              ? { week: props.labels?.modes?.threeDays ?? '3 days' }
-              : {}),
-          },
-        }}
+        labels={props.labels}
         mode={props.mode}
+        modeLabels={{
+          ...props.modeLabels,
+          ...(shownDays('week', width) === 3 ? { week: props.labels?.threeDays ?? '3 days' } : {}),
+        }}
         modes={props.modes}
         navigate={navigation.navigate}
         setMode={navigation.setMode}

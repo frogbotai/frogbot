@@ -1,12 +1,15 @@
 'use client';
 
 import { getTranslation } from '@payloadcms/translations';
-import { useDocumentInfo, useField, useTranslation } from '@payloadcms/ui';
+import { useDocumentInfo, useField, useFormInitializing, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { getFieldPermissions } from 'payload/shared';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { usePanelLayout } from './PanelConfig.client.js';
+import { useTitleFocus } from './titleFocus.js';
+
+const SAVE = '.fb-record-panel__body form :is(#action-save, #action-save-draft)';
 
 function fitHeight(input: HTMLTextAreaElement) {
   input.style.height = 'auto';
@@ -41,10 +44,35 @@ function TitleInput({
   const { errorMessage, setValue, showError, value } = useField<string>({ path });
   const ref = useRef<HTMLTextAreaElement>(null);
   const text = typeof value === 'string' ? value : '';
+  const focus = useTitleFocus();
+  const initializing = useFormInitializing();
+  const latest = useRef({ id, readOnly, setValue, text });
+  const creating = id === undefined || id === null || id === '';
+
+  useLayoutEffect(() => {
+    latest.current = { id, readOnly, setValue, text };
+  });
 
   useLayoutEffect(() => {
     if (ref.current) fitHeight(ref.current);
   }, [text]);
+
+  useLayoutEffect(() => {
+    const input = ref.current;
+    const current = latest.current;
+    if (!input || initializing || current.readOnly) return;
+
+    const claim = focus.claim(current.id);
+    if (!claim) return;
+
+    const next = `${current.text}${claim.text}`;
+
+    if (claim.text) current.setValue(next);
+    input.focus({ preventScroll: true });
+
+    if (claim.select) input.select();
+    else input.setSelectionRange(next.length, next.length);
+  }, [focus, initializing]);
 
   useEffect(() => {
     const input = ref.current;
@@ -75,7 +103,21 @@ function TitleInput({
         name={path}
         onChange={(event) => setValue(event.target.value.replaceAll('\n', ' '))}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') event.preventDefault();
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+
+          if (event.shiftKey) return;
+
+          const panel = event.currentTarget.closest<HTMLElement>('.fb-record-panel');
+
+          if (creating) {
+            panel?.querySelector<HTMLButtonElement>(SAVE)?.click();
+
+            return;
+          }
+
+          event.currentTarget.blur();
+          panel?.focus({ preventScroll: true });
         }}
         placeholder={label}
         readOnly={readOnly}
@@ -94,7 +136,9 @@ function TitleInput({
 
 /**
  * The record's `useAsTitle` field as a large heading under the header, edited in place. The
- * header shows it once it scrolls out of view.
+ * header shows it once it scrolls out of view. A new record opens with the caret in it, Enter
+ * saves a new record and leaves the field of a saved one, and a double click on a record in the
+ * view opens it with the title selected.
  */
 export function RecordPanelTitle() {
   const layout = usePanelLayout();

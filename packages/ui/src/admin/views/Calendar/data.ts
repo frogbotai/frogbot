@@ -26,19 +26,33 @@ export type CalendarPreferenceValue = {
   zoom?: { hourHeight: number; steps: number };
 };
 
+/** The header buttons' labels in the admin language, for the calendar and timeline headers. */
+export function getModeLabels(
+  t: (key: string) => string,
+): Record<CalendarMode | 'fit' | 'quarter', string> {
+  return {
+    day: t('frogbot:modeDay'),
+    fit: t('frogbot:fitToTasks'),
+    month: t('frogbot:modeMonth'),
+    quarter: t('frogbot:modeQuarter'),
+    week: t('frogbot:modeWeek'),
+  };
+}
+
 /** A calendar's modes when its view sets none. */
 export const CALENDAR_MODES: CalendarMode[] = ['month', 'week', 'day'];
 
 /**
- * The configured modes a view can use: the valid ones, once each, in order, or `fallback` when none
- * are, so a malformed `modes` that only warned in production still opens a working view.
+ * The configured modes a view can use: the `known` ones, once each, in order, or `fallback` when
+ * none are, so a malformed `modes` that only warned in production still opens a working view.
  */
 export function pickModes<TMode extends string>(
   configured: unknown,
   fallback: readonly TMode[],
+  known: readonly TMode[] = fallback,
 ): TMode[] {
   const valid = Array.isArray(configured)
-    ? configured.filter((mode): mode is TMode => fallback.includes(mode as TMode))
+    ? configured.filter((mode): mode is TMode => known.includes(mode as TMode))
     : [];
 
   return valid.length ? [...new Set(valid)] : [...fallback];

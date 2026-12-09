@@ -34,6 +34,23 @@ export function setPath(path: string, value: unknown): Record<string, unknown> {
   return { [first]: rest.reduceRight<unknown>((result, key) => ({ [key]: result }), value) };
 }
 
+/** Deep-merges objects such as `setPath` results, later values winning. */
+export function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
+  return values.reduce<Record<string, unknown>>((result, value) => {
+    for (const [key, item] of Object.entries(value)) {
+      result[key] =
+        item && typeof item === 'object' && !Array.isArray(item)
+          ? mergePaths(
+              (result[key] as Record<string, unknown>) ?? {},
+              item as Record<string, unknown>,
+            )
+          : item;
+    }
+
+    return result;
+  }, {});
+}
+
 export function appendQuery(params: URLSearchParams, key: string, value: unknown): void {
   if (value === undefined || value === null || value === '') return;
   if (Array.isArray(value)) {

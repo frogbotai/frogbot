@@ -77,7 +77,7 @@ describe('calendar on a phone (121)', () => {
     const view = calendar({ width: 720 });
 
     expect(view.container.querySelectorAll('.frog-calendar__day-column')).toHaveLength(7);
-    expect(screen.getByRole('button', { name: 'week' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Week' })).toBeTruthy();
   });
 
   it('puts the modes in one menu on a phone-narrow calendar', () => {
@@ -89,7 +89,7 @@ describe('calendar on a phone (121)', () => {
       within(menu)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['month', '3 days', 'day']);
+    ).toEqual(['Month', '3 days', 'Day']);
     expect(view.container.querySelector('.frog-calendar--phone')).toBeTruthy();
 
     fireEvent.change(menu, { target: { value: 'day' } });
