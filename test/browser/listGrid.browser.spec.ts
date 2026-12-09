@@ -587,6 +587,10 @@ test.describe('tasks columns', () => {
   });
 
   test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {
+    await page.request.post('/api/payload-preferences/collection-tasks-view-list', {
+      data: { value: { phoneLayout: 'table' } },
+    });
+
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto('/collections/tasks?limit=10');
 
