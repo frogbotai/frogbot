@@ -167,6 +167,25 @@ describe('calendar gestures (§6, §7, §8.2)', () => {
     );
   });
 
+  it('§6: on the fall-back day an instant in the repeated hour snaps on its own offset', () => {
+    expect(iso(snapWall(Date.parse('2026-11-01T06:20:00.000Z'), NY, 15))).toBe(
+      '2026-11-01T06:15:00.000Z',
+    );
+    expect(iso(snapWall(Date.parse('2026-11-01T05:20:00.000Z'), NY, 15))).toBe(
+      '2026-11-01T05:15:00.000Z',
+    );
+
+    const pointer = Date.parse('2026-11-01T06:30:00.000Z');
+
+    expect(moveStart({ grab: 0, pointer, step: 15, timeZone: NY })).toBe(pointer);
+  });
+
+  it('a click never creates less than one snap step', () => {
+    const range = clickRange({ at: at(DAY, 9), duration: 5, step: 15, timeZone: NY });
+
+    expect(range.end - range.start).toBe(15 * MIN);
+  });
+
   it('a half-hour zone snaps to its own quarter hours', () => {
     const kolkata = 'Asia/Kolkata';
 

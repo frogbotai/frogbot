@@ -164,6 +164,49 @@ test('moving shows the new range where it will land, grabbed where it was held',
     .toMatchObject({ dueAt: '2026-09-09T18:15:00.000Z', endsAt: '2026-09-09T19:15:00.000Z' });
 });
 
+test('switching windows mid-move cancels it and saves nothing', async ({ page }) => {
+  await page.goto(week);
+  const { hour } = await grid(page);
+  const chip = page.locator('.frog-calendar__event', { hasText: review.title });
+  const from = await boxOf(chip);
+  const x = from.x + from.width / 2;
+  let patches = 0;
+
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') patches += 1;
+  });
+
+  await page.mouse.move(x, from.y + hour / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, from.y + hour / 2 + 1.25 * hour, { steps: 12 });
+  await expect(page.locator('.frog-calendar__draft--move')).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.locator('.frog-calendar__draft--move')).toHaveCount(0);
+  await page.mouse.up();
+
+  await expect(chip).toBeVisible();
+  expect(patches).toBe(0);
+});
+
+test('a click on empty grid with a panel open only closes the panel', async ({ page }) => {
+  await page.goto(week);
+  const { tuesday, y } = await grid(page);
+
+  await page.locator('.frog-calendar__event', { hasText: review.title }).click();
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await page.mouse.click(tuesday.x + tuesday.width / 3, y(14));
+
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  await expect(page.locator('.frog-calendar__draft--pending')).toHaveCount(0);
+
+  await page.mouse.click(tuesday.x + tuesday.width / 3, y(9));
+  await expect(page.locator('.fb-record-panel #field-title')).toBeVisible();
+  await page.mouse.click(tuesday.x + tuesday.width / 3, y(14));
+
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  await expect(page.locator('.frog-calendar__draft--pending')).toHaveCount(0);
+});
+
 test('resizing shows the moving edge time beside the chip', async ({ page }, testInfo) => {
   await page.goto(week);
   const { hour } = await grid(page);
