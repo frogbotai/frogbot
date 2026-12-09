@@ -10,7 +10,15 @@ import { fieldIsSidebar } from 'payload/shared';
 export const PANEL_WIDTH = { default: 560, max: 960, min: 400 } as const;
 
 /** The panel's settings as the client config carries them: off, or every setting resolved. */
-export type PanelSettings = false | { hidden: string[]; properties?: string[]; width: number };
+export type PanelSettings =
+  | false
+  | {
+      hidden: string[];
+      /** Fields with their own `Field` component, which stay in the panel body. */
+      ownFields?: string[];
+      properties?: string[];
+      width: number;
+    };
 
 /** The panel components a collection sets in `admin.components.panel`. */
 export type PanelComponents = {
@@ -33,6 +41,7 @@ export function getPanelSettings(collectionConfig: ClientCollectionConfig): Pane
 
   return {
     hidden: panel?.hidden ?? [],
+    ownFields: panel?.ownFields ?? [],
     properties: panel?.properties,
     width: panel?.width ?? PANEL_WIDTH.default,
   };
@@ -195,7 +204,6 @@ const SHORT_TYPES = new Set([
   'date',
   'email',
   'number',
-  'point',
   'radio',
   'relationship',
   'select',
@@ -219,27 +227,36 @@ export function isShortField(field: ClientField): boolean {
 /**
  * The short fields the panel shows as rows after the pinned `properties`, in config order: top
  * level, through unnamed rows and collapsibles, and inside named groups. Fields in tabs stay in
- * their tabs. `exclude` holds the pinned, hidden, title and done paths.
+ * their tabs, and so do the fields of a read-only container, fields with their own `Field`
+ * component and Payload's `_`-prefixed system fields. `exclude` holds the pinned, hidden, title
+ * and done paths.
  */
 export function resolveAutoRowPaths(
   collectionConfig: ClientCollectionConfig,
   exclude: ReadonlySet<string>,
 ): string[] {
   const auth = Boolean(collectionConfig.auth);
+  const settings = getPanelSettings(collectionConfig);
+  const own = new Set(settings ? settings.ownFields : undefined);
 
   const walk = (fields: ClientField[], parentPath: string): string[] =>
     fields.flatMap((field) => {
       if (field.type === 'tabs') return [];
 
+      const admin = field.admin as
+        { disabled?: unknown; hidden?: unknown; readOnly?: unknown } | undefined;
+
+      if (admin?.hidden || admin?.disabled === true) return [];
+
       if (!isNamed(field)) {
         const children = childFields(field);
 
-        return children ? walk(children, parentPath) : [];
+        return children && !admin?.readOnly ? walk(children, parentPath) : [];
       }
 
       const path = join(parentPath, field.name);
-      if (field.admin?.hidden || field.admin?.disabled === true || exclude.has(path)) return [];
-      if (field.type === 'group') return walk(field.fields, path);
+      if (field.name.startsWith('_') || exclude.has(path) || own.has(path)) return [];
+      if (field.type === 'group') return admin?.readOnly ? [] : walk(field.fields, path);
       if (auth && !parentPath && AUTH_FIELDS.has(field.name)) return [];
 
       return isShortField(field) ? [path] : [];

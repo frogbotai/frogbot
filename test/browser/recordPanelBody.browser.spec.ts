@@ -435,6 +435,21 @@ test('past eight auto rows the rest wait behind "Show N more fields", remembered
   const long = labels(page).filter({ hasText: 'A very long label' });
   await expect(long).toHaveAttribute('title', 'A very long label for this field');
   expect(await long.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+
+  const x = (locator: Locator) => locator.evaluate((node) => node.getBoundingClientRect().x);
+  const labelX = await x(long);
+
+  for (const name of ['active', 'source']) {
+    const label = row(page, name).locator('.field-label').first();
+    await expect(label).toHaveAttribute('title', name === 'active' ? 'Active' : 'Source');
+    expect(await x(label)).toBe(labelX);
+  }
+
+  expect(await x(row(page, 'active').locator('input[type="checkbox"]'))).toBeGreaterThan(
+    labelX + 88,
+  );
+  expect(await x(row(page, 'source').locator('ul'))).toBeGreaterThan(labelX + 88);
+  expect((await row(page, 'source').boundingBox())!.height).toBeLessThanOrEqual(36);
   await expect(panel(page).getByRole('button', { name: 'Show fewer fields' })).toBeVisible();
 
   await page.reload();

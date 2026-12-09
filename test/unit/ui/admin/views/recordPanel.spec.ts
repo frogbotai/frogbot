@@ -146,6 +146,39 @@ describe('record panel fields', () => {
     ).toEqual(['priority', 'due', 'score', 'tags', 'address.city', 'either', 'listOnly', 'radio']);
   });
 
+  it('keeps system, own-component and read-only container fields in the body', () => {
+    const config = {
+      admin: { custom: { frogbot: { panel: { ownFields: ['twoFactor', 'meta.badge'] } } } },
+      auth: true,
+      fields: [
+        { name: '_status', type: 'select', options: [], admin: { disabled: { bulkEdit: true } } },
+        { name: '_verified', type: 'checkbox' },
+        { name: 'twoFactor', type: 'checkbox' },
+        { name: 'name', type: 'text' },
+        { name: 'geo', type: 'point' },
+        {
+          name: 'meta',
+          type: 'group',
+          fields: [
+            { name: 'badge', type: 'text' },
+            { name: 'city', type: 'text' },
+          ],
+        },
+        {
+          name: 'locked',
+          type: 'group',
+          admin: { readOnly: true },
+          fields: [{ name: 'source', type: 'text' }],
+        },
+        { type: 'row', admin: { readOnly: true }, fields: [{ name: 'code', type: 'text' }] },
+        { type: 'row', admin: { hidden: true }, fields: [{ name: 'gone', type: 'text' }] },
+      ],
+      slug: 'users',
+    } as never;
+
+    expect(resolveAutoRowPaths(config, new Set())).toEqual(['name', 'meta.city']);
+  });
+
   it('leaves out a whole group that is hidden', () => {
     const config = {
       fields: [{ name: 'address', type: 'group', fields: [{ name: 'city', type: 'text' }] }],
@@ -176,6 +209,7 @@ describe('record panel fields', () => {
     );
     expect(isShortField({ name: 'n', type: 'number' } as never)).toBe(true);
     expect(isShortField({ name: 'body', type: 'textarea' } as never)).toBe(false);
+    expect(isShortField({ name: 'geo', type: 'point' } as never)).toBe(false);
   });
 
   it('defaults the properties to the sidebar fields, and keeps configured ones in order', () => {
@@ -203,6 +237,7 @@ describe('record panel fields', () => {
   it('reads the panel settings from the client config, on by default, every default filled', () => {
     expect(getPanelSettings(collection({}))).toEqual({
       hidden: [],
+      ownFields: [],
       properties: undefined,
       width: 560,
     });
@@ -211,7 +246,7 @@ describe('record panel fields', () => {
       getPanelSettings(
         collection({ custom: { frogbot: { panel: { hidden: ['notes'], width: 700 } } } }),
       ),
-    ).toEqual({ hidden: ['notes'], properties: undefined, width: 700 });
+    ).toEqual({ hidden: ['notes'], ownFields: [], properties: undefined, width: 700 });
   });
 
   it('keeps a dragged width between 400 and 960 px', () => {

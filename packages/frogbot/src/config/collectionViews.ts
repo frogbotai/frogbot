@@ -319,6 +319,27 @@ const VIEW_COMPONENTS: Record<CollectionView['type'], string> = {
   timeline: '@frogbotai/ui/admin/rsc#TimelineView',
 };
 
+function getOwnFieldPaths(fields: Field[], prefix = ''): string[] {
+  return fields.flatMap((field): string[] => {
+    if (field.type === 'tabs') return [];
+
+    const named = 'name' in field && typeof field.name === 'string' ? field.name : undefined;
+
+    if (field.type === 'row' || field.type === 'collapsible') {
+      return getOwnFieldPaths(field.fields, prefix);
+    }
+
+    if (field.type === 'group') {
+      return getOwnFieldPaths(field.fields, named ? `${prefix}${named}.` : prefix);
+    }
+
+    const component = (field.admin as { components?: { Field?: unknown } } | undefined)?.components
+      ?.Field;
+
+    return named && component && !getFieldKindType(field) ? [`${prefix}${named}`] : [];
+  });
+}
+
 export function compileCollectionViews({
   collection,
   onRuntimeViews,
@@ -457,6 +478,7 @@ export function compileCollectionViews({
   } = source ?? {};
 
   const { edit, panel: _panelComponents, ...componentSource } = authoredComponents ?? {};
+  const ownFields = getOwnFieldPaths(collection.fields);
   const runtimeViews: Record<string, unknown> = {};
   const metadata: CollectionViewMetadata[] = [];
 
@@ -531,6 +553,7 @@ export function compileCollectionViews({
             ? false
             : {
                 ...(panel?.hidden ? { hidden: panel.hidden } : {}),
+                ...(ownFields.length ? { ownFields } : {}),
                 ...(panel?.properties ? { properties: panel.properties } : {}),
                 width: panel?.width ?? PANEL_WIDTH.default,
               },

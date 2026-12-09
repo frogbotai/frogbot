@@ -478,11 +478,26 @@
     min-height: 36px;
   }
 
+  /* Payload nests a checkbox's and a radio group's label deeper, so those wrappers step aside. */
+  .fb-record-panel-properties__row :is(.checkbox-input, .checkbox-input__wrap),
+  .fb-record-panel-properties__row .radio-group > div:first-child {
+    display: contents;
+  }
+
+  .fb-record-panel-properties__row .checkbox-input__input {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
   .fb-record-panel-properties__row .field-type > .field-label,
-  .fb-record-panel-properties__row .field-type > label {
+  .fb-record-panel-properties__row .field-type > label,
+  .fb-record-panel-properties__row
+    :is(.checkbox-input__wrap, .radio-group > div:first-child)
+    > .field-label {
     color: var(--color-text-secondary);
     font-size: 13px;
     grid-column: 1;
+    grid-row: 1;
     line-height: 18px;
     margin: 0;
     max-width: 140px;

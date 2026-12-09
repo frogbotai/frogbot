@@ -152,7 +152,7 @@ export function RecordPanelProperties() {
 
   useEffect(() => {
     for (const label of list.current?.querySelectorAll<HTMLElement>(
-      '.field-type > .field-label, .field-type > label',
+      '.field-type > .field-label, .field-type > label, .checkbox-input__wrap > .field-label, .radio-group > div:first-child > .field-label',
     ) ?? []) {
       label.title = [...label.childNodes]
         .filter((node) => !(node instanceof Element && node.classList.contains('required')))

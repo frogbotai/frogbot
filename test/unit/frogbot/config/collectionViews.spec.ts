@@ -664,6 +664,41 @@ describe('collection views', () => {
     expect(admin?.components).not.toHaveProperty('panel');
   });
 
+  it('names the fields with their own Field component, other than FrogBot kinds', () => {
+    const admin = compileCollectionViews({
+      collection: {
+        slug: 'users',
+        fields: [
+          { name: 'twoFactor', type: 'checkbox', admin: { components: { Field: './TwoFactor' } } },
+          { name: 'plain', type: 'text', admin: { components: { Field: false } } },
+          {
+            name: 'price',
+            type: 'number',
+            admin: {
+              components: { Field: './Money' },
+              custom: { frogbot: { kind: { type: 'money' } } },
+            },
+          },
+          {
+            type: 'row',
+            fields: [
+              {
+                name: 'meta',
+                type: 'group',
+                fields: [{ name: 'badge', type: 'text', admin: { components: { Field: './B' } } }],
+              },
+            ],
+          },
+        ],
+      },
+    } as never);
+
+    expect(admin?.custom?.frogbot.panel).toEqual({
+      ownFields: ['twoFactor', 'meta.badge'],
+      width: 560,
+    });
+  });
+
   it('turns the panel on with the default width when unset, and off with false', () => {
     const on = compileCollectionViews({ collection: { slug: 'tasks', fields: [] } });
     const off = compileCollectionViews({
