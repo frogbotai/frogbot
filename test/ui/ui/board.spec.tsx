@@ -1,6 +1,6 @@
 import { DndContext } from '@dnd-kit/core';
 import { act, fireEvent, render, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BoardColumn } from '../../../packages/ui/src/board/BoardColumn';
 import { InlineAddCard } from '../../../packages/ui/src/board/InlineAddCard';
@@ -619,6 +619,10 @@ describe('collapsed strip pulse', () => {
 });
 
 describe('phone board', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('lists every column as a chip, greys folded ones, and opens one on tap', () => {
     vi.stubGlobal('matchMedia', (media: string) => ({
       addEventListener: vi.fn(),
@@ -649,8 +653,33 @@ describe('phone board', () => {
     fireEvent.click(chips[1]);
 
     expect(onColumnStateChange).toHaveBeenCalledWith({ collapsed: [], hidden: [] });
+  });
 
-    vi.unstubAllGlobals();
+  it('opens a column that is both hidden and collapsed in one change', () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      addEventListener: vi.fn(),
+      matches: media === '(max-width: 639px)',
+      media,
+      removeEventListener: vi.fn(),
+    }));
+
+    const onColumnStateChange = vi.fn();
+    const { getByRole } = render(
+      <Board<Row>
+        columnState={{ collapsed: ['backlog'], hidden: ['backlog'] }}
+        columns={columns}
+        getId={(row) => row.id}
+        groupBy={(row) => row.status}
+        onColumnStateChange={onColumnStateChange}
+        renderCard={(row) => row.id}
+        rows={[{ id: 'a', status: 'done' }]}
+      />,
+    );
+
+    fireEvent.click(getByRole('toolbar', { name: 'Columns' }).querySelectorAll('button')[1]);
+
+    expect(onColumnStateChange).toHaveBeenCalledTimes(1);
+    expect(onColumnStateChange).toHaveBeenCalledWith({ collapsed: [], hidden: [] });
   });
 
   it('shows no chips on a wide screen', () => {
