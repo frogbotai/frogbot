@@ -9,6 +9,8 @@ import { TimeGrid, type TimeGridProps } from './TimeGrid.js';
 import { useCalendar } from './useCalendar.js';
 
 export type CalendarProps<T extends CalendarEvent> = TimeGridProps<T> & {
+  /** Translated labels for the mode buttons. @default 'Day', 'Week' and 'Month' */
+  modeLabels?: Partial<Record<CalendarMode, string>>;
   modes?: CalendarMode[];
   /** Over the grid, which stays usable around it, such as an empty-range pill. */
   overlay?: ReactNode;
@@ -26,6 +28,7 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
       <CalendarHeader
         date={props.date}
         mode={props.mode}
+        modeLabels={props.modeLabels}
         modes={props.modes}
         navigate={navigation.navigate}
         setMode={navigation.setMode}

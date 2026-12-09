@@ -12,7 +12,6 @@ import {
 } from '@payloadcms/ui';
 import type {
   ClientField,
-  DateFieldClient,
   RadioFieldClient,
   RelationshipFieldClient,
   SanitizedFieldPermissions,
@@ -26,9 +25,10 @@ import { hasOptionColors } from '../../fields/optionColor.js';
 import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
 import { type Translate } from '../notify.js';
 import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
-import { type PanelRange, type PanelRow, usePanelLayout } from './PanelConfig.client.js';
-import { PanelDateField } from './PanelDateField.client.js';
+import { type PanelRow, usePanelLayout } from './PanelConfig.client.js';
+import { isPanelMenuField, PanelMenuProperty } from './PanelMenuProperty.client.js';
 import { isPersonField, PanelPersonField } from './PanelPersonField.client.js';
+import { PanelRangeGuard } from './PanelRangeGuard.client.js';
 import { PanelSelectField } from './PanelSelectField.client.js';
 
 function permissionsAt(
@@ -45,7 +45,7 @@ function permissionsAt(
   }, fields);
 }
 
-type RowProps = { field: ClientField; path: string; range?: PanelRange; readOnly: boolean };
+type RowProps = { field: ClientField; path: string; readOnly: boolean };
 
 const SelectRow = withCondition(({ field, path, readOnly }: RowProps) => (
   <PanelSelectField
@@ -59,26 +59,15 @@ const PersonRow = withCondition(({ field, path, readOnly }: RowProps) => (
   <PanelPersonField field={field as RelationshipFieldClient} path={path} readOnly={readOnly} />
 ));
 
-const DateRow = withCondition(({ field, path, range, readOnly }: RowProps) => (
-  <PanelDateField field={field as DateFieldClient} path={path} range={range} readOnly={readOnly} />
-));
-
 function rowComponent(
   field: ClientField,
   isAuth: (slug: string) => boolean,
 ): ComponentType<RowProps> | undefined {
-  if ((field.type === 'select' || field.type === 'radio') && hasOptionColors(field)) {
+  if (field.type === 'select' && hasOptionColors(field)) {
     return SelectRow;
   }
 
   if (field.type === 'relationship' && isPersonField(field, isAuth)) return PersonRow;
-
-  if (field.type === 'date' && !field.timezone) {
-    const date = field.admin?.date as { pickerAppearance?: string } | undefined;
-    const appearance = date?.pickerAppearance ?? 'default';
-
-    return ['dayAndTime', 'dayOnly', 'default'].includes(appearance) ? DateRow : undefined;
-  }
 
   return undefined;
 }
@@ -100,10 +89,31 @@ function PanelProperty({
   const shown = useRecordDateField(field, path);
   const operation = useOperation();
   const { getEntityConfig } = useConfig();
-  const layout = usePanelLayout();
   const custom = useFormFields(([fields]) => fields?.[path]?.customComponents?.Field);
+  const menu = custom === undefined && isPanelMenuField(field);
   const isAuth = (collectionSlug: string) => Boolean(getEntityConfig({ collectionSlug })?.auth);
-  const Row = custom === undefined ? rowComponent(shown, isAuth) : undefined;
+  const Row = custom === undefined && !menu ? rowComponent(shown, isAuth) : undefined;
+
+  if (menu) {
+    const access = getFieldPermissions({
+      field,
+      operation: operation ?? 'update',
+      parentName: parentPath.split('.').at(-1) ?? '',
+      permissions,
+    });
+
+    if (!access.read) return null;
+
+    const locked = (readOnly || field.admin?.readOnly) && field.admin?.readOnly !== false;
+
+    return (
+      <PanelMenuProperty
+        field={field}
+        path={path}
+        readOnly={Boolean(locked) || !access.operation}
+      />
+    );
+  }
 
   if (!Row) {
     return (
@@ -134,7 +144,6 @@ function PanelProperty({
       <Row
         field={shown}
         path={path}
-        range={layout?.ranges[path]}
         readOnly={
           !access.operation ||
           (shown.admin?.readOnly === false ? false : readOnly || Boolean(shown.admin?.readOnly))
@@ -186,7 +195,7 @@ export function RecordPanelProperties() {
 
   useEffect(() => {
     for (const label of list.current?.querySelectorAll<HTMLElement>(
-      '.field-type > .field-label, .field-type > label, .checkbox-input__wrap > .field-label, .radio-group > div:first-child > .field-label',
+      '.field-type > .field-label, .field-type > label, .checkbox-input__wrap > .field-label',
     ) ?? []) {
       label.title = [...label.childNodes]
         .filter((node) => !(node instanceof Element && node.classList.contains('required')))
@@ -200,6 +209,7 @@ export function RecordPanelProperties() {
   const rows = [...layout.properties, ...autoRows.slice(0, AUTO_ROWS_SHOWN)];
   if (open || failing) rows.push(...more);
   if (!rows.length) return null;
+  const range = Object.entries(layout.ranges).find(([, value]) => value.role === 'start');
 
   const readOnly = !hasSavePermission || Boolean(isTrashed);
 
@@ -211,6 +221,7 @@ export function RecordPanelProperties() {
 
   return (
     <div className="fb-record-panel-properties" ref={list}>
+      {range ? <PanelRangeGuard end={range[1].other} start={range[0]} /> : null}
       {rows.map((row) => (
         <PanelProperty
           {...row}

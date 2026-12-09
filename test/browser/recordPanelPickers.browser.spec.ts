@@ -8,8 +8,16 @@ const contacts: number[] = [];
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
 const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
-const picker = (page: Page) => page.locator('.fb-panel-date__picker');
-const dateInput = (page: Page, name: string) => panel(page).locator(`#field-${name} input`).first();
+const dateMenu = (page: Page) => page.locator('.fb-date-menu');
+const dateRow = (page: Page, name: string) => panel(page).locator(`#field-${name}`);
+
+async function typeDate(page: Page, name: string, text: string) {
+  await dateRow(page, name).click();
+  const input = dateMenu(page).getByRole('textbox', { name: 'Type a date' });
+  await input.fill(text);
+  await input.press('Enter');
+  await expect(dateMenu(page)).toHaveCount(0);
+}
 
 async function create(page: Page, collection: 'contacts' | 'todos', data: Record<string, unknown>) {
   const response = await page.request.post(`/api/${collection}`, { data });
@@ -88,66 +96,6 @@ test('a person row shows an avatar, offers Assign to me when empty, and has no +
     .toBe(user.id);
 });
 
-test('the date picker opens with quick picks and the time centered, and Tomorrow keeps the time', async ({
-  page,
-}) => {
-  const id = await create(page, 'contacts', {
-    closeBy: local(2027, 12, 7),
-    followUp: local(2027, 12, 1),
-    title: 'Quick picks',
-  });
-
-  await open(page, 'contacts', id, 'Quick picks');
-
-  await dateInput(page, 'followUp').click();
-  await expect(picker(page)).toBeVisible();
-  await expect(picker(page).locator('.fb-panel-date__pick')).toHaveText([
-    'Today',
-    'Tomorrow',
-    'Next week (Mon)',
-    '+1 week',
-    'Clear',
-  ]);
-
-  const list = picker(page).locator('.react-datepicker__time-list');
-  const noon = picker(page).locator('.fb-panel-date__time--target');
-  await expect(noon).toHaveText('12:00 PM');
-  await expect
-    .poll(async () => {
-      const [listBox, noonBox] = [(await list.boundingBox())!, (await noon.boundingBox())!];
-
-      return Math.abs(noonBox.y + noonBox.height / 2 - (listBox.y + listBox.height / 2));
-    })
-    .toBeLessThan(28);
-
-  await shoot(page, 'date-picker');
-
-  await picker(page).getByRole('button', { name: 'Tomorrow' }).click();
-  await expect(picker(page)).toHaveCount(0);
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const day = tomorrow.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
-  await expect(dateInput(page, 'followUp')).toHaveValue(new RegExp(`^${day}, 12:02 PM$`));
-});
-
-test('typed dates parse on Enter, and junk shakes and keeps the old value', async ({ page }) => {
-  const id = await create(page, 'contacts', { followUp: local(2027, 12, 1), title: 'Typed dates' });
-  await open(page, 'contacts', id, 'Typed dates');
-
-  await dateInput(page, 'followUp').click();
-  const typed = picker(page).locator('.fb-panel-date__typed');
-  await typed.fill('junk');
-  await typed.press('Enter');
-  await expect(typed).toHaveClass(/fb-panel-date__typed--invalid/);
-  await expect(dateInput(page, 'followUp')).toHaveValue('Dec 1, 2027, 12:02 PM');
-  await expect(panel(page)).toBeVisible();
-
-  await typed.fill('fri 3pm');
-  await typed.press('Enter');
-  await expect(picker(page)).toHaveCount(0);
-  await expect(dateInput(page, 'followUp')).toHaveValue(/, 3:00 PM$/);
-});
-
 test('moving the start past the end keeps the duration, and an end before the start swaps them', async ({
   page,
 }) => {
@@ -159,20 +107,16 @@ test('moving the start past the end keeps the duration, and an end before the st
 
   await open(page, 'contacts', id, 'Range pair');
 
-  await dateInput(page, 'followUp').click();
-  await picker(page).locator('.fb-panel-date__typed').fill('dec 10 2027');
-  await picker(page).locator('.fb-panel-date__typed').press('Enter');
-  await expect(dateInput(page, 'followUp')).toHaveValue('Dec 10, 2027, 12:02 PM');
-  await expect(dateInput(page, 'closeBy')).toHaveValue('Dec 16, 2027, 12:02 PM');
+  await typeDate(page, 'followUp', 'dec 10 2027');
+  await expect(dateRow(page, 'followUp')).toHaveText(/Dec 10, 2027,? 12:02 PM/);
+  await expect(dateRow(page, 'closeBy')).toHaveText(/Dec 16, 2027,? 12:02 PM/);
 
-  await dateInput(page, 'closeBy').click();
-  await picker(page).locator('.fb-panel-date__typed').fill('dec 3 2027');
-  await picker(page).locator('.fb-panel-date__typed').press('Enter');
-  await expect(dateInput(page, 'followUp')).toHaveValue('Dec 3, 2027, 12:02 PM');
-  await expect(dateInput(page, 'closeBy')).toHaveValue('Dec 10, 2027, 12:02 PM');
+  await typeDate(page, 'closeBy', 'dec 3 2027');
+  await expect(dateRow(page, 'followUp')).toHaveText(/Dec 3, 2027,? 12:02 PM/);
+  await expect(dateRow(page, 'closeBy')).toHaveText(/Dec 10, 2027,? 12:02 PM/);
 });
 
-test('on a 390 px phone the date picker and the person picker fit the screen', async ({ page }) => {
+test('on a 390 px phone the date menu and the person picker fit the screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const id = await create(page, 'contacts', {
     followUp: local(2027, 12, 1),
@@ -181,8 +125,8 @@ test('on a 390 px phone the date picker and the person picker fit the screen', a
 
   await open(page, 'contacts', id, 'Phone pickers');
 
-  await dateInput(page, 'followUp').click();
-  const box = (await picker(page).boundingBox())!;
+  await dateRow(page, 'followUp').click();
+  const box = (await dateMenu(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
