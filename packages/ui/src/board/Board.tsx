@@ -165,10 +165,12 @@ export function Board<T>(props: BoardProps<T>) {
             label: column.label,
             muted: state.hidden.includes(column.key) || state.collapsed.includes(column.key),
           }))}
-          onReveal={(key) => {
-            if (state.hidden.includes(key)) setHidden([key], false);
-            else if (state.collapsed.includes(key)) setCollapsed(key, false);
-          }}
+          onReveal={(key) =>
+            onChange?.({
+              collapsed: toggle(state.collapsed, key, false),
+              hidden: toggle(state.hidden, key, false),
+            })
+          }
         />
       ) : null}
       <div className={`frog-board${board.activeId ? ' frog-board--dragging' : ''}`} ref={boardRef}>
