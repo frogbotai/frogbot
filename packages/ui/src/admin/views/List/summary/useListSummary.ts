@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { SummaryRequest } from './summary.js';
 
@@ -11,8 +11,9 @@ type AggregateResponse = { groups?: AggregateGroup[] };
 
 /**
  * Every column's total from one aggregate request, sent again when the body or the server's
- * `version` of the list (its rows and counts) changes, so a save or an add totals again. Keeps the
- * last totals while a request is pending; clears them on failure.
+ * `version` of the list (its rows and counts) changes, so a save or an add totals again, but not
+ * when only the `page` changed, since totals cover every page. Keeps the last totals while a
+ * request is pending; clears them on failure.
  */
 export function useListSummary(options: AggregateOptions): Record<string, unknown> | undefined {
   return useAggregateGroups(options)?.[0]?.values;
@@ -22,6 +23,7 @@ type AggregateOptions = {
   api: string;
   body: SummaryRequest | undefined;
   collectionSlug: string;
+  page?: number;
   version?: string;
 };
 
@@ -30,12 +32,24 @@ export function useAggregateGroups({
   api,
   body,
   collectionSlug,
+  page,
   version,
 }: AggregateOptions): AggregateGroup[] | undefined {
   const [values, setValues] = useState<AggregateGroup[]>();
   const key = body ? JSON.stringify(body) : '';
+  const shown = useRef<{ key: string; page?: number; settled: boolean }>(undefined);
 
   useEffect(() => {
+    const last = shown.current;
+
+    if (last?.settled && last.key === key && last.page !== page) {
+      shown.current = { ...last, page };
+
+      return;
+    }
+
+    shown.current = { key, page, settled: false };
+
     if (!key) {
       setValues(undefined);
 
@@ -56,7 +70,9 @@ export function useAggregateGroups({
 
         const result = response.ok ? ((await response.json()) as AggregateResponse) : undefined;
 
-        if (!controller.signal.aborted) setValues(result?.groups);
+        if (controller.signal.aborted) return;
+        shown.current = { key, page, settled: true };
+        setValues(result?.groups);
       } catch {
         if (!controller.signal.aborted) setValues(undefined);
       }
@@ -65,7 +81,7 @@ export function useAggregateGroups({
     void load();
 
     return () => controller.abort();
-  }, [api, collectionSlug, key, version]);
+  }, [api, collectionSlug, key, page, version]);
 
   return values;
 }
