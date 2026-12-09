@@ -2,7 +2,6 @@ import { expect, type Locator, type Page, test, type TestInfo } from '@playwrigh
 
 import { tasksSlug } from './fixtures/question/shared';
 
-const hourHeight = 56;
 const now = '2026-09-08T21:30:00.000Z';
 const calendar = (mode: string) => `/collections/${tasksSlug}/calendar?mode=${mode}&date=${now}`;
 
@@ -35,7 +34,7 @@ const tasks = {
     endsAt: '2026-09-08T22:00:00.000Z',
   },
   ...Object.fromEntries(
-    [1, 2, 3, 4].map((index) => [
+    [1, 2, 3, 4, 5].map((index) => [
       `busy${index}`,
       {
         title: `Busy ${index}`,
@@ -80,6 +79,16 @@ async function columnIndex(event: Locator) {
 
     return [...document.querySelectorAll('.frog-calendar__day-column')].indexOf(column as Element);
   });
+}
+
+async function hourOf(page: Page) {
+  await page.locator('.frog-calendar__event').first().waitFor();
+
+  return page
+    .locator('.frog-calendar__time-grid')
+    .evaluate((grid) =>
+      parseFloat(getComputedStyle(grid).getPropertyValue('--frog-calendar-hour')),
+    );
 }
 
 async function boxOf(locator: Locator) {
@@ -133,6 +142,7 @@ test('week view places events, overnight events and the now line in Los Angeles 
   page,
 }, testInfo) => {
   await page.goto(calendar('week'));
+  const hourHeight = await hourOf(page);
 
   const evening = chip(page, tasks.evening.title);
 
@@ -142,15 +152,15 @@ test('week view places events, overnight events and the now line in Los Angeles 
   await expect(chip(page, tasks.overnight.title)).toHaveCount(2);
   expect(await columnIndex(chip(page, tasks.overnight.title).first())).toBe(3);
   expect(await columnIndex(chip(page, tasks.overnight.title).last())).toBe(4);
-  await expect(page.locator('.frog-calendar__now')).toHaveCount(1);
+  const nowLine = page.locator('.frog-calendar__now:not(.frog-calendar__now--faint)');
+
+  await expect(nowLine).toHaveCount(1);
   expect(
-    await page
-      .locator('.frog-calendar__now')
-      .evaluate((line) =>
-        [...document.querySelectorAll('.frog-calendar__day-column')].indexOf(
-          line.closest('.frog-calendar__day-column') as Element,
-        ),
+    await nowLine.evaluate((line) =>
+      [...document.querySelectorAll('.frog-calendar__day-column')].indexOf(
+        line.closest('.frog-calendar__day-column') as Element,
       ),
+    ),
   ).toBe(2);
 
   for (const [name, hour] of [
@@ -166,18 +176,78 @@ test('week view places events, overnight events and the now line in Los Angeles 
   }
 });
 
+test('week opens a third above now, titled with its range', async ({ page }, testInfo) => {
+  await page.goto(calendar('week'));
+
+  const hourHeight = await hourOf(page);
+  const scroll = page.locator('.frog-calendar__time-scroll');
+  const { clientHeight, scrollTop } = await scroll.evaluate((node) => ({
+    clientHeight: node.clientHeight,
+    scrollTop: node.scrollTop,
+  }));
+
+  expect(Math.abs(scrollTop - (14.5 * hourHeight - clientHeight / 3))).toBeLessThan(2);
+  await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 6 – 12, 2026');
+  await expect(page.getByRole('button', { name: 'Today' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await expect(page.locator('.frog-calendar__now-label')).toHaveText('2:30p');
+  await expect(page.locator('.frog-calendar__day-name[aria-current="date"]')).toHaveText('Tue 8');
+  await attach(page, testInfo, 'week-open', [1280, 375]);
+
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – 19, 2026');
+});
+
+test('Next opens each week at its first event, past an overnight tail', async ({ page }) => {
+  for (const data of [
+    {
+      title: 'Week-end deploy',
+      dueAt: '2026-09-22T05:00:00.000Z',
+      endsAt: '2026-09-22T08:00:00.000Z',
+    },
+    { title: 'Early sync', dueAt: '2026-09-15T13:00:00.000Z', endsAt: '2026-09-15T13:30:00.000Z' },
+  ]) {
+    expect((await page.request.post(`/api/${tasksSlug}`, { data })).ok()).toBe(true);
+  }
+
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
+
+  const scroll = page.locator('.frog-calendar__time-scroll');
+  const opensAt = (hours: number, hourHeight: number) =>
+    expect
+      .poll(async () =>
+        Math.abs((await scroll.evaluate((node) => node.scrollTop)) - hours * hourHeight),
+      )
+      .toBeLessThan(2);
+
+  await page.goto(calendar('week'));
+  const hourHeight = await hourOf(page);
+  const next = page.getByRole('button', { name: 'Next' });
+
+  await next.click();
+  await expect(chip(page, 'Early sync')).toBeVisible();
+  await opensAt(5.5, hourHeight);
+
+  await next.click();
+  await expect(chip(page, 'Week-end deploy')).toHaveCount(2);
+  await opensAt(7.5, hourHeight);
+});
+
 test('plain date fields keep their time, and an event ending at midnight stays in its day', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ height: 1500, width: 1280 });
   await page.goto(calendar('week'));
+  const hourHeight = await hourOf(page);
 
   const late = chip(page, tasks.late.title);
 
   await expect(late).toBeVisible();
   await attach(page, testInfo, 'week-midnight', [1280, 375]);
 
-  await expect(page.locator('.frog-calendar__all-day-cell .frog-calendar__event')).toHaveCount(0);
+  await expect(page.locator('.frog-calendar__all-day .frog-calendar__event')).toHaveCount(0);
   await expect(late).toHaveCount(1);
   expect(await columnIndex(late)).toBe(1);
   await expect(late).toHaveCSS('top', `${22 * hourHeight}px`);
@@ -191,6 +261,7 @@ test('plain date fields keep their time, and an event ending at midnight stays i
 
 test('day view shows the local day', async ({ page }, testInfo) => {
   await page.goto(calendar('day'));
+  const hourHeight = await hourOf(page);
 
   await expect(page.locator('.frog-calendar__header strong')).toHaveText(
     'Tuesday, September 8, 2026',
@@ -198,9 +269,9 @@ test('day view shows the local day', async ({ page }, testInfo) => {
   await expect(chip(page, tasks.evening.title)).toHaveCSS('top', `${19 * hourHeight}px`);
   await expect(chip(page, tasks.standup.title)).toHaveCSS('top', `${9 * hourHeight}px`);
 
-  await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
-    scroll.scrollTop = 8 * 56;
-  });
+  await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
+    scroll.scrollTop = top;
+  }, 8 * hourHeight);
 
   await attach(page, testInfo, 'day', [1280, 375]);
 });
@@ -249,10 +320,11 @@ test('a month drag keeps the time of day', async ({ page }, testInfo) => {
 
 test('a resize previews while dragging and saves the new end', async ({ page }, testInfo) => {
   await page.goto(calendar('week'));
+  const hourHeight = await hourOf(page);
 
-  await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
-    scroll.scrollTop = 8 * 56;
-  });
+  await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
+    scroll.scrollTop = top;
+  }, 8 * hourHeight);
 
   const standup = chip(page, tasks.standup.title);
   const handle = standup.getByLabel('Resize end');
@@ -275,17 +347,16 @@ test('a resize previews while dragging and saves the new end', async ({ page }, 
 });
 
 test('"+N more" opens the whole day', async ({ page }, testInfo) => {
-  await page.setViewportSize(tall);
   await page.goto(calendar('month'));
 
-  const more = page.getByRole('button', { name: '+1 more' });
+  const more = page.getByRole('button', { name: /^\+\d+ more$/ });
 
   await more.focus();
   await page.keyboard.press('Enter');
 
   const list = page.getByRole('dialog');
 
-  await expect(list.locator('.frog-calendar__event')).toHaveCount(4);
+  await expect(list.locator('.frog-calendar__event')).toHaveCount(5);
   await attach(page, testInfo, 'more');
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
@@ -293,32 +364,33 @@ test('"+N more" opens the whole day', async ({ page }, testInfo) => {
 
 test("events take their status option's color", async ({ page }, testInfo) => {
   await page.goto(calendar('day'));
+  const hourHeight = await hourOf(page);
 
-  const token = (name: string) =>
-    page.locator('.frog-calendar').evaluate((calendar, variable) => {
+  const token = (value: string) =>
+    page.locator('.frog-calendar').evaluate((calendar, css) => {
       const probe = document.createElement('div');
 
-      probe.style.color = `var(${variable})`;
+      probe.style.color = css;
       calendar.append(probe);
       const color = getComputedStyle(probe).color;
 
       probe.remove();
 
       return color;
-    }, name);
+    }, value);
 
   await expect(chip(page, tasks.standup.title)).toHaveCSS(
     'border-left-color',
-    await token('--color-border-success-strong'),
+    await token('color-mix(in srgb, var(--color-border-success-strong) 50%, var(--color-bg))'),
   );
   await expect(chip(page, tasks.planning.title)).toHaveCSS(
     'border-left-color',
-    await token('--color-border-strong'),
+    await token('var(--color-border-strong)'),
   );
 
-  await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
-    scroll.scrollTop = 8 * 56;
-  });
+  await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
+    scroll.scrollTop = top;
+  }, 8 * hourHeight);
 
   await attach(page, testInfo, 'day-colors', [1280, 375]);
 });

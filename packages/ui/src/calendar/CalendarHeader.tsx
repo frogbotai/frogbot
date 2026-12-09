@@ -4,6 +4,13 @@ import { format } from 'date-fns';
 
 import { type CalendarMode, parseCalendarDate } from './core/index.js';
 
+/** The header's Previous, Today and Next words, translated by the app; English when left out. */
+export type CalendarHeaderLabels = {
+  next?: string;
+  previous?: string;
+  today?: string;
+};
+
 type HeaderMode = CalendarMode | 'quarter';
 
 const LABELS: Record<HeaderMode | 'fit', string> = {
@@ -17,6 +24,7 @@ const LABELS: Record<HeaderMode | 'fit', string> = {
 export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   date,
   label,
+  labels,
   mode,
   modeLabels,
   modes = ['month', 'week', 'day'] as TMode[],
@@ -24,11 +32,13 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   onFit,
   setMode,
   timeZone = 'UTC',
+  todayShown = false,
   todayOutside = false,
 }: {
   date: string;
   /** Replaces the date label, for views that show a range. */
   label?: string;
+  labels?: CalendarHeaderLabels;
   mode: TMode;
   /** Translated button labels. @default 'Day', 'Week', 'Month', 'Quarter' and 'Fit to tasks' */
   modeLabels?: Partial<Record<TMode | 'fit', string>>;
@@ -38,6 +48,8 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   onFit?: () => void;
   setMode?: (mode: TMode) => void;
   timeZone?: string;
+  /** Today is already on screen, so the Today button has nothing to do. */
+  todayShown?: boolean;
   /** Marks Today with a dot when today isn't in view, so it's clear the button moves the view. */
   todayOutside?: boolean;
 }) {
@@ -48,7 +60,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
     <header className="frog-calendar__header">
       <div className="frog-calendar__navigation">
         <button
-          aria-label="Previous"
+          aria-label={labels?.previous ?? 'Previous'}
           className="fb-slide-left-1"
           onClick={() => navigate('previous')}
           type="button"
@@ -56,14 +68,17 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
           ‹
         </button>
         <button
-          className={`fb-slide-up-1${todayOutside ? ' frog-calendar__today--away' : ''}`}
-          onClick={() => navigate('today')}
+          aria-disabled={todayShown || undefined}
+          className={`frog-calendar__today fb-slide-up-1${todayOutside ? ' frog-calendar__today--away' : ''}`}
+          onClick={() => {
+            if (!todayShown) navigate('today');
+          }}
           type="button"
         >
-          Today
+          {labels?.today ?? 'Today'}
         </button>
         <button
-          aria-label="Next"
+          aria-label={labels?.next ?? 'Next'}
           className="fb-slide-right-1"
           onClick={() => navigate('next')}
           type="button"
@@ -83,17 +98,20 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
         ) : null}
       </div>
       <strong>{title}</strong>
-      <div className="frog-calendar__modes">
-        {modes.map((candidate) => (
-          <button
-            aria-pressed={candidate === mode}
-            key={candidate}
-            onClick={() => setMode?.(candidate)}
-            type="button"
-          >
-            {modeLabels?.[candidate] ?? LABELS[candidate]}
-          </button>
-        ))}
+      <div className="frog-calendar__modes" role="group">
+        {modes.length > 1
+          ? modes.map((candidate) => (
+              <button
+                aria-pressed={candidate === mode}
+                className="fb-slide-none"
+                key={candidate}
+                onClick={() => setMode?.(candidate)}
+                type="button"
+              >
+                {modeLabels?.[candidate] ?? LABELS[candidate]}
+              </button>
+            ))
+          : null}
       </div>
     </header>
   );
