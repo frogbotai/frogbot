@@ -99,6 +99,12 @@ test('opening another record from the view fades the body without sliding', asyn
   await expect(layer(page)).toHaveAttribute('data-nav', 'switch');
 });
 
+async function overView(page: Page) {
+  const view = (await page.locator('.collection-view__view').boundingBox())!;
+
+  await page.mouse.move(view.x + 40, view.y + 40);
+}
+
 test('the panel meets the window top once the page header scrolls away', async ({ page }) => {
   const id = await todo(page, { title: 'Budget feature' });
 
@@ -114,7 +120,7 @@ test('the panel meets the window top once the page header scrolls away', async (
     view.append(filler);
   });
 
-  await page.mouse.move(200, 400);
+  await overView(page);
   await page.mouse.wheel(0, 800);
 
   await expect.poll(async () => (await panel(page).boundingBox())!.y).toBeLessThanOrEqual(1);
@@ -136,7 +142,7 @@ test('the panel stays at the window top while it slides out after a scroll', asy
     view.append(filler);
   });
 
-  await page.mouse.move(200, 400);
+  await overView(page);
   await page.mouse.wheel(0, 800);
   await expect.poll(async () => (await panel(page).boundingBox())!.y).toBeLessThanOrEqual(1);
 
