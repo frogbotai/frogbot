@@ -82,6 +82,14 @@ async function task(page: Page, key: string) {
   return (await response.json()) as { dueAt?: string | null; endsAt?: string | null };
 }
 
+async function undated(page: Page, title: string, status: string) {
+  const response = await page.request.post(`/api/${tasksSlug}`, { data: { status, title } });
+
+  expect(response.ok()).toBe(true);
+
+  return String((await response.json()).doc.id);
+}
+
 async function shoot(page: Page, testInfo: TestInfo, name: string) {
   const file = testInfo.outputPath(`${name}.png`);
 
@@ -1116,14 +1124,6 @@ test.describe('create (310)', () => {
 });
 
 test.describe('unscheduled tray (308)', () => {
-  const undated = async (page: Page, title: string, status: string) => {
-    const response = await page.request.post(`/api/${tasksSlug}`, { data: { status, title } });
-
-    expect(response.ok()).toBe(true);
-
-    return String((await response.json()).doc.id);
-  };
-
   const read = async (page: Page, id: string) =>
     (await (await page.request.get(`/api/${tasksSlug}/${id}`)).json()) as {
       dueAt?: string | null;
@@ -1233,6 +1233,7 @@ test.describe('phone (314)', () => {
   test('opens at Day with 7 days, band names as full-width headers, one scroll area', async ({
     page,
   }, testInfo) => {
+    await undated(page, 'Pick a status page', 'done');
     await page.goto(`/collections/${tasksSlug}/timeline?date=${timelineStart(now, 'day')}`);
     await expect(page.locator('.frog-timeline__band-label').first()).toBeVisible();
 
@@ -1243,8 +1244,13 @@ test.describe('phone (314)', () => {
     expect((await boxOf(label)).width).toBeGreaterThanOrEqual((await boxOf(scroll)).width - 2);
     expect((await boxOf(lane)).y).toBeGreaterThan((await boxOf(label)).y);
     expect((await boxOf(lane)).width / 7).toBeGreaterThanOrEqual(40);
-    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 6 – Sep 12, 2026');
+    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 6 – 12');
     await expect(page.locator('.frog-calendar__mode-menu option:checked')).toHaveText('Day');
+    await expect(page.locator('.frog-tray-toggle')).toHaveAccessibleName('Unscheduled (1)');
+    const toggle = await boxOf(page.locator('.frog-tray-toggle'));
+
+    expect(toggle.x + toggle.width).toBeLessThanOrEqual(390);
+    expect((await boxOf(page.locator('.frog-calendar__header'))).height).toBeLessThanOrEqual(60);
     await expect
       .poll(() =>
         page.evaluate(

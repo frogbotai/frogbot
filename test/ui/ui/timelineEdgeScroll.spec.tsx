@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { edgeScrollDelta } from '../../../packages/ui/src/calendar/useEdgeAutoScroll.js';
 import { Timeline, type TimelineItem, type TimelineProps } from '../../../packages/ui/src/index.js';
 
 type Task = TimelineItem & { band: string; title: string };
@@ -162,5 +163,29 @@ describe('timeline edge auto-scroll (309)', () => {
     flush(2);
 
     expect(scroller.scrollLeft).toBeLessThan(100);
+  });
+
+  it('a pointer past the left edge, over the band column, scrolls at full speed like the right', () => {
+    const area = { bottom: 400, left: 200, right: SCROLL_RIGHT, top: 0 };
+
+    expect(edgeScrollDelta(area, { x: 500, y: 0 }, { x: SCROLL_RIGHT + 5, y: 0 }, 'x')).toBe(18);
+    expect(edgeScrollDelta(area, { x: 300, y: 0 }, { x: 150, y: 0 }, 'x')).toBe(-18);
+  });
+
+  it('a bar dragged left onto the band labels scrolls the track back', () => {
+    const { container } = renderTimeline({ onMove: vi.fn() });
+    const scroller = container.querySelector('.frog-timeline__scroll') as HTMLElement;
+    const bar = screen.getByText('Write copy').closest('.frog-timeline__bar') as HTMLElement;
+    const track = container.querySelector('.frog-timeline__track') as HTMLElement;
+
+    Object.defineProperty(track, 'offsetLeft', { configurable: true, value: 200 });
+    scroller.scrollLeft = 300;
+
+    pointer(bar, 'pointerdown', 400);
+    pointer(window, 'pointermove', 380);
+    pointer(window, 'pointermove', 150);
+    flush(3);
+
+    expect(scroller.scrollLeft).toBeLessThan(300);
   });
 });
