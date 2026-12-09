@@ -185,6 +185,7 @@ export function RecordPanelProvider({
       formRef.current = undefined;
       setStack(parents);
       setState(next);
+      stateRef.current = next;
 
       if (!embedded) replaceRecordParam(next.mode === 'edit' ? next.id : undefined);
       else if (next.mode === 'closed') onCloseRef.current?.();

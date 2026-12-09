@@ -10,7 +10,7 @@ import {
   type CalendarResizeEdge,
   resizeCalendarEvent,
 } from './useCalendar.js';
-import { trackGesture, useSnapKeys } from './useGesture.js';
+import { popoverOpen, trackGesture, useSnapKeys } from './useGesture.js';
 
 const LONG_PRESS_MS = 400;
 const LONG_PRESS_TOLERANCE_PX = 6;
@@ -109,7 +109,7 @@ export function useColumnGestures<T extends CalendarEvent>({
       return;
     }
 
-    if (overlay.current) return;
+    if (overlay.current || popoverOpen()) return;
 
     const column = pointer.currentTarget;
     const press = {
@@ -127,13 +127,18 @@ export function useColumnGestures<T extends CalendarEvent>({
     const timer = window.setTimeout(() => {
       cleanup();
       column.addEventListener('touchmove', hold, { passive: false });
-      window.addEventListener('pointerup', release, { once: true });
-      window.addEventListener('pointercancel', release, { once: true });
+      window.addEventListener('pointerup', release);
+      window.addEventListener('pointercancel', release);
       startCreate(column, press, true);
     }, LONG_PRESS_MS);
 
     const hold = (touch: TouchEvent) => touch.preventDefault();
-    const release = () => column.removeEventListener('touchmove', hold);
+    const release = () => {
+      column.removeEventListener('touchmove', hold);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
+
     const moved = (event: globalThis.PointerEvent) => {
       if (
         Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) >
@@ -155,8 +160,12 @@ export function useColumnGestures<T extends CalendarEvent>({
     window.addEventListener('pointercancel', cleanup);
   };
 
-  const beginResize = (event: T, resized: CalendarResizeEdge) => {
-    let last: number | null = null;
+  const beginResize = (
+    event: T,
+    resized: CalendarResizeEdge,
+    press: { clientX: number; clientY: number; currentTarget: Element; pointerId: number },
+  ) => {
+    let last = press.clientY;
     const at = (clientY: number) =>
       resizeCalendarEvent({
         edge: resized,
@@ -166,45 +175,30 @@ export function useColumnGestures<T extends CalendarEvent>({
         timeZone,
       });
 
-    const draw = () => {
-      if (last !== null) setPreview(at(last));
-    };
-
     const stop = () => {
       redraw.current = null;
       setPreview(null);
       setEdge(null);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', finish);
-      window.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', cancel, true);
-      window.removeEventListener('blur', stop);
     };
 
-    const move = (moved: globalThis.PointerEvent) => {
-      last = moved.clientY;
-      draw();
-    };
-
-    const finish = (released: globalThis.PointerEvent) => {
-      const change = at(released.clientY);
-      stop();
-      resize(event, resized, resized === 'start' ? change.start : change.end, step());
-    };
-
-    const cancel = (keyboard: KeyboardEvent) => {
-      if (keyboard.key !== 'Escape') return;
-      keyboard.stopPropagation();
-      stop();
-    };
-
-    redraw.current = draw;
+    redraw.current = () => setPreview(at(last));
     setEdge(resized);
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', stop);
-    window.addEventListener('keydown', cancel, true);
-    window.addEventListener('blur', stop);
+
+    trackGesture({
+      dragging: true,
+      element: press.currentTarget as HTMLElement,
+      onCancel: stop,
+      onDrag: (point) => {
+        last = point.y;
+        redraw.current?.();
+      },
+      onEnd: (point) => {
+        const change = at(point.y);
+        stop();
+        resize(event, resized, resized === 'start' ? change.start : change.end, step());
+      },
+      press,
+    });
   };
 
   return { beginCreate, beginResize, draft, edge, preview };

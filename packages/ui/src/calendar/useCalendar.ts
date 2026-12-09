@@ -323,19 +323,38 @@ export function useCalendar<T extends CalendarEvent>({
     place(null);
   };
 
+  const grabOffset = (
+    drag: DragMoveEvent | DragEndEvent,
+    data: CalendarDropData | undefined,
+    event: T,
+  ) => {
+    const pressed = resolveCalendarDrop(
+      data,
+      getCalendarPointerPosition({ ...drag, delta: { x: 0, y: 0 } }),
+    );
+
+    const cell = drag.active.data.current?.cell;
+
+    if (
+      !pressed ||
+      typeof cell !== 'string' ||
+      isAllDayEvent(event, { timeZone: range.timeZone })
+    ) {
+      return 0;
+    }
+
+    const wall = new TZDate(Date.parse(pressed.start), range.timeZone);
+    const minutes = wall.getHours() * 60 + wall.getMinutes() + wall.getSeconds() / 60;
+
+    return wallTimeToInstant(cell, minutes, range.timeZone) - Date.parse(event.start);
+  };
+
   const resolve = (drag: DragMoveEvent | DragEndEvent, event: T): CalendarPlacement | null => {
     const data = drag.over?.data.current as CalendarDropData | undefined;
     const next = resolveCalendarDrop(data, getCalendarPointerPosition(drag));
     if (next?.kind !== 'time' || dateOnly) return next;
 
-    if (grab.current === null) {
-      const pressed = resolveCalendarDrop(
-        data,
-        getCalendarPointerPosition({ ...drag, delta: { x: 0, y: 0 } }),
-      );
-
-      grab.current = pressed ? Date.parse(pressed.start) - Date.parse(event.start) : 0;
-    }
+    if (grab.current === null) grab.current = grabOffset(drag, data, event);
 
     const step = snapStep(snap, keys.current);
     const start = moveStart({

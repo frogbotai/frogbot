@@ -321,7 +321,7 @@ export function DayColumn<T extends CalendarEvent>({
               variant: 'grid',
             }}
             past={isPast(event)}
-            onResizeStart={resizable ? (edge) => beginResize(event, edge) : undefined}
+            onResizeStart={resizable ? (edge, press) => beginResize(event, edge, press) : undefined}
             renderEvent={renderEvent}
             resizeEdges={edges}
             style={{
