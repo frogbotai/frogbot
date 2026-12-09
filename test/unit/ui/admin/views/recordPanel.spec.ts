@@ -1,6 +1,7 @@
 import type { ClientCollectionConfig, ClientField, SanitizedCollectionConfig } from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 
+import { compileCollectionViews } from '../../../../../packages/frogbot/src/config/collectionViews.js';
 import {
   clampPanelWidth,
   findPanelField,
@@ -177,6 +178,42 @@ describe('record panel fields', () => {
     } as never;
 
     expect(resolveAutoRowPaths(config, new Set())).toEqual(['name', 'meta.city']);
+  });
+
+  it('keeps the children of a container with its own Field component out of the rows', () => {
+    const group = (admin?: object) => ({
+      name: 'address',
+      type: 'group',
+      ...(admin ? { admin } : {}),
+      fields: [
+        { name: 'city', type: 'text' },
+        { name: 'zip', type: 'text' },
+      ],
+    });
+
+    const row = (admin?: object) => ({
+      type: 'row',
+      ...(admin ? { admin } : {}),
+      fields: [{ name: 'lat', type: 'number' }],
+    });
+
+    const server = [
+      { name: 'title', type: 'text' },
+      group({ components: { Field: './AddressMap#AddressMap' } }),
+      row({ components: { Field: './Row' } }),
+    ];
+
+    const compiled = compileCollectionViews({
+      collection: { slug: 'places', fields: server },
+    } as never);
+
+    const client = {
+      admin: { custom: { frogbot: { panel: compiled?.custom?.frogbot.panel } } },
+      fields: [{ name: 'title', type: 'text' }, group(), row()],
+      slug: 'places',
+    } as never;
+
+    expect(resolveAutoRowPaths(client, new Set(['title']))).toEqual([]);
   });
 
   it('leaves out a whole group that is hidden', () => {

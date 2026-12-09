@@ -699,6 +699,45 @@ describe('collection views', () => {
     });
   });
 
+  it('names a container with its own Field component instead of walking into it', () => {
+    const admin = compileCollectionViews({
+      collection: {
+        slug: 'places',
+        fields: [
+          { name: 'title', type: 'text' },
+          {
+            name: 'address',
+            type: 'group',
+            admin: { components: { Field: './AddressMap#AddressMap' } },
+            fields: [
+              { name: 'city', type: 'text' },
+              { name: 'zip', type: 'text' },
+            ],
+          },
+          {
+            type: 'row',
+            admin: { components: { Field: './Row' } },
+            fields: [
+              { name: 'lat', type: 'number' },
+              { name: 'geo', type: 'group', fields: [{ name: 'lng', type: 'number' }] },
+            ],
+          },
+          {
+            type: 'collapsible',
+            label: 'More',
+            admin: { components: { Field: './More' } },
+            fields: [{ name: 'note', type: 'text' }],
+          },
+        ],
+      },
+    } as never);
+
+    expect(admin?.custom?.frogbot.panel).toEqual({
+      ownFields: ['address', 'lat', 'geo', 'note'],
+      width: 560,
+    });
+  });
+
   it('turns the panel on with the default width when unset, and off with false', () => {
     const on = compileCollectionViews({ collection: { slug: 'tasks', fields: [] } });
     const off = compileCollectionViews({

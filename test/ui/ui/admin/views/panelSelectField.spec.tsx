@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Option = { label: string; value: string };
 
 type SelectProps = {
+  disabled?: boolean;
   formatOptionLabel: (option: Option, meta: { context: 'menu' | 'value' }) => ReactNode;
   isClearable?: boolean;
   onChange: (option: null | Option | Option[]) => void;
@@ -13,6 +14,8 @@ type SelectProps = {
 };
 
 const mocks = vi.hoisted(() => ({
+  disabled: false,
+  selectFilterOptions: undefined as Array<string | { value: string }> | undefined,
   select: undefined as SelectProps | undefined,
   setValue: vi.fn(),
   value: 'in-review' as null | string | string[],
@@ -43,7 +46,13 @@ vi.mock('@payloadcms/ui', () => ({
       </div>
     );
   },
-  useField: () => ({ setValue: mocks.setValue, showError: false, value: mocks.value }),
+  useField: () => ({
+    disabled: mocks.disabled,
+    selectFilterOptions: mocks.selectFilterOptions,
+    setValue: mocks.setValue,
+    showError: false,
+    value: mocks.value,
+  }),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
 }));
 
@@ -71,6 +80,8 @@ const status = {
 } as never;
 
 beforeEach(() => {
+  mocks.disabled = false;
+  mocks.selectFilterOptions = undefined;
   mocks.setValue.mockReset();
   mocks.value = 'in-review';
 });
@@ -139,5 +150,35 @@ describe('PanelSelectField', () => {
     ]);
 
     expect(mocks.setValue).toHaveBeenCalledWith(['todo', 'done']);
+  });
+
+  it('lists only the options filterOptions allows', () => {
+    mocks.selectFilterOptions = ['todo', { value: 'done' }];
+    render(<PanelSelectField field={status} path="status" />);
+
+    expect(mocks.select?.options.map((option) => option.label)).toEqual(['To do', 'Done']);
+    expect(screen.getByTestId('value').textContent).toBe('In review');
+  });
+
+  it('offers no clear on an optional select with admin.isClearable: false', () => {
+    const field = status as { admin: object };
+
+    render(
+      <PanelSelectField
+        field={
+          { ...field, admin: { ...field.admin, isClearable: false }, required: false } as never
+        }
+        path="status"
+      />,
+    );
+
+    expect(mocks.select?.isClearable).toBe(false);
+  });
+
+  it('cannot be changed while form state is disabled', () => {
+    mocks.disabled = true;
+    render(<PanelSelectField field={status} path="status" />);
+
+    expect(mocks.select?.disabled).toBe(true);
   });
 });
