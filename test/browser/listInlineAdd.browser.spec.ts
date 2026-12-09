@@ -231,10 +231,9 @@ test('a value the server changes on save shows without flashing back', async ({ 
 
     if (request.method() !== 'PATCH') return route.continue();
 
-    const body = JSON.parse(request.postData() ?? '{}') as Record<string, unknown>;
-    const upper = typeof body.title === 'string' ? body.title.toUpperCase() : body.title;
+    const body = request.postData() ?? '';
 
-    await route.continue({ postData: JSON.stringify({ ...body, title: upper }) });
+    await route.continue({ postData: body.replace(title, title.toUpperCase()) });
   });
 
   await page.goto(`/collections/tasks?groupBy=&where[id][equals]=${doc.id}`);
