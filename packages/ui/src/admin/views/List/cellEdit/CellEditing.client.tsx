@@ -37,6 +37,10 @@ function toActive(td: HTMLTableCellElement, initialText?: string): ActiveCell | 
   return id && column ? { cell: td, column, initialText, rowId: id } : undefined;
 }
 
+function cellKey(cell: Pick<ActiveCell, 'column' | 'rowId'>): string {
+  return `${cell.rowId}:${cell.column}`;
+}
+
 function isPrintable(event: KeyboardEvent): boolean {
   return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
@@ -71,7 +75,9 @@ function focusCell(td: HTMLTableCellElement | undefined) {
  * Turns a list's editable columns into cells that edit in place. Checkbox cells toggle themselves
  * through `CellToggleProvider`, so they are left out here. Rows stay Payload's
  * server-rendered cells; only the cell being edited mounts a `CellEditor`. Click, Enter, F2 or
- * typing on a focused cell starts an edit; Tab saves and moves on, wrapping to the next row.
+ * typing on a focused cell starts an edit; Tab saves and moves on, wrapping to the next row. A
+ * saved cell keeps its editor, read-only, until the refreshed rows arrive, so the new value never
+ * flashes back to the old one.
  */
 export function CellEditing({
   cells,
@@ -90,7 +96,9 @@ export function CellEditing({
   const router = useRouter();
   const panel = useRecordPanel();
   const [active, setActive] = useState<ActiveCell>();
-  const [, startTransition] = useTransition();
+  const [settling, setSettling] = useState<ActiveCell[]>([]);
+  const [refreshing, startTransition] = useTransition();
+  const refreshSeen = useRef(false);
   const handleRef = useRef<CellEditorHandle | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
@@ -260,8 +268,28 @@ export function CellEditing({
     };
   }, [commit, containerRef, queueKey, start]);
 
+  useEffect(() => {
+    if (refreshing) {
+      refreshSeen.current = true;
+
+      return;
+    }
+
+    if (!refreshSeen.current) return;
+    refreshSeen.current = false;
+    setSettling([]);
+  }, [refreshing]);
+
   const onSaved = useCallback(() => {
-    const id = activeRef.current?.rowId;
+    const saved = activeRef.current;
+    const id = saved?.rowId;
+
+    if (saved) {
+      setSettling((current) => [
+        ...current.filter((cell) => cellKey(cell) !== cellKey(saved)),
+        saved,
+      ]);
+    }
 
     if (id) panelRef.current.reload(id);
 
@@ -291,28 +319,39 @@ export function CellEditing({
     [containerRef],
   );
 
-  const found = active ? resolveFieldAtPath<ClientField>(fields, active.column) : undefined;
+  const editors = [
+    ...settling
+      .filter((cell) => !active || cellKey(cell) !== cellKey(active))
+      .map((cell) => ({ cell, settled: true })),
+    ...(active ? [{ cell: active, settled: false }] : []),
+  ];
 
-  if (!active || !found) return null;
+  return editors.map(({ cell, settled }) => {
+    const found = resolveFieldAtPath<ClientField>(fields, cell.column);
 
-  const parentPath = found.parents.flatMap(({ name }) => (name ? [name] : [])).join('.');
+    if (!found) return null;
 
-  return createPortal(
-    <CellEditor
-      collectionSlug={collectionSlug}
-      field={found.field}
-      handleRef={handleRef}
-      id={active.rowId}
-      initialText={active.initialText}
-      pendingDone={active.pendingDone}
-      selectAll={active.selectAll}
-      key={`${active.rowId}:${active.column}`}
-      onDone={onDone}
-      onSaved={onSaved}
-      parentPath={parentPath}
-      path={active.column}
-      permissions={permissions?.collections?.[collectionSlug]}
-    />,
-    active.cell,
-  );
+    const parentPath = found.parents.flatMap(({ name }) => (name ? [name] : [])).join('.');
+    const key = cellKey(cell);
+
+    return createPortal(
+      <CellEditor
+        collectionSlug={collectionSlug}
+        field={found.field}
+        handleRef={handleRef}
+        id={cell.rowId}
+        initialText={cell.initialText}
+        pendingDone={cell.pendingDone}
+        selectAll={cell.selectAll}
+        settling={settled}
+        onDone={onDone}
+        onSaved={onSaved}
+        parentPath={parentPath}
+        path={cell.column}
+        permissions={permissions?.collections?.[collectionSlug]}
+      />,
+      cell.cell,
+      key,
+    );
+  });
 }

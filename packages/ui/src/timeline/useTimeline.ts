@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
+import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
   moveTimelineItem,
   resizeTimelineItem,
@@ -28,7 +29,8 @@ const DRAG_THRESHOLD = 4;
 /**
  * Drag state for a timeline. A press on a bar becomes a drag after a few pixels; each whole day
  * of travel shifts the preview, and release saves through `onMove` or `onResize`. The bar keeps
- * its new dates while the save runs and goes back if it fails.
+ * its new dates until its own save settles, whatever refetches land meanwhile, and goes back if
+ * the save fails.
  */
 export function useTimeline<T extends TimelineItem>({
   canEdit = () => true,
@@ -38,16 +40,14 @@ export function useTimeline<T extends TimelineItem>({
   onResize,
   timeZone,
 }: UseTimelineProps<T>) {
-  const [overrides, setOverrides] = useState<Record<string, Pick<TimelineItem, 'end' | 'start'>>>(
-    {},
-  );
+  const { overrides, run } = usePendingOverrides<T, Pick<TimelineItem, 'end' | 'start'>>({
+    getId: (item) => item.id,
+    items,
+    matches: (item, value) => item.start === value.start && item.end === value.end,
+  });
 
   const [drag, setDrag] = useState<TimelineDrag | null>(null);
   const dragged = useRef(false);
-
-  useEffect(() => {
-    setOverrides({});
-  }, [items]);
 
   const apply = (item: T, next: TimelineDrag | null): T => {
     const override = overrides[item.id];
@@ -71,18 +71,12 @@ export function useTimeline<T extends TimelineItem>({
         : resizeTimelineItem(current, next.kind, next.days, timeZone, dateOnly);
 
     if (change.start === current.start && change.end === current.end) return;
-    setOverrides((value) => ({ ...value, [item.id]: { end: change.end, start: change.start } }));
 
-    try {
-      await (next.kind === 'move' ? onMove : onResize)?.({ ...change, item: current });
-    } catch {
-      setOverrides((value) => {
-        const rest = { ...value };
-        delete rest[item.id];
+    const save = next.kind === 'move' ? onMove : onResize;
 
-        return rest;
-      });
-    }
+    await run(item.id, { end: change.end, start: change.start }, () =>
+      save?.({ ...change, item: current }),
+    );
   };
 
   const begin = (

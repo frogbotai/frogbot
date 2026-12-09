@@ -13,6 +13,7 @@ import {
 import type { MouseEvent, ReactNode } from 'react';
 
 import { getLastViewPreferenceKey } from '../../views/preferences.js';
+import { settleSaves } from '../../views/records/saveRecord.js';
 
 const baseClass = 'fb-view-tabs';
 
@@ -53,6 +54,7 @@ export function ViewTabs({ collectionSlug, tabs }: ViewTabsProps) {
       await setPreference(getLastViewPreferenceKey(collectionSlug), { view: tab.slug });
     }
 
+    await settleSaves();
     router.push(tab.href);
   };
 

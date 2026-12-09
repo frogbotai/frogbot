@@ -99,4 +99,23 @@
       opacity: 0;
     }
   }
+
+  .fb-save-status {
+    bottom: var(--spacer-6);
+    left: calc(var(--frogbot-nav-width, 0px) + var(--spacer-6));
+    pointer-events: none;
+    position: fixed;
+    z-index: 30;
+  }
+
+  .fb-save-status__pill {
+    background: var(--color-bg);
+    border: var(--stroke-width-small) solid var(--color-border);
+    border-radius: var(--radius-large);
+    box-shadow: var(--elevation-300-tooltip);
+    color: var(--color-text-secondary);
+    display: inline-block;
+    font-size: var(--fb-text-sm);
+    padding: var(--spacer-1) var(--spacer-2-5);
+  }
 }

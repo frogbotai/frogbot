@@ -1,12 +1,11 @@
 'use client';
 
-import { toast, useConfig, useLocale, useRouter } from '@payloadcms/ui';
-import { formatAdminURL } from 'payload/shared';
-import * as qs from 'qs-esm';
-import { createContext, type ReactNode, use, useTransition } from 'react';
+import { useConfig, useLocale, useRouter } from '@payloadcms/ui';
+import { createContext, type ReactNode, use, useRef, useTransition } from 'react';
 
 import { setPath } from '../../cells.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
+import { useSaveRecord } from '../../records/saveRecord.js';
 
 type CellToggleContext = {
   canEdit: (rowId: string, path: string) => boolean;
@@ -15,19 +14,9 @@ type CellToggleContext = {
 
 const Context = createContext<CellToggleContext | null>(null);
 
-async function errorMessage(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { errors?: { message?: string }[] };
-
-    return body.errors?.[0]?.message ?? response.statusText;
-  } catch {
-    return response.statusText;
-  }
-}
-
 /**
  * Lets a list's editable checkbox cells save in place with one click: one `PATCH` with the new
- * value, as a draft where the collection has drafts, so validation, hooks and access run as on
+ * value through the page's per-record save queue, as a draft where the collection has drafts, so validation, hooks and access run as on
  * the edit page.
  */
 export function CellToggleProvider({
@@ -41,52 +30,49 @@ export function CellToggleProvider({
   collectionSlug: string;
   columns: string[];
 }) {
-  const { config, getEntityConfig } = useConfig();
+  const { getEntityConfig } = useConfig();
+  const saveRecord = useSaveRecord();
   const locale = useLocale();
   const router = useRouter();
   const panel = useRecordPanel();
   const [, startTransition] = useTransition();
   const drafts = Boolean(getEntityConfig({ collectionSlug })?.versions?.drafts);
+  const unsaved = useRef(new Map<string, { before: boolean; token: number }>());
 
   const save: CellToggleContext['save'] = (rowId, path, value, show) =>
     panel.guard(() => {
+      const key = `${rowId}\n${path}`;
+      const token = (unsaved.current.get(key)?.token ?? 0) + 1;
+      const before = unsaved.current.get(key)?.before ?? !value;
+
+      unsaved.current.set(key, { before, token });
       show(value);
 
-      const query = qs.stringify(
-        { depth: 0, locale: locale?.code, ...(drafts ? { draft: true } : {}) },
-        { addQueryPrefix: true },
+      const settle = (failed: boolean) => {
+        if (unsaved.current.get(key)?.token !== token) return false;
+        unsaved.current.delete(key);
+        if (failed) show(before);
+
+        return true;
+      };
+
+      void saveRecord({
+        collectionSlug,
+        extraQuery: { locale: locale?.code, ...(drafts ? { draft: true } : {}) },
+        id: rowId,
+        patch: { ...setPath(path, value), ...(drafts ? { _status: 'draft' } : {}) },
+        retry: () => save(rowId, path, value, show),
+      }).then(
+        () => {
+          if (!settle(false)) return;
+          panel.reload(rowId);
+
+          const { pathname, search } = window.location;
+
+          startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+        },
+        () => void settle(true),
       );
-
-      void (async () => {
-        const response = await fetch(
-          formatAdminURL({
-            apiRoute: config.routes.api,
-            path: `/${collectionSlug}/${encodeURIComponent(rowId)}${query}`,
-          }),
-          {
-            body: JSON.stringify({
-              ...setPath(path, value),
-              ...(drafts ? { _status: 'draft' } : {}),
-            }),
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            method: 'PATCH',
-          },
-        ).catch(() => undefined);
-
-        if (!response?.ok) {
-          show(!value);
-          toast.error(response ? await errorMessage(response) : 'The change was not saved.');
-
-          return;
-        }
-
-        panel.reload(rowId);
-
-        const { pathname, search } = window.location;
-
-        startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
-      })();
     }, rowId);
 
   const context: CellToggleContext = {
@@ -101,7 +87,7 @@ export function CellToggleProvider({
 /**
  * Saves a checkbox cell's new value, or `undefined` when this person can't edit the cell here.
  * `show` sets the value the cell shows: the new one once any unsaved panel edits are dealt with,
- * and the old one again if the save fails.
+ * and, if the save fails, the value from before the first of that cell's unsaved clicks.
  */
 export function useCellToggle(
   rowId: string | undefined,

@@ -2,7 +2,9 @@
 
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core';
 import type { OptionColor } from '@frogbotai/protocol';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+
+import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 
 export type BoardColumn = { color?: OptionColor; key: string; label: string; value?: unknown };
 
@@ -139,19 +141,16 @@ export function useBoard<T>({
   rows,
   uncategorizedLabel = 'Uncategorized',
 }: UseBoardProps<T>) {
-  const [currentRows, setCurrentRows] = useState(rows);
-  const [groupOverrides, setGroupOverrides] = useState<Record<string, string | null>>({});
   const [orderOverrides, setOrderOverrides] = useState<Record<string, string[]>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeHeight, setActiveHeight] = useState(0);
   const [placement, setPlacement] = useState<BoardPlacement | null>(null);
   const placementRef = useRef<BoardPlacement | null>(null);
-
-  useEffect(() => {
-    setCurrentRows(rows);
-    setGroupOverrides({});
-    setOrderOverrides({});
-  }, [rows]);
+  const { overrides: groupOverrides, run } = usePendingOverrides<T, string | null>({
+    getId,
+    items: rows,
+    matches: (row, group) => (groupBy(row) ?? null) === group,
+  });
 
   const grouped = groupBoardRows({
     columns,
@@ -159,12 +158,12 @@ export function useBoard<T>({
     groupBy,
     groupOverrides,
     orderOverrides,
-    rows: currentRows,
+    rows,
     uncategorizedLabel,
   });
 
   const resolveTarget = (overId: string | null) =>
-    resolveBoardTarget({ getId, groupBy, groupOverrides, overId, rows: currentRows });
+    resolveBoardTarget({ getId, groupBy, groupOverrides, overId, rows });
 
   const place = (next: BoardPlacement | null) => {
     placementRef.current = next;
@@ -205,9 +204,9 @@ export function useBoard<T>({
     const dropped = placementRef.current;
     reset();
     if (!over) return;
-    const row = currentRows.find((candidate) => getId(candidate) === String(active.id));
+    const row = rows.find((candidate) => getId(candidate) === String(active.id));
     if (!row) return;
-    const from = groupBy(row) ?? null;
+    const from = resolveTarget(getId(row)) || null;
     const to = resolveTarget(String(over.id)) || null;
     if (from === to && (!allowReorder || !dropped)) return;
     const id = getId(row);
@@ -220,27 +219,9 @@ export function useBoard<T>({
       rows: targetRows,
     });
 
-    setGroupOverrides((value) => ({ ...value, [id]: to }));
     setOrderOverrides((value) => ({ ...value, [to ?? '']: order }));
-    try {
-      await onMove?.({ after, before, from, row, to });
-    } catch (error) {
-      setGroupOverrides((value) => {
-        const next = { ...value };
-        delete next[id];
-
-        return next;
-      });
-
-      setOrderOverrides((value) => {
-        const next = { ...value };
-        delete next[to ?? ''];
-
-        return next;
-      });
-
-      throw error;
-    }
+    await run(id, to, () => onMove?.({ after, before, from, row, to }));
+    setOrderOverrides(({ [to ?? '']: _settled, ...rest }) => rest);
   };
 
   return {

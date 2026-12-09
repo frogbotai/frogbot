@@ -1,0 +1,159 @@
+'use client';
+
+import { toast, useConfig } from '@payloadcms/ui';
+import type { PopulateType } from 'payload';
+import { formatAdminURL } from 'payload/shared';
+import { useCallback } from 'react';
+
+import { appendQuery } from '../cells.js';
+import { createSaveQueue, type SavePatch } from './saveQueue.js';
+
+/** A record as a view holds it. */
+export type SavedDoc = Record<string, unknown> & { id: number | string };
+
+/** A save the server refused, with its HTTP status and the body it answered with. */
+export class SaveRecordError extends Error {
+  body?: unknown;
+  status?: number;
+
+  constructor(message: string, status?: number, body?: unknown) {
+    super(message);
+    this.name = 'SaveRecordError';
+    this.status = status;
+    this.body = body;
+  }
+}
+
+/** Every view save on the page goes through this one queue. */
+export const pendingSaves = createSaveQueue<SavedDoc>();
+
+const toasted = new WeakSet<object>();
+
+/** How long in-app navigation waits for pending saves before it goes anyway. */
+export const SAVE_NAVIGATION_WAIT = 2000;
+
+let navigating = 0;
+
+/** Whether in-app navigation is waiting for pending saves, so the page shows "Saving…". */
+export function isNavigationWaiting(): boolean {
+  return navigating > 0;
+}
+
+/**
+ * Resolves once no save is pending, or after `timeout` ms, whichever comes first. In-app
+ * navigation waits on it, so a change made just before a click still lands.
+ */
+export function settleSaves(timeout = SAVE_NAVIGATION_WAIT): Promise<void> {
+  if (!pendingSaves.pending()) return Promise.resolve();
+
+  navigating += 1;
+  pendingSaves.notify();
+
+  return new Promise((resolve) => {
+    const done = () => {
+      window.clearTimeout(timer);
+      unsubscribe();
+      navigating -= 1;
+      pendingSaves.notify();
+      resolve();
+    };
+
+    const timer = window.setTimeout(done, timeout);
+    const unsubscribe = pendingSaves.subscribe(() => {
+      if (!pendingSaves.pending()) done();
+    });
+  });
+}
+
+export type SaveRecordProps = {
+  collectionSlug: string;
+  /** Payload's `depth` for the document the save answers with. */
+  depth?: number;
+  /** Query parameters such as `draft` or `locale`. */
+  extraQuery?: Record<string, unknown>;
+  id: number | string;
+  patch: SavePatch;
+  /** Payload's `populate`, so a card keeps its image and relationships. */
+  populate?: PopulateType;
+  /** Runs the change again from the failure toast's Retry. Without it the toast has no Retry. */
+  retry?: () => void;
+};
+
+async function readFailure(response: Response): Promise<SaveRecordError> {
+  const body = (await response.json().catch(() => ({}))) as {
+    errors?: { message?: string }[];
+    message?: string;
+  };
+
+  return new SaveRecordError(
+    body.errors?.[0]?.message ?? body.message ?? response.statusText,
+    response.status,
+    body,
+  );
+}
+
+/**
+ * Saves one record from a view: a `PATCH` of only the changed paths, through the page's
+ * per-record queue, so a record never has two saves in flight and the latest change wins. Resolves
+ * with the saved document, which the view applies, since hooks may change other fields. A failure
+ * toasts the server's message, with Retry when the view passes one, and rejects so the view can
+ * return the record to its last confirmed value.
+ */
+export function useSaveRecord() {
+  const { config } = useConfig();
+  const api = config.routes.api;
+
+  return useCallback(
+    async ({
+      collectionSlug,
+      depth = 0,
+      extraQuery,
+      id,
+      patch,
+      populate,
+      retry,
+    }: SaveRecordProps): Promise<SavedDoc> => {
+      const params = new URLSearchParams({ depth: String(depth) });
+
+      appendQuery(params, 'populate', populate);
+      Object.entries(extraQuery ?? {}).forEach(([key, value]) => appendQuery(params, key, value));
+
+      const send = async (body: SavePatch) => {
+        const response = await fetch(
+          formatAdminURL({
+            apiRoute: api,
+            path: `/${collectionSlug}/${encodeURIComponent(String(id))}?${params}`,
+          }),
+          {
+            body: JSON.stringify(body),
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            method: 'PATCH',
+          },
+        );
+
+        if (!response.ok) throw await readFailure(response);
+
+        const result = (await response.json()) as { doc: SavedDoc };
+
+        return result.doc;
+      };
+
+      try {
+        return await pendingSaves.save({ key: `${collectionSlug}:${String(id)}`, patch, send });
+      } catch (error) {
+        if (error instanceof Error && !toasted.has(error)) {
+          toasted.add(error);
+
+          toast.error(
+            error.message,
+            retry ? { action: { label: 'Retry', onClick: retry } } : undefined,
+          );
+        }
+
+        throw error;
+      }
+    },
+    [api],
+  );
+}

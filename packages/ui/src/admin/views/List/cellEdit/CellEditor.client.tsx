@@ -53,6 +53,8 @@ export type CellEditorProps = {
   pendingDone?: Exclude<CellEditorDone, 'cancel'>;
   /** Select-all pressed before the editor was ready: the text input opens with its value selected. */
   selectAll?: boolean;
+  /** Saved and waiting for the refreshed rows: shown read-only so the cell keeps its new value. */
+  settling?: boolean;
   onDone: (done: CellEditorDone) => void;
   /** Called after a save, before `onDone`. */
   onSaved: () => void;
@@ -346,6 +348,7 @@ export function CellEditor({
   path,
   permissions,
   selectAll,
+  settling = false,
 }: CellEditorProps) {
   const { config, getEntityConfig } = useConfig();
   const { user } = useAuth();
@@ -443,7 +446,7 @@ export function CellEditor({
     >
       <OperationProvider operation="update">
         <Form
-          className={baseClass}
+          className={settling ? `${baseClass} ${baseClass}--settling` : baseClass}
           disableSuccessStatus
           initialState={loaded.state}
           onSuccess={onSuccess}

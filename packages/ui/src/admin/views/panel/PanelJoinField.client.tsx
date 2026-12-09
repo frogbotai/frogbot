@@ -19,7 +19,7 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 're
 import { PanelSection } from '../../elements/PanelSection/index.client.js';
 import { getPath, setPath } from '../cells.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
-import { getUseAsDone, isRecordDone } from '../records/state.js';
+import { getUseAsDone } from '../records/state.js';
 import { useToggleDone } from '../records/useRecordState.js';
 import { findPanelField } from './config.js';
 import { usePanelLayout } from './PanelConfig.client.js';
@@ -145,7 +145,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
     void load(1).catch(() => toast.error('Could not load the related records'));
   }, [load]);
 
-  const { saving, toggle } = useToggleDone<Row>({
+  const { isDone, toggle } = useToggleDone<Row>({
     collectionSlug,
     onSaved: (doc) => {
       setRows((current) => current.map((row) => (row.id === doc.id ? doc : row)));
@@ -238,7 +238,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
       {rows.length || draft !== undefined ? (
         <ul className="fb-panel-join__rows">
           {rows.map((row) => {
-            const done = isRecordDone(row, useAsDone);
+            const done = isDone(row);
 
             return (
               <li
@@ -247,7 +247,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
               >
                 {useAsDone ? (
                   <DoneCheck
-                    disabled={!canUpdate || saving}
+                    disabled={!canUpdate}
                     done={done}
                     onToggle={(next) => void toggle(row, next)}
                   />

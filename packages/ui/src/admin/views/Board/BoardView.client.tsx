@@ -20,6 +20,7 @@ import { adjustGroupCount, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { useSaveRecord } from '../records/saveRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { ViewError } from '../states/ViewStates.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
@@ -86,6 +87,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
   });
 
   const { fetchColumn, rows, setRows } = records;
+  const saveRecord = useSaveRecord();
   const totals = useBoardTotals({
     api: config.routes.api,
     collectionSlug: props.collectionSlug,
@@ -152,39 +154,41 @@ export function BoardViewClient(props: BoardViewClientProps) {
     if (fresh[props.orderField]) await reorder(row, fresh, before);
   };
 
-  const move = async ({
-    after,
-    before,
-    from,
-    row,
-    to,
-  }: {
+  const move = async (change: {
     after?: Row;
     before?: Row;
     from: string | null;
     row: Row;
     to: string | null;
-  }) => {
+  }): Promise<void> => {
+    const { after, before, from, row, to } = change;
+
     if (from !== to) {
       const value = props.columns.find((column) => column.key === to)?.value ?? null;
 
       totals.adjust(from ?? '', -1);
       totals.adjust(to ?? '', 1);
 
-      await request(`/${props.collectionSlug}/${row.id}`, {
-        body: JSON.stringify(setPath(props.groupBy, value)),
-        method: 'PATCH',
+      const doc = await saveRecord({
+        collectionSlug: props.collectionSlug,
+        depth: 1,
+        id: row.id,
+        patch: setPath(props.groupBy, value),
+        populate: props.populate,
+        retry: () => void move(change).catch(() => undefined),
       }).catch((error: unknown) => {
         void totals.refresh();
         throw error;
       });
+
+      upsertRow(doc);
     }
 
     const target = before ?? after;
     if (isManual && target) await reorder(row, target, Boolean(before));
 
     await Promise.all([
-      ...[...new Set([from ?? '', to ?? ''])].map((key) => fetchColumn(key, 1)),
+      records.refetchColumns(isManual ? [to ?? ''] : [from ?? '', to ?? ''], row.id),
       ...(from === to ? [] : [totals.refresh()]),
     ]);
   };

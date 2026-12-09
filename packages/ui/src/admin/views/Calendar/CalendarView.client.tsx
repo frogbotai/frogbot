@@ -3,7 +3,6 @@
 import { getTranslation } from '@payloadcms/translations';
 import {
   RelationshipProvider,
-  toast,
   useConfig,
   usePathname,
   useRouter,
@@ -29,6 +28,7 @@ import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath, setPath } from '../cells.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
@@ -159,7 +159,7 @@ export function CalendarViewClient({
   snap?: number;
   start: string;
 }) {
-  const { config, getEntityConfig } = useConfig();
+  const { getEntityConfig } = useConfig();
   const { columns } = useTableColumns();
   const pathname = usePathname();
   const router = useRouter();
@@ -171,6 +171,7 @@ export function CalendarViewClient({
   );
 
   const panel = useRecordPanel();
+  const saveRecord = useSaveRecord();
   const timeZone = useBrowserTimeZone();
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
@@ -241,30 +242,19 @@ export function CalendarViewClient({
     void router.replace(`${pathname}?${params}`);
   };
 
-  const request = async (row: Row, nextStart: string, nextEnd: string) => {
-    const body = mergePaths(setPath(start, nextStart), ...(end ? [setPath(end, nextEnd)] : []));
-    const response = await fetch(`${config.routes.api}/${collectionSlug}/${row.id}`, {
-      body: JSON.stringify(body),
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      method: 'PATCH',
+  const request = async (row: Row, nextStart: string, nextEnd: string): Promise<void> => {
+    const doc = await saveRecord({
+      collectionSlug,
+      depth: 1,
+      id: row.id,
+      patch: mergePaths(setPath(start, nextStart), ...(end ? [setPath(end, nextEnd)] : [])),
+      retry: () => void request(row, nextStart, nextEnd).catch(() => undefined),
     });
 
-    if (!response.ok) {
-      const result = (await response.json().catch(() => ({}))) as {
-        errors?: { message?: string }[];
-        message?: string;
-      };
-
-      const message = result.errors?.[0]?.message ?? result.message ?? response.statusText;
-      toast.error(message);
-      throw new Error(message);
-    }
+    const saved = normalizeRow(doc);
 
     setRows((current) =>
-      current.map((item) =>
-        item.id === row.id ? { ...item, ...(end ? { end: nextEnd } : {}), start: nextStart } : item,
-      ),
+      current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)),
     );
   };
 
