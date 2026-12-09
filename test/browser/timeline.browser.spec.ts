@@ -384,7 +384,8 @@ test.describe('editing', () => {
       test.use({ hasTouch: touch, isMobile: touch, viewport: { height: 900, width } });
 
       test('the middle of a one-day bar is the bar, so a click opens it', async ({ page }) => {
-        await page.goto(timeline(scale));
+        const start = timelineStart(now, scale === 'week' ? 'day' : scale);
+        await page.goto(`/collections/${tasksSlug}/timeline?mode=${scale}&date=${start}`);
 
         const target = bar(page, tasks.dueOnly.title);
         await target.scrollIntoViewIfNeeded();
