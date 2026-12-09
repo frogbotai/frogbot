@@ -20,7 +20,8 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in button order, labelled Day, Week and Month in the admin language. Same key as the [timeline's](/admin/collection-timeline). |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`; button order doesn't change it. |
-| `snap` | `number` | No; `30` | Minute interval used when creating, moving, or resizing events. |
+| `snap` | `number` | No; `15` | Minute interval used when creating, moving, or resizing events. Hold Alt (Option) for 5 minutes or Shift for 60 while dragging. |
+| `defaultDuration` | `number` | No; `30` | Minutes an event lasts when created with one click on the time grid: whole minutes, at least `snap`. |
 | `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160; values outside are clamped with a server warning). Hours still grow to fill a tall screen. Each person can zoom from here with ⇧⌘. and ⇧⌘, while the grid has focus (⇧⌘0 resets); the zoom is saved in their preferences and resets when `hourHeight` changes. |
 | `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day shade the hours outside them and open at `start` when today isn't shown. |
 | `defaultFields` | `string[]` | No | Dot paths to fields rendered on each week and day event as one row of values, in display order. Each value's label shows on hover. Month cells show only the time and title. |
@@ -83,6 +84,18 @@ The `start` and `end` paths must resolve to date fields. Nested date fields use 
 - **Short events** read as one line, `Standup · 9:30a`; taller ones add a time line and a row of field values.
 - **All-day row:** all-day and multi-day events are bars that span their days, at most 4 rows (3 on a calendar narrower than 600 px). A crowded day shows **+N**, which expands the row; **Show less** collapses it, and the choice is saved per user and view.
 - **Month:** each day fits as many one-line events as its height allows, then **+N more** for exactly the hidden ones. Clicking a date opens that day.
+- **Phones and narrow panes:** the layout follows the calendar's own width, so a record panel that narrows it counts too. Below 720 px, week shows 3 days starting at the focused date, the mode reads **3 days**, and ‹ › page by 3 days (the URL still says `mode=week`). Below 560 px the header is one row with the modes in a menu. Below 480 px, month shows each day's number with up to three colored dots (**+** for more), and tapping a day lists its events under the grid; day view uses a 44 px hour gutter. Nothing scrolls sideways.
+- **Touch:** hold a chip for 400 ms to move it, or hold empty grid for 400 ms to start creating; a quick swipe scrolls the grid and a quick tap opens the record.
+
+## Creating, moving and resizing
+
+- **Drag to create:** drag on empty time grid to draw a block that shows its time range and length (`9 – 10:30a`, `1 h 30 m`). On release the create panel opens, and a dashed **New task** block holds the place until the panel closes or saves.
+- **Click to create:** one click creates `defaultDuration` minutes (30) at the nearest `snap` step. A click on an empty month or all-day cell creates a whole-day item. When a record panel is open, a click on empty grid only closes it.
+- **Move and resize:** the block under the pointer shows the new range while you drag, and a resize shows the moving edge's time beside it. A chip stays where you grabbed it, so grabbing its middle keeps the pointer at its middle.
+- **Edges:** while you create, move or resize, the grid scrolls when the pointer nears its top or bottom, faster the closer it gets. Hold a moved chip at the left or right side of the days for a moment to page to the previous or next week (or month), and keep dragging there.
+- **Stretch multi-day items:** drag either end of a bar in month view or the all-day row to change its days. It snaps to whole days, keeps at least one, and shows the new range (`Dec 7 – 11 · 5 days`). Timed values keep their time of day; date-only values stay date-only. Bars have handles only when the view has an `end` field.
+- **Snap keys:** hold Alt (Option) for 5-minute steps or Shift for 1-hour steps while dragging.
+- **Cancel:** Esc, switching windows or tabs, or resizing the window drops the drag without saving. Dropping a chip on its own place saves nothing.
 - **Now:** a red line with the time marks now on today, and a faint line crosses the other days of the week.
 - **Colors:** events are tinted with their option color; events that have ended are dimmer, and the open record has an outline.
 
@@ -94,7 +107,9 @@ While events load, the grid shows placeholder blocks. Paging to another range ke
 
 The first column of each week follows the root [`admin.weekStartsOn`](/admin/overview#dates), else the admin language. Date fields shown on an event follow the app's [date settings](/admin/overview#dates); the calendar's own time and date labels use fixed, locale-aware forms, and `components.Event` replaces them.
 
-The calendar shows events in the viewer's browser time zone: a meeting saved at `2026-09-06T02:00:00Z` shows at 7pm on September 5 for someone in Los Angeles. An event that crosses midnight shows in every day it touches. Dragging an event to another day in month view, or in the all-day row, keeps its time of day, even across a daylight-saving change.
+The calendar shows events in the viewer's browser time zone: a meeting saved at `2026-09-06T02:00:00Z` shows at 7pm on September 5 for someone in Los Angeles. The corner above the hours names the zone (`PST`, `GMT+1`; hover for the full name), and on a week when the clocks change it shows both (`PDT → PST`). When the computer's zone changes while the calendar is open, it redraws in the new zone when the window gets focus and says **Times now shown in {zone}**. There is no time zone setting: a date field's own [`timezone`](https://payloadcms.com/docs/fields/date) option keeps the zone a value was saved in.
+
+Daylight saving follows the wall clock: a time that doesn't exist on a spring-forward day (2:30 AM in New York on March 8) moves forward to 3:30 AM, a repeated time on a fall-back day means its first occurrence, and an event that crosses the change keeps its real length (`1:30 EDT – 1:15 EST`). An event that crosses midnight shows in every day it touches. Dragging an event to another day in month view, or in the all-day row, keeps its time of day, even across a daylight-saving change.
 
 The `start` field's `pickerAppearance` decides how the calendar reads it:
 

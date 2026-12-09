@@ -95,6 +95,18 @@ export function buildBoardReorderBody({
   };
 }
 
+/** Puts `row` right after the row with id `after`, or first when that row isn't there. */
+export function placeAfter<T extends { id: number | string }>(
+  rows: T[],
+  row: T,
+  after?: number | string,
+): T[] {
+  const rest = rows.filter((candidate) => candidate.id !== row.id);
+  const index = after === undefined ? -1 : rest.findIndex((candidate) => candidate.id === after);
+
+  return [...rest.slice(0, index + 1), row, ...rest.slice(index + 1)];
+}
+
 export function resolveBoardGroupBy({
   configuredGroupBy,
   hasQueryGroupBy,

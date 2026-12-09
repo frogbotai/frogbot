@@ -255,3 +255,21 @@ export function sanitizeCalendarHours(
 
   return { hourHeight: height, workHours: valid ? workHours : undefined };
 }
+
+/**
+ * The date a narrowed week draws from while a record is open or being created: the record's own
+ * day when the days on screen don't hold it, so opening the panel never hides what it opened.
+ */
+export function anchoredDate({
+  anchor,
+  date,
+  visible,
+}: {
+  anchor: string;
+  date: string;
+  visible: { end: string; start: string };
+}): string {
+  const at = Date.parse(anchor);
+
+  return at >= Date.parse(visible.start) && at < Date.parse(visible.end) ? date : anchor;
+}

@@ -6,7 +6,7 @@ import {
   getFloatingRange,
   getRangeDays,
   getVisibleRange,
-  snapTo,
+  snapWall,
   stepCalendarDate,
 } from '../../../packages/ui/src/calendar/core/index.js';
 import {
@@ -78,7 +78,9 @@ describe('calendar core', () => {
   });
 
   it('snaps on the local clock in half-hour zones', () => {
-    expect(snapTo('2026-09-07T05:40:00.000Z', 60, 'Asia/Kolkata')).toBe('2026-09-07T05:30:00.000Z');
+    expect(
+      new Date(snapWall(Date.parse('2026-09-07T05:40:00.000Z'), 'Asia/Kolkata', 60)).toISOString(),
+    ).toBe('2026-09-07T05:30:00.000Z');
   });
 
   it('expands and clips multi-day events into visible cells', () => {
@@ -102,8 +104,10 @@ describe('calendar core', () => {
   });
 
   it('snaps instants to the nearest interval', () => {
-    expect(snapTo('2026-03-08T06:53:00Z', 15)).toBe('2026-03-08T07:00:00.000Z');
-    expect(() => snapTo('2026-03-08T06:53:00Z', 0)).toThrow(RangeError);
+    expect(new Date(snapWall(Date.parse('2026-03-08T06:53:00Z'), 'UTC', 15)).toISOString()).toBe(
+      '2026-03-08T07:00:00.000Z',
+    );
+    expect(() => snapWall(Date.parse('2026-03-08T06:53:00Z'), 'UTC', 0)).toThrow(RangeError);
   });
 });
 

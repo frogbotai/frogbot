@@ -122,6 +122,7 @@ test.beforeEach(async ({ page }) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
   });
 
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await page.clock.setFixedTime(now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
@@ -212,8 +213,6 @@ test('Next opens each week at its first event, past an overnight tail', async ({
     expect((await page.request.post(`/api/${tasksSlug}`, { data })).ok()).toBe(true);
   }
 
-  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
-
   const scroll = page.locator('.frog-calendar__time-scroll');
   const opensAt = (hours: number, hourHeight: number) =>
     expect
@@ -277,7 +276,6 @@ test('day view shows the local day', async ({ page }, testInfo) => {
 });
 
 test('a month drag keeps the time of day', async ({ page }, testInfo) => {
-  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await page.setViewportSize(tall);
   await page.goto(calendar('month'));
 
@@ -329,11 +327,12 @@ test('a resize previews while dragging and saves the new end', async ({ page }, 
   const standup = chip(page, tasks.standup.title);
   const handle = standup.getByLabel('Resize end');
   const box = await boxOf(handle);
+  const column = await boxOf(page.locator('.frog-calendar__day-column').nth(2));
 
   await standup.hover();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2, box.y + 2 * hourHeight, { steps: 8 });
+  await page.mouse.move(box.x + box.width / 2, column.y + 11.5 * hourHeight, { steps: 8 });
   await expect(standup).toHaveCSS('height', `${2.5 * hourHeight}px`);
   await attach(page, testInfo, 'resize-preview');
   await page.mouse.up();
@@ -393,4 +392,250 @@ test("events take their status option's color", async ({ page }, testInfo) => {
   }, 8 * hourHeight);
 
   await attach(page, testInfo, 'day-colors', [1280, 375]);
+});
+
+test('the grid corner names the time zone, with its long name on hover', async ({ page }) => {
+  await page.goto(calendar('week'));
+
+  const corner = page.locator('.frog-calendar__zone');
+
+  await expect(corner).toHaveText('PDT');
+  await expect(corner).toHaveAttribute('title', 'Pacific Daylight Time');
+
+  await page.goto(`/collections/${tasksSlug}/calendar?mode=week&date=2026-11-03T20:00:00.000Z`);
+  await expect(corner).toHaveText('PDT → PST');
+});
+
+test('refocusing after the zone changes redraws in the new zone with a toast', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Format = Intl.DateTimeFormat;
+    const zoned = (format: Intl.DateTimeFormat) => {
+      const resolved = format.resolvedOptions.bind(format);
+
+      format.resolvedOptions = () => {
+        const zone = (window as { frogZone?: string }).frogZone;
+
+        return zone ? { ...resolved(), timeZone: zone } : resolved();
+      };
+
+      return format;
+    };
+
+    Intl.DateTimeFormat = new Proxy(Format, {
+      apply: (target, self, args: []) => zoned(Reflect.apply(target, self, args)),
+      construct: (target, args: []) => zoned(Reflect.construct(target, args)),
+    });
+  });
+
+  await page.goto(calendar('week'));
+
+  const corner = page.locator('.frog-calendar__zone');
+
+  await expect(corner).toHaveText('PDT');
+
+  await page.evaluate(() => {
+    (window as { frogZone?: string }).frogZone = 'America/New_York';
+    window.dispatchEvent(new Event('focus'));
+  });
+
+  await expect(corner).toHaveText('EDT');
+  await expect(page.getByText('Times now shown in America/New_York')).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { height: 844, width: 390 } });
+
+  test('opens on Day, draws week as 3 days and pages by 3', async ({ page }, testInfo) => {
+    await page.goto(`/collections/${tasksSlug}/calendar?date=${now}`);
+
+    const menu = page.getByRole('combobox', { name: 'Mode' });
+
+    await expect(menu).toHaveValue('day');
+    await expect(page.locator('.frog-calendar__day-column')).toHaveCount(1);
+    await attach(page, testInfo, 'phone-day');
+
+    await menu.selectOption({ label: '3 days' });
+    await expect(page.locator('.frog-calendar__day-column')).toHaveCount(3);
+    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 8 – 10, 2026');
+    await expect(chip(page, tasks.overnight.title).first()).toBeVisible();
+    await attach(page, testInfo, 'phone-3-days');
+
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 11 – 13, 2026');
+    await expect(page.getByRole('button', { name: '4 more' })).toBeVisible();
+
+    const scroll = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+    }));
+
+    expect(scroll.page).toBeLessThanOrEqual(scroll.viewport);
+  });
+
+  test('month shows dots and lists the tapped day', async ({ page }, testInfo) => {
+    await page.goto(calendar('month'));
+
+    const eleventh = page.getByRole('button', { name: 'Friday, September 11' });
+
+    await expect(page.locator('.frog-calendar__compact-cell')).toHaveCount(42);
+    await expect(eleventh.locator('.frog-calendar__compact-dot')).toHaveCount(3);
+    await eleventh.click();
+
+    const list = page.getByRole('region', { name: 'Friday, September 11' });
+
+    await expect(list.locator('.frog-calendar__event')).toHaveCount(5);
+    await expect(list).toContainText('5 tasks');
+    await attach(page, testInfo, 'phone-month');
+  });
+});
+
+test.describe('across daylight saving in New York', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  const march = `/collections/${tasksSlug}/calendar?mode=week&date=2026-03-10T17:00:00.000Z`;
+
+  test('a move across the March change keeps its wall-clock time', async ({ page }) => {
+    const response = await page.request.post(`/api/${tasksSlug}`, {
+      data: {
+        title: 'Early sync',
+        dueAt: '2026-03-08T06:00:00.000Z',
+        endsAt: '2026-03-08T06:30:00.000Z',
+      },
+    });
+
+    const id = String(((await response.json()) as { doc: { id: string } }).doc.id);
+
+    await page.goto(march);
+    await hourOf(page);
+
+    await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
+      scroll.scrollTop = 0;
+    });
+
+    const from = await boxOf(chip(page, 'Early sync'));
+    const monday = await boxOf(page.locator('.frog-calendar__day-column').nth(1));
+
+    const grabY = from.y + 8;
+
+    await page.mouse.move(from.x + 10, grabY);
+    await page.mouse.down();
+    await page.mouse.move(monday.x + monday.width / 3, grabY, { steps: 12 });
+    await page.mouse.up();
+
+    await expect
+      .poll(async () => {
+        const saved = await page.request.get(`/api/${tasksSlug}/${id}`);
+
+        return (await saved.json()) as { dueAt: string; endsAt: string };
+      })
+      .toMatchObject({ dueAt: '2026-03-09T05:00:00.000Z', endsAt: '2026-03-09T05:30:00.000Z' });
+  });
+
+  test('a click at 2:30 AM on 8 March creates at 3:30 AM, and the corner reads EST → EDT', async ({
+    page,
+  }) => {
+    await page.goto(march);
+    await expect(page.locator('.frog-calendar__zone')).toHaveText('EST → EDT');
+
+    const sunday = page.locator('.frog-calendar__day-column').first();
+    const hourHeight = await page
+      .locator('.frog-calendar__time-grid')
+      .evaluate((grid) =>
+        parseFloat(getComputedStyle(grid).getPropertyValue('--frog-calendar-hour')),
+      );
+
+    await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
+      scroll.scrollTop = 0;
+    });
+
+    const box = await boxOf(sunday);
+
+    await page.mouse.click(box.x + box.width / 3, box.y + 2.5 * hourHeight + 1);
+    await page.locator('.fb-record-panel #field-title').fill('Gap call');
+    await page.locator('.fb-record-panel-header__save').click();
+
+    await expect
+      .poll(async () => {
+        const found = await page.request.get(
+          `/api/${tasksSlug}?where[title][equals]=Gap%20call&depth=0`,
+        );
+
+        return ((await found.json()) as { docs: { dueAt?: string }[] }).docs[0]?.dueAt;
+      })
+      .toBe('2026-03-08T07:30:00.000Z');
+  });
+});
+
+test.describe('beside the record panel and at narrow widths', () => {
+  for (const width of [1280, 1000]) {
+    test(`at ${width} px a record panel that narrows the calendar gives 3 days that fit`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 800, width });
+      await page.goto(calendar('week'));
+
+      const columns = page.locator('.frog-calendar__day-column');
+
+      await expect(columns.first()).toBeVisible();
+      await chip(page, tasks.planning.title).click();
+      await expect(page.locator('.fb-record-panel')).toBeVisible();
+      await expect(columns).toHaveCount(3);
+      await expect(async () => {
+        const box = await boxOf(page.locator('.frog-calendar'));
+        const last = await boxOf(columns.last());
+
+        expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      }).toPass();
+    });
+  }
+
+  test('a calendar 455–490 px wide keeps one gutter width', async ({ page }) => {
+    await page.goto(calendar('day'));
+    await expect(page.locator('.frog-calendar__time-grid')).toBeVisible();
+
+    const widths = [455, 460, 465, 470, 475, 480, 485, 490];
+    const gutters: string[][] = [];
+
+    for (const px of widths) {
+      const seen = await page.locator('.frog-calendar').evaluate(
+        (element, wide) =>
+          new Promise<string[]>((resolve) => {
+            Object.assign((element as HTMLElement).style, {
+              flex: 'none',
+              maxWidth: `${wide}px`,
+              width: `${wide}px`,
+            });
+
+            const grid = element.querySelector<HTMLElement>('.frog-calendar__time-grid')!;
+            const values: string[] = [];
+            const tick = () => {
+              values.push(grid.style.getPropertyValue('--frog-calendar-gutter'));
+
+              if (values.length < 40) requestAnimationFrame(tick);
+              else resolve([...new Set(values.slice(15))]);
+            };
+
+            requestAnimationFrame(tick);
+          }),
+        px,
+      );
+
+      gutters.push(seen);
+    }
+
+    expect(gutters.map((seen) => seen.length)).toEqual(widths.map(() => 1));
+  });
+
+  test('days outside the month are dimmed in the compact month', async ({ page }) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(calendar('month'));
+
+    const color = (name: string) =>
+      page
+        .getByRole('button', { name })
+        .locator('.frog-calendar__compact-date')
+        .evaluate((element) => getComputedStyle(element).opacity);
+
+    expect(await color('Monday, August 31')).not.toBe(await color('Thursday, September 10'));
+  });
 });
