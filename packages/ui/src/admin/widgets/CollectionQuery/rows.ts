@@ -7,8 +7,25 @@ const DAY = 86_400_000;
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** A field a row shows beside its title: a select as a pill, or a number. */
-export type RowFact = { field: FlattenedField; kind: 'number' | 'select' };
+/**
+ * A field a row shows beside its title: a single relationship as the name of what it points to,
+ * right after the title, or a select as a pill or a number in a fixed column.
+ */
+export type RowFact = { field: FlattenedField; kind: RowFactKind };
+
+/** How a row shows a fact. */
+export type RowFactKind = 'number' | 'relationship' | 'select';
+
+/** The most facts a row shows after its title. */
+export const MAX_ROW_FACTS = 3;
+
+function factKind(field: FlattenedField | undefined): RowFactKind | undefined {
+  if (!field || ('hasMany' in field && field.hasMany)) return undefined;
+  if (field.type === 'select' || field.type === 'number') return field.type;
+  if (field.type === 'relationship' && typeof field.relationTo === 'string') return 'relationship';
+
+  return undefined;
+}
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
@@ -26,39 +43,56 @@ export function isDateSort({
 }
 
 /**
- * The facts a dashboard row shows beside its title, the way Linear and Asana rows show status and
- * one number: the first select and the first number from the collection's list view (else its
- * first view with columns). A select or number sort field comes first, so a list sorted by amount
- * shows the amount. The title and a date sort field are skipped: the row already shows them.
+ * The facts a dashboard row shows beside its title, the way Linear and Asana rows show a project,
+ * a status and one number. A widget's own `fields` choose them, in order. Without them the row
+ * takes the first single relationship, the first select and the first number from the collection's
+ * list view (else its first view with columns); a select or number sort field comes first, so a
+ * list sorted by amount shows the amount. The title and a date sort field are skipped: the row
+ * already shows them. Only single relationships to one collection, single selects and numbers can
+ * be facts.
  */
 export function pickRowFacts({
   fields,
+  names: chosen,
   sortField,
   titleField,
   views,
 }: {
   fields: FlattenedField[];
+  /** The widget's `data.fields`. */
+  names?: string[];
   sortField?: string;
   titleField: string;
   views: Pick<CollectionView, 'defaultFields' | 'type'>[];
 }): RowFact[] {
+  const byName = (name: string) => fields.find((candidate) => candidate.name === name);
+
+  if (chosen?.length) {
+    const facts: RowFact[] = [];
+
+    for (const name of new Set(chosen)) {
+      const field = byName(name);
+      const kind = name === titleField ? undefined : factKind(field);
+
+      if (field && kind) facts.push({ field, kind });
+    }
+
+    return facts.slice(0, MAX_ROW_FACTS);
+  }
+
   const withFields = views.filter((view) => view.defaultFields?.length);
   const columns =
     (withFields.find((view) => view.type === 'list') ?? withFields[0])?.defaultFields ?? [];
 
   const dateSort = isDateSort({ fields, sortField });
-  const names = [...(sortField && !dateSort ? [sortField] : []), ...columns].filter(
-    (name) => name !== titleField && !(dateSort && name === sortField),
-  );
+  const candidates = [...(sortField && !dateSort ? [sortField] : []), ...columns]
+    .filter((name) => name !== titleField && !(dateSort && name === sortField))
+    .map(byName);
 
   const facts: RowFact[] = [];
 
-  for (const kind of ['select', 'number'] as const) {
-    const field = names
-      .map((name) => fields.find((candidate) => candidate.name === name))
-      .find(
-        (candidate) => candidate?.type === kind && !('hasMany' in candidate && candidate.hasMany),
-      );
+  for (const kind of ['relationship', 'select', 'number'] as const) {
+    const field = candidates.find((candidate) => factKind(candidate) === kind);
 
     if (field) facts.push({ field, kind });
   }
