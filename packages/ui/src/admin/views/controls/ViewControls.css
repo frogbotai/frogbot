@@ -450,6 +450,17 @@
     white-space: nowrap;
   }
 
+  /* Payload's controls kept only for what the phone row can't hold: the query preset bar and Empty trash. */
+  .fb-phone-tools__extras .list-controls__search-row {
+    gap: var(--spacer-2);
+    padding-block: var(--spacer-1);
+  }
+
+  .fb-phone-tools__extras .list-controls__left > :not(.query-preset-bar),
+  .fb-phone-tools__extras .list-controls__actions > :not(#empty-trash-button) {
+    display: none;
+  }
+
   .fb-phone-tools__sheet {
     max-height: 80dvh;
     overflow-y: auto;
