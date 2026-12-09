@@ -1,4 +1,5 @@
 import {
+  centerTimelineDate,
   daysBetween,
   getItemDays,
   MODE_SPEC,
@@ -74,4 +75,29 @@ export function fitRange({
   const anchor = !first ? today : upcoming && first < today ? today : first;
 
   return { date: shiftKey(anchor, -leadInDays(MODE_SPEC[mode].minDayWidth)), mode };
+}
+
+/**
+ * The first visible day for `mode` that keeps a fitted opening's work in view. It undoes the lead-in
+ * `fitted` added and centres the day the fit started from, as a phone does when it opens at day on
+ * a date the server fitted for week or month.
+ */
+export function refitTimelineDate({
+  compact,
+  date,
+  fitted,
+  mode,
+}: {
+  compact?: boolean;
+  /** The fitted first visible day. */
+  date: string;
+  /** The mode the date was fitted for. */
+  fitted: TimelineMode;
+  mode: TimelineMode;
+}): string {
+  return centerTimelineDate(
+    shiftKey(date, leadInDays(MODE_SPEC[fitted].minDayWidth)),
+    mode,
+    compact,
+  );
 }

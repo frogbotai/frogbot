@@ -17,6 +17,7 @@ import { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 import {
   centerTimelineDate,
   formatTimelineRange,
+  getItemSpan,
   getNowOffset,
   getRangeCenter,
   getTimelineRange,
@@ -295,6 +296,7 @@ export function Timeline<T extends TimelineItem>({
   const draggedBar = findBar(timeline.drag?.id);
 
   const dragged = draggedBar && timeline.drag?.days ? preview(draggedBar) : undefined;
+
   const placed = placeholder
     ? layoutTimelineBars([{ id: '', ...placeholder.range }], range, { dateOnly }).bars[0]
     : undefined;
@@ -486,6 +488,7 @@ export function Timeline<T extends TimelineItem>({
                           drag={
                             draggedBar && dragged && getBand(draggedBar.item) === band.key
                               ? {
+                                  dates: getItemSpan(dragged.item, range, dateOnly) ?? dragged,
                                   from: draggedBar,
                                   kind: timeline.drag?.kind ?? 'move',
                                   to: dragged,
