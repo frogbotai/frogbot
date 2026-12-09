@@ -129,6 +129,7 @@ export function useTimelineCreate({
     lastRow.current = row;
 
     pressing.current = true;
+    if (!touch) pointer.preventDefault();
 
     const indexAt = (clientX: number) => {
       const scrolled = scroller.current?.scrollLeft ?? 0;

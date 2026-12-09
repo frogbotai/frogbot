@@ -11,14 +11,14 @@ import {
 describe('timeline create (310)', () => {
   it('a click covers Asana’s lengths: day 1, week 5, month 5, quarter 15 days', () => {
     expect(CREATE_DAYS).toEqual({ day: 1, month: 5, quarter: 15, week: 5 });
-    expect(createSpan(3, undefined, 'week', 56)).toEqual({ first: 3, last: 7 });
-    expect(createSpan(3, undefined, 'quarter', 365)).toEqual({ first: 3, last: 17 });
-    expect(createSpan(3, undefined, 'day', 21)).toEqual({ first: 3, last: 3 });
+    expect(createSpan(3, undefined, 'week')).toEqual({ first: 3, last: 7 });
+    expect(createSpan(3, undefined, 'quarter')).toEqual({ first: 3, last: 17 });
+    expect(createSpan(3, undefined, 'day')).toEqual({ first: 3, last: 3 });
   });
 
   it('keeps the default length at the range’s end, and a drag covers its days either way', () => {
-    expect(createSpan(54, undefined, 'week', 56)).toEqual({ first: 54, last: 58 });
-    expect(createSpan(9, 7, 'week', 56)).toEqual({ first: 7, last: 9 });
+    expect(createSpan(54, undefined, 'week')).toEqual({ first: 54, last: 58 });
+    expect(createSpan(9, 7, 'week')).toEqual({ first: 7, last: 9 });
   });
 
   it('saves date-only fields at 12:00 UTC and zoned dates at local noon', () => {
