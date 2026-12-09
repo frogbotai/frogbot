@@ -567,27 +567,39 @@ test.describe('across daylight saving in New York', () => {
 });
 
 test.describe('beside the record panel and at narrow widths', () => {
-  for (const width of [1280, 1000]) {
-    test(`at ${width} px a record panel that narrows the calendar gives 3 days that fit`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ height: 800, width });
-      await page.goto(calendar('week'));
+  test('at 1280 px the record panel floats over the calendar, which keeps its 7 days', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 1280 });
+    await page.goto(calendar('week'));
 
-      const columns = page.locator('.frog-calendar__day-column');
+    const columns = page.locator('.frog-calendar__day-column');
 
-      await expect(columns.first()).toBeVisible();
-      await chip(page, tasks.planning.title).click();
-      await expect(page.locator('.fb-record-panel')).toBeVisible();
-      await expect(columns).toHaveCount(3);
-      await expect(async () => {
-        const box = await boxOf(page.locator('.frog-calendar'));
-        const last = await boxOf(columns.last());
+    await expect(columns.first()).toBeVisible();
+    await chip(page, tasks.planning.title).click();
+    await expect(page.locator('.fb-record-panel')).toHaveAttribute('data-layout', 'overlay');
+    await expect(columns).toHaveCount(7);
+  });
 
-        expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1);
-      }).toPass();
-    });
-  }
+  test('at 1000 px a calendar too narrow for a week gives 3 days that fit beside the record panel', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 1000 });
+    await page.goto(calendar('week'));
+
+    const columns = page.locator('.frog-calendar__day-column');
+
+    await expect(columns.first()).toBeVisible();
+    await chip(page, tasks.planning.title).click();
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+    await expect(columns).toHaveCount(3);
+    await expect(async () => {
+      const box = await boxOf(page.locator('.frog-calendar'));
+      const last = await boxOf(columns.last());
+
+      expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    }).toPass();
+  });
 
   test('a calendar 455–490 px wide keeps one gutter width', async ({ page }) => {
     await page.goto(calendar('day'));
