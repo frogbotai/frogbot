@@ -390,6 +390,7 @@ const testProjects = [
       'themeTokens.browser.spec.ts',
       'viewActions.browser.spec.ts',
       'commandPalette.browser.spec.ts',
+      'calendarGestures.browser.spec.ts',
       'calendarTimeZone.browser.spec.ts',
       'timeline.browser.spec.ts',
       'board.browser.spec.ts',
