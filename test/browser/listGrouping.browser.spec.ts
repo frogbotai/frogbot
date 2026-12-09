@@ -147,6 +147,7 @@ test('a search opens a collapsed group that has a match, and clearing it closes 
   const [won] = ((await response.json()) as { docs: { name: string }[] }).docs;
 
   await page.goto('/collections/deals');
+  await waitForHydration(page);
   await expect(rows(page, 'Won').first()).toBeVisible();
 
   const saved = collapseSaved(page);
@@ -188,7 +189,6 @@ test('collapsing a group after changing the sort keeps the new sort saved', asyn
   expect(await savedSetup(page)).toMatchObject({ sort: '-name' });
 
   await page.goto('/collections/deals');
-
   await waitForHydration(page);
   await expect(page).toHaveURL(/sort=-name/);
 });
@@ -206,7 +206,6 @@ test('deleting the selected rows of one group leaves the other groups alone', as
   }
 
   await page.goto('/collections/deals?groupBy=stage&limit=2&where[name][like]=Grouped%20delete');
-
   await waitForHydration(page);
 
   const lost = group(page, 'Lost');
@@ -250,6 +249,7 @@ test('loads more rows in one group without moving the others, and keeps them on 
   await expect(names('Proposal').first()).toHaveText(proposal);
 
   await page.reload();
+  await waitForHydration(page);
   await expect(rows(page, 'Lead')).toHaveCount(Math.min(20, leads));
 });
 
@@ -301,7 +301,6 @@ test('keeps a person choosing no grouping over the view default', async ({ page 
   await expect(groups(page)).toHaveCount(0);
 
   await page.goto('/collections/deals');
-
   await waitForHydration(page);
   await expect(page.locator('main.collection-view table').first()).toBeVisible();
   await expect(groups(page)).toHaveCount(0);
