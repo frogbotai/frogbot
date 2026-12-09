@@ -68,6 +68,7 @@ import { assertUploadOptions } from './assertUploadOptions.js';
 import { attachFrogBotInstance } from './attachFrogBot.js';
 import { toBuildError } from './buildError.js';
 import { buildPayloadConfig } from './buildPayloadConfig.js';
+import { declareWidgetFields } from './declareWidgetFields.js';
 import { hideBuiltInGraphQL } from './hideBuiltInGraphQL.js';
 import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
@@ -535,6 +536,7 @@ export function sanitize(
       );
 
       hideBuiltInGraphQL(built);
+      declareWidgetFields(built);
 
       return rewriteComponentPaths(built);
     })
