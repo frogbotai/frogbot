@@ -40,6 +40,7 @@ export function CalendarDocumentEvent({
   collectionSlug,
   Event,
   layout,
+  order,
   row,
   timeZone,
 }: {
@@ -48,6 +49,8 @@ export function CalendarDocumentEvent({
   collectionSlug: string;
   Event?: ComponentType<CalendarEventProps>;
   layout?: CalendarEventLayout;
+  /** The event's place in the view's reading order, for stepping through records. */
+  order?: number;
   row: Row;
   timeZone: string;
 }) {
@@ -86,6 +89,7 @@ export function CalendarDocumentEvent({
     <div
       className={recordClassName({ done, selected })}
       data-record-id={String(row.id)}
+      data-record-order={order}
       onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
       onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
       role="presentation"

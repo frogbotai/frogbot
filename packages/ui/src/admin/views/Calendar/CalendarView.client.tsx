@@ -29,6 +29,7 @@ import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
@@ -192,6 +193,24 @@ export function CalendarViewClient({
     [panel.openId, rows],
   );
 
+  const useAsTitle = collectionConfig.admin?.useAsTitle;
+  const order = new Map(
+    rows
+      .map((row) => ({
+        end: row.end ?? '',
+        id: row.id,
+        start: row.start,
+        title: String(useAsTitle ? (getPath(row, useAsTitle) ?? '') : ''),
+      }))
+      .sort(
+        (a, b) =>
+          Date.parse(a.start) - Date.parse(b.start) ||
+          Date.parse(a.end || a.start) - Date.parse(b.end || b.start) ||
+          a.title.localeCompare(b.title),
+      )
+      .map(({ id }, index) => [id, index]),
+  );
+
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
@@ -235,6 +254,14 @@ export function CalendarViewClient({
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
   const [zoom, setZoom] = useState(initialZoom ?? 0);
   const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
+  });
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -388,6 +415,7 @@ export function CalendarViewClient({
                 collectionConfig={collectionConfig}
                 collectionSlug={collectionSlug}
                 layout={layout}
+                order={order.get(row.id)}
                 row={row}
                 timeZone={timeZone}
               />
