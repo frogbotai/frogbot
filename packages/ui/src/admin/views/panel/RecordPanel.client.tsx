@@ -27,7 +27,7 @@ import { copyLayer, playCopy, usePanelPhase, usePinnedTop } from './panelMotion.
 import { PanelSkeleton } from './PanelSkeleton.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
 import { RecordPanelRecordScope, useRecordPanel } from './RecordPanelProvider.client.js';
-import { adjacentRecord, revealRecord, viewRecordIds, viewRecordTitle } from './recordSteps.js';
+import { revealRecord, viewRecordTitle } from './recordSteps.js';
 import type { RenderRecordPanelArgs, RenderRecordPanelResult } from './renderRecordPanel.js';
 import { TitleFocusContext } from './titleFocus.js';
 import type { RecordPanelNav } from './types.js';
@@ -36,6 +36,7 @@ import { useOnline } from './useOnline.js';
 import { usePanelPlacement } from './usePanelPlacement.js';
 import { usePanelSheet } from './usePanelSheet.js';
 import { usePhone } from './usePhone.js';
+import { useRecordStepKeys } from './useRecordStepKeys.js';
 
 const RENDER_RECORD_PANEL = 'frogbot-render-record-panel';
 const PANEL_DRAWER_SLUG = 'fb-record-panel';
@@ -75,6 +76,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<PanelError & { record: string }>();
   const [retries, setRetries] = useState(0);
+  const [createdKey, setCreatedKey] = useState<string>();
   const asideRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const savedRecord = useRef<string>(undefined);
@@ -118,10 +120,19 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     }
   }, [focusRequest]);
 
-  const typingAhead = state.mode === 'create' && shownRecord !== recordKey;
+  const creating = state.mode === 'create' || recordKey === createdKey;
+  const typingAhead = creating && shownRecord !== recordKey;
 
-  useEffect(() => {
-    if (!typingAhead) return;
+  useLayoutEffect(() => {
+    const pending = titleFocus.pending.current;
+
+    if (recordKey === createdKey && pending?.key.startsWith('create:')) {
+      titleFocus.pending.current = { ...pending, key: recordKey };
+    }
+  }, [createdKey, recordKey, titleFocus.pending]);
+
+  useLayoutEffect(() => {
+    if (!creating) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
       const pending = titleFocus.pending.current;
@@ -135,7 +146,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     document.addEventListener('keydown', onKeyDown, true);
 
     return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [recordKey, titleFocus.pending, typingAhead]);
+  }, [creating, recordKey, titleFocus.pending]);
 
   useLayoutEffect(() => {
     const saved = savedRecord.current;
@@ -174,6 +185,16 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           return;
         }
 
+        if (result.created !== undefined) {
+          const key = `edit:${args.collectionSlug}:${result.created}`;
+
+          savedRecord.current = key;
+          setCreatedKey(key);
+          panelRef.current.switchTo(result.created);
+
+          return;
+        }
+
         const body = bodyRef.current;
         const layer = body?.querySelector<HTMLElement>('.fb-record-panel__layer');
         const moved = layer && layer.dataset.record !== recordKey;
@@ -191,13 +212,6 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           Panel: result.Panel,
           record: recordKey,
         }));
-
-        const createdId = current.mode === 'create' ? result.data?.id : undefined;
-
-        if (createdId !== undefined && createdId !== null) {
-          savedRecord.current = `edit:${args.collectionSlug}:${createdId}`;
-          panelRef.current.switchTo(createdId);
-        }
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
@@ -366,30 +380,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     };
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      const step = event.key === 'j' ? 1 : event.key === 'k' ? -1 : 0;
-      if (!step || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isTyping(event.target) || isInOpenMenu(event.target) || isLayerOpenRef.current(event)) {
-        return;
-      }
-
-      const { openId } = panelRef.current;
-      const view = viewRef.current;
-      if (!openId || !view) return;
-      const next = adjacentRecord(viewRecordIds(view, asideRef.current), openId, step);
-      if (!next) return;
-      event.preventDefault();
-      panelRef.current.open(next);
-      requestAnimationFrame(() => revealRecord(view, next, asideRef.current));
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, viewRef]);
+  useRecordStepKeys({ asideRef, isLayerOpenRef, open, openRecord: panelRef, viewRef });
 
   const linkedRecord = useRef(panel.openId);
 

@@ -23,6 +23,8 @@ export type RecordPanelStatusArgs = PanelSaveMode & {
   canSave: boolean;
   editing: boolean;
   modified: boolean;
+  /** The browser is offline, so autosave can't save the form's edits. */
+  offline?: boolean;
   /** An autosave is pending or in flight. */
   saving: boolean;
   versionStatus?: 'changed' | 'draft' | 'published';
@@ -50,7 +52,8 @@ export function panelSaveMode(collectionConfig: ClientCollectionConfig): PanelSa
  * an Unsaved marker while the form has edits or is new. Drafts without autosave: Save draft and
  * Publish, with the Unsaved marker. Drafts with autosave: Publish (and Save draft when the
  * collection asks for it) with a Saving… or Saved marker; the caller counts an edit waiting for
- * autosave as saving, once that has taken 300 ms. Without save access: nothing.
+ * autosave as saving, once that has taken 300 ms, and an edit kept while offline is Unsaved.
+ * Without save access: nothing.
  */
 export function recordPanelStatus({
   autosave,
@@ -58,6 +61,7 @@ export function recordPanelStatus({
   drafts,
   editing,
   modified,
+  offline,
   saving,
   showSaveDraftButton,
   versionStatus,
@@ -80,7 +84,7 @@ export function recordPanelStatus({
 
   return {
     buttons: showSaveDraftButton ? ['saveDraft', 'publish'] : ['publish'],
-    marker: editing ? (saving ? 'saving' : 'saved') : undefined,
+    marker: editing ? (saving ? 'saving' : modified && offline ? 'unsaved' : 'saved') : undefined,
     tag,
   };
 }

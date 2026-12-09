@@ -58,11 +58,16 @@ export function revealRecord(view: Element, id: string, skip?: Element | null): 
   return true;
 }
 
-/** The record after (`1`) or before (`-1`) `current`; none at either end or when it isn't shown. */
+/**
+ * The record after (`1`) or before (`-1`) `current`, none at either end. When the view doesn't
+ * show `current`, such as a deleted record, `1` gives the first record and `-1` the last.
+ */
 export function adjacentRecord(ids: string[], current: string, step: 1 | -1): string | undefined {
   const index = ids.indexOf(current);
 
-  return index === -1 ? undefined : ids[index + step];
+  if (index === -1) return step === 1 ? ids[0] : ids.at(-1);
+
+  return ids[index + step];
 }
 
 /**

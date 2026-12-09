@@ -8,18 +8,22 @@ import {
   PopupList,
   usePreferences,
   useRouter,
+  useRouteTransition,
   useWindowInfo,
 } from '@payloadcms/ui';
-import type { MouseEvent, ReactNode } from 'react';
+import { type MouseEvent, type ReactNode, use } from 'react';
 
 import { getLastViewPreferenceKey } from '../../views/preferences.js';
 import { settleSaves } from '../../views/records/saveRecord.js';
+import { ViewLoadingContext } from '../../views/states/ViewLoading.js';
 
 const baseClass = 'fb-view-tabs';
 
 /** One tab in a collection's view row. */
 export type ViewTab = {
   active: boolean;
+  /** A list tab's column headers, which its skeleton shows while the list loads. */
+  columns?: string[];
   href: string;
   icon?: ReactNode;
   label: string;
@@ -40,6 +44,8 @@ export type ViewTabsProps = {
 export function ViewTabs({ collectionSlug, tabs }: ViewTabsProps) {
   const { setPreference } = usePreferences();
   const router = useRouter();
+  const { startRouteTransition } = useRouteTransition();
+  const setLoading = use(ViewLoadingContext);
   const {
     breakpoints: { s: smallBreak },
   } = useWindowInfo();
@@ -55,7 +61,10 @@ export function ViewTabs({ collectionSlug, tabs }: ViewTabsProps) {
     }
 
     await settleSaves();
-    router.push(tab.href);
+
+    if (!tab.active) setLoading(tab);
+
+    void startRouteTransition(() => router.push(tab.href));
   };
 
   const active = tabs.find((tab) => tab.active);

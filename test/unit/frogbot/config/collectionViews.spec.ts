@@ -243,7 +243,8 @@ describe('collection views', () => {
       'timeline view "timeline" has an unsupported groupBy field "notes"',
     );
     expect(() => compile({ modes: [] })).toThrow('has modes []');
-    expect(() => compile({ modes: ['quarter'] })).toThrow('has modes ["quarter"]');
+    expect(() => compile({ modes: ['year'] })).toThrow('has modes ["year"]');
+    expect(() => compile({ modes: ['quarter'], defaultMode: 'auto' })).not.toThrow();
     expect(() => compile({ modes: ['week', 'week'] })).toThrow('has modes ["week","week"]');
     expect(() => compile({ modes: ['week'], defaultMode: 'day' })).toThrow(
       'has defaultMode "day", which is not one of its modes (week)',

@@ -138,7 +138,7 @@ describe('record panel', () => {
   });
 
   it('switches to the draft an autosave collection creates as the form opens', async () => {
-    mocks.serverFunction.mockResolvedValueOnce({ data: { id: 9 }, Panel: <div id="form" /> });
+    mocks.serverFunction.mockResolvedValueOnce({ created: 9 });
     render(<Tree />);
     act(() => panel.create({}));
 

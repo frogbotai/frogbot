@@ -612,6 +612,32 @@
     grid-template-columns: subgrid;
   }
 
+  .fb-panel-menu-property__value {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--spacer-2);
+    border: 0 solid transparent;
+    border-radius: var(--radius-medium);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+  }
+
+  .fb-panel-menu-property__value:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-panel-menu-property__value:disabled {
+    cursor: default;
+  }
+
+  .fb-panel-menu-property__placeholder {
+    color: var(--color-text-secondary);
+  }
+
   /* A property its condition hides leaves an empty row. */
   .fb-record-panel-properties__row:empty {
     display: none;
@@ -628,9 +654,8 @@
     min-height: 36px;
   }
 
-  /* Payload nests a checkbox's and a radio group's label deeper, so those wrappers step aside. */
-  .fb-record-panel-properties__row :is(.checkbox-input, .checkbox-input__wrap),
-  .fb-record-panel-properties__row .radio-group > div:first-child {
+  /* Payload nests a checkbox's label deeper, so its wrappers step aside. */
+  .fb-record-panel-properties__row :is(.checkbox-input, .checkbox-input__wrap) {
     display: contents;
   }
 
@@ -641,9 +666,7 @@
 
   .fb-record-panel-properties__row .field-type > .field-label,
   .fb-record-panel-properties__row .field-type > label,
-  .fb-record-panel-properties__row
-    :is(.checkbox-input__wrap, .radio-group > div:first-child)
-    > .field-label {
+  .fb-record-panel-properties__row .checkbox-input__wrap > .field-label {
     color: var(--color-text-secondary);
     font-size: 13px;
     grid-column: 1;

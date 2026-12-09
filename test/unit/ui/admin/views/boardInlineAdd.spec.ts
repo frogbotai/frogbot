@@ -2,6 +2,11 @@ import type { Field } from 'payload';
 import { describe, expect, it } from 'vitest';
 
 import { getInlineAdd } from '../../../../../packages/ui/src/admin/views/Board/inlineAdd.js';
+import {
+  nestValues,
+  pinnedCardValues,
+  planNewCard,
+} from '../../../../../packages/ui/src/admin/views/Board/newCard.js';
 
 const title: Field = { name: 'title', type: 'text', required: true };
 const status: Field = { name: 'status', type: 'select', options: ['todo', 'done'] };
@@ -27,12 +32,14 @@ const check = (
     permissions: options.permissions as never,
   });
 
+const missing = (fields: Field[]) => check(fields).required;
+
 const required = (field: Partial<Field> & { name: string }) =>
   ({ type: 'text', required: true, ...field }) as Field;
 
 describe('getInlineAdd', () => {
   it('adds inline when the title is the only required field', () => {
-    expect(check([title, status])).toEqual({ groupRequired: false, inline: true });
+    expect(check([title, status])).toEqual({ groupRequired: false, inline: true, required: [] });
   });
 
   it('accepts a textarea title and a title inside a row', () => {
@@ -85,59 +92,88 @@ describe('getInlineAdd', () => {
     expect(check([title, status], { auth: { disableLocalStrategy: true } }).inline).toBe(true);
   });
 
-  it('opens the form for a required field with no default or beforeValidate hook', () => {
-    expect(check([title, status, required({ name: 'owner' })]).inline).toBe(false);
-    expect(check([title, status, required({ name: 'owner', defaultValue: 'me' })]).inline).toBe(
-      true,
-    );
+  it('lists a required field with no default or beforeValidate hook, and whether a picker sets it', () => {
+    expect(check([title, status, required({ name: 'owner' })])).toEqual({
+      groupRequired: false,
+      inline: true,
+      required: [{ path: 'owner', pickable: true }],
+    });
+    expect(missing([title, status, required({ name: 'owner', defaultValue: 'me' })])).toEqual([]);
     expect(
-      check([
+      missing([
         title,
         status,
         required({ name: 'owner', hooks: { beforeValidate: [({ value }) => value] } }),
-      ]).inline,
-    ).toBe(true);
-    expect(check([title, status, required({ name: 'owner', virtual: true })]).inline).toBe(true);
+      ]),
+    ).toEqual([]);
+    expect(missing([title, status, required({ name: 'owner', virtual: true })])).toEqual([]);
+  });
+
+  it('can pick selects, radios, one relationship, dates, text and numbers, not uploads or rich data', () => {
+    const pickable = (field: Partial<Field> & { name: string }) =>
+      missing([title, status, required(field)])[0]?.pickable;
+
+    expect(pickable({ name: 'a', type: 'select', options: ['x'] } as never)).toBe(true);
+    expect(pickable({ name: 'a', type: 'radio', options: ['x'] } as never)).toBe(true);
+    expect(pickable({ name: 'a', type: 'relationship', relationTo: 'projects' } as never)).toBe(
+      true,
+    );
+    expect(pickable({ name: 'a', type: 'date' } as never)).toBe(true);
+    expect(pickable({ name: 'a', type: 'number' } as never)).toBe(true);
+    expect(
+      pickable({ name: 'a', type: 'relationship', relationTo: 'projects', hasMany: true } as never),
+    ).toBe(false);
+    expect(
+      pickable({ name: 'a', type: 'relationship', relationTo: ['projects', 'teams'] } as never),
+    ).toBe(false);
+    expect(pickable({ name: 'a', type: 'upload', relationTo: 'media' } as never)).toBe(false);
+    expect(pickable({ name: 'a', type: 'blocks', blocks: [] } as never)).toBe(false);
+    expect(pickable({ name: 'a', type: 'richText' } as never)).toBe(false);
   });
 
   it('walks rows, collapsibles, tabs and groups', () => {
     const owner = required({ name: 'owner' });
+    const paths = (fields: Field[]) => missing(fields).map(({ path }) => path);
 
-    expect(check([title, status, { type: 'row', fields: [owner] }]).inline).toBe(false);
-    expect(
-      check([title, status, { type: 'collapsible', label: 'More', fields: [owner] }]).inline,
-    ).toBe(false);
-    expect(
-      check([title, status, { type: 'tabs', tabs: [{ label: 'One', fields: [owner] }] }]).inline,
-    ).toBe(false);
-    expect(
-      check([title, status, { type: 'tabs', tabs: [{ name: 'one', fields: [owner] }] }]).inline,
-    ).toBe(false);
-    expect(check([title, status, { name: 'meta', type: 'group', fields: [owner] }]).inline).toBe(
-      false,
+    expect(paths([title, status, { type: 'row', fields: [owner] }])).toEqual(['owner']);
+    expect(paths([title, status, { type: 'collapsible', label: 'More', fields: [owner] }])).toEqual(
+      ['owner'],
     );
+    expect(
+      paths([title, status, { type: 'tabs', tabs: [{ label: 'One', fields: [owner] }] }]),
+    ).toEqual(['owner']);
+    expect(
+      paths([title, status, { type: 'tabs', tabs: [{ name: 'one', fields: [owner] }] }]),
+    ).toEqual(['one.owner']);
+    expect(paths([title, status, { name: 'meta', type: 'group', fields: [owner] }])).toEqual([
+      'meta.owner',
+    ]);
   });
 
   it('skips array and blocks rows but not a required array itself', () => {
     expect(
-      check([title, status, { name: 'lines', type: 'array', fields: [required({ name: 'sku' })] }])
-        .inline,
-    ).toBe(true);
+      missing([
+        title,
+        status,
+        { name: 'lines', type: 'array', fields: [required({ name: 'sku' })] },
+      ]),
+    ).toEqual([]);
     expect(
-      check([title, status, { name: 'lines', type: 'array', required: true, fields: [] }]).inline,
-    ).toBe(false);
+      missing([title, status, { name: 'lines', type: 'array', required: true, fields: [] }]),
+    ).toEqual([{ path: 'lines', pickable: false }]);
   });
 
   it('skips the group field, nested or not, and flags it when required', () => {
     expect(check([title, { ...status, required: true }])).toEqual({
       groupRequired: true,
       inline: true,
+      required: [],
     });
     expect(
       check([title, { name: 'workflow', type: 'group', fields: [{ ...status, required: true }] }], {
         groupBy: 'workflow.status',
       }),
-    ).toEqual({ groupRequired: true, inline: true });
+    ).toEqual({ groupRequired: true, inline: true, required: [] });
     expect(
       check(
         [
@@ -146,6 +182,44 @@ describe('getInlineAdd', () => {
         ],
         { groupBy: 'workflow.status' },
       ),
-    ).toEqual({ groupRequired: true, inline: true });
+    ).toEqual({ groupRequired: true, inline: true, required: [] });
+  });
+});
+
+describe('new card values', () => {
+  const inlineAdd = {
+    groupRequired: false,
+    inline: true,
+    required: [
+      { path: 'project', pickable: true },
+      { path: 'cover', pickable: false },
+    ],
+  };
+
+  it('fills required fields from the filter first, then asks with pickers, else the form', () => {
+    expect(planNewCard(inlineAdd, { cover: 3, project: 1 })).toEqual({ inline: true, pickers: [] });
+    expect(planNewCard(inlineAdd, { cover: 3 })).toEqual({ inline: true, pickers: ['project'] });
+    expect(planNewCard(inlineAdd, { project: 1 })).toMatchObject({ inline: false });
+  });
+
+  it('turns a URL id into a number for a relationship, and nests dot paths', () => {
+    const fields = [
+      { name: 'project', relationTo: 'projects', type: 'relationship' },
+      { name: 'code', type: 'text' },
+    ] as never;
+
+    expect(
+      pinnedCardValues(fields, [{ code: { equals: '12' } }, { project: { in: '4' } }]),
+    ).toEqual({ code: '12', project: 4 });
+    expect(
+      pinnedCardValues(fields, [
+        { id: { equals: '3' }, 'project.name': { equals: 'Website' } },
+        { createdAt: { equals: '2026-12-08' } },
+      ]),
+    ).toEqual({});
+    expect(nestValues({ 'meta.owner': 1, 'meta.tag': 'a', title: 'x' })).toEqual({
+      meta: { owner: 1, tag: 'a' },
+      title: 'x',
+    });
   });
 });

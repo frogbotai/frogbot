@@ -70,6 +70,7 @@ export function PanelSaveStatus({
     canSave,
     editing,
     modified,
+    offline: !online,
     saving,
     versionStatus: !hasPublishedDoc
       ? 'draft'

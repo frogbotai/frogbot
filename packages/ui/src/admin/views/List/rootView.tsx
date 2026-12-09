@@ -9,6 +9,7 @@ import { getRuntimeViews, withPageProps } from '../collectionViews.js';
 import { CustomCollectionView } from '../CustomCollectionView.js';
 import { GalleryView } from '../Gallery/index.js';
 import { TimelineView } from '../Timeline/index.js';
+import { viewConfigValues } from '../viewBase.js';
 import { resolveViewSetup } from '../viewSetup.js';
 
 const FIRST_VIEWS: Record<
@@ -61,7 +62,9 @@ export async function resolveListRouteQuery(
 
   const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
   const { query } = await resolveViewSetup({
+    clearRefused: false,
     collectionSlug: collectionConfig.slug,
+    config: viewConfigValues(view, { defaultLimit, defaultSort: collectionConfig.defaultSort }),
     defaultLimit,
     query: req.query ?? {},
     req,

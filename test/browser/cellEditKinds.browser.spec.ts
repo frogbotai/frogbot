@@ -122,7 +122,9 @@ test('read-only, denied, generated and hasMany cells stay plain', async ({ page 
 
   await expect(cell(page, title, 'budget')).toHaveAttribute('data-cell-edit', 'budget');
 
-  for (const column of ['title', 'number', 'locked', 'secret', 'tags']) {
+  await expect(cell(page, title, 'title')).toHaveAttribute('data-cell-edit-click', 'false');
+
+  for (const column of ['number', 'locked', 'secret', 'tags']) {
     await expect(cell(page, title, column)).not.toHaveAttribute('data-cell-edit');
   }
 

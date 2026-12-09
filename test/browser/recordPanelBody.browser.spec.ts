@@ -68,7 +68,7 @@ test('property values are flat at rest, filled on hover, editable on click, and 
   await openTodo(page, id, 'Flat rows');
 
   const estimate = row(page, 'estimate').locator('.form-input-group');
-  const due = row(page, 'due').locator('input');
+  const due = row(page, 'due').locator('#field-due');
   await page.mouse.move(0, 0);
   expect(await styleOf(estimate)).toEqual({ background: transparent, border: transparent });
   expect(await styleOf(due)).toEqual({ background: transparent, border: transparent });
@@ -83,11 +83,9 @@ test('property values are flat at rest, filled on hover, editable on click, and 
   await shoot(page, 'flat-hover');
 
   const priority = row(page, 'priority');
-  await expect(priority.locator('.rs__indicators')).toBeHidden();
-  await priority.locator('.rs__control').click();
-  await expect(page.locator('.rs__menu')).toBeVisible();
-  await page.locator('.rs__option', { hasText: 'high' }).click();
-  await expect(priority.locator('.rs__single-value')).toHaveText('high');
+  await priority.locator('#field-priority').click();
+  await page.locator('.fb-option-menu').getByRole('option', { name: 'high' }).click();
+  await expect(priority.locator('#field-priority')).toHaveText('high');
 
   await estimate.locator('input').fill('-1');
   await bar(page).getByRole('button', { name: 'Save' }).click();
@@ -357,8 +355,8 @@ test('a colored select reads as its pill, and its picker lists pills with a chec
   await expect(stage.locator('.fb-option-pill--purple')).toHaveText('In review');
   await shoot(page, 'pill-rest');
 
-  await stage.locator('.rs__control').click();
-  const menu = page.locator('.fb-panel-select__menu');
+  await stage.locator('#field-stage').click();
+  const menu = page.locator('.fb-option-menu');
 
   await expect(menu.locator('.fb-option-pill')).toHaveText([
     'To do',
@@ -367,7 +365,7 @@ test('a colored select reads as its pill, and its picker lists pills with a chec
     'Done',
   ]);
   await expect(
-    menu.locator('.rs__option', { has: page.locator('.fb-panel-select__check') }),
+    menu.getByRole('option').filter({ has: page.locator('.fb-cell-menu__check') }),
   ).toHaveText('In review');
 
   await shoot(page, 'pill-picker');
@@ -384,20 +382,18 @@ test('a colored select reads as its pill, and its picker lists pills with a chec
     .toBe('todo');
 });
 
-test('only an optional select offers clear, and only on hover', async ({ page }) => {
-  const id = await todo(page, { label: 'bug', stage: 'done', title: 'Clear on hover' });
-  await openTodo(page, id, 'Clear on hover');
-  await page.mouse.move(0, 0);
+test('only an optional select offers No value in its picker', async ({ page }) => {
+  const id = await todo(page, { label: 'bug', stage: 'done', title: 'No value' });
+  await openTodo(page, id, 'No value');
 
-  const label = row(page, 'label');
-  await expect(label.locator('.clear-indicator')).toBeHidden();
-  await label.hover();
-  await expect(label.locator('.clear-indicator')).toBeVisible();
+  await row(page, 'label').locator('#field-label').click();
+  const menu = page.locator('.fb-option-menu');
+  await expect(menu.getByRole('option').last()).toHaveText('No value');
 
-  const stage = row(page, 'stage');
-  await stage.hover();
-  await expect(stage.locator('.dropdown-indicator')).toBeVisible();
-  await expect(stage.locator('.clear-indicator')).toHaveCount(0);
+  await row(page, 'stage').locator('#field-stage').click();
+  await expect(menu).toHaveCount(1);
+  await expect(menu.getByRole('option')).toHaveCount(4);
+  await expect(menu.getByRole('option', { name: 'No value' })).toHaveCount(0);
 });
 
 test('past eight auto rows the rest wait behind "Show N more fields", remembered per user', async ({
@@ -448,7 +444,7 @@ test('past eight auto rows the rest wait behind "Show N more fields", remembered
   expect(await x(row(page, 'active').locator('input[type="checkbox"]'))).toBeGreaterThan(
     labelX + 88,
   );
-  expect(await x(row(page, 'source').locator('ul'))).toBeGreaterThan(labelX + 88);
+  expect(await x(row(page, 'source').locator('#field-source'))).toBeGreaterThan(labelX + 88);
   expect((await row(page, 'source').boundingBox())!.height).toBeLessThanOrEqual(36);
   await expect(panel(page).getByRole('button', { name: 'Show fewer fields' })).toBeVisible();
 

@@ -32,7 +32,12 @@ vi.mock('@payloadcms/ui', () => ({
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/PanelConfig.client.js', () => ({
-  usePanelLayout: () => ({ autoRows: rows, collectionConfig: { slug: 'todos' }, properties: [] }),
+  usePanelLayout: () => ({
+    autoRows: rows,
+    collectionConfig: { slug: 'todos' },
+    properties: [],
+    ranges: {},
+  }),
 }));
 
 vi.mock(
