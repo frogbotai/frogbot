@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +21,11 @@ vi.mock('@payloadcms/ui', () => ({
 
     return null;
   },
-  LoadingOverlay: () => null,
+  Button: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
+    <button onClick={onClick} type="button">
+      {children}
+    </button>
+  ),
   RenderFields: () => null,
   toast: { error: vi.fn() },
   useConfig: () => ({
@@ -45,7 +49,9 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useRouter: () => ({ push: mocks.push }),
   useSearchParams: () => mocks.search,
-  useServerFunctions: () => ({ serverFunction: mocks.serverFunction }),
+  useServerFunctions: () => ({
+    serverFunction: (...args: unknown[]) => mocks.serverFunction(...args) as unknown,
+  }),
   useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k }, t: (k: string) => k }),
 }));
 
@@ -168,6 +174,17 @@ describe('record panel', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toMatch(/[?&]draft=true/);
+  });
+
+  it('keeps the open record when the page hands down a new server function', async () => {
+    mocks.search = new URLSearchParams('record=5');
+    const { rerender } = render(<Tree />);
+    await waitFor(() => expect(document.getElementById('form')).not.toBeNull());
+
+    rerender(<Tree />);
+    await act(() => Promise.resolve());
+
+    expect(mocks.serverFunction).toHaveBeenCalledTimes(1);
   });
 
   it('opens nothing from a trash row', () => {
@@ -581,6 +598,91 @@ describe('record panel motion', () => {
     expect(copy?.inert).toBe(true);
     expect(copy?.querySelector('[id]')).toBeNull();
     expect(document.querySelectorAll('#form')).toHaveLength(1);
+  });
+
+  describe('when the record can’t show', () => {
+    it('keeps the panel and ?record= open on a missing record, and Close closes it', async () => {
+      mocks.search = new URLSearchParams('record=999999');
+      window.history.replaceState(null, '', '/admin/collections/tasks?record=999999');
+      mocks.serverFunction.mockResolvedValue({ notFound: true });
+      render(<Tree />);
+
+      await screen.findByText("This task was deleted or you don't have access.");
+
+      expect(panel.openId).toBe('999999');
+      expect(window.location.search).toBe('?record=999999');
+
+      const message = document.querySelector<HTMLElement>('.fb-record-panel-message')!;
+
+      act(() => within(message).getByRole('button', { name: 'general:close' }).click());
+
+      expect(panel.state.mode).toBe('closed');
+    });
+
+    it('says a trashed record is in the trash', async () => {
+      mocks.search = new URLSearchParams('record=5');
+      mocks.serverFunction.mockResolvedValue({ notFound: true, trashed: true });
+      render(<Tree />);
+
+      expect(await screen.findByText('This task is in the trash')).toBeTruthy();
+    });
+
+    it('shows a load failure in place, and Retry loads the record', async () => {
+      mocks.search = new URLSearchParams('record=5');
+      mocks.serverFunction.mockRejectedValueOnce(new Error('Failed to fetch'));
+      render(<Tree />);
+
+      await screen.findByText("Couldn't load this task");
+
+      expect(screen.getByText('Failed to fetch')).toBeTruthy();
+      expect(panel.openId).toBe('5');
+
+      act(() => screen.getByRole('button', { name: 'Retry' }).click());
+
+      await waitFor(() => expect(document.getElementById('form')).not.toBeNull());
+
+      expect(mocks.serverFunction).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText("Couldn't load this task")).toBeNull();
+    });
+  });
+
+  describe('leaving an autosaved record', () => {
+    it('saves the pending edit and moves on without asking', async () => {
+      render(<Tree />);
+      act(() => panel.open('1'));
+      await waitFor(() => expect(panel.openId).toBe('1'));
+      const flush = vi.fn(() => Promise.resolve(true));
+      act(() => panel.setForm({ autosave: true, flush, modified: true }));
+
+      await act(() => {
+        panel.open('2');
+
+        return Promise.resolve();
+      });
+
+      expect(flush).toHaveBeenCalledOnce();
+      expect(mocks.openModal).not.toHaveBeenCalled();
+      expect(panel.openId).toBe('2');
+    });
+
+    it('asks when the pending edit fails to save', async () => {
+      render(<Tree />);
+      act(() => panel.open('1'));
+      await waitFor(() => expect(panel.openId).toBe('1'));
+
+      act(() =>
+        panel.setForm({ autosave: true, flush: () => Promise.resolve(false), modified: true }),
+      );
+
+      await act(() => {
+        panel.open('2');
+
+        return Promise.resolve();
+      });
+
+      expect(mocks.openModal).toHaveBeenCalledWith('fb-record-panel-leave');
+      expect(panel.openId).toBe('1');
+    });
   });
 
   describe('after a drill-in', () => {

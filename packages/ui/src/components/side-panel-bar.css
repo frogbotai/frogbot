@@ -114,6 +114,10 @@
     white-space: nowrap;
   }
 
+  .fb-side-panel-bar__status:empty {
+    display: none;
+  }
+
   .fb-side-panel-bar__button {
     align-items: center;
     background: transparent;

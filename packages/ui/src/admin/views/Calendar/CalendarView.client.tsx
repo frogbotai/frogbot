@@ -109,7 +109,7 @@ function CalendarDocumentEvent({
         <Event row={row} />
       ) : (
         <>
-          <div className="collection-calendar__title">
+          <div className="collection-calendar__title" data-record-title="">
             {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}{' '}
             {title}
           </div>

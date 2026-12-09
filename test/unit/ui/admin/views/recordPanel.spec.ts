@@ -14,7 +14,10 @@ import {
 } from '../../../../../packages/ui/src/admin/views/panel/config.js';
 import { adjacentRecord } from '../../../../../packages/ui/src/admin/views/panel/recordSteps.js';
 import { redirectRecordParam } from '../../../../../packages/ui/src/admin/views/panel/redirectRecord.js';
-import { recordPanelStatus } from '../../../../../packages/ui/src/admin/views/panel/status.js';
+import {
+  panelSaveMode,
+  recordPanelStatus,
+} from '../../../../../packages/ui/src/admin/views/panel/status.js';
 
 const fields: ClientField[] = [
   { name: 'title', type: 'text' },
@@ -371,23 +374,89 @@ describe('redirectRecordParam', () => {
 });
 
 describe('recordPanelStatus', () => {
-  const base = { autosave: false, canSave: true, editing: true, modified: false };
+  const none = { autosave: false, drafts: false, showSaveDraftButton: false };
+  const drafts = { ...none, drafts: true };
+  const autosave = { ...drafts, autosave: true };
+  const state = { canSave: true, editing: true, modified: false, saving: false };
 
-  it('shows Save while a form without autosave has edits or is new', () => {
-    expect(recordPanelStatus({ ...base, modified: true })).toBe('save');
-    expect(recordPanelStatus({ ...base, editing: false })).toBe('save');
+  it.each([
+    ['no drafts, clean', none, {}, { buttons: [] }],
+    ['no drafts, modified', none, { modified: true }, { buttons: ['save'], marker: 'unsaved' }],
+    ['no drafts, new', none, { editing: false }, { buttons: ['save'] }],
+    ['drafts, clean', drafts, {}, { buttons: ['saveDraft', 'publish'] }],
+    [
+      'drafts, modified',
+      drafts,
+      { modified: true },
+      { buttons: ['saveDraft', 'publish'], marker: 'unsaved' },
+    ],
+    ['drafts, new', drafts, { editing: false }, { buttons: ['saveDraft', 'publish'] }],
+    ['autosave, clean', autosave, {}, { buttons: ['publish'], marker: 'saved' }],
+    [
+      'autosave, an edit waiting under 300 ms',
+      autosave,
+      { modified: true },
+      { buttons: ['publish'], marker: 'saved' },
+    ],
+    ['autosave, saving', autosave, { saving: true }, { buttons: ['publish'], marker: 'saving' }],
+    ['autosave, new', autosave, { editing: false }, { buttons: ['publish'] }],
+    [
+      'autosave with the Save draft button',
+      { ...autosave, showSaveDraftButton: true },
+      {},
+      { buttons: ['saveDraft', 'publish'], marker: 'saved' },
+    ],
+  ] as const)('%s', (_, mode, change, expected) => {
+    const status = recordPanelStatus({ ...mode, ...state, ...change });
+
+    expect(status.buttons).toEqual(expected.buttons);
+    expect(status.marker).toBe('marker' in expected ? expected.marker : undefined);
+    expect(status.tag).toBeUndefined();
   });
 
-  it('shows nothing for a clean record without autosave', () => {
-    expect(recordPanelStatus(base)).toBeUndefined();
+  it('tags a clean draft with unpublished changes, never while it is being edited', () => {
+    expect(recordPanelStatus({ ...drafts, ...state, versionStatus: 'changed' }).tag).toBe(
+      'changed',
+    );
+    expect(recordPanelStatus({ ...autosave, ...state, versionStatus: 'draft' }).tag).toBe('draft');
+    expect(
+      recordPanelStatus({ ...drafts, ...state, modified: true, versionStatus: 'changed' }).tag,
+    ).toBeUndefined();
+    expect(
+      recordPanelStatus({ ...drafts, ...state, versionStatus: 'published' }).tag,
+    ).toBeUndefined();
   });
 
-  it('shows Saved for an autosaved record', () => {
-    expect(recordPanelStatus({ ...base, autosave: true, modified: true })).toBe('saved');
+  it('shows nothing without save access', () => {
+    for (const mode of [none, drafts, autosave]) {
+      expect(recordPanelStatus({ ...mode, ...state, canSave: false, modified: true })).toEqual({
+        buttons: [],
+      });
+    }
   });
+});
 
-  it('never offers Save without save access', () => {
-    expect(recordPanelStatus({ ...base, canSave: false, modified: true })).toBeUndefined();
+describe('panelSaveMode', () => {
+  const mode = (versions?: unknown) =>
+    panelSaveMode({ fields: [], slug: 'tasks', versions } as never);
+
+  it('reads the three configs the way Payload does', () => {
+    expect(mode()).toEqual({ autosave: false, drafts: false, showSaveDraftButton: false });
+    expect(mode({ drafts: true })).toEqual({
+      autosave: false,
+      drafts: true,
+      showSaveDraftButton: false,
+    });
+    expect(mode({ drafts: { autosave: true } })).toEqual({
+      autosave: true,
+      drafts: true,
+      showSaveDraftButton: false,
+    });
+    expect(mode({ drafts: { autosave: { showSaveDraftButton: true } } })).toEqual({
+      autosave: true,
+      drafts: true,
+      showSaveDraftButton: true,
+    });
   });
 });
 

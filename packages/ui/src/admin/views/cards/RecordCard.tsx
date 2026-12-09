@@ -89,7 +89,9 @@ export function RecordCard<TRow extends CardRow>({
             onToggle={(next) => void toggle(row, next)}
           />
         ) : null}
-        <div className="fb-card__title">{title}</div>
+        <div className="fb-card__title" data-record-title="">
+          {title}
+        </div>
       </div>
       {viewType === 'board' ? (
         <BoardMeta

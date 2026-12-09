@@ -11,7 +11,6 @@ import {
 } from '@payloadcms/ui';
 import {
   createContext,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   use,
   useCallback,
@@ -190,20 +189,8 @@ export function RecordPanelProvider({
     );
   }, []);
 
-  const guardIn = useCallback(
-    (action: () => void, record: number | string | undefined, collection: string) => {
-      const id = record === undefined ? undefined : String(record);
-      const current = stateRef.current;
-      const isOpen =
-        id === undefined ||
-        (current.mode === 'edit' && current.id === id && current.collection === collection);
-
-      if (!formRef.current?.modified || !isOpen) {
-        action();
-
-        return;
-      }
-
+  const askToLeave = useCallback(
+    (action: () => void, id: string | undefined, collection: string) => {
       pendingRef.current =
         id === undefined
           ? action
@@ -216,6 +203,35 @@ export function RecordPanelProvider({
       openModal(LEAVE_MODAL);
     },
     [openModal, rerender],
+  );
+
+  const guardIn = useCallback(
+    (action: () => void, record: number | string | undefined, collection: string) => {
+      const id = record === undefined ? undefined : String(record);
+      const current = stateRef.current;
+      const isOpen =
+        id === undefined ||
+        (current.mode === 'edit' && current.id === id && current.collection === collection);
+
+      const form = formRef.current;
+
+      if (!form?.modified || !isOpen) {
+        action();
+
+        return;
+      }
+
+      if (form.autosave && form.flush) {
+        const ask = () => askToLeave(action, id, collection);
+
+        void form.flush().then((saved) => (saved ? action() : ask()), ask);
+
+        return;
+      }
+
+      askToLeave(action, id, collection);
+    },
+    [askToLeave],
   );
 
   const guard = useCallback<RecordPanelContextValue['guard']>(
@@ -569,17 +585,4 @@ export function useRecordPanelEvents(listener: (event: RecordPanelEvent) => void
   });
 
   useEffect(() => subscribe((event) => ref.current(event)), [subscribe]);
-}
-
-/** A click handler that opens a record in the panel, or its edit page in a new tab. */
-export function useOpenRecord(): (id: number | string) => (event: ReactMouseEvent) => void {
-  const { open } = useRecordPanel();
-
-  return useCallback(
-    (id: number | string) => (event: ReactMouseEvent) => {
-      if (event.button !== 0 && event.button !== 1) return;
-      open(id, event.nativeEvent);
-    },
-    [open],
-  );
 }

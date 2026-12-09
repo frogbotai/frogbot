@@ -58,7 +58,9 @@ async function rightSide(page: Page) {
   return bar(page)
     .locator('.fb-side-panel-bar__end > *')
     .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent?.trim()),
+      nodes
+        .filter((node) => node.checkVisibility())
+        .map((node) => node.getAttribute('aria-label') ?? node.textContent?.trim()),
     );
 }
 
@@ -158,7 +160,7 @@ for (const theme of themes) {
       await openFromList(page, 'Budget feature');
 
       await panel(page).locator('#field-notes').fill('Changed');
-      await expect(bar(page).locator('.fb-record-panel-header__unsaved')).toHaveText('Unsaved');
+      await expect(bar(page).locator('.fb-record-panel-header__marker')).toHaveText('Unsaved');
       expect(await rightSide(page)).toEqual([
         'UnsavedSave',
         'More options',

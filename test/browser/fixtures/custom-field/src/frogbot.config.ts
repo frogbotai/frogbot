@@ -4,6 +4,7 @@ import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { buildConfig, type FrogBotConfig } from 'frogbot';
 
 import {
+  Briefs,
   Cards,
   Contacts,
   Journal,
@@ -19,7 +20,19 @@ import { Users } from './collections/Users';
 const config: FrogBotConfig = {
   secret: process.env.FROGBOT_SECRET || '',
   db: sqliteAdapter({ client: { url: process.env.DATABASE_URL || '' } }),
-  collections: [Users, Posts, Notes, Journal, Memos, Cards, Tickets, Scraps, Todos, Contacts],
+  collections: [
+    Users,
+    Posts,
+    Notes,
+    Journal,
+    Briefs,
+    Memos,
+    Cards,
+    Tickets,
+    Scraps,
+    Todos,
+    Contacts,
+  ],
   plugins: [apiKeysPlugin(), auditLogPlugin({ collections: ['tickets'] })],
   admin: {
     avatar: 'default',

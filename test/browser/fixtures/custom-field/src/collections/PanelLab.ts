@@ -31,6 +31,18 @@ export const Journal: CollectionConfig = {
   ],
 };
 
+/** Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. */
+export const Briefs: CollectionConfig = {
+  slug: 'briefs',
+  admin: { ...admin, useAsDone: 'done' },
+  versions: { drafts: true },
+  fields: [
+    { name: 'title', type: 'text' },
+    { name: 'done', type: 'checkbox' },
+    { name: 'owner', type: 'text', admin: { position: 'sidebar' } },
+  ],
+};
+
 /** The panel's header replaced. */
 export const Memos: CollectionConfig = {
   slug: 'memos',

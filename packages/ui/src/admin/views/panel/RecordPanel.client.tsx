@@ -3,29 +3,36 @@
 import './RecordPanel.css';
 
 import {
-  LoadingOverlay,
   useConfig,
   useDocumentEvents,
   useModal,
-  usePreferences,
   useServerFunctions,
   useTranslation,
 } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { isInOpenMenu, useSidePanelEscape } from '../../../components/side-panel-bar.js';
+import {
+  isInOpenMenu,
+  SidePanelBar,
+  useSidePanelEscape,
+} from '../../../components/side-panel-bar.js';
 import { useResizeHandle } from '../../../components/side-panel-resize.js';
-import { useNotify } from '../notify.js';
-import { clampPanelWidth, getPanelPreferenceKey, PANEL_WIDTH } from './config.js';
+import { clampPanelWidth, PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
+import { usePanelWidth, useTitleFocusRequests } from './panelHooks.js';
+import { isInsideOpenModal, isPlainKey, isTyping } from './panelKeys.js';
+import { type PanelError, PanelMessage } from './PanelMessage.client.js';
 import { copyLayer, playCopy, usePanelPhase, usePinnedTop } from './panelMotion.js';
+import { PanelSkeleton } from './PanelSkeleton.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
 import { RecordPanelRecordScope, useRecordPanel } from './RecordPanelProvider.client.js';
-import { adjacentRecord, revealRecord, viewRecordIds } from './recordSteps.js';
+import { adjacentRecord, revealRecord, viewRecordIds, viewRecordTitle } from './recordSteps.js';
 import type { RenderRecordPanelArgs, RenderRecordPanelResult } from './renderRecordPanel.js';
-import { claimMatches, type TitleFocus, TitleFocusContext } from './titleFocus.js';
+import { TitleFocusContext } from './titleFocus.js';
 import type { RecordPanelNav } from './types.js';
+import { useDelayed } from './useDelayed.js';
+import { useOnline } from './useOnline.js';
 
 const RENDER_RECORD_PANEL = 'frogbot-render-record-panel';
 const PANEL_DRAWER_SLUG = 'fb-record-panel';
@@ -33,74 +40,9 @@ const PANEL_DRAWER_SLUG = 'fb-record-panel';
 /** Below this viewport width the panel covers the view. */
 export const PANEL_FULL_SCREEN_BELOW = 768;
 
+const LOADING_DELAY = 150;
+
 const baseClass = 'fb-record-panel';
-
-function usePanelWidth(collectionSlug: string, initial: number) {
-  const { getPreference, setPreference } = usePreferences();
-  const key = getPanelPreferenceKey(collectionSlug);
-  const [width, setWidth] = useState(initial);
-
-  useEffect(() => {
-    let active = true;
-
-    void getPreference<{ width?: number } | undefined>(key).then((value) => {
-      if (active && typeof value?.width === 'number') setWidth(clampPanelWidth(value.width));
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [getPreference, key]);
-
-  const save = (next: number) => void setPreference(key, { width: next });
-
-  return { save, setWidth, width };
-}
-
-function isInsideOpenModal(target: Element | null): boolean {
-  return Boolean(target?.closest('.payload__modal-item, [role="dialog"], .popup__content'));
-}
-
-function isTyping(target: EventTarget | null): target is HTMLElement {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || Boolean(target.closest('input, textarea, select')))
-  );
-}
-
-function isPlainKey(event: KeyboardEvent) {
-  return !event.metaKey && !event.ctrlKey && !event.altKey && !event.isComposing;
-}
-
-function useTitleFocusRequests(recordKey: string, mode: string, collection: string) {
-  const ref = useRef<{ key: string; select: boolean; text: string }>(undefined);
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    if (mode === 'create') ref.current = { key: recordKey, select: false, text: '' };
-  }, [mode, recordKey]);
-
-  const request = (key: string, select: boolean) => {
-    ref.current = { key, select, text: '' };
-    setTick((last) => last + 1);
-  };
-
-  const value = useMemo<TitleFocus>(
-    () => ({
-      claim: (id) => {
-        const pending = ref.current;
-        if (!pending || !claimMatches(pending.key, id, collection)) return;
-        ref.current = undefined;
-
-        return { select: pending.select, text: pending.text };
-      },
-      tick,
-    }),
-    [collection, tick],
-  );
-
-  return { pending: ref, request, value };
-}
 
 /**
  * The record side panel beside a collection view: Payload's edit view for the open record,
@@ -117,7 +59,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const recordCollection = state.mode === 'closed' ? collectionSlug : state.collection;
   const drafts = Boolean(getEntityConfig({ collectionSlug: recordCollection })?.versions?.drafts);
   const { t } = useTranslation();
-  const notify = useNotify();
+  const online = useOnline();
   const { modalState } = useModal();
   const { serverFunction } = useServerFunctions();
   const { mostRecentUpdate } = useDocumentEvents();
@@ -131,6 +73,8 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   }>();
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<PanelError & { record: string }>();
+  const [retries, setRetries] = useState(0);
   const asideRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const savedRecord = useRef<string>(undefined);
@@ -144,8 +88,11 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     settings ? settings.width : PANEL_WIDTH.default,
   );
 
+  const serverFunctionRef = useRef(serverFunction);
+
   useEffect(() => {
     panelRef.current = panel;
+    serverFunctionRef.current = serverFunction;
   });
 
   const recordKey =
@@ -209,14 +156,20 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
         : { collectionSlug: current.collection, embedded, initialData: current.initialData };
 
     setLoading(true);
+    setError(undefined);
 
-    void (serverFunction({ name: RENDER_RECORD_PANEL, args }) as Promise<RenderRecordPanelResult>)
+    void (
+      serverFunctionRef.current({
+        name: RENDER_RECORD_PANEL,
+        args,
+      }) as Promise<RenderRecordPanelResult>
+    )
       .then((result) => {
         if (controller.signal.aborted) return;
 
         if (!result || result.notFound) {
-          notify.error(t('error:documentNotFound', { id: args.id ?? '' }));
-          panelRef.current.reset();
+          setContent(undefined);
+          setError({ kind: result?.trashed ? 'trashed' : 'missing', record: recordKey });
 
           return;
         }
@@ -239,17 +192,22 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           record: recordKey,
         }));
       })
-      .catch((error: unknown) => {
+      .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
-        notify.error(error, { fallback: t('error:unspecific') });
-        panelRef.current.reset();
+        setContent(undefined);
+
+        setError({
+          kind: 'load',
+          message: reason instanceof Error && reason.message ? reason.message : undefined,
+          record: recordKey,
+        });
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
 
     return () => controller.abort();
-  }, [embedded, notify, recordKey, requestKey, serverFunction, t]);
+  }, [embedded, recordKey, requestKey, retries]);
 
   useEffect(() => {
     if (!mostRecentUpdate || handledUpdate.current === mostRecentUpdate) return;
@@ -315,8 +273,12 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const shown = phase !== 'closed';
 
   useEffect(() => {
-    if (!shown) setContent(undefined);
+    if (shown) return;
+    setContent(undefined);
+    setError(undefined);
   }, [shown]);
+
+  const slow = useDelayed(loading, LOADING_DELAY);
 
   useLayoutEffect(() => {
     const copy = pendingCopy.current;
@@ -499,11 +461,50 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
 
   if (!shown) return null;
 
+  const failed = error?.record === recordKey ? error : undefined;
+  const frame = !content || failed;
+  const view = viewRef.current;
+  const seededTitle =
+    frame && panel.openId && view
+      ? viewRecordTitle(view, panel.openId, {
+          skip: asideRef.current,
+          titleField: getEntityConfig({ collectionSlug: recordCollection })?.admin?.useAsTitle,
+        })
+      : '';
+
   const sections = (
     <>
-      <div className={`${baseClass}__header`} ref={setHeader} />
-      <div className={`${baseClass}__body`} ref={bodyRef}>
-        {content ? (
+      <div className={`${baseClass}__header`} ref={setHeader}>
+        {frame ? (
+          <SidePanelBar
+            labels={{ close: t('general:close'), expand: 'Open full page' }}
+            onClose={panel.close}
+            onExpand={panel.expand}
+          />
+        ) : null}
+      </div>
+      {content && !failed && slow ? <div aria-hidden className={`${baseClass}__progress`} /> : null}
+      {online ? null : (
+        <div className={`${baseClass}__offline`} role="status">
+          You&apos;re offline. Changes can&apos;t be saved.
+        </div>
+      )}
+      <div
+        aria-busy={loading || undefined}
+        className={`${baseClass}__body`}
+        data-loading={(content && !failed && slow) || undefined}
+        ref={bodyRef}
+      >
+        {failed ? (
+          <PanelMessage
+            collectionSlug={recordCollection}
+            error={failed}
+            id={state.mode === 'edit' ? state.id : undefined}
+            onClose={panel.close}
+            onExpand={panel.expand}
+            onRetry={() => setRetries((count) => count + 1)}
+          />
+        ) : content ? (
           <RecordPanelRecordScope collection={content.collection}>
             <PanelTargets value={targets}>
               <TitleFocusContext value={titleFocus.value}>
@@ -511,6 +512,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
                   className={`${baseClass}__layer`}
                   data-nav={content.nav}
                   data-record={content.record}
+                  inert={!online}
                   key={content.record}
                 >
                   <PanelConfig collectionSlug={content.collection} key={content.key}>
@@ -520,8 +522,9 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
               </TitleFocusContext>
             </PanelTargets>
           </RecordPanelRecordScope>
+        ) : slow ? (
+          <PanelSkeleton collectionSlug={recordCollection} title={seededTitle} />
         ) : null}
-        {loading ? <LoadingOverlay /> : null}
       </div>
       <div className={`${baseClass}__footer`} ref={setFooter} />
     </>
