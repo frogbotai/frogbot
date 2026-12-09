@@ -9,6 +9,7 @@ import { renderNavIcon } from '../elements/Nav/renderNavIcon.js';
 import type { ViewTab } from '../elements/ViewTabs/index.client.js';
 import type { RuntimeCollectionView } from './collectionViews.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
+import { sortString, type ViewDefaults } from './controls/toolbarState.js';
 import { createLabelFor } from './createLabel.js';
 import { fieldLabelAt } from './List/listEmpty.js';
 import { ResetViewMenuItem } from './ResetViewMenuItem.client.js';
@@ -65,6 +66,8 @@ export type FrameSlots = {
   NoResults: ReactNode;
   tabs: ViewTab[];
   Toolbar?: ReactNode[];
+  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
+  viewDefaults: ViewDefaults;
   /** The active view's own actions, in the menu on its tab: the view's `menuItems` and Reset to default. */
   viewMenuItems?: ReactNode[];
 };
@@ -251,6 +254,13 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
       />
     ) : null;
 
+  const view = args.view as { defaultSort?: unknown; groupBy?: string; type?: string } | undefined;
+  const viewDefaults: ViewDefaults = {
+    groupBy: view?.groupBy,
+    groupRequired: view?.type === 'board',
+    sort: sortString(view?.defaultSort ?? collectionConfig.defaultSort),
+  };
+
   return {
     ...(args.skipLayoutSlots
       ? {}
@@ -270,6 +280,7 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
     NoResults,
     tabs: buildViewTabs(args),
     Toolbar: toolbar.length ? toolbar : undefined,
+    viewDefaults,
     viewMenuItems: [...menuItems, ...(reset ? [reset] : [])],
   };
 }
