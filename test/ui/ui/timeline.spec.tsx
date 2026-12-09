@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { viewRecordIds } from '../../../packages/ui/src/admin/views/panel/recordSteps.js';
 import { CalendarHeader } from '../../../packages/ui/src/calendar/CalendarHeader.js';
 import { Timeline, type TimelineItem, type TimelineProps } from '../../../packages/ui/src/index.js';
 
@@ -523,6 +524,18 @@ describe('timeline UI', () => {
     render(<CalendarHeader date="2026-06-17" mode="month" navigate={vi.fn()} timeZone="UTC" />);
 
     expect(screen.getByText('June 2026')).toBeTruthy();
+  });
+
+  it('steps band by band, then by start, even when a sort stacks the bars', () => {
+    const items: Task[] = [
+      { band: 'web', end: '2026-06-19', id: 'late', start: '2026-06-18', title: 'Late web' },
+      { band: 'web', end: '2026-06-16', id: 'early', start: '2026-06-15', title: 'Early web' },
+      { band: 'mobile', end: '2026-06-15', id: 'mobile', start: '2026-06-14', title: 'Mobile' },
+    ];
+
+    const { container } = renderTimeline({ items, ordered: true });
+
+    expect(viewRecordIds(container)).toEqual(['early', 'late', 'mobile']);
   });
 });
 

@@ -8,11 +8,17 @@ import { getOptionColor } from '../../fields/optionColor.js';
 import { getPath, toCellData } from '../cells.js';
 import { getGroupKey } from './keys.js';
 
-/** One group of a list or one board column: its key, label, option colour and stored value. */
+/**
+ * One group of a list or one board column: its key, label, option colour and stored value.
+ * `kind` says what the value is: an `option` of a select, radio or checkbox, a `user` (with the
+ * person's name and email for an avatar), or another `relation`.
+ */
 export type ResolvedGroup = {
   color?: OptionColor;
   key: string;
+  kind?: 'option' | 'relation' | 'user';
   label: string;
+  user?: { email?: string; id: number | string; name?: string };
   value: unknown;
 };
 
@@ -55,6 +61,7 @@ function optionGroups(field: Field, req: PayloadRequest): ResolvedGroup[] | unde
   if (field.type === 'checkbox') {
     return [true, false].map((value) => ({
       key: getGroupKey(value),
+      kind: 'option' as const,
       label: req.i18n.t(value ? 'general:true' : 'general:false'),
       value,
     }));
@@ -67,6 +74,7 @@ function optionGroups(field: Field, req: PayloadRequest): ResolvedGroup[] | unde
     const value = typeof option === 'string' ? option : option.value;
     const group: ResolvedGroup = {
       key: getGroupKey(value),
+      kind: 'option',
       label: typeof label === 'string' ? label : value,
       value,
     };
@@ -188,7 +196,9 @@ export async function resolveGroups({
           ({ slug: candidate }) => candidate === slug,
         );
 
-        return [slug, { [related?.admin.useAsTitle ?? 'id']: true }];
+        const title = { [related?.admin.useAsTitle ?? 'id']: true as const };
+
+        return [slug, slug === req.payload.config.admin.user ? { ...title, email: true } : title];
       }),
     );
   }
@@ -207,6 +217,7 @@ export async function resolveGroups({
     const value = toCellData(populated);
     if (value === null || value === undefined) return [];
     let label: string;
+    let person: Pick<ResolvedGroup, 'kind' | 'user'> = {};
     if (field.type === 'relationship' || field.type === 'upload') {
       const relationship = populated as {
         id?: unknown;
@@ -221,6 +232,18 @@ export async function resolveGroups({
       const relationTo = relationship?.relationTo ?? (field.relationTo as string);
       const related = req.payload.config.collections.find(({ slug }) => slug === relationTo);
       label = String(document?.[related?.admin.useAsTitle ?? 'id'] ?? value);
+
+      person =
+        relationTo === req.payload.config.admin.user
+          ? {
+              kind: 'user',
+              user: {
+                email: typeof document?.email === 'string' ? document.email : undefined,
+                id: value as number | string,
+                name: label,
+              },
+            }
+          : { kind: 'relation' };
     } else if (field.type === 'date') {
       label = formatDate({
         date: String(value),
@@ -231,7 +254,7 @@ export async function resolveGroups({
       label = String(value);
     }
 
-    return [{ key: getGroupKey(value), label, value }];
+    return [{ key: getGroupKey(value), label, value, ...person }];
   });
 }
 
