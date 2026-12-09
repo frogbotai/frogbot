@@ -4,15 +4,17 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 
 import { stepScroll, type TimelineViewport } from './window.js';
 
-const UNMEASURED: TimelineViewport = { height: 0, left: 0, top: 0, width: 0 };
+const UNMEASURED: TimelineViewport = { height: 0, label: 0, left: 0, top: 0, width: 0 };
 
 /**
  * The scroll box's size and scroll position in 100px steps, read once per frame while it scrolls
  * or resizes, so a scroll inside one step renders nothing. `onScroll` runs on every scroll, such
- * as closing a hover card.
+ * as closing a hover card. The band column is measured where its first track starts, read again
+ * when `labelWidth` changes.
  */
 export function useTimelineViewport(
   scroller: RefObject<HTMLElement | null>,
+  labelWidth: number,
   onScroll?: () => void,
 ): TimelineViewport {
   const [viewport, setViewport] = useState(UNMEASURED);
@@ -28,8 +30,10 @@ export function useTimelineViewport(
 
     const read = () => {
       frame = 0;
+      const track = element.querySelector<HTMLElement>('.frog-timeline__track');
       const next = {
         height: element.clientHeight,
+        label: track?.offsetLeft ?? 0,
         left: stepScroll(element.scrollLeft),
         top: stepScroll(element.scrollTop),
         width: element.clientWidth,
@@ -37,6 +41,7 @@ export function useTimelineViewport(
 
       setViewport((current) =>
         current.height === next.height &&
+        current.label === next.label &&
         current.left === next.left &&
         current.top === next.top &&
         current.width === next.width
@@ -66,7 +71,7 @@ export function useTimelineViewport(
       element.removeEventListener('scroll', handleScroll);
       observer.disconnect();
     };
-  }, [scroller]);
+  }, [labelWidth, scroller]);
 
   return viewport;
 }

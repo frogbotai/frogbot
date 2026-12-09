@@ -8,10 +8,10 @@ import { bandHeight, clampBandWidth } from '../../../packages/ui/src/timeline/Ti
 import { isInWindow, stepScroll, visibleWindow } from '../../../packages/ui/src/timeline/window.js';
 
 describe('timeline visible window (313)', () => {
-  const viewport = { height: 600, left: 1000, top: 2000, width: 800 };
+  const viewport = { height: 600, label: 200, left: 1000, top: 2000, width: 800 };
 
   it('keeps rows within 160px above and below the screen', () => {
-    const area = visibleWindow(viewport, 200);
+    const area = visibleWindow(viewport);
     const row = (top: number) => ({ bottom: top + 26, left: 1000, right: 1100, top });
 
     expect(isInWindow(area, row(2000 - 160 - 27))).toBe(false);
@@ -21,9 +21,9 @@ describe('timeline visible window (313)', () => {
   });
 
   it('keeps bars within a quarter screen of the track’s visible part', () => {
-    const area = visibleWindow(viewport, 200);
+    const area = visibleWindow(viewport);
     const bar = (left: number, right: number) => ({ bottom: 2026, left, right, top: 2000 });
-    const visibleTrack = 1000 - 200;
+    const visibleTrack = 1000;
     const end = visibleTrack + 800 - 200;
 
     expect(isInWindow(area, bar(0, visibleTrack - 200 - 1))).toBe(false);
@@ -41,6 +41,7 @@ describe('timeline visible window (313)', () => {
         top: 0,
         width,
       });
+
       const right = scrollLeft + width - label;
 
       return isInWindow(area, { bottom: 26, left: right - 4, right, top: 0 });
@@ -53,14 +54,14 @@ describe('timeline visible window (313)', () => {
   });
 
   it('counts a bar’s outside label as part of the bar', () => {
-    const area = visibleWindow({ height: 600, left: 0, top: 0, width: 800 }, 0);
+    const area = visibleWindow({ height: 600, label: 0, left: 0, top: 0, width: 800 });
 
     expect(isInWindow(area, { bottom: 26, left: -900, right: -201, top: 0 })).toBe(false);
     expect(isInWindow(area, { bottom: 26, left: -900, right: -190, top: 0 })).toBe(true);
   });
 
   it('draws everything until the scroll box has a size', () => {
-    const area = visibleWindow({ height: 0, left: 0, top: 0, width: 0 }, 200);
+    const area = visibleWindow({ height: 0, label: 200, left: 0, top: 0, width: 0 });
 
     expect(area).toBeUndefined();
     expect(isInWindow(area, { bottom: 99_999, left: 99_000, right: 99_999, top: 99_000 })).toBe(

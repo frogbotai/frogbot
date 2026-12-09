@@ -258,7 +258,7 @@ export function Timeline<T extends TimelineItem>({
     hasCard: Boolean(renderHover),
   });
 
-  const viewport = useTimelineViewport(scroller, card.close);
+  const viewport = useTimelineViewport(scroller, labelled ? width : 0, card.close);
 
   const hovered = card.hover
     ? timeline.items.find((item) => item.id === card.hover?.id)
@@ -382,7 +382,7 @@ export function Timeline<T extends TimelineItem>({
   };
 
   const shaded = dayWidth >= WEEKEND_MIN_DAY;
-  const area = visibleWindow(viewport, labelled ? width : 0);
+  const area = visibleWindow(viewport);
   const reach = (bar: TimelineBarLayout<T>) =>
     bar.left + bar.width + (bar.outside && bar.labelRoom > 0 ? LABEL_GAP + bar.labelRoom : 0);
 
