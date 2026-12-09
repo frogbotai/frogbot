@@ -46,6 +46,10 @@ async function expectTitleRow(page: Page, title: string, actions: string[]) {
   await expect(viewTitle(page)).toHaveText(title);
   await expect(stepNav(page)).toHaveText(title);
   await expect(viewTitle(page).locator('svg')).toHaveCount(0);
+  await expect(viewTitle(page)).toHaveCSS('font-size', '24px');
+  await expect(viewTitle(page)).toHaveCSS('line-height', '32px');
+  await expect(viewTitle(page)).toHaveCSS('font-weight', '600');
+  await expect(viewTitle(page)).toHaveCSS('letter-spacing', '-0.48px');
 
   const titleBox = await box(viewTitle(page));
 
