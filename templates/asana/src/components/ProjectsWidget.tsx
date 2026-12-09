@@ -17,7 +17,7 @@ const colors = ['blue', 'green', 'purple', 'pink', 'yellow', 'red'] as const;
 
 const SHOWN = 6;
 
-type Counts = { done: number; open: number; overdue: number; total: number };
+type Counts = { open: number; overdue: number };
 
 function startOfToday(): number {
   const now = new Date();
@@ -25,31 +25,27 @@ function startOfToday(): number {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 }
 
+type Project = { id: number | string; key: string; name: string };
+
+const isOpen = {
+  or: [{ completed: { equals: false } }, { completed: { exists: false } }],
+};
+
 /**
  * Asana Home's projects: the projects with the most open work first, each with its open and
- * overdue counts and a bar of how much is done. The counts come from one tasks query.
+ * overdue counts and a bar of how much is done. Open and overdue come from one query of open
+ * tasks; done comes from a count per shown project.
  */
 export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
-  const [{ docs: projects }, { docs: tasks }] = await Promise.all([
-    req.frogbot.find({
-      collection: 'projects',
-      depth: 0,
-      limit: 100,
-      overrideAccess: false,
-      req,
-      select: { key: true, name: true },
-      sort: 'name',
-    }),
-    req.frogbot.find({
-      collection: 'tasks',
-      depth: 0,
-      limit: 1000,
-      overrideAccess: false,
-      req,
-      select: { completed: true, dueDate: true, project: true },
-      where: { project: { exists: true } },
-    }),
-  ]);
+  const { docs: tasks } = await req.frogbot.find({
+    collection: 'tasks',
+    depth: 0,
+    overrideAccess: false,
+    pagination: false,
+    req,
+    select: { dueDate: true, project: true },
+    where: { and: [{ project: { exists: true } }, isOpen] },
+  });
 
   const today = startOfToday();
   const counts = new Map<number | string, Counts>();
@@ -60,35 +56,80 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
 
     if (project === null || project === undefined) continue;
 
-    const count = counts.get(project) ?? {
-      done: 0,
-      open: 0,
-      overdue: 0,
-      total: 0,
-    };
+    const count = counts.get(project) ?? { open: 0, overdue: 0 };
 
-    count.total += 1;
-
-    if (task.completed) count.done += 1;
-    else {
-      count.open += 1;
-      if (task.dueDate && new Date(task.dueDate).getTime() < today) {
-        count.overdue += 1;
-      }
+    count.open += 1;
+    if (task.dueDate && new Date(task.dueDate).getTime() < today) {
+      count.overdue += 1;
     }
 
     counts.set(project, count);
   }
 
-  const empty: Counts = { done: 0, open: 0, overdue: 0, total: 0 };
-  const shown = projects
-    .map((project, index) => ({
-      color: colors[index % colors.length],
-      count: counts.get(project.id) ?? empty,
-      project,
-    }))
-    .sort((a, b) => b.count.open - a.count.open)
+  const busiest = [...counts.keys()];
+  const { docs: busy } = busiest.length
+    ? await req.frogbot.find({
+        collection: 'projects',
+        depth: 0,
+        overrideAccess: false,
+        pagination: false,
+        req,
+        select: { key: true, name: true },
+        where: { id: { in: busiest } },
+      })
+    : { docs: [] };
+
+  const openOf = (project: Project) => counts.get(project.id)?.open ?? 0;
+  const top: Project[] = [...busy]
+    .sort((a, b) => openOf(b) - openOf(a) || a.name.localeCompare(b.name))
     .slice(0, SHOWN);
+
+  const { docs: idle } =
+    top.length < SHOWN
+      ? await req.frogbot.find({
+          collection: 'projects',
+          depth: 0,
+          limit: SHOWN - top.length,
+          overrideAccess: false,
+          req,
+          select: { key: true, name: true },
+          sort: 'name',
+          ...(top.length
+            ? { where: { id: { not_in: top.map(({ id }) => id) } } }
+            : {}),
+        })
+      : { docs: [] };
+
+  const projects = [...top, ...idle];
+  const done = await Promise.all(
+    projects.map(
+      async ({ id }) =>
+        (
+          await req.frogbot.count({
+            collection: 'tasks',
+            overrideAccess: false,
+            req,
+            where: {
+              and: [
+                { project: { equals: id } },
+                { completed: { equals: true } },
+              ],
+            },
+          })
+        ).totalDocs,
+    ),
+  );
+
+  const shown = projects.map((project, index) => {
+    const { open, overdue } = counts.get(project.id) ?? { open: 0, overdue: 0 };
+    const finished = done[index] ?? 0;
+
+    return {
+      color: colors[index % colors.length],
+      count: { done: finished, open, overdue, total: open + finished },
+      project,
+    };
+  });
 
   const canCreate = Boolean(permissions?.collections?.projects?.create);
 
@@ -97,7 +138,7 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
       <CardHeader className="asana-projects__header">
         <CardTitle>Projects</CardTitle>
         <div className="asana-projects__actions">
-          {projects.length ? (
+          {shown.length ? (
             <a className="asana-projects__all" href="/collections/projects">
               Show all projects
             </a>
