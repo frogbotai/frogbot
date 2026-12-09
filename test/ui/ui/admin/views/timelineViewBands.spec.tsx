@@ -81,6 +81,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/undo/useUndoableChange.js', 
 
 const base: ComponentProps<typeof TimelineViewClient> = {
   canCreate: true,
+  canGroup: true,
   canUpdate: true,
   collapsed: [],
   collectionSlug: 'tasks',
@@ -91,6 +92,8 @@ const base: ComponentProps<typeof TimelineViewClient> = {
   modes: ['day', 'week', 'month'],
   noValueLabel: 'No project',
   start: 'start',
+  startRequired: false,
+  unscheduledShown: false,
   viewSlug: 'timeline',
   weekStartsOn: 0,
 };
