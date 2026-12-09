@@ -199,6 +199,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         collectionSlug={collectionSlug}
         color={timeline.color}
         date={date}
+        dateFitted={Boolean(plan.date && fitted)}
         dateOnly={dateOnly}
         end={timeline.end}
         filter={timeline.filter}
