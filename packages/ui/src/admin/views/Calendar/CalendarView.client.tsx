@@ -42,7 +42,7 @@ import {
   type Row,
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
-import { getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
+import { endOnlyRange, getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
 import { useCalendarTray } from './useCalendarTray.js';
 
 const LIMIT = 1000;
@@ -176,13 +176,21 @@ export function CalendarViewClient({
     shownZone.current = timeZone;
   }, [notify, timeZone]);
 
-  const normalizeRow = (row: Record<string, unknown>): Row => ({
-    ...row,
-    color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
-    end: end ? String(getPath(row, end) ?? '') || undefined : undefined,
-    id: String(row.id),
-    start: String(getPath(row, start) ?? (end ? getPath(row, end) : undefined) ?? ''),
-  });
+  const normalizeRow = (row: Record<string, unknown>): Row => {
+    const startValue = String(getPath(row, start) ?? '');
+    const endValue = end ? String(getPath(row, end) ?? '') || undefined : undefined;
+    const range =
+      !startValue && endValue
+        ? endOnlyRange(endValue, { dateOnly, endDateOnly, timeZone: timeZone ?? 'UTC' })
+        : { end: endValue, start: startValue };
+
+    return {
+      ...row,
+      ...range,
+      color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
+      id: String(row.id),
+    };
+  };
 
   const shownRange = (value: string, zone: string) => {
     const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });

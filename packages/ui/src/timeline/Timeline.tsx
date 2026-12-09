@@ -334,7 +334,7 @@ export function Timeline<T extends TimelineItem>({
       <CalendarHeader<TimelineMode>
         compact={compact}
         date={date}
-        label={formatTimelineRange(range, locale)}
+        label={formatTimelineRange(range, locale, compact)}
         mode={mode}
         modeLabels={modeLabels}
         modes={modes}

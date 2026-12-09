@@ -153,7 +153,10 @@ export function TrayDragPill({ drag }: { drag: TrayDrag }) {
   );
 }
 
-/** The header button that opens the tray: "Unscheduled (N)", shown only while N > 0 or it's open. */
+/**
+ * The header button that opens the tray: "Unscheduled (N)", shown only while N > 0 or it's open. A
+ * phone header shows a tray icon and "(N)" instead, so the header stays one row.
+ */
 export function UnscheduledButton({
   count,
   onToggle,
@@ -167,14 +170,19 @@ export function UnscheduledButton({
 
   if (!label) return null;
 
+  const word = 'Unscheduled';
+
   return (
     <button
+      aria-label={label}
       aria-pressed={open}
       className="frog-tray-toggle fb-slide-up-1"
       onClick={onToggle}
+      title={label}
       type="button"
     >
-      {label}
+      <span className="frog-tray-toggle__word">{word}</span>
+      {label.slice(word.length)}
     </button>
   );
 }

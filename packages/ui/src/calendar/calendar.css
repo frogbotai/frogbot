@@ -606,9 +606,12 @@
   }
   .frog-calendar__header--compact {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 8px;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .frog-calendar__header--compact > .frog-calendar__navigation,
+  .frog-calendar__header--compact > .frog-calendar__modes {
+    flex: none;
   }
   .frog-calendar__header--compact > strong {
     flex: 1 1 0;
@@ -618,6 +621,13 @@
   .frog-calendar__header--compact button,
   .frog-calendar__mode-menu {
     min-height: 36px;
+  }
+  .frog-calendar__header--compact button {
+    padding-inline: 8px;
+  }
+  .frog-calendar__header--compact .frog-calendar__mode-menu {
+    field-sizing: content;
+    padding-inline: 8px 22px;
   }
   .frog-calendar__mode-menu {
     appearance: none;

@@ -43,7 +43,8 @@ export function edgeScrollSpeed({
 
 /**
  * The px to scroll this frame for a pointer in a scroller's box, negative toward the start. A
- * pointer above the box, such as over the all-day row, never scrolls up (115 rule 5).
+ * pointer above the box, such as over the all-day row, never scrolls up (115 rule 5); one left of
+ * it, such as over the timeline's band column, scrolls left at full speed (309 rule 6).
  */
 export function edgeScrollDelta(
   rect: EdgeRect,
@@ -58,7 +59,7 @@ export function edgeScrollDelta(
 
   const down = edgeScrollSpeed({ distance: end - at, travelledToward: at - from });
 
-  if (down || at < start) return down;
+  if (down || (axis === 'y' && at < start)) return down;
 
   return -edgeScrollSpeed({ distance: at - start, travelledToward: from - at });
 }

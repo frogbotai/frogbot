@@ -42,7 +42,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
 }: {
   /** Controls after the mode switch, such as the Unscheduled button. */
   actions?: ReactNode;
-  /** A phone-narrow calendar: one row, and the modes in a menu instead of buttons. */
+  /** A phone-narrow calendar: one row, the modes in a menu instead of buttons, and no Fit (314 rule 2). */
   compact?: boolean;
   date: string;
   /** Replaces the date label, for views that show a range. */
@@ -53,7 +53,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   modeLabels?: Partial<Record<TMode | 'fit', string>>;
   modes?: TMode[];
   navigate: (direction: 'next' | 'previous' | 'today') => void;
-  /** Shows a Fit button after the arrows, which fits the view to the work. */
+  /** Shows a Fit button after the arrows, which fits the view to the work; not on a compact header. */
   onFit?: () => void;
   setMode?: (mode: TMode) => void;
   timeZone?: string;
@@ -96,7 +96,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
         >
           ›
         </button>
-        {onFit ? (
+        {onFit && !compact ? (
           <button
             aria-label={modeLabels?.fit ?? LABELS.fit}
             className="fb-slide-up-1 frog-calendar__fit"

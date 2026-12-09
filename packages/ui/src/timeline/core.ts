@@ -192,10 +192,22 @@ function getLabelFormats(locale: string) {
   return formats;
 }
 
-/** The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. */
-export function formatTimelineRange(range: TimelineRange, locale = 'en-US'): string {
+/**
+ * The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. `short` drops
+ * the year and repeated month, `Jun 14 – 27`, for a phone's one-row header (314 rule 2).
+ */
+export function formatTimelineRange(range: TimelineRange, locale = 'en-US', short = false): string {
   const first = range.days[0];
   const last = range.days.at(-1) ?? first;
+
+  if (short) {
+    return new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }).formatRange(new Date(`${first}T12:00:00Z`), new Date(`${last}T12:00:00Z`));
+  }
+
   const formats = getLabelFormats(locale);
   const from = formats[first.slice(0, 4) === last.slice(0, 4) ? 'short' : 'long'];
 
