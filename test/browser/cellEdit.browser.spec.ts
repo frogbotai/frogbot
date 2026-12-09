@@ -294,8 +294,13 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
     if (r.method() !== 'GET') log('req', r.method(), r.url(), (r.postData() ?? '').slice(0, 200));
   });
 
-  page.on('response', (r) => {
-    if (r.request().method() !== 'GET') log('res', r.status(), r.url());
+  page.on('response', async (r) => {
+    if (r.request().method() === 'PATCH') {
+      const body = await r.text().catch((e) => String(e));
+      log('patchres', r.status(), body.slice(0, 600));
+      const now = await page.request.get(`/api/deals/${deal.id}?depth=0`);
+      log('storedNow', (await now.json()).amount);
+    } else if (r.request().method() !== 'GET') log('res', r.status(), r.url());
   });
 
   page.on('requestfailed', (r) => log('failed', r.method(), r.url(), r.failure()?.errorText));
@@ -320,7 +325,7 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
     'after',
     await page.evaluate(() => [
       navigator.onLine,
-      document.querySelector('.fb-cell-popover')?.outerHTML.slice(0, 400),
+      document.querySelector('.fb-cell-popover')?.textContent,
       document.querySelector('td.cell-amount')?.outerHTML.slice(0, 600),
     ]),
   );
