@@ -4,16 +4,26 @@ import './CollectionViewShell.css';
 import './records/records.css';
 
 import { getTranslation } from '@payloadcms/translations';
-import { useConfig, usePathname, useStepNav, useTranslation } from '@payloadcms/ui';
+import {
+  useConfig,
+  usePathname,
+  useRouteTransition,
+  useStepNav,
+  useTranslation,
+} from '@payloadcms/ui';
 import type { ViewTypes } from 'payload';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
+import { ListSkeleton } from './List/ListSkeleton.js';
 import { RecordPanel } from './panel/RecordPanel.client.js';
 import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider.client.js';
 import { useRecordLinks } from './panel/useRecordLinks.js';
 import { SaveStatus } from './records/SaveStatus.client.js';
+import { useDelayedFlag } from './records/useViewRecords.js';
+import { PROGRESS_DELAY } from './states/useViewStates.js';
+import { ViewLoadingContext } from './states/ViewLoading.js';
 import { ViewSlotsContext } from './states/ViewSlots.js';
 import { useMeasuredViewWidth, ViewWidthContext } from './viewWidth.js';
 
@@ -70,6 +80,27 @@ export function CollectionViewFrame(props: CollectionViewFrameProps) {
   );
 }
 
+function useLoadingTab(pathname: string) {
+  const { isTransitioning } = useRouteTransition();
+  const [tab, setTab] = useState<ViewTab>();
+  const seen = useRef(false);
+  const skeleton = useDelayedFlag(Boolean(tab?.columns) && isTransitioning, PROGRESS_DELAY);
+
+  useEffect(() => {
+    setTab(undefined);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (isTransitioning) seen.current = true;
+    else if (seen.current) {
+      seen.current = false;
+      setTab(undefined);
+    }
+  }, [isTransitioning]);
+
+  return { skeleton: skeleton && Boolean(tab?.columns), start: setTab, tab };
+}
+
 function Frame(props: CollectionViewFrameProps) {
   const { i18n } = useTranslation();
   const { enabled, openId, state } = useRecordPanel();
@@ -105,7 +136,12 @@ function Frame(props: CollectionViewFrameProps) {
 
   useRecordLinks({ collectionSlug: props.collectionSlug, disabled: isTrash, viewRef });
 
-  const showView = !props.isEmpty;
+  const loading = useLoadingTab(pathname);
+  const tabs = loading.tab
+    ? props.tabs.map((tab) => ({ ...tab, active: tab.slug === loading.tab?.slug }))
+    : props.tabs;
+
+  const showView = !props.isEmpty || loading.skeleton;
   const slots = useMemo(
     () => ({ Loading: props.CustomLoading, NoResults: props.CustomNoResults }),
     [props.CustomLoading, props.CustomNoResults],
@@ -140,7 +176,9 @@ function Frame(props: CollectionViewFrameProps) {
               {props.Description ? (
                 <div className="collection-list__sub-header">{props.Description}</div>
               ) : null}
-              <ViewTabs collectionSlug={props.collectionSlug} tabs={props.tabs} />
+              <ViewLoadingContext value={loading.start}>
+                <ViewTabs collectionSlug={props.collectionSlug} tabs={tabs} />
+              </ViewLoadingContext>
             </div>
           ) : null}
         </header>
@@ -159,7 +197,7 @@ function Frame(props: CollectionViewFrameProps) {
           {...props.controls}
         />
         {props.BeforeListTable}
-        {props.isEmpty ? props.NoResults : null}
+        {props.isEmpty && !loading.skeleton ? props.NoResults : null}
         {showView ? (
           <div
             className={`${baseClass}__view`}
@@ -169,7 +207,13 @@ function Frame(props: CollectionViewFrameProps) {
             ref={setView}
           >
             <ViewWidthContext value={viewWidth}>
-              <ViewSlotsContext value={slots}>{props.children}</ViewSlotsContext>
+              <ViewSlotsContext value={slots}>
+                {loading.skeleton ? (
+                  <ListSkeleton columns={loading.tab?.columns} rows={8} />
+                ) : (
+                  props.children
+                )}
+              </ViewSlotsContext>
             </ViewWidthContext>
           </div>
         ) : null}

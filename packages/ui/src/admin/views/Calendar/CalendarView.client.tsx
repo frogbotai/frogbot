@@ -39,7 +39,7 @@ import {
   type Row,
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
-import { getRangeWhere, resolveEventColor } from './data.js';
+import { getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
 
@@ -359,11 +359,6 @@ export function CalendarViewClient({
             allDayExpanded={allDayExpanded}
             hourHeight={hourHeight}
             labels={{
-              modes: {
-                day: t('frogbot:calendarDay'),
-                month: t('frogbot:calendarMonth'),
-                week: t('frogbot:calendarWeek'),
-              },
               next: t('frogbot:calendarNext'),
               previous: t('frogbot:calendarPrevious'),
               today: t('frogbot:calendarToday'),
@@ -377,6 +372,7 @@ export function CalendarViewClient({
             events={events}
             loading={states.loading}
             mode={mode}
+            modeLabels={getModeLabels(t)}
             modes={modes}
             onCreate={
               canCreate

@@ -11,8 +11,10 @@ import { useCalendar } from './useCalendar.js';
 import { useNow } from './useNow.js';
 
 export type CalendarProps<T extends CalendarEvent> = TimeGridProps<T> & {
-  /** The header's button words, translated by the app. */
+  /** The header's Previous, Today and Next words, translated by the app. */
   labels?: CalendarHeaderLabels;
+  /** Translated labels for the mode buttons. @default 'Day', 'Week' and 'Month' */
+  modeLabels?: Partial<Record<CalendarMode, string>>;
   modes?: CalendarMode[];
   /** Over the grid, which stays usable around it, such as an empty-range pill. */
   overlay?: ReactNode;
@@ -40,6 +42,7 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
         label={calendarTitle(props.mode, navigation.range, props.locale ?? 'en-US')}
         labels={props.labels}
         mode={props.mode}
+        modeLabels={props.modeLabels}
         modes={props.modes}
         navigate={navigation.navigate}
         setMode={navigation.setMode}

@@ -98,7 +98,7 @@
     display: none;
   }
 
-  td:has(> .fb-list-done:not(:empty)) > :not(.fb-list-done) {
+  td:has(> .fb-list-done:not(:empty)) > :not(.fb-list-done, .fb-cell-pencil) {
     display: inline-block;
     max-width: calc(100% - 26px);
     vertical-align: middle;

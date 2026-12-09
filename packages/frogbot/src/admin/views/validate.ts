@@ -27,7 +27,7 @@ export const VIEW_KEYS: Record<CollectionView['type'], readonly string[]> = {
   calendar: ['color', 'defaultMode', 'end', 'hourHeight', 'modes', 'snap', 'start', 'workHours'],
   custom: ['component', 'shell'],
   gallery: [...CARD_KEYS, 'pagination'],
-  list: ['editable', 'groupBy', 'pagination', 'summary'],
+  list: ['color', 'editable', 'groupBy', 'pagination', 'rowHeight', 'summary'],
   timeline: ['color', 'defaultMode', 'end', 'groupBy', 'modes', 'start'],
 };
 
@@ -239,16 +239,17 @@ function checkModes(view: View, problems: string[], prefix: string) {
 
   const modes: unknown = view.modes;
   const listed = Array.isArray(modes) ? (modes as unknown[]) : undefined;
+  const known = view.type === 'timeline' ? [...MODES, 'quarter'] : MODES;
 
   if (
     modes !== undefined &&
     (!listed ||
       listed.length === 0 ||
-      listed.some((mode) => !MODES.includes(mode as string)) ||
+      listed.some((mode) => !known.includes(mode as string)) ||
       new Set(listed).size !== listed.length)
   ) {
     problems.push(
-      `${prefix} has modes ${JSON.stringify(modes)}; use a non-empty list of distinct ${MODES.map((mode) => `'${mode}'`).join(', ')}.`,
+      `${prefix} has modes ${JSON.stringify(modes)}; use a non-empty list of distinct ${known.map((mode) => `'${mode}'`).join(', ')}.`,
     );
 
     return;
@@ -259,9 +260,11 @@ function checkModes(view: View, problems: string[], prefix: string) {
     (listed as string[] | undefined) ??
     (view.type === 'calendar' ? ['month', 'week', 'day'] : MODES);
 
-  if (defaultMode !== undefined && !options.includes(defaultMode as string)) {
+  const auto = view.type === 'timeline' && defaultMode === 'auto';
+
+  if (defaultMode !== undefined && !auto && !options.includes(defaultMode as string)) {
     problems.push(
-      `${prefix} has defaultMode ${JSON.stringify(defaultMode)}, which is not one of its modes (${options.join(', ')}).${didYouMean(String(defaultMode), options)}`,
+      `${prefix} has defaultMode ${JSON.stringify(defaultMode)}, which is not one of its modes (${options.join(', ')}). Add it to modes or pick one of them.${didYouMean(String(defaultMode), options)}`,
     );
   }
 }
@@ -352,7 +355,7 @@ function checkCollapsed(
 }
 
 function checkColor(collection: CollectionConfig, view: View, problems: string[], prefix: string) {
-  if (view.type !== 'board' || !view.color) return;
+  if ((view.type !== 'board' && view.type !== 'list') || !view.color) return;
 
   const match = matchPath(collection, view.color, { builtIns: [] });
 
@@ -360,6 +363,19 @@ function checkColor(collection: CollectionConfig, view: View, problems: string[]
 
   problems.push(
     `${prefix} has color "${view.color}", which must name a select or radio field.${match.ok ? '' : didYouMean(view.color, match.names)}`,
+  );
+}
+
+function checkRowHeight(view: View, problems: string[], prefix: string) {
+  if (view.type !== 'list' || view.rowHeight === undefined) return;
+
+  const { rowHeight } = view as { rowHeight: unknown };
+
+  if (rowHeight === 'compact' || rowHeight === 'default' || rowHeight === 'tall') return;
+  if (typeof rowHeight === 'number' && Number.isFinite(rowHeight)) return;
+
+  problems.push(
+    `${prefix} has rowHeight ${JSON.stringify(rowHeight)}, which must be 'compact', 'default', 'tall' or a number of pixels.`,
   );
 }
 
@@ -430,6 +446,7 @@ export function findViewConfigProblems(
     checkPagination(view, problems, prefix, opening);
     checkCollapsed(collection, view, problems, prefix);
     checkColor(collection, view, problems, prefix);
+    checkRowHeight(view, problems, prefix);
   }
 
   checkPanel(collection, problems);

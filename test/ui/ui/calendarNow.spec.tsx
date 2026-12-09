@@ -122,8 +122,9 @@ describe('time grid opening', () => {
       <Calendar
         date="2026-12-08T12:00:00.000Z"
         events={[]}
-        labels={{ modes: { day: 'Tag', month: 'Monat', week: 'Woche' }, today: 'Heute' }}
+        labels={{ today: 'Heute' }}
         mode="week"
+        modeLabels={{ day: 'Tag', month: 'Monat', week: 'Woche' }}
         renderEvent={() => null}
         timeZone="UTC"
       />,

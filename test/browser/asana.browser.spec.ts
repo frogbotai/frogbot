@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 
 import { setAdminTheme } from './__helpers/adminTheme';
+import { timelineStart } from './__helpers/timelineDate';
 import { prepareView, shootView, themes } from './__helpers/viewShots';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -17,10 +18,14 @@ const shots = path.join(
 const views = [
   { name: 'tasks-list', path: '/collections/tasks' },
   { name: 'tasks-board', path: '/collections/tasks/board' },
-  { name: 'tasks-timeline', path: `/collections/tasks/timeline?date=${todayDate}`, bars: true },
+  {
+    name: 'tasks-timeline',
+    path: `/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`,
+    bars: true,
+  },
   {
     name: 'tasks-timeline-day',
-    path: `/collections/tasks/timeline?date=${todayDate}&mode=day`,
+    path: `/collections/tasks/timeline?date=${timelineStart(todayDate, 'day')}&mode=day`,
     bars: true,
   },
 ];
@@ -67,7 +72,7 @@ for (const view of views) {
 
 test('the tasks timeline shows every seeded task in its project band', async ({ page }) => {
   await prepareView(page);
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
+  await page.goto(`/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`);
 
   const labels = page.locator('.frog-timeline__band-label');
 
@@ -98,11 +103,11 @@ test('a bar too short for its title shows the title beside it, clear of other ba
 }) => {
   await prepareView(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
+  await page.goto(`/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`);
 
   const audit = page.locator('.frog-timeline__bar', { hasText: 'Run a performance audit' });
 
-  await expect(audit).toHaveAttribute('data-label-outside', /^(end|start)$/);
+  await expect(audit).toHaveAttribute('data-label-outside', 'end');
 
   const bar = (await audit.boundingBox())!;
   const title = (await audit.locator('.frog-timeline__bar-content').boundingBox())!;
@@ -233,8 +238,8 @@ test.describe('the task panel', () => {
       /^Project/,
       'Status',
     ]);
-    await expect(row(page, 'startDate').locator('input')).toHaveValue('Jun 11');
-    await expect(row(page, 'dueDate').locator('input')).toHaveValue('Jun 17');
+    await expect(row(page, 'startDate').locator('#field-startDate')).toHaveText('Jun 11');
+    await expect(row(page, 'dueDate').locator('#field-dueDate')).toHaveText('Jun 17');
     await expect(panel(page).locator('.relationship--single-value__drawer-toggler')).toHaveCount(0);
     await expect(
       panel(page).locator(
@@ -264,11 +269,11 @@ test.describe('the task panel', () => {
     await expect(panel(page).locator('.fb-pill-tabs')).toBeInViewport();
     await shootPanel(page, '00-baseline-open-task');
 
-    await row(page, 'dueDate').locator('input').hover();
+    await row(page, 'dueDate').locator('#field-dueDate').hover();
     await shootPanel(page, '03-hover-due-date');
 
-    await row(page, 'status').locator('.rs__control').click();
-    await expect(page.locator('.rs__menu')).toBeVisible();
+    await row(page, 'status').locator('#field-status').click();
+    await expect(page.locator('.fb-option-menu')).toBeVisible();
     await shootPanel(page, '04-edit-priority-dropdown');
     await page.keyboard.press('Escape');
 
@@ -355,8 +360,7 @@ test.describe('the task panel', () => {
       ['startDate', 'No start date'],
       ['dueDate', 'No due date'],
     ]) {
-      await expect(row(page, name).locator('input')).toHaveValue('');
-      await expect(row(page, name).locator('input')).toHaveAttribute('placeholder', placeholder);
+      await expect(row(page, name).locator(`#field-${name}`)).toHaveText(placeholder);
     }
 
     await expect(section.locator('.fb-panel-section__heading')).toHaveText('Attachments');
@@ -532,7 +536,7 @@ test.describe('the task panel', () => {
     await expect(
       column('In progress').locator('.frog-board__card', { hasText: 'Book the launch review' }),
     ).toBeVisible();
-    await expect(row(page, 'status').locator('.rs__single-value')).toHaveText('In progress');
+    await expect(row(page, 'status').locator('#field-status')).toHaveText('In progress');
     await shootPanel(page, '06-completed-task-full');
 
     await undo.getByRole('button', { name: 'Undo' }).click();
@@ -612,7 +616,7 @@ test.describe('the task panel', () => {
         await openTask(page, task.id, 'Design the pricing page');
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(panel(page).locator('.fb-comments__item')).toHaveCount(2);
-        await expect(row(page, 'dueDate').locator('input')).toHaveValue('Jun 17');
+        await expect(row(page, 'dueDate').locator('#field-dueDate')).toHaveText('Jun 17');
         await expect(panel(page).locator('.fb-panel-upload__file')).toHaveCount(1);
         await shootPanel(page, `panel-${theme}-${viewport.width}`);
       }
@@ -789,7 +793,10 @@ test.describe('views and shell', () => {
     await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: true } });
     await prepareView(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/collections/tasks/timeline?date=${todayDate}&mode=week`);
+
+    await page.goto(
+      `/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`,
+    );
 
     const bar = page.locator('.frog-timeline__bar', { hasText: 'Write the homepage copy' });
     const icon = (await bar.locator('.fb-record__done-icon').boundingBox())!;
