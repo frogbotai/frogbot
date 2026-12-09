@@ -4,7 +4,7 @@ test.use({ timezoneId: 'America/New_York' });
 
 const title = 'Evening handoff in New York';
 const dueDate = '2027-03-10T02:30:00.000Z';
-const newYorkDay = 'Mar 9, 2027';
+const storedDay = 'Mar 10, 2027';
 
 let taskId: number | undefined;
 const extraTasks: number[] = [];
@@ -52,7 +52,7 @@ test.afterEach(async ({ page }) => {
 const listPath = `/collections/tasks?where[title][equals]=${encodeURIComponent(title)}`;
 
 for (const width of [1280, 390]) {
-  test(`a date near midnight reads the viewer's day with no hydration error at ${width}px`, async ({
+  test(`a day-only date near midnight shows its own day in New York with no hydration error at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -62,7 +62,7 @@ for (const width of [1280, 390]) {
 
     await page.goto(listPath);
 
-    await expect(page.locator('td.cell-dueDate').first()).toHaveText(newYorkDay);
+    await expect(page.locator('td.cell-dueDate').first()).toHaveText(storedDay);
 
     await expect.poll(() => zoneCookie(page)).toBe('America/New_York');
     expect(errors).toEqual([]);
@@ -92,7 +92,7 @@ test('a past date on a done task stays plain in the list, which leaves out the d
 
   const time = page.locator('td.cell-dueDate time').first();
 
-  await expect(time).toHaveText('Mar 9, 2020');
+  await expect(time).toHaveText('Mar 10, 2020');
   await expect(time).not.toHaveClass(/fb-record-date--overdue/);
 });
 
@@ -105,7 +105,7 @@ test('the board card and the panel show the same day as the list, with no hydrat
 
   const card = page.locator('.frog-board__card', { hasText: title });
 
-  await expect(card).toContainText(newYorkDay);
+  await expect(card).toContainText(storedDay);
 
   await expect.poll(() => zoneCookie(page)).toBe('America/New_York');
 
@@ -113,11 +113,11 @@ test('the board card and the panel show the same day as the list, with no hydrat
 
   await expect(
     page.locator('.fb-record-panel').getByRole('button', { exact: true, name: 'Due Date' }),
-  ).toHaveText(newYorkDay);
+  ).toHaveText(storedDay);
   expect(errors).toEqual([]);
 });
 
-test('the dashboard renders the viewer’s day on the server once the zone cookie is set', async ({
+test('the dashboard renders the same day on the server once the zone cookie is set', async ({
   page,
 }) => {
   const me = (await (await page.request.get('/api/users/me')).json()) as { user: { id: number } };
@@ -141,15 +141,15 @@ test('the dashboard renders the viewer’s day on the server once the zone cooki
 
   const row = page.locator('.fb-query-widget li', { hasText: 'Overdue evening handoff' });
 
-  await expect(row.locator('time')).toHaveText('Mar 9, 2020');
+  await expect(row.locator('time')).toHaveText('Mar 10, 2020');
   await expect(row.locator('time')).toHaveClass(/fb-query-widget__date--overdue/);
   await expect.poll(() => zoneCookie(page)).toBe('America/New_York');
   expect(errors).toEqual([]);
 
   const html = await (await page.request.get(page.url())).text();
 
-  expect(html).toContain('Mar 9, 2020');
-  expect(html).not.toContain('Mar 10, 2020');
+  expect(html).toContain('Mar 10, 2020');
+  expect(html).not.toContain('Mar 9, 2020');
 });
 
 test('the list writes updatedAt as time ago, like every other FrogBot view', async ({ page }) => {
