@@ -14,6 +14,7 @@ import {
   wallTimeToInstant,
   zoneLabel,
 } from '../../../../packages/ui/src/calendar/core/index.js';
+import { formatEventTime } from '../../../../packages/ui/src/calendar/core/locale.js';
 
 const NY = 'America/New_York';
 const iso = (instant: number) => new Date(instant).toISOString();
@@ -62,6 +63,12 @@ describe('calendar time zones and daylight saving (§13 tests 1–10)', () => {
 
     expect(piece.top).toBe(90);
     expect(piece.bottom).toBe(135);
+    expect(
+      formatEventTime('2026-11-01T05:30:00.000Z', '2026-11-01T06:15:00.000Z', {
+        locale: 'en-US',
+        timeZone: NY,
+      }),
+    ).toBe('1:30 EDT – 1:15 EST');
   });
 
   it('4: local midnight to midnight on 8 March (23 hours) is all day', () => {
