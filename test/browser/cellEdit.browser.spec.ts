@@ -285,8 +285,47 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
 
   await page.context().setOffline(false);
   await page.waitForFunction(() => navigator.onLine);
+  const log = (...parts: unknown[]) =>
+    test.info().annotations.push({ type: 'DBG', description: JSON.stringify(parts) });
+
+  page.on('console', (m) => log('console', m.type(), m.text().slice(0, 300)));
+
+  page.on('request', (r) => {
+    if (r.method() !== 'GET') log('req', r.method(), r.url(), (r.postData() ?? '').slice(0, 200));
+  });
+
+  page.on('response', (r) => {
+    if (r.request().method() !== 'GET') log('res', r.status(), r.url());
+  });
+
+  page.on('requestfailed', (r) => log('failed', r.method(), r.url(), r.failure()?.errorText));
+
+  log(
+    'before',
+    await page.evaluate(() => [
+      navigator.onLine,
+      document.querySelector('.fb-cell-popover')?.outerHTML.slice(0, 400),
+      document.activeElement?.outerHTML.slice(0, 200),
+    ]),
+  );
+
   await message.getByRole('button', { name: 'Retry' }).click();
-  await expect.poll(async () => (await stored(page, 'deals', deal.id)).amount).toBe(42);
+
+  await expect
+    .poll(async () => (await stored(page, 'deals', deal.id)).amount, { timeout: 4000 })
+    .toBe(42)
+    .catch(() => undefined);
+
+  log(
+    'after',
+    await page.evaluate(() => [
+      navigator.onLine,
+      document.querySelector('.fb-cell-popover')?.outerHTML.slice(0, 400),
+      document.querySelector('td.cell-amount')?.outerHTML.slice(0, 600),
+    ]),
+  );
+
+  throw new Error(`DBG ${JSON.stringify(test.info().annotations.map((a) => a.description))}`);
   await expect(message).toHaveCount(0);
 });
 
