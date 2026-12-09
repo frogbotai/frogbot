@@ -103,6 +103,13 @@
     position: relative;
   }
 
+  /* Payload stacks the time list under the month on small screens; the wrapper keeps that. */
+  @media (max-width: 768px) {
+    .fb-panel-date__calendar {
+      flex-direction: column;
+    }
+  }
+
   .fb-panel-date__header {
     align-self: stretch;
     box-sizing: border-box;

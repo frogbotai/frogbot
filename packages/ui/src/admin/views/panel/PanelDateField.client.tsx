@@ -161,9 +161,22 @@ function PickerHeader({ children, className, state }: ContainerProps & { state: 
   const picks = quickPicks({ current, now, required, withTime });
 
   useEffect(() => {
-    root.current
-      ?.querySelector('.fb-panel-date__time--target, .react-datepicker__time-list-item--selected')
-      ?.scrollIntoView({ block: 'center' });
+    const center = () => {
+      const list = root.current?.querySelector<HTMLElement>('.react-datepicker__time-list');
+      const item = list?.querySelector<HTMLElement>(
+        '.fb-panel-date__time--target, .react-datepicker__time-list-item--selected',
+      );
+
+      if (!list || !item) return;
+      const [box, row] = [list.getBoundingClientRect(), item.getBoundingClientRect()];
+      list.scrollTop += row.top + row.height / 2 - (box.top + box.height / 2);
+    };
+
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(center);
+    });
+
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
