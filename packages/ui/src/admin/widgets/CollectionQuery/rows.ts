@@ -1,5 +1,5 @@
 import type { CollectionView } from 'frogbot';
-import type { FlattenedField } from 'payload';
+import type { FlattenedField, SelectType } from 'payload';
 
 const STAMPS = new Set(['createdAt', 'updatedAt']);
 
@@ -179,4 +179,29 @@ function timeAgo({ date, locale, now }: { date: Date; locale?: string; now: Date
   }
 
   return format.format(0, 'minute');
+}
+
+/**
+ * The fields a row reads: its title, its facts, its date and its done flag. Selecting only these
+ * keeps `depth: 1` from populating relationships the row doesn't show.
+ */
+export function rowSelect({
+  facts,
+  sortField,
+  titleField,
+  useAsDone,
+}: {
+  facts: RowFact[];
+  sortField?: string;
+  titleField: string;
+  useAsDone?: string;
+}): SelectType {
+  return Object.fromEntries(
+    [
+      titleField,
+      ...facts.map(({ field }) => field.name),
+      ...(sortField ? [sortField] : [...STAMPS]),
+      ...(useAsDone ? useAsDone.split('.').slice(0, 1) : []),
+    ].map((name) => [name, true]),
+  );
 }

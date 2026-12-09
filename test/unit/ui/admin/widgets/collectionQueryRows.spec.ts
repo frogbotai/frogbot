@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatRowDate,
   pickRowFacts,
+  rowSelect,
 } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/rows.js';
 
 const fields = [
@@ -162,5 +163,30 @@ describe('formatRowDate', () => {
     expect(formatRowDate({ field: 'dueDate', now, value: 'soon' })).toBeNull();
     expect(formatRowDate({ field: 'name', now, value: 'Acme 2' })).toBeNull();
     expect(formatRowDate({ field: 'name', now, value: 'Project 12' })).toBeNull();
+  });
+});
+
+describe('rowSelect', () => {
+  const facts = pickRowFacts({
+    fields,
+    names: ['company', 'stage'],
+    sortField: 'closeDate',
+    titleField: 'name',
+    views: [],
+  });
+
+  it('reads the title, the facts, the date and the done flag, and nothing else', () => {
+    expect(
+      rowSelect({ facts, sortField: 'closeDate', titleField: 'name', useAsDone: 'won' }),
+    ).toEqual({ name: true, company: true, stage: true, closeDate: true, won: true });
+  });
+
+  it('reads both timestamps with no sort field, and the top of a nested done path', () => {
+    expect(rowSelect({ facts: [], titleField: 'name', useAsDone: 'status.done' })).toEqual({
+      name: true,
+      createdAt: true,
+      updatedAt: true,
+      status: true,
+    });
   });
 });

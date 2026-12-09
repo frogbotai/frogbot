@@ -15,7 +15,7 @@ import { getPath } from '../../views/cells.js';
 import { getRuntimeViews } from '../../views/collectionViews.js';
 import { RowDate } from './RowDate.client.js';
 import { RowDoneCheck } from './RowDoneCheck.client.js';
-import { isDateSort, pickRowFacts, type RowFact } from './rows.js';
+import { isDateSort, pickRowFacts, type RowFact, rowSelect } from './rows.js';
 
 type WidgetData = {
   fields?: string[];
@@ -89,6 +89,9 @@ export async function CollectionQueryWidget(props: Props) {
     ]),
   );
 
+  const useAsDone = readUseAsDone(collection.admin.custom);
+  const select = rowSelect({ facts, sortField, titleField, useAsDone });
+
   const sort = sortField ? `${sortDirection === 'desc' ? '-' : ''}${sortField}` : undefined;
   let docs: Record<string, unknown>[];
 
@@ -99,6 +102,7 @@ export async function CollectionQueryWidget(props: Props) {
       ...(related.length ? { populate } : {}),
       limit: clampLimit(widgetData?.limit),
       overrideAccess: false,
+      select,
       sort,
       user,
       where,
@@ -108,7 +112,6 @@ export async function CollectionQueryWidget(props: Props) {
   }
 
   const dateSort = isDateSort({ fields, sortField });
-  const useAsDone = readUseAsDone(collection.admin.custom);
   const canToggleDone = useAsDone
     ? Boolean(await collection.access.update({ req, slug: relatedCollection }))
     : false;
