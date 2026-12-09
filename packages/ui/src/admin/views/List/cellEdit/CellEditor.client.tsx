@@ -14,6 +14,7 @@ import {
   useFormModified,
   useLocale,
   useServerFunctions,
+  useTranslation,
 } from '@payloadcms/ui';
 import type {
   ClientField,
@@ -44,6 +45,7 @@ import {
   fieldPermissionsAt,
   isInstantField,
   menuKind,
+  patchCell,
   pickPaths,
   rowFormState,
   typeInto,
@@ -112,6 +114,7 @@ function CellEditorFields({
   handleRef,
   initialText,
   onDone,
+  onResponse,
   parentPath,
   paths,
   pendingDone,
@@ -128,6 +131,7 @@ function CellEditorFields({
   action: string;
   drafts: boolean;
   error?: CellEditorError;
+  onResponse: (response: Response) => Promise<void>;
   paths: string[];
   settling: boolean;
   permissions: SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions>;
@@ -135,7 +139,8 @@ function CellEditorFields({
   savedRef: RefObject<boolean>;
   setError: (error: CellEditorError | undefined) => void;
 }) {
-  const { getFields, setSubmitted, submit, validateForm } = useForm();
+  const { getFields, setModified, setSubmitted, validateForm } = useForm();
+  const { i18n } = useTranslation();
   const [cell, setCell] = useState<HTMLTableCellElement | null>(null);
   const modified = useFormModified();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -171,18 +176,15 @@ function CellEditorFields({
 
       refusedRef.current = false;
 
-      const fields = getFields();
-      const others = Object.keys(getDataFromFormState(fields, true)).map((key) => [key, undefined]);
-
-      await submit({
-        action,
-        method: 'PATCH',
-        overrides: {
-          ...Object.fromEntries(others),
-          ...getDataFromFormState(pickPaths(fields, paths), true),
-          ...(drafts ? { _status: 'draft' } : {}),
-        },
+      const response = await patchCell(action, i18n.language, {
+        ...getDataFromFormState(pickPaths(getFields(), paths), true),
+        ...(drafts ? { _status: 'draft' } : {}),
       });
+
+      if (response) {
+        if (response.ok) setModified(false);
+        await onResponse(response);
+      }
 
       if (!savedRef.current && !refusedRef.current) {
         setError({ message: "Not saved — couldn't reach the server.", retry: true });
@@ -200,12 +202,14 @@ function CellEditorFields({
     action,
     drafts,
     getFields,
+    i18n.language,
+    onResponse,
     paths,
     refusedRef,
     savedRef,
     setError,
+    setModified,
     setSubmitted,
-    submit,
     validateForm,
   ]);
 
@@ -576,7 +580,6 @@ export function CellEditor({
             .filter(Boolean)
             .join(' ')}
           disableSuccessStatus
-          handleResponse={handleResponse}
           initialState={loaded.state}
           schemaPath={collectionSlug}
         >
@@ -590,6 +593,7 @@ export function CellEditor({
             initialText={initialText}
             pendingDone={pendingDone}
             onDone={onDone}
+            onResponse={handleResponse}
             parentPath={parentPath}
             paths={paths}
             permissions={fieldPermissionsAt(permissions, parentPath)}
