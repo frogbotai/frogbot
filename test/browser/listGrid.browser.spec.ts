@@ -311,7 +311,7 @@ test('freezes the selection and title columns while the grid scrolls sideways', 
   expect(selected).not.toBe(resting);
 });
 
-test('on a phone set to Table, the title scrolls, the header swipes, and Row height is reachable', async ({
+test('on a phone set to Table, the title scrolls, the header swipes, and Row height is in View options', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -343,7 +343,7 @@ test('on a phone set to Table, the title scrolls, the header swipes, and Row hei
   await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(50);
   expect(Math.round((await title.boundingBox())?.x ?? 0)).toBeLessThan(startTitle);
 
-  await page.locator('.list-controls__actions #toggle-row-height').click();
+  await page.locator('#view-options').click();
 
   await expect(page.getByRole('menuitemradio', { name: 'Default' })).toHaveAttribute(
     'aria-checked',
@@ -351,37 +351,26 @@ test('on a phone set to Table, the title scrolls, the header swipes, and Row hei
   );
 });
 
-test('on a phone Row height sits with the other controls and search fills the row', async ({
-  page,
-}) => {
+test('on a phone the toolbar is one short row, and search opens across it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(plainList);
 
-  const controls = page.locator('.list-controls');
-  const rowHeightButton = page.locator(
-    '.list-controls__actions > .view-controls__toolbar #toggle-row-height',
-  );
+  const tools = page.locator('.fb-phone-tools');
 
-  const filters = page.locator('#toggle-list-filters');
+  await expect(tools).toBeVisible();
+  expect((await page.locator('.view-controls').boundingBox())!.height).toBeLessThanOrEqual(45);
+  await expect(page.locator('#toggle-row-height, #toggle-display')).toHaveCount(0);
 
-  await expect(rowHeightButton).toBeVisible();
-  await expect(page.locator('#toggle-row-height')).toHaveCount(1);
+  await tools.getByRole('button', { name: 'Search' }).click();
 
-  const box = async (locator: Locator) => (await locator.boundingBox())!;
-  const rowHeightBox = await box(rowHeightButton);
-  const filtersBox = await box(filters);
-  const controlsBox = await box(controls);
+  const search = page.locator('.fb-phone-tools__search input');
 
-  expect(Math.round(rowHeightBox.y)).toBe(Math.round(filtersBox.y));
-  expect(rowHeightBox.x).toBeLessThan(filtersBox.x);
-  expect(rowHeightBox.y + rowHeightBox.height).toBeLessThanOrEqual(
-    controlsBox.y + controlsBox.height,
-  );
+  await expect(search).toBeFocused();
+  expect((await page.locator('.fb-phone-tools__search').boundingBox())!.width).toBeGreaterThan(300);
 
-  const search = await box(page.locator('.list-controls .search-input'));
-  const left = await box(page.locator('.list-controls__left'));
-
-  expect(Math.round(search.width)).toBe(Math.round(left.width));
+  await search.blur();
+  await expect(tools.getByRole('button', { name: 'Search' })).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'View options' })).toBeVisible();
 });
 
 test('switches row height, keeps it after reload, and Reset to default clears it with widths', async ({
@@ -400,16 +389,18 @@ test('switches row height, keeps it after reload, and Reset to default clears it
     ['Tall', 56],
     ['Default', initial],
   ] as const) {
-    await page.locator('#toggle-row-height').click();
+    await page.locator('#toggle-display').click();
     await page.getByRole('menuitemradio', { name: option }).click();
+    await page.keyboard.press('Escape');
 
     await expect
       .poll(async () => Math.abs((await rowHeight(page)) - height))
       .toBeLessThanOrEqual(1);
   }
 
-  await page.locator('#toggle-row-height').click();
+  await page.locator('#toggle-display').click();
   await page.getByRole('menuitemradio', { name: 'Tall' }).click();
+  await page.keyboard.press('Escape');
   await drag(page, 'company', 80);
   await expect.poll(async () => (await storedPreference(page)).rowHeight).toBe('tall');
   await expect
@@ -422,7 +413,11 @@ test('switches row height, keeps it after reload, and Reset to default clears it
   expect(await rowHeight(page)).toBe(56);
   expect(await width(header(page, 'company'))).toBe(resized);
 
-  await page.locator('#list-menu button, #list-menu').first().click();
+  await page
+    .getByRole('navigation', { name: 'Collection views' })
+    .getByRole('button', { name: 'View menu' })
+    .click();
+
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
   await expect(page.locator('.fb-list-grid')).toHaveAttribute('data-row-height', 'default');
   await expect.poll(async () => Math.abs((await rowHeight(page)) - initial)).toBeLessThanOrEqual(1);
@@ -662,4 +657,39 @@ test.describe('tasks columns', () => {
     expect(grouped.length).toBeGreaterThan(1);
     expect(new Set(grouped)).toEqual(new Set(flat));
   });
+});
+
+test('a date near midnight reads the viewer’s day, with no hydration error', async ({ page }) => {
+  const name = 'Late-evening renewal';
+  const created = await page.request.post('/api/deals', {
+    data: { closeDate: '2027-03-10T02:30:00.000Z', name },
+  });
+
+  const id = ((await created.json()) as { doc: { id: number } }).doc.id;
+
+  cleanups.push(() => page.request.delete(`/api/deals/${id}`));
+  await page.context().clearCookies({ name: 'frogbot-tz' });
+
+  const hydration: string[] = [];
+
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /hydrat|#418|#425/i.test(message.text())) {
+      hydration.push(message.text());
+    }
+  });
+
+  page.on('pageerror', (error) => {
+    if (/hydrat|#418|#425/i.test(error.message)) hydration.push(error.message);
+  });
+
+  const path = `/collections/deals?where[name][equals]=${encodeURIComponent(name)}`;
+
+  await page.goto(path);
+  await expect(page.locator('td.cell-closeDate time').first()).toHaveText('Mar 9, 2027');
+
+  await expect
+    .poll(async () => (await page.context().cookies()).find((c) => c.name === 'frogbot-tz')?.value)
+    .toBe(timezoneId);
+
+  expect(hydration).toEqual([]);
 });

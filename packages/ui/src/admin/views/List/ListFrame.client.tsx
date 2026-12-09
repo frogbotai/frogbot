@@ -24,6 +24,7 @@ import type { ViewTab } from '../../elements/ViewTabs/index.client.js';
 import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
 import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
+import type { ViewDefaults } from '../controls/toolbarState.js';
 import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
@@ -39,7 +40,7 @@ import {
   type ListGridSettings,
   useListGrid,
 } from './grid/ListGrid.client.js';
-import { RowHeightControl } from './grid/RowHeightControl.client.js';
+import { RowHeightOptions } from './grid/RowHeightOptions.client.js';
 import { InlineAddRows } from './InlineAdd.client.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
 import type { ListEmpty } from './listEmpty.js';
@@ -62,6 +63,10 @@ export type ListFrameClientProps = {
    * `CreateButton` also keeps Payload's empty state when it has no records, so it offers that button.
    */
   CustomNoResults?: ReactNode;
+  /** The collection's own `CreateButton`, in place of the create button named for the record. */
+  CreateButton?: ReactNode;
+  /** The create button's label, `New task`. */
+  createLabel: string;
   Description?: ReactNode;
   /** The rows whose done field this person can update, when that depends on the record. */
   doneEditable?: string[];
@@ -83,6 +88,7 @@ export type ListFrameClientProps = {
   /** The ungrouped list's "+ Add" row; groups get theirs from the server-rendered table. */
   inlineAdd?: InlineAddSetup;
   isEmpty: boolean;
+  /** Payload's collection menu items, such as Export, which stay in the toolbar's menu. */
   listMenuItems?: ReactNode[];
   listProps: ListViewClientProps;
   /** Set when the list's query failed: what the error block says under its title. */
@@ -96,6 +102,10 @@ export type ListFrameClientProps = {
   summary?: ListFrameSummary;
   tabs: ViewTab[];
   Toolbar?: ReactNode[];
+  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
+  viewDefaults?: ViewDefaults;
+  /** The list view's own actions and Reset to default, in the menu on its tab. */
+  viewMenuItems?: ReactNode[];
   viewSlug?: string;
 };
 
@@ -339,6 +349,7 @@ function ListFrameInner({
             renderedFilters: listProps.renderedFilters,
             resolvedFilterOptions: listProps.resolvedFilterOptions,
           }}
+          displayOptions={grid ? <RowHeightOptions /> : undefined}
           enableColumns
           Footer={footer}
           hasCreatePermission={listProps.hasCreatePermission}
@@ -363,7 +374,6 @@ function ListFrameInner({
             grid
               ? [
                   ...(frame.Toolbar ?? []),
-                  <RowHeightControl key="row-height" />,
                   <ListResetView
                     adjusted={adjusted}
                     collectionSlug={collectionSlug}

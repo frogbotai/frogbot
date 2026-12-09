@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@payloadcms/ui', () => ({
   RenderFields: () => <div data-testid="render-fields" />,
+  useConfig: () => ({ config: { admin: {} } }),
   useDocumentInfo: () => ({
     docPermissions: mocks.docPermissions,
     hasSavePermission: true,

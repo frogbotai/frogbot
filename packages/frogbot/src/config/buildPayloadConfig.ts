@@ -8,6 +8,7 @@ import {
   navSections,
   sanitizeSettings,
   SETTINGS_VIEW,
+  validateWeekStartsOn,
   wrapDashboard,
 } from '../admin/config/sanitize.js';
 import type { RootAdminMetaConfig } from '../admin/types.js';
@@ -69,8 +70,15 @@ const FROGBOT_TRANSLATIONS = {
   chatDetail_focus: 'Focus',
   chatDetail_normal: 'Normal',
   chatDetail_verbose: 'Verbose',
+  clearFilters: 'Clear filters',
+  clearGrouping: 'Clear grouping',
+  clearSort: 'Clear sort',
   continueWith: 'Continue with {{label}}',
+  display: 'Display',
+  group: 'Group',
   or: 'or',
+  rowHeight: 'Row height',
+  openSearch: 'Search',
   signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
   signInSignUpClosed: "This app doesn't let new people sign up. Ask an admin to add you.",
   signInUnverifiedEmail: 'Verify your email with the provider, then try again.',
@@ -111,6 +119,8 @@ const FROGBOT_TRANSLATIONS = {
   toastUnchecked: '{{field}} unchecked',
   toastUndoing: 'Undoing…',
   toastUnreachable: "Couldn't reach the server",
+  view: 'View',
+  viewOptions: 'View options',
 };
 
 export function buildPayloadConfig({
@@ -335,7 +345,9 @@ export function buildPayloadConfig({
 
   const { admin } = config;
   const settings = sanitizeSettings(config.settings);
-  const { dashboard, livePreview, ...adminRest } = admin ?? {};
+  const { dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
+
+  validateWeekStartsOn(weekStartsOn);
   const adaptedDashboard = dashboard ? wrapDashboard(dashboard, attachFrogBot) : undefined;
   const hasAdminSignIn = config.collections.some(
     ({ slug, auth }) =>
@@ -424,7 +436,11 @@ export function buildPayloadConfig({
         : {}),
       Nav: admin?.components?.Nav ?? '@frogbotai/ui/admin/rsc#FrogBotNav',
       ...navSections(admin?.components?.navSections),
-      providers: [...(admin?.components?.providers ?? []), '@frogbotai/ui/admin#StepNavReset'],
+      providers: [
+        '@frogbotai/ui/admin/rsc#ViewerTimeProvider',
+        ...(admin?.components?.providers ?? []),
+        '@frogbotai/ui/admin#StepNavReset',
+      ],
       graphics: {
         Icon: '@frogbotai/ui/admin/rsc#FrogBotIcon',
         Logo: '@frogbotai/ui/admin/rsc#FrogBotLogo',
@@ -454,6 +470,9 @@ export function buildPayloadConfig({
       ),
     },
     meta: adminMeta,
+    custom: {
+      frogbot: { dateFormatSet: admin?.dateFormat !== undefined, weekStartsOn },
+    },
     importMap: {
       baseDir: resolveSourceDir(process.cwd()),
       ...admin?.importMap,

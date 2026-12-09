@@ -2,6 +2,7 @@ import type { FlattenedField } from 'payload';
 import { describe, expect, it } from 'vitest';
 
 import {
+  calendarCreateRange,
   isDateOnly,
   pickModes,
   resolveCalendarDate,
@@ -137,5 +138,28 @@ describe('collection calendar', () => {
     expect(pickModes(['quarter'], fallback)).toEqual(['week', 'month', 'day']);
     expect(pickModes(undefined, fallback)).toEqual(['week', 'month', 'day']);
     expect(pickModes(['month', 'week'], fallback)).toEqual(['month', 'week']);
+  });
+
+  it("fills the toolbar's create with the selected day at the next round hour", () => {
+    const now = Date.parse('2026-03-02T14:20:00Z');
+
+    expect(calendarCreateRange({ date: '2026-03-10', now, timeZone: 'America/New_York' })).toEqual({
+      end: '2026-03-10T15:00:00.000Z',
+      start: '2026-03-10T14:00:00.000Z',
+    });
+    expect(calendarCreateRange({ date: '2026-03-10', now, timeZone: 'UTC' })).toEqual({
+      end: '2026-03-10T16:00:00.000Z',
+      start: '2026-03-10T15:00:00.000Z',
+    });
+    expect(
+      calendarCreateRange({ date: '2026-03-10', dateOnly: true, now, timeZone: 'UTC' }).start,
+    ).toBe('2026-03-10T12:00:00.000Z');
+    expect(
+      calendarCreateRange({
+        date: '2026-03-10',
+        now: Date.parse('2026-03-02T23:40:00Z'),
+        timeZone: 'UTC',
+      }).start,
+    ).toBe('2026-03-10T23:00:00.000Z');
   });
 });

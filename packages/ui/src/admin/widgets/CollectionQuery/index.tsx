@@ -1,6 +1,13 @@
 import { getTranslation } from '@payloadcms/translations';
 import { CollectionQueryWidget as PayloadCollectionQueryWidget } from '@payloadcms/ui/rsc';
-import type { CollectionSlug, Option, PopulateType, Where, WidgetServerProps } from 'payload';
+import type {
+  CollectionSlug,
+  FlattenedField,
+  Option,
+  PopulateType,
+  Where,
+  WidgetServerProps,
+} from 'payload';
 import { formatAdminURL, sortableFieldTypes } from 'payload/shared';
 import * as qs from 'qs-esm';
 
@@ -9,13 +16,14 @@ import { EmptyState } from '../../../components/empty-state.js';
 import { List, ListItem } from '../../../components/list.js';
 import { OptionPill } from '../../../components/option-pill.js';
 import { Value } from '../../../components/value.js';
+import type { RecordDateField } from '../../fields/formatRecordDate.js';
 import { getFieldKind } from '../../fields/kind.js';
 import { getOptionColors, pickOptionColor } from '../../fields/optionColor.js';
 import { getPath } from '../../views/cells.js';
 import { getRuntimeViews } from '../../views/collectionViews.js';
 import { RowDate } from './RowDate.client.js';
 import { RowDoneCheck } from './RowDoneCheck.client.js';
-import { isDateSort, pickRowFacts, type RowFact } from './rows.js';
+import { isDateSort, pickRowFacts, type RowFact, rowSelect } from './rows.js';
 
 type WidgetData = {
   fields?: string[];
@@ -89,6 +97,16 @@ export async function CollectionQueryWidget(props: Props) {
     ]),
   );
 
+  const useAsDone = readUseAsDone(collection.admin.custom);
+  const dateField = toDateField(sortField ?? 'updatedAt', sortFieldConfig);
+  const select = rowSelect({
+    facts,
+    sortField,
+    titleField,
+    timeZoneField: sortField && dateField.timezone ? `${sortField}_tz` : undefined,
+    useAsDone,
+  });
+
   const sort = sortField ? `${sortDirection === 'desc' ? '-' : ''}${sortField}` : undefined;
   let docs: Record<string, unknown>[];
 
@@ -99,6 +117,7 @@ export async function CollectionQueryWidget(props: Props) {
       ...(related.length ? { populate } : {}),
       limit: clampLimit(widgetData?.limit),
       overrideAccess: false,
+      select,
       sort,
       user,
       where,
@@ -108,7 +127,6 @@ export async function CollectionQueryWidget(props: Props) {
   }
 
   const dateSort = isDateSort({ fields, sortField });
-  const useAsDone = readUseAsDone(collection.admin.custom);
   const canToggleDone = useAsDone
     ? Boolean(await collection.access.update({ req, slug: relatedCollection }))
     : false;
@@ -175,8 +193,9 @@ export async function CollectionQueryWidget(props: Props) {
                       ))}
                       {dateSort ? (
                         <RowDate
-                          field={sortField ?? 'updatedAt'}
-                          locale={i18n.language}
+                          done={useAsDone ? getPath(doc, useAsDone) === true : undefined}
+                          field={dateField}
+                          savedTimeZone={sortField ? doc[`${sortField}_tz`] : undefined}
                           value={sortField ? doc[sortField] : (doc.updatedAt ?? doc.createdAt)}
                         />
                       ) : null}
@@ -276,4 +295,23 @@ function RowFactValue({
       value={value}
     />
   );
+}
+
+function toDateField(name: string, field: FlattenedField | undefined): RecordDateField {
+  const date = (field?.admin as { date?: { displayFormat?: unknown; pickerAppearance?: unknown } })
+    ?.date;
+
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+  return {
+    admin: {
+      date: {
+        displayFormat: text(date?.displayFormat),
+        pickerAppearance: text(date?.pickerAppearance),
+      },
+    },
+    name,
+    timezone: field && 'timezone' in field ? Boolean(field.timezone) : undefined,
+    type: 'date',
+  };
 }
