@@ -2519,22 +2519,45 @@ describe('frogbot sanitize', () => {
     ).toEqual([]);
   });
 
-  it('adds the step-nav reset provider when no providers are configured', async () => {
+  it('wraps the admin in the viewer-time and step-nav reset providers', async () => {
     const result = sanitize(makeConfig());
     const payloadConfig = await result._internal.payloadConfig;
 
-    expect(payloadConfig.admin.components.providers).toEqual(['@frogbotai/ui/admin#StepNavReset']);
+    expect(payloadConfig.admin.components.providers).toEqual([
+      '@frogbotai/ui/admin/rsc#ViewerTimeProvider',
+      '@frogbotai/ui/admin#StepNavReset',
+    ]);
   });
 
-  it('appends the step-nav reset provider after configured providers in order', async () => {
+  it('puts configured providers inside the viewer-time provider, in order', async () => {
     const providers = ['./providers/Theme#Theme', './providers/Analytics#Analytics'];
     const result = sanitize(makeConfig({ admin: { components: { providers } } }));
     const payloadConfig = await result._internal.payloadConfig;
 
     expect(payloadConfig.admin.components.providers).toEqual([
+      '@frogbotai/ui/admin/rsc#ViewerTimeProvider',
       ...providers,
       '@frogbotai/ui/admin#StepNavReset',
     ]);
+  });
+
+  it("records whether the app set admin.dateFormat, and admin.weekStartsOn, for the admin's dates", async () => {
+    const unset = await sanitize(makeConfig())._internal.payloadConfig;
+    const set = await sanitize(makeConfig({ admin: { dateFormat: 'dd/MM/yyyy', weekStartsOn: 1 } }))
+      ._internal.payloadConfig;
+
+    expect(unset.admin.custom).toEqual({ frogbot: { dateFormatSet: false } });
+    expect(set.admin.custom).toEqual({ frogbot: { dateFormatSet: true, weekStartsOn: 1 } });
+    expect(set.admin.dateFormat).toBe('dd/MM/yyyy');
+    expect('weekStartsOn' in set.admin).toBe(false);
+  });
+
+  it('rejects an admin.weekStartsOn outside 0 to 6', async () => {
+    await expect(
+      Promise.resolve().then(
+        () => sanitize(makeConfig({ admin: { weekStartsOn: 7 as 0 } }))._internal.payloadConfig,
+      ),
+    ).rejects.toThrow('admin.weekStartsOn must be a whole number from 0 (Sunday) to 6 (Saturday)');
   });
 
   it('keeps the step-nav reset provider when the admin Nav is replaced', async () => {

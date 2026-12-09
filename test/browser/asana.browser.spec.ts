@@ -163,7 +163,7 @@ const createdUsers: number[] = [];
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
 const bar = (page: Page) => page.locator('.fb-record-panel-header');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 const subtasks = (page: Page) => panel(page).locator('.fb-panel-join');
 const footer = (page: Page) => panel(page).locator('.fb-record-panel__footer');
 const row = (page: Page, name: string) =>
@@ -635,6 +635,8 @@ test.describe('views and shell', () => {
     for (const task of restore.splice(0)) {
       await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: task.completed } });
     }
+
+    await page.request.delete('/api/payload-preferences/dashboard-layout');
   });
 
   test('the dashboard opens on a greeting, My tasks and Projects, with no collection cards', async ({
@@ -743,6 +745,78 @@ test.describe('views and shell', () => {
     ).toBe(true);
   });
 
+  test('a saved layout’s data.fields picks the row facts', async ({ page }) => {
+    await prepareView(page);
+
+    const rows = page.locator('.fb-query-widget .fb-list__item');
+    const layout = (fields: string[]) =>
+      page.request.post('/api/payload-preferences/dashboard-layout', {
+        data: {
+          value: {
+            layouts: [
+              {
+                id: 'collection-query-0',
+                data: {
+                  title: 'Picked facts',
+                  relatedCollection: 'tasks',
+                  sortField: 'dueDate',
+                  sortDirection: 'asc',
+                  limit: 8,
+                  fields,
+                },
+                maxWidth: 'full',
+                minWidth: 'x-small',
+                width: 'large',
+              },
+            ],
+          },
+        },
+      });
+
+    await page.setViewportSize({ width: 1600, height: 1000 });
+
+    expect((await layout(['status'])).ok()).toBe(true);
+    await page.goto('/');
+    await expect(page.locator('.fb-query-widget').getByText('Picked facts')).toBeVisible();
+    await expect(rows.first().locator('.fb-query-widget__fact--select')).toBeVisible();
+    await expect(page.locator('.fb-query-widget__context')).toHaveCount(0);
+
+    expect((await layout(['project'])).ok()).toBe(true);
+    await page.reload();
+    await expect(rows.first().locator('.fb-query-widget__context')).toBeVisible();
+    await expect(page.locator('.fb-query-widget__fact--select')).toHaveCount(0);
+  });
+
+  test('dashboard rows stay on one line in a widget 480px wide and up', async ({ page }) => {
+    await prepareView(page);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto('/');
+
+    const rows = page.locator('.fb-query-widget .fb-list__item');
+
+    await expect(rows.first().locator('.fb-query-widget__context')).toBeVisible();
+
+    for (const width of [480, 500, 540, 600]) {
+      await page.locator('.fb-query-widget__content').evaluate((element, w) => {
+        element.style.boxSizing = 'content-box';
+        element.style.width = `${w}px`;
+      }, width);
+
+      const measured = await rows.evaluateAll((items) =>
+        items.map((item) => ({
+          height: item.getBoundingClientRect().height,
+          meta: item.querySelector('.fb-list__meta')!.getBoundingClientRect().top,
+          title: item.querySelector('.fb-list__title')!.getBoundingClientRect().top,
+        })),
+      );
+
+      for (const row of measured) {
+        expect(row.height, `${width}px`).toBeLessThanOrEqual(40);
+        expect(row.meta - row.title, `${width}px`).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+
   test('the Projects widget lists each project with open and overdue counts and a progress bar', async ({
     page,
   }) => {
@@ -783,7 +857,7 @@ test.describe('views and shell', () => {
     ).toBe(true);
   });
 
-  test('board cards show an avatar and a short date with no captions, and four columns fit at 1280px', async ({
+  test('board cards show an avatar and a short date with no captions, in fixed 272px columns', async ({
     page,
   }) => {
     await prepareView(page);
@@ -793,15 +867,62 @@ test.describe('views and shell', () => {
     const card = page.locator('.frog-board__card', { hasText: 'Write the homepage copy' });
 
     await expect(card.locator('.fb-card__meta .fb-card__avatar')).toHaveCount(1);
-    await expect(card.locator('.fb-card__avatar')).toHaveAttribute('title', 'Browser Tester');
+    await expect(card.locator('.fb-card__avatar')).toHaveAttribute('aria-label', 'Browser Tester');
     await expect(card.locator('.fb-card__meta')).toHaveText(/^BT[A-Z][a-z]{2} \d{1,2}$/);
     await expect(page.locator('.frog-board .fb-card__field-label')).toHaveCount(0);
 
-    const done = page.locator('.frog-board__column', { hasText: 'Done' }).first();
-    const last = (await done.boundingBox())!;
-    const board = (await page.locator('.frog-board').boundingBox())!;
+    for (const box of await page
+      .locator('.frog-board__column')
+      .evaluateAll((columns) => columns.map((column) => column.getBoundingClientRect().width))) {
+      expect(box).toBeCloseTo(272, 0);
+    }
 
-    expect(last.x + last.width).toBeLessThanOrEqual(board.x + board.width + 1);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+
+    for (const box of await page
+      .locator('.frog-board__column')
+      .evaluateAll((columns) => columns.map((column) => column.getBoundingClientRect().width))) {
+      expect(box).toBeCloseTo(272, 0);
+    }
+  });
+
+  test('the header "+" adds a card at the top, in the project the filter names', async ({
+    page,
+  }) => {
+    const projects = (await (
+      await page.request.get('/api/projects?where[name][equals]=Website%20relaunch&depth=0')
+    ).json()) as { docs: { id: number }[] };
+
+    const project = projects.docs[0].id;
+
+    await prepareView(page);
+
+    await page.goto(
+      `/collections/tasks/board?groupBy=status&sort=_order&where[or][0][and][0][project][equals]=${project}`,
+    );
+
+    const todo = page.locator('.frog-board__column', {
+      has: page.locator('.frog-board__column-header', { hasText: 'To do' }),
+    });
+
+    await todo.locator('.frog-board__column-header').hover();
+    await todo.getByRole('button', { name: 'Add to To do' }).click();
+    await page.keyboard.type('Ship it from the top');
+    await page.keyboard.press('Enter');
+
+    await expect(todo.locator('.frog-board__inline-input').last()).toBeFocused();
+    await expect(todo.locator('.frog-board__card:not(.frog-board__inline)').first()).toContainText(
+      'Ship it from the top',
+    );
+
+    const task = await findTask(page, 'Ship it from the top');
+
+    expect(task).toMatchObject({ project, status: 'todo' });
+    await page.request.delete(`/api/tasks/${task.id}`);
+
+    for (const key of ['collection-tasks', 'collection-tasks-view-board']) {
+      await page.request.delete(`/api/payload-preferences/${key}`);
+    }
   });
 
   test('a list row’s check circle completes the task, and the list shows one sort arrow', async ({

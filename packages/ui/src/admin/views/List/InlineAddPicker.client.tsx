@@ -6,8 +6,9 @@ import type { ClientField } from 'payload';
 import { useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
+import { formatRecordDate, type RecordDateField } from '../../fields/formatRecordDate.js';
 import { getOptionColor } from '../../fields/optionColor.js';
-import { formatShortDate } from '../../fields/shortDate.js';
+import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 import { DateMenu } from './cellEdit/DateMenu.client.js';
 import { isOptionField, OptionMenu } from './cellEdit/OptionMenu.client.js';
 
@@ -56,6 +57,7 @@ export function InlineAddPicker({
 }) {
   const pickerField = field as PickerField;
   const { i18n } = useTranslation();
+  const dateContext = useRecordDateContext();
   const { setValue, value } = useField<unknown>({ path });
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -91,7 +93,8 @@ export function InlineAddPicker({
   const text = empty
     ? label
     : menu === 'date'
-      ? formatShortDate(value, { locale: i18n.language })
+      ? (formatRecordDate(value, { ...dateContext, field: pickerField as RecordDateField })?.text ??
+        '')
       : (optionLabel(pickerField, value, i18n) ?? picked ?? String(value));
 
   const Menu = menu === 'date' ? DateMenu : OptionMenu;

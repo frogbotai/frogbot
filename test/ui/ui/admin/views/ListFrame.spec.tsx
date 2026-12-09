@@ -93,6 +93,7 @@ const table = (ids: string[]) => (
 );
 
 const frame = (Table: ReactNode, doneIds: string[], groupedData?: unknown) => ({
+  createLabel: 'New task',
   doneIds,
   hasCreateButton: false,
   isEmpty: false,

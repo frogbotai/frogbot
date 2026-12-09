@@ -36,6 +36,7 @@ import {
   useState,
 } from 'react';
 
+import { useRecordDateField } from '../../../fields/RecordDate/useRecordDateField.client.js';
 import { describeError, useNotify } from '../../notify.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { SaveRecordError } from '../../records/saveRecordError.js';
@@ -141,6 +142,7 @@ function CellEditorFields({
 }) {
   const { getFields, setModified, setSubmitted, validateForm } = useForm();
   const { i18n } = useTranslation();
+  const shown = useRecordDateField(field, paths[0] ?? '');
   const [cell, setCell] = useState<HTMLTableCellElement | null>(null);
   const modified = useFormModified();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -181,10 +183,8 @@ function CellEditorFields({
         ...(drafts ? { _status: 'draft' } : {}),
       });
 
-      if (response) {
-        if (response.ok) setModified(false);
-        await onResponse(response);
-      }
+      if (response?.ok) setModified(false);
+      if (response) await onResponse(response);
 
       if (!savedRef.current && !refusedRef.current) {
         setError({ message: "Not saved — couldn't reach the server.", retry: true });
@@ -362,7 +362,7 @@ function CellEditorFields({
         />
       ) : (
         <RenderFields
-          fields={[field]}
+          fields={[shown]}
           forceRender
           parentIndexPath=""
           parentPath={parentPath}

@@ -28,6 +28,11 @@ const openModal = vi.fn((slug: string) => {
 vi.mock('@payloadcms/ui', () => ({
   Account: () => <svg data-testid="payload-account" />,
   commandPaletteSlug: 'command-palette',
+  Link: ({
+    children,
+    prefetch: _prefetch,
+    ...props
+  }: React.ComponentProps<'a'> & { prefetch?: boolean }) => <a {...props}>{children}</a>,
   useConfig: () => ({ config: { routes: { admin: '/admin', api: '/api' } } }),
   useModal: () => ({ closeModal, modalState, openModal }),
   useTranslation: () => ({ t: (key: string) => key }),

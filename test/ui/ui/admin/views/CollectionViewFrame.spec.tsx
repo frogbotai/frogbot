@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ permissions: { collections: {} } }),
   ChevronIcon: () => null,
   Popup: ({ button, children }: { button: ReactNode; children: ReactNode }) => (
     <div>
@@ -103,6 +104,7 @@ function frame({
   return (
     <CollectionViewFrame
       collectionSlug={collectionSlug}
+      createLabel="New task"
       enableColumns
       hasCreateButton={false}
       hasCreatePermission

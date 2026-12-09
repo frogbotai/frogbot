@@ -10,12 +10,17 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../components/dropdown-menu.js';
-import { OptionPill } from '../components/option-pill.js';
 import { Skeleton } from '../components/skeleton.js';
+import { Tooltip } from '../components/tooltip.js';
 import MoreHorizontalIcon from '../icons/icons/MoreHorizontalIcon.js';
+import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
+import { type BoardColumnInfo, DefaultColumnHeader } from './ColumnHeader.js';
 import type { BoardDropData, BoardPlacement } from './useBoard.js';
+
+export type { BoardColumnInfo } from './ColumnHeader.js';
 
 const ROW_GAP = 8;
 const SKELETON_CARDS = 4;
@@ -35,63 +40,82 @@ function SkeletonCard() {
   );
 }
 
-/** A board column as `renderColumnHeader`, `renderColumnEnd` and `renderColumnFooter` see it. */
-export type BoardColumnInfo = { color?: OptionColor; key: string; label: string };
-
 /** Props for one board column. */
 export type BoardColumnProps<T> = {
   activeHeight: number;
   activeId: string | null;
+  /** Adds a card at the top: the header's "+" and the menu's "Add card". */
+  onAdd?: () => void;
+  /** While a card is dragged, this column can't take it; the reason shows in the column. */
+  blocked?: string;
   collapsed?: boolean;
   color?: OptionColor;
   columnKey: string;
   count?: number;
   emptyLabel?: string;
   end?: ReactNode;
+  /** A card's usual height in pixels, before it is measured. */
+  estimateSize?: number;
   /** Shown in the body when `status` is `error`, such as a message and Retry. */
   error?: ReactNode;
   footer?: ReactNode;
   getId: (row: T) => string;
   hasMore?: boolean;
+  /** Hidden columns the menu offers to show again. */
+  hidden?: { key: string; label: string }[];
+  info?: Omit<BoardColumnInfo, 'color' | 'key' | 'label'>;
   label: string;
   onCollapsedChange?: (collapsed: boolean) => void;
+  /** Collapses every column with no cards. */
+  onCollapseEmpty?: () => void;
   onHide?: () => void;
+  onShow?: (key: string) => void;
   onReachEnd?: () => void;
   placement?: BoardPlacement;
   renderCard: (row: T) => ReactNode;
   renderColumnHeader?: (column: BoardColumnInfo, count: number) => ReactNode;
   rows: T[];
+  /** Drafts at the top of the column, such as the card the header's "+" opened. */
+  start?: ReactNode;
   status?: BoardColumnStatus;
 };
 
 export function BoardColumn<T>({
   activeHeight,
   activeId,
+  blocked,
   collapsed = false,
   color,
   columnKey,
   count,
   emptyLabel = 'No cards',
   end,
+  estimateSize = 96,
   error,
   footer,
   hasMore,
+  hidden = [],
+  info,
   label,
+  onAdd,
   onCollapsedChange,
+  onCollapseEmpty,
   onHide,
   onReachEnd,
+  onShow,
   placement,
   renderCard,
   renderColumnHeader,
   rows,
   getId,
+  start,
   status,
 }: BoardColumnProps<T>) {
   const parent = useRef<HTMLDivElement>(null);
   const total = count ?? rows.length;
   const virtualizer = useVirtualizer({
     count: collapsed ? 0 : rows.length,
-    estimateSize: () => 140,
+    estimateSize: () => estimateSize + ROW_GAP,
     getItemKey: (index) => getId(rows[index]),
     getScrollElement: () => parent.current,
     overscan: 3,
@@ -126,13 +150,22 @@ export function BoardColumn<T>({
     if (!collapsed && hasMore && (items.at(-1)?.index ?? -1) >= rows.length - 1) onReachEnd?.();
   }, [collapsed, hasMore, items, onReachEnd, rows.length]);
 
-  const title = color ? <OptionPill color={color}>{label}</OptionPill> : <strong>{label}</strong>;
+  const column: BoardColumnInfo = { ...info, color, key: columnKey, label };
+  const startRef = useRef<ReactNode>(null);
+
+  useEffect(() => {
+    if (start && !startRef.current) parent.current?.scrollTo({ top: 0 });
+    startRef.current = start ?? null;
+  }, [start]);
+
+  const blockedClass = blocked ? ' frog-board__column--blocked' : '';
+  const addLabel = `Add to ${label}`;
 
   if (collapsed) {
     return (
       <section
         aria-label={label}
-        className={`frog-board__column frog-board__column--collapsed${placement ? ' frog-board__column--placing' : ''}`}
+        className={`frog-board__column frog-board__column--collapsed${placement ? ' frog-board__column--placing' : ''}${blockedClass}`}
         ref={drop.setNodeRef}
       >
         <button
@@ -145,6 +178,21 @@ export function BoardColumn<T>({
           <span className="frog-board__column-count">{total}</span>
           <span className="frog-board__strip-label">{label}</span>
         </button>
+        {onAdd ? (
+          <Tooltip label={addLabel} side="right">
+            <button
+              aria-label={addLabel}
+              className="frog-board__strip-add frog-board__header-add fb-slide-up-1"
+              onClick={() => {
+                onCollapsedChange?.(false);
+                onAdd();
+              }}
+              type="button"
+            >
+              <PlusSignIcon aria-hidden size={16} />
+            </button>
+          </Tooltip>
+        ) : null}
       </section>
     );
   }
@@ -153,21 +201,35 @@ export function BoardColumn<T>({
     <section
       aria-label={label}
       aria-busy={loading || waiting || undefined}
-      className={`frog-board__column${placement ? ' frog-board__column--placing' : ''}${status === 'refreshing' ? ' frog-board__column--refreshing' : ''}`}
+      className={`frog-board__column${placement ? ' frog-board__column--placing' : ''}${status === 'refreshing' ? ' frog-board__column--refreshing' : ''}${blockedClass}`}
       ref={drop.setNodeRef}
     >
+      {blocked ? (
+        <div className="frog-board__blocked" role="status">
+          {blocked}
+        </div>
+      ) : null}
       <header className="frog-board__column-header">
         <div className="frog-board__column-title">
           {renderColumnHeader ? (
-            renderColumnHeader({ color, key: columnKey, label }, total)
+            renderColumnHeader(column, total)
           ) : (
-            <>
-              {title}
-              <span className="frog-board__column-count">{total}</span>
-            </>
+            <DefaultColumnHeader column={column} count={total} />
           )}
         </div>
-        {onCollapsedChange || onHide ? (
+        {onAdd ? (
+          <Tooltip label={addLabel}>
+            <button
+              aria-label={addLabel}
+              className="frog-board__header-add fb-slide-up-1"
+              onClick={onAdd}
+              type="button"
+            >
+              <PlusSignIcon aria-hidden size={16} />
+            </button>
+          </Tooltip>
+        ) : null}
+        {onAdd || onCollapsedChange || onHide ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`${label} column options`}
@@ -175,25 +237,48 @@ export function BoardColumn<T>({
             >
               <MoreHorizontalIcon aria-hidden size={16} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" sideOffset={8}>
+              {onAdd ? <DropdownMenuItem onSelect={onAdd}>Add card</DropdownMenuItem> : null}
               {onCollapsedChange ? (
                 <DropdownMenuItem onSelect={() => onCollapsedChange(true)}>
                   Collapse column
                 </DropdownMenuItem>
               ) : null}
-              {onHide ? <DropdownMenuItem onSelect={onHide}>Hide column</DropdownMenuItem> : null}
+              {onCollapseEmpty ? (
+                <DropdownMenuItem onSelect={onCollapseEmpty}>
+                  Collapse empty columns
+                </DropdownMenuItem>
+              ) : null}
+              {onHide ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={onHide}>Hide column</DropdownMenuItem>
+                </>
+              ) : null}
+              {onShow && hidden.length ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <div className="frog-board__menu-label">Show hidden ({hidden.length})</div>
+                  {hidden.map((item) => (
+                    <DropdownMenuItem key={item.key} onSelect={() => onShow(item.key)}>
+                      {item.label}
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
       </header>
       <div className="frog-board__column-scroll" ref={parent}>
+        {start}
         {loading
           ? Array.from({ length: Math.min(count ?? 3, SKELETON_CARDS) }, (_, index) => (
               <SkeletonCard key={index} />
             ))
           : null}
         {failed ? <div className="frog-board__column-error">{error}</div> : null}
-        {isEmpty && !placement && !loading && !failed && !waiting ? (
+        {isEmpty && !placement && !loading && !failed && !waiting && !blocked ? (
           <div className="frog-board__empty">{emptyLabel}</div>
         ) : null}
         <div

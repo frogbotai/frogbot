@@ -1,9 +1,10 @@
 'use client';
 
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef } from 'react';
 
 import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';
+import { DoneRecordsProvider } from '../records/DoneRecords.client.js';
 import { CellEditing } from './cellEdit/CellEditing.client.js';
 import { CellToggleProvider } from './cellEdit/CellToggle.client.js';
 import { ListDoneChecks } from './ListDoneChecks.client.js';
@@ -68,9 +69,11 @@ export function RecordRows({
   cellValues?: Record<string, Record<string, unknown>>;
 }) {
   const ref = useRecordRows(doneIds);
+  const key = doneIds?.join('\n') ?? '';
+  const done = useMemo(() => new Set(key ? key.split('\n') : []), [key]);
 
   return (
-    <>
+    <DoneRecordsProvider value={done}>
       <div ref={ref}>
         {editableColumns?.length ? (
           <CellToggleProvider
@@ -102,6 +105,6 @@ export function RecordRows({
         />
       ) : null}
       {footer?.(ref)}
-    </>
+    </DoneRecordsProvider>
   );
 }
