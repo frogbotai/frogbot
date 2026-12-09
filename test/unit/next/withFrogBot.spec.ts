@@ -237,6 +237,76 @@ describe('withFrogBot', () => {
     );
   });
 
+  describe('in development on workspace TypeScript sources', () => {
+    function createSourceApp(entry = 'src/index.ts'): string {
+      const root = createFixtureRoot();
+
+      writePackage(root, { name: 'app', dependencies: { '@frogbotai/ui': 'workspace:*' } });
+
+      writePackage(join(root, 'node_modules/@frogbotai/ui'), {
+        name: '@frogbotai/ui',
+        type: 'module',
+        exports: { '.': { types: `./${entry}`, default: `./${entry}` } },
+      });
+
+      mkdirSync(join(root, 'node_modules/@frogbotai/ui/src'), { recursive: true });
+      writeFileSync(join(root, 'node_modules/@frogbotai/ui', entry), '');
+      writeFileSync(join(root, 'tsconfig.json'), '{ "compilerOptions": { "strict": true } }\n');
+      vi.spyOn(process, 'cwd').mockReturnValue(root);
+      vi.stubEnv('NODE_ENV', 'development');
+      vi.stubEnv('FROGBOT_DIST_DIR', '');
+
+      return root;
+    }
+
+    it("gives Turbopack the app's tsconfig with NodeNext resolution, so `.js` imports find `.ts` files", () => {
+      const root = createSourceApp();
+
+      const config = withFrogBot({ typescript: { ignoreBuildErrors: true } });
+
+      expect(config.typescript).toEqual({
+        ignoreBuildErrors: true,
+        tsconfigPath: '.frogbot/dev.tsconfig.json',
+      });
+      expect(JSON.parse(readFileSync(join(root, '.frogbot/dev.tsconfig.json'), 'utf8'))).toEqual({
+        extends: '../tsconfig.json',
+        compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext' },
+      });
+    });
+
+    it('extends the tsconfig the app names', () => {
+      const root = createSourceApp();
+
+      writeFileSync(join(root, 'tsconfig.app.json'), '{}\n');
+
+      expect(withFrogBot({ typescript: { tsconfigPath: 'tsconfig.app.json' } }).typescript).toEqual(
+        { tsconfigPath: '.frogbot/dev.tsconfig.json' },
+      );
+      expect(
+        JSON.parse(readFileSync(join(root, '.frogbot/dev.tsconfig.json'), 'utf8')).extends,
+      ).toBe('../tsconfig.app.json');
+    });
+
+    it('leaves tsconfigPath alone when FrogBot packages are published JavaScript', () => {
+      createSourceApp('src/index.js');
+
+      expect(withFrogBot().typescript).toBeUndefined();
+    });
+
+    it('leaves tsconfigPath alone in production and without a tsconfig', () => {
+      const root = createSourceApp();
+
+      vi.stubEnv('NODE_ENV', 'production');
+
+      expect(withFrogBot().typescript).toBeUndefined();
+
+      vi.stubEnv('NODE_ENV', 'development');
+      rmSync(join(root, 'tsconfig.json'));
+
+      expect(withFrogBot().typescript).toBeUndefined();
+    });
+  });
+
   it('leaves tsconfigPath alone outside `frogbot up` and when there is no tsconfig', () => {
     vi.spyOn(process, 'cwd').mockReturnValue(createFixtureRoot());
     vi.stubEnv('FROGBOT_DIST_DIR', '');
