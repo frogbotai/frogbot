@@ -60,6 +60,20 @@ describe('calendar drop spot (116 rule 4)', () => {
     ).toMatchObject({ end: '2026-09-17T12:00:00.000Z', start: '2026-09-17T12:00:00.000Z' });
   });
 
+  it('a date-only field dropped on a time slot takes that day, outlined in the all-day row', () => {
+    const cell = document.createElement('div');
+
+    cell.dataset.calendarDay = '2026-09-08';
+    document.body.append(cell);
+    under(column('2026-09-08'));
+
+    expect(
+      locateCalendarDrop({ x: 10, y: 600 }, { ...options, dateOnly: true, endDateOnly: true }),
+    ).toEqual({ cell, end: '2026-09-08T12:00:00.000Z', start: '2026-09-08T12:00:00.000Z' });
+
+    cell.remove();
+  });
+
   it('off the grid, such as over the header, is no spot', () => {
     under(document.createElement('header'));
 

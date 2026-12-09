@@ -10,7 +10,8 @@ export type CalendarDrop = CalendarCreate & { cell?: HTMLElement };
 /**
  * What a drop at `point` schedules (116 rule 4): on a week or day time slot, the snapped wall time
  * under the pointer for `defaultDuration` minutes; on an all-day or month cell, that whole day
- * (noon UTC for date-only fields). Nothing off the grid. Reads the grid's day columns and cells by
+ * (noon UTC for date-only fields). A date-only field dropped on a time slot takes that slot's day,
+ * outlined in the all-day row. Nothing off the grid. Reads the grid's day columns and cells by
  * their `data-calendar-time-day` and `data-calendar-day` under every layer, so an event chip over a
  * cell doesn't hide it, and DST resolves as a create does.
  */
@@ -37,6 +38,12 @@ export function locateCalendarDrop(
 
   const column = find('[data-calendar-time-day]');
   const day = column?.dataset.calendarTimeDay;
+
+  if (column && day && dateOnly) {
+    const allDay = document.querySelector<HTMLElement>(`[data-calendar-day="${day}"]`) ?? undefined;
+
+    return { ...createCalendarDay(day, timeZone, { dateOnly, endDateOnly }), cell: allDay };
+  }
 
   if (column && day) {
     const rect = column.getBoundingClientRect();
