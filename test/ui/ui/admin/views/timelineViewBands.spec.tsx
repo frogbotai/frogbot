@@ -62,7 +62,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/states/useViewStates.js', ()
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   toggleRecord: vi.fn(),
-  useRecordPanel: () => ({ openId: undefined }),
+  useRecordPanel: () => ({ openId: undefined, state: { mode: 'closed' } }),
   useRecordPanelEvents: vi.fn(),
 }));
 
@@ -96,6 +96,12 @@ const base: ComponentProps<typeof TimelineViewClient> = {
 const lastTimeline = () => mocks.timeline.at(-1) ?? {};
 
 beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    addEventListener: () => undefined,
+    matches: false,
+    removeEventListener: () => undefined,
+  }));
+
   mocks.rows = [];
   mocks.timeline = [];
   mocks.serverFunction.mockClear();
