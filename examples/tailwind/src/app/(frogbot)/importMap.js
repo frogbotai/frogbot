@@ -9,6 +9,7 @@ import { FrogBotNav as FrogBotNav_a9b31afd548db1251f21130da6e46588 } from '@frog
 import { TailwindIcon as TailwindIcon_4cc4fd2da7cdd7a04fcc7e16730a23a6 } from '../../components/TailwindBrand';
 import { TailwindLogo as TailwindLogo_4cc4fd2da7cdd7a04fcc7e16730a23a6 } from '../../components/TailwindBrand';
 import { CollectionsSection as CollectionsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { SettingsView as SettingsView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { WelcomeWidget as WelcomeWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -39,6 +40,8 @@ export const importMap = {
     TailwindLogo_4cc4fd2da7cdd7a04fcc7e16730a23a6,
   '@frogbotai/ui/admin/rsc#CollectionsSection':
     CollectionsSection_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin/rsc#ViewerTimeProvider':
+    ViewerTimeProvider_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin#StepNavReset':
     StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#SettingsView':

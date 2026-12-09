@@ -102,7 +102,7 @@ While records load, every band shows placeholder bars. Paging keeps the bars tha
 
 ## Dates and time zones
 
-Bars land on the same days as in the [calendar](/admin/collection-calendar#time-zones-and-all-day-dates): a moment shows on its day in the viewer's browser time zone, and a date field with `pickerAppearance` `'dayOnly'` or `'monthOnly'` shows on its saved date for every viewer.
+Bars land on the same days as in the [calendar](/admin/collection-calendar#time-zones-and-all-day-dates): a moment shows on its day in the viewer's browser time zone, and a date field with `pickerAppearance` `'dayOnly'` or `'monthOnly'` shows on its saved date for every viewer. Weeks start on the root [`admin.weekStartsOn`](/admin/overview#dates), else the admin language's first day.
 
 - A record with both dates is a bar from its start day to its end day. A timed end at exactly midnight ends on the day before, with or without a start date.
 - A record with only one of the two dates is a one-day bar on that date. Dragging its free edge fills in the other date on the day it is dropped, at the existing date's time of day, or at noon when the existing date is date-only.

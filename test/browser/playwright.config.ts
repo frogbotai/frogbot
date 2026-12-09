@@ -515,6 +515,7 @@ const testProjects = [
       'asana.browser.spec.ts',
       'asanaPolish.browser.spec.ts',
       'navSidebar.browser.spec.ts',
+      'recordDates.browser.spec.ts',
     ],
   }),
   project({
