@@ -45,12 +45,8 @@ function findTable(node: ReactNode): ReactNode {
   return undefined;
 }
 
-function toPrefill(
-  path: string,
-  value: unknown,
-  hasMany: boolean,
-): Record<string, unknown> | undefined {
-  if (value === null || value === undefined) return undefined;
+function toPrefill(path: string, value: unknown, hasMany: boolean): Record<string, unknown> {
+  if (value === null || value === undefined) return setPath(path, hasMany ? [] : null);
 
   return setPath(path, hasMany ? [value] : value);
 }

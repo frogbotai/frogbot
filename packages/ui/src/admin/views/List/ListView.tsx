@@ -330,8 +330,9 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     const addSetup = resolveInlineAdd({
       canCreate: clientProps.hasCreatePermission && clientProps.viewType !== 'trash',
       collectionConfig,
-      enabled: view.inlineAdd !== false,
+      enabled: view.inlineAdd !== false && !inDrawer,
       permissions: permissions?.collections?.[collectionSlug],
+      user,
       where: combineWhereConstraints([query.where as Where | undefined, clientProps.baseFilter]),
     });
 
