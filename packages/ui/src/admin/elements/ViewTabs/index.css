@@ -1,16 +1,41 @@
 @layer frogbot {
   .fb-view-tabs {
-    display: flex;
-    gap: var(--spacer-4);
+    position: relative;
+    min-width: 0;
     margin-bottom: calc(-1 * (var(--spacer-3) + var(--stroke-width-small)));
     margin-top: var(--spacer-2-5);
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
-  .fb-view-tabs__tab {
+  .fb-view-tabs__row {
+    display: flex;
+    align-items: stretch;
+    gap: 1.25rem;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* Every tab once, out of sight, so the row knows their widths before it hides any. */
+  .fb-view-tabs__strip {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: flex;
+    gap: 1.25rem;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .fb-view-tabs__item {
+    display: inline-flex;
+    flex: none;
     align-items: center;
-    border-bottom: 2px solid transparent;
+    gap: var(--spacer-0-5, 2px);
+  }
+
+  .fb-view-tabs__tab,
+  .fb-view-tabs__measure {
+    align-items: center;
     color: var(--color-text-secondary);
     display: inline-flex;
     flex: none;
@@ -20,9 +45,23 @@
     line-height: var(--text-body-medium-line-height);
     padding: var(--spacer-1) 0 var(--spacer-2);
     text-decoration: none;
+    white-space: nowrap;
+    transition:
+      color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .fb-view-tabs__tab .fb-view-tabs__icon {
+    color: var(--color-text-secondary);
+    transition: color 120ms ease;
   }
 
   .fb-view-tabs__tab:hover {
+    box-shadow: inset 0 -2px 0 var(--color-border);
+    color: var(--color-text);
+  }
+
+  .fb-view-tabs__tab:hover .fb-view-tabs__icon {
     color: var(--color-text);
   }
 
@@ -32,8 +71,18 @@
     outline-offset: var(--accessibility-outline-offset);
   }
 
-  .fb-view-tabs__tab--active {
-    border-bottom-color: var(--color-text);
+  .fb-view-tabs__measure--active {
+    font-weight: 600;
+  }
+
+  .fb-view-tabs__tab--active,
+  .fb-view-tabs__tab--active:hover {
+    box-shadow: inset 0 -2px 0 var(--color-text);
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .fb-view-tabs__tab--active .fb-view-tabs__icon {
     color: var(--color-text);
   }
 
@@ -41,10 +90,87 @@
     flex: none;
   }
 
+  /* Takes up the slack so Trash, the hierarchy tab and More sit at the right; its negative margin cancels one gap. */
+  .fb-view-tabs__spacer {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-inline-start: -1.25rem;
+  }
+
+  .fb-view-tabs__tab--end,
+  .fb-view-tabs__measure--end {
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .fb-view-tabs__tab--end:not(.fb-view-tabs__tab--active):hover {
+    box-shadow: none;
+  }
+
+  /* The active view's menu: a small chevron that shows while the tab is hovered or focused. */
+  .fb-view-tabs__view-menu {
+    display: inline-flex;
+    padding-bottom: var(--spacer-1);
+  }
+
+  .fb-view-tabs__view-menu-button,
+  .fb-view-tabs__view-menu-room {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--radius-small);
+    color: var(--color-text-secondary);
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .fb-view-tabs__item--active:hover .fb-view-tabs__view-menu-button,
+  .fb-view-tabs__view-menu-button:focus-visible,
+  .fb-view-tabs__view-menu-button[aria-expanded="true"] {
+    opacity: 1;
+  }
+
+  .fb-view-tabs__view-menu-button:hover:not(.popup-button--disabled) {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  /* On a touch screen nothing hovers, so the chevron stays visible. */
+  @media (hover: none) {
+    .fb-view-tabs__view-menu-button {
+      opacity: 1;
+    }
+  }
+
+  .fb-view-tabs__more-popup {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .fb-view-tabs__more,
+  .fb-view-tabs__view-menu-button {
+    height: auto;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .fb-view-tabs__more {
+    border-radius: 0;
+  }
+
+  .fb-view-tabs__more:hover,
+  .fb-view-tabs__more[aria-expanded="true"] {
+    background: transparent;
+  }
+
   .fb-view-tabs--menu {
     margin-bottom: 0;
     margin-top: var(--spacer-2);
-    overflow: visible;
   }
 
   .fb-view-tabs__menu-button {

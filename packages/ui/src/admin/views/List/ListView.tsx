@@ -496,7 +496,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       editableColumns={editableColumns}
       isEmpty={isEmpty}
       loadError={loadError}
-      listMenuItems={[...(clientProps.listMenuItems ?? []), ...(slots.listMenuItems ?? [])]}
+      listMenuItems={clientProps.listMenuItems}
       listProps={{
         ...clientProps,
         Table: grouped?.Table ?? withRowIds(clientProps.Table, navigationLabel),

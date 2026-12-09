@@ -63,6 +63,10 @@ export type ListFrameClientProps = {
    * `CreateButton` also keeps Payload's empty state when it has no records, so it offers that button.
    */
   CustomNoResults?: ReactNode;
+  /** The collection's own `CreateButton`, in place of the create button named for the record. */
+  CreateButton?: ReactNode;
+  /** The create button's label, `New task`. */
+  createLabel: string;
   Description?: ReactNode;
   /** The rows whose done field this person can update, when that depends on the record. */
   doneEditable?: string[];
@@ -80,6 +84,7 @@ export type ListFrameClientProps = {
   editableColumns?: string[];
   hasCreateButton: boolean;
   isEmpty: boolean;
+  /** Payload's collection menu items, such as Export, which stay in the toolbar's menu. */
   listMenuItems?: ReactNode[];
   listProps: ListViewClientProps;
   /** Set when the list's query failed: what the error block says under its title. */
@@ -93,6 +98,8 @@ export type ListFrameClientProps = {
   summary?: ListFrameSummary;
   tabs: ViewTab[];
   Toolbar?: ReactNode[];
+  /** The list view's own actions and Reset to default, in the menu on its tab. */
+  viewMenuItems?: ReactNode[];
   viewSlug?: string;
 };
 

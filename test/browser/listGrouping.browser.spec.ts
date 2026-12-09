@@ -118,7 +118,12 @@ test('keeps a collapsed group collapsed after a reload, and reset clears it', as
   await expect(rows(page, 'Lead').first()).toBeVisible();
 
   await group(page, 'Lead').getByRole('button', { name: 'Collapse Lead' }).click();
-  await page.locator('#list-menu button, #list-menu').first().click();
+
+  await page
+    .getByRole('navigation', { name: 'Collection views' })
+    .getByRole('button', { name: 'View menu' })
+    .click();
+
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
 
   await expect(rows(page, 'Lead').first()).toBeVisible();

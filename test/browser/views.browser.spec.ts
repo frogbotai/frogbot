@@ -118,6 +118,58 @@ test('links each tab to its route without a view param, and remembers the last t
   await expect(page.locator('main.collection-view--list')).toBeVisible();
 });
 
+test('puts the tabs that do not fit into a More menu, and keeps the chosen one in the row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/collections/tasks');
+
+  const row = tabs(page).locator('.fb-view-tabs__row');
+  const more = tabs(page).getByRole('button', { name: /more views$/ });
+
+  await expect(tabs(page).getByRole('link')).toHaveText(['List', 'Board', 'Calendar']);
+  await expect(more).toHaveCount(0);
+  expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  const narrow = await page.addStyleTag({ content: '.fb-view-tabs { max-width: 200px; }' });
+
+  await expect(tabs(page).getByRole('link')).toHaveText(['List']);
+  await expect(more).toHaveText('2 more');
+  expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  await more.click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Board', 'Calendar']);
+  await page.getByRole('menuitem', { name: 'Calendar' }).click();
+  await page.waitForURL(/\/collections\/tasks\/calendar/);
+
+  await expect(tabs(page).getByRole('link', { name: 'Calendar' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(tabs(page).getByRole('link')).toHaveText(['Calendar']);
+
+  await narrow.evaluate((element) => element.remove());
+  await expect(tabs(page).getByRole('link')).toHaveText(['List', 'Board', 'Calendar']);
+  await expect(more).toHaveCount(0);
+});
+
+test('names the create button after the record and opens the panel to create one', async ({
+  page,
+}) => {
+  await page.goto('/collections/contacts');
+  await expect(page.locator('#create-new-doc')).toHaveText('New contact');
+
+  await page.goto('/collections/tasks/board');
+
+  const create = page.locator('#create-new-doc');
+
+  await expect(create).toHaveText('New task');
+  await expect(create).toHaveAttribute('title', 'New task');
+  await create.click();
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await expect(page).toHaveURL(/\/collections\/tasks\/board(\?|$)/);
+});
+
 test('turns the tabs into one menu on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/collections/tasks/board');
@@ -128,7 +180,7 @@ test('turns the tabs into one menu on a phone', async ({ page }) => {
 
   const items = page.getByRole('menuitem');
 
-  await expect(items).toHaveText(['List', 'Board', 'Calendar']);
+  await expect(items).toHaveText(['List', 'Board', 'Calendar', 'Reset to default']);
   await items.filter({ hasText: 'Calendar' }).click();
   await page.waitForURL(/\/collections\/tasks\/calendar/);
 });
@@ -154,7 +206,7 @@ test("saves each view's columns and filters per user, and resets them to the con
   await expect(page.locator('.collection-board')).not.toContainText('Low');
 
   await page.goto('/collections/tasks');
-  await page.locator('#list-menu button, #list-menu').first().click();
+  await tabs(page).getByRole('button', { name: 'View menu' }).click();
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
 
   await expect(page.locator('#heading-priority')).toBeVisible();

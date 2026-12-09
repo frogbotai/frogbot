@@ -1,5 +1,5 @@
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
-import { Button, NoListResults, ViewDescription } from '@payloadcms/ui';
+import { NoListResults, ViewDescription } from '@payloadcms/ui';
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
 import type { ImportMap, PayloadComponent, SanitizedCollectionConfig, ViewTypes } from 'payload';
 import { formatAdminURL } from 'payload/shared';
@@ -8,6 +8,8 @@ import type { ReactNode } from 'react';
 import { renderNavIcon } from '../elements/Nav/renderNavIcon.js';
 import type { ViewTab } from '../elements/ViewTabs/index.client.js';
 import type { RuntimeCollectionView } from './collectionViews.js';
+import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
+import { createLabelFor } from './createLabel.js';
 import { fieldLabelAt } from './List/listEmpty.js';
 import { ResetViewMenuItem } from './ResetViewMenuItem.client.js';
 
@@ -53,13 +55,18 @@ export type FrameSlots = {
   CustomLoading?: ReactNode;
   /** The view's own `NoResults` component, when it sets one. */
   CustomNoResults?: ReactNode;
+  /** The collection's own `CreateButton`, in place of the create button named for the record. */
+  CreateButton?: ReactNode;
+  /** The create button's label, `New task`. */
+  createLabel: string;
   Description?: ReactNode;
   hasCreateButton: boolean;
-  listMenuItems?: ReactNode[];
   newDocumentURL: string;
   NoResults: ReactNode;
   tabs: ViewTab[];
   Toolbar?: ReactNode[];
+  /** The active view's own actions, in the menu on its tab: the view's `menuItems` and Reset to default. */
+  viewMenuItems?: ReactNode[];
 };
 
 export function buildViewTabs({
@@ -114,6 +121,7 @@ export function buildViewTabs({
       href: `${href('')}?view=hierarchy`,
       icon: icon('folder'),
       label: `${i18n.t('general:by')} ${getTranslation(collectionConfig.labels.singular, i18n)}`,
+      placement: 'end',
       slug: 'hierarchy',
     });
   }
@@ -124,6 +132,7 @@ export function buildViewTabs({
       href: href('/trash'),
       icon: icon('delete'),
       label: i18n.t('general:trash'),
+      placement: 'end',
       slug: 'trash',
     });
   }
@@ -194,10 +203,8 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
       </div>
     ) : null;
 
-  const toolbar = [
-    ...(slots.toolbar ? [render(slots.toolbar)].flat() : []),
-    ...(CreateButton ? [createButton('create-button')] : []),
-  ];
+  const toolbar = slots.toolbar ? [render(slots.toolbar)].flat() : [];
+  const createLabel = createLabelFor(collectionConfig, i18n);
 
   const description = collectionConfig.admin.description;
   const Description =
@@ -206,7 +213,6 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
       <ViewDescription collectionSlug={collectionSlug} description={description} />
     ) : undefined);
 
-  const label = getTranslation(collectionConfig.labels.singular, i18n);
   const CustomNoResults = render(slots.NoResults, args.noResultsProps);
   const NoResults =
     CustomNoResults ??
@@ -223,11 +229,7 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
           CreateButton
             ? [createButton('create')]
             : hasCreatePermission
-              ? [
-                  <Button className="fb-slide-up-1" el="link" key="create" to={newDocumentURL}>
-                    {i18n.t('general:createNewLabel', { label })}
-                  </Button>,
-                ]
+              ? [<CreateRecordButton id="empty-create" key="create" label={createLabel} />]
               : []
         }
         description={i18n.t('general:noResultsDescription')}
@@ -239,6 +241,16 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
   const menuItems =
     slots.menuItems && !args.skipLayoutSlots ? [render(slots.menuItems)].flat() : [];
 
+  const reset =
+    args.view && args.view.type !== 'custom' && !isTrash ? (
+      <ResetViewMenuItem
+        collectionSlug={collectionSlug}
+        key="reset-view"
+        resetListPreference={args.view.type === 'list'}
+        viewSlug={args.view.slug}
+      />
+    ) : null;
+
   return {
     ...(args.skipLayoutSlots
       ? {}
@@ -249,25 +261,15 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
           BeforeListTable: render(slots.beforeTable),
         }),
     CustomLoading: render(slots.Loading),
+    CreateButton: CreateButton ? createButton('create-button') : undefined,
+    createLabel,
     CustomNoResults,
     Description,
     hasCreateButton: Boolean(CreateButton),
-    listMenuItems: [
-      ...menuItems,
-      ...(args.view && args.view.type !== 'custom' && !isTrash
-        ? [
-            <ResetViewMenuItem
-              collectionSlug={collectionSlug}
-              key="reset-view"
-              resetListPreference={args.view.type === 'list'}
-              viewSlug={args.view.slug}
-            />,
-          ]
-        : []),
-    ],
     newDocumentURL,
     NoResults,
     tabs: buildViewTabs(args),
     Toolbar: toolbar.length ? toolbar : undefined,
+    viewMenuItems: [...menuItems, ...(reset ? [reset] : [])],
   };
 }

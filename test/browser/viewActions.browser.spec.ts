@@ -1,7 +1,7 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { forgetViewSetup } from './__helpers/viewSetup';
-import { tasksSlug, timesheetsSlug } from './fixtures/question/shared';
+import { storiesSlug, tasksSlug, timesheetsSlug } from './fixtures/question/shared';
 
 let consoleErrors: string[];
 
@@ -175,4 +175,109 @@ test('renders the root header and dashboard slots', async ({ page }) => {
   await expect(page.getByTestId('root-header-slot')).toBeAttached();
   await expect(page.getByText('Before the dashboard')).toBeVisible();
   await expect(page.getByText('After the dashboard')).toBeVisible();
+});
+
+test.describe('view tabs', () => {
+  const tabs = (page: Page) => page.getByRole('navigation', { name: 'Collection views' });
+
+  test('hovering a tab draws a light underline, and choosing it turns it dark with no shift', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/${tasksSlug}`);
+
+    const board = tabs(page).getByRole('link', { name: 'Board' });
+    const before = await board.boundingBox();
+    const colors = await page.evaluate(() => {
+      const probe = document.createElement('span');
+
+      document.body.append(probe);
+      probe.style.color = 'var(--color-border)';
+      const border = getComputedStyle(probe).color;
+
+      probe.style.color = 'var(--color-text)';
+      const text = getComputedStyle(probe).color;
+
+      probe.remove();
+
+      return { border, text };
+    });
+
+    await expect(board).toHaveCSS('box-shadow', 'none');
+    await board.hover();
+    await expect(board).toHaveCSS('box-shadow', `${colors.border} 0px -2px 0px 0px inset`);
+    expect(await board.boundingBox()).toEqual(before);
+
+    await board.click();
+    await page.waitForURL(/\/board(\?|$)/);
+
+    const active = tabs(page).getByRole('link', { name: 'Board' });
+
+    await expect(active).toHaveAttribute('aria-current', 'page');
+    await expect(active).toHaveCSS('box-shadow', `${colors.text} 0px -2px 0px 0px inset`);
+    expect((await active.boundingBox())?.height).toBe(before?.height);
+  });
+
+  test("the active tab's menu holds Reset to default, and each tab takes keyboard focus", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/${tasksSlug}`);
+
+    await tabs(page).getByRole('link', { name: 'List' }).hover();
+    await tabs(page).getByRole('button', { name: 'View menu' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Reset to default' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await tabs(page).getByRole('link', { name: 'List' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(tabs(page).getByRole('button', { name: 'View menu' })).toBeFocused();
+    await page.keyboard.press('Tab');
+
+    const board = tabs(page).getByRole('link', { name: 'Board' });
+
+    await expect(board).toBeFocused();
+    await expect(board).not.toHaveCSS('outline-style', 'none');
+  });
+
+  test('Trash sits apart at the right end of the row in a quieter style', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/${storiesSlug}`);
+
+    const trash = tabs(page).getByRole('link', { name: 'Trash' });
+    const board = tabs(page).getByRole('link', { name: 'Board' });
+
+    await expect(trash).toHaveClass(/fb-view-tabs__tab--end/);
+    await expect(trash).toHaveCSS('font-size', '13px');
+    await expect(trash).toHaveCSS('box-shadow', 'none');
+
+    const [trashBox, boardBox, rowBox] = await Promise.all([
+      trash.boundingBox(),
+      board.boundingBox(),
+      tabs(page).locator('.fb-view-tabs__row').boundingBox(),
+    ]);
+
+    expect(trashBox!.x - (boardBox!.x + boardBox!.width)).toBeGreaterThan(200);
+    expect(rowBox!.x + rowBox!.width - (trashBox!.x + trashBox!.width)).toBeLessThan(2);
+
+    await trash.click();
+    await page.waitForURL(/\/trash(\?|$)/);
+
+    await expect(tabs(page).getByRole('link', { name: 'Trash' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('the phone menu lists the views and the view actions, without sideways scroll', async ({
+    page,
+  }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`/collections/${storiesSlug}`);
+    await tabs(page).getByRole('button', { name: 'Collection views' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Board', 'Trash', 'Reset to default']);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
 });

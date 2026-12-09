@@ -124,7 +124,11 @@ test('keeps a chosen Average after reload, and Reset to default brings back the 
   await page.reload();
   await expect(amountSummary(page)).toHaveText(`Average${usd(average)}`);
 
-  await page.locator('#list-menu button, #list-menu').first().click();
+  await page
+    .getByRole('navigation', { name: 'Collection views' })
+    .getByRole('button', { name: 'View menu' })
+    .click();
+
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
   await expect(amountSummary(page)).toHaveText(/^Sum/);
 });

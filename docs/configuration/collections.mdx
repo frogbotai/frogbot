@@ -245,14 +245,14 @@ Every view renders in one frame:
 
 - The collection title.
 - A row of view tabs under the title.
-- One toolbar: search, Filters, Group by, Columns, Sort, and Create New, in the same order on every view.
+- One toolbar: search, Filters, Group by, Columns, Sort, and the create button named for the record (**New task** from `labels.singular`), in the same order on every view. It opens the record panel to create a record, or the create page when the collection has no panel.
 - The view's slots and its empty state.
 
 The array order sets the tab order. The first view, of any type, is the collection's default: it opens at `/collections/<slug>`, and every other view opens at `/collections/<slug>/<viewSlug>`. A collection can have at most one list view, in any position, so a collection can open on a board and still have a List tab. Relationship drawers always show the list.
 
 Omit `views` to use one default list view. The tab row shows only when there are two tabs or more, so a collection with no `views` has none, unless Trash or the hierarchy view adds a tab: with Trash on it shows List and Trash.
 
-Each tab shows its view's `icon` and `label` and links to the view's own route, so a view's URL can be shared and keeps its `access` rule. Trash, when the collection has it, follows the views in the same row. Below the small breakpoint (768px) the tabs become one menu. Opening the collection again returns to the view the user last picked with the tabs.
+Each tab shows its view's `icon` and `label` and links to the view's own route, so a view's URL can be shared and keeps its `access` rule. Trash and the hierarchy tab, when the collection has them, sit apart at the right end of the row in a quieter style. Tabs that don't fit go into an **N more** menu, and the open view always stays in the row. The open view's tab has a menu (its chevron shows on hover) with the view's `menuItems` and **Reset to default**; with only one tab, those stay in the toolbar's menu. Below the small breakpoint (768px) the tabs become one menu, with the view's actions under the views. Opening the collection again returns to the view the user last picked with the tabs.
 
 A view is a saved setup, not just a layout.
 
@@ -328,7 +328,7 @@ These shell slots are shared by list, board, gallery, calendar, timeline, and cu
 | --- | --- | --- | --- |
 | `actions` | `FrogBotComponent[]` | No; `[]` | Renders in the page header, top right, on every view type. |
 | `toolbar` | `FrogBotComponent[]` | No; `[]` | Renders in the toolbar, before Filters, on every view type. Below the small breakpoint it moves into a row under the toolbar. Not shown in relationship drawers. |
-| `menuItems` | `FrogBotComponent[]` | No; `[]` | Adds entries to the view menu, before **Reset to default**. |
+| `menuItems` | `FrogBotComponent[]` | No; `[]` | Adds entries to the view menu on the open view's tab, before **Reset to default**. A list's entries stay in the toolbar's menu, where Payload puts collection actions such as Export. |
 | `beforeView` | `FrogBotComponent[]` | No; `[]` | Renders inside the frame before the header. |
 | `afterView` | `FrogBotComponent[]` | No; `[]` | Renders inside the frame after the view body. |
 | `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the empty state shown when the view matches no records. It replaces the list's table and the gallery's grid, and the board's columns when filters or a search match nothing (an unfiltered empty board keeps its columns, each with its own empty state and add button); the calendar and timeline keep their grid under it. Not shown in relationship drawers. |
@@ -576,7 +576,7 @@ The following options are available:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `CreateButton` | `FrogBotComponent` | Built-in Create New | Replaces the **Create New** button in the toolbar and the list view's empty state, on every view type. It renders whatever `create` access says and receives `hasCreatePermission`; `create` access still governs REST and GraphQL create, the document view and relationship drawers. Below the small breakpoint it follows `toolbar`. [More details](/custom-components/list-view#createbutton). |
+| `CreateButton` | `FrogBotComponent` | Built-in **New task** | Replaces the create button named for the record in the toolbar and the list view's empty state, on every view type. It renders whatever `create` access says and receives `hasCreatePermission`; `create` access still governs REST and GraphQL create, the document view and relationship drawers. Below the small breakpoint it follows `toolbar`. [More details](/custom-components/list-view#createbutton). |
 | `Description` | `FrogBotComponent` | Built-in description | Replaces the collection description. [More details](/custom-components/list-view#description). |
 | `edit` | `object` | — | Edit View component slots. [More details](#edit-view-options). |
 | `panel` | `RecordPanelComponents` | — | Record side panel slots: `actions`, `beforeFields`, `afterFields`, `footer`, `Header` and `Component`. [More details](/admin/record-panel#components). |

@@ -1,4 +1,8 @@
 @layer frogbot {
+  .fb-create-record .btn__content {
+    gap: var(--spacer-1);
+  }
+
   .collection-view--calendar .group-by-control {
     display: none;
   }

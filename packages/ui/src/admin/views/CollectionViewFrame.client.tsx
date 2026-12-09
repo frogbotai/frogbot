@@ -15,6 +15,7 @@ import type { ViewTypes } from 'payload';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
+import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
 import { ListSkeleton } from './List/ListSkeleton.js';
 import { RecordPanel } from './panel/RecordPanel.client.js';
@@ -38,6 +39,10 @@ export type CollectionViewFrameProps = {
   collectionSlug: string;
   /** Payload list controls props the list view passes through, such as rendered filters. */
   controls?: Partial<ViewControlsProps>;
+  /** The collection's own `CreateButton`, in place of the create button named for the record. */
+  CreateButton?: ReactNode;
+  /** The create button's label, `New task`. */
+  createLabel: string;
   Description?: ReactNode;
   enableColumns: boolean;
   enableSort?: boolean;
@@ -53,6 +58,7 @@ export type CollectionViewFrameProps = {
   /** The view's own `NoResults` component, for client views that say why they're empty. */
   CustomNoResults?: ReactNode;
   isEmpty: boolean;
+  /** Collection actions for the toolbar's menu, such as AI bulk runs. View actions go in `viewMenuItems`. */
   listMenuItems?: ReactNode[];
   manualSortField?: string;
   newDocumentURL: string;
@@ -63,6 +69,8 @@ export type CollectionViewFrameProps = {
   TitleActions?: ReactNode[];
   Toolbar?: ReactNode[];
   type: string;
+  /** The active view's own actions, in the menu on its tab. */
+  viewMenuItems?: ReactNode[];
   viewType?: ViewTypes;
 };
 
@@ -142,6 +150,11 @@ function Frame(props: CollectionViewFrameProps) {
     : props.tabs;
 
   const showView = !props.isEmpty || loading.skeleton;
+  const menu = [
+    ...(props.tabs.length > 1 ? [] : (props.viewMenuItems ?? [])),
+    ...(props.listMenuItems ?? []),
+  ];
+
   const slots = useMemo(
     () => ({ Loading: props.CustomLoading, NoResults: props.CustomNoResults }),
     [props.CustomLoading, props.CustomNoResults],
@@ -177,7 +190,11 @@ function Frame(props: CollectionViewFrameProps) {
                 <div className="collection-list__sub-header">{props.Description}</div>
               ) : null}
               <ViewLoadingContext value={loading.start}>
-                <ViewTabs collectionSlug={props.collectionSlug} tabs={tabs} />
+                <ViewTabs
+                  collectionSlug={props.collectionSlug}
+                  menuItems={props.viewMenuItems}
+                  tabs={tabs}
+                />
               </ViewLoadingContext>
             </div>
           ) : null}
@@ -188,9 +205,17 @@ function Frame(props: CollectionViewFrameProps) {
           collectionSlug={props.collectionSlug}
           enableColumns={props.enableColumns}
           enableSort={props.enableSort}
-          hasCreatePermission={props.hasCreatePermission && !props.hasCreateButton && !isTrash}
+          hasCreatePermission={false}
           hasDeletePermission={props.hasDeletePermission}
-          listMenuItems={props.listMenuItems?.length ? props.listMenuItems : undefined}
+          layoutToggle={
+            isTrash
+              ? undefined
+              : (props.CreateButton ??
+                (props.hasCreatePermission ? (
+                  <CreateRecordButton label={props.createLabel} />
+                ) : undefined))
+          }
+          listMenuItems={menu.length ? menu : undefined}
           manualSortField={props.manualSortField}
           newDocumentURL={props.newDocumentURL}
           viewType={props.viewType}
