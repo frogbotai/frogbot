@@ -9,11 +9,11 @@ import { createPortal } from 'react-dom';
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { useTableSlot } from '../tableSlot.js';
 import {
+  buildSubtotalRequest,
   formatSummary,
   getOwn,
   getSummaryLabel,
   readSubtotals,
-  SUBTOTAL_GROUP_CAP,
   type SummaryColumn,
   type SummaryRequest,
 } from './summary.js';
@@ -93,6 +93,7 @@ export function GroupSubtotals({
   fields,
   groupBy,
   summary,
+  version,
 }: {
   accessors: string[];
   /** The footer's aggregate body; the subtotals send it again grouped. */
@@ -103,6 +104,7 @@ export function GroupSubtotals({
   fields: Map<string, ClientField | undefined>;
   groupBy: string;
   summary: Record<string, SummaryOperation>;
+  version?: string;
 }) {
   const { config } = useConfig();
   const dates = useRecordDateContext();
@@ -110,8 +112,9 @@ export function GroupSubtotals({
   const sections = useSections(containerRef);
   const rows = useAggregateGroups({
     api: config.routes.api,
-    body: body && { ...body, groupBy, limit: SUBTOTAL_GROUP_CAP + 1 },
+    body: body && buildSubtotalRequest(body, groupBy),
     collectionSlug,
+    version,
   });
 
   const subtotals = readSubtotals(rows, groupBy);
@@ -149,7 +152,7 @@ export function GroupSubtotals({
   );
 
   return sections.map((section) => {
-    const values = subtotals.byGroup.get(section.key) ?? {};
+    const values = subtotals.byGroup.get(section.key) ?? emptyTotals(summary);
 
     if (section.table) {
       return (
@@ -178,6 +181,14 @@ export function GroupSubtotals({
       section.key,
     );
   });
+}
+
+function emptyTotals(summary: Record<string, SummaryOperation>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(summary)
+      .filter(([, operation]) => operation === 'count' || operation === 'sum')
+      .map(([path]) => [path, 0]),
+  );
 }
 
 function SubtotalRow({

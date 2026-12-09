@@ -184,9 +184,27 @@ export function formatSummary({
 /** Groups past this many show "—" instead of a subtotal. */
 export const SUBTOTAL_GROUP_CAP = 50;
 
+const SUBTOTAL_PREFIX = 'v:';
+
 /**
- * Each group's totals from one aggregate request grouped by the list's group field, keyed like
- * the list's groups (`getGroupKey`), or `tooMany` when the request found more groups than the cap.
+ * The footer's body grouped by the list's group field, one row more than the cap. Values are
+ * renamed `v:<path>`, because the aggregate refuses a value named like a groupBy path and a
+ * column can total the field the list groups by; `readSubtotals` maps them back.
+ */
+export function buildSubtotalRequest(body: SummaryRequest, groupBy: string): SummaryRequest {
+  return {
+    ...body,
+    groupBy,
+    limit: SUBTOTAL_GROUP_CAP + 1,
+    values: Object.fromEntries(
+      Object.entries(body.values).map(([path, value]) => [`${SUBTOTAL_PREFIX}${path}`, value]),
+    ),
+  };
+}
+
+/**
+ * Each group's totals from `buildSubtotalRequest`, keyed like the list's groups (`getGroupKey`)
+ * and by column path, or `tooMany` when the request found more groups than the cap.
  */
 export function readSubtotals(
   rows: { group?: Record<string, unknown>; values?: Record<string, unknown> }[] | undefined,
@@ -199,8 +217,13 @@ export function readSubtotals(
   for (const { group = {}, values = {} } of rows) {
     const value = Object.hasOwn(group, groupBy) ? group[groupBy] : getPath(group, groupBy);
     const key = getGroupValueKey(value) || getGroupKey(null);
+    const totals: Record<string, unknown> = {};
 
-    byGroup.set(key, values);
+    for (const [name, total] of Object.entries(values)) {
+      if (name.startsWith(SUBTOTAL_PREFIX)) totals[name.slice(SUBTOTAL_PREFIX.length)] = total;
+    }
+
+    byGroup.set(key, totals);
   }
 
   return { byGroup, tooMany: rows.length > SUBTOTAL_GROUP_CAP };

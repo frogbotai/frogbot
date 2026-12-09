@@ -26,7 +26,7 @@ import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
 import { getGroupsPreferenceKey, resolveViewColumnPreferences } from '../preferences.js';
 import { isRecordDone } from '../records/state.js';
-import { viewConfigValues } from '../viewBase.js';
+import { fingerprint, viewConfigValues } from '../viewBase.js';
 import {
   clearStoredKeys,
   clearStoredLimit,
@@ -531,6 +531,12 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
           ...summary,
           ...(summaryBase ? { base: summaryBase } : {}),
           ...(summaryGroupBy ? { groupBy: summaryGroupBy } : {}),
+          version: fingerprint({
+            counts: grouped?.counts,
+            rows,
+            totalDocs:
+              grouped?.totalDocs ?? (data as { totalDocs?: number } | undefined)?.totalDocs,
+          }),
         }
       }
       viewSlug={view?.slug}
