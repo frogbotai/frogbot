@@ -22,6 +22,7 @@ import {
   getVisibleRange,
   stepCalendarDate,
 } from '../../../calendar/core/index.js';
+import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
@@ -148,6 +149,7 @@ export function CalendarViewClient({
   searchIndex,
   snap,
   start,
+  weekStartsOn,
 }: {
   canUpdate: boolean;
   canCreate: boolean;
@@ -166,6 +168,7 @@ export function CalendarViewClient({
   searchIndex?: string;
   snap?: number;
   start: string;
+  weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n, t: translate } = useTranslation();
@@ -209,7 +212,7 @@ export function CalendarViewClient({
   });
 
   const toRange = (value: string, zone: string): RecordRange => {
-    const zoned = getVisibleRange({ date: value, mode, timeZone: zone });
+    const zoned = getVisibleRange({ date: value, mode, timeZone: zone, weekStartsOn });
     const range = dateOnly ? getFloatingRange(zoned) : zoned;
 
     return { end: range.end, key: `${mode}:${range.start}`, start: range.start };
@@ -410,6 +413,7 @@ export function CalendarViewClient({
             snap={snap}
             status={states.status}
             timeZone={timeZone}
+            weekStartsOn={weekStartsOn}
           />
         ) : null}
       </div>

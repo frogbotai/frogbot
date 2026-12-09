@@ -6,8 +6,6 @@ import { autonumberField, autonumberKeyField } from 'frogbot';
 import { followParent, moveSubtasks, relationId } from '../hooks/tasks';
 import { reassignAccess, recordAccess } from '../roles';
 
-const SHORT_DATE = '@frogbotai/ui/admin#ShortDateCell';
-
 export const Tasks: CollectionConfig = {
   slug: 'tasks',
   access: recordAccess('assignee'),
@@ -87,7 +85,7 @@ export const Tasks: CollectionConfig = {
     {
       name: 'dueDate',
       type: 'date',
-      admin: { components: { Cell: SHORT_DATE }, placeholder: 'No due date' },
+      admin: { placeholder: 'No due date' },
     },
     {
       name: 'description',
@@ -110,7 +108,7 @@ export const Tasks: CollectionConfig = {
     {
       name: 'startDate',
       type: 'date',
-      admin: { components: { Cell: SHORT_DATE }, placeholder: 'No start date' },
+      admin: { placeholder: 'No start date' },
     },
     {
       name: 'parent',

@@ -1,14 +1,9 @@
 'use client';
 
-import { RenderFields, useDocumentInfo, useFormFields } from '@payloadcms/ui';
-import type {
-  ClientField,
-  DateFieldClient,
-  SanitizedFieldPermissions,
-  SanitizedFieldsPermissions,
-} from 'payload';
+import { RenderFields, useDocumentInfo } from '@payloadcms/ui';
+import type { ClientField, SanitizedFieldPermissions, SanitizedFieldsPermissions } from 'payload';
 
-import { isShortDate, shortDateDisplayFormat } from '../../fields/shortDate.js';
+import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 
 function permissionsAt(
@@ -23,19 +18,6 @@ function permissionsAt(
 
     return field === true ? true : (field?.fields ?? (field ? true : undefined));
   }, fields);
-}
-
-function useShortDate(field: ClientField, path: string): ClientField {
-  const value = useFormFields(([fields]) => (field.type === 'date' ? fields[path]?.value : null));
-
-  if (field.type !== 'date' || !isShortDate(field)) return field;
-
-  const date: object = field.admin?.date ?? {};
-
-  return {
-    ...field,
-    admin: { ...field.admin, date: { ...date, displayFormat: shortDateDisplayFormat(value) } },
-  } as DateFieldClient;
 }
 
 function PanelProperty({
@@ -53,7 +35,7 @@ function PanelProperty({
   readOnly: boolean;
   slug: string;
 }) {
-  const shown = useShortDate(field, path);
+  const shown = useRecordDateField(field, path);
 
   return (
     <RenderFields

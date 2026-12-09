@@ -23,6 +23,20 @@ export function validateAppIcon(appIcon: unknown): void {
   }
 }
 
+export function validateWeekStartsOn(weekStartsOn: unknown): void {
+  if (weekStartsOn === undefined) return;
+
+  if (
+    !Number.isInteger(weekStartsOn) ||
+    (weekStartsOn as number) < 0 ||
+    (weekStartsOn as number) > 6
+  ) {
+    throw new Error(
+      '[frogbot] admin.weekStartsOn must be a whole number from 0 (Sunday) to 6 (Saturday)',
+    );
+  }
+}
+
 function isHttpsTemplate(template: string): boolean {
   try {
     return template.includes('{host}') && new URL(template).protocol === 'https:';

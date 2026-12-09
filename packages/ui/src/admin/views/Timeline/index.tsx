@@ -21,6 +21,7 @@ import { canUpdateField } from '../fieldPermissions.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
+import { resolveWeekStart } from '../weekStart.js';
 import { fitTimeline, fitTimelineFallback, planTimelineFit } from './fit.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
 
@@ -204,6 +205,7 @@ export async function TimelineView(input: AdminViewServerProps) {
             : timeline.defaultSort
         }
         start={timeline.start}
+        weekStartsOn={resolveWeekStart(req)}
       />
     </CollectionViewShell>
   );

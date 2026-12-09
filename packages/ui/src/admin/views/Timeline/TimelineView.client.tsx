@@ -13,6 +13,7 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
 import { type ComponentType, useMemo } from 'react';
 
+import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
@@ -93,6 +94,7 @@ export function TimelineViewClient({
   searchIndex,
   sort,
   start,
+  weekStartsOn,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
   canUpdate: boolean;
@@ -113,6 +115,7 @@ export function TimelineViewClient({
   /** The view's `defaultSort`, which also orders the bars within each band. */
   sort?: string;
   start: string;
+  weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
@@ -417,6 +420,7 @@ export function TimelineViewClient({
             modes={modes}
             status={states.status}
             timeZone={timeZone}
+            weekStartsOn={weekStartsOn}
           />
         ) : null}
       </div>
