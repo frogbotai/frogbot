@@ -1,15 +1,42 @@
 import { TZDate } from '@date-fns/tz';
-import { addDays, addMonths, format, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, addMonths, format, startOfDay } from 'date-fns';
 
 import { dayKey, parseCalendarDate } from '../calendar/core/index.js';
 import { moveCalendarEvent } from '../calendar/useCalendar.js';
 
-export type TimelineScale = 'day' | 'month' | 'week';
+const DAY_MS = 86_400_000;
 
-export const TIMELINE_SCALES: TimelineScale[] = ['week', 'month', 'day'];
+/** A timeline zoom level: how much time the track shows at once. */
+export type TimelineMode = 'day' | 'month' | 'quarter' | 'week';
 
-/** The narrowest a day may get at each scale, in px; wider screens stretch the days to fit. */
-export const TIMELINE_DAY_WIDTH: Record<TimelineScale, number> = { day: 72, month: 12, week: 28 };
+/** The modes a timeline offers when it's given none, small to large. */
+export const TIMELINE_MODES: TimelineMode[] = ['day', 'week', 'month'];
+
+/** Every timeline mode, small to large. */
+export const TIMELINE_ZOOMS: TimelineMode[] = ['day', 'week', 'month', 'quarter'];
+
+/** A length of time, in days or in months. */
+export type TimelineLength = { days: number } | { months: number };
+
+/**
+ * Each mode's zoom: how long the track is, the narrowest a day gets in px (wider screens stretch
+ * the days to fit), and how far ‹ and › move, half the track.
+ */
+export const MODE_SPEC: Record<
+  TimelineMode,
+  { length: TimelineLength; minDayWidth: number; step: TimelineLength }
+> = {
+  day: { length: { days: 21 }, minDayWidth: 40, step: { days: 7 } },
+  month: { length: { months: 6 }, minDayWidth: 6, step: { months: 3 } },
+  quarter: { length: { months: 12 }, minDayWidth: 3, step: { months: 6 } },
+  week: { length: { days: 56 }, minDayWidth: 24, step: { days: 28 } },
+};
+
+function addLength<D extends Date>(date: D, length: TimelineLength, sign: 1 | -1 = 1): D {
+  return 'months' in length
+    ? addMonths(date, sign * length.months)
+    : addDays(date, sign * length.days);
+}
 
 /** The days a timeline shows, as `yyyy-MM-dd` keys in its zone, and the instants around them. */
 export type TimelineRange = {
@@ -54,36 +81,28 @@ function keyOf(value: string, dateOnly: boolean | undefined, timeZone: string): 
   return dayKey(value, dateOnly ? 'UTC' : timeZone);
 }
 
-function daysBetween(from: string, to: string): number {
+/** Whole days from one `yyyy-MM-dd` key to another. */
+export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-function shiftKey(key: string, days: number): string {
+/** A `yyyy-MM-dd` key moved by whole days. */
+export function shiftKey(key: string, days: number): string {
   return new Date(Date.parse(`${key}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-/**
- * The days a scale shows around `date`: two weeks from its week by day, eight weeks from two weeks
- * before its week by week, and three months from its month by month.
- */
+/** The days a mode shows from `date`, its first visible day: 3 weeks, 8 weeks, 6 or 12 months. */
 export function getTimelineRange({
   date,
-  scale,
+  mode,
   timeZone = 'UTC',
-  weekStartsOn = 0,
 }: {
   date: string;
-  scale: TimelineScale;
+  mode: TimelineMode;
   timeZone?: string;
-  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 }): TimelineRange {
-  const zoned = parseCalendarDate(date, timeZone);
-  const week = startOfWeek(zoned, { weekStartsOn });
-  const start =
-    scale === 'month' ? startOfMonth(zoned) : scale === 'week' ? addDays(week, -14) : week;
-
-  const end = scale === 'month' ? addMonths(start, 3) : addDays(start, scale === 'week' ? 56 : 14);
-
+  const start = startOfDay(parseCalendarDate(date, timeZone));
+  const end = addLength(start, MODE_SPEC[mode].length);
   const days: string[] = [];
 
   for (let day = start; day < end; day = addDays(day, 1)) days.push(format(day, 'yyyy-MM-dd'));
@@ -96,44 +115,83 @@ export function getTimelineRange({
   };
 }
 
-/** The date one step before or after `date`: a week by day, four weeks by week, a month by month. */
+/** The first visible day, one step (half the track) before or after `date`. */
 export function stepTimelineDate({
   date,
   direction,
-  scale,
+  mode,
   timeZone = 'UTC',
 }: {
   date: string;
   direction: 1 | -1;
-  scale: TimelineScale;
+  mode: TimelineMode;
   timeZone?: string;
 }): string {
-  const zoned = parseCalendarDate(date, timeZone);
-  const next =
-    scale === 'month'
-      ? addMonths(zoned, direction)
-      : addDays(zoned, direction * (scale === 'week' ? 28 : 7));
-
-  return new Date(next.getTime()).toISOString();
+  return format(
+    addLength(parseCalendarDate(date, timeZone), MODE_SPEC[mode].step, direction),
+    'yyyy-MM-dd',
+  );
 }
 
-const labelFormats = {
-  long: new Intl.DateTimeFormat('en-US', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-    year: 'numeric',
-  }),
-  short: new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
-};
+/**
+ * The first visible day that puts `center`, a `yyyy-MM-dd` key, in the middle of the track. Today
+ * uses it, and so does a mode switch, with the old track's middle day.
+ */
+export function centerTimelineDate(center: string, mode: TimelineMode): string {
+  const { length } = MODE_SPEC[mode];
+  const day = new Date(`${center}T12:00:00Z`);
 
-/** The header label for a range, such as `Jun 14 – Jun 27, 2026`. */
-export function formatTimelineRange(range: TimelineRange): string {
+  if (!('months' in length)) {
+    return new Date(day.getTime() - Math.floor(length.days / 2) * DAY_MS)
+      .toISOString()
+      .slice(0, 10);
+  }
+
+  const month = day.getUTCMonth() - length.months / 2;
+  const lastDay = new Date(Date.UTC(day.getUTCFullYear(), month + 1, 0)).getUTCDate();
+
+  return new Date(Date.UTC(day.getUTCFullYear(), month, Math.min(day.getUTCDate(), lastDay), 12))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** The day in the middle of a range, which a mode switch keeps in view. */
+export function getRangeCenter(range: TimelineRange): string {
+  return range.days[Math.floor(range.days.length / 2)] ?? range.days[0];
+}
+
+/** Today's `yyyy-MM-dd` key in a zone. */
+export function todayKey(timeZone: string, now = Date.now()): string {
+  return format(new TZDate(now, timeZone), 'yyyy-MM-dd');
+}
+
+const labelFormats = new Map<string, { long: Intl.DateTimeFormat; short: Intl.DateTimeFormat }>();
+
+function getLabelFormats(locale: string) {
+  let formats = labelFormats.get(locale);
+
+  if (!formats) {
+    const options = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
+
+    formats = {
+      long: new Intl.DateTimeFormat(locale, { ...options, year: 'numeric' }),
+      short: new Intl.DateTimeFormat(locale, options),
+    };
+
+    labelFormats.set(locale, formats);
+  }
+
+  return formats;
+}
+
+/** The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. */
+export function formatTimelineRange(range: TimelineRange, locale = 'en-US'): string {
   const first = range.days[0];
   const last = range.days.at(-1) ?? first;
-  const from = labelFormats[first.slice(0, 4) === last.slice(0, 4) ? 'short' : 'long'];
+  const formats = getLabelFormats(locale);
+  const from = formats[first.slice(0, 4) === last.slice(0, 4) ? 'short' : 'long'];
 
-  return `${from.format(new Date(`${first}T12:00:00Z`))} – ${labelFormats.long.format(new Date(`${last}T12:00:00Z`))}`;
+  return `${from.format(new Date(`${first}T12:00:00Z`))} – ${formats.long.format(new Date(`${last}T12:00:00Z`))}`;
 }
 
 /**
@@ -161,17 +219,29 @@ export function getItemDays(
   return last < first ? { first, last: first } : { first, last };
 }
 
+/** How `layoutTimelineBars` packs bars into rows. */
+export type TimelineLayoutOptions<T extends TimelineItem> = {
+  dateOnly?: TimelineDateOnly;
+  /** The fewest days a bar takes in its row, so a bar drawn wider than its days can't cover the next. */
+  minDays?: number;
+  /** Stack bars in the order given, such as a configured sort, not by start date. */
+  ordered?: boolean;
+  /**
+   * The days a bar takes in its row, given its visible length in days, such as room for a label
+   * beside it. A later bar can only use the row after that.
+   */
+  reserve?: (item: T, days: number) => number;
+};
+
 /**
  * Places items on the range and packs each into the first row where it overlaps nothing. A bar
- * takes at least `minDays` days of its row, so a bar drawn wider than its days can't cover the next.
- * Items pack by start date, or in the order given when `ordered` is set, such as a configured sort.
+ * takes at least `minDays` days of its row, or what `reserve` asks for. Items pack by start date,
+ * or in the order given when `ordered` is set.
  */
 export function layoutTimelineBars<T extends TimelineItem>(
   items: T[],
   range: TimelineRange,
-  dateOnly: TimelineDateOnly = {},
-  minDays = 1,
-  ordered = false,
+  { dateOnly = {}, minDays = 1, ordered = false, reserve }: TimelineLayoutOptions<T> = {},
 ): { bars: TimelineBar<T>[]; rows: number } {
   const origin = range.days[0];
   const count = range.days.length;
@@ -189,9 +259,11 @@ export function layoutTimelineBars<T extends TimelineItem>(
 
   const rows: TimelineSpan[][] = [];
   const bars = placed.map(({ first, item, last }) => {
-    const span = { first, last: Math.max(last, first + minDays - 1) };
+    const shown = { first: Math.max(0, first), last: Math.min(count - 1, last) };
+    const taken = Math.max(minDays, reserve?.(item, shown.last - shown.first + 1) ?? 0);
+    const span = { first: shown.first, last: Math.max(shown.last, shown.first + taken - 1) };
     let row = rows.findIndex((spans) =>
-      spans.every((taken) => taken.last < span.first || taken.first > span.last),
+      spans.every((other) => other.last < span.first || other.first > span.last),
     );
 
     if (row === -1) row = rows.push([]) - 1;
@@ -200,14 +272,42 @@ export function layoutTimelineBars<T extends TimelineItem>(
     return {
       clippedEnd: last >= count,
       clippedStart: first < 0,
-      first: Math.max(0, first),
+      ...shown,
       item,
-      last: Math.min(count - 1, last),
       row,
     };
   });
 
   return { bars, rows: rows.length };
+}
+
+/** The two weekdays shaded as the weekend: Saturday and Sunday, or Friday and Saturday when weeks start on Saturday. */
+export function getWeekendDays(weekStartsOn: number = 0): [number, number] {
+  return weekStartsOn === 6 ? [5, 6] : [6, 0];
+}
+
+/**
+ * Where the now line sits, in days from the range's start: the current time of day within today
+ * by day, and the middle of today's column otherwise. Undefined when today isn't in the range.
+ */
+export function getNowOffset({
+  days,
+  mode,
+  now,
+  timeZone,
+}: {
+  days: string[];
+  mode: TimelineMode;
+  now: number;
+  timeZone: string;
+}): number | undefined {
+  const zoned = new TZDate(now, timeZone);
+  const index = days.indexOf(format(zoned, 'yyyy-MM-dd'));
+
+  if (index < 0) return undefined;
+  if (mode !== 'day') return index + 0.5;
+
+  return index + (zoned.getHours() * 60 + zoned.getMinutes()) / 1440;
 }
 
 /** The day index under a pointer, clamped to the track. */

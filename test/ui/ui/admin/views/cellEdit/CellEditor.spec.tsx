@@ -23,6 +23,7 @@ vi.mock('@payloadcms/ui', () => {
       />
     ),
     useAuth: () => ({ user: { id: 1 } }),
+    usePreferences: () => ({ syncPreference: vi.fn() }),
     useConfig: () => ({
       config: { routes: { api: '/api' } },
       getEntityConfig: () => ({ slug: 'things' }),
@@ -57,7 +58,11 @@ const priority = {
   type: 'select',
 } as ClientField;
 
-async function renderEditor({ initialText, menu }: { initialText?: string; menu?: boolean } = {}) {
+async function renderEditor({
+  initialText,
+  menu,
+  values,
+}: { initialText?: string; menu?: boolean; values?: Record<string, unknown> } = {}) {
   const onDone = vi.fn();
   const onSaved = vi.fn();
   const table = document.createElement('table');
@@ -77,6 +82,7 @@ async function renderEditor({ initialText, menu }: { initialText?: string; menu?
       parentPath=""
       path={menu ? 'priority' : 'title'}
       permissions={undefined}
+      values={values}
     />,
     { container: row.insertCell() },
   );
@@ -103,6 +109,19 @@ describe('CellEditor keys', () => {
     mocks.modified = false;
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
+  });
+
+  it('opens from the row at once, but still primes the record preferences so the form never fetches them', async () => {
+    await renderEditor({ values: { title: 'a' } });
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/payload-preferences/collection-things-1',
+        expect.objectContaining({ credentials: 'include' }),
+      ),
+    );
+
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('cancels on Esc', async () => {

@@ -4,23 +4,54 @@ import { format } from 'date-fns';
 
 import { type CalendarMode, parseCalendarDate } from './core/index.js';
 
-export function CalendarHeader({
+/** The header's Previous, Today and Next words, translated by the app; English when left out. */
+export type CalendarHeaderLabels = {
+  next?: string;
+  previous?: string;
+  today?: string;
+};
+
+type HeaderMode = CalendarMode | 'quarter';
+
+const LABELS: Record<HeaderMode | 'fit', string> = {
+  day: 'Day',
+  fit: 'Fit to tasks',
+  month: 'Month',
+  quarter: 'Quarter',
+  week: 'Week',
+};
+
+export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   date,
   label,
+  labels,
   mode,
-  modes = ['month', 'week', 'day'],
+  modeLabels,
+  modes = ['month', 'week', 'day'] as TMode[],
   navigate,
+  onFit,
   setMode,
   timeZone = 'UTC',
+  todayShown = false,
+  todayOutside = false,
 }: {
   date: string;
   /** Replaces the date label, for views that show a range. */
   label?: string;
-  mode: CalendarMode;
-  modes?: CalendarMode[];
+  labels?: CalendarHeaderLabels;
+  mode: TMode;
+  /** Translated button labels. @default 'Day', 'Week', 'Month', 'Quarter' and 'Fit to tasks' */
+  modeLabels?: Partial<Record<TMode | 'fit', string>>;
+  modes?: TMode[];
   navigate: (direction: 'next' | 'previous' | 'today') => void;
-  setMode?: (mode: CalendarMode) => void;
+  /** Shows a Fit button after the arrows, which fits the view to the work. */
+  onFit?: () => void;
+  setMode?: (mode: TMode) => void;
   timeZone?: string;
+  /** Today is already on screen, so the Today button has nothing to do. */
+  todayShown?: boolean;
+  /** Marks Today with a dot when today isn't in view, so it's clear the button moves the view. */
+  todayOutside?: boolean;
 }) {
   const zoned = parseCalendarDate(date, timeZone);
   const title = label ?? format(zoned, mode === 'day' ? 'EEEE, MMMM d, yyyy' : 'MMMM yyyy');
@@ -29,37 +60,58 @@ export function CalendarHeader({
     <header className="frog-calendar__header">
       <div className="frog-calendar__navigation">
         <button
-          aria-label="Previous"
+          aria-label={labels?.previous ?? 'Previous'}
           className="fb-slide-left-1"
           onClick={() => navigate('previous')}
           type="button"
         >
           ‹
         </button>
-        <button className="fb-slide-up-1" onClick={() => navigate('today')} type="button">
-          Today
+        <button
+          aria-disabled={todayShown || undefined}
+          className={`frog-calendar__today fb-slide-up-1${todayOutside ? ' frog-calendar__today--away' : ''}`}
+          onClick={() => {
+            if (!todayShown) navigate('today');
+          }}
+          type="button"
+        >
+          {labels?.today ?? 'Today'}
         </button>
         <button
-          aria-label="Next"
+          aria-label={labels?.next ?? 'Next'}
           className="fb-slide-right-1"
           onClick={() => navigate('next')}
           type="button"
         >
           ›
         </button>
-      </div>
-      <strong>{title}</strong>
-      <div className="frog-calendar__modes">
-        {modes.map((candidate) => (
+        {onFit ? (
           <button
-            aria-pressed={candidate === mode}
-            key={candidate}
-            onClick={() => setMode?.(candidate)}
+            aria-label={modeLabels?.fit ?? LABELS.fit}
+            className="fb-slide-up-1 frog-calendar__fit"
+            onClick={onFit}
+            title={modeLabels?.fit ?? LABELS.fit}
             type="button"
           >
-            {candidate}
+            ⤢
           </button>
-        ))}
+        ) : null}
+      </div>
+      <strong>{title}</strong>
+      <div className="frog-calendar__modes" role="group">
+        {modes.length > 1
+          ? modes.map((candidate) => (
+              <button
+                aria-pressed={candidate === mode}
+                className="fb-slide-none"
+                key={candidate}
+                onClick={() => setMode?.(candidate)}
+                type="button"
+              >
+                {modeLabels?.[candidate] ?? LABELS[candidate]}
+              </button>
+            ))
+          : null}
       </div>
     </header>
   );
