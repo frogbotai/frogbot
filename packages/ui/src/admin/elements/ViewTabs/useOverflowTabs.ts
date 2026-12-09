@@ -1,6 +1,6 @@
 'use client';
 
-import { type RefObject, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import { splitTabs } from './splitTabs.js';
 
@@ -8,18 +8,19 @@ import { splitTabs } from './splitTabs.js';
  * Measures a tab row and returns the indexes of the tabs that fit and those that go into `More`.
  * The row renders every tab once in a hidden measuring strip (`[data-measure-tab]`, then
  * `[data-measure-more]`), so widths are known before anything is hidden, and measures again when
- * the row resizes.
+ * the row resizes. Pass the row and strip elements themselves (from callback refs), so a row that
+ * remounts, as it does after a trip through the phone menu, is measured and observed again.
  */
 export function useOverflowTabs({
   activeIndex,
   count,
-  rowRef,
-  stripRef,
+  row,
+  strip,
 }: {
   activeIndex: number;
   count: number;
-  rowRef: RefObject<HTMLElement | null>;
-  stripRef: RefObject<HTMLElement | null>;
+  row: HTMLElement | null;
+  strip: HTMLElement | null;
 }): { hidden: number[]; shown: number[] } {
   const [split, setSplit] = useState(() => ({
     hidden: [] as number[],
@@ -27,9 +28,6 @@ export function useOverflowTabs({
   }));
 
   useLayoutEffect(() => {
-    const row = rowRef.current;
-    const strip = stripRef.current;
-
     if (!row || !strip) return;
 
     const measure = () => {
@@ -62,7 +60,7 @@ export function useOverflowTabs({
     observer.observe(strip);
 
     return () => observer.disconnect();
-  }, [activeIndex, count, rowRef, stripRef]);
+  }, [activeIndex, count, row, strip]);
 
   return split;
 }

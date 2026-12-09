@@ -3,6 +3,7 @@ import type { ClientField } from 'payload';
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildSubtotalRequest,
   buildSummaryRequest,
   formatSummary,
   getSummaryLabel,
@@ -185,8 +186,8 @@ describe('list summary', () => {
     it("keys each group's totals like the list's groups, with no value as its own group", () => {
       const read = readSubtotals(
         [
-          { group: { stage: 'won' }, values: { amount: 30 } },
-          { group: { stage: null }, values: { amount: 5 } },
+          { group: { stage: 'won' }, values: { 'v:amount': 30 } },
+          { group: { stage: null }, values: { 'v:amount': 5 } },
         ],
         'stage',
       );
@@ -194,6 +195,27 @@ describe('list summary', () => {
       expect(read?.tooMany).toBe(false);
       expect(read?.byGroup.get('string:won')).toEqual({ amount: 30 });
       expect(read?.byGroup.get('null')).toEqual({ amount: 5 });
+    });
+
+    it('names grouped values so a total of the group field itself is allowed', () => {
+      const request = buildSubtotalRequest(
+        { draft: true, values: { amount: { sum: 'amount' }, stage: { count: true } } },
+        'stage',
+      );
+
+      expect(request).toEqual({
+        draft: true,
+        groupBy: 'stage',
+        limit: 51,
+        values: { 'v:amount': { sum: 'amount' }, 'v:stage': { count: true } },
+      });
+
+      expect(
+        readSubtotals(
+          [{ group: { stage: 'won' }, values: { 'v:stage': 3 } }],
+          'stage',
+        )?.byGroup.get('string:won'),
+      ).toEqual({ stage: 3 });
     });
 
     it('marks more than 50 groups as too many to total', () => {

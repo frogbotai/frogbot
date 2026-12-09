@@ -4,13 +4,14 @@ import { type RefObject, useEffect } from 'react';
 
 const HOLD = 500;
 const SLOP = 10;
-const PHONE = '(max-width: 768px)';
+const PHONE = '(max-width: 767px)';
 
 /**
  * Long-pressing a phone row selects it, the way phone lists enter selection mode; the row's
  * checkboxes then show until nothing is selected, and a tap toggles a row instead of opening it.
  * The click that ends the press doesn't open the row: clicks are caught on the window, ahead of the
- * record links' document listener.
+ * record links' document listener. A press that ends with no click (a slide, a cancelled touch)
+ * stops swallowing at the next touch, wherever it lands.
  */
 export function usePhoneSelect(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
@@ -43,6 +44,10 @@ export function usePhoneSelect(ref: RefObject<HTMLElement | null>, enabled: bool
         swallow = true;
         navigator.vibrate?.(10);
       }, HOLD);
+    };
+
+    const onAnyPointerDown = () => {
+      swallow = false;
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -85,6 +90,7 @@ export function usePhoneSelect(ref: RefObject<HTMLElement | null>, enabled: bool
     container.addEventListener('pointermove', onPointerMove);
     container.addEventListener('pointerup', cancel);
     container.addEventListener('pointercancel', cancel);
+    window.addEventListener('pointerdown', onAnyPointerDown, true);
     window.addEventListener('click', onClick, true);
     container.addEventListener('contextmenu', onContextMenu);
 
@@ -94,6 +100,7 @@ export function usePhoneSelect(ref: RefObject<HTMLElement | null>, enabled: bool
       container.removeEventListener('pointermove', onPointerMove);
       container.removeEventListener('pointerup', cancel);
       container.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('pointerdown', onAnyPointerDown, true);
       window.removeEventListener('click', onClick, true);
       container.removeEventListener('contextmenu', onContextMenu);
     };

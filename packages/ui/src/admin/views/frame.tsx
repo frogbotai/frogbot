@@ -258,7 +258,11 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
   const viewDefaults: ViewDefaults = {
     groupBy: view?.groupBy,
     groupRequired: view?.type === 'board',
-    sort: sortString(view?.defaultSort ?? collectionConfig.defaultSort),
+    sort: sortString(
+      view?.type === 'board'
+        ? view.defaultSort
+        : (view?.defaultSort ?? collectionConfig.defaultSort),
+    ),
   };
 
   return {

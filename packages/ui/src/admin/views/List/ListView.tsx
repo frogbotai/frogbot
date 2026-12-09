@@ -26,7 +26,7 @@ import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
 import { getGroupsPreferenceKey, resolveViewColumnPreferences } from '../preferences.js';
 import { isRecordDone } from '../records/state.js';
-import { viewConfigValues } from '../viewBase.js';
+import { fingerprint, viewConfigValues } from '../viewBase.js';
 import {
   clearStoredKeys,
   clearStoredLimit,
@@ -330,8 +330,9 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     const addSetup = resolveInlineAdd({
       canCreate: clientProps.hasCreatePermission && clientProps.viewType !== 'trash',
       collectionConfig,
-      enabled: view.inlineAdd !== false,
+      enabled: view.inlineAdd !== false && !inDrawer,
       permissions: permissions?.collections?.[collectionSlug],
+      user,
       where: combineWhereConstraints([query.where as Where | undefined, clientProps.baseFilter]),
     });
 
@@ -531,6 +532,13 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
           ...summary,
           ...(summaryBase ? { base: summaryBase } : {}),
           ...(summaryGroupBy ? { groupBy: summaryGroupBy } : {}),
+          page: (data as { page?: number } | undefined)?.page,
+          version: fingerprint({
+            counts: grouped?.counts,
+            rows,
+            totalDocs:
+              grouped?.totalDocs ?? (data as { totalDocs?: number } | undefined)?.totalDocs,
+          }),
         }
       }
       viewSlug={view?.slug}
