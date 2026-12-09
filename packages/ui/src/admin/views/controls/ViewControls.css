@@ -264,7 +264,7 @@
   .fb-display__column {
     display: flex;
     align-items: center;
-    gap: var(--spacer-0-5);
+    gap: var(--spacer-1);
   }
 
   .fb-display__column > .popup-button-list__button {
