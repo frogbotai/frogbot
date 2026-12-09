@@ -1,3 +1,6 @@
+import { LABEL_GAP } from './labels.js';
+import { BAR_HEIGHT, ROW_HEIGHT, TRACK_PADDING } from './trackGeometry.js';
+
 /**
  * The part of the timeline's scroll box on screen, in px of its content, and the band column's
  * width as drawn, which covers the left of it. Zero sizes mean unmeasured.
@@ -62,4 +65,21 @@ export function isInWindow(
     bar.right >= window.left &&
     bar.left <= window.right
   );
+}
+
+/** Whether a laid-out bar, with its outside label, is in the window; `top` is its band's track top. */
+export function isBarInWindow(
+  window: TimelineWindow | undefined,
+  bar: { labelRoom: number; left: number; outside?: boolean; row: number; width: number },
+  top: number,
+): boolean {
+  const rowTop = top + TRACK_PADDING + bar.row * ROW_HEIGHT;
+  const label = bar.outside && bar.labelRoom > 0 ? LABEL_GAP + bar.labelRoom : 0;
+
+  return isInWindow(window, {
+    bottom: rowTop + BAR_HEIGHT,
+    left: bar.left,
+    right: bar.left + bar.width + label,
+    top: rowTop,
+  });
 }
