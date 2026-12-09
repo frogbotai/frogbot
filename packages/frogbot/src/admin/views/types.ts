@@ -12,40 +12,100 @@ type WithoutPayload<T> = Omit<T, 'payload'>;
 
 type WithoutPayloadOrGlobal<T> = Omit<T, 'globalConfig' | 'payload'>;
 
+/** Decides whether the signed-in user sees a view. A view nobody can see is left out of the tabs. */
 export type ViewAccess = (args: { req: FrogBotRequest }) => boolean | Promise<boolean>;
 
 /** The view's fixed filter. Plain data, so a view can be stored as a record. */
 export type ViewFilter = Where;
 
+/** The component slots every view type takes. */
 export type ViewComponents = {
+  /** Buttons in the view's header, beside the title. Only the first view's show on the list. */
   actions?: FrogBotComponent[];
+  /** Below the view. */
   afterView?: FrogBotComponent[];
+  /** Above the view, under its controls. */
   beforeView?: FrogBotComponent[];
+  /** Items in the view's ⋯ menu. */
   menuItems?: FrogBotComponent[];
-  /** Replaces the empty state shown when the view has no records. */
+  /**
+   * Replaces every empty state the view shows: no records yet, nothing matching the search or
+   * filters, or nothing in the range.
+   * @default a message that says why, with one next step
+   */
   NoResults?: FrogBotComponent;
+  /** Controls in the view's toolbar, before Filters. */
   toolbar?: FrogBotComponent[];
 };
 
+/** The slot of the views that load their records in the browser: board, calendar and timeline. */
+export type LoadingComponents = {
+  /**
+   * Replaces the view's skeleton while its first records load.
+   * @default the view's own skeleton
+   */
+  Loading?: FrogBotComponent;
+};
+
+/** How many records a page holds, for the views that page: list, board and gallery. */
 export type ViewPagination = {
+  /**
+   * Records per page (list, gallery) or per column page (board) for a user who hasn't picked.
+   * @default 50 (gallery: 25)
+   */
   defaultLimit?: number;
+  /**
+   * The page sizes people can pick on the list. Must include `defaultLimit`.
+   * @default Payload's [5, 10, 25, 50, 100]
+   */
   limits?: number[];
 };
 
-type ViewConfig = {
+/** The keys every view type takes. */
+export type ViewConfig = {
+  /**
+   * Who sees the view. Runs on the server for each request.
+   * @default everyone who can read the collection
+   */
   access?: ViewAccess;
+  /**
+   * The fields the view shows by default: list columns, card and chip lines, or a timeline bar's
+   * tooltip, in order. People can change them; their choice is saved per user and view.
+   * @default the collection's first fields
+   * @example ['title', 'assignee', 'dueDate']
+   */
   defaultFields?: string[];
+  /**
+   * The order records open in, as a field name with `-` for descending. A list and board's
+   * sort control starts here; a timeline orders the bars within each band by it.
+   * @default Payload's default sort
+   * @example '-createdAt'
+   */
   defaultSort?: Sort;
+  /**
+   * A fixed filter ANDed into everything the view loads, on top of the person's own filters.
+   * Plain data: a `Where` object, never a function.
+   * @example { status: { not_equals: 'archived' } }
+   */
   filter?: ViewFilter;
+  /** The view's tab icon, by name. @default the view type's icon */
   icon?: AdminIcon;
+  /** The view's tab label. @default the view type, such as `Board` */
   label?: string;
-  pagination?: ViewPagination;
+  /**
+   * The view's URL segment, unique within the collection. `edit` is reserved, and `list` is kept
+   * for the list view.
+   * @default the view type, such as `board`
+   */
   slug?: string;
 };
 
 export type ListView = ViewConfig & {
+  /** Components that fill the view's slots or replace its parts. */
   components?: ViewComponents & {
+    /** Below the table. */
     afterTable?: FrogBotComponent[];
+    /** Above the table. */
     beforeTable?: FrogBotComponent[];
   };
   /**
@@ -53,15 +113,22 @@ export type ListView = ViewConfig & {
    * column of a supported type editable; an array names the fields (names or dot paths) that are.
    * Text, textarea, email, number, select, checkbox, date, single relationships and FrogBot's
    * field kinds edit in the cell; other fields, `hasMany` fields and the linked first column open
-   * the record. Off by default.
+   * the record.
+   * @default false
    */
   editable?: boolean | string[];
-  /** The field the list opens grouped by, as on a board. A person's own grouping wins. */
+  /**
+   * The field the list opens grouped by, as on a board. A person's own grouping wins.
+   * @default not grouped
+   */
   groupBy?: string;
+  /** Rows per page and the sizes people can pick. */
+  pagination?: ViewPagination;
   /**
    * Each column's default footer total, keyed by field path, such as `{ amount: 'sum' }`. Number
    * fields take every operation, date fields `count`, `min` and `max`, other fields `count`.
    * People can change a column's total; their choice is saved per user and view.
+   * @default no totals
    */
   summary?: Record<string, SummaryOperation>;
   type: 'list';
@@ -70,81 +137,169 @@ export type ListView = ViewConfig & {
 /** The keys every view that draws cards shares: board and gallery. */
 export type CardViewConfig = {
   /**
-   * Card image for this view only.
-   * - string: an upload field, overriding the collection's `useAsThumbnail`.
-   * - false: no image on this view's cards.
-   * - not set (default): the collection's `useAsThumbnail`, with Payload's defaults.
+   * Card image for this view only: an upload field, overriding the collection's `useAsThumbnail`,
+   * or `false` for no image on this view's cards.
+   * @default the collection's `useAsThumbnail`
    */
   useAsThumbnail?: false | string;
-  /** 'cover' (default) fills and crops, for photos. 'contain' fits without cropping, for logos. */
+  /**
+   * `cover` fills and crops, for photos; `contain` fits without cropping, for logos.
+   * @default 'cover'
+   */
   thumbnailFit?: 'contain' | 'cover';
 };
 
 export type BoardView = ViewConfig &
   CardViewConfig & {
-    components?: ViewComponents & {
-      afterColumns?: FrogBotComponent[];
-      beforeColumns?: FrogBotComponent[];
-      /** Replaces each card's body. It receives the document as `row`. */
-      Card?: FrogBotComponent;
-      ColumnHeader?: FrogBotComponent;
-    };
+    /**
+     * Column values collapsed to a strip for a user who hasn't chosen. Their own choice then wins
+     * until "Reset to default".
+     * @default none
+     * @example ['done']
+     */
+    collapsed?: string[];
+    /**
+     * A select or radio field whose option color marks each card's left edge. Same key as the
+     * calendar and timeline.
+     * @default no mark
+     */
+    color?: string;
+    /** Components that fill the view's slots or replace its parts. */
+    components?: ViewComponents &
+      LoadingComponents & {
+        /** After the last column. */
+        afterColumns?: FrogBotComponent[];
+        /** Before the first column. */
+        beforeColumns?: FrogBotComponent[];
+        /** Replaces each card's body. It receives the document as `row`. */
+        Card?: FrogBotComponent;
+        /** Replaces each column header. It receives `column` and `count`. */
+        ColumnHeader?: FrogBotComponent;
+      };
+    /**
+     * The field each card's column comes from: a select, radio, checkbox, single relationship or
+     * another groupable field. People can switch it.
+     * @default none; the board asks the person to pick a field
+     */
     groupBy?: string;
+    /** Cards per column page; more load as a column scrolls. */
+    pagination?: ViewPagination;
     type: 'board';
   };
 
 export type GalleryView = ViewConfig &
   CardViewConfig & {
+    /** Components that fill the view's slots or replace its parts. */
     components?: ViewComponents & {
+      /** After the cards. */
       afterCards?: FrogBotComponent[];
+      /** Before the cards. */
       beforeCards?: FrogBotComponent[];
       /** Replaces each card's body. It receives the document as `row`. */
       Card?: FrogBotComponent;
     };
+    /** Cards per page. */
+    pagination?: ViewPagination;
     type: 'gallery';
   };
 
 export type CalendarMode = 'day' | 'month' | 'week';
 
 export type CalendarView = ViewConfig & {
+  /**
+   * A select or radio field whose option colors tint each event.
+   * @default no tint
+   */
   color?: string;
-  components?: ViewComponents & {
-    afterCalendar?: FrogBotComponent[];
-    beforeCalendar?: FrogBotComponent[];
-    Event?: FrogBotComponent;
-  };
+  /** Components that fill the view's slots or replace its parts. */
+  components?: ViewComponents &
+    LoadingComponents & {
+      /** Below the calendar. */
+      afterCalendar?: FrogBotComponent[];
+      /** Above the calendar. */
+      beforeCalendar?: FrogBotComponent[];
+      /** Replaces each event's body. It receives the document as `row`. */
+      Event?: FrogBotComponent;
+    };
+  /**
+   * The mode a user who hasn't chosen opens on. Must be one of `modes`.
+   * @default the first of `modes`
+   */
+  defaultMode?: CalendarMode;
+  /**
+   * The date field each event ends on. Without it, events have no length and can't be resized.
+   * @default none
+   */
   end?: string;
+  /**
+   * The modes people can switch between, in order.
+   * @default ['month', 'week', 'day']
+   */
   modes?: CalendarMode[];
+  /**
+   * Minutes a drag or resize snaps to.
+   * @default 30
+   */
   snap?: number;
+  /** The date field each event starts on. */
   start: string;
   type: 'calendar';
 };
 
-export type TimelineScale = 'day' | 'month' | 'week';
+export type TimelineMode = 'day' | 'month' | 'week';
 
 export type TimelineView = ViewConfig & {
-  /** A select or radio field whose option colors tint each bar. */
+  /**
+   * A select or radio field whose option colors tint each bar.
+   * @default no tint
+   */
   color?: string;
-  components?: ViewComponents & {
-    afterTimeline?: FrogBotComponent[];
-    beforeTimeline?: FrogBotComponent[];
-    /** Replaces each bar's body. It receives the document as `row`. */
-    Bar?: FrogBotComponent;
-  };
-  /** The date field each bar ends on. Without it, every bar is one day long. */
+  /** Components that fill the view's slots or replace its parts. */
+  components?: ViewComponents &
+    LoadingComponents & {
+      /** Below the timeline. */
+      afterTimeline?: FrogBotComponent[];
+      /** Above the timeline. */
+      beforeTimeline?: FrogBotComponent[];
+      /** Replaces each bar's body. It receives the document as `row`. */
+      Bar?: FrogBotComponent;
+    };
+  /**
+   * The mode a user who hasn't chosen opens on. Must be one of `modes`.
+   * @default the first of `modes`
+   */
+  defaultMode?: TimelineMode;
+  /**
+   * The date field each bar ends on. Without it, every bar is one day long.
+   * @default none
+   */
   end?: string;
-  /** The field the timeline splits into bands, as on a board. */
+  /**
+   * The field the timeline splits into bands, as on a board.
+   * @default one band
+   */
   groupBy?: string;
-  /** The zoom levels people can switch between, in order; the first opens. Default `['week', 'month', 'day']`. */
-  scales?: TimelineScale[];
+  /**
+   * The zoom levels people can switch between, in order: `day` shows two weeks by day, `week`
+   * eight weeks by week, `month` a few months by month.
+   * @default ['week', 'month', 'day']
+   */
+  modes?: TimelineMode[];
   /** The date field each bar starts on. */
   start: string;
   type: 'timeline';
 };
 
 export type CustomView = ViewConfig & {
+  /** The component that renders the view. */
   component: FrogBotComponent;
+  /** Components that fill the view's slots or replace its parts. */
   components?: ViewComponents;
+  /**
+   * `false` renders the component as the whole page, without the shared header, tabs and
+   * controls. It must then be the collection's only view.
+   * @default true
+   */
   shell?: boolean;
   type: 'custom';
 };

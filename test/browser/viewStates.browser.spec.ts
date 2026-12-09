@@ -21,7 +21,7 @@ const views = {
   },
   timeline: {
     item: (page: Page) => page.locator('.frog-timeline__bar', { hasText: 'Plan the launch' }),
-    path: `/collections/${tasksSlug}/timeline?scale=week&date=${now}`,
+    path: `/collections/${tasksSlug}/timeline?mode=week&date=${now}`,
   },
 };
 

@@ -164,12 +164,14 @@ export function getItemDays(
 /**
  * Places items on the range and packs each into the first row where it overlaps nothing. A bar
  * takes at least `minDays` days of its row, so a bar drawn wider than its days can't cover the next.
+ * Items pack by start date, or in the order given when `ordered` is set, such as a configured sort.
  */
 export function layoutTimelineBars<T extends TimelineItem>(
   items: T[],
   range: TimelineRange,
   dateOnly: TimelineDateOnly = {},
   minDays = 1,
+  ordered = false,
 ): { bars: TimelineBar<T>[]; rows: number } {
   const origin = range.days[0];
   const count = range.days.length;
@@ -183,13 +185,17 @@ export function layoutTimelineBars<T extends TimelineItem>(
     return [{ first, item, last }];
   });
 
-  placed.sort((a, b) => a.first - b.first || b.last - a.last);
+  if (!ordered) placed.sort((a, b) => a.first - b.first || b.last - a.last);
 
-  const rowEnds: number[] = [];
+  const rows: TimelineSpan[][] = [];
   const bars = placed.map(({ first, item, last }) => {
-    let row = rowEnds.findIndex((end) => end < first);
-    if (row === -1) row = rowEnds.length;
-    rowEnds[row] = Math.max(last, first + minDays - 1);
+    const span = { first, last: Math.max(last, first + minDays - 1) };
+    let row = rows.findIndex((spans) =>
+      spans.every((taken) => taken.last < span.first || taken.first > span.last),
+    );
+
+    if (row === -1) row = rows.push([]) - 1;
+    rows[row]?.push(span);
 
     return {
       clippedEnd: last >= count,
@@ -201,7 +207,7 @@ export function layoutTimelineBars<T extends TimelineItem>(
     };
   });
 
-  return { bars, rows: rowEnds.length };
+  return { bars, rows: rows.length };
 }
 
 /** The day index under a pointer, clamped to the track. */

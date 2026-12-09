@@ -67,10 +67,18 @@ describe('record panel fields', () => {
   });
 
   it('defaults the properties to the sidebar fields, and keeps configured ones in order', () => {
-    expect(resolvePropertyPaths(collection({}), { width: 560 })).toEqual(['status']);
+    expect(resolvePropertyPaths(collection({}), { hidden: [], width: 560 })).toEqual(['status']);
     expect(
-      resolvePropertyPaths(collection({}), { properties: ['due', 'status'], width: 560 }),
+      resolvePropertyPaths(collection({}), {
+        hidden: [],
+        properties: ['due', 'status'],
+        width: 560,
+      }),
     ).toEqual(['due', 'status']);
+  });
+
+  it('leaves hidden fields out of the default properties', () => {
+    expect(resolvePropertyPaths(collection({}), { hidden: ['status'], width: 560 })).toEqual([]);
   });
 
   it('edits only a text-like useAsTitle in place', () => {
@@ -80,12 +88,18 @@ describe('record panel fields', () => {
     expect(resolveTitlePath(collection({}))).toBeUndefined();
   });
 
-  it('reads the panel settings from the client config, on by default', () => {
-    expect(getPanelSettings(collection({}))).toEqual({ properties: undefined, width: 560 });
+  it('reads the panel settings from the client config, on by default, every default filled', () => {
+    expect(getPanelSettings(collection({}))).toEqual({
+      hidden: [],
+      properties: undefined,
+      width: 560,
+    });
     expect(getPanelSettings(collection({ custom: { frogbot: { panel: false } } }))).toBe(false);
     expect(
-      getPanelSettings(collection({ custom: { frogbot: { panel: { width: 700 } } } })),
-    ).toEqual({ properties: undefined, width: 700 });
+      getPanelSettings(
+        collection({ custom: { frogbot: { panel: { hidden: ['notes'], width: 700 } } } }),
+      ),
+    ).toEqual({ hidden: ['notes'], properties: undefined, width: 700 });
   });
 
   it('keeps a dragged width between 400 and 960 px', () => {

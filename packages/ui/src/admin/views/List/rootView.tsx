@@ -1,5 +1,5 @@
 import { renderListView } from '@payloadcms/ui/views/List';
-import type { CollectionView } from 'frogbot';
+import { type CollectionView, LIST_DEFAULT_LIMIT } from 'frogbot';
 import type { AdminViewServerProps, ListQuery, ListViewServerProps } from 'payload';
 import type { ReactNode } from 'react';
 
@@ -59,7 +59,7 @@ export async function resolveListRouteQuery(
   const view = getRuntimeViews({ collectionConfig }).find(({ type }) => type === 'list');
   if (view?.type !== 'list') return;
 
-  const defaultLimit = collectionConfig.admin.pagination?.defaultLimit || 10;
+  const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
   const { query } = await resolveViewSetup({
     collectionSlug: collectionConfig.slug,
     defaultLimit,

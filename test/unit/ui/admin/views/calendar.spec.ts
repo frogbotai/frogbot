@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isDateOnly,
+  pickModes,
   resolveCalendarDate,
   resolveCalendarMode,
   resolveEventColor,
@@ -26,6 +27,16 @@ describe('collection calendar', () => {
       resolveCalendarMode({ configuredModes: ['month', 'week'], preferenceMode: 'week' }),
     ).toBe('week');
     expect(resolveCalendarMode({ configuredModes: ['day', 'week'] })).toBe('day');
+    expect(resolveCalendarMode({ configuredModes: ['day', 'week'], defaultMode: 'week' })).toBe(
+      'week',
+    );
+    expect(
+      resolveCalendarMode({
+        configuredModes: ['day', 'week'],
+        defaultMode: 'week',
+        preferenceMode: 'day',
+      }),
+    ).toBe('day');
   });
 
   it('resolves date from URL, preference, then today', () => {
@@ -116,5 +127,15 @@ describe('collection calendar', () => {
         timeZone: 'UTC',
       }),
     ).toMatchObject({ start: '2026-09-10T23:30:00.000Z' });
+  });
+
+  it('keeps only valid modes from a config that only warned in production', () => {
+    const fallback = ['week', 'month', 'day'] as const;
+
+    expect(pickModes('week', fallback)).toEqual(['week', 'month', 'day']);
+    expect(pickModes(['quarter', 'day', 'day'], fallback)).toEqual(['day']);
+    expect(pickModes(['quarter'], fallback)).toEqual(['week', 'month', 'day']);
+    expect(pickModes(undefined, fallback)).toEqual(['week', 'month', 'day']);
+    expect(pickModes(['month', 'week'], fallback)).toEqual(['month', 'week']);
   });
 });

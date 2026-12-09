@@ -7,11 +7,13 @@ import {
   useListQuery,
   useTableColumns,
 } from '@payloadcms/ui';
+import type { OptionColor } from 'frogbot';
 import type { PopulateType } from 'payload';
 import { type ComponentType, useMemo, useRef } from 'react';
 
 import { Board, type BoardColumnState } from '../../../board/Board.js';
 import { BoardAddButton, InlineAddCard } from '../../../board/InlineAddCard.js';
+import { resolveEventColor } from '../Calendar/data.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
 import { appendQuery, getPath, setPath } from '../cells.js';
 import { adjustGroupCount, getGroupValueKey } from '../groups/keys.js';
@@ -34,11 +36,14 @@ export type BoardViewClientProps = {
   Card?: ComponentType<{ disabled: boolean; row: Row }>;
   ColumnHeader?: ComponentType<{ column: ResolvedGroup; count: number }>;
   collectionSlug: string;
+  /** A select or radio field whose option color marks each card's left edge. */
+  color?: string;
   columnState: BoardColumnState;
   columns: ResolvedGroup[];
   filter?: Record<string, unknown>;
   groupBy: string;
   limit: number;
+  optionColors?: Record<string, OptionColor>;
   orderField: string;
   /** Payload's `populate` for the card image's upload field. */
   populate?: PopulateType;
@@ -270,9 +275,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
     <RelationshipProvider>
       <div className="collection-board">
         {states.status}
-        {states.error}
-        {states.empty}
-        {states.error ? null : (
+        {states.overlay}
+        {states.covering ? null : (
           <Board
             allowReorder={isManual}
             columnState={boardColumns}
@@ -341,6 +345,14 @@ export function BoardViewClient(props: BoardViewClientProps) {
                   collectionConfig={collectionConfig}
                   collectionSlug={props.collectionSlug}
                   disabled={!props.canUpdate}
+                  edge={
+                    props.color
+                      ? resolveEventColor({
+                          optionColors: props.optionColors,
+                          value: getPath(row, props.color),
+                        })
+                      : undefined
+                  }
                   onSave={(doc) => {
                     upsertRow(doc);
                     void totals.refresh();

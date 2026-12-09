@@ -1,8 +1,9 @@
+import { DndContext } from '@dnd-kit/core';
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { InlineAddCard } from '../../../packages/ui/src/board/InlineAddCard';
-import { Board, type BoardProps } from '../../../packages/ui/src/index';
+import { Board, BoardCard, type BoardProps } from '../../../packages/ui/src/index';
 
 type Row = { id: string; status?: string };
 
@@ -270,5 +271,25 @@ describe('Board column load states', () => {
     const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
 
     expect(done.querySelectorAll('.frog-board__skeleton')).toHaveLength(1);
+  });
+});
+
+describe('BoardCard edge', () => {
+  it('marks the left edge with the given color, and nothing without one', () => {
+    const { container } = render(
+      <DndContext>
+        <BoardCard edge="var(--color-red)" id="a">
+          a
+        </BoardCard>
+        <BoardCard id="b">b</BoardCard>
+      </DndContext>,
+    );
+
+    const card = (id: string) =>
+      container.querySelector<HTMLElement>(`.frog-board__card[data-record-id="${id}"]`);
+
+    expect(card('a')?.classList.contains('frog-board__card--edged')).toBe(true);
+    expect(card('a')?.style.getPropertyValue('--frog-board-card-edge')).toBe('var(--color-red)');
+    expect(card('b')?.classList.contains('frog-board__card--edged')).toBe(false);
   });
 });

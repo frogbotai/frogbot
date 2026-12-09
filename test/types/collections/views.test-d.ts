@@ -70,8 +70,12 @@ export const timeline: TimelineView = {
   end: 'dueDate',
   groupBy: 'project',
   color: 'status',
-  scales: ['week', 'month', 'day'],
+  modes: ['week', 'month', 'day'],
+  defaultMode: 'month',
+  defaultFields: ['title', 'status'],
+  defaultSort: '-priority',
   components: {
+    Loading: '/Loading#Loading',
     afterTimeline: ['/After#After'],
     beforeTimeline: ['/Before#Before'],
     Bar: '/TaskBar#TaskBar',
@@ -84,6 +88,54 @@ export const timelineNoStart: CollectionView = { type: 'timeline', end: 'dueDate
 export const timelineQuarter: CollectionView = {
   type: 'timeline',
   start: 'startDate',
-  // @ts-expect-error Scales are day, week and month.
-  scales: ['quarter'],
+  // @ts-expect-error Modes are day, week and month.
+  modes: ['quarter'],
+};
+
+export const board: CollectionView = {
+  type: 'board',
+  groupBy: 'status',
+  collapsed: ['done'],
+  color: 'priority',
+  pagination: { defaultLimit: 25, limits: [25, 50] },
+  components: { Loading: '/Loading#Loading' },
+};
+
+export const calendarModes: CollectionView = {
+  type: 'calendar',
+  start: 'due',
+  modes: ['week', 'day'],
+  defaultMode: 'day',
+};
+
+export const calendarPagination: CollectionView = {
+  type: 'calendar',
+  start: 'due',
+  // @ts-expect-error A calendar loads its whole range; it has no pages.
+  pagination: { defaultLimit: 25 },
+};
+
+export const timelineScales: CollectionView = {
+  type: 'timeline',
+  start: 'startDate',
+  // @ts-expect-error Scales are now modes.
+  scales: ['week'],
+};
+
+export const listSearchable: CollectionView = {
+  type: 'list',
+  // @ts-expect-error Search uses the collection's search config.
+  searchableFields: ['title'],
+};
+
+export const listLoading: CollectionView = {
+  type: 'list',
+  // @ts-expect-error The list renders on the server; it has no loading state.
+  components: { Loading: '/Loading#Loading' },
+};
+
+export const boardSummary: CollectionView = {
+  type: 'board',
+  // @ts-expect-error Summaries are a list footer.
+  summary: { amount: 'sum' },
 };

@@ -1,6 +1,12 @@
 import { expect, type Locator, type Page, type Request, test } from '@playwright/test';
 
-import { approvalsSlug, archivesSlug, photosSlug, storiesSlug } from './fixtures/question/shared';
+import {
+  approvalsSlug,
+  archivesSlug,
+  photosSlug,
+  storiesSlug,
+  tasksSlug,
+} from './fixtures/question/shared';
 
 type Story = { _order: string; id: number | string; status?: string | null; title: string };
 
@@ -250,6 +256,23 @@ test('offers no Add without create access', async ({ page }) => {
 
   await expect(column(page, 'Todo')).toBeVisible();
   await expect(page.locator('.frog-board__add')).toHaveCount(0);
+});
+
+test("marks each card's left edge with its color field's option color", async ({ page }) => {
+  await create(page, { status: 'done', title: 'Shipped' }, tasksSlug);
+  await create(page, { status: 'backlog', title: 'Someday' }, tasksSlug);
+  await page.goto(`/collections/${tasksSlug}/board`);
+
+  const card = (title: string) => page.locator('.frog-board__card', { hasText: title });
+  const edge = (title: string) =>
+    card(title).evaluate((element) =>
+      getComputedStyle(element).getPropertyValue('--frog-board-card-edge').trim(),
+    );
+
+  await expect(card('Shipped')).toHaveClass(/frog-board__card--edged/);
+  await expect(card('Someday')).toHaveClass(/frog-board__card--edged/);
+  expect(await edge('Shipped')).not.toBe(await edge('Someday'));
+  await expect(card('Shipped')).toHaveCSS('box-shadow', /inset/);
 });
 
 test('saves a reorder inside a column across a reload', async ({ page }) => {

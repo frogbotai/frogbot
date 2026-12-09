@@ -158,6 +158,7 @@ export default buildConfig({
           {
             type: 'board',
             groupBy: 'status',
+            color: 'status',
             defaultFields: [
               'status',
               'channel',
@@ -201,7 +202,8 @@ export default buildConfig({
             end: 'endsAt',
             groupBy: 'status',
             color: 'status',
-            scales: ['day', 'week', 'month'],
+            defaultFields: ['title', 'status'],
+            modes: ['day', 'week', 'month'],
           },
         ],
       },

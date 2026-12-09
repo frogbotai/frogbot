@@ -19,13 +19,15 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `end` | `string` | No | Dot path to the date field each bar ends on. Without it, every bar is one day long and can't be resized. |
 | `groupBy` | `string` | No | Dot path to the field that splits the timeline into bands. It takes the same fields as a [board's `groupBy`](/admin/collection-board). Without it, the timeline has one band. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each bar takes its option's color, and options without one are gray. |
-| `scales` | `TimelineScale[]` | No; `['week', 'month', 'day']` | Zoom levels people can switch between, in display order. The first opens by default. Each is `'day'`, `'week'` or `'month'`. |
+| `modes` | `TimelineMode[]` | No; `['week', 'month', 'day']` | Zoom levels people can switch between, in display order. Each is `'day'`, `'week'` or `'month'`. The address bar carries the current one as `?mode=`. |
+| `defaultMode` | `TimelineMode` | No; the first of `modes` | The zoom level a person who hasn't picked one opens on. Must be one of `modes`. |
 | `filter` | `Where` | No | Invisible base filter applied to every timeline query, as plain data. |
-| `defaultFields` | `string[]` | No | Not read by the timeline: each bar shows the document's title. |
-| `defaultSort` | `Sort` (`string \| string[]`) | No | Not read by the timeline: bars are ordered by their dates. |
-| `pagination` | `ViewPagination` | No | Accepted for consistency with other views, but timeline views ignore it. Each visible range loads at most 1000 records. |
+| `defaultFields` | `string[]` | No | Fields listed in each bar's tooltip under the title, as `Label: value` lines. The bar itself shows the title. |
+| `defaultSort` | `Sort` (`string \| string[]`) | No; bars stack by start date | Orders the bars within each band, top first, with ties by start date. A bar still moves down a row only when it would overlap one above it. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the timeline without replacing collection operation access. |
 | `components` | `ViewComponents & TimelineComponents` | No | Configures shared view slots and timeline components. |
+
+Each visible range loads at most 1000 records, so a timeline takes no `pagination`.
 
 ## Timeline components
 
@@ -39,6 +41,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `beforeTimeline` | `FrogBotComponent[]` | No; `[]` | Renders before the timeline. |
 | `afterTimeline` | `FrogBotComponent[]` | No; `[]` | Renders after the timeline. |
 | `Bar` | `FrogBotComponent` | No; the document's title | Replaces each bar's body and receives the document as its `row` prop. |
+| `Loading` | `FrogBotComponent` | No; skeleton bars | Replaces the skeleton bars while the range's first records load. |
 | `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the tracks when the range, search or filters leave nothing to show. The timeline stays. |
 
 ```ts
@@ -67,20 +70,23 @@ export const Tasks: CollectionConfig = {
 }
 ```
 
-Startup checks the view's settings:
+Startup checks the view's settings, with a message naming the view and key. `start`, `end`, `color` and `groupBy` are what the timeline draws with, so a problem with one always stops startup. The rest stop startup in development; in production they are logged as a warning and the app starts, keeping the valid modes (or all three when none are valid).
 
-| Setting | Must resolve to |
-| --- | --- |
-| `start`, `end` | Date fields. |
-| `color` | A select or radio field. |
-| `groupBy` | A field a board can group by. |
-| `scales` | A non-empty list of distinct `'day'`, `'week'`, and `'month'` values. |
+| Setting | Must resolve to | In production |
+| --- | --- | --- |
+| `start`, `end` | Date fields. | Stops startup. |
+| `color` | A select or radio field. | Stops startup. |
+| `groupBy` | A field a board can group by. | Stops startup. |
+| `modes` | A non-empty list of distinct `'day'`, `'week'`, and `'month'` values. | Warns. |
+| `defaultMode` | One of `modes`. | Warns. |
+| `defaultFields` | Field names. | Warns. |
+| Every other key | A key the timeline takes. A misspelled key names the closest one, and `scales` says to use `modes`. | Warns. |
 
 Nested fields use dot paths such as `schedule.startsAt`.
 
-## Scales and bands
+## Modes and bands
 
-| Scale | Shows | The header's arrows move |
+| Mode | Shows | The header's arrows move |
 | --- | --- | --- |
 | Day | Two weeks, from the start of the current week. | A week. |
 | Week | Eight weeks, starting two weeks back. | Four weeks. |
@@ -120,6 +126,6 @@ Dragging a bar never changes its band: change the grouped field in the record. E
 
 Click a bar, or focus it and press Enter, to open the record in the [record panel](/admin/record-panel). Saving or deleting there updates the timeline.
 
-The selected scale and date are saved per user and view. URL values take precedence over saved preferences, which take precedence over the configured defaults.
+The selected mode and date are saved per user and view. URL values take precedence over saved preferences, which take precedence over the configured defaults.
 
 With the collection's [`admin.useAsDone`](/configuration/collections#done-records) set, done records show a green check and a muted title. The record open in the panel shows the shared selected style.

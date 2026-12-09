@@ -10,7 +10,7 @@ import {
   useTranslation,
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
-import type { OptionColor, TimelineScale } from 'frogbot';
+import type { OptionColor } from 'frogbot';
 import type { ComponentType } from 'react';
 
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
@@ -21,6 +21,7 @@ import {
   getTimelineRange,
   stepTimelineDate,
   type TimelineDateOnly,
+  type TimelineScale,
 } from '../../../timeline/core.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
@@ -31,6 +32,7 @@ import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvid
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
+import { getBarTooltip, type TooltipField } from './tooltip.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -91,7 +93,9 @@ export function TimelineViewClient({
   scale,
   scales,
   searchIndex,
+  sort,
   start,
+  tooltipFields,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
   canUpdate: boolean;
@@ -109,7 +113,11 @@ export function TimelineViewClient({
   scales: TimelineScale[];
   /** The collection's lexical search index, ORed into search as ranked matches. */
   searchIndex?: string;
+  /** The view's `defaultSort`, which also orders the bars within each band. */
+  sort?: string;
   start: string;
+  /** The view's `defaultFields`, listed in each bar's tooltip. */
+  tooltipFields: TooltipField[];
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
@@ -153,10 +161,20 @@ export function TimelineViewClient({
     range: timeZone ? toRange(date, timeZone) : undefined,
     rangeWhere: (range) => getRangeWhere({ end, endOnly: true, range, start }),
     searchIndex,
+    sort,
     start,
   });
 
   const { setRows } = records;
+  const titleOf = (row: TimelineRow) =>
+    formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
+
+  const dates = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: 'medium',
+    timeZone: timeZone ?? undefined,
+  });
+
+  const formatDate = (value: string) => dates.format(new Date(value));
   const rows = records.data?.rows ?? [];
   const states = useViewStates({
     collectionConfig,
@@ -222,7 +240,7 @@ export function TimelineViewClient({
     ];
   };
 
-  const navigate = (key: 'date' | 'scale', value: string) => {
+  const navigate = (key: 'date' | 'mode', value: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
     void router.replace(`${pathname}?${params}`);
@@ -284,6 +302,11 @@ export function TimelineViewClient({
                 selected: panel.openId === row.id,
               })
             }
+            barTitle={(row) =>
+              tooltipFields.length
+                ? getBarTooltip({ fields: tooltipFields, formatDate, row, title: titleOf(row) })
+                : undefined
+            }
             canEdit={() => canUpdate}
             canResize={Boolean(end)}
             date={date}
@@ -300,22 +323,15 @@ export function TimelineViewClient({
               )
             }
             onResize={save}
-            onSetScale={(value) => navigate('scale', value)}
-            overlay={states.error ?? states.empty}
+            onSetScale={(value) => navigate('mode', value)}
+            ordered={Boolean(sort)}
+            overlay={states.overlay}
             refreshing={states.refreshing}
             renderBar={(row) =>
               Bar ? (
                 <Bar row={row} />
               ) : (
-                <TimelineBarBody
-                  done={isRecordDone(row, useAsDone)}
-                  title={formatDocTitle({
-                    collectionConfig,
-                    data: row,
-                    dateFormat: config.admin.dateFormat,
-                    i18n,
-                  })}
-                />
+                <TimelineBarBody done={isRecordDone(row, useAsDone)} title={titleOf(row)} />
               )
             }
             scale={scale}

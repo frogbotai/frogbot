@@ -13,8 +13,10 @@ import { resolveViewSetup } from '../viewSetup.js';
 import { CalendarPreference } from './CalendarPreference.client.js';
 import { CalendarViewClient } from './CalendarView.client.js';
 import {
+  CALENDAR_MODES,
   type CalendarPreferenceValue,
   isDateOnly,
+  pickModes,
   resolveCalendarDate,
   resolveCalendarMode,
 } from './data.js';
@@ -49,8 +51,10 @@ export async function CalendarView(input: AdminViewServerProps) {
       : undefined;
 
   const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
+  const modes = pickModes(calendar.modes, CALENDAR_MODES);
   const mode = resolveCalendarMode({
-    configuredModes: calendar.modes,
+    configuredModes: modes,
+    defaultMode: calendar.defaultMode,
     preferenceMode: preferenceValue?.mode,
     queryMode,
   });
@@ -159,7 +163,7 @@ export async function CalendarView(input: AdminViewServerProps) {
         }
         filter={calendar.filter}
         mode={mode}
-        modes={calendar.modes}
+        modes={modes}
         optionColors={optionColors}
         searchIndex={pickLexicalIndex(collectionConfig)}
         snap={calendar.snap}

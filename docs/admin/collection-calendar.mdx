@@ -18,14 +18,16 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `start` | `string` | Yes | Dot path to the date field used as each event's start. |
 | `end` | `string` | No | Dot path to the date field used as each event's end. Without it, events use the start as their end and can't be resized. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
-| `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order. The first mode is the default. |
-| `snap` | `number` | No | Minute interval used when creating, moving, or resizing events. |
+| `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order. |
+| `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`. |
+| `snap` | `number` | No; `30` | Minute interval used when creating, moving, or resizing events. |
 | `defaultFields` | `string[]` | No | Dot paths to fields rendered on each event, in display order. |
 | `filter` | `Where` | No | Invisible base filter applied to every calendar query, as plain data. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial query sort. Prefix a field with `-` for descending order. |
-| `pagination` | `ViewPagination` | No | Accepted for consistency with other views, but calendar views ignore it. Each visible range loads at most 1000 events. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the calendar without replacing collection operation access. |
 | `components` | `ViewComponents & CalendarComponents` | No | Configures shared view slots and calendar components. |
+
+Each visible range loads at most 1000 events, so a calendar takes no `pagination`.
 
 ## Calendar components
 
@@ -39,6 +41,7 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `beforeCalendar` | `FrogBotComponent[]` | No; `[]` | Renders before the calendar. |
 | `afterCalendar` | `FrogBotComponent[]` | No; `[]` | Renders after the calendar. |
 | `Event` | `FrogBotComponent` | No; built-in event | Replaces each event body and receives the document as its `row` prop. |
+| `Loading` | `FrogBotComponent` | No; skeleton events | Replaces the skeleton events while the range's first records load. |
 | `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the grid when the range, search or filters leave nothing to show. The grid stays usable around it. |
 
 ```ts

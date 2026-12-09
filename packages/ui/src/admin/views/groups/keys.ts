@@ -1,3 +1,5 @@
+import type { Field } from 'payload';
+
 import { getPath, toCellData } from '../cells.js';
 
 /** One group from `POST /api/<slug>/aggregate` with a `count` value. */
@@ -32,6 +34,11 @@ export function getGroupValueKey(value: unknown): string {
   const cell = toCellData(value);
 
   return cell === null || cell === undefined ? '' : getGroupKey(cell);
+}
+
+/** The column key of a configured `collapsed` value, typed by the group field: `'true'` on a checkbox is `true`. */
+export function getCollapsedKey(field: Field, value: string): string {
+  return field.type === 'checkbox' ? getGroupKey(value === 'true') : getGroupValueKey(value);
 }
 
 /** The view's `where` narrowed to one group; no value matches records without one. */
