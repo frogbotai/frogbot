@@ -274,6 +274,7 @@ test('offline, a cell says it is not saved and Retry saves once back online', as
   await amount.click();
   await expect(editor(amount).locator('input')).toBeFocused();
   await page.context().setOffline(true);
+
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('42');
   await page.keyboard.press('Enter');
