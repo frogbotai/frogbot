@@ -573,6 +573,42 @@ describe('board drop targets', () => {
   });
 });
 
+describe('collapsed strip pulse', () => {
+  it('pulses the count when a card lands, however long it hovered first', () => {
+    vi.useFakeTimers();
+    const strip = (count: number, placed: boolean) => (
+      <DndContext>
+        <BoardColumn<Row>
+          activeHeight={0}
+          activeId={null}
+          collapsed
+          columnKey="review"
+          count={count}
+          getId={(row) => row.id}
+          label="In review"
+          placement={placed ? { height: 60, index: 0, key: 'review' } : undefined}
+          renderCard={(row) => row.id}
+          rows={[]}
+        />
+      </DndContext>
+    );
+
+    const { container, rerender } = render(strip(4, false));
+
+    rerender(strip(4, true));
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    rerender(strip(5, false));
+
+    expect(container.querySelector('.frog-board__column-count--pulse')).not.toBeNull();
+
+    vi.useRealTimers();
+  });
+});
+
 describe('phone board', () => {
   it('lists every column as a chip, greys folded ones, and opens one on tap', () => {
     vi.stubGlobal('matchMedia', (media: string) => ({
