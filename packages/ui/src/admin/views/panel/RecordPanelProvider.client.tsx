@@ -164,7 +164,7 @@ export function RecordPanelProvider({
             : undefined,
           {
             keep: next.mode === 'create',
-            push: next.mode !== 'closed' && stateRef.current.mode === 'closed' && isPhone(),
+            push: next.mode !== 'closed' && was === 'closed' && isPhone(),
           },
         );
       } else if (next.mode === 'closed') onCloseRef.current?.();
