@@ -213,8 +213,9 @@ test('loads more rows in one group without moving the others, and keeps them on 
 
   const lead = group(page, 'Lead');
   const leads = Number(await count(page, 'Lead').innerText());
-  const shown = await rows(page, 'Lead').allInnerTexts();
-  const proposal = await rows(page, 'Proposal').first().innerText();
+  const names = (label: string) => rows(page, label).locator('td.cell-name');
+  const shown = await names('Lead').allInnerTexts();
+  const proposal = await names('Proposal').first().innerText();
 
   expect(leads).toBeGreaterThan(10);
   await expect(rows(page, 'Lead')).toHaveCount(10);
@@ -226,8 +227,8 @@ test('loads more rows in one group without moving the others, and keeps them on 
 
   await expect(page).toHaveURL(/queryByGroup/);
   await expect(rows(page, 'Lead')).toHaveCount(Math.min(20, leads));
-  expect((await rows(page, 'Lead').allInnerTexts()).slice(0, 10)).toEqual(shown);
-  await expect(rows(page, 'Proposal').first()).toHaveText(proposal);
+  expect((await names('Lead').allInnerTexts()).slice(0, 10)).toEqual(shown);
+  await expect(names('Proposal').first()).toHaveText(proposal);
 
   await page.reload();
   await expect(rows(page, 'Lead')).toHaveCount(Math.min(20, leads));
