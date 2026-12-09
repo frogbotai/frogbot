@@ -441,7 +441,9 @@ export function CellEditor({
   const locale = useLocale();
   const { getFormState } = useServerFunctions();
   const [instant] = useState(() =>
-    values && isInstantField(field) ? rowFormState(values, cellPaths(field, path)) : undefined,
+    values && Object.hasOwn(values, path) && isInstantField(field)
+      ? rowFormState(values, cellPaths(field, path))
+      : undefined,
   );
 
   const [loaded, setLoaded] = useState<{ data: Data; state: FormState } | undefined>(instant);
