@@ -272,6 +272,10 @@ export function CalendarViewClient({
   const [zoom, setZoom] = useState(initialZoom ?? 0);
   const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
 
+  useEffect(() => {
+    if (panel.state.mode !== 'create') setPending(null);
+  }, [panel.state.mode]);
+
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
 

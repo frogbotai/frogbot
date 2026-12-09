@@ -136,6 +136,13 @@ export function trackGesture({
   return cancel;
 }
 
+/** Whether a calendar "+N" popover is open: a press on empty grid then only closes it (113 rule 1). */
+export function popoverOpen(): boolean {
+  return (
+    typeof document !== 'undefined' && document.querySelector('.frog-calendar__more-list') !== null
+  );
+}
+
 /**
  * Click-to-create on an empty month or all-day cell (113): a click that lands on no chip, date or
  * "+N" creates. When a panel or popover was open at the press, the click only closes it.
@@ -152,7 +159,7 @@ export function useCellCreate(overlayOpen: boolean, create: (() => void) | undef
       create();
     },
     onPointerDown: (event: { button: number }) => {
-      blocked.current = overlayOpen || event.button !== 0;
+      blocked.current = overlayOpen || popoverOpen() || event.button !== 0;
     },
   };
 }

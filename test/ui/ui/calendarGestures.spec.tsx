@@ -251,7 +251,7 @@ describe('calendar resize labels (114)', () => {
     const view = calendar({ onResize });
     const handle = view.container.querySelector<HTMLElement>('.frog-calendar__resize--end');
 
-    fireEvent.pointerDown(handle!, { button: 0, clientY: at(11) });
+    fireEvent(handle!, pointer('pointerdown', at(11)));
 
     act(() => {
       window.dispatchEvent(pointer('pointermove', at(11 + 45 / 60)));
