@@ -53,7 +53,16 @@ beforeEach(() => {
     const top = BAND_TOP[this.dataset.band ?? ''] ?? 0;
     const width = DAY_WIDTH * 56;
 
-    return { bottom: top + 100, height: 100, left: 0, right: width, top, width, x: 0, y: top };
+    return {
+      bottom: top + 100,
+      height: 100,
+      left: 0,
+      right: width,
+      top,
+      width,
+      x: 0,
+      y: top,
+    } as DOMRect;
   });
 });
 

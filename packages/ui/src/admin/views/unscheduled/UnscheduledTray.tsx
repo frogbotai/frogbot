@@ -130,7 +130,7 @@ export function UnscheduledTray<T extends { id: string }>({
           <p className="frog-tray__empty">Everything has a date.</p>
         ) : null}
         {hasMore && !loading ? (
-          <button className="frog-tray__more" onClick={onLoadMore} type="button">
+          <button className="frog-tray__more fb-slide-up-1" onClick={onLoadMore} type="button">
             Load more
           </button>
         ) : null}
