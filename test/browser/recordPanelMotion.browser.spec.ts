@@ -151,14 +151,26 @@ test('the panel stays at the window top while it slides out after a scroll', asy
       new Promise<{ phase?: string; top: number }>((resolve) => {
         const aside = document.querySelector<HTMLElement>('.fb-record-panel')!;
 
+        const read = () => ({
+          phase: aside.dataset.phase,
+          top: aside.isConnected ? aside.getBoundingClientRect().top : -1,
+        });
+
+        const observer = new MutationObserver(() => {
+          if (aside.dataset.phase !== 'closing') return;
+          observer.disconnect();
+          resolve(read());
+        });
+
+        observer.observe(aside, { attributeFilter: ['data-phase'] });
+
+        window.setTimeout(() => {
+          observer.disconnect();
+          resolve(read());
+        }, 2000);
+
         aside.focus();
         aside.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
-
-        requestAnimationFrame(() => {
-          const node = document.querySelector<HTMLElement>('.fb-record-panel');
-
-          resolve({ phase: node?.dataset.phase, top: node?.getBoundingClientRect().top ?? -1 });
-        });
       }),
   );
 
