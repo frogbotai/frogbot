@@ -5,6 +5,11 @@ import { Calendar } from '../../../packages/ui/src/calendar/Calendar.js';
 import { CALENDAR_SENSORS } from '../../../packages/ui/src/calendar/TimeGrid.js';
 import { useBrowserTimeZone } from '../../../packages/ui/src/calendar/useBrowserTimeZone.js';
 
+const gridDay = (name: string) =>
+  within(document.querySelector<HTMLElement>('.frog-calendar__compact-grid')!).getByRole('button', {
+    name,
+  });
+
 type Row = { color?: string; end?: string; id: string; start: string; title: string };
 
 const rows: Row[] = [
@@ -102,7 +107,7 @@ describe('calendar on a phone (121)', () => {
     expect(view.container.querySelectorAll('.frog-calendar__compact-cell')).toHaveLength(42);
     expect(view.container.querySelector('.frog-calendar__month-grid')).toBeNull();
 
-    const ninth = screen.getByRole('button', { name: 'Wednesday, December 9' });
+    const ninth = gridDay('Wednesday, December 9');
 
     expect(ninth.querySelectorAll('.frog-calendar__compact-dot')).toHaveLength(3);
     expect(ninth.querySelector('.frog-calendar__compact-more')).toBeTruthy();
@@ -122,7 +127,7 @@ describe('calendar on a phone (121)', () => {
     const onOpenDay = vi.fn();
 
     calendar({ mode: 'month', onOpenDay, width: 390 });
-    fireEvent.click(screen.getByRole('button', { name: 'Wednesday, December 9' }));
+    fireEvent.click(gridDay('Wednesday, December 9'));
 
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Wednesday, December 9' })).getByRole('button', {
