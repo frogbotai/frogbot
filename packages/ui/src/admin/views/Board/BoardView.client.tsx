@@ -32,7 +32,7 @@ import { ViewError } from '../states/ViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
 import { ColumnTotalsProvider } from './ColumnTotals.client.js';
-import { buildBoardReorderBody } from './data.js';
+import { buildBoardReorderBody, placeAfter } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
 import { buildInlinePickers } from './inlinePickers.client.js';
 import { groupLabels, isSet, newCardData, pinnedCardValues, planNewCard } from './newCard.js';
@@ -349,19 +349,25 @@ export function BoardViewClient(props: BoardViewClientProps) {
     },
     isReady: (draft) => plan.pickers.every((path) => isSet(draft.values[path])),
     keepSavedAbove: isManual,
-    onCreated: async (doc, draft) => {
+    onCreated: async (doc, draft, after) => {
       const top = draft.position === 'top';
-      const first = latestRows.current.find(
-        (row) => (groupKey(row) || '') === draft.columnKey && row.id !== doc.id,
-      );
+      const previous = latestRows.current.find((row) => after !== undefined && row.id === after);
 
-      if (top) setRows((current) => [doc, ...current.filter((row) => row.id !== doc.id)]);
+      const target =
+        previous ??
+        latestRows.current.find(
+          (row) => (groupKey(row) || '') === draft.columnKey && row.id !== doc.id,
+        );
+
+      if (top) setRows((current) => placeAfter(current, doc, previous?.id));
       else upsertRow(doc);
+
       totals.adjust(draft.columnKey, 1, doc);
       offerRemove(doc);
 
-      if (top && isManual && first) await reorder(doc, first, false).catch(() => undefined);
-      if (top && (!isManual || first)) await records.refetchColumns([draft.columnKey], doc.id);
+      if (top && isManual && target) await reorder(doc, target, !!previous).catch(() => undefined);
+
+      if (top && (!isManual || target)) await records.refetchColumns([draft.columnKey], doc.id);
 
       void totals.refresh();
     },
@@ -427,7 +433,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
   };
 
   const savedAbove = new Set(
-    inline.drafts.flatMap(({ columnKey }) => inline.savedAbove(columnKey) ?? []).map(String),
+    inline.drafts.flatMap(({ columnKey }) => inline.savedAbove(columnKey)).map(String),
   );
 
   const renderCard = (row: Row, disabled = !props.canUpdate) => (
@@ -453,11 +459,10 @@ export function BoardViewClient(props: BoardViewClientProps) {
   );
 
   const renderDrafts = (key: string, position: 'bottom' | 'top') => {
-    const id = position === 'top' ? inline.savedAbove(key) : undefined;
-    const saved = id === undefined ? undefined : rows.find((row) => row.id === id);
+    const ids = position === 'top' ? inline.savedAbove(key) : [];
 
     return [
-      saved ? renderCard(saved, true) : null,
+      ...rows.filter((row) => ids.includes(row.id)).map((row) => renderCard(row, true)),
       ...inline.drafts
         .filter((draft) => draft.columnKey === key && draft.position === position)
         .map((draft) => (

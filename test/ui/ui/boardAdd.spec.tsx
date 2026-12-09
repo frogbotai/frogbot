@@ -306,6 +306,47 @@ describe('BoardView: header "+" at the top (214)', () => {
     ).toEqual(['Ship it', 'Alpha', 'Beta']);
   });
 
+  it('keeps three quick top adds in the order they were typed', async () => {
+    const calls = stubFetch();
+    const { container, getByRole } = renderBoard();
+    const todo = column(container, 'To do');
+
+    fireEvent.click(getByRole('button', { name: 'Add to To do' }));
+
+    for (const title of ['A', 'B', 'C']) {
+      const input = Array.from(
+        todo.querySelectorAll<HTMLInputElement>('.frog-board__inline-input'),
+      ).find((candidate) => !candidate.readOnly)!;
+
+      await typeAndEnter(input, title);
+    }
+
+    await waitFor(() =>
+      expect(calls.filter(({ url }) => url.includes('/reorder'))).toHaveLength(3),
+    );
+
+    await act(() => Promise.resolve());
+
+    const cards = () =>
+      Array.from(todo.querySelectorAll('.board-test-card')).map((card) => card.textContent);
+
+    expect(cards()).toEqual(['A', 'B', 'C', 'Alpha', 'Beta']);
+    expect(
+      calls
+        .filter(({ url }) => url.includes('/reorder'))
+        .map(({ body }) => [body.newKeyWillBe, (body.target as { id: string }).id]),
+    ).toEqual([
+      ['less', 't1'],
+      ['greater', '101'],
+      ['greater', '102'],
+    ]);
+
+    const input = todo.querySelector<HTMLElement>('.frog-board__inline-input')!;
+    const last = Array.from(todo.querySelectorAll<HTMLElement>('.board-test-card'))[2];
+
+    expect(last.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('on a sorted board, puts the saved card in its sort position, not at the top', async () => {
     stubFetch();
     const { container, getByRole } = renderBoard({ query: { sort: 'title' }, sortBy: 'title' });

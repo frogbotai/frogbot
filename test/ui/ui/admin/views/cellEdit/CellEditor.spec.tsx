@@ -23,6 +23,7 @@ vi.mock('@payloadcms/ui', () => {
       />
     ),
     useAuth: () => ({ user: { id: 1 } }),
+    usePreferences: () => ({ syncPreference: vi.fn() }),
     useConfig: () => ({
       config: { routes: { api: '/api' } },
       getEntityConfig: () => ({ slug: 'things' }),
