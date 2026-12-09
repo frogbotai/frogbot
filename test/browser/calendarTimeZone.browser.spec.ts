@@ -407,6 +407,33 @@ test('the grid corner names the time zone, with its long name on hover', async (
   await expect(corner).toHaveText('PDT → PST');
 });
 
+test('refocusing after the zone changes redraws in the new zone with a toast', async ({ page }) => {
+  await page.addInitScript(() => {
+    const resolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+    Intl.DateTimeFormat.prototype.resolvedOptions = function (this: Intl.DateTimeFormat) {
+      const options = resolved.call(this);
+      const zone = (window as { frogZone?: string }).frogZone;
+
+      return zone ? { ...options, timeZone: zone } : options;
+    };
+  });
+
+  await page.goto(calendar('week'));
+
+  const corner = page.locator('.frog-calendar__zone');
+
+  await expect(corner).toHaveText('PDT');
+
+  await page.evaluate(() => {
+    (window as { frogZone?: string }).frogZone = 'America/New_York';
+    window.dispatchEvent(new Event('focus'));
+  });
+
+  await expect(corner).toHaveText('EDT');
+  await expect(page.getByText('Times now shown in America/New_York')).toBeVisible();
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { height: 844, width: 390 } });
 

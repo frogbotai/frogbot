@@ -220,7 +220,7 @@ export function toDayItems<T extends CalendarEvent>(
 }
 
 const MINUTES_PER_DAY = 1_440;
-const HALF_DAY_MS = 43_200_000;
+const DAY_MS = 86_400_000;
 
 /**
  * The instant of a wall-clock time on a day in a zone (§13 rule 5). A time in a daylight-saving
@@ -230,8 +230,8 @@ const HALF_DAY_MS = 43_200_000;
 export function wallTimeToInstant(day: string, minutes: number, timeZone: string): number {
   const [year, month, date] = day.split('-').map(Number);
   const wall = Date.UTC(year, month - 1, date, 0, 0, 0, Math.round(minutes * 60_000));
-  const before = tzOffset(timeZone, new Date(wall - HALF_DAY_MS));
-  const after = tzOffset(timeZone, new Date(wall + HALF_DAY_MS));
+  const before = tzOffset(timeZone, new Date(wall - DAY_MS));
+  const after = tzOffset(timeZone, new Date(wall + DAY_MS));
   const early = wall - before * 60_000;
   const late = wall - after * 60_000;
   const earlyFits = tzOffset(timeZone, new Date(early)) === before;
@@ -315,7 +315,7 @@ export function classifyEvent(
     (wallTimeToInstant(day, MINUTES_PER_DAY, timeZone) - wallTimeToInstant(day, 0, timeZone)) /
     60_000;
 
-  const allDayLike = wallMinutes(start, timeZone) === 0 && minutes >= dayLength - 1;
+  const allDayLike = start === wallTimeToInstant(day, 0, timeZone) && minutes >= dayLength - 1;
 
   return multiDay || allDayLike ? 'allDay' : 'timed';
 }

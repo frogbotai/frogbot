@@ -77,7 +77,9 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
           ...props.labels,
           modes: {
             ...props.labels?.modes,
-            ...(days === 3 ? { week: props.labels?.modes?.threeDays ?? '3 days' } : {}),
+            ...(shownDays('week', width) === 3
+              ? { week: props.labels?.modes?.threeDays ?? '3 days' }
+              : {}),
           },
         }}
         mode={props.mode}
