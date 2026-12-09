@@ -198,6 +198,23 @@ Users with create access can add records straight on the track:
 
 The form opens with the start and end dates filled in, at noon, and with the band's value when the timeline is grouped. A dashed placeholder holds the days until you save or cancel; nothing is saved before you save. Clicking a folded band opens it and starts a create there. When the record panel is already open, a click on the track only closes it.
 
+## Unscheduled records
+
+Records with no start date, and no end date when the view has `end`, can't be drawn as bars. When any match the view's filter, the current filters and the search, the header shows **Unscheduled (N)**, counted up to 99 and then shown as 99+. There's no option for it.
+
+| Action | Result |
+| --- | --- |
+| Click **Unscheduled (N)** | Opens a 280px tray on the right; the tracks narrow to make room. |
+| Click a row, or focus it and press Enter | Opens the record in the record panel. |
+| Drag a row onto a band | Saves the mode's default length (above) from the day under the pointer. The tray shrinks to a strip while you drag. Press Escape to cancel. |
+| **Undo** on the toast | Clears the dates and puts the band back, so the record returns to the tray. |
+
+- When the timeline is grouped, the tray lists rows under their band, five per band, then **Show N more**. It loads 25 rows at a time as you scroll.
+- Dropping on another band also sets the grouped field, when you can change it.
+- The tray opens by itself once per user and view, when the range has no dated records but undated ones match. After that it opens only from the button.
+- There is no button when the start field is required, since no record can be undated, or when the user can't change the date fields.
+- On a phone the tray covers the timeline, and rows open on tap; they can't be dragged.
+
 ## Phones
 
 Below 768px the timeline changes layout. There's no option to turn this off.
