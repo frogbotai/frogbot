@@ -113,4 +113,38 @@ describe('resolveInlineAdd', () => {
       'meta.severity',
     ]);
   });
+
+  it('asks for a required field the No value group empties, even with a default', () => {
+    const extra: Field[] = [
+      {
+        name: 'severity',
+        type: 'select',
+        options: ['minor'],
+        required: true,
+        defaultValue: 'minor',
+      },
+      { name: 'tags', type: 'select', hasMany: true, options: ['a'], required: true },
+    ];
+
+    expect(resolve({ extra })!({ severity: null }).pickers).toEqual(['project', 'severity']);
+    expect(resolve({ extra })!({ tags: [] }).form).toBe(true);
+  });
+
+  it('keeps a required field whose condition throws', () => {
+    const extra: Field[] = [
+      {
+        name: 'severity',
+        type: 'select',
+        options: ['minor'],
+        required: true,
+        admin: {
+          condition: () => {
+            throw new Error('broken condition');
+          },
+        },
+      },
+    ];
+
+    expect(resolve({ extra })!().pickers).toEqual(['project', 'severity']);
+  });
 });
