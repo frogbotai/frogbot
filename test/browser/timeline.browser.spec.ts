@@ -1116,6 +1116,7 @@ test.describe('phone (314)', () => {
 
     const response = await page.request.post(`/api/${tasksSlug}`, {
       data: {
+        status: 'backlog',
         dueAt: `${today}T16:00:00.000Z`,
         endsAt: new Date(Date.parse(`${today}T18:00:00.000Z`) + 2 * DAY).toISOString(),
         title: 'Runs today',
@@ -1128,13 +1129,13 @@ test.describe('phone (314)', () => {
     const shown = bar(page, 'Runs today');
 
     await expect(shown).toBeVisible();
-    expect((await boxOf(shown)).y).toBeLessThan(320);
 
-    const scroll = await boxOf(page.locator('.frog-timeline__scroll'));
+    const lane = await boxOf(page.locator('.frog-timeline__track').first());
     const box = await boxOf(shown);
 
-    expect(box.x).toBeGreaterThanOrEqual(scroll.x);
-    expect(box.x).toBeLessThan(scroll.x + scroll.width);
+    expect(box.y - lane.y).toBeLessThan(40);
+    expect(box.x).toBeGreaterThanOrEqual(lane.x);
+    expect(box.x).toBeLessThan(lane.x + lane.width);
   });
 
   test('a bar and its handles let a sideways swipe scroll, as the empty track does', async ({
@@ -1154,7 +1155,7 @@ test.describe('phone (314)', () => {
   });
 
   test('a swipe across a bar scrolls and never moves it', async ({ page }) => {
-    await page.goto(timeline());
+    await page.goto(timeline('week'));
 
     const plan = bar(page, tasks.plan.title);
     const scroll = page.locator('.frog-timeline__scroll');
