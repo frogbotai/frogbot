@@ -138,7 +138,11 @@ describe('moves through auto-scroll and paging', () => {
   });
 
   const active = { data: { current: { cell: '2026-09-07', eventId: 'e' } }, id: 'e' };
-  const drag = (key: string, dy: number, source = active) =>
+  const drag = (
+    key: string,
+    dy: number,
+    source: { data: { current: Record<string, string> }; id: string } = active,
+  ) =>
     ({
       activatorEvent: { clientX: 0, clientY: 630 },
       active: source,
