@@ -24,7 +24,17 @@ const CARD_KEYS = ['thumbnailFit', 'useAsThumbnail'];
 /** The keys each view type takes, besides the shared ones. */
 export const VIEW_KEYS: Record<CollectionView['type'], readonly string[]> = {
   board: [...CARD_KEYS, 'collapsed', 'color', 'groupBy', 'pagination'],
-  calendar: ['color', 'defaultMode', 'end', 'hourHeight', 'modes', 'snap', 'start', 'workHours'],
+  calendar: [
+    'color',
+    'defaultDuration',
+    'defaultMode',
+    'end',
+    'hourHeight',
+    'modes',
+    'snap',
+    'start',
+    'workHours',
+  ],
   custom: ['component', 'shell'],
   gallery: [...CARD_KEYS, 'pagination'],
   list: ['color', 'editable', 'groupBy', 'pagination', 'rowHeight', 'summary'],
@@ -269,6 +279,30 @@ function checkModes(view: View, problems: string[], prefix: string) {
   }
 }
 
+function checkTiming(view: View, problems: string[], prefix: string) {
+  if (view.type !== 'calendar') return;
+
+  const { defaultDuration, snap } = view as { defaultDuration?: unknown; snap?: unknown };
+  const isMinutes = (value: unknown, least: number) =>
+    Number.isInteger(value) && (value as number) >= least;
+
+  if (snap !== undefined && !isMinutes(snap, 1)) {
+    problems.push(
+      `${prefix} has snap ${JSON.stringify(snap)}; use a whole number of minutes above 0.`,
+    );
+
+    return;
+  }
+
+  const step = (snap as number | undefined) ?? 15;
+
+  if (defaultDuration !== undefined && !isMinutes(defaultDuration, step)) {
+    problems.push(
+      `${prefix} has defaultDuration ${JSON.stringify(defaultDuration)}; use whole minutes of at least its snap (${step}).`,
+    );
+  }
+}
+
 function checkFields(collection: CollectionConfig, view: View, problems: string[], prefix: string) {
   for (const path of view.defaultFields ?? []) {
     const match = matchPath(collection, String(path), { throughRelations: true });
@@ -449,6 +483,7 @@ export function findViewConfigProblems(
 
     checkKeys(view, problems, prefix);
     checkModes(view, problems, prefix);
+    checkTiming(view, problems, prefix);
     checkFields(collection, view, problems, prefix);
     checkPagination(view, problems, prefix, opening);
     checkCollapsed(collection, view, problems, prefix);
