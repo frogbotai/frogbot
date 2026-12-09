@@ -128,8 +128,8 @@ const columns = {
 
 const grouped = json({
   groups: [
-    { group: { stage: 'lead' }, values: { amount: 30, name: 3 } },
-    { group: { stage: 'won' }, values: { amount: 5, name: 3 } },
+    { group: { stage: 'lead' }, values: { 'v:amount': 30, 'v:name': 3 } },
+    { group: { stage: 'won' }, values: { 'v:amount': 5, 'v:name': 3 } },
   ],
 });
 
@@ -145,10 +145,12 @@ function Group({ collapsed, id, table }: { collapsed?: boolean; id: string; tabl
   );
 }
 
+const isGrouped = (call: Pending) => String(call.init?.body).includes('groupBy');
+
 async function renderGroups(children: ReactNode) {
   const calls = mockFetch();
   const ref = createRef<HTMLDivElement>();
-  const result = render(
+  const view = (version?: string) => (
     <div ref={ref}>
       {children}
       <ListSummary
@@ -159,20 +161,21 @@ async function renderGroups(children: ReactNode) {
         groupBy="stage"
         preferenceKey="collection-deals-view-list"
         saved={{}}
+        version={version}
       />
-    </div>,
+    </div>
   );
 
-  await waitFor(() =>
-    expect(calls.some((call) => String(call.init?.body).includes('groupBy'))).toBe(true),
-  );
+  const result = render(view('a'));
 
-  await settle(
-    calls.find((call) => String(call.init?.body).includes('groupBy')),
-    grouped,
-  );
+  await waitFor(() => expect(calls.some(isGrouped)).toBe(true));
+  await settle(calls.find(isGrouped), grouped);
 
-  return result.container;
+  return {
+    calls,
+    container: result.container,
+    rerender: (version: string) => result.rerender(view(version)),
+  };
 }
 
 afterEach(() => {
@@ -181,7 +184,7 @@ afterEach(() => {
 
 describe('GroupSubtotals', () => {
   it('totals collapsed groups beside their count when every group is collapsed', async () => {
-    const container = await renderGroups(
+    const { container } = await renderGroups(
       <>
         <Group collapsed id="string:lead" />
         <Group collapsed id="string:won" />
@@ -196,7 +199,7 @@ describe('GroupSubtotals', () => {
   });
 
   it('leaves an expanded group with no rows without a header total', async () => {
-    const container = await renderGroups(
+    const { container } = await renderGroups(
       <>
         <Group id="string:lead" />
         <Group collapsed id="string:won" />
@@ -213,7 +216,7 @@ describe('GroupSubtotals', () => {
   });
 
   it('names the operation beside each subtotal', async () => {
-    const container = await renderGroups(<Group id="string:lead" table />);
+    const { container } = await renderGroups(<Group id="string:lead" table />);
 
     await waitFor(() =>
       expect(container.querySelector('.fb-list-subtotal [data-column="amount"]')?.textContent).toBe(
@@ -222,5 +225,40 @@ describe('GroupSubtotals', () => {
     );
 
     expect(container.querySelector('.fb-list-subtotal th')?.textContent).toBe('SubtotalCount3');
+  });
+
+  it('reads 0 for a collapsed group with no rows to total', async () => {
+    const { container } = await renderGroups(
+      <>
+        <Group collapsed id="string:lead" />
+        <Group collapsed id="string:lost" />
+      </>,
+    );
+
+    await waitFor(() =>
+      expect(
+        Array.from(container.querySelectorAll('.fb-list-group__total'), (node) => node.textContent),
+      ).toEqual(['30', '0']),
+    );
+  });
+
+  it('totals again when the server renders new rows, with the same request body', async () => {
+    const { calls, container, rerender } = await renderGroups(<Group id="string:lead" table />);
+    const sent = calls.filter(isGrouped).length;
+
+    rerender('b');
+
+    await waitFor(() => expect(calls.filter(isGrouped)).toHaveLength(sent + 1));
+
+    await settle(
+      calls.filter(isGrouped).at(-1),
+      json({ groups: [{ group: { stage: 'lead' }, values: { 'v:amount': 45, 'v:name': 4 } }] }),
+    );
+
+    await waitFor(() =>
+      expect(container.querySelector('.fb-list-subtotal [data-column="amount"]')?.textContent).toBe(
+        'Sum45',
+      ),
+    );
   });
 });
