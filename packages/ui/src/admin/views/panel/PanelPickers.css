@@ -189,7 +189,7 @@
     background: var(--color-bg-hover);
   }
 
-  .fb-panel-date__time--target {
+  .fb-panel-date__time--target:not(.react-datepicker__time-list-item--selected) {
     background: var(--color-bg-hover);
     font-weight: 600;
   }
