@@ -389,30 +389,31 @@
       transform: none;
     }
   }
-}
 
-/*
- * iOS zooms the page into any field whose text is under 16px when it takes focus, and the page
- * stays zoomed, so on a touch screen fields get at least 16px. React Select styles its input inline
- * to inherit, so its control carries the size.
- */
-@layer utilities {
+  /*
+   * iOS zooms the page into any field whose text is under 16px when it takes focus, and the page
+   * stays zoomed, so on a touch screen fields get at least 16px. :root outranks the fields' own
+   * classes. React Select styles its input inline to inherit, so its control carries the size.
+   */
   @media (pointer: coarse) {
-    input:not(
-      [type="checkbox"],
-      [type="radio"],
-      [type="range"],
-      [type="color"],
-      [type="file"],
-      [type="button"],
-      [type="submit"],
-      [type="reset"],
-      [type="image"]
-    ),
-    textarea,
-    select,
-    [contenteditable]:not([contenteditable="false"]),
-    .rs__control {
+    :root
+      :is(
+        input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="range"],
+          [type="color"],
+          [type="file"],
+          [type="button"],
+          [type="submit"],
+          [type="reset"],
+          [type="image"]
+        ),
+        textarea,
+        select,
+        [contenteditable]:not([contenteditable="false"]),
+        .rs__control
+      ) {
       font-size: max(16px, 1em);
     }
   }
