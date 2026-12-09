@@ -164,6 +164,20 @@ describe('view config validation', () => {
     );
   });
 
+  it('checks a timeline’s collapsed bands like a board’s columns', () => {
+    expect(
+      problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: ['done'] }),
+    ).toEqual([]);
+    expect(
+      problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: ['dnoe'] }),
+    ).toEqual([
+      '[frogbot] Collection "tasks" timeline view "timeline" collapsed names "dnoe", which is not a "status" value (todo, doing, done). Did you mean "done"?',
+    ]);
+    expect(
+      problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: 'done' })[0],
+    ).toContain('collapsed must be a list of band values.');
+  });
+
   it('checks the panel hidden fields', () => {
     const withPanel = (panel: Record<string, unknown>) =>
       findViewConfigProblems({ ...tasks, admin: { panel } }, [], {

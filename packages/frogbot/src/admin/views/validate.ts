@@ -28,7 +28,7 @@ export const VIEW_KEYS: Record<CollectionView['type'], readonly string[]> = {
   custom: ['component', 'shell'],
   gallery: [...CARD_KEYS, 'pagination'],
   list: ['editable', 'groupBy', 'pagination', 'summary'],
-  timeline: ['color', 'defaultMode', 'end', 'groupBy', 'modes', 'start'],
+  timeline: ['collapsed', 'color', 'defaultMode', 'end', 'groupBy', 'modes', 'start'],
 };
 
 const SHARED_COMPONENTS = [
@@ -321,12 +321,13 @@ function checkCollapsed(
   problems: string[],
   prefix: string,
 ) {
-  if (view.type !== 'board' || view.collapsed === undefined) return;
+  if ((view.type !== 'board' && view.type !== 'timeline') || view.collapsed === undefined) return;
 
   const collapsed: unknown = view.collapsed;
+  const unit = view.type === 'board' ? 'column' : 'band';
 
   if (!Array.isArray(collapsed) || collapsed.some((value) => typeof value !== 'string')) {
-    problems.push(`${prefix} collapsed must be a list of column values.`);
+    problems.push(`${prefix} collapsed must be a list of ${unit} values.`);
 
     return;
   }

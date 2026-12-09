@@ -266,7 +266,7 @@ Custom views own their content, so they save no setup and have no reset.
 
 View entries are plain, serializable data: `filter` is a `Where` object and React lives only in `components`. `access` is the one function a view takes.
 
-Startup checks every view entry, which catches what TypeScript can't in a JavaScript config or behind a cast: unknown view types, unknown keys and component slots (with the closest name, such as `gropBy` → `groupBy`), retired keys (`scales`, `searchableFields`) with what replaced them, modes, `defaultFields` names, page sizes, board `collapsed` values and `admin.panel.hidden` names. In development a problem stops startup; in production it is logged as a warning, and a view with an unknown type is left out.
+Startup checks every view entry, which catches what TypeScript can't in a JavaScript config or behind a cast: unknown view types, unknown keys and component slots (with the closest name, such as `gropBy` → `groupBy`), retired keys (`scales`, `searchableFields`) with what replaced them, modes, `defaultFields` names, page sizes, board and timeline `collapsed` values and `admin.panel.hidden` names. In development a problem stops startup; in production it is logged as a warning, and a view with an unknown type is left out.
 
 ```ts
 import type { CollectionConfig } from 'frogbot'
@@ -497,6 +497,7 @@ See [Collection calendar](/admin/collection-calendar) for modes, date fields, lo
 | `start` | `string` | Yes | Dot path to the date field each bar starts on. |
 | `end` | `string` | No | Dot path to the date field each bar ends on. Without it, bars are one day long. |
 | `groupBy` | `string` | No | Dot path to the field that splits the timeline into bands, as on a board. |
+| `collapsed` | `string[]` | No | Band values folded to a strip for a person who hasn't chosen, such as `['done']`. Same key and rules as the board's `collapsed`. |
 | `color` | `string` | No | Dot path to a select or radio field whose value colors each bar. |
 | `modes` | `TimelineMode[]` | No; `['day', 'week', 'month']` | Zoom levels people can switch between, in button order. |
 | `defaultMode` | `TimelineMode \| 'auto'` | No; `'auto'` | The zoom level a person who hasn't picked one opens on. `'auto'` fits the next five upcoming records. Otherwise it must be one of `modes`; button order doesn't change it. |

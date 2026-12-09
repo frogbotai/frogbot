@@ -6,12 +6,13 @@ import {
   usePathname,
   useRouter,
   useSearchParams,
+  useServerFunctions,
   useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
-import { type ComponentType, useMemo } from 'react';
+import { type ComponentType, useMemo, useState } from 'react';
 
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
@@ -37,7 +38,7 @@ import {
   useRecordPanel,
   useRecordPanelEvents,
 } from '../panel/RecordPanelProvider.client.js';
-import { getViewCardColumns } from '../preferences.js';
+import { getViewCardColumns, getViewPreferenceKey, patchPreference } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
@@ -45,6 +46,8 @@ import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
+import { toggleBand } from './bands.js';
 import { BarField, BarHoverCard, formatBarDates } from './BarHoverCard.js';
 import { getUpcomingQuery, toFitItem } from './fit.js';
 
@@ -77,7 +80,9 @@ function TimelineBarBody({ done, title }: { done: boolean; title: string }) {
 
 export function TimelineViewClient({
   Bar,
+  bandWidth: initialBandWidth,
   canUpdate,
+  collapsed: initialCollapsed,
   collectionSlug,
   color,
   date,
@@ -93,9 +98,14 @@ export function TimelineViewClient({
   searchIndex,
   sort,
   start,
+  viewSlug,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
+  /** The band column width the user last chose, in px. */
+  bandWidth?: number;
   canUpdate: boolean;
+  /** Band keys folded for this user: their own choice, else the view's `collapsed`. */
+  collapsed: string[];
   collectionSlug: string;
   color?: string;
   date: string;
@@ -113,6 +123,7 @@ export function TimelineViewClient({
   /** The view's `defaultSort`, which also orders the bars within each band. */
   sort?: string;
   start: string;
+  viewSlug: string;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
@@ -127,6 +138,21 @@ export function TimelineViewClient({
   const undo = useUndoableChange();
   const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
+  const { serverFunction } = useServerFunctions();
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [bandWidth, setBandWidth] = useState(initialBandWidth);
+  const remember = (patch: Record<string, unknown>) =>
+    void patchPreference({
+      key: getViewPreferenceKey(collectionSlug, viewSlug),
+      patch,
+      serverFunction,
+    });
+
+  const fold = (next: string[]) => {
+    setCollapsed(next);
+    remember({ collapsed: next });
+  };
+
   const { columns: columnState } = useTableColumns();
   const useAsTitle = collectionConfig?.admin?.useAsTitle;
   const fields = useMemo(
@@ -229,6 +255,7 @@ export function TimelineViewClient({
     const listed: TimelineBand[] = (groups ?? []).map((group) => ({
       key: group.key,
       label: group.color ? <OptionPill color={group.color}>{group.label}</OptionPill> : group.label,
+      name: group.label,
     }));
 
     const known = new Set(listed.map((band) => band.key));
@@ -240,7 +267,9 @@ export function TimelineViewClient({
       known.add(key);
       const value = toCellData(getPath(row, groupBy));
 
-      extra.push({ key, label: key === '' ? noValueLabel : String(value) });
+      const name = key === '' ? noValueLabel : String(value);
+
+      extra.push({ key, label: name, name });
     }
 
     return [
@@ -249,6 +278,18 @@ export function TimelineViewClient({
       ...extra.filter(({ key }) => key === ''),
     ];
   };
+
+  const bands = getBands();
+
+  useProvideBandControls(
+    getBandControlsKey(collectionSlug, viewSlug),
+    bands?.length
+      ? {
+          collapseAll: () => fold(bands.map((band) => band.key)),
+          expandAll: () => fold([]),
+        }
+      : undefined,
+  );
 
   const navigate = (key: 'date' | 'mode', value: string, more: Record<string, string> = {}) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -343,12 +384,16 @@ export function TimelineViewClient({
       <div className="collection-timeline">
         {records.data?.truncated ? (
           <div className="collection-calendar__notice">
-            Showing the first {LIMIT} records in this range.
+            {records.data.total && records.data.total > LIMIT
+              ? `Showing the first ${LIMIT} of ${records.data.total.toLocaleString(i18n.language)} in this range. Zoom in or add a filter.`
+              : `Showing the first ${LIMIT} in this range. Zoom in or add a filter.`}
           </div>
         ) : null}
         {timeZone ? (
           <Timeline
-            bands={getBands()}
+            bandWidth={bandWidth}
+            bands={bands}
+            collapsed={collapsed}
             barClassName={(row) =>
               recordClassName({
                 done: isRecordDone(row, useAsDone),
@@ -362,11 +407,15 @@ export function TimelineViewClient({
             dateOnly={dateOnly}
             getBand={getBand}
             getLabel={titleOf}
-            isDone={(row) => isRecordDone(row, useAsDone)}
+            isDone={useAsDone ? (row) => isRecordDone(row, useAsDone) : undefined}
             items={rows}
             loading={states.loading}
             locale={i18n.language}
             onFit={() => void fit()}
+            onBandWidth={(width) => {
+              setBandWidth(width);
+              remember({ bandWidth: width });
+            }}
             onMove={save('moved')}
             onNavigate={(value) => navigate('date', value)}
             onOpen={(row, event) =>
@@ -378,6 +427,7 @@ export function TimelineViewClient({
             }
             onResize={save('resized')}
             onSetMode={(value, from) => navigate('mode', value, { date: from })}
+            onToggleBand={(key, next) => fold(toggleBand(collapsed, key, next))}
             ordered={Boolean(sort)}
             overlay={states.overlay}
             refreshing={states.refreshing}

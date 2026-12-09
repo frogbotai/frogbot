@@ -216,11 +216,12 @@ test.describe('editing', () => {
   test('groups by status and shows a due-only record as one day', async ({ page }) => {
     await page.goto(timeline());
 
-    await expect(page.locator('.frog-timeline__band-label')).toHaveText([
+    await expect(page.locator('.frog-timeline__band-name')).toHaveText([
       'Backlog',
       'Done',
       'No value',
     ]);
+    await expect(page.locator('.frog-timeline__band-count')).toHaveText(['1', '1', '1']);
 
     const due = await boxOf(bar(page, tasks.dueOnly.title));
 
@@ -562,6 +563,163 @@ test.describe('editing', () => {
     ).toBe(true);
 
     await shoot(page, testInfo, 'timeline-390');
+  });
+});
+
+test.describe('bands', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  const preferenceKey = `collection-${tasksSlug}-view-timeline`;
+  const saved = async (page: Page) => {
+    const response = await page.request.get(`/api/payload-preferences/${preferenceKey}`);
+
+    return ((await response.json()) as { value?: Record<string, unknown> }).value ?? {};
+  };
+
+  const track = (page: Page, index: number) => page.locator('.frog-timeline__track').nth(index);
+
+  test('a folded band keeps its count and a strip of its days, and survives a reload', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline());
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Collapse Backlog' }).click();
+
+    await expect(bar(page, tasks.plan.title)).toHaveCount(0);
+    await expect(track(page, 0).locator('.frog-timeline__density')).toHaveCount(1);
+    expect((await boxOf(track(page, 0))).height).toBe(32);
+    await expect(page.locator('.frog-timeline__band-count').first()).toHaveText('1');
+    await expect.poll(async () => (await saved(page)).collapsed).toEqual(['backlog']);
+    await shoot(page, testInfo, 'timeline-band-collapsed');
+
+    await page.reload();
+
+    await expect(page.getByRole('button', { name: 'Expand Backlog' })).toBeVisible();
+    await expect(bar(page, tasks.plan.title)).toHaveCount(0);
+
+    await track(page, 0).click();
+
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+    await expect.poll(async () => (await saved(page)).collapsed).toEqual([]);
+  });
+
+  test('Collapse all and Expand all in the view menu fold every band', async ({ page }) => {
+    await page.goto(timeline());
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    await page.locator('#list-menu button, #list-menu').first().click();
+    await page.getByRole('menuitem', { name: 'Collapse all' }).click();
+
+    await expect(page.locator('.frog-timeline__bar')).toHaveCount(0);
+    await expect(page.locator('.frog-timeline__band-label--collapsed')).toHaveCount(3);
+
+    await page.locator('#list-menu button, #list-menu').first().click();
+    await page.getByRole('menuitem', { name: 'Expand all' }).click();
+
+    await expect(page.locator('.frog-timeline__band-label--collapsed')).toHaveCount(0);
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+  });
+
+  test('the band column resizes between 160 and 480px, persists, and resets on double-click', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline());
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    const label = page.locator('.frog-timeline__band-label').first();
+    const handle = page.locator('.frog-timeline__band-resizer');
+
+    expect((await boxOf(label)).width).toBe(200);
+
+    const box = await boxOf(handle);
+
+    await page.mouse.move(box.x + 3, box.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 403, box.y + 60, { steps: 4 });
+    await page.mouse.up();
+
+    expect((await boxOf(label)).width).toBe(480);
+    await expect.poll(async () => (await saved(page)).bandWidth).toBe(480);
+
+    await page.reload();
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+    expect((await boxOf(label)).width).toBe(480);
+
+    await handle.dblclick();
+
+    expect((await boxOf(label)).width).toBe(200);
+    await expect.poll(async () => (await saved(page)).bandWidth).toBeUndefined();
+  });
+
+  test('with 800 tasks only the bars near the screen are drawn, a tall band keeps its name in view, and a drag still lands', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ height: 1000, width: 1280 });
+
+    const first = Date.parse(`${timelineStart(now, 'week')}T18:00:00.000Z`);
+    const many = Array.from({ length: 800 }, (_, index) => ({
+      status: 'backlog',
+      title: `Load ${index}`,
+      dueAt: new Date(first + (index % 50) * DAY).toISOString(),
+      endsAt: new Date(first + ((index % 50) + 2 + (index % 4)) * DAY).toISOString(),
+    }));
+
+    for (let index = 0; index < many.length; index += 50) {
+      const results = await Promise.all(
+        many
+          .slice(index, index + 50)
+          .map((data) => page.request.post(`/api/${tasksSlug}`, { data })),
+      );
+
+      expect(results.every((response) => response.ok())).toBe(true);
+    }
+
+    await page.goto(timeline('week'));
+    await expect(page.locator('.frog-timeline__band-count').first()).toHaveText('801');
+    await expect(bar(page, 'Load 0')).toBeVisible();
+
+    expect(await page.locator('.frog-timeline__bar').count()).toBeLessThan(250);
+
+    const scroll = page.locator('.frog-timeline__scroll');
+    const head = page.locator('.frog-timeline__band-head').first();
+
+    await scroll.evaluate((element) => {
+      element.scrollTop = 1500;
+    });
+
+    await expect
+      .poll(async () => (await boxOf(head)).y - (await boxOf(scroll)).y)
+      .toBeCloseTo(54, 0);
+    await expect(page.locator('.frog-timeline__bar').first()).toBeVisible();
+    expect(await page.locator('.frog-timeline__bar').count()).toBeLessThan(250);
+
+    await scroll.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+
+    const target = bar(page, 'Load 0');
+
+    await expect(target).toBeVisible();
+
+    const box = await boxOf(target);
+    const width = (await boxOf(track(page, 0))).width / 56;
+
+    await dragBy(page, box.x + 10, box.y + box.height / 2, width * 2);
+
+    await expect
+      .poll(
+        async () =>
+          (
+            await page.request
+              .get(`/api/${tasksSlug}?where[title][equals]=Load 0`)
+              .then((r) => r.json())
+          ).docs[0].dueAt,
+      )
+      .toBe(new Date(first + 2 * DAY).toISOString());
   });
 });
 

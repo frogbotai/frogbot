@@ -28,7 +28,8 @@ const DRAG_THRESHOLD = 4;
 
 /**
  * Drag state for a timeline. A press on a bar becomes a drag after a few pixels; each whole day
- * of travel shifts the preview, and release saves through `onMove` or `onResize`. The bar keeps
+ * of travel shifts the preview, and a move inside the same day changes nothing, so it renders
+ * nothing. Release saves through `onMove` or `onResize`. The bar keeps
  * its new dates until its own save settles, whatever refetches land meanwhile, and goes back if
  * the save fails.
  */
@@ -111,7 +112,10 @@ export function useTimeline<T extends TimelineItem>({
       const distance = event.clientX - startX;
       if (!dragged.current && Math.abs(distance) < DRAG_THRESHOLD) return;
       dragged.current = true;
-      latest = { days: Math.round(distance / dayWidth), id: item.id, kind };
+      const days = Math.round(distance / dayWidth);
+
+      if (latest?.days === days) return;
+      latest = { days, id: item.id, kind };
       setDrag(latest);
     };
 

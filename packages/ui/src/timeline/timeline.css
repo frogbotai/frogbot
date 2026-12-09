@@ -1,6 +1,6 @@
 @layer frogbot {
   .frog-timeline {
-    --frog-timeline-label-width: 180px;
+    --frog-timeline-label-width: var(--frog-timeline-band-width, 200px);
     --frog-timeline-weekend: color-mix(in srgb, var(--color-text) 3%, transparent);
     --frog-timeline-faint-line: color-mix(in srgb, var(--color-border) 50%, transparent);
     background: var(--color-bg);
@@ -129,22 +129,52 @@
     z-index: 1;
   }
 
+  /* clip, not hidden: hidden would make the label a scroll box and stop its sticky head (312). */
   .frog-timeline__band-label {
-    align-items: flex-start;
     background: var(--color-bg);
     border-bottom: 1px solid var(--color-border);
     border-right: 1px solid var(--color-border);
     box-sizing: border-box;
-    display: flex;
     font-size: 13px;
     font-weight: 500;
-    gap: 8px;
     left: 0;
     min-width: 0;
-    overflow: hidden;
-    padding: 12px;
+    overflow: clip;
+    padding: 10px 8px 10px 12px;
     position: sticky;
     z-index: 2;
+  }
+  .frog-timeline__band-label--collapsed {
+    padding-block: 4px;
+  }
+  .frog-timeline__band-head {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    height: 24px;
+    min-width: 0;
+    position: sticky;
+    top: 54px;
+  }
+  .frog-timeline__band-toggle {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-small);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    margin-left: -4px;
+    padding: 2px;
+  }
+  .frog-timeline__band-toggle:hover {
+    background: var(--color-bg-tertiary);
+    color: var(--color-text);
+  }
+  .frog-timeline__band-toggle:focus-visible {
+    outline: var(--accessibility-outline);
   }
   .frog-timeline__band-name {
     min-width: 0;
@@ -152,12 +182,46 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .frog-timeline__band-count {
+    color: var(--color-text-secondary);
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+  }
+  .frog-timeline__band-resizer {
+    cursor: col-resize;
+    grid-column: 1;
+    justify-self: end;
+    left: 0;
+    margin-right: -3px;
+    position: sticky;
+    touch-action: none;
+    width: 6px;
+    z-index: 5;
+  }
+  .frog-timeline__band-resizer:hover,
+  .frog-timeline__band-resizer:active {
+    background: var(--color-border-strong);
+  }
 
   .frog-timeline__track {
     background-image: var(--frog-timeline-minor-lines, none), var(--frog-timeline-weekends, none);
     border-bottom: 1px solid var(--color-border);
     box-sizing: border-box;
     position: relative;
+  }
+  .frog-timeline__track--collapsed {
+    cursor: pointer;
+  }
+  /* A folded band keeps its bars as 4px lines in their colour, so you still see when work happens (312). */
+  .frog-timeline__density {
+    background: var(--frog-timeline-bar-color, var(--color-icon-secondary));
+    border-radius: 2px;
+    height: 4px;
+    left: 0;
+    pointer-events: none;
+    position: absolute;
+    top: 14px;
   }
   /* One stripe per 7 days, offset so it lands on the weekend; no node per day (307). */
   .frog-timeline__grid--weekends .frog-timeline__track {
@@ -226,7 +290,7 @@
     display: flex;
     font-size: 12px;
     height: 26px;
-    margin-left: 2px;
+    left: 0;
     padding: 0 6px;
     position: absolute;
     user-select: none;
@@ -235,7 +299,7 @@
   /* A mode switch slides bars to their new days, except while dragging (304). */
   .frog-timeline__bar:not(.frog-timeline__bar--dragging) {
     transition:
-      left 150ms ease,
+      transform 150ms ease,
       width 150ms ease;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -254,6 +318,7 @@
   .frog-timeline__bar--dragging {
     box-shadow: 0 8px 24px color-mix(in srgb, var(--color-text) 25%, transparent);
     cursor: grabbing;
+    will-change: transform;
     z-index: 2;
   }
   .frog-timeline__bar--clipped-start {
@@ -285,9 +350,6 @@
   }
   .frog-timeline__bar[data-label-outside].fb-record--done:not(:has(.frog-timeline__chip-check)) {
     opacity: 0.5;
-  }
-  .frog-timeline__bar[data-marker] {
-    margin-left: 0;
   }
   .frog-timeline__chip-check {
     color: #fff;
@@ -436,7 +498,10 @@
     }
     .frog-timeline__band-label {
       font-size: 12px;
-      padding: 12px 8px;
+      padding-inline: 8px 4px;
+    }
+    .frog-timeline__band-resizer {
+      display: none;
     }
   }
 

@@ -36,6 +36,7 @@ It already draws readable bars and labels, the today line and weekend shading, a
 | `start` | `string` | Yes | Dot path to the date field each bar starts on. |
 | `end` | `string` | No | Dot path to the date field each bar ends on. Without it, every bar is one day long and can't be resized. |
 | `groupBy` | `string` | No | Dot path to the field that splits the timeline into bands. It takes the same fields as a [board's `groupBy`](/admin/collection-board). Without it, the timeline has one band. A select or radio field's bands follow its option order: reorder the options to reorder the bands. |
+| `collapsed` | `string[]` | No | Band values folded to a strip for a person who hasn't chosen, such as `['done']`. Their own choice wins until **Reset to default**. Same key and rules as the [board's `collapsed`](/admin/collection-board): `groupBy` must be a select, radio or checkbox field, and each value one of its options. Applies while the timeline is grouped by its configured `groupBy`. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each bar takes its option's color, and options without one are gray. |
 | `modes` | `TimelineMode[]` | No; `['day', 'week', 'month']` | Zoom levels people can switch between, in button order. Each is `'day'`, `'week'`, `'month'` or `'quarter'`, labelled Day, Week, Month and Quarter in the admin language (set `frogbot.modeDay`, `modeWeek`, `modeMonth` and `modeQuarter` in your `i18n.translations` to change them). The address bar carries the current one as `?mode=`. Same key as the [calendar's](/admin/collection-calendar). |
 | `defaultMode` | `TimelineMode \| 'auto'` | No; `'auto'` | The zoom level a person who hasn't picked one opens on. `'auto'` fits the next five upcoming records, as [Opening on the work](#opening-on-the-work) describes; it isn't a button. Otherwise it must be one of `modes`; button order doesn't change it. Use `'week'` to always open on Week. |
@@ -135,6 +136,17 @@ The **Fit** button (⤢) beside the arrows runs the same fit on the records load
 - **Hover card.** Resting the pointer on a bar for a moment, or focusing it with the keyboard, shows its full title, its dates and length (`Mon, Sep 7 – Wed, Sep 9 · 3 days`) and the view's `defaultFields`. Esc hides it. On a touch screen a tap opens the record instead. On a narrow screen, the band names stay pinned on the left and the bars scroll sideways inside the timeline.
 
 With `groupBy`, bands follow the board's rules: a select, radio or checkbox field shows every option in its declared order, even with no records, and other fields show the values records have. Records with no value sit in a last **No value** band, shown when it has any. Bars that overlap within a band stack into rows; bars that don't share a row.
+
+| Band | What it does |
+| --- | --- |
+| Count | Each band name shows how many of its records are in the range, such as **Website relaunch 14**. With the collection's `useAsDone`, it reads done of total, **9/14**. |
+| Fold | The chevron before the name folds the band to a 32px strip, with each bar drawn as a thin line in its color, so you still see when work happens. Clicking the strip unfolds it. **Collapse all** and **Expand all** are in the view menu. |
+| Name | A tall band keeps its name at the top while you scroll down through it. |
+| Width | Drag the band column's right edge between 160 and 480px (200 by default). Double-click it to reset. |
+
+Folded bands and the band column's width are saved per user and view, with the date and zoom. **Reset to default** in the view menu returns to the config.
+
+The timeline draws only the bars near the screen, so a range with hundreds of records scrolls and drags smoothly. It loads at most 1,000 records per range; past that, a note says how many there are, such as **Showing the first 1000 of 1,348 in this range. Zoom in or add a filter.**
 
 ## Loading, empty and error states
 

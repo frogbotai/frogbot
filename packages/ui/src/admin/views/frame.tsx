@@ -9,6 +9,7 @@ import { renderNavIcon } from '../elements/Nav/renderNavIcon.js';
 import type { ViewTab } from '../elements/ViewTabs/index.client.js';
 import type { RuntimeCollectionView } from './collectionViews.js';
 import { ResetViewMenuItem } from './ResetViewMenuItem.client.js';
+import { BandsMenuItems } from './Timeline/BandsMenuItems.client.js';
 
 /** A view's tab icon when it sets none. */
 export const VIEW_TYPE_ICONS: Record<string, string> = {
@@ -236,6 +237,15 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
     hasCreateButton: Boolean(CreateButton),
     listMenuItems: [
       ...menuItems,
+      ...(args.view?.type === 'timeline' && !isTrash
+        ? [
+            <BandsMenuItems
+              collectionSlug={collectionSlug}
+              key="timeline-bands"
+              viewSlug={args.view.slug}
+            />,
+          ]
+        : []),
       ...(args.view && args.view.type !== 'custom' && !isTrash
         ? [
             <ResetViewMenuItem
