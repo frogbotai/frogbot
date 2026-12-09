@@ -14,6 +14,11 @@
     white-space: nowrap;
   }
 
+  .fb-panel-person__option .fb-panel-person__name {
+    flex-shrink: 0;
+    max-width: 60%;
+  }
+
   .fb-panel-person__you {
     color: var(--color-text-secondary);
     flex: none;
@@ -169,12 +174,6 @@
   .fb-panel-date__time--target {
     background: var(--color-bg-hover);
     font-weight: 600;
-  }
-
-  @container (width < 420px) {
-    .fb-panel-person__email {
-      display: none;
-    }
   }
 
   @media (pointer: coarse) {
