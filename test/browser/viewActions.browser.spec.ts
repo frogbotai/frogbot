@@ -5,8 +5,9 @@ import { storiesSlug, tasksSlug, timesheetsSlug } from './fixtures/question/shar
 
 let consoleErrors: string[];
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
   consoleErrors = [];
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
 
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text());
@@ -179,6 +180,10 @@ test('renders the root header and dashboard slots', async ({ page }) => {
 
 test.describe('view tabs', () => {
   const tabs = (page: Page) => page.getByRole('navigation', { name: 'Collection views' });
+
+  test.beforeEach(async ({ page }) => {
+    await page.request.delete(`/api/payload-preferences/frogbot:collection-view:${tasksSlug}`);
+  });
 
   test('hovering a tab draws a light underline, and choosing it turns it dark with no shift', async ({
     page,
