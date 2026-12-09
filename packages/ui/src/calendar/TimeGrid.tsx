@@ -66,6 +66,7 @@ const TIMES_PX = 64;
 const NARROW_TIMES_PX = 44;
 const NARROW_CALENDAR_PX = 600;
 const NARROW_GUTTER_PX = 480;
+const NARROW_DAY_NAME_PX = 72;
 
 /**
  * The grid's drag sensors: a mouse drag starts after 5 px; a finger must rest on a chip for
@@ -347,7 +348,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
               >
                 {new Intl.DateTimeFormat(locale, {
                   timeZone: calendar.range.timeZone,
-                  weekday: 'short',
+                  weekday: columnPx < NARROW_DAY_NAME_PX ? 'narrow' : 'short',
                 }).format(day)}{' '}
                 <span className="frog-calendar__day-number">{day.getDate()}</span>
               </button>
