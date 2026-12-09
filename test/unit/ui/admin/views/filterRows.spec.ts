@@ -133,8 +133,29 @@ describe('filter rows', () => {
     expect(stateWhere(state, kindOf)).toEqual({
       or: [mixed.or[0], { points: { equals: 1 } }],
     });
-    expect(countFilters(mixed, kindOf)).toBe(2);
+    expect(countFilters(mixed, kindOf)).toBe(3);
     expect(countFilters(undefined, kindOf)).toBe(0);
+  });
+
+  it('counts every condition inside nested and/or groups and multi-field objects', () => {
+    expect(
+      countFilters(
+        {
+          or: [
+            { and: [{ title: { like: 'a' } }, { title: { like: 'b' } }] },
+            { and: [{ title: { like: 'c' } }] },
+          ],
+        },
+        kindOf,
+      ),
+    ).toBe(3);
+    expect(countFilters({ points: { equals: 2 }, title: { like: 'a' } }, kindOf)).toBe(2);
+    expect(
+      countFilters(
+        { or: [{ and: [{ or: [{ title: { like: 'a' } }, { done: { equals: true } }] }] }] },
+        kindOf,
+      ),
+    ).toBe(2);
   });
 
   it('keeps the operator when the new field has it, and turns values into lists and back', () => {

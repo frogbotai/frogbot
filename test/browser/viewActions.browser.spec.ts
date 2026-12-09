@@ -383,6 +383,42 @@ test.describe('view toolbar', () => {
     await expect(page.locator('.query-preset-bar')).toBeVisible();
   });
 
+  test('a phone keeps Empty trash in the trash view and the preset bar on the list', async ({
+    page,
+  }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`/collections/${storiesSlug}/trash`);
+    await expect(page.locator('.fb-phone-tools')).toBeVisible();
+    await expect(page.locator('#empty-trash-button')).toBeVisible();
+    await expect(page.locator('.fb-phone-tools__extras .search-filter')).toBeHidden();
+
+    await page.goto(`/collections/${timesheetsSlug}/list`);
+    await expect(page.locator('.fb-phone-tools')).toBeVisible();
+    await expect(page.locator('.query-preset-bar')).toBeVisible();
+
+    await page.goto(`/collections/${tasksSlug}/board`);
+    await expect(page.locator('.fb-phone-tools')).toBeVisible();
+    await expect(page.locator('.fb-phone-tools__extras')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+
+  test('a phone page loaded with a search shows it without focusing the field', async ({
+    page,
+  }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`/collections/${tasksSlug}?search=pricing`);
+
+    const input = page.locator('.fb-phone-tools__search input');
+
+    await expect(input).toHaveValue('pricing');
+    await expect(input).not.toBeFocused();
+    await page.goto(`/collections/${tasksSlug}`);
+    await page.locator('.fb-phone-tools__icon').click();
+    await expect(page.locator('.fb-phone-tools__search input')).toBeFocused();
+  });
+
   test('the phone toolbar reaches Group, Sort, Display and the menu in two taps', async ({
     page,
   }) => {

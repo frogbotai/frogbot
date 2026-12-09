@@ -232,6 +232,9 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   }, [phone, sortLabel, state.filters, state.group, state.sort]);
 
   const display = <DisplayControl columns={enableColumns} key="display" options={displayOptions} />;
+  const phoneExtras =
+    (props.hasDeletePermission && collectionConfig.trash && props.viewType === 'trash') ||
+    (collectionConfig.enableQueryPresets && !props.disableQueryPresets);
 
   return (
     <div className={baseClass} data-phone={phone ? '' : undefined} ref={wrapperRef}>
@@ -252,7 +255,22 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
         >
           {layoutToggle}
         </MobileViewControls>
-      ) : (
+      ) : null}
+      {phone && phoneExtras ? (
+        <div className="fb-phone-tools__extras">
+          <ListControls
+            {...props}
+            beforeActions={undefined}
+            enableColumns={false}
+            enableFilters={false}
+            enableSort={false}
+            hasCreatePermission={false}
+            layoutToggle={undefined}
+            listMenuItems={undefined}
+          />
+        </div>
+      ) : null}
+      {phone ? null : (
         <ListControls
           {...props}
           beforeActions={undefined}
