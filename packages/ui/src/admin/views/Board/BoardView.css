@@ -18,11 +18,4 @@
     max-height: none;
     min-height: 0;
   }
-
-  .collection-board .frog-board__overlay .frog-board__card {
-    border-color: var(--color-border-success-strong);
-    box-shadow:
-      0 0 0 1px var(--color-border-success-strong),
-      0 8px 24px color-mix(in srgb, var(--color-text) 25%, transparent);
-  }
 }

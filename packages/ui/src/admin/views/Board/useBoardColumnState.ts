@@ -1,13 +1,17 @@
 'use client';
 
 import { usePreferences } from '@payloadcms/ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { BoardColumnState } from '../../../board/Board.js';
 import { getViewPreferenceKey } from '../preferences.js';
 import type { BoardPreferenceValue } from './data.js';
 
-/** Collapsed and hidden columns, remembered per user in the board's view preference. */
+/**
+ * Collapsed and hidden columns, remembered per user in the board's view preference. The third
+ * value expands one column from the latest state, for a button that outlives the render, such
+ * as a toast's Show.
+ */
 export function useBoardColumnState({
   collectionSlug,
   initial,
@@ -19,6 +23,11 @@ export function useBoardColumnState({
 }) {
   const { setPreference } = usePreferences();
   const [state, setState] = useState(initial);
+  const latest = useRef(state);
+
+  useEffect(() => {
+    latest.current = state;
+  });
 
   const change = (next: BoardColumnState) => {
     setState(next);
@@ -29,5 +38,11 @@ export function useBoardColumnState({
     );
   };
 
-  return [state, change] as const;
+  const expand = (key: string) =>
+    change({
+      ...latest.current,
+      collapsed: latest.current.collapsed.filter((item) => item !== key),
+    });
+
+  return [state, change, expand] as const;
 }

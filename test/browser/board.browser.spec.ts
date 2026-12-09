@@ -821,3 +821,288 @@ test('a card lifts on hover, rings on keyboard focus only, and names itself with
   await expect(card).toBeFocused();
   await expect(card).toHaveCSS('outline-style', 'solid');
 });
+
+async function hold(page: Page, source: Locator) {
+  const from = (await source.boundingBox())!;
+  const x = from.x + from.width / 2;
+  const y = from.y + from.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 8, y + 8, { steps: 4 });
+}
+
+const sortedBy = (page: Page, sort: string) =>
+  page.goto(`/collections/${storiesSlug}?sort=${sort}`);
+
+test('a sorted board takes the whole column, says how it sorts, and flashes the card where it lands', async ({
+  page,
+}) => {
+  for (const title of ['Alpha', 'Charlie']) await create(page, { status: 'done', title });
+
+  await create(page, { status: 'todo', title: 'Bravo' });
+  await sortedBy(page, 'title');
+  await expect(titles(page, 'Done')).toHaveText(['Alpha', 'Charlie']);
+
+  await hold(page, titles(page, 'Todo').first());
+
+  const done = (await column(page, 'Done').boundingBox())!;
+
+  await page.mouse.move(done.x + done.width / 2, done.y + done.height / 2, { steps: 12 });
+
+  const target = column(page, 'Done').locator('.frog-board__drop-target');
+
+  await expect(target).toContainText('Drop to move to Done');
+  await expect(target).toContainText('Sorted by Title ↑');
+  await expect(column(page, 'Done').locator('.frog-board__placeholder')).toHaveCount(0);
+
+  await page.mouse.up();
+
+  await expect(titles(page, 'Done')).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+  await expect(column(page, 'Done').locator('.frog-board__virtual-row--flash')).toContainText(
+    'Bravo',
+  );
+  await expect(column(page, 'Done').locator('.frog-board__virtual-row--flash')).toHaveCount(0, {
+    timeout: 3000,
+  });
+});
+
+test('dragging inside a sorted column hints at Manual and leaves the card where it was', async ({
+  page,
+}) => {
+  for (const title of ['Alpha', 'Bravo', 'Charlie']) await create(page, { status: 'todo', title });
+
+  await sortedBy(page, 'title');
+  await expect(titles(page, 'Todo')).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+
+  const writes: string[] = [];
+
+  page.on('request', (request) => {
+    if (['PATCH', 'POST'].includes(request.method()) && request.url().includes('/api/')) {
+      writes.push(request.url());
+    }
+  });
+
+  await hold(page, titles(page, 'Todo').nth(2));
+
+  const first = (await titles(page, 'Todo').first().boundingBox())!;
+
+  await page.mouse.move(first.x + 20, first.y + 4, { steps: 8 });
+
+  const hint = page.locator('.frog-board__hint');
+
+  await expect(hint).toHaveText('Sorted by Title ↑: switch Sort to Manual to reorder');
+  await expect(column(page, 'Todo').locator('.frog-board__placeholder')).toHaveCount(0);
+
+  await page.mouse.up();
+
+  await expect(hint).toHaveCount(0);
+  await expect(titles(page, 'Todo')).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+  expect(writes.filter((url) => !url.includes('payload-preferences'))).toEqual([]);
+});
+
+test('on a manual board, a drop on a column header puts the card first', async ({ page }) => {
+  for (const title of ['Shipped A', 'Shipped B']) await create(page, { status: 'done', title });
+
+  await create(page, { status: 'todo', title: 'Mover' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(titles(page, 'Done')).toHaveText(['Shipped A', 'Shipped B']);
+
+  await hold(page, titles(page, 'Todo').first());
+
+  const header = (await column(page, 'Done').locator('.frog-board__column-header').boundingBox())!;
+
+  await page.mouse.move(header.x + 40, header.y + header.height / 2, { steps: 12 });
+  await expect(column(page, 'Done').locator('.frog-board__column-header--over')).toBeVisible();
+  await expect(column(page, 'Done').getByText('Move to top')).toBeVisible();
+
+  const response = page.waitForResponse((res) => res.url().endsWith('/api/reorder'));
+
+  await page.mouse.up();
+  expect((await response).ok()).toBe(true);
+
+  await expect(titles(page, 'Done')).toHaveText(['Mover', 'Shipped A', 'Shipped B']);
+  await page.reload();
+  await expect(titles(page, 'Done')).toHaveText(['Mover', 'Shipped A', 'Shipped B']);
+});
+
+test('a drop on a collapsed strip puts the card first, keeps it folded, and Show opens it', async ({
+  page,
+}) => {
+  await create(page, { status: 'done', title: 'Shipped' });
+  await create(page, { status: 'todo', title: 'Folded in' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await columnMenu(page, 'Done', 'Collapse column');
+
+  const strip = column(page, 'Done');
+
+  await expect(strip.locator('.frog-board__column-count')).toHaveText('1');
+  await hold(page, titles(page, 'Todo').first());
+
+  const box = (await strip.boundingBox())!;
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  await expect(strip).toHaveClass(/frog-board__column--placing/);
+  await expect(strip.locator('.frog-board__column-count')).toHaveText('2');
+
+  await page.mouse.up();
+
+  await expect(strip.locator('.frog-board__column-count')).toHaveText('2');
+  await expect(page.getByRole('button', { name: 'Expand Done' })).toBeVisible();
+
+  const toast = undoToast(page, 'Moved Folded in to Done');
+
+  await toast.getByRole('button', { name: 'Show' }).click();
+  await expect(titles(page, 'Done')).toHaveText(['Folded in', 'Shipped']);
+});
+
+test('the lifted card tilts with a neutral shadow, and the column under it rings', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Lifted' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await hold(page, titles(page, 'Todo').first());
+
+  const done = (await column(page, 'Done').boundingBox())!;
+
+  await page.mouse.move(done.x + done.width / 2, done.y + 80, { steps: 8 });
+
+  const overlay = page.locator('.frog-board__overlay');
+
+  await expect(overlay).toHaveCSS('transform', /matrix/);
+  await expect(overlay.locator('.frog-board__card')).not.toHaveCSS('box-shadow', /0px 0px 0px 1px/);
+  await expect(column(page, 'Done')).toHaveCSS('box-shadow', /inset/);
+
+  await page.mouse.up();
+});
+
+test('Esc mid-drag puts the card back where it started', async ({ page }) => {
+  for (const title of ['A', 'B']) await create(page, { status: 'todo', title });
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await hold(page, titles(page, 'Todo').first());
+
+  const done = (await column(page, 'Done').boundingBox())!;
+
+  await page.mouse.move(done.x + done.width / 2, done.y + 80, { steps: 8 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+
+  await expect(titles(page, 'Todo')).toHaveText(['A', 'B']);
+  await expect(titles(page, 'Done')).toHaveCount(0);
+});
+
+test('holding a card near the bottom of a column scrolls it', async ({ page }) => {
+  await page.setViewportSize({ height: 560, width: 1280 });
+
+  for (let index = 0; index < 12; index += 1) {
+    await create(page, { status: 'done', title: `Done ${String(index).padStart(2, '0')}` });
+  }
+
+  await create(page, { status: 'todo', title: 'Scroller' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const scroller = column(page, 'Done').locator('.frog-board__column-scroll');
+
+  await expect(titles(page, 'Done').first()).toBeVisible();
+  expect(await scroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+    true,
+  );
+
+  await hold(page, titles(page, 'Todo').first());
+
+  const box = (await scroller.boundingBox())!;
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20, { steps: 8 });
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
+
+  async function touch(page: Page, type: string, x: number, y: number) {
+    const client = await page.context().newCDPSession(page);
+
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      type,
+    });
+
+    await client.detach();
+  }
+
+  test('shows one column per screen with a chip strip that follows and jumps', async ({ page }) => {
+    await create(page, { status: 'todo', title: 'Phone card' });
+    await page.goto(`/collections/${storiesSlug}`);
+
+    const chips = page.getByRole('toolbar', { name: 'Columns' });
+    const todo = (await column(page, 'Todo').boundingBox())!;
+
+    expect(Math.round(todo.width)).toBe(390 - 48);
+    await expect(chips.getByRole('button', { name: /Todo/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+
+    await chips.getByRole('button', { name: /Doing/ }).click();
+
+    await expect(chips.getByRole('button', { name: /Doing/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+
+    const doing = (await column(page, 'Doing').boundingBox())!;
+
+    expect(Math.abs(doing.x + doing.width / 2 - 195)).toBeLessThan(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
+
+  test('a long press lifts a card, the right edge flips to the next column, and the drop moves it', async ({
+    page,
+  }) => {
+    await create(page, { status: 'todo', title: 'Pressed' });
+    await page.goto(`/collections/${storiesSlug}`);
+
+    const card = (await titles(page, 'Todo').first().boundingBox())!;
+    const x = card.x + card.width / 2;
+    const y = card.y + card.height / 2;
+
+    await touch(page, 'touchStart', x, y);
+    await expect(page.locator('.frog-board__overlay')).toBeVisible();
+    await touch(page, 'touchMove', x + 4, y + 2);
+
+    for (let step = 1; step <= 6; step += 1) {
+      await touch(page, 'touchMove', x + ((380 - x) * step) / 6, y);
+    }
+
+    await expect
+      .poll(async () => {
+        const doing = (await column(page, 'Doing').boundingBox())!;
+
+        return Math.abs(doing.x + doing.width / 2 - 195);
+      })
+      .toBeLessThan(8);
+
+    await touch(page, 'touchMove', 200, y);
+    await touch(page, 'touchMove', 195, y + 40);
+    await touch(page, 'touchEnd', 195, y + 40);
+
+    await expect(titles(page, 'Doing')).toHaveText(['Pressed']);
+  });
+
+  test('a tap opens the record over the whole screen', async ({ page }) => {
+    await create(page, { status: 'todo', title: 'Tapped' });
+    await page.goto(`/collections/${storiesSlug}`);
+    await titles(page, 'Todo').first().tap();
+
+    const panel = page.locator('.fb-record-panel');
+
+    await expect(panel).toBeVisible();
+    expect((await panel.boundingBox())!.width).toBeGreaterThanOrEqual(388);
+  });
+});

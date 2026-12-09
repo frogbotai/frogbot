@@ -88,6 +88,26 @@ describe('undo toasts', () => {
     expect(dismissed).toEqual([id]);
   });
 
+  it("draws the latest offer's extra button, such as Show, and drops it when a merge has none", () => {
+    const { shown, toasts } = setup();
+    const run = vi.fn();
+
+    const id = toasts.push({
+      ...offer([change('tasks:1', 'todo')]),
+      extra: { label: 'Show', run },
+    });
+
+    expect(shown.get(id)?.extra?.label).toBe('Show');
+
+    shown.get(id)?.extra?.run();
+
+    expect(run).toHaveBeenCalledOnce();
+
+    toasts.push(offer([change('tasks:2', 'todo')]));
+
+    expect(shown.get(id)).not.toHaveProperty('extra');
+  });
+
   it('stacks different kinds beside each other', () => {
     const { shown, toasts } = setup();
 

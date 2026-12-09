@@ -31,6 +31,21 @@ export function parseSort(sort?: string | string[]): SortRow[] {
     }));
 }
 
+/**
+ * What a sorted board says while a card is dragged: "Sorted by Due date ↑", or "Sorted by 2
+ * fields". `undefined` when nothing sorts it.
+ */
+export function describeBoardSort(
+  rows: SortRow[],
+  labelOf: (field: string) => string,
+): string | undefined {
+  const [first] = rows;
+  if (!first) return undefined;
+  if (rows.length > 1) return `Sorted by ${rows.length} fields`;
+
+  return `Sorted by ${labelOf(first.field)} ${first.direction === 'desc' ? '↓' : '↑'}`;
+}
+
 export function serializeSort(rows: SortRow[]): string {
   return rows.map(({ direction, field }) => `${direction === 'desc' ? '-' : ''}${field}`).join(',');
 }

@@ -7,6 +7,19 @@ Object.defineProperty(Element.prototype, 'scrollIntoView', { value: () => undefi
 Object.defineProperty(Element.prototype, 'scrollTo', { value: () => undefined });
 Object.defineProperty(Element.prototype, 'setPointerCapture', { value: () => undefined });
 
+if (typeof window.matchMedia !== 'function') {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (media: string) => ({
+      addEventListener: () => undefined,
+      matches: false,
+      media,
+      removeEventListener: () => undefined,
+    }),
+    writable: true,
+  });
+}
+
 function readBlob<T extends 'arrayBuffer' | 'text'>(blob: Blob, as: T) {
   return new Promise<T extends 'text' ? string : ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
