@@ -363,6 +363,8 @@ describe('timeline create edges (309, 310, 314)', () => {
   });
 
   it('the fill height leaves room for the padding and borders below the timeline', () => {
+    document.body.style.margin = '0';
+
     const { container } = render(
       <div style={{ borderBottom: '1px solid', paddingBottom: '24px' }}>
         <div style={{ marginBottom: '16px' }}>
@@ -380,6 +382,8 @@ describe('timeline create edges (309, 310, 314)', () => {
     const scroll = container.querySelector<HTMLElement>('.frog-timeline__scroll') as HTMLElement;
 
     expect(scroll.style.getPropertyValue('--frog-timeline-below')).toBe('41px');
+
+    document.body.style.margin = '';
   });
 
   it('the fill height follows content that appears above the timeline', () => {
