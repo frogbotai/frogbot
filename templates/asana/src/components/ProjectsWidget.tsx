@@ -27,6 +27,21 @@ function startOfToday(): number {
 
 type Project = { id: number | string; key: string; name: string };
 
+type Row = { id: number | string; key?: unknown; name?: unknown };
+
+const idOf = (value: unknown): number | string | undefined =>
+  typeof value === 'object' && value !== null && 'id' in value
+    ? idOf(value.id)
+    : typeof value === 'number' || typeof value === 'string'
+      ? value
+      : undefined;
+
+const toProject = ({ id, key, name }: Row): Project => ({
+  id,
+  key: String(key ?? ''),
+  name: String(name ?? ''),
+});
+
 const isOpen = {
   or: [{ completed: { equals: false } }, { completed: { exists: false } }],
 };
@@ -51,15 +66,14 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
   const counts = new Map<number | string, Counts>();
 
   for (const task of tasks) {
-    const project =
-      typeof task.project === 'object' ? task.project?.id : task.project;
+    const project = idOf(task.project);
 
-    if (project === null || project === undefined) continue;
+    if (project === undefined) continue;
 
     const count = counts.get(project) ?? { open: 0, overdue: 0 };
 
     count.open += 1;
-    if (task.dueDate && new Date(task.dueDate).getTime() < today) {
+    if (task.dueDate && new Date(String(task.dueDate)).getTime() < today) {
       count.overdue += 1;
     }
 
@@ -80,7 +94,8 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
     : { docs: [] };
 
   const openOf = (project: Project) => counts.get(project.id)?.open ?? 0;
-  const top: Project[] = [...busy]
+  const top = busy
+    .map(toProject)
     .sort((a, b) => openOf(b) - openOf(a) || a.name.localeCompare(b.name))
     .slice(0, SHOWN);
 
@@ -100,7 +115,7 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
         })
       : { docs: [] };
 
-  const projects = [...top, ...idle];
+  const projects = [...top, ...idle.map(toProject)];
   const done = await Promise.all(
     projects.map(
       async ({ id }) =>
