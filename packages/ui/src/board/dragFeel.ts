@@ -78,6 +78,7 @@ export const settleDrop: DropAnimationFunction = ({ active, dragOverlay, transfo
   const opacity = active.node.style.opacity;
 
   active.node.style.opacity = '0';
+  dragOverlay.node.style.pointerEvents = 'none';
   lifted?.animate([{ transform: LIFT }, { transform: 'none' }], options);
 
   const flight = dragOverlay.node.animate(
