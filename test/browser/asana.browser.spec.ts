@@ -14,6 +14,9 @@ const shots = path.join(
   'asana-views',
 );
 
+const projectRow = (page: Page, name: string) =>
+  page.locator('.asana-projects .fb-list__item', { hasText: name });
+
 const views = [
   { name: 'tasks-list', path: '/collections/tasks' },
   { name: 'tasks-board', path: '/collections/tasks/board' },
@@ -647,11 +650,9 @@ test.describe('views and shell', () => {
     );
     await expect(page.locator('.fb-query-widget').getByText('My tasks')).toBeVisible();
     await expect(page.locator('.fb-query-widget .fb-list > li').first()).toBeVisible();
+    await expect(projectRow(page, 'Website relaunch')).toBeVisible();
     await expect(
-      page.locator('.asana-projects__tile', { hasText: 'Website relaunch' }),
-    ).toBeVisible();
-    await expect(
-      page.locator('.asana-projects__tile', { hasText: 'Create project' }),
+      page.locator('.asana-projects').getByRole('link', { name: 'New project' }),
     ).toBeVisible();
     await expect(
       page.locator('.collections, .activity-widget, .widget-wrapper:has(.collections)'),
@@ -666,7 +667,7 @@ test.describe('views and shell', () => {
       for (const width of [1280, 375]) {
         await page.setViewportSize({ width, height: 900 });
         await expect(page.locator('.fb-welcome__heading')).toContainText('Good');
-        await expect(page.locator('.asana-projects__tile').last()).toBeVisible();
+        await expect(page.locator('.asana-projects .fb-list__item').last()).toBeVisible();
 
         await page.screenshot({
           animations: 'disabled',
@@ -677,6 +678,109 @@ test.describe('views and shell', () => {
     }
 
     expect(errors).toEqual([]);
+  });
+
+  test('dashboard rows keep the project beside the title and line their facts up in columns', async ({
+    page,
+  }) => {
+    await prepareView(page);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto('/');
+
+    const rows = page.locator('.fb-query-widget .fb-list__item');
+
+    await expect(rows.first()).toBeVisible();
+    await expect(rows.first().locator('.fb-query-widget__context')).toBeVisible();
+
+    const layout = await rows.evaluateAll((items) =>
+      items.map((item) => {
+        const box = (selector: string) => item.querySelector(selector)?.getBoundingClientRect();
+
+        return {
+          context: box('.fb-query-widget__context'),
+          date: box('.fb-query-widget__date'),
+          status: box('.fb-query-widget__fact--select'),
+          title: box('.fb-query-widget__title'),
+        };
+      }),
+    );
+
+    for (const row of layout) {
+      expect(row.context!.left - row.title!.right).toBeLessThan(16);
+      expect(row.date!.width).toBeGreaterThanOrEqual(71);
+    }
+
+    expect(new Set(layout.map((row) => Math.round(row.status!.left))).size).toBe(1);
+    expect(new Set(layout.map((row) => Math.round(row.date!.right))).size).toBe(1);
+
+    await page.setViewportSize({ width: 2560, height: 1200 });
+
+    const dashboard = await page.locator('.dashboard').evaluate((element) => {
+      const style = getComputedStyle(element);
+
+      return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+
+    expect(dashboard).toBeLessThanOrEqual(1200);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const phone = await rows.evaluateAll((items) =>
+      items.map((item) => ({
+        height: item.getBoundingClientRect().height,
+        meta: item.querySelector('.fb-list__meta')!.getBoundingClientRect().left,
+        title: item.querySelector('.fb-list__title')!.getBoundingClientRect().left,
+      })),
+    );
+
+    for (const row of phone) {
+      expect(row.height).toBeLessThanOrEqual(56);
+      expect(Math.abs(row.meta - row.title)).toBeLessThan(1);
+    }
+
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+
+  test('the Projects widget lists each project with open and overdue counts and a progress bar', async ({
+    page,
+  }) => {
+    await prepareView(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+
+    for (const name of ['Website relaunch', 'Mobile app beta', 'Support handbook']) {
+      const row = projectRow(page, name);
+
+      await expect(row).toBeVisible();
+      await expect(row.locator('.fb-list__meta')).toContainText(/\d+ open/);
+      await expect(row.getByRole('meter')).toBeVisible();
+    }
+
+    const overdue = page.locator('.asana-projects__overdue').first();
+
+    await expect(overdue).toHaveText(/^\d+ overdue$/);
+
+    const [color, danger] = await overdue.evaluate((element) => {
+      const probe = document.createElement('span');
+
+      probe.style.color = 'var(--color-text-danger)';
+      element.append(probe);
+      const colors = [getComputedStyle(element).color, getComputedStyle(probe).color];
+
+      probe.remove();
+
+      return colors;
+    });
+
+    expect(color).toBe(danger);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(projectRow(page, 'Website relaunch')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
   });
 
   test('board cards show an avatar and a short date with no captions, and four columns fit at 1280px', async ({
@@ -823,7 +927,7 @@ test.describe('a member', () => {
     await context.close();
   });
 
-  test('a member’s Home has no Create project, and a project tile opens only its tasks', async ({
+  test('a member’s Home has no New project, and a project row opens only its tasks', async ({
     browser,
     page,
   }) => {
@@ -847,18 +951,16 @@ test.describe('a member', () => {
     await member.setViewportSize({ width: 1440, height: 900 });
     await member.goto('/');
 
+    await expect(projectRow(member, 'Website relaunch')).toBeVisible();
     await expect(
-      member.locator('.asana-projects__tile', { hasText: 'Website relaunch' }),
-    ).toBeVisible();
-    await expect(
-      member.locator('.asana-projects__tile', { hasText: 'Create project' }),
+      member.locator('.asana-projects').getByRole('link', { name: 'New project' }),
     ).toHaveCount(0);
     await expect(member.locator('.fb-query-widget .fb-list > li')).toHaveCount(0);
     await context.close();
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.locator('.asana-projects__tile', { hasText: 'Website relaunch' }).click();
+    await projectRow(page, 'Website relaunch').locator('.fb-list__link').click();
     await expect(page).toHaveURL(/where/);
     await expect(page.locator('tbody > tr').first()).toBeVisible();
     await expect
