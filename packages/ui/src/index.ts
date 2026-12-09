@@ -60,7 +60,6 @@ export {
   type TimedMore,
 } from './calendar/core/layout/timed.js';
 export {
-  calendarTitle,
   formatEventTime,
   hourCycleFor,
   type WeekDay,
