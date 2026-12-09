@@ -10,14 +10,14 @@ export type TimelineViewport = {
   width: number;
 };
 
-/** Rows this far above and below the screen stay drawn, in px: five rows (313). */
-export const ROW_OVERSCAN = 160;
+/** Rows this far above and below the screen stay drawn, in px: two rows (313). */
+export const ROW_OVERSCAN = 64;
 
 /** Bars this share of the visible track's width to the left and right of it stay drawn (313). */
-export const COLUMN_OVERSCAN = 0.25;
+export const COLUMN_OVERSCAN = 0.1;
 
 /** How finely a scroll position is tracked, in px: a scroll inside one step draws nothing new. */
-export const SCROLL_STEP = 100;
+export const SCROLL_STEP = 50;
 
 /** A scroll position rounded down to `SCROLL_STEP`, so the window changes only every few frames. */
 export function stepScroll(value: number): number {
@@ -26,7 +26,7 @@ export function stepScroll(value: number): number {
 
 /**
  * The span of content worth drawing: rows within `ROW_OVERSCAN` px above and below the screen, and
- * bars within a quarter screen of the visible track, which starts at the scroll position because
+ * bars within a tenth of the visible track's width on either side of it, which starts at the scroll position because
  * the sticky band column covers what has scrolled past. Undefined until the box is measured, which
  * draws everything.
  */
