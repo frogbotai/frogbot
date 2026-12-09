@@ -25,7 +25,20 @@ const opusLevels = [
 ];
 
 const mocks = vi.hoisted(() => ({
-  chat: vi.fn(({ composerStartSlot }: { composerStartSlot?: ReactNode }) => composerStartSlot),
+  chat: vi.fn(
+    ({
+      composerStartSlot,
+      composerEndSlot,
+    }: {
+      composerStartSlot?: ReactNode;
+      composerEndSlot?: ReactNode;
+    }) => (
+      <>
+        {composerStartSlot}
+        {composerEndSlot}
+      </>
+    ),
+  ),
   getEntityConfig: vi.fn(() => ({ labels: { plural: { en: 'Chats', de: 'Unterhaltungen' } } })),
   getPreference: vi.fn(),
   mountChat: vi.fn(),
@@ -154,7 +167,7 @@ function useManifest(...agents: ManifestEntry[]) {
   mocks.manifest = { defaultAgent: agents[0].slug, agents };
 }
 
-function MountedChat(props: { composerStartSlot?: ReactNode }) {
+function MountedChat(props: { composerStartSlot?: ReactNode; composerEndSlot?: ReactNode }) {
   useEffect(() => {
     mocks.mountChat();
   }, []);
@@ -1049,7 +1062,7 @@ describe('ChatViewClient', () => {
     const threadPath = '/admin/collections/conversations/chat-1';
     const unmounted = vi.fn();
 
-    function DraftChat(props: { composerStartSlot?: ReactNode }) {
+    function DraftChat(props: { composerStartSlot?: ReactNode; composerEndSlot?: ReactNode }) {
       useEffect(() => unmounted, []);
 
       return mocks.chat(props);
@@ -1078,7 +1091,7 @@ describe('ChatViewClient', () => {
   it('does not unmount a new chat, and its draft, when a refetch drops its agent', async () => {
     const unmounted = vi.fn();
 
-    function DraftChat(props: { composerStartSlot?: ReactNode }) {
+    function DraftChat(props: { composerStartSlot?: ReactNode; composerEndSlot?: ReactNode }) {
       useEffect(() => unmounted, []);
 
       return mocks.chat(props);

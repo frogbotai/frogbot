@@ -35,6 +35,7 @@ export type { CodeBlockProps } from '../chat/code-block.js';
 export { CodeBlock } from '../chat/code-block.js';
 export type { CompactionPartData } from '../chat/compaction-part.js';
 export { CompactionPart } from '../chat/compaction-part.js';
+export type { ComposerAction } from '../chat/composer/add-menu.js';
 export type {
   ComposerHandle,
   ComposerProps,

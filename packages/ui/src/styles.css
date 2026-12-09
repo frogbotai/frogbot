@@ -87,6 +87,7 @@
 @import "./chat/code-block.css";
 @import "./chat/compaction-part.css";
 @import "./chat/composer-select.css";
+@import "./chat/composer/add-menu.css";
 @import "./chat/composer/composer.css";
 @import "./chat/composer/mention-node.css";
 @import "./chat/composer/menu.css";

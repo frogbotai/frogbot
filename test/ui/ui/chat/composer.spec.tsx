@@ -1706,3 +1706,96 @@ describe('Composer queue', () => {
     });
   });
 });
+
+describe('+ menu', () => {
+  function renderMenu(props: Partial<ComposerProps> = {}, commands: ComposerCommand[] = []) {
+    const adapter = createRestChatAdapter({
+      fetch: vi.fn(() => new Promise<Response>(() => {})),
+      assetsSlug: 'assets',
+    });
+
+    render(
+      <ChatProvider
+        adapter={adapter}
+        commands={commands}
+        composerHistory={{ load: () => [], save: vi.fn() }}
+      >
+        <Composer
+          adapter={adapter}
+          onSubmit={vi.fn()}
+          submitContent="Send"
+          stopContent="Stop"
+          {...props}
+        />
+      </ChatProvider>,
+    );
+  }
+
+  const items = () => screen.queryAllByRole('menuitem').map((item) => item.textContent ?? '');
+
+  it('opens the file picker straight away when files are all it offers', () => {
+    renderMenu();
+
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add files and more' })).toBeNull();
+  });
+
+  it('lists files, then app actions after a separator, and runs a picked action', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+
+    renderMenu({ actions: [{ id: 'export', label: 'Export chat', onSelect }] });
+
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+
+    expect(items()).toEqual(['Add files or photos', 'Export chat']);
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+
+    await user.click(screen.getByRole('menuitem', { name: 'Export chat' }));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a checked action as a checkbox item', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+
+    renderMenu({ actions: [{ id: 'web', label: 'Web search', checked: true, onSelect }] });
+
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+
+    const item = screen.getByRole('menuitemcheckbox', { name: 'Web search' });
+
+    expect(item.getAttribute('aria-checked')).toBe('true');
+
+    await user.click(item);
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Slash commands while the composer is empty and types / to open the list', async () => {
+    const user = userEvent.setup();
+
+    renderMenu({}, [
+      { id: 'clear', title: 'Clear chat', execute: vi.fn() },
+      { id: 'compact', title: 'Compact', disabled: true, execute: vi.fn() },
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Slash commands' }));
+
+    await waitFor(() => expect(composerText()).toBe('/'));
+    await waitFor(() => expect(screen.getByRole('listbox', { name: 'Commands' })).toBeTruthy());
+
+    press('Escape');
+    type('hello');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy());
+  });
+
+  it('offers no Slash commands item when every command is disabled', () => {
+    renderMenu({}, [{ id: 'compact', title: 'Compact', disabled: true, execute: vi.fn() }]);
+
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy();
+  });
+});

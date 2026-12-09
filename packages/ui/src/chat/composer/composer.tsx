@@ -16,7 +16,6 @@ import createLucideIcon from '../../icons/createLucideIcon.js';
 import ArrowUpIcon from '../../icons/icons/ArrowUpIcon.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import {
-  AttachmentControl,
   AttachmentList,
   type ComposerAttachment,
   type ComposerModelInput,
@@ -25,6 +24,7 @@ import {
 import { AudioWaveform } from '../audio-waveform.js';
 import { MicControl } from '../mic-control.js';
 import { useChatProvider } from '../provider.js';
+import { type ComposerAction, ComposerAddMenu } from './add-menu.js';
 import type { ComposerCommand, ComposerEditorContextValue } from './context.js';
 import { ComposerEditor } from './editor.js';
 import { defaultComposerFeatures } from './features.js';
@@ -60,6 +60,8 @@ export interface ComposerHandle {
 }
 
 export interface ComposerProps {
+  /** Extra items for the + menu, after "Add files or photos" and "Slash commands". */
+  actions?: readonly ComposerAction[];
   adapter?: ChatPlatformAdapter;
   'aria-label'?: string;
   autoFocus?: boolean;
@@ -95,6 +97,7 @@ function toError(error: unknown) {
 }
 
 export function Composer({
+  actions,
   adapter,
   'aria-label': ariaLabel = 'Message',
   autoFocus,
@@ -327,6 +330,15 @@ export function Composer({
     if (!disabled) setDragging(event.type === 'dragenter' || event.type === 'dragover');
   };
 
+  const slashable = !prompt.text.trim() && (commands ?? []).some((command) => !command.disabled);
+
+  const openCommands = () => {
+    const editor = editorRef.current;
+
+    editor?.update(() => $writePrompt({ text: '/', mentions: [] }));
+    editor?.focus();
+  };
+
   const appendText = (text: string) =>
     editorRef.current?.update(() => {
       $getRoot().selectEnd().insertRawText(text);
@@ -379,17 +391,17 @@ export function Composer({
             />
             <div className="fb-composer__controls">
               <div className="fb-composer__start">
-                {attachments.storage && (
-                  <AttachmentControl
-                    add={(files) => void attachments.add(files)}
-                    disabled={disabled}
-                  />
-                )}
+                <ComposerAddMenu
+                  actions={actions}
+                  disabled={disabled}
+                  onFiles={attachments.storage ? (files) => void attachments.add(files) : undefined}
+                  onCommands={slashable ? openCommands : undefined}
+                />
+                {!disabled && <MicControl onWaveformChange={setAudioData} onText={appendText} />}
                 {startSlot}
               </div>
               <div className="fb-composer__end">
                 {endSlot}
-                {!disabled && <MicControl onWaveformChange={setAudioData} onText={appendText} />}
                 {!disabled && queueing && onQueue && sendable && !attachments.uploading && (
                   <button
                     key="queue"

@@ -80,48 +80,42 @@
 
   .fb-composer__controls {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 0.25rem;
   }
 
-  /* On a narrow composer the start controls wrap to a second row instead of running under Send. */
-  .fb-composer__start {
+  /* One row at any width: the end keeps its width first, and a picker truncates its label. */
+  .fb-composer__start,
+  .fb-composer__end {
     display: flex;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
     align-items: center;
     min-width: 0;
     gap: 0.25rem;
   }
 
-  .fb-composer__start > * {
-    flex-shrink: 0;
-  }
-
-  /* A picker alone on its row truncates its label rather than collapsing or overflowing. */
-  .fb-composer__start > .fb-composer-select__trigger,
-  .fb-composer__start > .fb-model-selector__trigger {
-    min-width: 4.5rem;
-    flex-shrink: 1;
-  }
-
-  .fb-composer__start .fb-composer-select__trigger-label {
-    min-width: 0;
-  }
-
-  /* Opening the model picker swaps in a longer label; it takes only the room the row has, so it never adds a row. */
-  .fb-composer__start > .fb-model-selector__trigger[data-state="open"] {
-    flex: 1 1 4.5rem;
-    max-width: max-content;
+  .fb-composer__start {
+    flex: 1 1 0;
   }
 
   .fb-composer__end {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
+    flex: 0 1 auto;
     justify-content: flex-end;
-    gap: 0.25rem;
+  }
+
+  .fb-composer__start > *,
+  .fb-composer__end > * {
+    flex-shrink: 0;
+  }
+
+  .fb-composer__controls .fb-composer-select__trigger,
+  .fb-composer__controls .fb-model-selector__trigger {
+    min-width: 3.5rem;
+    flex-shrink: 1;
+  }
+
+  .fb-composer__controls .fb-composer-select__trigger-label {
+    min-width: 0;
   }
 
   .fb-composer__action {

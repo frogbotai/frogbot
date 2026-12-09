@@ -481,38 +481,38 @@ function ChatViewInner({
     savePicks({ agent: activeAgent, model: activeModel, reasoning: nextReasoning });
   };
 
-  const controls =
-    manifest?.pickers === false ? null : (
-      <>
-        {pickable.length > (entry.hidden ? 0 : 1) ? (
-          <AgentSelector
-            selectedAgent={activeAgent}
-            onAgentChange={(nextAgent) => {
-              void changeAgent(nextAgent);
-            }}
-          />
-        ) : null}
-        {entry.models.length > 1 || reasoningOptions?.length ? (
-          <ModelSelector
-            models={entry.models.map((id: string) => {
-              const separator = id.indexOf('/');
+  const pickers = manifest?.pickers !== false;
 
-              return {
-                id,
-                name: names?.[id] ?? (separator === -1 ? id : id.slice(separator + 1)),
-                provider: separator === -1 ? undefined : id.slice(0, separator),
-                reasoning: reasoning?.[id],
-              };
-            })}
-            notices={entry.notices}
-            selectedModelId={activeModel}
-            selectedReasoning={activeReasoning}
-            onModelChange={changeModel}
-            onReasoningChange={changeReasoning}
-          />
-        ) : null}
-      </>
-    );
+  const agentControl =
+    pickers && pickable.length > (entry.hidden ? 0 : 1) ? (
+      <AgentSelector
+        selectedAgent={activeAgent}
+        onAgentChange={(nextAgent) => {
+          void changeAgent(nextAgent);
+        }}
+      />
+    ) : null;
+
+  const modelControl =
+    pickers && (entry.models.length > 1 || reasoningOptions?.length) ? (
+      <ModelSelector
+        models={entry.models.map((id: string) => {
+          const separator = id.indexOf('/');
+
+          return {
+            id,
+            name: names?.[id] ?? (separator === -1 ? id : id.slice(separator + 1)),
+            provider: separator === -1 ? undefined : id.slice(0, separator),
+            reasoning: reasoning?.[id],
+          };
+        })}
+        notices={entry.notices}
+        selectedModelId={activeModel}
+        selectedReasoning={activeReasoning}
+        onModelChange={changeModel}
+        onReasoningChange={changeReasoning}
+      />
+    ) : null;
 
   return (
     <SidePanelProvider key={chatId ?? 'new'}>
@@ -524,7 +524,8 @@ function ChatViewInner({
         model={activeModel}
         reasoning={activeReasoning}
         {...sharedProps}
-        composerStartSlot={controls}
+        composerStartSlot={agentControl}
+        composerEndSlot={modelControl}
       />
     </SidePanelProvider>
   );

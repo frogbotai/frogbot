@@ -62,8 +62,9 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `userName` | `string` | — | Passed to the greeting, which appends it to the time-of-day greeting. |
 | `loadingContent` | `ReactNode` | Nothing | Shown while `ChatProvider` loads the manifest. |
 | `headerSlot` | `ReactNode` | — | Content above the messages. |
-| `composerStartSlot` | `ReactNode` | — | Controls at the start of the composer toolbar, such as selectors. |
-| `composerEndSlot` | `ReactNode` | — | Controls at the end of the composer toolbar, before the microphone and send button. |
+| `composerActions` | `ComposerAction[]` | — | Extra items for the composer's + menu. See [Composer menu](#composer-menu). |
+| `composerStartSlot` | `ReactNode` | — | Controls after the + button and microphone, such as the agent selector. |
+| `composerEndSlot` | `ReactNode` | — | Controls before the send button, such as the model selector. |
 | `dockSlot` | `ReactNode` | — | Cards docked above the composer, such as a permission request. See [Dock](#dock). |
 | `dockBlocking` | `boolean` | `false` | Hides the composer while `dockSlot` needs an answer. The draft is kept. |
 | `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
@@ -146,7 +147,7 @@ const [pickerOpen, setPickerOpen] = useState(false)
     setPickerOpen(true)
     return true
   }}
-  composerStartSlot={<ModelSelector {...selector} open={pickerOpen} onOpenChange={setPickerOpen} />}
+  composerEndSlot={<ModelSelector {...selector} open={pickerOpen} onOpenChange={setPickerOpen} />}
 />
 ```
 
@@ -359,7 +360,7 @@ Custom shells can build the same view from `useChatDocument` and `ChannelConvers
 `AgentSelector` reads the agents available to the current user from `ChatProvider`.
 
 - Keep the selected agent in your application state, and pass it to both the selector and `<Chat>`. Changing it starts a new conversation.
-- Place selectors in `composerStartSlot`, as the admin chat does. Keep `headerSlot` for content above the messages.
+- Place `AgentSelector` in `composerStartSlot` and `ModelSelector` in `composerEndSlot`, as the admin chat does. Keep `headerSlot` for content above the messages.
 
 ```tsx
 'use client'
@@ -412,12 +413,12 @@ import { ComposerSelect } from '@frogbotai/ui/chat'
 | `aria-label` | `string` | The selected label | Accessible name for the trigger. |
 | `className` | `string` | — | Added to the trigger. |
 
-`ModelSelector` shows the active model and reasoning level as compact text. It has two views:
+`ModelSelector` shows the active model and reasoning level as compact text, and keeps showing them while it's open. It has two views:
 
-| View | Opens when | The trigger reads |
-| --- | --- | --- |
-| Reasoning slider | You click the selector, or you choose a model that has levels. | `Select effort` |
-| Model list | You click the model name, or the model has no reasoning levels. | `Select model` |
+| View | Opens when |
+| --- | --- |
+| Reasoning slider | You click the selector, or you choose a model that has levels. |
+| Model list | You click the model name, or the model has no reasoning levels. |
 
 - **Model list.** Models are grouped by provider when there is more than one. A group is labelled with its first model's `providerName`, then FrogBot's name for the provider (`OpenAI` for `openai`), then the provider slug. Models without a `provider` go under `Other`.
 - **A model without reasoning levels** opens straight on the list, which then has no Back button. Choosing such a model closes the selector.
@@ -468,7 +469,7 @@ function SupportChat() {
       agent="support"
       model={activeModel}
       reasoning={reasoning}
-      composerStartSlot={
+      composerEndSlot={
         <ModelSelector
           models={entry.models.map((id) => ({
             id,
@@ -511,6 +512,34 @@ export function ModelChat() {
 </Warning>
 
 The selectors intentionally differ from Firmware where FrogBot has no matching concept: agents have no "Default" row, model billing locks are omitted, reasoning levels use a per-model slider, tools use multi-select availability instead of prompt injection, and Radix handles menu positioning.
+
+## Composer menu
+
+The composer's + button opens a menu once it has more than files to offer:
+
+| Item | Shows when |
+| --- | --- |
+| Add files or photos | The server stores chat files. |
+| Slash commands | The composer is empty and has a `/` command. It types `/`, which opens the command list. |
+| Each of `composerActions` | Always, after a separator. |
+
+With files only, + opens the file picker straight away.
+
+A `ComposerAction` is `{ id, label, icon?, checked?, disabled?, onSelect }`. Give `checked` for an on/off setting: the item shows a check while it's on.
+
+```tsx
+<Chat
+  agent="support"
+  composerActions={[
+    {
+      id: 'auto-approve',
+      label: 'Auto-approve',
+      checked: autoApprove,
+      onSelect: () => void setAutoApprove(!autoApprove),
+    },
+  ]}
+/>
+```
 
 ## Page context
 

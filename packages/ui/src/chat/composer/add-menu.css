@@ -1,0 +1,11 @@
+@layer frogbot {
+  .fb-composer-add__content {
+    min-width: 13rem;
+  }
+
+  .fb-composer-add__check {
+    display: flex;
+    margin-left: auto;
+    color: var(--color-icon-secondary);
+  }
+}

@@ -18,7 +18,6 @@ import {
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../components/button.js';
-import { Switch } from '../components/switch.js';
 import { useControlledState } from '../hooks/use-controlled-state.js';
 import {
   ChatAdapterError,
@@ -33,6 +32,7 @@ import { ChannelConversationNotice } from './channel-conversation-notice.js';
 import { deriveChatTitle } from './chat-history.js';
 import { ChatShell } from './chat-shell.js';
 import { ChatStatus } from './chat-status.js';
+import type { ComposerAction } from './composer/add-menu.js';
 import {
   Composer,
   type ComposerHandle,
@@ -145,6 +145,8 @@ export type ChatProps = {
   userName?: string;
   loadingContent?: ReactNode;
   headerSlot?: ReactNode;
+  /** Extra items for the composer's + menu. */
+  composerActions?: readonly ComposerAction[];
   composerStartSlot?: ReactNode;
   composerEndSlot?: ReactNode;
   dockSlot?: ReactNode;
@@ -249,6 +251,7 @@ function ChatInner({
   agent,
   agents,
   commands: providerCommands,
+  composerActions,
   composerEndSlot,
   composerStartSlot,
   contextParts: contextPartsProp,
@@ -334,7 +337,6 @@ function ChatInner({
   const [entries, setEntryState] = useState<QueueEntry[]>([]);
   const [running, setRunning] = useState(false);
   const [filled, setFilled] = useState(false);
-  const [autoApproveChoice, setAutoApproveChoice] = useState<{ key: string; value: boolean }>();
   const entriesRef = useRef(entries);
   const runningRef = useRef(false);
   const stopped = useRef(false);
@@ -350,13 +352,8 @@ function ChatInner({
     loaded: { ...initialSummaries, ...history.summaries },
   });
 
-  const autoApprove =
-    autoApproveChoice?.key === chatKey
-      ? autoApproveChoice.value
-      : activeChat.chat?.autoApprove === true;
-
-  const request = useRef({ chatId: activeChatId, model, reasoning, autoApprove });
-  request.current = { chatId: activeChatId, model, reasoning, autoApprove };
+  const request = useRef({ chatId: activeChatId, model, reasoning });
+  request.current = { chatId: activeChatId, model, reasoning };
   const transport = useMemo(
     () =>
       adapter.createTransport({
@@ -1094,38 +1091,7 @@ function ChatInner({
     }
   };
 
-  const toggleAutoApprove = async (value: boolean) => {
-    const previous = autoApprove;
-    const chatId = request.current.chatId;
-
-    setAutoApproveChoice({ key: chatKey, value });
-
-    if (chatId === undefined || !adapter.setAutoApprove) return;
-
-    try {
-      await adapter.setAutoApprove(chatId, value);
-      activeChat.refresh();
-    } catch (error) {
-      setAutoApproveChoice({ key: chatKey, value: previous });
-      failAction(error, 'Failed to change Auto-approve');
-    }
-  };
-
   const agentEntry = agents.find(({ slug }) => slug === agent);
-  const approvalSwitch =
-    agentEntry?.approval &&
-    !isReadonly &&
-    (activeChatId === undefined || adapter.setAutoApprove) ? (
-      <label className="fb-chat__auto-approve">
-        <Switch
-          size="sm"
-          checked={autoApprove}
-          onCheckedChange={(value) => void toggleAutoApprove(value)}
-          aria-label="Auto-approve"
-        />
-        <span>Auto-approve</span>
-      </label>
-    ) : undefined;
 
   const dockActions: ToolActions = {
     addToolOutput,
@@ -1393,6 +1359,7 @@ function ChatInner({
           ) : (
             <Composer
               ref={composerHandle}
+              actions={composerActions}
               adapter={adapter}
               commands={commands}
               modelInputs={modelInputs}
@@ -1416,7 +1383,6 @@ function ChatInner({
                     parts={sentContext}
                   />
                   {composerStartSlot}
-                  {approvalSwitch}
                 </>
               }
               endSlot={composerEndSlot}
