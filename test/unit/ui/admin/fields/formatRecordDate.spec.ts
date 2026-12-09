@@ -71,7 +71,10 @@ describe('formatRecordDate precedence', () => {
 
   it('formats a pattern in the zone and with the date-fns locale', () => {
     const value = '2026-12-11T02:00:00.000Z';
-    const formatted = { ...day, admin: { date: { displayFormat: 'd. MMMM yyyy' } } };
+    const formatted = {
+      ...day,
+      admin: { date: { displayFormat: 'd. MMMM yyyy', pickerAppearance: 'dayAndTime' } },
+    };
 
     expect(
       formatRecordDate(value, { dateFNS: de, field: formatted, locale: 'de', now, timeZone: zone })
@@ -109,11 +112,11 @@ describe('formatRecordDate default', () => {
   });
 
   it("uses a timezone field's saved zone before the viewer's", () => {
-    const field = { ...day, timezone: true };
+    const field = { ...timed, timezone: true };
     const value = '2026-12-11T02:00:00.000Z';
 
-    expect(text(value, field, { row: { dueDate_tz: 'Asia/Tokyo' } })).toBe('Dec 11');
-    expect(text(value, field, { row: {} })).toBe('Dec 10');
+    expect(text(value, field, { row: { dueDate_tz: 'Asia/Tokyo' } })).toBe('Dec 11, 11 AM');
+    expect(text(value, field, { row: {} })).toBe('Dec 10, 9 PM');
   });
 
   it('returns nothing for a value that is not a date', () => {
@@ -155,11 +158,11 @@ describe('formatRecordDate on the server and in the browser', () => {
       return [
         text(value, day),
         text(value, timed),
-        text(value, day, { dateFormat: 'MMM d HH:mm' }),
+        text(value, timed, { dateFormat: 'MMM d HH:mm' }),
       ];
     });
 
-    expect(results[0]).toEqual(['Today', 'Today 9:30 PM', 'Dec 8 21:30']);
+    expect(results[0]).toEqual(['Tomorrow', 'Today 9:30 PM', 'Dec 8 21:30']);
     expect(results[1]).toEqual(results[0]);
     expect(results[2]).toEqual(results[0]);
   });

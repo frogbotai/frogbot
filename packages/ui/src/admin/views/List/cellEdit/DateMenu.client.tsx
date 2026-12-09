@@ -7,6 +7,7 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 're
 import { type WeekDay, weekStartFor } from '../../../../calendar/core/locale.js';
 import {
   formatRecordDate,
+  isDayOnly,
   readDateSettings,
   type RecordDateField,
 } from '../../../fields/formatRecordDate.js';
@@ -21,14 +22,6 @@ type DateField = ClientField & {
   timezone?: unknown;
 };
 
-function isDayOnly(field: ClientField): boolean {
-  const { admin, type } = field as DateField;
-
-  return (
-    type === 'date' && [undefined, 'default', 'dayOnly'].includes(admin?.date?.pickerAppearance)
-  );
-}
-
 /**
  * Whether a date field edits through `DateMenu`: a day, or a day and time, saved in the viewer's
  * zone. `timeOnly`, `monthOnly` and timezone fields keep Payload's own picker.
@@ -39,7 +32,7 @@ export function isDateMenuField(field: ClientField): boolean {
   return (
     type === 'date' &&
     !timezone &&
-    (isDayOnly(field) || admin?.date?.pickerAppearance === 'dayAndTime')
+    (isDayOnly(field as RecordDateField) || admin?.date?.pickerAppearance === 'dayAndTime')
   );
 }
 

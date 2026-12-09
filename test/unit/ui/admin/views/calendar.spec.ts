@@ -72,7 +72,7 @@ describe('collection calendar', () => {
     expect(getViewPreferenceKey('posts', 'schedule')).toBe('collection-posts-view-schedule');
   });
 
-  it('treats only day and month pickers as date-only', () => {
+  it('treats day and month pickers as date-only, with no appearance or default as a day', () => {
     const date = (pickerAppearance?: string) =>
       ({
         admin: pickerAppearance ? { date: { pickerAppearance } } : {},
@@ -82,7 +82,7 @@ describe('collection calendar', () => {
 
     expect(
       [undefined, 'default', 'dayOnly', 'monthOnly'].map((value) => isDateOnly(date(value))),
-    ).toEqual([false, false, true, true]);
+    ).toEqual([true, true, true, true]);
     expect(isDateOnly(date('dayAndTime'))).toBe(false);
     expect(isDateOnly({ name: 'title', type: 'text' })).toBe(false);
     expect(isDateOnly(undefined)).toBe(false);

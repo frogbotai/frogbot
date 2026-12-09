@@ -1,6 +1,7 @@
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ColumnPreference, FlattenedField } from 'payload';
 
+import { isDateOnly as isRecordDateOnly } from '../../fields/formatRecordDate.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 
 const eventBorderColors: Record<OptionColor, string> = {
@@ -74,15 +75,9 @@ export function resolveCalendarDate({
   return queryDate || preferenceDate || today;
 }
 
-/**
- * A date field set to pick only a day or a month: Payload stores its values at 12:00 UTC. A plain
- * date field can hold any instant, such as `createdAt` or a hook's timestamp, so it counts as timed.
- */
+/** A date field that picks only a day or a month, as `formatRecordDate` reads it. */
 export function isDateOnly(field: FlattenedField | undefined): boolean {
-  if (field?.type !== 'date') return false;
-  const appearance = field.admin?.date?.pickerAppearance;
-
-  return appearance === 'dayOnly' || appearance === 'monthOnly';
+  return field?.type === 'date' && isRecordDateOnly(field);
 }
 
 /** The CSS color for an event whose color field holds `value`, from the field's option colors. */
