@@ -23,6 +23,8 @@ export const EDGE_PAGE_ZONE_PX = 24;
 
 export type EdgePoint = { x: number; y: number };
 
+export type EdgeRect = { bottom: number; left: number; right: number; top: number };
+
 /**
  * The scroll speed for a pointer `distance` px from an edge after `travelledToward` px of travel
  * toward it: 0 outside the zone or before 20 px of travel, else `ceil(18 × (1 − d / 32))`.
@@ -41,10 +43,11 @@ export function edgeScrollSpeed({
 
 /**
  * The px to scroll this frame for a pointer in a scroller's box, negative toward the start. A
- * pointer above the box, such as over the all-day row, never scrolls up (115 rule 5).
+ * pointer above the box, such as over the all-day row, never scrolls up (115 rule 5); one left of
+ * it, such as over the timeline's band column, scrolls left at full speed (309 rule 6).
  */
 export function edgeScrollDelta(
-  rect: { bottom: number; left: number; right: number; top: number },
+  rect: EdgeRect,
   origin: EdgePoint,
   pointer: EdgePoint,
   axis: 'x' | 'y' = 'y',
@@ -56,20 +59,24 @@ export function edgeScrollDelta(
 
   const down = edgeScrollSpeed({ distance: end - at, travelledToward: at - from });
 
-  if (down || at < start) return down;
+  if (down || (axis === 'y' && at < start)) return down;
 
   return -edgeScrollSpeed({ distance: at - start, travelledToward: from - at });
 }
 
 /**
  * Scrolls `scroller` while a gesture's pointer rests near its edge (§9), one frame at a time, and
- * calls `onFrame` after each scroll so the gesture can re-read the content under the pointer.
+ * calls `onFrame` after each scroll so the gesture can re-read the content under the pointer. The
+ * edges are the scroller's box, or `area`'s when something sticky covers part of it, such as the
+ * timeline's band column.
  */
 export function useEdgeAutoScroll({
+  area,
   axis = 'y',
   onFrame,
   scroller,
 }: {
+  area?: () => EdgeRect | undefined;
   axis?: 'x' | 'y';
   onFrame: (pointer: EdgePoint) => void;
   scroller: RefObject<HTMLElement | null>;
@@ -77,6 +84,8 @@ export function useEdgeAutoScroll({
   const state = useRef<{ frame: number; origin: EdgePoint; pointer: EdgePoint } | null>(null);
   const frameRef = useRef(onFrame);
   frameRef.current = onFrame;
+  const areaRef = useRef(area);
+  areaRef.current = area;
 
   const end = () => {
     if (state.current) cancelAnimationFrame(state.current.frame);
@@ -92,7 +101,7 @@ export function useEdgeAutoScroll({
     if (!current || !node) return;
 
     const delta = edgeScrollDelta(
-      node.getBoundingClientRect(),
+      areaRef.current?.() ?? node.getBoundingClientRect(),
       current.origin,
       current.pointer,
       axis,

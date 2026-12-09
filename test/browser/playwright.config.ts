@@ -393,6 +393,7 @@ const testProjects = [
       'commandPalette.browser.spec.ts',
       'calendarGestures.browser.spec.ts',
       'calendarTimeZone.browser.spec.ts',
+      'calendarTray.browser.spec.ts',
       'timeline.browser.spec.ts',
       'board.browser.spec.ts',
       'viewStates.browser.spec.ts',

@@ -57,6 +57,8 @@ const FROGBOT_TRANSLATIONS = {
   toastResized: 'Resized {{title}} to {{target}}',
   toastResizedMany: '{{count}} {{objects}} resized',
   toastRetry: 'Retry',
+  toastScheduled: 'Scheduled {{title}} for {{target}}',
+  toastScheduledMany: '{{count}} {{objects}} scheduled',
   toastUndo: 'Undo',
   toastUndoConflict: "Can't undo, the record changed",
   toastUnchecked: '{{field}} unchecked',

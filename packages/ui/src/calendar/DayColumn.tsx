@@ -253,6 +253,7 @@ export function DayColumn<T extends CalendarEvent>({
   return (
     <div
       className={`frog-calendar__day-column${canCreate ? ' frog-calendar__day-column--creatable' : ''}`}
+      data-calendar-time-day={key}
       onPointerDown={beginCreate}
       ref={setRef}
       style={{ '--frog-calendar-create-gap': `${gap}px` } as CSSProperties}

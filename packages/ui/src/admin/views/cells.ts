@@ -69,3 +69,14 @@ export function appendQuery(params: URLSearchParams, key: string, value: unknown
 
   params.set(key, String(value));
 }
+
+/** The non-empty string at `path`, such as a record's ISO date; undefined when there is none. */
+export function getDatePath(
+  row: Record<string, unknown>,
+  path: string | undefined,
+): string | undefined {
+  if (!path) return undefined;
+  const value = getPath(row, path);
+
+  return typeof value === 'string' && value ? value : undefined;
+}

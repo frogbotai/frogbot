@@ -15,6 +15,7 @@ import type { ComponentType } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
+import { DEFAULT_DURATION, DEFAULT_SNAP } from '../../../calendar/core/gesture.js';
 import {
   getFloatingRange,
   getVisibleRange,
@@ -25,7 +26,6 @@ import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
 import { getPath, setPath } from '../cells.js';
-import { useCreateDefaults } from '../controls/createDefaults.client.js';
 import { type Translate, useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
@@ -42,31 +42,17 @@ import {
   type Row,
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
+import { mergePaths, useCalendarCreateDefaults } from './createDefaults.client.js';
 import {
   anchoredDate,
-  calendarCreateRange,
+  endOnlyRange,
   getModeLabels,
   getRangeWhere,
   resolveEventColor,
 } from './data.js';
+import { useCalendarTray } from './useCalendarTray.js';
 
 const LIMIT = 1000;
-
-function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
-  return values.reduce<Record<string, unknown>>((result, value) => {
-    for (const [key, item] of Object.entries(value)) {
-      result[key] =
-        item && typeof item === 'object' && !Array.isArray(item)
-          ? mergePaths(
-              (result[key] as Record<string, unknown>) ?? {},
-              item as Record<string, unknown>,
-            )
-          : item;
-    }
-
-    return result;
-  }, {});
-}
 
 export function CalendarViewClient({
   allDayExpanded: initialAllDayExpanded,
@@ -88,6 +74,7 @@ export function CalendarViewClient({
   searchIndex,
   snap,
   start,
+  startRequired,
   viewSlug,
   weekStartsOn,
   workHours,
@@ -116,6 +103,8 @@ export function CalendarViewClient({
   searchIndex?: string;
   snap?: number;
   start: string;
+  /** The start field is required, so no record can be undated and there's no Unscheduled tray. */
+  startRequired: boolean;
   viewSlug: string;
   weekStartsOn: WeekDay;
   workHours?: { end: number; start: number };
@@ -179,36 +168,31 @@ export function CalendarViewClient({
     shownZone.current = timeZone;
   }, [notify, timeZone]);
 
-  const createDefaults = useMemo(
-    () =>
-      canCreate && timeZone
-        ? () => {
-            const value = calendarCreateRange({
-              date,
-              dateOnly,
-              endDateOnly,
-              now: Date.now(),
-              timeZone,
-            });
-
-            return mergePaths(
-              setPath(start, value.start),
-              ...(end ? [setPath(end, value.end)] : []),
-            );
-          }
-        : undefined,
-    [canCreate, date, dateOnly, end, endDateOnly, start, timeZone],
-  );
-
-  useCreateDefaults(createDefaults);
-
-  const normalizeRow = (row: Record<string, unknown>): Row => ({
-    ...row,
-    color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
-    end: end ? String(getPath(row, end) ?? '') || undefined : undefined,
-    id: String(row.id),
-    start: String(getPath(row, start)),
+  const createDefaults = useCalendarCreateDefaults({
+    canCreate,
+    date,
+    dateOnly,
+    end,
+    endDateOnly,
+    start,
+    timeZone,
   });
+
+  const normalizeRow = (row: Record<string, unknown>): Row => {
+    const startValue = String(getPath(row, start) ?? '');
+    const endValue = end ? String(getPath(row, end) ?? '') || undefined : undefined;
+    const range =
+      !startValue && endValue
+        ? endOnlyRange(endValue, { dateOnly, endDateOnly, timeZone: timeZone ?? 'UTC' })
+        : { end: endValue, start: startValue };
+
+    return {
+      ...row,
+      ...range,
+      color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
+      id: String(row.id),
+    };
+  };
 
   const shownRange = (value: string, zone: string) => {
     const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });
@@ -249,7 +233,7 @@ export function CalendarViewClient({
         : [],
     normalize: normalizeRow,
     range: timeZone && box.width ? toRange(visibleDate, timeZone) : undefined,
-    rangeWhere: (range) => getRangeWhere({ end, range, start }),
+    rangeWhere: (range) => getRangeWhere({ end, endOnly: true, range, start }),
     searchIndex,
     start,
   });
@@ -393,12 +377,7 @@ export function CalendarViewClient({
 
     apply(doc);
 
-    const title = formatDocTitle({
-      collectionConfig,
-      data: row,
-      dateFormat: config.admin.dateFormat,
-      i18n,
-    });
+    const title = titleOf(row);
 
     const { plural } = labels(collectionSlug);
     const target = kind === 'moved' ? when(nextStart) : when(nextEnd);
@@ -430,6 +409,28 @@ export function CalendarViewClient({
     });
   };
 
+  const titleOf = (row: Row) =>
+    formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
+
+  const tray = useCalendarTray({
+    apply,
+    canUpdate: canUpdate && !startRequired,
+    collectionSlug,
+    dateOnly,
+    defaultDuration: defaultDuration ?? DEFAULT_DURATION,
+    end,
+    endDateOnly,
+    filter,
+    formatDate: when,
+    normalizeRow,
+    searchIndex,
+    setRows,
+    snap: snap ?? DEFAULT_SNAP,
+    start,
+    timeZone: timeZone ?? 'UTC',
+    titleOf,
+  });
+
   return (
     <RelationshipProvider>
       <div className="collection-calendar" ref={box.ref}>
@@ -440,7 +441,9 @@ export function CalendarViewClient({
         ) : null}
         {timeZone && box.width ? (
           <Calendar
+            actions={tray.actions}
             allDayExpanded={allDayExpanded}
+            aside={tray.aside}
             hourHeight={hourHeight}
             labels={{
               count: (count) =>
@@ -479,10 +482,13 @@ export function CalendarViewClient({
                 : undefined
             }
             overlayOpen={panel.state.mode !== 'closed'}
-            pending={panel.state.mode === 'create' ? pending : null}
-            pendingLabel={t('frogbot:calendarNewRecord', {
-              label: labels(collectionSlug).singular.toLowerCase(),
-            })}
+            pending={tray.preview?.range ?? (panel.state.mode === 'create' ? pending : null)}
+            pendingLabel={
+              tray.preview?.label ??
+              t('frogbot:calendarNewRecord', {
+                label: labels(collectionSlug).singular.toLowerCase(),
+              })
+            }
             onMove={({ end: nextEnd, event, start: nextStart }) =>
               change('moved', event, nextStart, nextEnd)
             }
@@ -524,6 +530,7 @@ export function CalendarViewClient({
             zoom={zoom}
           />
         ) : null}
+        {tray.pill}
       </div>
     </RelationshipProvider>
   );

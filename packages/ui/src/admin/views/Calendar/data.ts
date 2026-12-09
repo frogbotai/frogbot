@@ -2,7 +2,7 @@ import { TZDate } from '@date-fns/tz';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ColumnPreference, FlattenedField } from 'payload';
 
-import { parseCalendarDate } from '../../../calendar/core/index.js';
+import { dayKey, parseCalendarDate, wallTimeToInstant } from '../../../calendar/core/index.js';
 import { clampHourHeight } from '../../../calendar/core/layout/scroll.js';
 import { type CalendarCreate, createCalendarRange } from '../../../calendar/useCalendar.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
@@ -95,6 +95,35 @@ export function resolveCalendarDate({
   today: string;
 }): string {
   return queryDate || preferenceDate || today;
+}
+
+/**
+ * Where the calendar draws a record with an `end` and no `start` (116 rule 8): one item on the day
+ * the timeline gives it. A timed end is a chip at that time, a minute earlier at local midnight so
+ * it stays on the day before. A date-only end fills its day: noon UTC on a date-only calendar,
+ * else the day's local hours, so a timed start field doesn't draw it as a chip.
+ */
+export function endOnlyRange(
+  end: string,
+  {
+    dateOnly = false,
+    endDateOnly = false,
+    timeZone,
+  }: { dateOnly?: boolean; endDateOnly?: boolean; timeZone: string },
+): { end: string; start: string } {
+  const at = Date.parse(end);
+  const day = endDateOnly ? dayKey(at, 'UTC') : dayKey(at - 60_000, timeZone);
+
+  if (dateOnly) return { end: `${day}T12:00:00.000Z`, start: `${day}T12:00:00.000Z` };
+
+  if (endDateOnly) {
+    return {
+      end: new Date(wallTimeToInstant(day, 1_440, timeZone) - 60_000).toISOString(),
+      start: new Date(wallTimeToInstant(day, 0, timeZone)).toISOString(),
+    };
+  }
+
+  return { end, start: dayKey(at, timeZone) === day ? end : new Date(at - 60_000).toISOString() };
 }
 
 /**

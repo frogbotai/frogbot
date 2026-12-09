@@ -110,6 +110,11 @@ export async function CalendarView(input: AdminViewServerProps) {
     mode,
   };
 
+  const startField = getFieldByPath({
+    fields: collectionConfig.flattenedFields,
+    path: calendar.start,
+  })?.field;
+
   const canUpdate = Boolean(
     permissions?.update &&
     canUpdateField(permissions.fields, calendar.start) &&
@@ -155,9 +160,7 @@ export async function CalendarView(input: AdminViewServerProps) {
         collectionSlug={collectionSlug}
         color={calendar.color}
         date={date}
-        dateOnly={isDateOnly(
-          getFieldByPath({ fields: collectionConfig.flattenedFields, path: calendar.start })?.field,
-        )}
+        dateOnly={isDateOnly(startField)}
         endDateOnly={
           calendar.end
             ? isDateOnly(
@@ -175,6 +178,7 @@ export async function CalendarView(input: AdminViewServerProps) {
         defaultDuration={calendar.defaultDuration}
         snap={calendar.snap}
         start={calendar.start}
+        startRequired={Boolean(startField && 'required' in startField && startField.required)}
         end={calendar.end}
         viewSlug={calendar.slug}
         weekStartsOn={resolveWeekStart(initPageResult.req)}
