@@ -267,3 +267,37 @@ test('a value the server changes on save shows without flashing back', async ({ 
 
   expect(seen.some((text) => text.includes(original))).toBe(false);
 });
+
+test('a row added under No value stays without a value, not the field default', async ({
+  page,
+}) => {
+  const key = stamp();
+  const seed = await page.request.post('/api/tasks?depth=0', {
+    data: { priority: null, title: `Empty seed ${key}` },
+  });
+
+  const seeded = ((await seed.json()) as { doc: Doc }).doc;
+
+  created.push(['tasks', seeded.id]);
+
+  expect(seeded.priority ?? null).toBeNull();
+
+  await page.goto(`/collections/tasks?groupBy=priority&where[title][like]=${key}`);
+
+  const none = page
+    .locator('main.collection-view .fb-list-group')
+    .filter({ has: page.locator('tbody tr', { hasText: `Empty seed ${key}` }) });
+
+  await none.getByRole('button', { name: 'Add task' }).click();
+
+  const title = `No value add ${key}`;
+
+  await expect(addInput(none)).toBeFocused();
+  await page.keyboard.type(title);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await find(page, 'tasks', title)).length).toBe(1);
+
+  const [added] = await find(page, 'tasks', title);
+
+  expect(added?.priority ?? null).toBeNull();
+});

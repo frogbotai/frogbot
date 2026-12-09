@@ -28,11 +28,13 @@ function collect(where: unknown, field: (path: string) => WhereDefaultField): Co
   if (!where || typeof where !== 'object' || Array.isArray(where)) return [];
 
   return Object.entries(where as Record<string, unknown>).flatMap(([key, value]): Condition[] => {
-    if (key === 'and') {
+    const operator = key.toLowerCase();
+
+    if (operator === 'and') {
       return Array.isArray(value) ? value.flatMap((item) => collect(item, field)) : [];
     }
 
-    if (key === 'or') {
+    if (operator === 'or') {
       const branches = Array.isArray(value)
         ? value.map((item) => collect(item, field)).filter((found) => found.length > 0)
         : [];

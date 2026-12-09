@@ -103,6 +103,26 @@ test('shows a list, not the board, in a relationship drawer', async ({ page }) =
   await expect(drawer.locator('.frog-board')).toHaveCount(0);
 });
 
+test('a grouped relationship drawer adds no rows inline', async ({ page }) => {
+  await page.goto(`/collections/${boardFirstLinksSlug}/create`);
+  await page.locator('#field-card').getByText('Select a value').click();
+
+  const drawer = page.locator('.list-drawer');
+
+  await expect(drawer.locator('.table tbody tr')).toHaveCount(2);
+  await drawer.getByRole('button', { name: 'Group by' }).click();
+
+  await page
+    .getByRole('dialog', { name: 'Group by' })
+    .getByRole('button', { name: 'Field' })
+    .click();
+
+  await page.getByRole('menuitemradio', { name: 'Status' }).click();
+
+  await expect(drawer.locator('.fb-list-group').first()).toBeVisible();
+  await expect(drawer.locator('.fb-list-add')).toHaveCount(0);
+});
+
 test("keeps the board's grouping and sort out of the later list", async ({ page }) => {
   await page.goto(`/collections/${boardFirstSlug}?groupBy=status&sort=-title`);
   await page.locator('main.collection-view--board').waitFor();

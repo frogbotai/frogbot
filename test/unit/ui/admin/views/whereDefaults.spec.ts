@@ -32,6 +32,15 @@ describe('whereDefaults', () => {
     ).toEqual({});
   });
 
+  it('walks and and or written in capitals, as Payload does', () => {
+    expect(whereDefaults({ AND: [{ priority: { equals: 'high' } }] }, any)).toEqual({
+      priority: 'high',
+    });
+    expect(whereDefaults({ OR: [{ status: { equals: 'todo' } }] }, any)).toEqual({
+      status: 'todo',
+    });
+  });
+
   it('walks nested and groups', () => {
     expect(
       whereDefaults(
