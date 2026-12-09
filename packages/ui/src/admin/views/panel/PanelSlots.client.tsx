@@ -30,12 +30,14 @@ export function PanelClientSlot({ children }: { children: ReactNode }) {
  * Tells the panel whether its form has unsaved edits, so switching and closing can ask first, and
  * the record's title, for the back link of a record opened from it. On an autosave collection it
  * hands over `flush` instead, so leaving saves the pending edit rather than asking, and it saves
- * a pending edit again when the browser comes back online.
+ * a pending edit again when the browser comes back online. It loads the record's preferences up
+ * front: Payload reads them after every save, and a read that fails offline never settles, which
+ * would stall every later save of the form.
  */
 export function PanelBridge() {
   const { setForm } = useRecordPanel();
   const { getEntityConfig } = useConfig();
-  const { collectionSlug, id } = useDocumentInfo();
+  const { collectionSlug, getDocPreferences, id } = useDocumentInfo();
   const modified = useFormModified();
   const { title } = useDocumentTitle();
   const flush = useFlushDraft();
@@ -51,6 +53,10 @@ export function PanelBridge() {
   }, [autosave, editing, flush, modified, setForm, title]);
 
   useEffect(() => () => setForm(undefined), [setForm]);
+
+  useEffect(() => {
+    if (editing) void getDocPreferences();
+  }, [editing, getDocPreferences]);
 
   useEffect(() => {
     if (!autosave || !editing || !modified) return;
