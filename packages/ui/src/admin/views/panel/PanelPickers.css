@@ -21,6 +21,7 @@
 
   .fb-panel-person__email {
     color: var(--color-text-tertiary);
+    flex-shrink: 1000;
     font-size: 13px;
     min-width: 0;
     overflow: hidden;
@@ -161,6 +162,12 @@
   .fb-panel-date__time--target {
     background: var(--color-bg-hover);
     font-weight: 600;
+  }
+
+  @container (width < 420px) {
+    .fb-panel-person__email {
+      display: none;
+    }
   }
 
   @media (pointer: coarse) {
