@@ -499,6 +499,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
               ? { label: joinParent.title, onBack: () => panel.open(joinParent.id) }
               : chatBack
         }
+        closeFirst={phone}
         lead={
           useAsDone && isEditing && (completing !== 'idle' || !unsaved) ? (
             <MarkComplete

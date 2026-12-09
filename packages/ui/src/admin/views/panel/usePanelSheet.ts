@@ -16,11 +16,26 @@ export function sheetSwipeCloses(distance: number, speed: number): boolean {
   return distance > SHEET_CLOSE_DISTANCE || (distance > 0 && speed > SHEET_CLOSE_SPEED);
 }
 
-type Drag = { lastAt: number; lastY: number; speed: number; startY: number; dragging: boolean };
+type Drag = {
+  dragging: boolean;
+  lastAt: number;
+  lastY: number;
+  speed: number;
+  startX: number;
+  startY: number;
+};
+
+function inScrolled(target: Element, root: Element): boolean {
+  for (let node: Element | null = target; node && node !== root; node = node.parentElement) {
+    if (node.scrollTop > 0 && node.scrollHeight > node.clientHeight) return true;
+  }
+
+  return false;
+}
 
 /**
- * Swipe down to close the phone sheet: a drag on its grab handle or header, or on its body
- * while the body is scrolled to the top. The sheet follows the finger with a transform, no React
+ * Swipe down to close the phone sheet: a mostly downward drag on its grab handle or header, or
+ * on its body while neither the body nor anything scrolled inside it can scroll up. The sheet follows the finger with a transform, no React
  * state per frame. Released past 120 px or faster than 0.5 px/ms it calls `onClose`, which may
  * still ask about unsaved edits; otherwise, or when the panel stays open, it springs back in 200
  * ms. While the sheet is open the page behind it doesn't scroll.
@@ -66,23 +81,31 @@ export function usePanelSheet({
       Boolean(target.closest('.fb-record-panel__grabber, .fb-record-panel__header')) &&
       !target.closest('button, a, input, textarea, select, [role="menu"]');
 
-    const fromBody = (target: EventTarget | null) =>
-      target instanceof Element &&
-      Boolean(bodyRef.current?.contains(target)) &&
-      (bodyRef.current?.scrollTop ?? 0) <= 0;
+    const fromBody = (target: EventTarget | null) => {
+      const body = bodyRef.current;
 
-    const start = (y: number) => {
-      const now = performance.now();
-
-      drag = { dragging: false, lastAt: now, lastY: y, speed: 0, startY: y };
+      return (
+        target instanceof Element &&
+        Boolean(body?.contains(target)) &&
+        (body?.scrollTop ?? 0) <= 0 &&
+        !inScrolled(target, body!)
+      );
     };
 
-    const move = (y: number): boolean => {
+    const start = (x: number, y: number) => {
+      const now = performance.now();
+
+      drag = { dragging: false, lastAt: now, lastY: y, speed: 0, startX: x, startY: y };
+    };
+
+    const move = (x: number, y: number): boolean => {
       if (!drag) return false;
       const distance = y - drag.startY;
 
       if (!drag.dragging) {
-        if (distance < -DRAG_SLOP) {
+        const sideways = Math.abs(x - drag.startX);
+
+        if (distance < -DRAG_SLOP || (sideways > DRAG_SLOP && sideways >= Math.abs(distance))) {
           drag = undefined;
 
           return false;
@@ -91,6 +114,7 @@ export function usePanelSheet({
         if (distance < DRAG_SLOP) return false;
         drag.dragging = true;
         aside.dataset.dragging = '';
+        aside.dataset.settled = '';
       }
 
       const now = performance.now();
@@ -140,11 +164,11 @@ export function usePanelSheet({
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch' || event.button !== 0 || !fromHandle(event.target)) return;
-      start(event.clientY);
+      start(event.clientX, event.clientY);
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch') move(event.clientY);
+      if (event.pointerType !== 'touch') move(event.clientX, event.clientY);
     };
 
     const onPointerUp = (event: PointerEvent) => {
@@ -154,13 +178,21 @@ export function usePanelSheet({
     const onTouchStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) return;
       if (!fromHandle(event.target) && !fromBody(event.target)) return;
-      start(event.touches[0].clientY);
+      start(event.touches[0].clientX, event.touches[0].clientY);
     };
 
     const onTouchMove = (event: TouchEvent) => {
-      if (drag && move(event.touches[0].clientY)) event.preventDefault();
+      if (drag && move(event.touches[0].clientX, event.touches[0].clientY)) event.preventDefault();
     };
 
+    const onAnimationEnd = (event: AnimationEvent) => {
+      if (event.target === aside && event.animationName !== 'fb-record-panel-sheet-out') {
+        aside.dataset.settled = '';
+      }
+    };
+
+    aside.addEventListener('animationend', onAnimationEnd);
+    aside.addEventListener('animationcancel', onAnimationEnd);
     aside.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -170,6 +202,8 @@ export function usePanelSheet({
     aside.addEventListener('touchcancel', end);
 
     return () => {
+      aside.removeEventListener('animationend', onAnimationEnd);
+      aside.removeEventListener('animationcancel', onAnimationEnd);
       aside.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -179,6 +213,7 @@ export function usePanelSheet({
       aside.removeEventListener('touchcancel', end);
       aside.style.transform = '';
       delete aside.dataset.dragging;
+      delete aside.dataset.settled;
     };
   }, [asideRef, bodyRef, enabled]);
 }

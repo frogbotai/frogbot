@@ -39,7 +39,7 @@ export { PhoneCell, PhoneField } from '../fields/Phone/index.client.js';
 export { RatingCell, RatingField } from '../fields/Rating/index.client.js';
 export { UrlCell } from '../fields/Url/index.client.js';
 export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
-export { shallowRouteState } from '../utilities/shallowRoute.js';
+export { shallowPopEvent, shallowRouteState } from '../utilities/shallowRoute.js';
 export type { BoardCardProps, BoardColumnHeaderProps } from '../views/Board/BoardView.client.js';
 export { ColumnTotal } from '../views/Board/ColumnTotals.client.js';
 export { AssigneeAvatars } from '../views/cards/blocks/AssigneeAvatars.client.js';

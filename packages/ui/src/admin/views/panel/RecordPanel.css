@@ -1045,7 +1045,10 @@
     animation: fb-record-panel-sheet-out 200ms cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
   }
 
-  .fb-record-panel[data-layout="sheet"][data-dragging] {
+  /* The slide-in runs once: a released drag springs back instead of replaying it. */
+  .fb-record-panel[data-layout="sheet"]:is([data-dragging], [data-settled]):not(
+      [data-phase="closing"]
+    ) {
     animation: none;
   }
 
@@ -1090,6 +1093,11 @@
     padding-top: 0.75rem;
   }
 
+  .fb-record-panel[data-layout="sheet"]
+    .fb-side-panel-bar__start:has(> .fb-side-panel-bar__title:only-child) {
+    justify-content: center;
+  }
+
   .fb-record-panel[data-layout="sheet"] .fb-record-panel__footer {
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
@@ -1101,6 +1109,13 @@
 
   .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__single-value,
   .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__multi-value__label {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .fb-panel-person__name {
+    flex-shrink: 1;
+    max-width: none;
     overflow-wrap: anywhere;
     white-space: normal;
   }

@@ -2,6 +2,7 @@
 
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 
+import { shallowPopEvent } from '../../utilities/shallowRoute.js';
 import { formatRecordParam, onSheetEntry, replaceRecordParam } from './panelNavigation.js';
 import type { RecordPanelForm, RecordPanelState } from './types.js';
 import { isPhone } from './usePhone.js';
@@ -10,7 +11,8 @@ import { isPhone } from './usePhone.js';
  * Back on a phone pops the entry the sheet pushed, so the sheet closes the way ✕ does: unsaved
  * edits are saved first on autosave collections, and otherwise the entry comes back while the
  * person is asked to leave. Back is seen from `popstate`, since Next doesn't always hand a popped
- * shallow entry to `useSearchParams`. Returns the close that `?record=` disappearing calls.
+ * shallow entry to `useSearchParams`, and from `shallowPopEvent` when the host's shallow route
+ * listener took the `popstate`: a Create sheet has no `?record=` whose change would close it. Returns the close that `?record=` disappearing calls.
  */
 export function useSheetBack({
   askToLeave,
@@ -81,8 +83,12 @@ export function useSheetBack({
     };
 
     window.addEventListener('popstate', onPop);
+    window.addEventListener(shallowPopEvent, onPop);
 
-    return () => window.removeEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener(shallowPopEvent, onPop);
+    };
   }, [closeFromBack, embedded, stateRef]);
 
   return closeFromBack;
