@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode, useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
@@ -97,6 +97,7 @@ const tabs = [
 ];
 
 function frame({
+  children = <div data-testid="view">body</div>,
   collectionSlug = 'tasks',
   ...props
 }: Partial<Parameters<typeof CollectionViewFrame>[0]> = {}) {
@@ -114,7 +115,7 @@ function frame({
       type="board"
       {...props}
     >
-      <div data-testid="view">body</div>
+      {children}
     </CollectionViewFrame>
   );
 }
@@ -143,12 +144,13 @@ describe('CollectionViewFrame', () => {
     );
   });
 
-  it("renders Payload's list header, with the view tabs under the title", () => {
+  it("renders Payload's list header with the view tabs and no title row of its own", () => {
     const { container, getByRole } = render(frame({ Description: <p>About tasks</p> }));
     const header = container.querySelector('main.collection-list.collection-view--board > header');
 
     expect(header?.className).toBe('list-header');
-    expect(header?.querySelector('h1.list-header__title')?.textContent).toBe('Tasks');
+    expect(container.querySelector('h1')).toBeNull();
+    expect(header?.querySelector('.list-header__title-and-actions')).toBeNull();
     expect(
       header?.querySelector('.list-header__after-header-content .collection-list__sub-header')
         ?.textContent,
@@ -162,6 +164,58 @@ describe('CollectionViewFrame', () => {
     expect(getByRole('link', { name: 'Trash' }).getAttribute('href')).toBe(
       '/admin/collections/tasks/trash',
     );
+  });
+
+  it('puts Bulk upload and the selection at the end of the tabs row', () => {
+    const { container } = render(
+      frame({
+        HeaderActions: [<button key="s">Select</button>],
+        TitleActions: [<button key="u">Bulk upload</button>],
+      }),
+    );
+
+    const row = container.querySelector(
+      '.list-header__after-header-content .collection-view__tabs-row',
+    );
+
+    expect([...(row?.children ?? [])].map((node) => node.className)).toEqual([
+      'fb-view-tabs',
+      'collection-view__tabs-actions',
+    ]);
+    expect(row?.querySelector('.collection-view__tabs-actions')?.textContent).toBe(
+      'Bulk uploadSelect',
+    );
+  });
+
+  it('renders the tabs row for actions alone, with no tabs', () => {
+    const { container, queryByRole } = render(
+      frame({ tabs: [tabs[1]], TitleActions: [<button key="u">Bulk upload</button>] }),
+    );
+
+    expect(queryByRole('navigation')).toBeNull();
+    expect(container.querySelector('.collection-view__tabs-actions')?.textContent).toBe(
+      'Bulk upload',
+    );
+  });
+
+  it("keeps Trash's title row, with its actions beside the title", () => {
+    const { container } = render(
+      frame({
+        HeaderActions: [<button key="s">Select</button>],
+        TitleActions: [<button key="u">Bulk upload</button>],
+        type: 'trash',
+        viewType: 'trash',
+      }),
+    );
+
+    expect(container.querySelector('.list-header__title-and-actions h1')?.textContent).toBe(
+      'Tasks',
+    );
+    expect(container.querySelector('.list-header__title-actions')?.textContent).toBe('Bulk upload');
+    expect(
+      container.querySelector('.list-header__content > .list-header__actions')?.textContent,
+    ).toBe('Select');
+    expect(container.querySelector('.collection-view__tabs-actions')).toBeNull();
   });
 
   it('renders no tab row for a single view', () => {
@@ -204,15 +258,53 @@ describe('CollectionViewFrame', () => {
     expect(getAllByRole('menuitem')[1]?.getAttribute('aria-current')).toBe('page');
   });
 
-  it('sets the collection plural label as the top-bar label, again on a new collection', () => {
+  it('sets the title as the one step-nav item, again on a new collection', () => {
     const { rerender } = render(frame());
+    const item = (): {
+      label: ReactElement<{ children: string; className: string }>;
+      url?: string;
+    } => mocks.setStepNav.mock.lastCall?.[0][0];
 
-    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Tasks' }]);
+    expect(mocks.setStepNav.mock.lastCall?.[0]).toHaveLength(1);
+    expect(item().url).toBeUndefined();
+    expect(isValidElement(item().label)).toBe(true);
+    expect(item().label.type).toBe('h1');
+    expect(item().label.props).toEqual({
+      children: 'Tasks',
+      className: 'list-header__title fb-view-title',
+    });
 
     mocks.pathname = '/admin/collections/notes/board';
     rerender(frame({ collectionSlug: 'notes' }));
 
-    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Notes' }]);
+    expect(item().label.props.children).toBe('Notes');
+
+    rerender(frame({ collectionSlug: 'notes', title: 'My notes' }));
+
+    expect(item().label.props.children).toBe('My notes');
+  });
+
+  it('lets a view that sets its own step nav keep it', () => {
+    function OwnTrail() {
+      useEffect(() => {
+        mocks.setStepNav([{ label: 'Roadmap' }]);
+      }, []);
+
+      return null;
+    }
+
+    render(frame({ children: <OwnTrail /> }));
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
+  });
+
+  it('keeps the collection and Trash breadcrumb on the trash view', () => {
+    render(frame({ type: 'trash', viewType: 'trash' }));
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith([
+      { label: 'Tasks', url: '/admin/collections/tasks' },
+      { label: 'general:trash' },
+    ]);
   });
 
   it('passes the toolbar to the view controls, and hides Create New behind a CreateButton', () => {

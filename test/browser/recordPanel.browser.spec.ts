@@ -63,7 +63,7 @@ test('opens a board card beside the view, switches records and closes', async ({
   await expect(card(page, a)).not.toHaveClass(/fb-record--selected/);
   await expect(panel(page)).toHaveCount(1);
 
-  await page.locator('main.collection-view .list-header__title').click();
+  await page.locator('main.collection-view .list-header').click({ position: { x: 4, y: 4 } });
   await expect(panel(page)).toHaveCount(0);
   expect(recordParam(page)).toBeNull();
 

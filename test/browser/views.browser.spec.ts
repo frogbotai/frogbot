@@ -28,7 +28,7 @@ async function frameBoxes(page: Page) {
     controls: await box('main.collection-view .list-controls'),
     search: await box('main.collection-view .list-controls__search-row'),
     tabs: await box('main.collection-view .fb-view-tabs'),
-    title: await box('main.collection-view .list-header__title'),
+    title: await box('.app-header .fb-view-title'),
   };
 }
 

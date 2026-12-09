@@ -243,14 +243,16 @@ The following options are available:
 
 Every view renders in one frame:
 
-- The collection title.
-- A row of view tabs under the title.
+- The collection title, in the top bar where other pages show their breadcrumb, with the view's `actions` at the right of the same row.
+- A row of view tabs under it, with Bulk upload and the row selection at its right end.
 - One toolbar: search, Filters, Group by, Columns, Sort, and Create New, in the same order on every view.
 - The view's slots and its empty state.
 
 The array order sets the tab order. The first view, of any type, is the collection's default: it opens at `/collections/<slug>`, and every other view opens at `/collections/<slug>/<viewSlug>`. A collection can have at most one list view, in any position, so a collection can open on a board and still have a List tab. Relationship drawers always show the list.
 
 Omit `views` to use one default list view. The tab row shows only when there are two tabs or more, so a collection with no `views` has none, unless Trash or the hierarchy view adds a tab: with Trash on it shows List and Trash.
+
+Trash keeps the `Collection / Trash` breadcrumb and its own title row. A custom view that renders `SetStepNav` shows its own breadcrumb in place of the title.
 
 Each tab shows its view's `icon` and `label` and links to the view's own route, so a view's URL can be shared and keeps its `access` rule. Trash, when the collection has it, follows the views in the same row. Below the small breakpoint (768px) the tabs become one menu. Opening the collection again returns to the view the user last picked with the tabs.
 

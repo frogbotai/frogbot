@@ -1,0 +1,144 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+
+import { filesSlug, slots, tasksSlug } from './fixtures/header-slots/shared';
+
+test.use({ viewport: { width: 1600, height: 1000 } });
+
+const slot = (page: Page, name: string) => page.locator(`[data-slot="${name}"]`);
+const viewTitle = (page: Page) => page.locator('.app-header .step-nav h1.fb-view-title');
+const stepNav = (page: Page) => page.locator('.app-header__step-nav');
+
+const box = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { bottom, height, top } = element.getBoundingClientRect();
+
+    return { bottom, middle: top + height / 2, top };
+  });
+
+async function createTask(page: Page, title: string) {
+  const response = await page.request.post(`/api/${tasksSlug}`, { data: { title } });
+
+  expect(response.ok(), await response.text()).toBe(true);
+
+  return (await response.json()).doc.id as number;
+}
+
+async function expectIn(page: Page, name: string, container: string) {
+  await expect(slot(page, name), name).toHaveCount(1);
+  await expect(slot(page, name), name).toBeVisible();
+  await expect(page.locator(container).locator(`[data-slot="${name}"]`), name).toHaveCount(1);
+}
+
+async function expectShell(page: Page) {
+  await expectIn(page, slots.rootHeader, 'body');
+
+  expect((await box(slot(page, slots.rootHeader))).bottom).toBeLessThanOrEqual(
+    (await box(page.locator('.app-header'))).top + 1,
+  );
+  await expect(page.locator('.app-header .app-header__localizer')).toBeVisible();
+  await expectIn(page, slots.rootActions, '.app-header__actions');
+  await expectIn(page, slots.beforeNav, '.fb-nav-shell');
+  await expectIn(page, slots.afterNav, '.fb-nav-shell');
+  await expect(page.locator('h1')).toHaveCount(1);
+}
+
+async function expectTitleRow(page: Page, title: string, actions: string[]) {
+  await expect(viewTitle(page)).toHaveText(title);
+  await expect(stepNav(page)).toHaveText(title);
+  await expect(viewTitle(page).locator('svg')).toHaveCount(0);
+
+  const titleBox = await box(viewTitle(page));
+
+  for (const name of actions) {
+    await expectIn(page, name, '.app-header__actions');
+    expect(Math.abs((await box(slot(page, name))).middle - titleBox.middle), name).toBeLessThan(4);
+  }
+}
+
+test.afterEach(async ({ page }) => {
+  await page.request.delete(`/api/${tasksSlug}?where[id][exists]=true`);
+});
+
+test('the list root keeps every slot, with the title alone in the header row', async ({ page }) => {
+  await createTask(page, 'Write the header');
+  await page.goto(`/collections/${tasksSlug}`);
+
+  await expectShell(page);
+  await expectTitleRow(page, 'Tasks', [slots.rootActions, slots.listActions]);
+  await expectIn(page, slots.description, '.list-header__after-header-content');
+  await expectIn(page, slots.beforeView, 'main.collection-view');
+  await expectIn(page, slots.toolbar, 'main.collection-view .view-controls');
+  await expectIn(page, slots.createButton, 'main.collection-view .view-controls');
+  await expectIn(page, slots.beforeTable, 'main.collection-view');
+  await expectIn(page, slots.afterTable, 'main.collection-view');
+  await expectIn(page, slots.afterView, 'main.collection-view');
+  await expect(slot(page, slots.noResults)).toHaveCount(0);
+
+  await page.locator('main.collection-view .list-controls__popup button').first().click();
+  await expectIn(page, slots.menuItem, '.popup__content');
+  await page.keyboard.press('Escape');
+
+  await page
+    .locator('main.collection-view tbody tr')
+    .first()
+    .locator('input[type="checkbox"]')
+    .check();
+
+  await expect(
+    page.locator(
+      '.list-header__after-header-content .collection-view__tabs-actions .list-selection',
+    ),
+  ).toBeVisible();
+
+  await expect(page).toHaveTitle(/^Tasks /);
+});
+
+test('the list root shows its NoResults slot when nothing matches', async ({ page }) => {
+  await page.goto(`/collections/${tasksSlug}?where[title][equals]=nothing-matches`);
+
+  await expectTitleRow(page, 'Tasks', [slots.listActions]);
+  await expectIn(page, slots.noResults, 'main.collection-view');
+});
+
+test("the board root shows the board's actions beside the title", async ({ page }) => {
+  await createTask(page, 'Write the header');
+  await page.goto(`/collections/${tasksSlug}/board`);
+
+  await expectShell(page);
+  await expectTitleRow(page, 'Tasks', [slots.rootActions, slots.boardActions]);
+  await expect(slot(page, slots.listActions)).toHaveCount(0);
+  await expectIn(page, slots.description, '.list-header__after-header-content');
+});
+
+test('trash and a record keep their breadcrumbs and slots', async ({ page }) => {
+  const id = await createTask(page, 'Write the header');
+
+  await page.goto(`/collections/${tasksSlug}/trash`);
+  await expectShell(page);
+  await expect(stepNav(page)).toHaveText('Dashboard/Tasks/Trash');
+  await expect(page.locator('main .list-header__title-and-actions h1')).toHaveText('Tasks');
+
+  await page.goto(`/collections/${tasksSlug}/${id}`);
+  await expectShell(page);
+  await expect(stepNav(page)).toHaveText('Dashboard/Tasks/Write the header');
+  await expectIn(page, slots.editActions, '.app-header__actions');
+});
+
+test('Bulk upload sits at the end of the tabs row', async ({ page }) => {
+  await page.goto(`/collections/${filesSlug}`);
+
+  await expect(viewTitle(page)).toHaveText('Files');
+  await expect(
+    page
+      .locator('.list-header__after-header-content .collection-view__tabs-actions')
+      .getByRole('button', { name: 'Bulk upload' }),
+  ).toBeVisible();
+});
+
+test('the account menu keeps its slots', async ({ page }) => {
+  await page.goto(`/collections/${tasksSlug}`);
+  await page.getByRole('button', { name: 'Account' }).click();
+
+  await expectIn(page, slots.beforeAccountMenu, '.fb-account-menu');
+  await expectIn(page, slots.afterAccountMenu, '.fb-account-menu');
+});

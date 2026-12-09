@@ -20,4 +20,44 @@
     flex: none;
     padding-inline: 0;
   }
+
+  .fb-view-title {
+    font-size: var(--text-heading-xl-font-size);
+    font-weight: var(--text-heading-xl-font-weight);
+    letter-spacing: var(--text-heading-xl-letter-spacing);
+    line-height: var(--text-heading-xl-line-height);
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .step-nav__item:has(> .fb-view-title) {
+    padding-inline: 0;
+  }
+
+  .collection-view > .list-header:not(:has(> .list-header__content)) {
+    padding-top: 0;
+  }
+
+  .collection-view__tabs-row {
+    align-items: flex-end;
+    display: flex;
+    gap: var(--spacer-3);
+    min-width: 0;
+  }
+
+  .collection-view__tabs-row > .fb-view-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .collection-view__tabs-actions {
+    align-items: center;
+    align-self: center;
+    display: flex;
+    flex: none;
+    gap: var(--spacer-2);
+    margin-inline-start: auto;
+  }
 }
