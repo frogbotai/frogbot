@@ -125,6 +125,39 @@ describe('timeline create (310)', () => {
     );
   });
 
+  it('while paused, such as with the record panel open, a press creates nothing even if it ends after the pause', () => {
+    const onCreate = vi.fn();
+    const props = { createPaused: true, onCreate };
+    const { container, rerender } = renderTimeline(props);
+
+    pointer(track(container, 'mobile'), 'pointermove', 3 * DAY_WIDTH + 10);
+
+    expect(ghost(container)).toBeNull();
+
+    pointer(track(container, 'mobile'), 'pointerdown', 3 * DAY_WIDTH + 10);
+
+    rerender(
+      <Timeline<Task>
+        bands={[
+          { key: 'web', label: 'Website' },
+          { key: 'mobile', label: 'Mobile' },
+        ]}
+        createPaused={false}
+        date="2026-06-14"
+        getBand={(task) => task.band}
+        items={tasks}
+        mode="week"
+        onCreate={onCreate}
+        renderBar={(task) => task.title}
+        timeZone="UTC"
+      />,
+    );
+
+    pointer(window, 'pointerup', 3 * DAY_WIDTH + 10);
+
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   it('a drag draws whole days with their dates in a chip, and creates that range', () => {
     const onCreate = vi.fn();
     const { container } = renderTimeline({ onCreate });
