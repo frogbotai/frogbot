@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { signal } from '../client.js';
@@ -7,6 +8,11 @@ import { owner, pipelineStage } from '../records.js';
 
 export const getOwnerByEmail = defineAction({
   slug: 'getOwnerByEmail',
+  label: { en: 'Get owner by email' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(calls[0].input.email, (email) => `got HubSpot owner ${email}`, 'got a HubSpot owner')
+      : `got ${calls.length} HubSpot owners`,
   description: 'Get the owner (user) with this email, or null when there is none.',
   input: z.object({ email: z.email().meta({ label: 'Owner email' }) }),
   output: owner.nullable(),
@@ -24,6 +30,9 @@ export const getOwnerByEmail = defineAction({
 
 export const getOwnerById = defineAction({
   slug: 'getOwnerById',
+  label: { en: 'Get owner' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a HubSpot owner' : `got ${calls.length} HubSpot owners`,
   description: 'Get an owner (user) by owner ID.',
   input: z.object({ ownerId: recordId('Owner ID') }),
   output: owner,
@@ -45,6 +54,11 @@ const pipelinePart = (label: string) =>
 
 export const getPipelineStageDetails = defineAction({
   slug: 'getPipelineStageDetails',
+  label: { en: 'Get pipeline stage' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `got a HubSpot ${calls[0].input.objectType.slice(0, -1)} pipeline stage`
+      : `got ${calls.length} HubSpot pipeline stages`,
   description: "Get a deal or ticket pipeline stage's label, order and metadata.",
   input: z.object({
     objectType: z.enum(['deals', 'tickets']).meta({ label: 'Object type' }),

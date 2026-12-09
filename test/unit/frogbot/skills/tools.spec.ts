@@ -101,11 +101,15 @@ describe('skill tools', () => {
     }));
 
     expect(fields).toEqual([
-      { component: undefined, label: 'List skills', slug: 'list_skills' },
-      { component: '@frogbotai/ui/chat#SkillToolRender', label: 'Load skill', slug: 'load_skill' },
+      { component: undefined, label: { en: 'List skills' }, slug: 'list_skills' },
       {
         component: '@frogbotai/ui/chat#SkillToolRender',
-        label: 'Load skill resource',
+        label: { en: 'Load skill' },
+        slug: 'load_skill',
+      },
+      {
+        component: '@frogbotai/ui/chat#SkillToolRender',
+        label: { en: 'Load skill resource' },
         slug: 'load_skill_resource',
       },
     ]);

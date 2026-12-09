@@ -83,7 +83,7 @@ export function EventChip<T extends CalendarEvent>({
         ? resizeEdges.map((edge) => (
             <button
               aria-label={`Resize ${edge}`}
-              className={`frog-calendar__resize frog-calendar__resize--${edge}`}
+              className={`frog-calendar__resize frog-calendar__resize--${edge} fb-slide-none`}
               key={edge}
               onPointerDown={resize(edge)}
               type="button"

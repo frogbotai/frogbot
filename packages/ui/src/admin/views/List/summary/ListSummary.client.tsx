@@ -245,7 +245,7 @@ function SummaryCell({
     <Popup
       button={
         <button
-          className={`${baseClass}__button${operation ? '' : ` ${baseClass}__button--empty`}`}
+          className={`${baseClass}__button fb-slide-none${operation ? '' : ` ${baseClass}__button--empty`}`}
           type="button"
         >
           <span className={`${baseClass}__label`}>{title}</span>

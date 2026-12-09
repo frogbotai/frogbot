@@ -1,3 +1,4 @@
+import { pieceFileId, quoted } from 'frogbot/pieces';
 import * as XLSX from 'xlsx';
 import { z } from 'zod';
 
@@ -5,9 +6,10 @@ import { defineAction } from '../define.js';
 import { loadFile } from '../files.js';
 
 const inputSchema = z.object({
-  fileId: z.union([z.string(), z.number()]).meta({
+  fileId: pieceFileId.meta({
     label: 'Excel File',
-    description: 'The Excel file (.xlsx or .xls) to convert to CSV.',
+    description:
+      'The Excel file (.xlsx or .xls) to convert to CSV: its pointer exactly as shown, such as asset:12 or file:7.',
   }),
   sheetName: z.string().optional().meta({
     label: 'Sheet Name',
@@ -28,6 +30,14 @@ const output = z.object({
 export const convertExcelToCsv = defineAction({
   slug: 'convertExcelToCsv',
   label: 'Convert Excel to CSV',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.sheetName,
+          (sheetName) => `converted sheet ${sheetName} to CSV`,
+          'converted an Excel file to CSV',
+        )
+      : `converted ${calls.length} Excel files to CSV`,
   description: 'Convert an Excel workbook into CSV text.',
   input: inputSchema,
   output,

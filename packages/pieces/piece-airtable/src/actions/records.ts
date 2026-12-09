@@ -1,5 +1,5 @@
 import type { FrogBotRequest } from 'frogbot';
-import { findPieceFile, type PieceRunArgs } from 'frogbot/pieces';
+import { pieceFileId, type PieceRunArgs, quoted, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { AirtableClient } from '../client.js';
@@ -37,6 +37,9 @@ function removeEmpty(fields: Record<string, unknown>) {
 
 export const createRecord = defineAction({
   slug: 'createRecord',
+  label: { en: 'Create record' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'created an Airtable record' : `created ${calls.length} Airtable records`,
   description: 'Create a record in a table.',
   input: recordInput,
   output: recordSchema,
@@ -60,6 +63,15 @@ const findRecordsInput = z.object({
 
 export const findRecords = defineAction({
   slug: 'findRecords',
+  label: { en: 'Find records' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.searchValue,
+          (searchValue) => `searched Airtable records for ${searchValue}`,
+          'searched Airtable records',
+        )
+      : `searched Airtable records ${calls.length} times`,
   description: 'Find records containing a value in a selected field.',
   input: findRecordsInput,
   output: z.array(recordSchema),
@@ -113,6 +125,9 @@ async function patchRecord({
 
 export const updateRecord = defineAction({
   slug: 'updateRecord',
+  label: { en: 'Update record' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'updated an Airtable record' : `updated ${calls.length} Airtable records`,
   description: 'Update non-empty fields in a record.',
   input: mutateRecordInput,
   output: recordSchema,
@@ -124,6 +139,11 @@ export const updateRecord = defineAction({
 
 export const cleanRecord = defineAction({
   slug: 'cleanRecord',
+  label: { en: 'Clean record' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'updated and cleared an Airtable record'
+      : `updated and cleared ${calls.length} Airtable records`,
   description: 'Update a record and clear fields with empty values.',
   input: mutateRecordInput,
   output: recordSchema,
@@ -135,6 +155,9 @@ export const cleanRecord = defineAction({
 
 export const deleteRecord = defineAction({
   slug: 'deleteRecord',
+  label: { en: 'Delete record' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'deleted an Airtable record' : `deleted ${calls.length} Airtable records`,
   description: 'Delete a record from a table.',
   input: identifiedRecordInput,
   output: z.object({ id: z.string(), deleted: z.boolean() }).passthrough(),
@@ -152,6 +175,9 @@ const getRecordInput = identifiedRecordInput;
 
 export const getRecord = defineAction({
   slug: 'getRecord',
+  label: { en: 'Get record' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got an Airtable record' : `got ${calls.length} Airtable records`,
   description: 'Get one record by ID.',
   input: getRecordInput,
   output: recordSchema,
@@ -171,6 +197,11 @@ const commentInput = identifiedRecordInput.extend({
 
 export const addRecordComment = defineAction({
   slug: 'addRecordComment',
+  label: { en: 'Add record comment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'commented on an Airtable record'
+      : `added ${calls.length} Airtable comments`,
   description: 'Add a comment or threaded reply to a record.',
   input: commentInput,
   output: commentSchema,
@@ -189,55 +220,28 @@ const uploadInput = z.object({
   ...selectionSchema,
   recordId: z.string().min(1).meta({ label: 'Record ID' }),
   attachmentFieldId: z.string().min(1).meta({ label: 'Attachment field' }),
-  fileId: z.union([z.string(), z.number()]).meta({ label: 'File' }),
+  fileId: pieceFileId.meta({ label: 'File' }),
   contentType: z.string().min(1).meta({ label: 'File content type' }),
   filename: z.string().optional().meta({ label: 'File name' }),
 });
 
 async function loadFile(req: FrogBotRequest, fileId: string | number, overrideAccess: boolean) {
-  const doc = await findPieceFile(req, 'Airtable', {
-    id: fileId,
-    depth: 0,
-    req,
-    overrideAccess,
-  });
+  const file = await readPieceFile(req, 'Airtable', { id: fileId, overrideAccess });
 
-  if (typeof doc.url !== 'string') throw new Error(`File '${fileId}' is unavailable.`);
-
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const base = new URL(config.serverURL || req.url!);
-  const url = new URL(doc.url, base);
-
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new Error('Invalid file URL.');
-  }
-
-  const headers = new Headers();
-
-  if (url.origin === base.origin) {
-    for (const name of ['authorization', 'cookie']) {
-      const value = req.headers.get(name);
-
-      if (value) headers.set(name, value);
-    }
-  }
-
-  const response = await fetch(url, {
-    headers,
-    signal: req.signal ?? undefined,
-    redirect: 'error',
-  });
-
-  if (!response.ok) throw new Error(`File '${fileId}' is unavailable (${response.status}).`);
-
-  return {
-    base64: Buffer.from(await response.arrayBuffer()).toString('base64'),
-    filename: String(doc.filename ?? 'upload'),
-  };
+  return { base64: file.data.toString('base64'), filename: file.filename };
 }
 
 export const uploadAttachment = defineAction({
   slug: 'uploadAttachment',
+  label: { en: 'Upload attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.filename,
+          (filename) => `uploaded ${filename} to Airtable`,
+          'uploaded a file to Airtable',
+        )
+      : `uploaded ${calls.length} files to Airtable`,
   description: 'Upload a FrogBot file to an attachment field.',
   input: uploadInput,
   output: recordSchema,

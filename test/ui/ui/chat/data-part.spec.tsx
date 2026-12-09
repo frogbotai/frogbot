@@ -1,8 +1,7 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
-import { ArtifactProvider } from '../../../../packages/ui/src/chat/artifact';
 import type { DataRenderer } from '../../../../packages/ui/src/chat/data-part';
 import { isFlagPart, renderFlagPart } from '../../../../packages/ui/src/chat/flag-parts';
 import { MessagePart, type MessagePartValue } from '../../../../packages/ui/src/chat/message-part';
@@ -48,22 +47,6 @@ describe('data and boundary parts', () => {
     const { container } = render(<MessagePart part={{ type: 'step-start' }} />);
 
     expect(container.innerHTML).toBe('');
-  });
-
-  it('streams custom-rendered data into artifacts', () => {
-    const onStreamPart = vi.fn();
-
-    render(
-      <ArtifactProvider registry={[{ kind: 'weather', render: () => null, onStreamPart }]}>
-        <MessagePart
-          part={{ type: 'data-weather', data: 72 }}
-          renderData={() => <span>Custom</span>}
-        />
-      </ArtifactProvider>,
-    );
-
-    expect(screen.getByText('Custom')).toBeTruthy();
-    expect(onStreamPart).toHaveBeenCalledOnce();
   });
 
   it('renders a data part through the first registered renderer of its kind', () => {

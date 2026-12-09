@@ -226,6 +226,18 @@ const agentErrors = {
     hint: 'Leave `reasoning` unset, or pick one of the options `detail` lists.',
     docs: '/agents/overview#invoke-over-http',
   },
+  'agent.primary-only': {
+    status: 403,
+    title: 'This agent only answers people.',
+    hint: "Call an agent with `mode: 'subagent'` or `'all'`. This one is `mode: 'primary'`.",
+    docs: '/agents/overview#set-a-mode',
+  },
+  'agent.subagent-only': {
+    status: 403,
+    title: 'This agent only answers other agents.',
+    hint: "Chat with an agent `GET /api/agents` lists. This one is `mode: 'subagent'`.",
+    docs: '/agents/overview#set-a-mode',
+  },
 } satisfies Record<Exclude<AgentErrorCode, 'auth.unauthenticated'>, ErrorDefinition>;
 
 const chatErrors = {
@@ -252,6 +264,27 @@ const chatErrors = {
     title: "The file's contents couldn't be read.",
     hint: 'Upload the file again.',
     docs: '/chat/overview#chat-assets',
+  },
+  'chat.file-too-large': {
+    status: 413,
+    title: 'The file is larger than this action accepts.',
+    hint: 'Use a smaller file, or raise `maxBytes` where the action reads it.',
+    docs: '/pieces/overview#file-input',
+  },
+} satisfies Record<string, ErrorDefinition>;
+
+const artifactErrors = {
+  'artifact.version-conflict': {
+    status: 409,
+    title: 'The artifact changed since it was read.',
+    hint: 'Read `latestContent` and `currentRevision` from `data`, merge your change into it, and save again with that revision.',
+    docs: '/chat/artifacts#revisions',
+  },
+  'artifact.not-found': {
+    status: 404,
+    title: 'Artifact not found in this chat.',
+    hint: 'Use an artifact ID from this chat, or create one with `artifact_create`.',
+    docs: '/chat/artifacts#tools',
   },
 } satisfies Record<string, ErrorDefinition>;
 
@@ -355,6 +388,7 @@ export const frogbotError = defineErrors({
   ...docErrors,
   ...agentErrors,
   ...chatErrors,
+  ...artifactErrors,
   ...turnErrors,
   ...aiErrors,
   ...memoryErrors,

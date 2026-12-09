@@ -1,5 +1,9 @@
 import type { UIMessage } from 'ai';
 
+import type { TurnContext } from '../../agents/context/store.js';
+import { loadTurnContexts, withTurnContexts } from '../../agents/context/store.js';
+import type { DocID } from '../../collections/config/types.js';
+import type { FrogBotRequest } from '../../types/request.js';
 import type { AgentModelMessagesProps } from '../../uploads/toAgentModelMessages.js';
 import { toAgentModelMessages } from '../../uploads/toAgentModelMessages.js';
 import { checkpointMessage } from './checkpoint.js';
@@ -58,15 +62,49 @@ export function beforeLatestCompaction(messages: readonly UIMessage[]): Set<stri
   return new Set(latest ? messages.slice(0, latest.index).map(({ id }) => id) : []);
 }
 
-/** `toAgentModelMessages` for a chat turn: the model input starts at the latest checkpoint. */
-export function toCompactedModelMessages(props: AgentModelMessagesProps) {
-  return toAgentModelMessages({
-    ...props,
-    messages: withCheckpoint(compactedHistory(props.messages)),
+/** The ID of the latest completed compaction's checkpoint, which starts the chat's current baseline. */
+export function compactionEpoch(history: CompactedHistory): string | undefined {
+  return history.checkpoint?.id;
+}
+
+/**
+ * The history from its checkpoint on, with a placeholder for each stored turn context before its user message. Reads
+ * the turn contexts of the current window unless `contexts` already holds them.
+ */
+export async function replayHistory({
+  req,
+  chatId,
+  history,
+  contexts,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  history: CompactedHistory;
+  contexts?: ReadonlyMap<string, TurnContext>;
+}): Promise<UIMessage[]> {
+  return withTurnContexts({
+    messages: withCheckpoint(history),
+    contexts:
+      contexts ??
+      (await loadTurnContexts({ req, chatId, ids: history.messages.map(({ id }) => id) })),
   });
 }
 
-function latestCompaction(
+/** `toAgentModelMessages` for a chat turn: the model input starts at the latest checkpoint, with turn context placeholders that `resolveTurnContexts` fills. */
+export async function toCompactedModelMessages(props: AgentModelMessagesProps) {
+  const history = compactedHistory(props.messages);
+
+  return toAgentModelMessages({
+    ...props,
+    messages:
+      props.chatId === undefined
+        ? withCheckpoint(history)
+        : await replayHistory({ req: props.req, chatId: props.chatId, history }),
+  });
+}
+
+/** The newest completed compaction with a summary, and the index of the message holding it. */
+export function latestCompaction(
   messages: readonly UIMessage[],
 ): { index: number; part: CompactionPart } | undefined {
   for (let index = messages.length - 1; index >= 0; index--) {

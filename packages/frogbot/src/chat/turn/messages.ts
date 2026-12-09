@@ -1,6 +1,7 @@
 import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage } from 'ai';
 import { getToolName, isToolUIPart } from 'ai';
 
+import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
@@ -8,6 +9,7 @@ import type { FrogBotRequest } from '../../types/request.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
+import { messageText } from '../messageText.js';
 import { validateChatMessages } from '../validateMessages.js';
 import type { ClientToolSettlement, MessageDelivery, PendingCall, TurnActor } from './types.js';
 
@@ -32,6 +34,7 @@ export type TurnMessageDocument = {
 
 const MAX_WRITE_ATTEMPTS = 5;
 
+/** The error the model reads for a call cut off by a stop or a crash. */
 export const INTERRUPTED_TOOL_ERROR = 'Interrupted before the tool call completed.';
 
 export function isToolPart(part: UIMessage['parts'][number]): part is ToolPart {
@@ -71,12 +74,23 @@ export function hasPendingParts(message: Pick<UIMessage, 'parts'>): boolean {
   return message.parts.some(isPendingPart({ settlements: null }));
 }
 
+/**
+ * Settles calls a stop or a crash cut off as `output-error`, so the model reads that they did not
+ * finish, and marks them `toolMetadata.interrupted`, so the chat shows them as stopped, not
+ * failed. `toolMetadata` stays in the UI message and never reaches the model.
+ */
 export function repairInterruptedParts(parts: UIMessage['parts']): UIMessage['parts'] {
   return parts.map((part) =>
     isToolPart(part) &&
     part.providerExecuted !== true &&
     (part.state === 'input-streaming' || part.state === 'input-available')
-      ? { ...part, state: 'output-error', input: part.input, errorText: INTERRUPTED_TOOL_ERROR }
+      ? {
+          ...part,
+          state: 'output-error',
+          input: part.input,
+          errorText: INTERRUPTED_TOOL_ERROR,
+          toolMetadata: { ...part.toolMetadata, interrupted: true },
+        }
       : part,
   );
 }
@@ -99,7 +113,11 @@ export async function findMessage({
     overrideAccess: true,
   });
 
-  return (message ?? undefined) as TurnMessageDocument | undefined;
+  if (!message) return undefined;
+
+  const { [TURN_CONTEXT_FIELD]: _context, ...visible } = message as Record<string, unknown>;
+
+  return visible as TurnMessageDocument;
 }
 
 export async function findTurnMessage({
@@ -148,9 +166,20 @@ export async function loadChatHistory({
   });
 
   return validateChatMessages(
-    messagesToUIMessages(history.docs as PersistedMessage[]),
+    messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage)),
     toolSet(tools),
   );
+}
+
+function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {
+  if (!usage?.model) return message;
+
+  const metadata =
+    message.metadata && typeof message.metadata === 'object' && !Array.isArray(message.metadata)
+      ? message.metadata
+      : {};
+
+  return { ...message, metadata: { ...metadata, usage: { model: usage.model } } };
 }
 
 function isToolSet(tools: object): tools is ToolSet {
@@ -212,11 +241,9 @@ export async function persistTurnMessage({
       continue;
     }
 
-    const written = await updateIfVersion({
+    const written = await updateMessageIfVersion({
       req,
-      collection: chat.messagesSlug,
-      id: stored.id,
-      version: stored.version ?? 0,
+      message: stored,
       data: {
         parts: preserveSettledParts({ parts: message.parts, stored }),
         ...(metadata === undefined ? {} : { metadata }),
@@ -231,6 +258,30 @@ export async function persistTurnMessage({
     'turn.write-conflict',
     `Message '${message.id}' changed during every write attempt.`,
   );
+}
+
+/**
+ * Writes a stored message only while its version is unchanged. The write runs no collection hooks,
+ * so the message's search `text` is set here whenever `parts` changes.
+ */
+export function updateMessageIfVersion({
+  req,
+  message,
+  data,
+}: {
+  req: FrogBotRequest;
+  message: Pick<TurnMessageDocument, 'id' | 'role' | 'version'>;
+  data: Record<string, unknown>;
+}): Promise<boolean> {
+  return updateIfVersion({
+    req,
+    collection: messagesConfig(req).messagesSlug,
+    id: message.id,
+    version: message.version ?? 0,
+    data: data.parts
+      ? { ...data, text: messageText({ role: message.role, parts: data.parts }) }
+      : data,
+  });
 }
 
 export function messagesConfig(req: FrogBotRequest) {

@@ -67,8 +67,10 @@ FrogBot stores uploads on local disk unless you configure a storage adapter. For
 A collection marked `file: true` requires an authenticated user to create, read, update, or delete files unless you set your own `access` rules.
 
 <Warning>
-  Files do not have per-user ownership or sharing rules. Authenticated users can access every file allowed by the collection's access rules.
+  Without the Drive plugin, files have no per-user ownership or sharing rules: authenticated users can access every file the collection's access rules allow.
 </Warning>
+
+For a Drive page, owners, sharing that flows down from folders, Starred, Recent and Trash, file versions, search by a file's text and agent tools, add the [Drive plugin](/plugins/drive). Its rules are joined with the collection's own `access`.
 
 ## Keep existing files
 
@@ -94,7 +96,7 @@ In development mode, schema push warns about the data loss and drops the tables 
 
 ## Piece output
 
-[Pieces](/pieces/overview#file-output) that create files write to the collection marked `file: true`. Without one, those actions fail when they run:
+[Pieces](/pieces/overview#file-output) that create files write to the collection marked `file: true`. In a chat without one, the file becomes a chat asset of that chat. Anywhere else without one, those actions fail when they run:
 
 ```text
 [frogbot] QR Code requires a files collection. Add an upload collection with `file: true`.

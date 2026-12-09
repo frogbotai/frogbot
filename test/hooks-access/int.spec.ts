@@ -716,7 +716,7 @@ describe('hooks-access', () => {
 
       expect(response.status).toBe(418);
       expect(response.body).toMatchObject({ status: 418, detail: 'No User' });
-      expect(response.headers.get('content-type')).toContain('application/problem+json');
+      expect(response.headers.get('content-type')).toContain('application/json');
       expect(getAuthHookLog()).toEqual([{ phase: 'afterError', frogbot: 'function' }]);
     });
 
@@ -727,7 +727,7 @@ describe('hooks-access', () => {
 
       expect(response.status).toBe(451);
       expect(response.body).toEqual(afterErrorResponse);
-      expect(response.headers.get('content-type')).not.toContain('problem');
+      expect(response.body).not.toHaveProperty('type');
       expect(response.headers.get('x-request-id')).toBe('req_app_owned');
     });
 

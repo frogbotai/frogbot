@@ -18,6 +18,33 @@ import { createCrypto } from '../../../packages/pieces/piece-crypto/src/index.js
 const crypto = createCrypto();
 const req = {} as never;
 
+function fileRequest(findByID: unknown, create: unknown) {
+  const request: Record<string, unknown> = {
+    url: 'https://app.test/action',
+    headers: new Headers({ authorization: 'Bearer token', cookie: 'session=private' }),
+    signal: undefined,
+    frogbot: {
+      config: {
+        files: { slug: 'files' },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+          }),
+        },
+      },
+      findByID,
+      create,
+      createRequest: () => Promise.resolve(request),
+    },
+  };
+
+  return request as never;
+}
+
+const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+  doc.id === 'source-file' ? new Response('controlled input') : undefined;
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('crypto', () => {
@@ -112,28 +139,14 @@ describe('crypto', () => {
 
     const findByID = vi.fn(() =>
       Promise.resolve({
+        id: 'source-file',
         url: '/api/files/source-file',
         filename: 'input.txt',
       }),
     );
 
-    const fetch = vi.fn((_input: string | URL | Request, _init?: RequestInit) =>
-      Promise.resolve(new Response('controlled input')),
-    );
-
-    const request = {
-      url: 'https://app.test/action',
-      headers: new Headers({ authorization: 'Bearer token', cookie: 'session=private' }),
-      signal: undefined,
-      frogbot: {
-        config: {
-          files: { slug: 'files' },
-          _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
-        },
-        findByID,
-        create,
-      },
-    } as never;
+    const fetch = vi.fn();
+    const request = fileRequest(findByID, create);
 
     vi.stubGlobal('fetch', fetch);
 
@@ -150,12 +163,7 @@ describe('crypto', () => {
       req: request,
       overrideAccess: false,
     });
-    expect(fetch).toHaveBeenCalledTimes(1);
-
-    const fetchOptions = fetch.mock.calls[0][1];
-
-    expect(fetchOptions).toMatchObject({ redirect: 'error' });
-    expect(new Headers(fetchOptions?.headers).get('authorization')).toBe('Bearer token');
+    expect(fetch).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledWith({
       collection: 'files',
       data: {},
@@ -168,42 +176,25 @@ describe('crypto', () => {
     });
   });
 
-  it('does not send request credentials to external file storage', async () => {
+  it('returns an error result when the stored file is unavailable', async () => {
     const { publicKey } = await generateKey({
       type: 'ecc',
       curve: 'curve25519Legacy',
       userIDs: [{ name: 'FrogBot' }],
     });
 
-    const fetch = vi.fn((_input: string | URL | Request, _init?: RequestInit) =>
-      Promise.resolve(new Response('controlled input')),
-    );
+    const create = vi.fn();
 
-    vi.stubGlobal('fetch', fetch);
-
-    await crypto.encryptFile({
-      input: { file: 'source-file', publicKey },
-      req: {
-        url: 'https://app.test/action',
-        headers: new Headers({ authorization: 'Bearer token', cookie: 'session=private' }),
-        frogbot: {
-          config: {
-            files: { slug: 'files' },
-            _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
-          },
-          findByID: () =>
-            Promise.resolve({ url: 'https://storage.test/signed', filename: 'input.txt' }),
-          create: () => Promise.resolve({ id: 'encrypted-file' }),
-        },
-      } as never,
-    });
-
-    expect(fetch).toHaveBeenCalledTimes(1);
-
-    const fetchOptions = fetch.mock.calls[0][1];
-
-    expect(fetchOptions).toMatchObject({ redirect: 'error' });
-    expect([...new Headers(fetchOptions?.headers)]).toEqual([]);
+    await expect(
+      crypto.encryptFile({
+        input: { file: 'missing-file', publicKey },
+        req: fileRequest(
+          () => Promise.resolve({ id: 'missing-file', filename: 'missing.txt' }),
+          create,
+        ),
+      }),
+    ).resolves.toEqual({ success: false, error: "File 'file:missing-file' is unavailable." });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('returns the upstream error result for encryption failures', async () => {

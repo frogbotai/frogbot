@@ -1,12 +1,7 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, filesCollectionSlug } from 'frogbot/pieces';
-import { z } from 'zod';
+import { createPieceFile, filesCollectionSlug, savedPieceFile } from 'frogbot/pieces';
 
-export const savedFile = z.object({
-  id: z.union([z.string(), z.number()]),
-  filename: z.string(),
-  url: z.string().optional(),
-});
+export const savedFile = savedPieceFile;
 
 export async function saveFile({
   req,
@@ -25,7 +20,6 @@ export async function saveFile({
 
   req.signal?.throwIfAborted();
   const doc = await createPieceFile(req, 'Google Sheets', {
-    req,
     overrideAccess,
     file: { data, name, mimetype: mimeType, size: data.length },
   });

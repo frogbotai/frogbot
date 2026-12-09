@@ -20,12 +20,14 @@ export const AgentSelector = memo(function AgentSelector({
     <ComposerSelect
       className="fb-agent-selector"
       value={selectedAgent}
-      options={agents.map((agent) => ({
-        value: agent.slug,
-        label: agent.label,
-        icon: 'brand-frog-bot',
-        image: agent.profile?.avatar,
-      }))}
+      options={agents
+        .filter((agent) => !agent.hidden || agent.slug === selectedAgent)
+        .map((agent) => ({
+          value: agent.slug,
+          label: agent.label,
+          icon: 'brand-frog-bot',
+          image: agent.profile?.avatar,
+        }))}
       onChange={onAgentChange}
     />
   );

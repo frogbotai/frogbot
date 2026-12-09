@@ -61,6 +61,7 @@ export const ComposerSelect = memo(function ComposerSelect({
         <Button
           variant="outline"
           size="sm"
+          slide="none"
           aria-label={ariaLabel}
           className={`fb-composer-select__trigger${className ? ` ${className}` : ''}`}
         >

@@ -18,6 +18,11 @@ const folder = z
 
 export const listMailFolders = defineAction({
   slug: 'listMailFolders',
+  label: { en: 'List mail folders' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'listed Outlook mail folders'
+      : `listed Outlook mail folders ${calls.length} times`,
   description: 'List one page of mail folders, at the top level or inside a parent folder.',
   input: z.object({
     parentFolderId: identifier

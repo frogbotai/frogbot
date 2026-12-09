@@ -19,6 +19,9 @@ const item = z
 
 export const listVersions = defineAction({
   slug: 'listVersions',
+  label: { en: 'List versions' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira versions' : `listed Jira versions ${calls.length} times`,
   description: "List one page of a project's versions (releases).",
   input: z.object({ projectId: identifier, ...pageInput }),
   output: listOutput(item),

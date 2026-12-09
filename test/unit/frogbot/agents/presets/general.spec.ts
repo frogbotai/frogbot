@@ -2,14 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { general } from '../../../../../packages/frogbot/src/agents/presets/general.js';
+import { documentArtifact } from '../../../../../packages/frogbot/src/artifacts/document.js';
+import { pageArtifact } from '../../../../../packages/frogbot/src/artifacts/page.js';
 
 describe('general', () => {
-  it('offers every configured chat model without tools', () => {
+  it('offers every configured chat model and the document and page artifacts, without tools', () => {
     expect(general()).toEqual({
       model: { options: '*' },
+      artifacts: [documentArtifact, pageArtifact],
       slug: 'general',
       instructions: 'You are a concise and helpful general assistant.',
     });
+  });
+
+  it('takes other artifact kinds, or none', () => {
+    expect(general({ artifacts: [] }).artifacts).toEqual([]);
   });
 
   it('replaces the wildcard with an object model override', () => {
@@ -36,6 +43,7 @@ describe('general', () => {
       slug: 'general',
       instructions: 'You are a concise and helpful general assistant.',
       model: 'openai/gpt-6-sol',
+      artifacts: [documentArtifact, pageArtifact],
       tools,
     });
   });

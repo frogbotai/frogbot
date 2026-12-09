@@ -239,6 +239,24 @@ describe('frogbot deploy: keys on a later share', () => {
     });
   });
 
+  it('names the keys it kept live in the --json result', async () => {
+    const { run } = await later();
+    const result = await run(['--json']);
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout().join('\n'))).toMatchObject({
+      ok: true,
+      result: { keysKeptLive: ['STRIPE_KEY'] },
+    });
+
+    const updated = await run(['--json', '--update-keys']);
+
+    expect(JSON.parse(updated.stdout().join('\n'))).toMatchObject({
+      ok: true,
+      result: { keysKeptLive: [] },
+    });
+  });
+
   it('sends changed keys with --update-keys', async () => {
     const { dojo, run } = await later();
     const result = await run(['--update-keys']);

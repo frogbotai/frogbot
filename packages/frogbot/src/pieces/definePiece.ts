@@ -1,7 +1,10 @@
+import { getTranslation } from '@payloadcms/translations';
+
 import { createDefaultRequest } from '../getFrogBot.js';
-import type { AnyTool, ToolAnnotations } from '../tools/types.js';
+import type { AnyTool, ToolAnnotations, ToolCtx } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { defineCustomApiCall } from './customApiCall.js';
+import { runPieceTool } from './files.js';
 import { isPieceSignIn, validateOAuthRecipe } from './oauth.js';
 import { validateProvider } from './provider.js';
 import {
@@ -420,33 +423,41 @@ export function definePiece<const T extends PieceDefinition>(
         connection,
         overrideAccess = false,
         as,
+        ctx,
       }: {
         input: unknown;
         req?: FrogBotRequest;
         connection?: number | string;
         overrideAccess?: boolean;
         as?: string;
+        ctx?: ToolCtx;
       }) => {
-        const resolvedReq = await request(req);
-        const parsedInput = action.input.parse(input);
-        const result = await action.run({
-          input: parsedInput,
-          client: await client({ req: resolvedReq, connection, as }),
-          options,
-          req: resolvedReq,
-          overrideAccess,
-        });
+        const run = async () => {
+          const resolvedReq = await request(req ?? ctx?.req);
+          const parsedInput = action.input.parse(input);
+          const result = await action.run({
+            input: parsedInput,
+            client: await client({ req: resolvedReq, connection, as }),
+            options,
+            req: resolvedReq,
+            overrideAccess,
+          });
 
-        return action.output ? action.output.parse(result) : result;
+          return action.output ? action.output.parse(result) : result;
+        };
+
+        return ctx ? runPieceTool(ctx, run) : run();
       };
 
       const tool: AnyTool = {
         slug: `${slug}_${action.slug}`,
-        label: `${definition.label}: ${action.label ?? sentenceCase(action.slug)}`,
+        label: ({ i18n }) =>
+          `${definition.label}: ${action.label ? getTranslation(action.label, i18n) : sentenceCase(action.slug)}`,
+        ...(action.summary === undefined ? {} : { summary: action.summary }),
         description: action.description,
         inputSchema: action.input,
         execute: (input, context) =>
-          invoke({ input, req: context.req, overrideAccess: context.overrideAccess }),
+          invoke({ input, req: context.req, overrideAccess: context.overrideAccess, ctx: context }),
         ...(action.approval === undefined ? {} : { approval: action.approval }),
         ...(action.component === undefined ? {} : { component: action.component }),
         ...actionAnnotations(action),

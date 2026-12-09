@@ -113,7 +113,7 @@ export function BoardColumn<T>({
         <button
           aria-expanded={false}
           aria-label={`Expand ${label}`}
-          className="frog-board__strip"
+          className="frog-board__strip fb-slide-right-1"
           onClick={() => onCollapsedChange?.(false)}
           type="button"
         >
@@ -145,7 +145,7 @@ export function BoardColumn<T>({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`${label} column options`}
-              className="frog-board__column-menu"
+              className="frog-board__column-menu fb-slide-up-1"
             >
               <MoreHorizontalIcon aria-hidden size={16} />
             </DropdownMenuTrigger>

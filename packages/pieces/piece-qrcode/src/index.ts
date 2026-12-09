@@ -18,6 +18,9 @@ const outputSchema = z.object({
 
 const createQrCodeAction = defineAction({
   slug: 'createQrCode',
+  label: { en: 'Create QR code' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'generated a QR code' : `generated ${calls.length} QR codes`,
   description: 'Create a QR code image from text.',
   input: inputSchema,
   output: outputSchema,
@@ -35,7 +38,6 @@ const createQrCodeAction = defineAction({
 
     const file = await createPieceFile(req, 'QR Code', {
       file: { data, name, mimetype: mimeType, size: data.length },
-      req,
       overrideAccess,
     });
 

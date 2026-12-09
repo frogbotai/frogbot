@@ -66,7 +66,7 @@ function BarButton({
   return (
     <button
       aria-label={label}
-      className={`${baseClass}__button`}
+      className={`${baseClass}__button fb-slide-up-1`}
       onClick={onClick}
       title={label}
       type="button"
@@ -116,7 +116,11 @@ export function SidePanelBar({
         {crumbs.lead === 'back' && back ? (
           <button
             aria-label={`Back to ${back.label}`}
-            className={[`${baseClass}__back`, showTitle && `${baseClass}__back--capped`]
+            className={[
+              `${baseClass}__back`,
+              'fb-slide-left-1',
+              showTitle && `${baseClass}__back--capped`,
+            ]
               .filter(Boolean)
               .join(' ')}
             onClick={back.onBack}
@@ -141,7 +145,11 @@ export function SidePanelBar({
         {status ? <div className={`${baseClass}__status`}>{status}</div> : null}
         {menu ? (
           <DropdownMenu modal={false}>
-            <DropdownMenuTrigger aria-label={more} className={`${baseClass}__button`} title={more}>
+            <DropdownMenuTrigger
+              aria-label={more}
+              className={`${baseClass}__button fb-slide-up-1`}
+              title={more}
+            >
               <MoreHorizontalIcon aria-hidden size={16} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className={`${baseClass}__menu`}>
@@ -278,6 +286,8 @@ export function useSidePanelEscape(
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+
+      if (event.isComposing || event.keyCode === 229) return;
 
       if (isInOpenMenu(event.target) || ref.current.ignore?.(event)) return;
 

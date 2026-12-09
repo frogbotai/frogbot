@@ -1,4 +1,5 @@
 import { BlobReader, BlobWriter, getMimeType, ZipReader, ZipWriter } from '@zip.js/zip.js';
+import { quoted } from 'frogbot/pieces';
 import { lookup } from 'mime-types';
 import { z } from 'zod';
 
@@ -57,6 +58,10 @@ const unzipFileInput = z.object({
 export const createFile = defineAction({
   slug: 'createFile',
   label: 'Create file',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(calls[0].input.fileName, (fileName) => `created file ${fileName}`, 'created a file')
+      : `created ${calls.length} files`,
   description: 'Create a file from content',
   input: createFileInput,
   output: savedFile,
@@ -70,6 +75,7 @@ export const createFile = defineAction({
 export const readFile = defineAction({
   slug: 'readFile',
   label: 'Read file',
+  summary: ({ calls }) => (calls.length === 1 ? 'read a file' : `read ${calls.length} files`),
   description: 'Read a file as text or Base64',
   input: readFileInput,
   output: z.union([
@@ -90,6 +96,8 @@ export const readFile = defineAction({
 export const getFileName = defineAction({
   slug: 'getFileName',
   label: 'Get file name',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a file name' : `got ${calls.length} file names`,
   description: 'Get the name of a file',
   input: getFileNameInput,
   output: z.object({ fileName: z.string() }),
@@ -103,6 +111,14 @@ export const getFileName = defineAction({
 export const checkFileType = defineAction({
   slug: 'checkFileType',
   label: 'Check file type',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.mimeType,
+          (mimeType) => `checked whether a file is ${mimeType}`,
+          "checked a file's type",
+        )
+      : `checked ${calls.length} file types`,
   description: 'Check whether a file matches a MIME type',
   input: checkFileTypeInput,
   output: z.object({ mimeType: z.string(), isMatch: z.boolean() }),
@@ -117,6 +133,10 @@ export const checkFileType = defineAction({
 export const changeFileEncoding = defineAction({
   slug: 'changeFileEncoding',
   label: 'Change file encoding',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `changed a file's encoding to ${calls[0].input.outputEncoding}`
+      : `changed the encoding of ${calls.length} files`,
   description: 'Change the encoding of a file',
   input: changeFileEncodingInput,
   output: savedFile,
@@ -132,6 +152,14 @@ export const changeFileEncoding = defineAction({
 export const zipFiles = defineAction({
   slug: 'zipFiles',
   label: 'Zip files',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.outputFileName,
+          (outputFileName) => `created ZIP file ${outputFileName}`,
+          'created a ZIP file',
+        )
+      : `created ${calls.length} ZIP files`,
   description: 'Create a compressed ZIP file from one or more files',
   input: zipFilesInput,
   output: savedFile,
@@ -179,6 +207,8 @@ export const zipFiles = defineAction({
 export const unzipFile = defineAction({
   slug: 'unzipFile',
   label: 'Unzip file',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'unzipped a file' : `unzipped ${calls.length} files`,
   description: 'Extract files from a compressed ZIP file',
   input: unzipFileInput,
   output: z.array(z.object({ file: savedFile, filePath: z.string() })),

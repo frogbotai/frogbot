@@ -290,8 +290,11 @@ describe('resolveReasoningVariants — Google', () => {
       ['none', 'Off'],
       ['thinking', 'On'],
     ]);
+    expect(variants[0]?.providerOptions).toEqual({
+      google: { thinkingConfig: { thinkingLevel: 'minimal' } },
+    });
     expect(variants[1]?.providerOptions).toEqual({
-      google: { thinkingConfig: { includeThoughts: true, thinkingBudget: -1 } },
+      google: { thinkingConfig: { includeThoughts: true, thinkingLevel: 'high' } },
     });
   });
 });
@@ -390,6 +393,17 @@ describe('resolveReasoningVariants — Bedrock', () => {
     expect(variant(args, 'none')?.providerOptions).toEqual({
       bedrock: { additionalModelRequestFields: { reasoningConfig: { type: 'disabled' } } },
     });
+  });
+
+  it('offers no on/off presets for non-Nova Converse models until their wire shape is measured', () => {
+    for (const modelId of [
+      'bedrock/deepseek.v3.2',
+      'bedrock/moonshotai.kimi-k2.5',
+      'bedrock/qwen.qwen3-32b-v1:0',
+      'bedrock/zai.glm-5',
+    ]) {
+      expect(keys({ modelId, options: [toggle] }), modelId).toEqual([]);
+    }
   });
 
   it('offers Converse GPT models Off through additionalModelRequestFields', () => {
@@ -553,10 +567,16 @@ describe('resolveReasoningVariants — OpenAI-compatible families', () => {
 });
 
 describe('resolveReasoningVariants — Cohere', () => {
-  it('offers nothing for effort claims', () => {
-    expect(
-      keys({ modelId: 'cohere/north-mini-code-1-0', options: [effort('none', 'high')] }),
-    ).toEqual([]);
+  it('offers Off and High for effort claims, as thinking off and on', () => {
+    const args = { modelId: 'cohere/north-mini-code-1-0', options: [effort('none', 'high')] };
+
+    expect(keys(args)).toEqual(['none', 'high']);
+    expect(variant(args, 'none')?.providerOptions).toEqual({
+      cohere: { thinking: { type: 'disabled' } },
+    });
+    expect(variant(args, 'high')?.providerOptions).toEqual({
+      cohere: { thinking: { type: 'enabled' } },
+    });
   });
 
   it('offers Off and budget presets', () => {

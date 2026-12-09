@@ -15,7 +15,8 @@ vi.mock('@payloadcms/ui/elements/RenderServerComponent', () => ({
 
 vi.mock('frogbot/internal', async (importOriginal) => ({
   ...(await importOriginal<typeof frogbotInternalModule>()),
-  attachRegisteredFrogBot: (req: object) => req,
+  attachRegisteredFrogBot: (req: object) =>
+    Object.assign(req, { frogbot: { config: { chat: { enabled: false } } } }),
 }));
 
 vi.mock('../../../../../../packages/ui/src/admin/elements/Nav/index.client.js', () => mocks);

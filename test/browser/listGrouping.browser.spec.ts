@@ -236,3 +236,21 @@ test('hides the Group control on the calendar', async ({ page }) => {
 
   await expect(page.locator('main.collection-view .group-by-control')).toBeHidden();
 });
+
+test('a group toggle slides right on hover, like the other disclosure toggles', async ({
+  page,
+}) => {
+  await page.goto('/collections/deals');
+
+  const toggle = group(page, 'Lead').getByRole('button', { name: 'Collapse Lead' });
+
+  await toggle.hover();
+
+  await toggle.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+
+  expect(await toggle.evaluate((element) => getComputedStyle(element).transform)).toBe(
+    'matrix(1, 0, 0, 1, 4, 0)',
+  );
+});

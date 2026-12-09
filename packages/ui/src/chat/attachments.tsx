@@ -2,6 +2,7 @@
 
 import { type ChangeEvent, useRef, useState } from 'react';
 
+import { useSidePanel } from '../components/side-panel-host.js';
 import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
 import { ChatAdapterError, type ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, type AttachmentCardState } from './attachment-card.js';
@@ -15,6 +16,7 @@ import {
   officeKind,
   typeLabel,
 } from './attachment-kind.js';
+import { localFileEntry } from './panel/entries.js';
 
 export type FileReference = {
   id: string | number;
@@ -338,7 +340,7 @@ export function AttachmentControl({
         disabled={disabled}
         aria-label="Add files"
         onClick={() => input.current?.click()}
-        className="fb-attachments__add"
+        className="fb-attachments__add fb-slide-up-1"
       >
         <PlusSignIcon className="fb-attachments__add-icon" />
       </button>
@@ -357,6 +359,18 @@ export function AttachmentList({
   retry: (key: number) => void;
   status: string;
 }) {
+  const panel = useSidePanel();
+
+  const opener = (item: AttachmentItem) => {
+    const blob =
+      item.source ??
+      (item.text === undefined ? undefined : new Blob([item.text], { type: 'text/plain' }));
+
+    if (!panel || !blob || item.state === 'uploading') return undefined;
+
+    return () => panel.open(localFileEntry({ blob, name: item.name }, `composer-${item.key}`));
+  };
+
   return (
     <>
       <div role="status" className="fb-attachments__status">
@@ -375,6 +389,7 @@ export function AttachmentList({
                   text={item.text}
                   size={item.size}
                   reason={item.reason}
+                  onOpen={opener(item)}
                   onRemove={() => remove(item.key)}
                   onRetry={
                     item.state === 'failed' && item.source ? () => retry(item.key) : undefined

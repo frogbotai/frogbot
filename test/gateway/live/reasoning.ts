@@ -34,11 +34,17 @@ export function hasEffortOption(id: string): boolean {
   return (effortOption(id)?.length ?? 0) > 0;
 }
 
-/** The catalog's effort values for `id`, or the gateway's default ladder when it has none. */
+/**
+ * The catalog's effort values for `id`, or the gateway's default ladder when it has none, with
+ * `none` added when the model has only an on/off switch, so the Off path runs too.
+ */
 export function effortValues(id: string): string[] {
   const values = effortOption(id);
+  const efforts = values?.length ? [...values] : DEFAULT_EFFORTS;
+  const options = DEFAULT_MODEL_CATALOG.get(id)?.capabilities.reasoningOptions ?? [];
+  const toggleOnly = options.length > 0 && options.every((option) => option.type === 'toggle');
 
-  return values?.length ? [...values] : DEFAULT_EFFORTS;
+  return toggleOnly ? ['none', ...efforts] : efforts;
 }
 
 /** The strongest effort in `values`, ignoring `none`. */

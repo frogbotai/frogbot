@@ -172,6 +172,16 @@ function toolLoopGenerate(
     );
 }
 
+function reasoningOptions(
+  providerOptions: LanguageModelV4CallOptions['providerOptions'],
+): LanguageModelV4CallOptions['providerOptions'] {
+  const { promptCacheKey: _, ...openai } = providerOptions?.openai ?? {};
+  const { openai: __, ...rest } = providerOptions ?? {};
+  const options = Object.keys(openai).length === 0 ? rest : { ...rest, openai };
+
+  return Object.keys(options).length === 0 ? undefined : options;
+}
+
 function setup({
   access = () => true,
   allowed,
@@ -212,7 +222,7 @@ function setup({
     const created = new MockLanguageModelV4({
       modelId: id,
       doStream: async (options) => {
-        calls.push({ model: id, providerOptions: options.providerOptions });
+        calls.push({ model: id, providerOptions: reasoningOptions(options.providerOptions) });
         formats.push(options.responseFormat);
 
         return doStream(options);
@@ -220,7 +230,7 @@ function setup({
       ...(doGenerate
         ? {
             doGenerate: async (options: LanguageModelV4CallOptions) => {
-              calls.push({ model: id, providerOptions: options.providerOptions });
+              calls.push({ model: id, providerOptions: reasoningOptions(options.providerOptions) });
               formats.push(options.responseFormat);
 
               return doGenerate(options);
@@ -651,9 +661,9 @@ describe('agent persisted stream with the installed AI SDK', () => {
     await result.consumeStream();
     await writing.promise;
 
-    expect(frogbot.update).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ collection: 'chats', id: 'chat-1' }),
-    );
+    expect(
+      frogbot.update.mock.calls.filter(([args]) => 'lastMessageAt' in (args.data ?? {})),
+    ).toEqual([[expect.objectContaining({ collection: 'chats', id: 'chat-1' })]]);
 
     write.reject(new Error('Assistant write failed'));
 

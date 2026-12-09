@@ -34,6 +34,8 @@ export type SearchFieldPath = {
 export type SearchFilterField = SearchFieldPath & {
   type: 'boolean' | 'date' | 'id' | 'number' | 'string';
   many: boolean;
+  /** A hidden field: only the collection's read access may filter on it. */
+  hidden?: boolean;
 };
 
 export type SearchIndexDescriptor = {

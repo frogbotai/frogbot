@@ -53,6 +53,7 @@
 @import "./components/sheet.css";
 @import "./components/shortcut.css";
 @import "./components/side-panel-bar.css";
+@import "./components/side-panel-host.css";
 @import "./components/sidebar.css";
 @import "./components/skeleton.css";
 @import "./components/slider.css";
@@ -64,10 +65,17 @@
 @import "./components/tooltip.css";
 @import "./components/toggle.css";
 @import "./components/value.css";
+@import "./components/breadcrumb.css";
+@import "./components/dropzone.css";
+@import "./components/upload-progress.css";
 @import "./forms/form.css";
-@import "./chat/artifact.css";
+@import "./chat/artifacts/artifact-panel.css";
+@import "./chat/artifacts/document/document-artifact.css";
+@import "./chat/artifacts/page/page-artifact.css";
 @import "./chat/attachment-card.css";
-@import "./chat/attachment-viewer.css";
+@import "./chat/panel/chat-panel.css";
+@import "./chat/panel/viewers/office.css";
+@import "./chat/context-chips.css";
 @import "./chat/attachments.css";
 @import "./chat/audio-waveform.css";
 @import "./chat/channel-conversation-notice.css";
@@ -98,6 +106,7 @@
 @import "./chat/model-selector.css";
 @import "./chat/page-context-button.css";
 @import "./chat/question-tool-render.css";
+@import "./chat/part-runs.css";
 @import "./chat/reasoning-part.css";
 @import "./chat/rename-chat-dialog.css";
 @import "./chat/skill-tool-render.css";

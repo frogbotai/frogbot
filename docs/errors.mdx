@@ -68,6 +68,16 @@ Agent not found.
 
 **Read more:** [Agents › Invoke over HTTP](/agents/overview#invoke-over-http)
 
+### <code id="agent.primary-only">agent.primary-only</code>
+
+`403` · Not retryable
+
+This agent only answers people.
+
+**What to do:** Call an agent with `mode: 'subagent'` or `'all'`. This one is `mode: 'primary'`.
+
+**Read more:** [Agents › Set a mode](/agents/overview#set-a-mode)
+
 ### <code id="agent.reasoning-unavailable">agent.reasoning-unavailable</code>
 
 `400` · Not retryable
@@ -77,6 +87,16 @@ This reasoning option isn't available for the model.
 **What to do:** Leave `reasoning` unset, or pick one of the options `detail` lists.
 
 **Read more:** [Agents › Invoke over HTTP](/agents/overview#invoke-over-http)
+
+### <code id="agent.subagent-only">agent.subagent-only</code>
+
+`403` · Not retryable
+
+This agent only answers other agents.
+
+**What to do:** Chat with an agent `GET /api/agents` lists. This one is `mode: 'subagent'`.
+
+**Read more:** [Agents › Set a mode](/agents/overview#set-a-mode)
 
 ### <code id="aggregate.invalid">aggregate.invalid</code>
 
@@ -256,6 +276,26 @@ FrogBot couldn't reach the AI provider.
 
 **Read more:** [AI › Configure providers](/ai/overview#configure-providers)
 
+### <code id="artifact.not-found">artifact.not-found</code>
+
+`404` · Not retryable
+
+Artifact not found in this chat.
+
+**What to do:** Use an artifact ID from this chat, or create one with `artifact_create`.
+
+**Read more:** [Artifacts › Tools](/chat/artifacts#tools)
+
+### <code id="artifact.version-conflict">artifact.version-conflict</code>
+
+`409` · Not retryable
+
+The artifact changed since it was read.
+
+**What to do:** Read `latestContent` and `currentRevision` from `data`, merge your change into it, and save again with that revision.
+
+**Read more:** [Artifacts › Revisions](/chat/artifacts#revisions)
+
 ### <code id="auth.forbidden">auth.forbidden</code>
 
 `403` · Not retryable
@@ -356,6 +396,16 @@ File not found.
 **What to do:** Upload the file to the chat's assets collection, then reference its ID.
 
 **Read more:** [Chat persistence › Chat assets](/chat/overview#chat-assets)
+
+### <code id="chat.file-too-large">chat.file-too-large</code>
+
+`413` · Not retryable
+
+The file is larger than this action accepts.
+
+**What to do:** Use a smaller file, or raise `maxBytes` where the action reads it.
+
+**Read more:** [Pieces › File input](/pieces/overview#file-input)
 
 ### <code id="chat.file-unavailable">chat.file-unavailable</code>
 
@@ -682,7 +732,7 @@ Memory not found.
 
 Pinned memories in this scope would exceed their budget.
 
-**What to do:** Unpin a memory in this scope, or save this one without `pinned`.
+**What to do:** Shorten or merge pinned memories in this scope with `memory_update`, unpin one with `pinned: false`, or save this one without `pinned`.
 
 **Read more:** [Memory › Errors](/memory/overview#errors)
 
@@ -724,6 +774,16 @@ The provider's account couldn't be used.
 **What to do:** Sign in with another account, or check `detail`.
 
 **Read more:** [Connections › Errors](/connections/overview#errors)
+
+### <code id="oauth.claims">oauth.claims</code>
+
+`403` · Not retryable
+
+The provider's claims don't allow this sign-in.
+
+**What to do:** Ask an admin to give your account access to this app.
+
+**Read more:** [OAuth sign-in › Pass groups to beforeSignIn](/authentication/sign-in#pass-groups-to-beforesignin)
 
 ### <code id="oauth.configuration">oauth.configuration</code>
 
@@ -910,7 +970,7 @@ The database is missing something this search needs.
 
 This database adapter doesn't implement this search.
 
-**What to do:** Use a database adapter that supports this search mode.
+**What to do:** Use a database adapter that supports this search mode. For the `chat` index, turn off `chatSearch` on your agents.
 
 **Read more:** [Collection search › Database support](/search/overview#database-support)
 
@@ -1238,6 +1298,68 @@ Only Dojo can export this app.
 
 **Read more:** [Dojo › On Dojo](/plugins/dojo#on-dojo)
 
+## `@frogbotai/plugin-drive`
+
+### <code id="drive.cycle">drive.cycle</code>
+
+`400` · Not retryable
+
+A folder can't move into itself.
+
+**What to do:** Pick a target folder outside the folder you are moving.
+
+**Read more:** [Drive › Endpoints](/plugins/drive#endpoints)
+
+### <code id="drive.forbidden">drive.forbidden</code>
+
+`403` · Not retryable
+
+You can't change that file or folder.
+
+**What to do:** Ask its owner, or someone it is shared with to edit, to share it with you.
+
+**Read more:** [Drive › Sharing](/plugins/drive#sharing)
+
+### <code id="drive.invalid">drive.invalid</code>
+
+`400` · Not retryable
+
+The request body is not valid for this Drive endpoint.
+
+**What to do:** Check the body against the endpoint in the Drive docs.
+
+**Read more:** [Drive › Endpoints](/plugins/drive#endpoints)
+
+### <code id="drive.not-found">drive.not-found</code>
+
+`404` · Not retryable
+
+That file or folder was not found.
+
+**What to do:** Check its id, and that you can open it.
+
+**Read more:** [Drive › Sharing](/plugins/drive#sharing)
+
+### <code id="drive.signed-out">drive.signed-out</code>
+
+`401` · Not retryable
+
+Sign in to use Drive.
+
+**What to do:** Send the request with a signed-in session or an API key.
+
+**Read more:** [Drive › Endpoints](/plugins/drive#endpoints)
+
+### <code id="drive.version-conflict">drive.version-conflict</code>
+
+`409` · Not retryable
+
+Someone saved this file since you opened it.
+
+**What to do:** Look at `latestVersion`, then restore again with it as `expectedVersion`.
+
+**Read more:** [Drive › Versions](/plugins/drive#versions)
+
 ## `@frogbotai/plugin-forms`
 
 ### <code id="forms.busy">forms.busy</code>
@@ -1564,7 +1686,7 @@ Two-factor sign-in is already on.
 
 The body couldn't be read.
 
-**What to do:** Send JSON or a URL-encoded form body, e.g. {"code":"123456"}.
+**What to do:** Send JSON or a URL-encoded form body, e.g. \{"code":"123456"\}.
 
 **Read more:** [Two-factor sign-in › Endpoints](/plugins/two-factor#endpoints)
 
@@ -1574,7 +1696,7 @@ The body couldn't be read.
 
 The code is missing.
 
-**What to do:** Send the code as a string in `code`, e.g. {"code":"123456"}.
+**What to do:** Send the code as a string in `code`, e.g. \{"code":"123456"\}.
 
 **Read more:** [Two-factor sign-in › Endpoints](/plugins/two-factor#endpoints)
 

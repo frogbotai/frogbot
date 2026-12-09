@@ -216,6 +216,15 @@ const anthropicMessages: ReasoningProtocol = (model, option) => {
 };
 
 const gemini: ReasoningProtocol = (model, option) => {
+  if (option.type === 'toggle' && model.id.includes('gemma-')) {
+    return togglePresets(
+      { thinkingConfig: { thinkingLevel: 'minimal' } } satisfies GoogleLanguageModelOptions,
+      {
+        thinkingConfig: { includeThoughts: true, thinkingLevel: 'high' },
+      } satisfies GoogleLanguageModelOptions,
+    );
+  }
+
   if (option.type === 'toggle') {
     return togglePresets(
       {
@@ -253,15 +262,19 @@ const bedrockConverse: ReasoningProtocol = (model, option) => {
   const fields = (additionalModelRequestFields: JSONObject) => ({ additionalModelRequestFields });
 
   if (option.type === 'toggle') {
-    return claude
+    if (claude) {
+      return togglePresets(
+        fields({ thinking: { type: 'disabled' } }),
+        fields({ thinking: ADAPTIVE_THINKING }),
+      );
+    }
+
+    return model.id.includes('amazon.nova-')
       ? togglePresets(
-          fields({ thinking: { type: 'disabled' } }),
-          fields({ thinking: ADAPTIVE_THINKING }),
-        )
-      : togglePresets(
           fields({ reasoningConfig: { type: 'disabled' } }),
           fields({ reasoningConfig: { type: 'enabled' } }),
-        );
+        )
+      : [];
   }
 
   if (option.type === 'budget_tokens') {
@@ -311,7 +324,14 @@ const cohere: ReasoningProtocol = (model, option) => {
     );
   }
 
-  return [];
+  return effortPresets({
+    values: option.values ?? ['none', 'high'],
+    accepted: ['none', ...MAX_EFFORTS],
+    settings: (effort) =>
+      ({
+        thinking: { type: effort === 'none' ? 'disabled' : 'enabled' },
+      }) satisfies CohereLanguageModelChatOptions,
+  });
 };
 
 const deepinfraChat: ReasoningProtocol = (model, option) => {
@@ -487,4 +507,34 @@ export function resolveDefaultReasoning(
   }
 
   return undefined;
+}
+
+/**
+ * Provider options that apply a cross-provider `reasoning_effort` through the model picker's own
+ * presets, so chat requests and the picker send the same shape. A model with only an on/off switch
+ * gets thinking off for `none` and on for any other known effort. Any other model gets the preset
+ * named after the effort, or else the nearest level above it the model offers, or its highest.
+ * Unknown efforts get nothing.
+ */
+export function reasoningForEffort(
+  modelId: string,
+  effort: string,
+): SharedV4ProviderOptions | undefined {
+  if (effort === 'thinking' || !ORDER.includes(effort)) return undefined;
+
+  const entry = DEFAULT_MODEL_CATALOG.get(modelId);
+  const variants = resolveReasoningVariants({
+    modelId,
+    options: entry?.capabilities.reasoningOptions,
+    outputLimit: entry?.context.output,
+  });
+
+  const exact = variants.find((variant) => variant.key === (effort === 'none' ? 'none' : effort));
+  if (exact || effort === 'none') return exact?.providerOptions;
+
+  const levels = variants.filter((variant) => variant.key !== 'none');
+  const nearest =
+    levels.find((variant) => rank(variant.key) >= rank(effort)) ?? levels[levels.length - 1];
+
+  return nearest?.providerOptions;
 }

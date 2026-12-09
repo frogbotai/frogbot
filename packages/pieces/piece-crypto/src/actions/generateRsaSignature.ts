@@ -15,6 +15,8 @@ const inputSchema = z.object({
 export const generateRsaSignature = defineAction({
   slug: 'generateRsaSignature',
   label: 'Generate RSA Signature',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'signed text with RSA' : `signed ${calls.length} texts with RSA`,
   description: 'Sign text with an RSA private key.',
   input: inputSchema,
   output: z.string().min(1),

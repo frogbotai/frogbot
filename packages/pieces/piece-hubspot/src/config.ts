@@ -33,3 +33,7 @@ export type ObjectType = z.output<typeof objectType>;
 
 export const recordId = (label: string) =>
   z.string().trim().regex(/^\d+$/, `${label} must be a HubSpot ID, such as 51.`).meta({ label });
+
+/** A plural name for an object type to read in a summary, such as `line items` or `custom object records`. */
+export const objectTypeName = (type: string) =>
+  type.startsWith('2-') ? 'custom object records' : type.replace('_', ' ');

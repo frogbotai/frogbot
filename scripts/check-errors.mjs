@@ -249,7 +249,21 @@ export function docsLabel(docs, lookup = docsPage) {
   return heading ? `${found.title} › ${heading}` : found.title;
 }
 
-function entry({ code, status, title, hint, retryable, docs, causes, fix }, lookup) {
+/** Catalog prose as MDX text: braces and `<` outside inline code would parse as JSX. */
+export function mdxText(text) {
+  return text
+    .split(/(`[^`]*`)/)
+    .map((part, index) => (index % 2 ? part : part.replace(/[{}<]/g, (char) => `\\${char}`)))
+    .join('');
+}
+
+function entry(definition, lookup) {
+  const { code, status, retryable, docs } = definition;
+  const title = mdxText(definition.title);
+  const hint = mdxText(definition.hint);
+  const causes = definition.causes.map(mdxText);
+  const fix = definition.fix.map(mdxText);
+
   return [
     `### <code id="${code}">${code}</code>`,
     '',

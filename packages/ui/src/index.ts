@@ -52,6 +52,7 @@ export { AgentAvatar, type AgentAvatarProps } from './components/agent-avatar.js
 export { Alert, AlertDescription, type AlertProps, AlertTitle } from './components/alert.js';
 export { Avatar, AvatarFallback, AvatarImage } from './components/avatar.js';
 export { Badge, type BadgeProps } from './components/badge.js';
+export { Breadcrumb, type BreadcrumbItem, type BreadcrumbProps } from './components/breadcrumb.js';
 export { Button, type ButtonProps, buttonVariants } from './components/button.js';
 export {
   Card,
@@ -129,6 +130,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './components/dropdown-menu.js';
+export { Dropzone, type DropzoneProps } from './components/dropzone.js';
 export { EditableText, type EditableTextProps } from './components/editable-text.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export {
@@ -188,6 +190,24 @@ export {
   useSidePanelEscape,
 } from './components/side-panel-bar.js';
 export {
+  EnsureSidePanel,
+  SIDE_PANEL_SHEET_QUERY,
+  type SidePanelContextValue,
+  type SidePanelEntry,
+  type SidePanelGuard,
+  SidePanelHost,
+  type SidePanelOpenOptions,
+  SidePanelProvider,
+  useSidePanel,
+  useSidePanelLayer,
+  useSidePanelSheet,
+} from './components/side-panel-host.js';
+export {
+  clampSidePanelWidth,
+  SIDE_PANEL_WIDTH,
+  useResizeHandle,
+} from './components/side-panel-resize.js';
+export {
   Sidebar,
   SidebarInset,
   SidebarProvider,
@@ -195,6 +215,7 @@ export {
   useSidebar,
 } from './components/sidebar.js';
 export { Skeleton } from './components/skeleton.js';
+export type { Slide } from './components/slide.js';
 export { Slider, type SliderProps } from './components/slider.js';
 export { Stat, StatGrid, type StatGridProps, type StatProps } from './components/stat.js';
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from './components/status-badge.js';
@@ -208,6 +229,11 @@ export { TextWithIcon, type TextWithIconProps } from './components/text-with-ico
 export { Textarea, type TextareaProps } from './components/textarea.js';
 export { Toggle, type ToggleProps } from './components/toggle.js';
 export { Tooltip, type TooltipProps } from './components/tooltip.js';
+export {
+  UploadProgress,
+  type UploadProgressItem,
+  type UploadProgressProps,
+} from './components/upload-progress.js';
 export { UserAvatar, type UserAvatarProps, userInitials } from './components/user-avatar.js';
 export {
   formatValue,

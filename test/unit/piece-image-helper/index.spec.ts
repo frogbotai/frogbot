@@ -23,27 +23,28 @@ beforeEach(async () => {
 
   vi.stubGlobal(
     'fetch',
-    vi.fn(() =>
-      Promise.resolve(
-        new Response(new Uint8Array(source), {
-          status: 200,
-          headers: { 'content-type': 'image/png' },
-        }),
-      ),
-    ),
+    vi.fn(() => Promise.resolve(new Response(null, { status: 403 }))),
   );
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
+const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+  doc.id === 'source' ? new Response(new Uint8Array(source)) : undefined;
+
 function request({ mimeType = 'image/png' } = {}) {
-  return {
+  const req: Record<string, unknown> = {
     headers: new Headers({ authorization: 'Bearer test' }),
     url: 'https://frogbot.test/workflows',
     frogbot: {
       config: {
         files: { slug: 'files' },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://frogbot.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://frogbot.test',
+            collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+          }),
+        },
       },
       findByID: vi.fn(() =>
         Promise.resolve({
@@ -58,8 +59,11 @@ function request({ mimeType = 'image/png' } = {}) {
 
         return Promise.resolve({ id: `saved-${uploads.length}`, url: `/api/files/${file.name}` });
       }),
+      createRequest: () => Promise.resolve(req),
     },
-  } as never;
+  };
+
+  return req as never;
 }
 
 describe('image-helper definition', () => {

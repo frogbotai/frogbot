@@ -13,6 +13,8 @@ import type { ClientToolsOption } from './types.js';
 export type ContinueTurnProps = {
   req: FrogBotRequest;
   chatId: DocID;
+  /** The agent the caller already checked. A chat that now belongs to another agent is refused. */
+  agentSlug?: string;
   channelAccess?: ChannelChatAccess;
   clientTools?: ClientToolsOption;
   abortSignal?: AbortSignal;
@@ -23,11 +25,12 @@ export type ContinueTurnResult = AgentStreamMessageResult | { status: 'not-ready
 export async function continueTurn({
   req,
   chatId,
+  agentSlug,
   channelAccess,
   clientTools,
   abortSignal,
 }: ContinueTurnProps): Promise<ContinueTurnResult> {
-  const chat = await findWritableChat({ req, chatId, channelAccess });
+  const chat = await findWritableChat({ req, chatId, agentSlug, channelAccess });
   const agent = getAgent({ req, slug: chat.agent ?? undefined });
 
   if ((await findTurnState({ req, chatId: chat.id })) !== 'awaiting') {

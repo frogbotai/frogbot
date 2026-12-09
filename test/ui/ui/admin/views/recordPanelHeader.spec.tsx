@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   docInfo: {} as Record<string, unknown>,
   done: false,
+  embedded: false,
   form: {} as Record<string, { value: unknown }>,
   modified: false,
   open: vi.fn(),
@@ -60,6 +61,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.cl
     close: vi.fn(),
     collectionSlug: 'tasks',
     create: vi.fn(),
+    embedded: mocks.embedded,
     expand: vi.fn(),
     guard: vi.fn(),
     notify: vi.fn(),
@@ -72,7 +74,8 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.cl
 const { RecordPanelHeader } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelHeader.client.js');
 
-const { SidePanelMenuItem } = await import('../../../../../packages/ui/src/index');
+const { SidePanelMenuItem, SidePanelProvider, useSidePanel } =
+  await import('../../../../../packages/ui/src/index');
 
 function OnlyWhenSaved() {
   return null;
@@ -94,10 +97,45 @@ beforeEach(() => {
   mocks.useAsDone = undefined;
 
   mocks.form = {};
+  mocks.embedded = false;
   mocks.open.mockReset();
 });
 
 describe('record panel header', () => {
+  it('keeps the chat panel’s back link and opened items when embedded in it', async () => {
+    const user = userEvent.setup();
+    let panel: ReturnType<typeof useSidePanel>;
+
+    function Capture() {
+      panel = useSidePanel();
+
+      return null;
+    }
+
+    window.history.replaceState(null, '', '/admin/chats/1');
+    mocks.embedded = true;
+    mocks.docInfo = { ...mocks.docInfo, id: 9 };
+
+    render(
+      <SidePanelProvider>
+        <Capture />
+        <RecordPanelHeader />
+      </SidePanelProvider>,
+    );
+
+    act(() => void panel?.open({ id: 'notes', kind: 'asset', label: 'notes.md' }));
+
+    act(
+      () => void panel?.open({ id: 'tasks/9', kind: 'record', label: 'Plan' }, { from: 'panel' }),
+    );
+
+    expect(screen.getByRole('button', { name: 'Back to notes.md' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'general:moreOptions' }));
+
+    expect(await screen.findByRole('menuitem', { name: 'notes.md' })).toBeTruthy();
+  });
+
   it('links a subtask opened from a view back to its parent task', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn((_url: string) =>

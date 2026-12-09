@@ -9,7 +9,13 @@ const apiBase = 'https://frogbot.example/api';
 
 const serverManifest = {
   ai: { transcribe: { model: 'openai/whisper-1' }, speak: false },
-  chat: { enabled: true, chatsSlug: 'conversations', messagesSlug: 'turns', assetsSlug: 'uploads' },
+  chat: {
+    enabled: true,
+    chatsSlug: 'conversations',
+    messagesSlug: 'turns',
+    assetsSlug: 'uploads',
+    artifactsSlug: 'artifacts',
+  },
   files: { slug: 'files' },
   agents: [{ slug: 'support', profile: { name: 'Ada', avatar: '/ada.png' } }, { slug: 'sales' }],
 };
@@ -107,6 +113,7 @@ describe('createRestChatAdapter', () => {
 
     await expect(adapter.loadManifest({ signal: new AbortController().signal })).resolves.toEqual({
       defaultAgent: 'support',
+      files: true,
       agents: [
         agentManifest.agents[0],
         { ...agentManifest.agents[1], profile: { name: 'Ada', avatar: '/ada.png' } },
@@ -119,6 +126,26 @@ describe('createRestChatAdapter', () => {
     expect(calls.every(({ headers }) => headers.get('Authorization') === 'Bearer runtime')).toBe(
       true,
     );
+  });
+
+  it('passes pickers: false from /agents', async () => {
+    const { adapter } = adapterFor({
+      'GET /agents': () => Response.json({ ...agentManifest, pickers: false }),
+    });
+
+    await expect(
+      adapter.loadManifest({ signal: new AbortController().signal }),
+    ).resolves.toMatchObject({ defaultAgent: 'support', pickers: false });
+  });
+
+  it('passes on the detail level the person saved', async () => {
+    const { adapter } = adapterFor({
+      'GET /frogbot': () => Response.json({ ...serverManifest, detail: 'focus' }),
+    });
+
+    await expect(
+      adapter.loadManifest({ signal: new AbortController().signal }),
+    ).resolves.toMatchObject({ detail: 'focus' });
   });
 
   it('returns null when chat is disabled', async () => {
@@ -200,7 +227,12 @@ describe('createRestChatAdapter', () => {
       'GET /turns?depth=0&limit=0&sort=createdAt&where[chat][equals]=chat+1': () =>
         Response.json({
           docs: [
-            { id: 1, role: 'user', parts: [{ type: 'text', text: 'sent' }] },
+            {
+              id: 1,
+              role: 'assistant',
+              parts: [{ type: 'text', text: 'sent' }],
+              summaries: { 'call-1+2': 'Read 2 pages' },
+            },
             { id: 2, role: 'user', status: 'queued', parts: [{ type: 'text', text: 'later' }] },
           ],
         }),
@@ -210,8 +242,9 @@ describe('createRestChatAdapter', () => {
     await adapter.getChat('chat 1');
 
     await expect(adapter.loadMessages('chat 1')).resolves.toEqual({
-      messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'sent' }] }],
+      messages: [{ id: '1', role: 'assistant', parts: [{ type: 'text', text: 'sent' }] }],
       queued: [{ id: '2', role: 'user', parts: [{ type: 'text', text: 'later' }] }],
+      summaries: { 'call-1+2': 'Read 2 pages' },
     });
 
     await adapter.renameChat?.('chat 1', 'New');
@@ -225,7 +258,7 @@ describe('createRestChatAdapter', () => {
     expect(calls.map(({ method, path, body }) => [method, path, body])).toEqual([
       [
         'GET',
-        '/conversations?depth=0&sort=-lastMessageAt&page=2&limit=10&where[agent][equals]=support',
+        '/conversations?depth=0&sort=-lastMessageAt&page=2&limit=10&where[kind][not_equals]=consult&where[agent][equals]=support',
         undefined,
       ],
       ['GET', '/conversations/chat 1?depth=0', undefined],
@@ -376,6 +409,62 @@ describe('createRestChatAdapter', () => {
     expect((error as Error).message).toBe('Bad request');
   });
 
+  it('reads an artifact, saves an edit on its revision, and returns a conflict with the latest', async () => {
+    const stored = {
+      id: 'a1',
+      kind: 'document',
+      title: 'Plan',
+      content: '# Plan',
+      revision: 2,
+      updatedBy: 'agent',
+    };
+
+    let refuse = false;
+
+    const { adapter, calls } = adapterFor({
+      'GET /artifacts/a1?depth=0': () => Response.json(stored),
+      'PATCH /artifacts/a1?depth=0': (body) =>
+        refuse
+          ? Response.json(
+              problem('artifact.version-conflict', 'The artifact changed since it was read.', {
+                code: 'version_conflict',
+                currentRevision: 3,
+                updatedBy: 'agent',
+                latestContent: '# Newer',
+              }),
+              { status: 409 },
+            )
+          : Response.json({
+              doc: { ...stored, ...(body as object), revision: 3, updatedBy: 'person' },
+            }),
+    });
+
+    await expect(
+      adapter.readArtifact?.('a1', { signal: new AbortController().signal }),
+    ).resolves.toEqual(stored);
+
+    await expect(adapter.saveArtifact?.('a1', { content: '# Mine', revision: 2 })).resolves.toEqual(
+      {
+        saved: { ...stored, content: '# Mine', revision: 3, updatedBy: 'person' },
+      },
+    );
+
+    expect(calls.at(-1)?.body).toEqual({ content: '# Mine', revision: 2 });
+
+    refuse = true;
+
+    await expect(
+      adapter.saveArtifact?.('a1', { content: '# Mine again', revision: 3 }),
+    ).resolves.toEqual({
+      conflict: {
+        code: 'version_conflict',
+        currentRevision: 3,
+        updatedBy: 'agent',
+        latestContent: '# Newer',
+      },
+    });
+  });
+
   it('reads stored text, or the stored bytes', async () => {
     const { adapter, calls } = adapterFor({
       'GET /uploads/text-1?depth=0': () =>
@@ -401,6 +490,37 @@ describe('createRestChatAdapter', () => {
       '/uploads/text-1?depth=0',
       '/uploads/image-1?depth=0',
       '/uploads/file/chart one.png',
+    ]);
+  });
+
+  it("reads an Office file's bytes, not its extracted text, when asked for the blob", async () => {
+    const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+    const { adapter, calls } = adapterFor({
+      'GET /uploads/deck-1?depth=0': () =>
+        Response.json({
+          filename: 'deck.pptx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          filesize: zip.length,
+          text: '## Slide 1\nHello',
+        }),
+      'GET /uploads/file/deck.pptx': () => new Response(zip),
+    });
+
+    const signal = new AbortController().signal;
+
+    await expect(adapter.readAttachment?.('deck-1', { signal })).resolves.toMatchObject({
+      text: '## Slide 1\nHello',
+    });
+
+    const stored = await adapter.readAttachment?.('deck-1', { as: 'blob', signal });
+    const bytes = stored && 'blob' in stored ? await stored.blob.arrayBuffer() : undefined;
+
+    expect(stored).toMatchObject({ filename: 'deck.pptx', filesize: zip.length });
+    expect(bytes ? new Uint8Array(bytes) : undefined).toEqual(zip);
+    expect(calls.map(({ path }) => path)).toEqual([
+      '/uploads/deck-1?depth=0',
+      '/uploads/deck-1?depth=0',
+      '/uploads/file/deck.pptx',
     ]);
   });
 

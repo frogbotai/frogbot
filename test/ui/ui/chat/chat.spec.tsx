@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ChatInit, UIMessage } from 'ai';
 import { APICallError } from 'ai';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   status: 'ready',
@@ -154,6 +154,8 @@ async function sendTransportMessage() {
 }
 
 describe('Chat', () => {
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
     state.status = 'ready';
     state.error = undefined;
@@ -257,6 +259,80 @@ describe('Chat', () => {
         parts: [{ type: 'text', text: 'Hello' }],
         metadata: { source: 'ui' },
       }),
+    );
+  });
+
+  it('sends context parts with each message until their chip is removed', async () => {
+    const context = {
+      type: 'data-panel-context' as const,
+      data: { kind: 'asset', id: '12', label: 'report.pdf' },
+    };
+
+    render(<Chat agent="support" contextParts={[context]} />);
+
+    expect(screen.getByRole('list', { name: 'Context' }).textContent).toBe('report.pdf');
+
+    type('Summarise');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenCalledWith({
+        parts: [{ type: 'text', text: 'Summarise' }, context],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove report.pdf' }));
+
+    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+
+    type('Again');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Again' }],
+        metadata: { source: 'ui' },
+      }),
+    );
+  });
+
+  it('sends a selection once, then drops its chip until the person selects again', async () => {
+    const selected = {
+      type: 'data-panel-context' as const,
+      data: { kind: 'artifact', id: '2', label: 'Plan', selection: 'Risks paragraph' },
+    };
+
+    const { rerender } = render(<Chat agent="support" contextParts={[selected]} />);
+
+    type('Shorten this');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Shorten this' }, selected],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Context' })).toBeNull());
+
+    type('Unrelated question');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Unrelated question' }],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    const next = { ...selected, data: { ...selected.data, selection: 'Another paragraph' } };
+
+    rerender(<Chat agent="support" contextParts={[next]} />);
+
+    expect(screen.getByRole('list', { name: 'Context' }).textContent).toContain(
+      'Another paragraph',
     );
   });
 
@@ -740,6 +816,182 @@ describe('Chat', () => {
     expect(working().textContent).toBe('');
   });
 
+  it('counts the turn below the thread, hiding it under answer text and pausing for an approval', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    const time = () => container.querySelector('.fb-working__time')?.textContent;
+    const reply = (parts: UIMessage['parts']): UIMessage => ({
+      id: 'a1',
+      role: 'assistant',
+      parts,
+    });
+
+    const close = {
+      type: 'dynamic-tool',
+      toolName: 'close_ticket',
+      toolCallId: 'call-1',
+      input: {},
+    } as const;
+
+    state.status = 'submitted';
+    state.messages = [message];
+
+    const { container, rerender } = render(<Chat {...props} />);
+
+    expect(time()).toBe('0s');
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    state.status = 'ready';
+
+    state.messages = [
+      message,
+      reply([{ ...close, state: 'approval-requested', approval: { id: 'ap-1' } }]),
+    ];
+
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBeUndefined();
+
+    act(() => {
+      vi.advanceTimersByTime(20_000);
+    });
+
+    state.messages = [
+      message,
+      reply([{ ...close, state: 'approval-responded', approval: { id: 'ap-1', approved: true } }]),
+    ];
+
+    rerender(<Chat {...props} />);
+    state.status = 'submitted';
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBe('5s');
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    state.status = 'streaming';
+
+    state.messages = [
+      message,
+      reply([
+        { ...close, state: 'output-available', output: 'closed' },
+        { type: 'text', text: 'Closed.', state: 'streaming' },
+      ]),
+    ];
+
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBeUndefined();
+    expect(container.querySelector('.fb-working [role=status]')?.textContent).toBe('Working');
+
+    state.status = 'ready';
+    rerender(<Chat {...props} />);
+
+    expect(container.querySelector('.fb-working')?.textContent).toBe('');
+  });
+
+  it('does not restart the counter when an automatic client tool continues the turn', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    const time = () => container.querySelector('.fb-working__time')?.textContent;
+    const reply = (parts: UIMessage['parts']): UIMessage => ({
+      id: 'a1',
+      role: 'assistant',
+      parts,
+    });
+
+    const read = {
+      type: 'dynamic-tool',
+      toolName: 'read_page',
+      toolCallId: 'call-1',
+      input: {},
+    } as const;
+
+    state.status = 'submitted';
+    state.messages = [message];
+
+    const { container, rerender } = render(<Chat {...props} />);
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    state.status = 'streaming';
+    state.messages = [message, reply([{ ...read, state: 'input-available' }])];
+    rerender(<Chat {...props} />);
+
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+
+    expect(time()).toBe('7s');
+
+    state.messages = [message, reply([{ ...read, state: 'output-available', output: 'page' }])];
+    rerender(<Chat {...props} />);
+    state.status = 'ready';
+    rerender(<Chat {...props} />);
+    state.status = 'submitted';
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBe('7s');
+  });
+
+  it.each([
+    ['stop', 'ready', (): void => void fireEvent.click(screen.getByText('Stop'))],
+    ['error', 'error', (): void => undefined],
+  ] as const)(
+    'ends the turn on %s with a tool still running, so a retry counts from 0s',
+    (_, status, end) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+
+      const time = () => container.querySelector('.fb-working__time')?.textContent;
+      const running: UIMessage = {
+        id: 'a1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'dynamic-tool',
+            toolName: 'search',
+            toolCallId: 't1',
+            state: 'input-available',
+            input: {},
+          },
+        ],
+      };
+
+      state.status = 'streaming';
+      state.messages = [message, running];
+
+      const { container, rerender } = render(<Chat {...props} />);
+
+      act(() => {
+        vi.advanceTimersByTime(7000);
+      });
+
+      end();
+      state.status = status;
+      rerender(<Chat {...props} />);
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      state.status = 'submitted';
+      state.messages = [message, running];
+      rerender(<Chat {...props} />);
+
+      expect(time()).toBe('0s');
+    },
+  );
+
   it('uses the agent avatar, then the icon prop, then the FrogBot favicon as the working logo', () => {
     state.messages = [message];
 
@@ -1094,6 +1346,55 @@ describe('Chat dock', () => {
 
     expect(container.querySelector('.fb-chat__dock')).toBeNull();
     expect(composer(container)?.hidden).toBe(false);
+  });
+
+  it('settles a call a stop cut off as the server stores it, so the next turn keeps it Stopped', () => {
+    const call = {
+      type: 'dynamic-tool',
+      toolName: 'bash',
+      toolCallId: 'call-1',
+      state: 'input-available',
+      input: { command: 'sleep 60' },
+    } as const;
+
+    const reply: UIMessage = { id: 'assistant-1', role: 'assistant', parts: [call] };
+
+    state.status = 'streaming';
+    state.messages = [message, reply];
+    state.setMessages.mockClear();
+
+    render(<Chat {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    act(() =>
+      state.options?.onFinish?.({
+        message: reply,
+        messages: [message, reply],
+        isAbort: true,
+        isDisconnect: false,
+        isError: false,
+      }),
+    );
+
+    const update = state.setMessages.mock.calls
+      .map(([argument]) => argument)
+      .find((argument) => typeof argument === 'function') as (messages: UIMessage[]) => UIMessage[];
+
+    expect(update([message, reply])).toEqual([
+      message,
+      {
+        ...reply,
+        parts: [
+          {
+            ...call,
+            state: 'output-error',
+            errorText: 'Interrupted before the tool call completed.',
+            toolMetadata: { interrupted: true },
+          },
+        ],
+      },
+    ]);
   });
 
   it('keeps a call left waiting by a failed turn inline', () => {

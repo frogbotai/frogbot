@@ -16,6 +16,10 @@ const inputSchema = z.object({
 export const crop = defineAction({
   slug: 'crop',
   label: 'Crop image',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `cropped an image to ${calls[0].input.width}×${calls[0].input.height}`
+      : `cropped ${calls.length} images`,
   description: 'Crop a rectangular region from an image.',
   input: inputSchema,
   output: savedImage,

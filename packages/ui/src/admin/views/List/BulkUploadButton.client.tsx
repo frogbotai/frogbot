@@ -17,7 +17,13 @@ export function BulkUploadButton({ collectionSlug }: { collectionSlug: string })
   };
 
   return (
-    <Button aria-label={t('upload:bulkUpload')} buttonStyle="pill" onClick={open} size="medium">
+    <Button
+      aria-label={t('upload:bulkUpload')}
+      buttonStyle="pill"
+      className="fb-slide-up-1"
+      onClick={open}
+      size="medium"
+    >
       {t('upload:bulkUpload')}
     </Button>
   );

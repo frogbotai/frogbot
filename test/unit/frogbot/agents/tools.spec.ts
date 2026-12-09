@@ -181,3 +181,43 @@ describe('toAISDKTools output cap', () => {
     });
   });
 });
+
+describe('toAISDKTools context', () => {
+  it("passes the run's abort signal to execute", async () => {
+    const controller = new AbortController();
+    let seen: ToolCtx | undefined;
+    const tool = lookup(() => 'ok');
+
+    (tool as Tool).execute = (_input, toolCtx) => {
+      seen = toolCtx;
+
+      return 'ok';
+    };
+
+    const model = new MockLanguageModelV4({
+      doGenerate: () =>
+        Promise.resolve<LanguageModelV4GenerateResult>({
+          content: [{ type: 'tool-call', toolCallId: 'call-1', toolName: 'lookup', input: '{}' }],
+          finishReason: { unified: 'tool-calls', raw: 'tool_calls' },
+          usage,
+          warnings: [],
+        }),
+    });
+
+    await generateText({
+      model,
+      prompt: 'Look it up',
+      tools: toAISDKTools([tool]),
+      toolsContext: toAISDKToolsContext([tool], { ...ctx, overrideAccess: false }),
+      abortSignal: controller.signal,
+      stopWhen: ({ steps }) => steps.length === 1,
+    });
+
+    expect(seen?.overrideAccess).toBe(false);
+    expect(seen?.abortSignal).toBeInstanceOf(AbortSignal);
+
+    controller.abort();
+
+    expect(seen?.abortSignal?.aborted).toBe(true);
+  });
+});

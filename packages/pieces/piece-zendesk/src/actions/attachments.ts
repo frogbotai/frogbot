@@ -19,6 +19,11 @@ const savedFile = z.object({
 
 export const downloadAttachment = defineAction({
   slug: 'downloadAttachment',
+  label: { en: 'Download attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'downloaded a Zendesk attachment'
+      : `downloaded ${calls.length} Zendesk attachments`,
   description:
     'Save a ticket attachment into FrogBot files, as the caller. The Zendesk credential is sent only to the account’s own address, never to a redirect elsewhere.',
   input: z.object({ attachmentId: zendeskId('Attachment ID') }),
@@ -77,7 +82,6 @@ export const downloadAttachment = defineAction({
 
     const doc = await createPieceFile(req, 'Zendesk', {
       file: { data, mimetype: mimeType, name, size: data.length },
-      req,
       overrideAccess,
     });
 

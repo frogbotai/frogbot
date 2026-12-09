@@ -47,7 +47,12 @@ export type QuestionOutput = z.output<typeof QuestionOutput>;
 export const question: ClientTool<typeof QuestionInput, typeof QuestionOutput> = {
   component: '@frogbotai/ui/chat#QuestionToolRender',
   slug: 'question',
-  label: 'Ask a question',
+  label: { en: 'Ask a question' },
+  summary: ({ calls }) => {
+    const asked = calls.reduce((total, { input }) => total + input.questions.length, 0);
+
+    return asked === 1 ? 'asked a question' : `asked ${asked} questions`;
+  },
   description: [
     'Ask the user one or more structured questions and wait for the answer.',
     'Use it when you need a decision or missing information before continuing; do not guess.',

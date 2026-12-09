@@ -50,6 +50,9 @@ export async function chooseFirstKeys({
   return chosen;
 }
 
+/** The keys a later deploy sends, and the ones whose differing local value it kept from being sent. */
+export type ComparedKeys = { send: EnvKey[]; keptLive: string[] };
+
 /** Later deploy: new keys go; keys whose local value differs from live go only with `updateKeys`. */
 export function compareLiveKeys({
   keys,
@@ -63,7 +66,7 @@ export function compareLiveKeys({
   appId: string | number;
   updateKeys: boolean;
   io: DojoIO;
-}): EnvKey[] {
+}): ComparedKeys {
   const fingerprints = new Map(live.keys.map((key) => [key.name, key.fingerprint]));
   const added = keys.filter((key) => !fingerprints.has(key.name));
   const differs = keys.filter((key) => {
@@ -88,5 +91,7 @@ export function compareLiveKeys({
     );
   }
 
-  return updateKeys ? [...added, ...differs] : added;
+  return updateKeys
+    ? { send: [...added, ...differs], keptLive: [] }
+    : { send: added, keptLive: differs.map((key) => key.name) };
 }

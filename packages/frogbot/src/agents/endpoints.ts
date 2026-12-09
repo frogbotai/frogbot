@@ -18,6 +18,7 @@ import { agentResult } from './responses.js';
 import {
   assertAgentAccess,
   assertAgentSelection,
+  assertChattable,
   getAgent,
   getAgentAuthorizations,
   getAgentManifest,
@@ -53,6 +54,7 @@ export function buildAgentEndpoints() {
         try {
           const agent = getAgent({ req, slug });
           await assertAgentAccess({ req, agent });
+          assertChattable({ agent });
 
           const parsed = bodySchema.safeParse(await req.json!().catch(() => undefined));
 

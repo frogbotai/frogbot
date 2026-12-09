@@ -217,6 +217,8 @@ Allows for "refreshing" JWTs. If your user has a token that is about to expire, 
 
 This operation requires a non-expired token to send back a new one. If the user's token has already expired, you will need to allow them to log in again to retrieve a new token.
 
+On a collection with `auth.maxSessionAge`, a refresh at or past the cap answers 401 and ends the session, so the user signs in again.
+
 If successful, this operation will automatically renew the user's HTTP-only cookie and will send back the updated token in JSON.
 
 **Example REST API token refresh**:

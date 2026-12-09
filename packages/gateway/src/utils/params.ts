@@ -90,7 +90,9 @@ export function providerOptionsNamespace(providerName: string): string {
  *
  * This is the generic mechanism for passing through provider-agnostic params
  * (like `cache_control`) to the correct AI SDK provider namespace without
- * per-provider code paths.
+ * per-provider code paths. On Bedrock the target is `amazonBedrock` when the
+ * caller used it, because the SDK reads only the first of `amazonBedrock` and
+ * `bedrock`.
  *
  * @param providerOptions - The mutable providerOptions record.
  * @param providerName - The resolved provider name (e.g. `anthropic`).
@@ -108,7 +110,11 @@ export function forwardLanguageParams(
     delete unknown['prompt_cache_retention'];
   }
 
-  const namespace = providerOptionsNamespace(providerName);
+  const namespace =
+    providerName === 'bedrock' && providerOptions['amazonBedrock']
+      ? 'amazonBedrock'
+      : providerOptionsNamespace(providerName);
+
   const existing = providerOptions[namespace] ?? {};
   const merged = { ...existing };
 
@@ -138,6 +144,47 @@ export function forwardMessageProviderOptions(messages: unknown[], providerName:
       }
     }
   }
+}
+
+type ProviderOptionsRecord = Record<string, Record<string, unknown>>;
+
+/** Copies a `providerOptions` record two levels deep, so hooks can rewrite its namespaces without touching the caller's objects. */
+export function copyProviderOptions<T extends ProviderOptionsRecord | undefined>(
+  providerOptions: T,
+): T {
+  if (!providerOptions) return providerOptions;
+
+  return Object.fromEntries(
+    Object.entries(providerOptions).map(([namespace, options]) => [namespace, { ...options }]),
+  ) as T;
+}
+
+function ownProviderOptions<T extends { providerOptions?: ProviderOptionsRecord }>(value: T): T {
+  return value.providerOptions
+    ? { ...value, providerOptions: copyProviderOptions(value.providerOptions) }
+    : value;
+}
+
+/**
+ * Copies each message and content part that carries `providerOptions`. The AI SDK hands models the
+ * caller's own objects, and hooks rewrite `providerOptions` in place, so without the copy a cache
+ * marker forwarded on one step comes back on the next in its provider-specific form.
+ */
+export function copyPromptProviderOptions<
+  T extends { content: unknown; providerOptions?: ProviderOptionsRecord },
+>(prompt: T[]): T[] {
+  return prompt.map((message) => {
+    const copy = ownProviderOptions(message);
+
+    return Array.isArray(copy.content)
+      ? {
+          ...copy,
+          content: (copy.content as { providerOptions?: ProviderOptionsRecord }[]).map(
+            ownProviderOptions,
+          ),
+        }
+      : copy;
+  });
 }
 
 /** Forward a single value's `providerOptions.unknown` namespace, if present. */

@@ -4,6 +4,7 @@ import { getToolName } from 'ai';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Markdown } from './markdown.js';
+import { useToolActions } from './tool-actions.js';
 import { ToolCard, type ToolCardStatus, toolCardStatus } from './tool-card.js';
 import type { ToolPartValue, ToolRendererProps } from './tool-registry.js';
 
@@ -86,7 +87,7 @@ function Preview({ children }: { children: string }) {
       {(cut || open) && (
         <button
           aria-expanded={open}
-          className="fb-skill-tool__toggle"
+          className="fb-skill-tool__toggle fb-slide-right-1"
           onClick={() => setOpen(!open)}
           type="button"
         >
@@ -99,7 +100,7 @@ function Preview({ children }: { children: string }) {
 
 /** The card for the built-in `load_skill` and `load_skill_resource` tools. */
 export function SkillToolRender({ part }: ToolRendererProps) {
-  const status = toolCardStatus(part);
+  const status = toolCardStatus(part, useToolActions()?.aborted);
   const skill = text(((part.input ?? {}) as SkillInput).skill);
   const output = part.state === 'output-available' ? text(part.output) : undefined;
   const reason = part.state === 'output-available' ? skipped(part.output) : undefined;

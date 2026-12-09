@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import type { ProviderName } from '../ai/providerNames.js';
 import type { PieceChannelQuestions } from '../channels/questions/types.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
-import type { Tool, ToolAnnotations } from '../tools/types.js';
+import type { Tool, ToolAnnotations, ToolCtx, ToolLabel, ToolSummary } from '../tools/types.js';
 import type { TriggerEvent } from '../triggers/types.js';
 import type { TypedUser } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -38,6 +38,11 @@ export type PieceCallArgs<TInput, TRequireRequest extends boolean> = {
   connection?: number | string;
   /** The app slot whose shared account the call uses, by its `app` name in `connections`. */
   as?: string;
+  /**
+   * The calling tool's context, from a custom tool's `execute`. A file the action saves then lands
+   * in that tool's chat, as it does when the model calls the action.
+   */
+  ctx?: ToolCtx;
 } & (TRequireRequest extends true ? { req: FrogBotRequest } : { req?: FrogBotRequest });
 
 export type PieceRunArgs<TInput, TOptions, TClient> = {
@@ -65,7 +70,10 @@ export type PieceActionDefinition<
   TResult = TOutput extends z.ZodType ? z.output<TOutput> : PieceResult,
 > = {
   slug: string;
-  label?: string;
+  /** The action's name, such as `Search`. Its tool's label is the piece label and this one. */
+  label?: ToolLabel;
+  /** The words a folded chat line uses for the action's calls, such as `'searched the web'`. */
+  summary?: ToolSummary<z.output<TInput>, Awaited<TResult>>;
   description: string;
   input: TInput;
   output?: TOutput;
@@ -248,7 +256,24 @@ export type PieceTriggerReference = Readonly<
     })
 >;
 
-export type PieceOAuthAccount = { id: string; label: string; email?: string };
+export type PieceOAuthAccount = {
+  id: string;
+  label: string;
+  email?: string;
+  /**
+   * Provider claims the recipe was asked for, such as `groups`, passed to the collection's
+   * `beforeSignIn` hooks. Never stored with a linked account.
+   */
+  claims?: SignInClaims;
+};
+
+/**
+ * Provider claims a sign-in method passes to `beforeSignIn`, frozen. `groups` is always a list of
+ * at most 1,000 names of up to 256 characters.
+ */
+export type SignInClaims = { readonly groups?: readonly string[] } & Readonly<
+  Record<string, unknown>
+>;
 
 /**
  * A recipe's scopes: short names mapped to provider strings, the names requested by default,

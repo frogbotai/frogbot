@@ -10,6 +10,11 @@ const limits =
 
 export const exportTickets = defineAction({
   slug: 'exportTickets',
+  label: { en: 'Export tickets' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'exported Zendesk tickets'
+      : `exported Zendesk tickets ${calls.length} times`,
   description: `Export one page of tickets changed since startTime, oldest first, including closed and archived ones. Admins only. ${limits}`,
   input: exportInput({
     excludeDeleted: z
@@ -33,6 +38,9 @@ export const exportTickets = defineAction({
 
 export const exportUsers = defineAction({
   slug: 'exportUsers',
+  label: { en: 'Export users' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'exported Zendesk users' : `exported Zendesk users ${calls.length} times`,
   description: `Export one page of users changed since startTime, oldest first. Admins only. ${limits}`,
   input: exportInput({}),
   output: exportOutput(user),
@@ -50,6 +58,11 @@ export const exportUsers = defineAction({
 
 export const exportOrganizations = defineAction({
   slug: 'exportOrganizations',
+  label: { en: 'Export organizations' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'exported Zendesk organizations'
+      : `exported Zendesk organizations ${calls.length} times`,
   description: `Export one page of organizations changed since startTime, oldest first. Admins only. ${limits}`,
   input: exportInput({}),
   output: exportOutput(organization),
@@ -67,6 +80,11 @@ export const exportOrganizations = defineAction({
 
 export const exportTicketEvents = defineAction({
   slug: 'exportTicketEvents',
+  label: { en: 'Export ticket events' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'exported Zendesk ticket events'
+      : `exported Zendesk ticket events ${calls.length} times`,
   description: `Export one page of ticket events since startTime, with each comment, public or internal, in child_events. Admins only. ${limits}`,
   input: exportInput({}),
   output: exportOutput(ticketEvent),
@@ -85,6 +103,11 @@ export const exportTicketEvents = defineAction({
 
 export const exportArticles = defineAction({
   slug: 'exportArticles',
+  label: { en: 'Export articles' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'exported Zendesk articles'
+      : `exported Zendesk articles ${calls.length} times`,
   description: `Export one page of help-center articles changed since startTime, oldest first. ${limits}`,
   input: exportInput({}),
   output: exportOutput(article),

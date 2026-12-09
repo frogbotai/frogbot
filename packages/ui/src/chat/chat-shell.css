@@ -1,5 +1,6 @@
 @layer frogbot {
   .fb-chat-shell {
+    position: relative;
     display: flex;
     height: 100%;
     min-height: 0;
@@ -25,22 +26,8 @@
     flex-direction: column;
   }
 
-  .fb-chat-shell__panel {
-    display: none;
-    width: 24rem;
-    flex-shrink: 0;
-    overflow-y: auto;
-    border-left: 1px solid var(--color-border);
-  }
-
   @media (min-width: 48rem) {
     .fb-chat-shell__sidebar {
-      display: block;
-    }
-  }
-
-  @media (min-width: 64rem) {
-    .fb-chat-shell__panel {
       display: block;
     }
   }

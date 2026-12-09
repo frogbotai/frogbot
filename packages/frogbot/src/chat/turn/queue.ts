@@ -3,14 +3,13 @@ import type { UIMessage } from 'ai';
 import { hasAgentAccess } from '../../agents/service.js';
 import type { AgentInstance, AgentSelection } from '../../agents/types.js';
 import type { DocID } from '../../collections/config/types.js';
-import { updateIfVersion } from '../../database/compareAndSet.js';
 import type { FrogBot } from '../../frogbot.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
 import type { TurnMessageDocument } from './messages.js';
-import { loadChatHistory, messagesConfig } from './messages.js';
+import { loadChatHistory, messagesConfig, updateMessageIfVersion } from './messages.js';
 import { readSelection } from './selection.js';
 import { claimTurn, releaseTurn } from './state.js';
 import { allClientTools, streamTurn } from './streamTurn.js';
@@ -100,17 +99,19 @@ export async function runQueuedTurn({
 
     const req = await requestForActor({ frogbot, chat, actor: message.author });
 
-    if (!canWriteChat({ req, chat }) || !(await hasAgentAccess({ req, agent }))) {
+    if (
+      !canWriteChat({ req, chat }) ||
+      !(await hasAgentAccess({ req, agent })) ||
+      (agent.config.mode === 'subagent' && !chat.channelKey && message.author?.via !== 'code')
+    ) {
       promoteNext = await discardQueuedMessage({ req: baseReq, message });
 
       return;
     }
 
-    const activated = await updateIfVersion({
+    const activated = await updateMessageIfVersion({
       req: baseReq,
-      collection: messagesConfig(baseReq).messagesSlug,
-      id: message.id,
-      version: message.version ?? 0,
+      message,
       data: { status: 'active', delivery: null, createdAt: new Date().toISOString() },
     });
 
@@ -171,11 +172,9 @@ export async function promoteSteerMessages({
   const promoted: TurnMessageDocument[] = [];
 
   for (const message of messages) {
-    const activated = await updateIfVersion({
+    const activated = await updateMessageIfVersion({
       req,
-      collection: messagesConfig(req).messagesSlug,
-      id: message.id,
-      version: message.version ?? 0,
+      message,
       data: { status: 'active', delivery: null, createdAt },
     });
 
@@ -199,11 +198,9 @@ export async function updateQueuedMessage({
   parts?: UIMessage['parts'];
   delivery?: MessageDelivery;
 }): Promise<boolean> {
-  return updateIfVersion({
+  return updateMessageIfVersion({
     req,
-    collection: messagesConfig(req).messagesSlug,
-    id: message.id,
-    version: message.version ?? 0,
+    message,
     data: {
       ...(parts ? { parts } : {}),
       ...(delivery ? { delivery } : {}),
@@ -218,11 +215,9 @@ export async function discardQueuedMessage({
   req: FrogBotRequest;
   message: TurnMessageDocument;
 }): Promise<boolean> {
-  return updateIfVersion({
+  return updateMessageIfVersion({
     req,
-    collection: messagesConfig(req).messagesSlug,
-    id: message.id,
-    version: message.version ?? 0,
+    message,
     data: { deletedAt: new Date().toISOString() },
   });
 }

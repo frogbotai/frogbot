@@ -828,6 +828,8 @@ describe('FrogBot class', () => {
         transcriptionModel: 'stt',
       });
 
+      vi.spyOn(frogbot, 'find').mockResolvedValue({ docs: [] } as never);
+
       const manifestResponse = await buildManifestEndpoint().handler({
         frogbot,
         user,
@@ -857,6 +859,8 @@ describe('FrogBot class', () => {
         routers: { tts: { model: 'groq/canopylabs/orpheus-v1-english' } },
         speechModel: 'tts',
       });
+
+      vi.spyOn(frogbot, 'find').mockResolvedValue({ docs: [] } as never);
 
       const manifestResponse = await buildManifestEndpoint().handler({
         frogbot,

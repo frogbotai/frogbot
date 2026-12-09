@@ -44,7 +44,7 @@ export function ReadMore({ children, className, lines = 2, style, ...props }: Re
       {(cut || open) && (
         <button
           aria-expanded={open}
-          className="fb-read-more__toggle"
+          className="fb-read-more__toggle fb-slide-right-1"
           onClick={() => setOpen(!open)}
           type="button"
         >

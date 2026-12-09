@@ -76,7 +76,7 @@ export function MessageEditor({ initialValue, onCancel, onSubmit }: MessageEdito
             type="button"
             variant="secondary"
             onClick={onCancel}
-            className="fb-message-editor__cancel fb-slide-up-1"
+            className="fb-message-editor__cancel"
           >
             Cancel
           </Button>
@@ -84,7 +84,7 @@ export function MessageEditor({ initialValue, onCancel, onSubmit }: MessageEdito
         <Button
           type="submit"
           disabled={!text.trim() || submitting}
-          className="fb-message-editor__submit fb-slide-up-1"
+          className="fb-message-editor__submit"
         >
           {submitting ? 'Sending...' : 'Send'}
         </Button>

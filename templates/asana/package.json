@@ -25,6 +25,7 @@
     "@frogbotai/plugin-audit-log": "workspace:*",
     "@frogbotai/plugin-comments": "workspace:*",
     "@frogbotai/plugin-dojo": "workspace:*",
+    "@frogbotai/plugin-drive": "workspace:*",
     "@frogbotai/plugin-import-export": "workspace:*",
     "@frogbotai/plugin-roles": "workspace:*",
     "@frogbotai/richtext-lexical": "workspace:*",

@@ -1,9 +1,10 @@
 import type { ModelMessage } from 'ai';
 
+import type { DocID } from '../collections/config/types.js';
 import type { AnyTool } from '../tools/types.js';
-import { memoryRun, type MemoryRunSource } from './run-context.js';
+import { type MemoryResolvedScope, memoryRun, type MemoryRunSource } from './run-context.js';
 import { MEMORY_TOOL_SLUGS, memoryTools } from './tools.js';
-import type { MemoryAdapter } from './types.js';
+import type { MemoryAdapter, MemoryCompactionTurn } from './types.js';
 
 /** Checks an agent's `memory` option and returns its tools with the memory tools appended. */
 export function withMemoryTools({
@@ -38,23 +39,50 @@ export function withMemoryTools({
   return [...(tools ?? []), ...memoryTools];
 }
 
-/** Starts the adapter's `afterTurn` without waiting for it. A throw is logged, never surfaced. */
-export function startAfterTurn(source: MemoryRunSource, messages: readonly ModelMessage[]): void {
-  const adapter = source.req.frogbot.config.memory;
-  const afterTurn = adapter?.afterTurn;
+/** The messages about to be summarized, and their turns with authors, read only when the adapter has `beforeCompaction`. */
+export type CompactionInput = {
+  chatId: DocID;
+  abortSignal?: AbortSignal;
+  messages: ModelMessage[];
+  turns: () => Promise<MemoryCompactionTurn[]>;
+};
 
-  if (!adapter || !afterTurn) return;
+function startHook(
+  source: MemoryRunSource,
+  name: 'afterTurn' | 'beforeCompaction',
+  call: (adapter: MemoryAdapter, scopes: MemoryResolvedScope[]) => Promise<void> | void,
+) {
+  const adapter = source.req.frogbot.config.memory;
+
+  if (!adapter?.[name]) return;
 
   void (async () => {
-    const run = await memoryRun(source);
+    const memory = await memoryRun(source);
 
-    await afterTurn({
+    await call(adapter, await memory.resolved());
+  })().catch((error: unknown) => {
+    source.req.frogbot.logger.error({ err: error }, `[frogbot] Memory ${name} failed.`);
+  });
+}
+
+/** Starts the adapter's `afterTurn` without waiting for it. A throw is logged, never surfaced. */
+export function startAfterTurn(source: MemoryRunSource, messages: readonly ModelMessage[]): void {
+  startHook(source, 'afterTurn', (adapter, scopes) =>
+    adapter.afterTurn?.({ req: source.req, namespace: adapter.namespace ?? '', scopes, messages }),
+  );
+}
+
+/** Starts the adapter's `beforeCompaction` with the messages about to be summarized, without waiting for it. */
+export function startBeforeCompaction(source: MemoryRunSource, input: CompactionInput): void {
+  startHook(source, 'beforeCompaction', async (adapter, scopes) =>
+    adapter.beforeCompaction?.({
       req: source.req,
       namespace: adapter.namespace ?? '',
-      scopes: await run.resolved(),
-      messages,
-    });
-  })().catch((error: unknown) => {
-    source.req.frogbot.logger.error({ err: error }, '[frogbot] Memory afterTurn failed.');
-  });
+      scopes,
+      chatId: input.chatId,
+      ...(input.abortSignal ? { abortSignal: input.abortSignal } : {}),
+      messages: input.messages,
+      turns: await input.turns(),
+    }),
+  );
 }

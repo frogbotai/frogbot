@@ -1,0 +1,11 @@
+@layer frogbot {
+  .payload-settings__chat-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-2);
+  }
+
+  .payload-settings__chat-detail .field-description {
+    margin: 0;
+  }
+}

@@ -83,7 +83,10 @@ function CommentRow({
           {comment.edited ? <span className="fb-comments__edited">(edited)</span> : null}
           {own && !editing && (onEdit || onDelete) ? (
             <DropdownMenu>
-              <DropdownMenuTrigger aria-label="Comment options" className="fb-comments__menu">
+              <DropdownMenuTrigger
+                aria-label="Comment options"
+                className="fb-comments__menu fb-slide-up-1"
+              >
                 <MoreHorizontalIcon aria-hidden size={16} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

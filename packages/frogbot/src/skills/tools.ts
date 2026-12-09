@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { AnyTool, ToolCtx } from '../tools/types.js';
+import type { AnyTool, ToolCtx, ToolSummaryCall } from '../tools/types.js';
 import { skillResourcesError } from './config/sanitize.js';
 import type { SkillConfig, SkillContent, SkillCtx, SkillResource } from './types.js';
 
@@ -36,7 +36,8 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
   return [
     {
       slug: 'list_skills',
-      label: 'List skills',
+      label: { en: 'List skills' },
+      summary: { en: 'listed the skills' },
       description: 'List available skills and their resources',
       inputSchema: z.object({}),
       execute: async (_input, ctx) => {
@@ -58,9 +59,13 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
     {
       component: SKILL_CARD,
       slug: 'load_skill',
-      label: 'Load skill',
+      label: { en: 'Load skill' },
       description: 'Load the instructions for an available skill',
       inputSchema: z.object({ skill: z.string() }),
+      summary: ({ calls }: { calls: ToolSummaryCall<{ skill: string }>[] }) =>
+        calls.length === 1
+          ? `loaded the '${calls[0].input.skill}' skill`
+          : `loaded ${calls.length} skills`,
       execute: ({ skill }, ctx) => {
         const match = bySlug.get(skill);
         if (!match) {
@@ -75,9 +80,13 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
     {
       component: SKILL_CARD,
       slug: 'load_skill_resource',
-      label: 'Load skill resource',
+      label: { en: 'Load skill resource' },
       description: 'Load a resource from an available skill',
       inputSchema: z.object({ skill: z.string(), path: z.string() }),
+      summary: ({ calls }: { calls: ToolSummaryCall<{ skill: string; path: string }>[] }) =>
+        calls.length === 1
+          ? `read '${calls[0].input.path}' from the '${calls[0].input.skill}' skill`
+          : `read ${calls.length} skill resources`,
       execute: async ({ skill, path }, ctx) => {
         const match = bySlug.get(skill);
         if (!match) {

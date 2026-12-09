@@ -47,6 +47,7 @@
   }
 
   .fb-attachment-card__open {
+    overflow: visible;
     margin: 0;
     border: 0;
     color: inherit;
@@ -54,6 +55,11 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+  }
+
+  .fb-attachment-card__preview.fb-attachment-card__open {
+    width: 100%;
+    padding: 0;
   }
 
   .fb-attachment-card__open:focus-visible,

@@ -53,7 +53,7 @@ The plugin runs with `order: 100`, after other first-party plugins, so it binds 
 `allow(...clauses)` composes role, ownership, and function clauses into a FrogBot access function:
 
 ```ts
-import { allow, hasRole, ownRows } from '@frogbotai/plugin-roles'
+import { allow, ownRows } from '@frogbotai/plugin-roles'
 
 const projects = {
   slug: 'projects',
@@ -84,7 +84,7 @@ const projects = {
 const invoices = {
   slug: 'invoices',
   access: {
-    read: ({ req }) => hasRole(req, 'admin', 'finance') || ownRows(req, 'user'),
+    read: allow('admin', 'finance', ({ req }) => ownRows(req, 'user')),
   },
   fields: [],
 }
@@ -94,13 +94,30 @@ Every role must be written where it should apply. For example, `allow('finance')
 
 An ownership clause names a relationship field. On create, FrogBot stamps that field when the matching role grants access. On read, update, and delete, it returns an ownership query. Function clauses returning `false` abstain rather than vetoing another clause.
 
-Ownership and `Where` clauses are for collection access. Boolean role and function clauses also work in field access. In agent, tool and AI access, check roles with `hasRole`, for example `access: ({ req }) => hasRole(req, 'admin')`. A [tool's `access`](/agents/overview#limit-who-gets-a-tool) with `hasRole` hides the tool from everyone without the role.
+Ownership and `Where` clauses are for collection access. Boolean role and function clauses also work in field, agent and tool access:
+
+```ts
+const agents = [
+  { slug: 'finance', instructions: 'Answer finance questions.', access: allow('finance') },
+]
+
+const refundOrder = {
+  slug: 'refundOrder',
+  access: allow('finance'),
+  // ...
+}
+```
+
+A user without the role can't use that agent, and isn't offered that [tool](/agents/overview#limit-who-gets-a-tool). The same goes for a client tool's `client.access`. A role on an agent or tool that isn't listed throws at startup, as on collections. Ownership clauses there throw too, since there's no document to own. In field, agent, tool and AI access, a function clause must return `true` to grant; a `Where` grants nothing. Agents and tools that a plugin ordered after plugin-roles adds (`order` above 100) still work, but an unlisted role on them throws the first time their access runs, not at startup. Ownership clauses on anything added that late grant nothing, since there's no hook to stamp the owner. In AI access, read roles with `await getRoles(req)`.
+
+A plugin that wraps collection access in its own function must use an `order` above 100, so it wraps the bound `allow()`. Wrapped earlier, ownership clauses inside it grant nothing.
 
 ## Request helpers
 
 ```ts
-import { hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from '@frogbotai/plugin-roles'
+import { getRoles, hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from '@frogbotai/plugin-roles'
 
+await getRoles(req)
 isLoggedIn(req)
 hasRole(req, 'finance', 'auditor')
 rolesOf(req)
@@ -110,9 +127,10 @@ viaApiKey(req)
 
 | Helper | Result |
 | --- | --- |
+| `getRoles(req)` | A promise of the user's role slugs, `[]` without a user. Only listed slugs come back, in a frozen array. Works with every resolver; other plugins use it to read roles. Rejects if the resolver fails, so catch it where a failure should deny. |
 | `isLoggedIn(req)` | Whether `req.user` exists. |
-| `hasRole(req, ...roles)` | Whether the user has any supplied literal role. |
-| `rolesOf(req)` | Effective role slugs for the request. |
+| `hasRole(req, ...roles)` | Whether the user has any supplied literal role. Throws with an async resolver. |
+| `rolesOf(req)` | Effective role slugs for the request, frozen. Throws like `hasRole` with an async resolver. |
 | `ownRows(req, field)` | An ownership query, or `false` without a user. |
 | `viaApiKey(req)` | Whether authentication used the API-key strategy. |
 
@@ -121,16 +139,18 @@ viaApiKey(req)
 The injected `roles` field uses FrogBot's default field access. Use `rolesFieldAccess` when role assignments need different access rules:
 
 ```ts
+import { allow, rolesPlugin } from '@frogbotai/plugin-roles'
+
 rolesPlugin({
   roles: ['owner', 'member'],
   rolesFieldAccess: {
     read: ({ req }) => req.user?.id === req.data?.id,
-    update: ({ req }) => hasRole(req, 'owner'),
+    update: allow('owner'),
   },
 })
 ```
 
-The object is passed directly to the injected field.
+The object is passed directly to the injected field. Roles in its `allow()` clauses are checked at startup, like every other field's.
 
 ## Default role
 
@@ -147,16 +167,78 @@ The default must be listed in `roles`. Explicit assignments, including `roles: [
 
 ## Custom role sources
 
-By default, helpers read `req.user.roles`. Use `resolveRoles` when assignments come from another synchronous source, such as JWT claims or tenant membership:
+By default, helpers read `req.user.roles`, with no query. Use `resolveRoles` when assignments come from another source, such as JWT claims or a separate memberships collection. The resolver may be async:
 
 ```ts
+import { rolesPlugin } from '@frogbotai/plugin-roles'
+import type { RoleSlug } from '@frogbotai/plugin-roles'
+
 rolesPlugin({
-  roles: ['admin', 'member'],
-  resolveRoles: (req) => req.user?.tenantRoles ?? [],
+  roles: ['admin', 'member', 'finance'],
+  resolveRoles: async (req) => {
+    if (!req.user) return []
+    const { docs } = await req.frogbot.find({
+      collection: 'memberships',
+      where: { user: { equals: req.user.id } },
+      overrideAccess: true,
+      depth: 0,
+      limit: 100,
+      pagination: false,
+      req,
+    })
+
+    return docs.map((membership) => membership.role as RoleSlug)
+  },
 })
 ```
 
-The resolver must return listed slugs. Its result is cached once per request and shared by predicates and `allow()` clauses.
+Slugs the resolver returns that aren't listed in `roles` are dropped. Its result is cached per user object, so it runs once per request and once per agent turn, including the tool calls and consults made for that user. Another user never shares it. The cache is keyed by the user object, so a role change shows up on the next request, not mid-turn. Tests that reuse one user object across requests and change `user.roles` in between see the old roles; build a new user object instead. A resolver that throws or rejects makes `allow()` deny that check; the next check runs the resolver again. Read with `overrideAccess: true`, as above: a resolver whose read reaches roles for the same user, through `allow()` access or a hook that calls `getRoles(req)`, fails with a logged error and denies.
+
+With an async resolver, use `allow()` or `await getRoles(req)`. `hasRole` and `rolesOf` stay synchronous, so they always throw `plugin-roles: this resolver is async; use getRoles()`.
+
+## Roles from sign-in claims
+
+Use `fromClaims` to take roles from an identity provider, such as Okta groups. Key it by sign-in method slug. Each sign-in through a listed method replaces the user's roles with what the function returns:
+
+```ts
+auth: {
+  maxSessionAge: 8 * 60 * 60,
+  signIn: [createOkta({ issuer, oauth, claims: ['groups'] }), google],
+}
+
+rolesPlugin({
+  roles: ['admin', 'member'],
+  fromClaims: {
+    okta: ({ claims }) => (claims.groups?.includes('app-admins') ? ['admin', 'member'] : ['member']),
+  },
+})
+```
+
+The method must list the claim in its `claims` option, as [Pass groups to beforeSignIn](/authentication/sign-in#pass-groups-to-beforesignin) shows. The function gets `{ claims, user, req }` and may be async.
+
+- **Every sign-in rewrites.** Removing someone from `app-admins` in Okta removes `admin` at their next Okta sign-in. `[]` means no roles. `defaultRole` still applies only when a user is created.
+- **Other methods can't get around the sync.** Once a listed method manages someone's roles, a sign-in through a method `fromClaims` doesn't list, such as Google, is refused, so someone removed from a group in Okta can't keep the role by signing in another way. Password logins are refused for those users too, with 403, and so is the login that follows a password reset, so a password set through forgot-password can't keep the roles either. Accounts no listed method manages, such as contractors added by hand, sign in through any method, password included, with their roles left alone.
+- **Synced roles are read-only.** The plugin adds a read-only `rolesSyncedBy` field with the slug of the method that last wrote the roles, and a virtual `rolesManagedBy` with that method's label, shown in the admin as **Roles managed by: Okta**. While that method is in `fromClaims`, the `roles` field is read-only for that user, and an update without `overrideAccess` that changes them is refused with 403, including one user in a bulk edit. An update that sends the stored roles unchanged, as the admin form does, goes through. Accounts that never signed in through a listed method, such as contractors added by hand, stay editable. Remove the method from `fromClaims` to make its users editable again, and the label goes with it.
+- **Mistakes refuse the sign-in.** A role the function returns that isn't in `roles` refuses the sign-in, and nothing is written. A requested claim the provider doesn't send refuses it too, and so does a listed method that requests no claims, so a broken groups setup can't demote every admin. List every claim the function reads: a claim the method doesn't request reaches the function as `undefined`. A function that throws refuses the sign-in, and a user created by it is discarded.
+- **A removed role lasts until the session ends.** Roles are written at sign-in, and refreshing a session doesn't sign in again. Set [`auth.maxSessionAge`](/authentication/overview#config-options) to make people sign in again after a set time. Removing access at once needs SCIM, which FrogBot doesn't support yet. An API key doesn't sign in, so it keeps the roles its owner had at their last sign-in, and `maxSessionAge` doesn't end it. Revoke a person's keys when you remove them from the identity provider.
+
+Keep one admin who signs in with a password, so a bad `fromClaims` deploy can still be fixed in the app. Give that admin an email the identity provider doesn't know: one Okta sign-in replaces and locks their roles, and from then on their password login is refused.
+
+`fromClaims` writes the `roles` field, which the default resolver reads; a custom [`resolveRoles`](#custom-role-sources) must read `user.roles` for synced roles to count. The sync runs before the app's `beforeSignIn` hooks, so they see the new roles on `user.roles`. Read them there: request helpers such as `rolesOf(req)` resolve the current session, which during a sign-in is usually nobody. `fromClaims` throws at startup without `roles`, without an auth-enabled `users` collection, when a key isn't a sign-in method of `users`, or when `users` already has a `rolesSyncedBy` or `rolesManagedBy` field.
+
+To make company accounts use Okta from their first sign-in, when Google is also offered, refuse the other method for your domain in a `beforeSignIn` hook:
+
+```ts
+import { frogbotError } from 'frogbot'
+
+beforeSignIn: [
+  ({ method, user }) => {
+    if (method !== 'okta' && String(user.email).endsWith('@acme.com')) {
+      throw frogbotError('oauth.account', { detail: 'Sign in with Okta.' })
+    }
+  },
+]
+```
 
 ## Bootstrap access
 
@@ -189,12 +271,13 @@ For application-managed onboarding, add a userland collection hook that derives 
 | --- | --- | --- | --- |
 | `roles` | `(string \| { slug: string; label?: string })[]` | `[]` | Role slugs, optionally with an admin label. Labels default to the slug in title case. Duplicate slugs throw at startup. With no roles, the plugin is inert. |
 | `defaultRole` | `string` | — | Role assigned to new users through the injected field's `defaultValue`. Must be listed in `roles`. |
-| `resolveRoles` | `(req: FrogBotRequest) => RoleSlug[]` | Reads `req.user.roles` | Synchronous resolver for a request's roles. See [Custom role sources](#custom-role-sources). |
+| `resolveRoles` | `(req: FrogBotRequest) => readonly RoleSlug[] \| Promise<readonly RoleSlug[]>` | Reads `req.user.roles` | Resolver for a request's roles, sync or async. See [Custom role sources](#custom-role-sources). |
 | `rolesFieldAccess` | `{ create?: FieldAccess; read?: FieldAccess; update?: FieldAccess }` | Default field access | Access for the injected `roles` field. See [Role field access](#role-field-access). |
+| `fromClaims` | `Record<string, ({ claims, user, req }) => RoleSlug[] \| Promise<RoleSlug[]>>` | — | Role mappings keyed by sign-in method slug. Each sign-in through a listed method replaces the user's roles, which turn read-only. See [Roles from sign-in claims](#roles-from-sign-in-claims). |
 
 The plugin injects the `roles` field into the `users` collection only, and only when that collection has auth enabled.
 
 - With roles configured and no auth-enabled `users` collection, it logs a warning at startup.
-- It throws at startup if `users` already has a field named `roles`, or if an `allow()` clause names a role that isn't listed.
+- It throws at startup if `users` already has a field named `roles`, or if an `allow()` clause names a role that isn't listed. The error names the collection, field, agent or tool, and the nearest listed role.
 
 `RoleSlug` is imported from `@frogbotai/plugin-roles`. `frogbot generate:types` types it as the union of the configured role slugs, so `resolveRoles` and `hasRole()` reject unknown roles. Without generated types it's `string`.

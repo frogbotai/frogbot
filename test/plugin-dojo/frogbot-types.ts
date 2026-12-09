@@ -150,6 +150,7 @@ export interface Config {
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
     folders: Folder;
@@ -162,6 +163,7 @@ export interface Config {
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
     folders: FoldersSelect;
@@ -343,6 +345,8 @@ export interface Chat {
   title?: string | null;
   user?: (number | null) | User;
   agent?: string | null;
+  parentChat?: (number | null) | Chat;
+  kind?: 'consult' | null;
   channel?: string | null;
   externalId?: string | null;
   channelKey?: string | null;
@@ -350,6 +354,7 @@ export interface Chat {
   channelLabel?: string | null;
   lastMessageAt?: string | null;
   autoApprove?: boolean | null;
+  instructions?: import('frogbot').ChatBaseline;
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
   createdAt: string;
@@ -373,12 +378,15 @@ export interface Message {
     | number
     | boolean
     | null;
+  text?: string | null;
+  summaries?: Record<string, string>;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
+  context?: import('frogbot').TurnContext;
   version?: number | null;
   usage?: {
     inputTokens?: number | null;
@@ -438,6 +446,30 @@ export interface FrogBotChatTurn {
   state: 'idle' | 'running' | 'awaiting';
   attempt?: string | null;
   leaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts".
+ */
+export interface FrogBotChatArtifact {
+  id: number;
+  kind: string;
+  title?: string | null;
+  content?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  chat: number | Chat;
+  revision?: number | null;
+  updatedBy?: ('agent' | 'person') | null;
+  assets?: (number | FrogBotChatAsset)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -600,6 +632,8 @@ export interface ChatsSelect {
   title?: boolean;
   user?: boolean;
   agent?: boolean;
+  parentChat?: boolean;
+  kind?: boolean;
   channel?: boolean;
   externalId?: boolean;
   channelKey?: boolean;
@@ -607,6 +641,7 @@ export interface ChatsSelect {
   channelLabel?: boolean;
   lastMessageAt?: boolean;
   autoApprove?: boolean;
+  instructions?: boolean;
   todos?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
@@ -622,12 +657,15 @@ export interface MessagesSelect {
   role?: boolean;
   parts?: boolean;
   metadata?: boolean;
+  text?: boolean;
+  summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
   author?: boolean;
   settlements?: boolean;
+  context?: boolean;
   version?: boolean;
   usage?:
     | boolean
@@ -690,6 +728,21 @@ export interface FrogBotChatTurnsSelect {
   state?: boolean;
   attempt?: boolean;
   leaseUntil?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts_select".
+ */
+export interface FrogBotChatArtifactsSelect {
+  kind?: boolean;
+  title?: boolean;
+  content?: boolean;
+  chat?: boolean;
+  revision?: boolean;
+  updatedBy?: boolean;
+  assets?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }

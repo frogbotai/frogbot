@@ -54,6 +54,39 @@ function request(data: unknown = {}, overrides: object = {}): FrogBotRequest {
   return requestFixture(data, overrides) as unknown as FrogBotRequest;
 }
 
+function filesRequest(
+  findByID: ReturnType<typeof vi.fn>,
+  stored: Record<string, string>,
+): FrogBotRequest {
+  const frogbot = {
+    config: {
+      files: { slug: 'files' },
+      _internal: {
+        payloadConfig: Promise.resolve({
+          serverURL: 'https://frog.test',
+          collections: [
+            {
+              slug: 'files',
+              upload: {
+                handlers: [
+                  (_req: unknown, { doc }: { doc: { id: string } }) =>
+                    doc.id in stored ? new Response(stored[doc.id]) : undefined,
+                ],
+              },
+            },
+          ],
+        }),
+      },
+    },
+    findByID,
+    createRequest: () => Promise.resolve(req),
+  };
+
+  const req = request({}, { url: 'https://frog.test/actions', frogbot });
+
+  return req;
+}
+
 function connectedRequest(auth: unknown): FrogBotRequest {
   return request(
     {},
@@ -304,19 +337,15 @@ describe('xero transport and actions', () => {
     );
   });
 
-  it('rejects unsafe attachment URLs before downloading', async () => {
-    const req = request(
+  it('rejects files storage cannot read before uploading', async () => {
+    const client = { authorize: vi.fn(), listTenants: vi.fn(), request: vi.fn() };
+    const req = filesRequest(
+      vi.fn().mockResolvedValue({
+        id: 'file-1',
+        url: 'https://evil.test/file.pdf',
+        filename: 'missing-xero-file.pdf',
+      }),
       {},
-      {
-        url: 'https://frog.test/actions',
-        frogbot: {
-          config: {
-            files: { slug: 'files' },
-            _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://frog.test' }) },
-          },
-          findByID: vi.fn().mockResolvedValue({ url: 'https://evil.test/file.pdf' }),
-        },
-      },
     );
 
     await expect(
@@ -330,38 +359,27 @@ describe('xero transport and actions', () => {
           contentType: 'application/pdf',
           includeOnline: false,
         },
-        client: { authorize: vi.fn(), listTenants: vi.fn(), request: vi.fn() },
+        client,
         options: {},
         overrideAccess: false,
         req,
       }),
-    ).rejects.toThrow('unsafe');
+    ).rejects.toThrow("File 'file:file-1' is unavailable.");
+    expect(client.request).not.toHaveBeenCalled();
   });
 
-  it('loads an authorized same-origin file and uploads its bytes', async () => {
-    const fetch = vi.fn().mockResolvedValue(new Response('pdf'));
-    vi.stubGlobal('fetch', fetch);
+  it('reads an authorized file from storage and uploads its bytes', async () => {
     const client = {
       authorize: vi.fn(),
       listTenants: vi.fn(),
       request: vi.fn().mockResolvedValue({ Attachments: [] }),
     };
 
-    const findByID = vi.fn().mockResolvedValue({ url: '/api/files/file-1' });
-    const req = request(
-      {},
-      {
-        url: 'https://frog.test/actions',
-        headers: new Headers({ authorization: 'Bearer local', cookie: 'session=1' }),
-        frogbot: {
-          config: {
-            files: { slug: 'files' },
-            _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://frog.test' }) },
-          },
-          findByID,
-        },
-      },
-    );
+    const findByID = vi
+      .fn()
+      .mockResolvedValue({ id: 'file-1', url: '/api/files/file-1', filename: 'invoice.pdf' });
+
+    const req = filesRequest(findByID, { 'file-1': 'pdf' });
 
     await action('uploadAttachment').run({
       input: {
@@ -381,13 +399,6 @@ describe('xero transport and actions', () => {
 
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'files', id: 'file-1', req, overrideAccess: false }),
-    );
-    expect(fetch).toHaveBeenCalledWith(
-      new URL('https://frog.test/api/files/file-1'),
-      expect.objectContaining({
-        headers: { authorization: 'Bearer local', cookie: 'session=1' },
-        redirect: 'error',
-      }),
     );
     expect(client.request).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -1,0 +1,58 @@
+@layer frogbot {
+  .fb-context-chips {
+    display: flex;
+    gap: 0.25rem;
+    list-style: none;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .fb-context-chips__chip {
+    align-items: center;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 9999px;
+    color: var(--color-text);
+    display: inline-flex;
+    font-size: var(--fb-text-xs);
+    gap: 0.125rem;
+    line-height: var(--fb-text-xs--line-height);
+    max-width: 12rem;
+    padding: 0.125rem 0.125rem 0.125rem 0.5rem;
+  }
+
+  .fb-context-chips__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-context-chips__quote {
+    color: var(--color-text-secondary);
+  }
+
+  .fb-context-chips .fb-context-chips__remove {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 9999px;
+    color: var(--color-icon-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    height: 1.25rem;
+    justify-content: center;
+    padding: 0;
+    width: 1.25rem;
+  }
+
+  .fb-context-chips .fb-context-chips__remove:hover {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-context-chips__remove svg {
+    height: 0.75rem;
+    width: 0.75rem;
+  }
+}

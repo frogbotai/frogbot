@@ -47,6 +47,8 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `model` | `string` | The agent's default | Model ID sent with each message. Must be one of the agent's allowed models. It also decides which files the composer accepts; see [Attachments](#attachments) and [Composer selectors](#composer-selectors). |
 | `reasoning` | `string` | `Default` level | Reasoning option key sent with each message. |
 | `initialMessages` | `UIMessage[]` | `[]` | Messages to show before history loads. Stored history replaces them once the active chat loads. |
+| `detail` | `'verbose' \| 'normal' \| 'focus'` | `<ChatProvider detail>`, else the agent's `chat.detail`, else `'normal'` | How much of a turn's work the chat shows. The level the person saved on their account page wins over it. See [Detail levels](/chat/overview#detail-levels). |
+| `initialSummaries` | `Record<string, string>` | — | The words of `initialMessages`' [folded lines](/chat/overview#detail-levels), by run key, from each message's `summaries` field. Without them, lines show each tool's label and a count until history loads. |
 | `initialChat` | `ChatDocument` | — | The active chat's document, when your server already has it. Used only when its `id` matches the active chat. See [Channel conversations](#channel-conversations). |
 | `chatId` | `string \| number` | — | Controlled active chat ID. Passing the prop, even as `undefined`, makes selection controlled; `undefined` shows a new conversation. |
 | `defaultChatId` | `string \| number` | — | Initial chat ID when selection is uncontrolled. |
@@ -77,7 +79,8 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `renderMessage` | `(message: UIMessage) => ReactNode` | FrogBot's message rendering | Replaces how each message renders, including its actions and editor. |
 | `userMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Edit | Actions for user messages. See [Message actions](#message-actions). |
 | `assistantMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Branch | Actions for assistant messages. |
-| `panel` | `ReactNode` | — | A side panel rendered next to the conversation. |
+| `contextParts` | `ChatContextPart[]` | `[]` | Parts sent with every message, each a removable chip in the composer named by its `data.label`. The admin chat passes what the side panel shows. See [Context the agent gets](/chat/side-panel#context-the-agent-gets). |
+| `panel` | `ReactNode` | `ChatPanel` | What the side panel shows while something is open. See [Chat side panel](/chat/side-panel). |
 
 ## Dock
 
@@ -572,9 +575,9 @@ The composer sorts each picked, dropped, or pasted file with the same rules the 
 | File | Accepted |
 | --- | --- |
 | Text: any file whose first 4 KB read as UTF-8 text, such as `.md`, `.csv`, `.json`, `.svg`, or source code | Always |
-| Word (`.docx`) and Excel (`.xlsx`) | Always. The server reads them when they are uploaded; see [Word and Excel files](/chat/overview#word-and-excel-files). |
+| Word (`.docx`), Excel (`.xlsx`) and PowerPoint (`.pptx`) | Always. The server reads them when they are uploaded; see [Word, Excel and PowerPoint files](/chat/overview#word-excel-and-powerpoint-files). |
 | Images (PNG, JPEG, GIF, WebP), PDFs, audio, and video | When the selected model reads that kind. A model with unknown input types accepts all of them. |
-| Anything else, such as archives, PowerPoint files, older `.doc` and `.xls` files, and HEIC images | Never |
+| Anything else, such as archives, older `.doc`, `.xls` and `.ppt` files, and HEIC images | Never |
 
 The file picker offers only the accepted types. A file that isn't accepted, for example one dropped onto the composer, gets a red card and is never uploaded.
 
@@ -582,7 +585,7 @@ Code files that FrogBot's [restricted file types](/upload/overview#restricted-fi
 
 A restricted file that isn't text is refused.
 
-Word and Excel files are uploaded as they are, without being read in the browser. The server reads them during the upload, and the card shows the text from the upload response. A file the server refuses, such as a corrupt, password-protected, or renamed file, gets a red card without Retry, because uploading the same file again can't succeed.
+Word, Excel and PowerPoint files are uploaded as they are, without being read in the browser. The server reads them during the upload, and the card shows the text from the upload response. Opening the card shows the file itself in the side panel's Word, Excel or PowerPoint viewer. A file the server refuses, such as a corrupt, password-protected, or renamed file, gets a red card without Retry, because uploading the same file again can't succeed.
 
 A file's state is decided when it is added. Switching models afterwards changes nothing: files already in the composer keep their cards and are sent, and the server replaces any the new model can't read with a [marker](/chat/overview#markers).
 
@@ -625,7 +628,7 @@ An attachment over 10 MB (10,000,000 bytes) that isn't red gets an amber edge an
 
 - **Tooltip.** The tooltip says "Large file (11.2 MB). In long chats, older files may be left out to keep requests small." Screen readers read it as the card's description.
 - **The file is still sent.** The hint refers to the server's [size limit](/chat/overview#size-limit) on each model request.
-- **Word and Excel files never get the tag.** The model receives only their text, which is capped, not the original file.
+- **Word, Excel and PowerPoint files never get the tag.** The model receives only their text, which is capped, not the original file.
 
 ### Sent messages
 
@@ -681,6 +684,7 @@ Chat renders these AI SDK v7 data part types:
 | `data-page-context` | `{ tabId: number, url: string, title: string, content: string, favicon?: string }` |
 | `data-prompt` | `{ id: string, title: string }` |
 | `data-mention` | `ComposerMention`: `{ source, id, label, start, end, data? }`. Renders nothing; see [Composer prompt](/chat/ui-custom-shell#composer-prompt). |
+| `data-panel-context` | `PanelContextPartData`: `{ kind, id, label, selection? }`, what the side panel showed. Renders nothing; see [Context the agent gets](/chat/side-panel#context-the-agent-gets). |
 
 Use a new `data-<name>` type for application-specific structured content. Register a renderer for it with [`dataRenderers`](/chat/ui-registries#data-renderer-options) on `ChatProvider`, or pass `renderData` to the lower-level `MessagePart` component; otherwise `DataPart` displays its JSON payload.
 

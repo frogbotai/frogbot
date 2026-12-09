@@ -12,6 +12,10 @@ import {
 } from '../admin/config/sanitize.js';
 import type { RootAdminMetaConfig } from '../admin/types.js';
 import { buildAgentEndpoints } from '../agents/endpoints.js';
+import { CHAT_ARTIFACTS_SLUG } from '../artifacts/collection.js';
+import { withArtifactContentStorage } from '../artifacts/contentStorage.js';
+import { withArtifactRevisionClaims } from '../artifacts/revisionClaim.js';
+import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { buildManifestEndpoint } from '../chat/manifest.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
 import { sanitizeCollection } from '../collections/config/sanitize.js';
@@ -58,6 +62,13 @@ const noopEmailAdapter: PayloadEmailAdapter<void> = ({ payload }) => ({
 
 const FROGBOT_TRANSLATIONS = {
   back: 'Back',
+  chatDetail: 'Chat detail',
+  chatDetailDescription:
+    'How much of the assistant’s work your chats show. Normal folds each run of steps into one line you can open; Focus shows only the answers.',
+  chatDetail_default: 'Agent default',
+  chatDetail_focus: 'Focus',
+  chatDetail_normal: 'Normal',
+  chatDetail_verbose: 'Verbose',
   continueWith: 'Continue with {{label}}',
   or: 'or',
   signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
@@ -229,6 +240,10 @@ export function buildPayloadConfig({
     out.db = db;
   }
 
+  if (collections.some((collection) => collection.slug === CHAT_ARTIFACTS_SLUG)) {
+    out.db = withArtifactRevisionClaims(withArtifactContentStorage(out.db));
+  }
+
   const userEndpoints: unknown = config.endpoints;
   const agentEndpoints = config.agents?.length ? buildAgentEndpoints() : [];
   const allEndpoints = [
@@ -308,6 +323,33 @@ export function buildPayloadConfig({
     }),
   );
 
+  const toolPanels = Object.fromEntries(
+    (config.agents ?? []).flatMap((agent) => {
+      const panels = Object.fromEntries(
+        (agent.tools ?? []).flatMap((tool) =>
+          'panel' in tool && tool.panel && tool.component !== undefined
+            ? [[tool.slug, tool.panel]]
+            : [],
+        ),
+      );
+
+      return Object.keys(panels).length > 0 ? [[agent.slug, panels]] : [];
+    }),
+  );
+
+  const artifactKinds = Object.fromEntries(
+    collectArtifactKinds(config.agents).map(({ slug, label, icon, component }) => [
+      slug,
+      { Component: component, label, ...(icon ? { icon } : {}) },
+    ]),
+  );
+
+  const chatAdditions = {
+    ...(Object.keys(toolComponents).length > 0 ? { toolComponents } : {}),
+    ...(Object.keys(toolPanels).length > 0 ? { toolPanels } : {}),
+    ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
+  };
+
   const adminMeta: RootAdminMetaConfig = {
     defaultOGImageType: 'static',
     titleSuffix: '- FrogBot',
@@ -342,13 +384,8 @@ export function buildPayloadConfig({
             ],
           }
         : {}),
-      ...(admin?.components?.chat || Object.keys(toolComponents).length > 0
-        ? {
-            chat: {
-              ...admin?.components?.chat,
-              ...(Object.keys(toolComponents).length > 0 ? { toolComponents } : {}),
-            },
-          }
+      ...(admin?.components?.chat || Object.keys(chatAdditions).length > 0
+        ? { chat: { ...admin?.components?.chat, ...chatAdditions } }
         : {}),
       Nav: admin?.components?.Nav ?? '@frogbotai/ui/admin/rsc#FrogBotNav',
       ...navSections(admin?.components?.navSections),

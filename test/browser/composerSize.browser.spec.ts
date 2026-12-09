@@ -112,7 +112,17 @@ for (const host of ['standalone', 'admin'] as const) {
 
       expect(sizes.controls).toHaveLength(2);
 
-      for (const box of sizes.controls) expect(box.height, 'controls height').toBeCloseTo(28, 0);
+      const maxRows = ({ 1280: 1, 375: 3 } as Record<number, number>)[width];
+
+      for (const box of sizes.controls) {
+        const rows = Math.max(1, Math.round((box.height + 4) / 32));
+
+        expect(rows, 'controls rows').toBeLessThanOrEqual(maxRows);
+        expect(box.height, 'controls height: whole 28px rows, 4px apart').toBeCloseTo(
+          rows * 28 + (rows - 1) * 4,
+          0,
+        );
+      }
 
       expect(sizes.fontSizes).toEqual(['14px', '14px']);
       expect(sizes.gaps).toHaveLength(2);

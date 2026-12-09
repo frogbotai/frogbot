@@ -28,13 +28,23 @@ export function CalendarHeader({
   return (
     <header className="frog-calendar__header">
       <div className="frog-calendar__navigation">
-        <button aria-label="Previous" onClick={() => navigate('previous')} type="button">
+        <button
+          aria-label="Previous"
+          className="fb-slide-left-1"
+          onClick={() => navigate('previous')}
+          type="button"
+        >
           ‹
         </button>
-        <button onClick={() => navigate('today')} type="button">
+        <button className="fb-slide-up-1" onClick={() => navigate('today')} type="button">
           Today
         </button>
-        <button aria-label="Next" onClick={() => navigate('next')} type="button">
+        <button
+          aria-label="Next"
+          className="fb-slide-right-1"
+          onClick={() => navigate('next')}
+          type="button"
+        >
           ›
         </button>
       </div>

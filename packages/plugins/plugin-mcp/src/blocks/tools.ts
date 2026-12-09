@@ -111,6 +111,9 @@ function buildBlockTools(options: BlockToolsOptions, choices: readonly string[])
 
   const listBlocks = tool({
     slug: 'listBlocks',
+    label: { en: 'List blocks' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'listed the blocks' : `listed blocks in ${calls.length} documents`,
     annotations: annotations('List Blocks', false),
     description:
       "Outline a document's blocks fields: each field's path and the block types it accepts, and each block's id, type and title. Read this before editing blocks.",
@@ -132,6 +135,8 @@ function buildBlockTools(options: BlockToolsOptions, choices: readonly string[])
 
   const getBlock = tool({
     slug: 'getBlock',
+    label: { en: 'Get block' },
+    summary: ({ calls }) => (calls.length === 1 ? 'read a block' : `read ${calls.length} blocks`),
     annotations: annotations('Get Block', false),
     description: "Read one block's full data by its id.",
     inputSchema: z.object({ ...target, blockId }),
@@ -141,6 +146,9 @@ function buildBlockTools(options: BlockToolsOptions, choices: readonly string[])
 
   const insertBlock = tool({
     slug: 'insertBlock',
+    label: { en: 'Insert block' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'inserted a block' : `inserted ${calls.length} blocks`,
     annotations: annotations('Insert Block', true),
     description:
       'Add one block to a blocks field. Place it with before or after another block id, or with field and an optional index. The rest of the document is unchanged.',
@@ -175,6 +183,9 @@ function buildBlockTools(options: BlockToolsOptions, choices: readonly string[])
 
   const updateBlock = tool({
     slug: 'updateBlock',
+    label: { en: 'Update block' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'updated a block' : `updated ${calls.length} blocks`,
     annotations: annotations('Update Block', true),
     description:
       "Change some fields of one block. Only the fields in data change; a group merges key by key, and any other field's value is replaced whole.",
@@ -212,6 +223,8 @@ function buildBlockTools(options: BlockToolsOptions, choices: readonly string[])
 
   const moveBlock = tool({
     slug: 'moveBlock',
+    label: { en: 'Move block' },
+    summary: ({ calls }) => (calls.length === 1 ? 'moved a block' : `moved ${calls.length} blocks`),
     annotations: annotations('Move Block', true),
     description:
       'Move one block, with its content, before or after another block, or to an index in a blocks field, which can be another field.',
@@ -248,6 +261,9 @@ function buildBlockTools(options: BlockToolsOptions, choices: readonly string[])
 
   const removeBlock = tool({
     slug: 'removeBlock',
+    label: { en: 'Remove block' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'removed a block' : `removed ${calls.length} blocks`,
     annotations: annotations('Remove Block', true),
     description: 'Delete one block, and any blocks inside it.',
     inputSchema: z.object({ ...write, blockId }),

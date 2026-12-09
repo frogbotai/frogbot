@@ -1,21 +1,22 @@
 'use client';
 
-import { Children, type ComponentProps, type ReactNode } from 'react';
+import { Children, type ComponentProps, createContext, type ReactNode, use } from 'react';
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import { type IconName, iconRegistry } from '../icons/registry.js';
+import { isInterruptedCall } from './interrupted.js';
 import { LinkList, type LinkListItem } from './link-list.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolApproval } from './tool-approval.js';
 import type { ToolPartValue, ToolRenderer, ToolRendererProps } from './tool-registry.js';
 
-/** Where a tool call is: running, waiting for approval, finished, failed, or refused. */
-export type ToolCardStatus = 'running' | 'awaiting' | 'done' | 'error' | 'denied';
+/** Where a tool call is: running, waiting for approval, finished, failed, refused, or stopped. */
+export type ToolCardStatus = 'running' | 'awaiting' | 'done' | 'error' | 'denied' | 'stopped';
 
 export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | 'children'> & {
-  /** The tool's icon, by its registry name; green when done, red when failed or denied. */
+  /** The tool's icon, by its registry name; green when done, red when failed or denied, muted when stopped. */
   icon: IconName;
   status: ToolCardStatus;
   title: ReactNode;
@@ -29,9 +30,16 @@ export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | '
 const PREFIX: Partial<Record<ToolCardStatus, string>> = {
   error: 'Failed: ',
   denied: 'Denied: ',
+  stopped: 'Stopped: ',
 };
 
-/** A tool call as a rounded card: status icon, title, optional subtitle and a collapsible body. */
+/** Whether tool cards show as one-line steps that open to the card, as inside a folded run. */
+export const ToolCardLineContext = createContext(false);
+
+/**
+ * A tool call as a rounded card: status icon, title, optional subtitle and a collapsible body.
+ * Inside `ToolCardLineContext` it is one line until opened.
+ */
 export function ToolCard({
   children,
   className,
@@ -44,6 +52,7 @@ export function ToolCard({
 }: ToolCardProps) {
   const Icon = iconRegistry[icon];
   const body = Children.toArray(children).length > 0;
+  const line = use(ToolCardLineContext);
 
   const header = (
     <>
@@ -70,7 +79,7 @@ export function ToolCard({
   return (
     <Collapsible
       data-status={status}
-      className={`fb-tool-card${className ? ` ${className}` : ''}`}
+      className={`fb-tool-card${line ? ' fb-tool-card--line' : ''}${className ? ` ${className}` : ''}`}
       {...props}
     >
       {body ? (
@@ -86,14 +95,17 @@ export function ToolCard({
   );
 }
 
-/** The card status for a tool part's state. */
-export function toolCardStatus(part: ToolPartValue): ToolCardStatus {
+/**
+ * The card status for a tool part's state. A call a stop cut off is `stopped`, not `error`: live,
+ * while `aborted`, and once settled as an interrupted `output-error`.
+ */
+export function toolCardStatus(part: ToolPartValue, aborted = false): ToolCardStatus {
   if (part.state === 'output-available') return 'done';
-  if (part.state === 'output-error') return 'error';
+  if (part.state === 'output-error') return isInterruptedCall(part) ? 'stopped' : 'error';
   if (part.state === 'output-denied') return 'denied';
   if (part.state === 'approval-requested' && part.approval.isAutomatic !== true) return 'awaiting';
 
-  return 'running';
+  return aborted ? 'stopped' : 'running';
 }
 
 /** The approve-or-deny footer for a call waiting on a person, or `undefined` when none is due. */
@@ -137,12 +149,13 @@ export function toolCard(
   function ToolCardRenderer({ part }: ToolRendererProps) {
     const { body, icon, links, subtitle, title } = describe(part);
     const footer = useToolApprovalFooter(part);
+    const actions = useToolActions();
 
     return (
       <ToolCard
         data-part="tool"
         icon={icon}
-        status={toolCardStatus(part)}
+        status={toolCardStatus(part, actions?.aborted)}
         title={title}
         subtitle={subtitle}
         footer={footer}

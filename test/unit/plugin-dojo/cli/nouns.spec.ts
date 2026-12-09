@@ -580,6 +580,65 @@ describe('frogbot dojo <noun> <verb>', () => {
     ]);
   });
 
+  it("keeps Dojo's name_taken code under --json", async () => {
+    const { dojo, env, cwd } = await setup();
+    const result = testIO({ cwd, env });
+
+    dojo.createReply = { status: 409, body: { error: 'name_taken' } };
+
+    expect(await runDojo(['apps', 'create', 'Deal Flow', '--json'], result.io)).toBe(1);
+    expect(JSON.parse(result.stdout().join('\n'))).toEqual({
+      ok: false,
+      code: 'name_taken',
+      error: 'The name "deal-flow" is taken on Dojo. Choose another.',
+      status: 409,
+    });
+  });
+
+  it('treats a retired name as taken under --json', async () => {
+    const { dojo, env, cwd } = await setup();
+    const result = testIO({ cwd, env });
+    const retired =
+      '"deal-flow" belonged to a deleted app, so no app can use it again. Choose another name.';
+
+    dojo.createReply = {
+      status: 409,
+      body: { errors: [{ name: 'APIError', message: retired, data: { code: 'conflict' } }] },
+    };
+
+    expect(await runDojo(['apps', 'create', 'Deal Flow', '--json'], result.io)).toBe(1);
+    expect(JSON.parse(result.stdout().join('\n'))).toEqual({
+      ok: false,
+      code: 'name_taken',
+      error: 'The name "deal-flow" is taken on Dojo. Choose another.',
+      status: 409,
+    });
+  });
+
+  it('lists a free preview that has a machine as started, as apps get does', async () => {
+    const { dojo, env, cwd } = await setup();
+    const result = testIO({ cwd, env });
+
+    dojo.replies.set('GET /api/apps', {
+      body: {
+        docs: [
+          { id: 7, name: 'Deals', slug: 'deals', workspace: 1, runtime: { machine: 'm1' } },
+          { id: 8, name: 'Leads', slug: 'leads', workspace: 1, runtime: null },
+        ],
+      },
+    });
+
+    expect(await runDojo(['apps', 'list', '--json'], result.io)).toBe(0);
+    expect(
+      (JSON.parse(result.stdout().join('\n')) as { slug: string; started: boolean }[]).map(
+        ({ slug, started }) => [slug, started],
+      ),
+    ).toEqual([
+      ['deals', true],
+      ['leads', false],
+    ]);
+  });
+
   it('refuses --cascade with --no-cascade before asking to confirm', async () => {
     const { dojo, env, cwd } = await setup();
     const result = testIO({ cwd, env, isTTY: true, confirm: true });

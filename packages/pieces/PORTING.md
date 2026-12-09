@@ -77,15 +77,20 @@ Omit the options type when the piece has no `options` schema, and call `createPi
 Each action or trigger module wraps its definition. Do not annotate `run` arguments; the helper infers them:
 
 ```ts
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
 
 export const getItem = defineAction({
   slug: 'getItem',
-  label: 'Get Item',
+  label: { en: 'Get item' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(calls[0].input.name, (name) => `got Example item ${name}`, 'got an Example item')
+      : `got ${calls.length} Example items`,
   description: 'Get one item by id.',
-  input: z.object({ id: z.string() }),
+  input: z.object({ id: z.string(), name: z.string().optional() }),
   output: z.object({ id: z.string(), name: z.string() }),
   async run({ client, input }) {
     return client.getItem(input.id);
@@ -93,6 +98,8 @@ export const getItem = defineAction({
 });
 ```
 
+- Every action has a `label` in sentence case and a `summary`: the words a folded chat line uses for its calls, lowercase and in the past tense, read from only this action's calls in the line, naming the product. One call names its subject only when the input has a readable one, through `quoted` for a title or a search, or `bare` for a key such as `OPS-12` or `owner/repo#12`, both from `frogbot/pieces`. Pass a URL through `host` first. Several calls give a count. Never put an id, a message body, a query in a query language (JQL, SOQL, GraphQL), a phone number, an amount owed, a passcode or a token in a summary. See [Detail levels](../../docs/chat/overview.mdx#detail-levels).
+- `pieceConformance` and `test/unit/frogbot/pieces/summaries.spec.ts` fail an action without both. The summaries check also feeds every `z.url()` input a URL with a password and a token and fails a line that shows either; a URL typed as a plain `z.string()` isn't covered, so type URLs with `z.url()`. Check a piece's words with `pnpm test:unit test/unit/frogbot/pieces/summaries.spec.ts -t piece-example`.
 - With `output`, `run` must return that schema's output type. Without it, the result type comes from `run`'s return.
 - A webhook trigger's `state` is inferred from what `onEnable` returns. Write `onEnable` before `onDisable`, `renew`, and `run`.
 - A factory that builds several similar definitions takes `<const TSlug extends string>` for its slug and returns a helper call. Never type a slug as `string`: the instance then loses its per-action method types.
@@ -273,58 +280,58 @@ Not a callback: a number of seconds. Set it when the provider's token reply has 
 
 Build the inventory from the upstream piece's registered `actions` and `triggers`, not FrogBot's previous default-action list or wrapper exports. Those narrower surfaces may omit supported actions, custom API calls, or every trigger.
 
-| Activepieces                                                                         | Native FrogBot contract                                                                                       |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `displayName`, `logoUrl`, `description`, `categories`, `authors`                     | `label` and `admin.{description,icon,group}`; drop authors.                                                   |
-| Auth variants and `validate`                                                         | `auth` zod schema and, for OAuth2/OIDC, an `oauth` recipe. Validation belongs in schemas or client calls.     |
-| `action.props`                                                                       | `input` zod schema with `.meta({ label, description })`.                                                      |
-| `Dropdown.options`, `DynamicProperties`                                              | `action.options`.                                                                                             |
-| `action.test`, `requireAuth`, `audience`                                             | Drop.                                                                                                         |
-| `errorHandlingOptions`                                                               | Drop; retries and continuation are workflow settings.                                                         |
-| `outputSchema`, `aiMetadata.idempotent`                                              | Re-author a real `output` schema when useful; map idempotence to `idempotent`.                                |
-| No Activepieces equivalent                                                           | `approval` on an action asks a person before each call; apps set it by spreading the action.                  |
-| `ctx.auth`, `ctx.propsValue`                                                         | `client`, `input`; auth is passed only to `client`.                                                           |
-| `ctx.store`                                                                          | Trigger `state` or polling `cursor`; actions may use `req.frogbot.kv`.                                        |
-| `ctx.files.write`                                                                    | `req.frogbot.create` on `filesCollectionSlug(req, '<Piece label>')`, which throws without a files collection. |
-| `ctx.connections.get`                                                                | Drop; credential resolution produces `client`.                                                                |
-| `createCustomApiCallAction`                                                          | `defineCustomApiCall({ name, baseUrl, authorize })` from `createPieceHelpers`; never a hand-written action.   |
-| `ctx.server`                                                                         | Drop; use the in-process local API. `webhookUrl` is explicit where needed.                                    |
-| `ctx.run.id`, `stop`, `respond`                                                      | Drop; these belong to the workflow host.                                                                      |
-| Waitpoints, `executionType`, `resumePayload`, `run.pause`, `generateResumeUrl`       | Drop; durable waits belong to workflows. Accept resume URLs as action input when needed.                      |
-| `ctx.output.update`, `ctx.flows`, `ctx.step`, `ctx.project`, `ctx.tags`, `ctx.agent` | Drop.                                                                                                         |
-| `TriggerStrategy.WEBHOOK`, `webhookUrl`                                              | `type: 'webhook'` with `onEnable` and `onDisable`.                                                            |
-| `APP_WEBHOOK`, listeners, event parse/verify                                         | `type: 'app'` plus `piece.webhook`; do not port account identifiers.                                          |
-| `POLLING`, `setSchedule`                                                             | `type: 'polling'`, optional `schedule`, and returned cursor.                                                  |
-| `MANUAL`                                                                             | Drop.                                                                                                         |
-| Handshake configuration                                                              | `piece.webhook.handshake`.                                                                                    |
-| Renewal configuration                                                                | `trigger.renew`.                                                                                              |
-| `_dedupe_key`                                                                        | `event.dedupeKey`.                                                                                            |
-| `sampleData`, `testStrategy`                                                         | `sample`; native tests call `run`.                                                                            |
-| Context versions, compatibility shims, i18n                                          | Drop.                                                                                                         |
+| Activepieces                                                                         | Native FrogBot contract                                                                                                                       |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `displayName`, `logoUrl`, `description`, `categories`, `authors`                     | `label` and `admin.{description,icon,group}`; drop authors.                                                                                   |
+| Auth variants and `validate`                                                         | `auth` zod schema and, for OAuth2/OIDC, an `oauth` recipe. Validation belongs in schemas or client calls.                                     |
+| `action.props`                                                                       | `input` zod schema with `.meta({ label, description })`.                                                                                      |
+| `Dropdown.options`, `DynamicProperties`                                              | `action.options`.                                                                                                                             |
+| `action.test`, `requireAuth`, `audience`                                             | Drop.                                                                                                                                         |
+| `errorHandlingOptions`                                                               | Drop; retries and continuation are workflow settings.                                                                                         |
+| `outputSchema`, `aiMetadata.idempotent`                                              | Re-author a real `output` schema when useful; map idempotence to `idempotent`.                                                                |
+| No Activepieces equivalent                                                           | `approval` on an action asks a person before each call; apps set it by spreading the action.                                                  |
+| `ctx.auth`, `ctx.propsValue`                                                         | `client`, `input`; auth is passed only to `client`.                                                                                           |
+| `ctx.store`                                                                          | Trigger `state` or polling `cursor`; actions may use `req.frogbot.kv`.                                                                        |
+| `ctx.files.write`                                                                    | `createPieceFile(req, '<Piece label>', { overrideAccess, file })`. Call `filesCollectionSlug(req, '<Piece label>')` first only to fail early. |
+| `ctx.connections.get`                                                                | Drop; credential resolution produces `client`.                                                                                                |
+| `createCustomApiCallAction`                                                          | `defineCustomApiCall({ name, baseUrl, authorize })` from `createPieceHelpers`; never a hand-written action.                                   |
+| `ctx.server`                                                                         | Drop; use the in-process local API. `webhookUrl` is explicit where needed.                                                                    |
+| `ctx.run.id`, `stop`, `respond`                                                      | Drop; these belong to the workflow host.                                                                                                      |
+| Waitpoints, `executionType`, `resumePayload`, `run.pause`, `generateResumeUrl`       | Drop; durable waits belong to workflows. Accept resume URLs as action input when needed.                                                      |
+| `ctx.output.update`, `ctx.flows`, `ctx.step`, `ctx.project`, `ctx.tags`, `ctx.agent` | Drop.                                                                                                                                         |
+| `TriggerStrategy.WEBHOOK`, `webhookUrl`                                              | `type: 'webhook'` with `onEnable` and `onDisable`.                                                                                            |
+| `APP_WEBHOOK`, listeners, event parse/verify                                         | `type: 'app'` plus `piece.webhook`; do not port account identifiers.                                                                          |
+| `POLLING`, `setSchedule`                                                             | `type: 'polling'`, optional `schedule`, and returned cursor.                                                                                  |
+| `MANUAL`                                                                             | Drop.                                                                                                                                         |
+| Handshake configuration                                                              | `piece.webhook.handshake`.                                                                                                                    |
+| Renewal configuration                                                                | `trigger.renew`.                                                                                                                              |
+| `_dedupe_key`                                                                        | `event.dedupeKey`.                                                                                                                            |
+| `sampleData`, `testStrategy`                                                         | `sample`; native tests call `run`.                                                                                                            |
+| Context versions, compatibility shims, i18n                                          | Drop.                                                                                                                                         |
 
 ## Property mapping
 
 Apply `required`, defaults, bounds, and labels from the source. Optional properties use `.optional()`.
 
-| Property type                  | Zod/native mapping                                                                                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SHORT_TEXT`                   | `z.string()`                                                                                                                                                  |
-| `LONG_TEXT`                    | `z.string()`                                                                                                                                                  |
-| `MARKDOWN`                     | `z.string()`; markdown is presentation metadata, not a distinct value type.                                                                                   |
-| `DROPDOWN`                     | Schema for the option value plus `action.options[key]`.                                                                                                       |
-| `STATIC_DROPDOWN`              | `z.enum`, `z.literal` union, or the exact option-value schema.                                                                                                |
-| `NUMBER`                       | `z.number()` with applicable bounds.                                                                                                                          |
-| `CHECKBOX`                     | `z.boolean()`                                                                                                                                                 |
-| `ARRAY`                        | `z.array(itemSchema)`                                                                                                                                         |
-| `OBJECT`                       | `z.object(...)` when fields are known; otherwise `z.record(z.string(), z.unknown())`.                                                                         |
-| `JSON`                         | A recursive JSON schema or the narrow known shape.                                                                                                            |
-| `MULTI_SELECT_DROPDOWN`        | `z.array(optionValueSchema)` plus `action.options[key]`.                                                                                                      |
-| `STATIC_MULTI_SELECT_DROPDOWN` | `z.array()` of the exact static option-value schema.                                                                                                          |
-| `DYNAMIC`                      | Re-author stable fields in `input`; supply choices through `action.options`.                                                                                  |
-| `DATE_TIME`                    | `z.string()` with datetime validation when the vendor requires ISO 8601.                                                                                      |
-| `FILE`                         | The files collection's id type, commonly `z.union([z.string(), z.number()])`; load it from `filesCollectionSlug(req, '<Piece label>')` through `req.frogbot`. |
-| `COLOR`                        | `z.string()` with the vendor's color format validation when defined.                                                                                          |
-| `CUSTOM`                       | Re-author its value schema and dynamic choices through `action.options`; do not port UI components.                                                           |
+| Property type                  | Zod/native mapping                                                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SHORT_TEXT`                   | `z.string()`                                                                                                                                                                        |
+| `LONG_TEXT`                    | `z.string()`                                                                                                                                                                        |
+| `MARKDOWN`                     | `z.string()`; markdown is presentation metadata, not a distinct value type.                                                                                                         |
+| `DROPDOWN`                     | Schema for the option value plus `action.options[key]`.                                                                                                                             |
+| `STATIC_DROPDOWN`              | `z.enum`, `z.literal` union, or the exact option-value schema.                                                                                                                      |
+| `NUMBER`                       | `z.number()` with applicable bounds.                                                                                                                                                |
+| `CHECKBOX`                     | `z.boolean()`                                                                                                                                                                       |
+| `ARRAY`                        | `z.array(itemSchema)`                                                                                                                                                               |
+| `OBJECT`                       | `z.object(...)` when fields are known; otherwise `z.record(z.string(), z.unknown())`.                                                                                               |
+| `JSON`                         | A recursive JSON schema or the narrow known shape.                                                                                                                                  |
+| `MULTI_SELECT_DROPDOWN`        | `z.array(optionValueSchema)` plus `action.options[key]`.                                                                                                                            |
+| `STATIC_MULTI_SELECT_DROPDOWN` | `z.array()` of the exact static option-value schema.                                                                                                                                |
+| `DYNAMIC`                      | Re-author stable fields in `input`; supply choices through `action.options`.                                                                                                        |
+| `DATE_TIME`                    | `z.string()` with datetime validation when the vendor requires ISO 8601.                                                                                                            |
+| `FILE`                         | `pieceFileId` from `frogbot/pieces`, holding a pointer (`asset:12`, `file:7`) or a bare files-collection id; read it with `readPieceFile`. Return a saved file as `savedPieceFile`. |
+| `COLOR`                        | `z.string()` with the vendor's color format validation when defined.                                                                                                                |
+| `CUSTOM`                       | Re-author its value schema and dynamic choices through `action.options`; do not port UI components.                                                                                 |
 
 ## Auth mapping
 
@@ -339,7 +346,7 @@ Apply `required`, defaults, bounds, and labels from the source. Optional propert
 
 Credential methods are capabilities declared by `auth`, `oauth`, and factory configuration. Never infer them from field names or token-shaped values.
 
-For file-backed actions, preserve the caller's request and access context on local API reads and writes: pass `req` and the run's `overrideAccess`. Forward cookies or authorization only to same-origin FrogBot file URLs, reject unsafe URL schemes and embedded credentials, reject redirects, and propagate cancellation.
+For file-backed actions, pass `req` first and the run's `overrideAccess` on every read and write. Read file bytes with `readPieceFile` (from storage, never over HTTP); it applies the run's access, stops with the turn, and takes `maxBytes` for size limits.
 
 ## Trigger mapping
 

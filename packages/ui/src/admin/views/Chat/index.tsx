@@ -1,12 +1,15 @@
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
-import { getCachedFrogBot, messagesToUIMessages } from 'frogbot';
+import { type ChatFileViewerConfig, getCachedFrogBot, messagesToUIMessages } from 'frogbot';
 import type { DocumentViewServerProps, PayloadComponent } from 'payload';
 import { formatAdminURL, getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
+import type { ArtifactKinds, ArtifactViewProps } from '../../../chat/artifacts/types.js';
 import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
 import type { GreetingProps } from '../../../chat/greeting.js';
+import { messageSummaries } from '../../../chat/messages.js';
+import type { FileViewer, FileViewerProps } from '../../../chat/panel/file-viewers.js';
 import type { ToolRenderer, ToolRendererProps } from '../../../chat/tool-registry.js';
 import { ChatViewClient, type ChatViewSelection } from './ChatView.client.js';
 
@@ -43,10 +46,13 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
   const chatComponents = (
     adminComponents as typeof adminComponents & {
       chat?: {
+        artifactKinds?: Record<string, { Component: PayloadComponent }>;
         AssistantMessageActions?: PayloadComponent;
         Chat?: PayloadComponent;
+        fileViewers?: ChatFileViewerConfig[];
         Greeting?: PayloadComponent;
         toolComponents?: Record<string, Record<string, PayloadComponent>>;
+        toolPanels?: Record<string, Record<string, true | 'auto'>>;
         UserMessageActions?: PayloadComponent;
       };
     }
@@ -76,11 +82,38 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
   const toolRenderersByAgent = Object.fromEntries(
     Object.entries(chatComponents?.toolComponents ?? {}).map(([agent, components]) => [
       agent,
-      Object.entries(components).map(([kind, component]) => ({
-        kind,
-        render: resolveChatComponent<ToolRendererProps>(component),
-      })) as ToolRenderer[],
+      Object.entries(components).map(([kind, component]) => {
+        const panel = chatComponents?.toolPanels?.[agent]?.[kind];
+
+        return {
+          kind,
+          render: resolveChatComponent<ToolRendererProps>(component),
+          ...(panel ? { panel } : {}),
+        };
+      }) as ToolRenderer[],
     ]),
+  );
+
+  const fileViewers = (chatComponents?.fileViewers ?? []).flatMap(
+    ({ caps, Component, mime }): FileViewer[] => {
+      const component = resolveChatComponent<FileViewerProps>(Component);
+
+      if (!component) {
+        payload.logger.warn(
+          `[frogbot] The chat file viewer for ${String(mime)} isn't in the import map, so it's left out. Run \`frogbot generate:importmap\`.`,
+        );
+      }
+
+      return component ? [{ ...(caps ? { caps } : {}), component, mime }] : [];
+    },
+  );
+
+  const artifactKinds: ArtifactKinds = Object.fromEntries(
+    Object.entries(chatComponents?.artifactKinds ?? {}).flatMap(([slug, { Component }]) => {
+      const component = resolveChatComponent<ArtifactViewProps<never>>(Component);
+
+      return component ? [[slug, component]] : [];
+    }),
   );
 
   const clientProps = (component: NonNullable<typeof chatComponents>['Chat']) =>
@@ -102,6 +135,8 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
     ...(ChatComponent ? { ChatComponent } : {}),
     ...(GreetingComponent ? { GreetingComponent } : {}),
     ...(faviconUrl === false ? {} : { faviconTemplate: faviconUrl ?? DEFAULT_FAVICON_URL }),
+    ...(fileViewers.length > 0 ? { fileViewers } : {}),
+    ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
     ...(UserMessageActions ? { UserMessageActions } : {}),
     ...(AssistantMessageActions ? { AssistantMessageActions } : {}),
     ...(Object.keys(toolRenderersByAgent).length > 0 ? { toolRenderersByAgent } : {}),
@@ -201,6 +236,9 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
         result.docs.map(({ id, metadata, parts, role }) => ({ id, metadata, parts, role })),
       )}
       initialSelection={initialSelection}
+      initialSummaries={messageSummaries(
+        result.docs as { summaries?: Record<string, string> | null }[],
+      )}
       {...componentProps}
     />
   );

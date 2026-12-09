@@ -1,6 +1,6 @@
 import type { RawVerb, Verb } from '../command.js';
 import type { DojoClient, DojoUser } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { needsSignIn, ShareError } from '../error.js';
 import type { DojoIO } from '../io.js';
 import { dojoProgram, done } from '../io.js';
 import { listWorkspaces } from '../workspaces.js';
@@ -31,12 +31,21 @@ export const account: Record<string, Verb | RawVerb> = {
       const user = await dojo().currentUser();
 
       if (!user && io.env.FROGBOT_DOJO_TOKEN) {
-        throw new ShareError(`Dojo didn't accept FROGBOT_DOJO_TOKEN at ${dojo().url}.`);
+        throw new ShareError(
+          `Dojo didn't accept FROGBOT_DOJO_TOKEN at ${dojo().url}.`,
+          needsSignIn,
+          {
+            code: 'NOT_SIGNED_IN',
+            needs: 'sign-in',
+          },
+        );
       }
 
       if (!user) {
         throw new ShareError(
           `Not signed in to ${dojo().url}. Run ${dojoProgram(io.program)} login.`,
+          needsSignIn,
+          { code: 'NOT_SIGNED_IN', needs: 'sign-in' },
         );
       }
 

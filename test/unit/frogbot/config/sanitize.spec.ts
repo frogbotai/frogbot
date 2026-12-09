@@ -4439,6 +4439,16 @@ describe('frogbot sanitize', () => {
       ).toThrow("Channel 'channel' is mounted by agents 'support' and 'sales'");
     });
 
+    it('rejects an agent chat detail outside the three levels', () => {
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, chat: { detail: 'loud' } }] } as never)),
+      ).toThrow("[frogbot] Agent 'support' chat.detail must be 'verbose', 'normal' or 'focus'.");
+
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, chat: { detail: 'focus' } }] })),
+      ).not.toThrow();
+    });
+
     it('rejects a non-object agent profile', () => {
       expect(() =>
         sanitize(makeConfig({ ai, agents: [{ ...agent, profile: 'Ada' }] } as never)),
@@ -4820,6 +4830,30 @@ describe('frogbot sanitize', () => {
       expect((payloadConfig.admin?.components as any).chat.toolComponents).toEqual({
         sales: { search_web: '/AppCard' },
         support: { search_web: '/PieceCard' },
+      });
+    });
+
+    it('projects which tool components can open in the side panel', async () => {
+      const result = sanitize(
+        makeConfig({
+          ai,
+          agents: [
+            {
+              ...agent,
+              tools: [
+                makeTool('browser', { component: '/Browser', panel: 'auto' }),
+                makeTool('chart', { component: '/Chart', panel: true }),
+                makeTool('headless', { panel: true }),
+              ],
+            },
+          ],
+        }),
+      );
+
+      const payloadConfig = await result._internal.payloadConfig;
+
+      expect((payloadConfig.admin?.components as any).chat.toolPanels).toEqual({
+        support: { browser: 'auto', chart: true },
       });
     });
 
@@ -5488,6 +5522,17 @@ describe('frogbot sanitize', () => {
           }),
         ),
       ).toThrow("[frogbot] Agent 'support' tools must be an array when configured.");
+    });
+
+    it('rejects an unknown promptCache.ttl', () => {
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, promptCache: { ttl: '10m' as never } }],
+          }),
+        ),
+      ).toThrow("[frogbot] Agent 'support' promptCache.ttl must be 'auto', '5m' or '1h'.");
     });
 
     it('rejects an empty stopWhen array', () => {

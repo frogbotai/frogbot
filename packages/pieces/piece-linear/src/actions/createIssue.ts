@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { teamId } from '../config.js';
@@ -19,6 +20,15 @@ const output = z.object({ success: z.boolean(), lastSyncId: z.number().optional(
 
 export const createIssue = defineAction({
   slug: 'createIssue',
+  label: { en: 'Create issue' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created Linear issue ${title}`,
+          'created a Linear issue',
+        )
+      : `created ${calls.length} Linear issues`,
   description: 'Create an issue in a Linear team.',
   input: inputSchema,
   output,

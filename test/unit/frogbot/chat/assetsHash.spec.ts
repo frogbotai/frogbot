@@ -131,7 +131,7 @@ describe('chat assets content hash', () => {
         errors: [
           {
             path: 'file',
-            message: "scan.docx couldn't be read: it isn't a valid Word or Excel file.",
+            message: "scan.docx couldn't be read: it isn't a valid Word, Excel or PowerPoint file.",
           },
         ],
       },

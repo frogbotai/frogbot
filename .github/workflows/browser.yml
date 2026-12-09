@@ -33,14 +33,14 @@ jobs:
             projects: --project custom-field --project blank --project chat-assets
             browsers: chromium
           - group: apps
-            projects: --project crm --project dojo --project asana --project forms
+            projects: --project crm --project dojo --project asana --project forms --project deep-research
             browsers: chromium
           - group: sign-in
             projects: >-
               --project rich-text --project live-preview --project plugin-seo
               --project plugin-import-export --project sign-in-two-factor --project linked-accounts
               --project sign-in-passwords --project sign-in-only --project first-user-blank
-              --project first-user-fields
+              --project first-user-fields --project roles-synced
             browsers: chromium
           # Sign-in setup projects run in Chromium. chat-assets-webkit runs after chat-assets and
           # chat-assets-firefox on the same server, so its group needs all three browsers.

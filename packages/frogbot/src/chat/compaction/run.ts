@@ -2,12 +2,23 @@ import type { LanguageModelMiddleware, ModelMessage, ToolSet, UIMessage } from '
 import { generateId } from 'ai';
 import { convertToLanguageModelPrompt, createDefaultDownloadFunction } from 'ai/internal';
 
+import type { TurnContext, TurnContextFilter } from '../../agents/context/store.js';
+import { actorKey, contextActor, resolveTurnContexts } from '../../agents/context/store.js';
+import type { CacheTtl } from '../../agents/promptCache.js';
+import {
+  cacheTtl,
+  coreBreakpoints,
+  markLastMessage,
+  withoutAnyCacheControl,
+} from '../../agents/promptCache.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { resolveModelInputs } from '../../ai/modelInputs.js';
 import type { SanitizedAIConfig } from '../../ai/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
+import type { CompactionInput } from '../../memory/agent.js';
+import type { MemoryCompactionTurn } from '../../memory/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { toAgentModelMessages } from '../../uploads/toAgentModelMessages.js';
 import { toModelInput } from '../../uploads/toModelInput.js';
@@ -16,7 +27,7 @@ import { compactionCeiling } from './ceiling.js';
 import { checkpointMessage } from './checkpoint.js';
 import { estimateModelMessages, estimateUIMessages } from './estimate.js';
 import type { CompactionPartData } from './history.js';
-import { beforeLatestCompaction, compactedHistory, withCheckpoint } from './history.js';
+import { beforeLatestCompaction, compactedHistory, replayHistory } from './history.js';
 import { isOverflowError } from './overflow.js';
 import type { CompactedHistory } from './split.js';
 import { lastIndex, splitHistory } from './split.js';
@@ -49,9 +60,19 @@ export type CompactionRun = {
   /** The step's messages after the prefix. */
   rest: ModelMessage[];
   shape: (messages: ModelMessage[]) => ModelMessage[];
+  /** Started with the messages about to be summarized, before the summary is requested. */
+  beforeCompaction?: (input: CompactionInput) => void;
+  /** The turn contexts in the history, by message ID, so a compaction replays them without reading them again. */
+  contexts?: Map<string, TurnContext>;
+  /** Which recalled lines a compaction replays: only those from scopes the run can read, and not stale. */
+  replay?: Omit<TurnContextFilter, 'baseline'>;
+  /** Builds the chat's new baseline after a compaction, returning the text of each system message, in order. */
+  rebuild?: () => Promise<string[]>;
   step: number;
   model: string;
   overflowRetried: boolean;
+  /** The run's base prompt cache TTL, which the overflow retry's breakpoint keeps. */
+  cacheTtl: CacheTtl;
 };
 
 type MeasuredStep = {
@@ -66,6 +87,8 @@ export function createCompactionRun({
   tools,
   options,
   abortSignal,
+  beforeCompaction,
+  cacheTtl = '5m',
 }: {
   req: FrogBotRequest;
   chatId: DocID;
@@ -73,8 +96,11 @@ export function createCompactionRun({
   tools: ToolSet;
   options: CompactionOptions;
   abortSignal?: AbortSignal;
+  beforeCompaction?: CompactionRun['beforeCompaction'];
+  cacheTtl?: CacheTtl;
 }): CompactionRun {
   return {
+    ...(beforeCompaction ? { beforeCompaction } : {}),
     req,
     chatId,
     config,
@@ -90,7 +116,16 @@ export function createCompactionRun({
     step: 0,
     model: '',
     overflowRetried: false,
+    cacheTtl,
   };
+}
+
+function retryMessages(run: CompactionRun): ModelMessage[] {
+  const shaped = run.shape([...run.prefix!, ...run.rest]);
+
+  return coreBreakpoints(shaped).tail
+    ? markLastMessage(shaped, cacheTtl(shaped, run.cacheTtl))
+    : shaped.map(withoutAnyCacheControl);
 }
 
 /**
@@ -168,11 +203,20 @@ export async function compact(
 
   try {
     const { inputs, provider } = resolveModelInputs({ config: run.config, model: run.model });
+    const older = await convert(run, split.older);
+
+    run.beforeCompaction?.({
+      chatId: run.chatId,
+      ...(run.abortSignal ? { abortSignal: run.abortSignal } : {}),
+      messages: older,
+      turns: () => compactionTurns(run, split.older),
+    });
+
     const summary = await summarize({
       req: run.req,
       model: run.model,
       messages: toModelInput({
-        messages: await convert(run, split.older),
+        messages: older,
         inputs,
         provider,
         hashes: new Map(),
@@ -186,7 +230,19 @@ export async function compact(
       messages: split.kept,
     };
 
-    run.prefix = await convert(run, withCheckpoint(run.history));
+    run.prefix = resolveTurnContexts(
+      await convert(
+        run,
+        await replayHistory({
+          req: run.req,
+          chatId: run.chatId,
+          history: run.history,
+          ...(run.contexts ? { contexts: run.contexts } : {}),
+        }),
+      ),
+      run.replay ?? { readable: new Set() },
+    );
+
     run.prefixSent = false;
 
     emit({
@@ -243,9 +299,19 @@ export function overflowRetry(run: CompactionRun): LanguageModelMiddleware {
       if (!(await compact(run, 'auto'))) throw error;
 
       const first = prompt.findIndex(({ role }) => role !== 'system');
-      const system = first < 0 ? prompt : prompt.slice(0, first);
+      const stale = first < 0 ? prompt : prompt.slice(0, first);
+      const instructions = (await run.rebuild?.()) ?? [];
+      const system = stale.map((message, index) =>
+        message.role === 'system' && instructions[index] !== undefined
+          ? { ...message, content: instructions[index] }
+          : message,
+      );
+
       const messages = await convertToLanguageModelPrompt({
-        prompt: { instructions: undefined, messages: run.shape([...run.prefix!, ...run.rest]) },
+        prompt: {
+          instructions: undefined,
+          messages: retryMessages(run),
+        },
         supportedUrls: await supportedUrls,
         download: createDefaultDownloadFunction(),
         abortSignal: run.abortSignal,
@@ -288,6 +354,51 @@ function convert(run: CompactionRun, messages: UIMessage[]): Promise<ModelMessag
     tools: run.tools,
     onUnavailable: 'marker',
   });
+}
+
+async function compactionTurns(
+  run: CompactionRun,
+  messages: UIMessage[],
+): Promise<MemoryCompactionTurn[]> {
+  const ids = messages.flatMap(({ id, role }) => (role === 'user' ? [id] : []));
+  const { docs } = await run.req.frogbot.find({
+    collection: messagesConfig(run.req).messagesSlug,
+    where: { and: [{ chat: { equals: run.chatId } }, { id: { in: ids } }] },
+    select: { author: true },
+    pagination: false,
+    depth: 0,
+    req: run.req,
+    overrideAccess: true,
+  });
+
+  const authors = new Map(
+    (docs as Pick<TurnMessageDocument, 'id' | 'author'>[]).map(({ id, author }) => [
+      String(id),
+      author ?? null,
+    ]),
+  );
+
+  const groups = messages.reduce<UIMessage[][]>((turns, message) => {
+    if (message.role === 'user' || turns.length === 0) turns.push([]);
+
+    turns.at(-1)!.push(message);
+
+    return turns;
+  }, []);
+
+  const actor = contextActor(run.req);
+
+  return Promise.all(
+    groups.map(async (group) => {
+      const author = authors.get(group[0].id) ?? null;
+
+      return {
+        author,
+        own: author !== null && actor !== undefined && actorKey(author) === actor,
+        messages: await convert(run, group),
+      };
+    }),
+  );
 }
 
 async function estimate({

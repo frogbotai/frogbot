@@ -203,4 +203,50 @@ describe('syncSchema on a SQLite file', () => {
     expect(tables(db)).toEqual(expect.arrayContaining(search));
     expect(count(db, 'SELECT count(*) FROM payload_migrations')).toBe(0);
   });
+
+  it('builds the search tables of an index added to a collection whose table is unchanged', async () => {
+    const db = join(dir, 'search-added.db');
+    const articles: CollectionConfig = { slug: 'articles', fields: [title] };
+
+    expect(await sync(db, [articles])).toMatchObject({ ok: true });
+
+    const conn = new DatabaseSync(db);
+
+    conn.prepare('INSERT INTO articles (title) VALUES (?)').run('Pelican pricing');
+    conn.close();
+
+    expect(
+      await sync(db, [{ ...articles, search: { titles: { lexical: { fields: ['title'] } } } }]),
+    ).toMatchObject({ ok: true });
+    expect(tables(db).some((name) => name.startsWith('frogbot_search_'))).toBe(true);
+    expect(count(db, 'SELECT count(*) FROM articles')).toBe(1);
+  });
+
+  it('drops the search tables of a removed index, and rebuilds them from the rows when it comes back', async () => {
+    const db = join(dir, 'search-removed.db');
+    const articles: CollectionConfig = { slug: 'articles', fields: [title] };
+    const indexed = { ...articles, search: { titles: { lexical: { fields: ['title'] } } } };
+    const searchTables = () => tables(db).filter((name) => name.startsWith('frogbot_search_'));
+
+    expect(await sync(db, [indexed])).toMatchObject({ ok: true });
+
+    const conn = new DatabaseSync(db);
+
+    conn.prepare('INSERT INTO articles (title) VALUES (?)').run('Pelican pricing');
+    conn.close();
+
+    expect(await sync(db, [{ ...articles, fields: [title, company] }])).toMatchObject({ ok: true });
+    expect(searchTables()).toEqual([]);
+    expect(columns(db, 'articles').map((c) => c.name)).toContain('company');
+    expect(count(db, 'SELECT count(*) FROM articles')).toBe(1);
+
+    expect(await sync(db, [indexed])).toMatchObject({ ok: true });
+    expect(searchTables().length).toBeGreaterThan(0);
+    expect(
+      count(
+        db,
+        "SELECT count(*) FROM frogbot_search_articles_titles_fts WHERE frogbot_search_articles_titles_fts MATCH 'pelican'",
+      ),
+    ).toBe(1);
+  });
 });

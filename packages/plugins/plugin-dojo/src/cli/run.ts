@@ -23,7 +23,7 @@ import { shareFiles } from './files.js';
 import type { ShareFlags } from './flags.js';
 import { parseShareArgs } from './flags.js';
 import { dojoProgram, say } from './io.js';
-import type { LiveKeys } from './keys.js';
+import type { ComparedKeys, LiveKeys } from './keys.js';
 import { chooseFirstKeys, compareLiveKeys } from './keys.js';
 import type { AppLink } from './link.js';
 import { linkPath, readLink, writeLink } from './link.js';
@@ -150,11 +150,11 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
       say(io, "[frogbot] Keys left out: only the app's owners manage its keys on Dojo.");
     }
 
-    const keys = editor
-      ? []
+    const { send: keys, keptLive }: ComparedKeys = editor
+      ? { send: [], keptLive: [] }
       : link
         ? await laterKeys({ dojo, io, appId, keys: localKeys, updateKeys: flags.updateKeys })
-        : firstKeys;
+        : { send: firstKeys, keptLive: [] };
 
     const secret = fileEnv.FROGBOT_SECRET ?? io.env.FROGBOT_SECRET;
 
@@ -224,7 +224,7 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
 
     if (build.url) say(io, build.url);
 
-    return { appId, url: build.url ?? null, shareLink };
+    return { appId, url: build.url ?? null, shareLink, keysKeptLive: keptLive };
   } finally {
     await archive?.remove();
     await data?.dispose();
@@ -348,11 +348,17 @@ async function createApp({
   );
 
   if (!created.ok) {
-    const stop = await dojoStop(created.clone(), "Dojo couldn't create the app");
+    const stop = await dojoStop(
+      created.clone(),
+      "Dojo couldn't create the app",
+      created.status === 409 ? ' Rerun with --name <another name>.' : '',
+    );
 
     if (nameTaken(created.status, (await dojoError(created)).body)) {
       throw new ShareError(
         `The name "${slug}" is taken on Dojo. Rerun with --name <another name>.`,
+        1,
+        { code: 'name_taken', status: created.status },
       );
     }
 
@@ -380,8 +386,8 @@ async function laterKeys({
   appId: string | number;
   keys: EnvKey[];
   updateKeys: boolean;
-}): Promise<EnvKey[]> {
-  if (keys.length === 0) return [];
+}): Promise<ComparedKeys> {
+  if (keys.length === 0) return { send: [], keptLive: [] };
 
   const response = await dojo.request(`/api/apps/${segment(appId)}/keys`);
 

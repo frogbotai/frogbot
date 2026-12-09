@@ -44,7 +44,7 @@ export default buildConfig({
 | `afterAccountMenu` | `FrogBotComponent[]` | `[]` | Account menu items below Settings. |
 | `settingsMenu` | `FrogBotComponent[]` | `[]` | Account menu items after `afterAccountMenu`. |
 | `logout` | `{ Button?: FrogBotComponent }` | Built-in Log out item | `Button` replaces the account menu's Log out item. |
-| `chat` | `{ Chat?, Greeting?, AssistantMessageActions?, UserMessageActions? }` | Built-in chat components | Admin chat slots; each value is a `FrogBotComponent`. See [Chat](#chat). |
+| `chat` | `{ Chat?, Greeting?, AssistantMessageActions?, UserMessageActions?, fileViewers? }` | Built-in chat components | Admin chat slots; each value is a `FrogBotComponent`. See [Chat](#chat). |
 | `graphics` | `{ Icon?: FrogBotComponent, Logo?: FrogBotComponent }` | FrogBot head mark and wordmark | `Icon` replaces the compact mark in navigation. `Logo` replaces the full mark on the login page and the empty-chat greeting fallback. |
 | `Nav` | `FrogBotComponent` | FrogBot sidebar | Replaces the complete sidebar navigation. See [Replace the sidebar](/admin/admin-navigation#replace-the-sidebar). |
 | `navItems` | `NavItem[] \| NavItemsFunction` | `[]` | Links above your collections, or a function of the current page that returns them. See [Links that depend on the page](/admin/admin-navigation#links-that-depend-on-the-page). |
@@ -60,6 +60,7 @@ The `chat` slots are:
 | `Greeting` | `FrogBotComponent` | Built-in greeting | Replaces the empty-chat greeting. It receives `avatar`, `logo`, `name`, and `userName`. |
 | `AssistantMessageActions` | `FrogBotComponent` | Built-in actions | Replaces the controls under assistant messages. |
 | `UserMessageActions` | `FrogBotComponent` | Built-in actions | Replaces the controls under user messages. |
+| `fileViewers` | `ChatFileViewerConfig[]` | `[]` | Viewers for files opened in the chat's side panel, tried before the built-in ones. See [File viewers](/chat/side-panel#file-viewers). |
 
 See [Chat persistence](/chat/overview#customize-admin-chat-components) for the props each chat slot receives. See [Custom Providers](./custom-providers), [Custom Views](./custom-views), and [Dashboard](./dashboard) for those larger extension points.
 

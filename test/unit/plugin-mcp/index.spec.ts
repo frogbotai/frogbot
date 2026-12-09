@@ -109,9 +109,11 @@ function returning(slug: string, value: unknown): Tool {
 function call(tool: { handler: (args: never) => unknown }, input: unknown = {}) {
   const frogbot = { config: {} };
   const req = { payload: {}, frogbot };
-  const result = tool.handler({ input, req } as never);
+  const controller = new AbortController();
+  const serverContext = { mcpReq: { signal: controller.signal } };
+  const result = tool.handler({ input, req, serverContext } as never);
 
-  return { frogbot, req, result: Promise.resolve(result) };
+  return { frogbot, req, controller, result: Promise.resolve(result) };
 }
 
 describe('MCP plugin tools', () => {
@@ -137,9 +139,25 @@ describe('MCP plugin tools', () => {
     await expect(result).resolves.toEqual({ content: [{ type: 'text', text: 'hi' }] });
     expect(echo.execute).toHaveBeenCalledWith(
       { text: 'hi' },
-      { req, agent: { slug: 'mcp', runId: expect.any(String) }, overrideAccess: false },
+      {
+        req,
+        agent: { slug: 'mcp', runId: expect.any(String) },
+        overrideAccess: false,
+        abortSignal: expect.any(AbortSignal),
+      },
     );
     expect(vi.mocked(echo.execute).mock.calls[0]?.[1].agent).not.toHaveProperty('chatId');
+  });
+
+  it("passes the MCP request's signal, so a cancelled call aborts the tool", async () => {
+    const execute = vi.fn((_input: unknown, ctx: ToolCtx) => ctx.abortSignal?.aborted);
+    const { cancel } = toPayloadTools([{ ...returning('cancel', null), execute }]);
+    const { controller, result } = call(cancel);
+
+    await result;
+    controller.abort();
+
+    expect(execute.mock.calls[0]?.[1].abortSignal?.aborted).toBe(true);
   });
 
   it('gives each call its own run id', async () => {

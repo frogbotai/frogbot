@@ -1,6 +1,7 @@
 import type { ChannelThreadReference, ChatManifest, TurnState } from '@frogbotai/protocol';
 import type { ChatTransport, UIMessage } from 'ai';
 
+import type { ArtifactSaveResult, StoredArtifact } from './artifacts/types.js';
 import type { ToolPartValue } from './tool-registry.js';
 
 export type ChatId = string | number;
@@ -28,6 +29,8 @@ export type ChatPage = {
 export type ChatMessages = {
   messages: UIMessage[];
   queued: UIMessage[];
+  /** The summaries of the messages' folded runs, by run key. */
+  summaries?: Record<string, string>;
 };
 
 export type ChatRequestState = {
@@ -95,7 +98,26 @@ export type ChatPlatformAdapter = {
   ) => Promise<ToolCallSettlement>;
   setAutoApprove?: (chatId: ChatId, autoApprove: boolean) => Promise<ChatDocument>;
   uploadAttachment?: (file: File) => Promise<UploadedAttachment>;
-  readAttachment?: (id: ChatId, options: { signal: AbortSignal }) => Promise<StoredAttachment>;
+  readAttachment?: (
+    id: ChatId,
+    options: {
+      signal: AbortSignal;
+      /**
+       * `'blob'` asks for the stored bytes even when the asset also has extracted `text`, as Word,
+       * Excel and PowerPoint files do: the side panel's viewers and Download need the real file.
+       */
+      as?: 'blob';
+    },
+  ) => Promise<StoredAttachment>;
+  /** Loads an artifact for the side panel. Without it and `saveArtifact`, artifacts don't open. */
+  readArtifact?: (id: ChatId, options: { signal: AbortSignal }) => Promise<StoredArtifact>;
+  /** Saves a person's edit on top of `revision`, the one it was made from. */
+  saveArtifact?: (
+    id: ChatId,
+    change: { content: unknown; revision: number },
+  ) => Promise<ArtifactSaveResult>;
+  /** Saves a file to the app's file store, such as a document from the side panel. */
+  saveFile?: (file: File) => Promise<void>;
   transcribe?: (file: File) => Promise<string>;
   /** Turns text into audio for read aloud; the UI plays the returned blob. */
   speak?: (text: string, options: { signal: AbortSignal }) => Promise<Blob>;

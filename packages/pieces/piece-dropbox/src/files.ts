@@ -1,5 +1,5 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, findPieceFile } from 'frogbot/pieces';
+import { createPieceFile, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { SavedFile } from './schemas.js';
@@ -18,46 +18,9 @@ export async function loadFile({
   file: z.output<typeof fileReference>;
   overrideAccess: boolean;
 }): Promise<Buffer> {
-  req.signal?.throwIfAborted();
+  const doc = await readPieceFile(req, 'Dropbox', { id: file.fileId, overrideAccess });
 
-  const doc = await findPieceFile(req, 'Dropbox', {
-    id: file.fileId,
-    depth: 0,
-    req,
-    overrideAccess,
-  });
-
-  if (typeof doc.url !== 'string') throw new Error('[frogbot] File is unavailable.');
-
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const originValue = config.serverURL || req.url;
-
-  if (!originValue) throw new Error('[frogbot] File requests require a server URL.');
-
-  const origin = new URL(originValue);
-  const url = new URL(doc.url, origin);
-
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new Error('[frogbot] File URL is invalid.');
-  }
-
-  const headers = new Headers();
-
-  if (url.origin === origin.origin) {
-    for (const name of ['authorization', 'cookie']) {
-      const value = req.headers.get(name);
-
-      if (value) headers.set(name, value);
-    }
-  }
-
-  const timeout = AbortSignal.timeout(30_000);
-  const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
-  const response = await fetch(url, { headers, redirect: 'error', signal });
-
-  if (!response.ok) throw new Error(`[frogbot] File is unavailable (${response.status}).`);
-
-  return Buffer.from(await response.arrayBuffer());
+  return doc.data;
 }
 
 export async function saveFile({
@@ -77,7 +40,6 @@ export async function saveFile({
 
   const doc = await createPieceFile(req, 'Dropbox', {
     file: { data, name, mimetype: mimeType, size: data.length },
-    req,
     overrideAccess,
   });
 

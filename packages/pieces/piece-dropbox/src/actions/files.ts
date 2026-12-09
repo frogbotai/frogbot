@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestSignal } from '../client.js';
@@ -22,9 +23,22 @@ const uploadOptions = {
 const uploadResult = metadata;
 
 function transfer<const TSlug extends string>(slug: TSlug, operation: string) {
+  const kind = slug.endsWith('File') ? 'file' : 'folder';
+  const verb = operation === 'copy_v2' ? 'Copy' : 'Move';
+  const done = operation === 'copy_v2' ? 'copied' : 'moved';
+
   return defineAction({
     slug,
-    description: `${operation === 'copy_v2' ? 'Copy' : 'Move'} a Dropbox ${slug.endsWith('File') ? 'file' : 'folder'}.`,
+    label: { en: `${verb} ${kind}` },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? quoted(
+            calls[0].input.fromPath,
+            (fromPath) => `${done} Dropbox ${kind} ${fromPath}`,
+            `${done} a Dropbox ${kind}`,
+          )
+        : `${done} ${calls.length} Dropbox ${kind}s`,
+    description: `${verb} a Dropbox ${kind}.`,
     input: transferInput,
     output: metadataResult,
     idempotent: false,
@@ -45,9 +59,20 @@ function transfer<const TSlug extends string>(slug: TSlug, operation: string) {
 }
 
 function remove<const TSlug extends string>(slug: TSlug) {
+  const kind = slug.endsWith('File') ? 'file' : 'folder';
+
   return defineAction({
     slug,
-    description: `Delete a Dropbox ${slug.endsWith('File') ? 'file' : 'folder'}.`,
+    label: { en: `Delete ${kind}` },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? quoted(
+            calls[0].input.path,
+            (path) => `deleted Dropbox ${kind} ${path}`,
+            `deleted a Dropbox ${kind}`,
+          )
+        : `deleted ${calls.length} Dropbox ${kind}s`,
+    description: `Delete a Dropbox ${kind}.`,
     input: pathInput,
     output: metadataResult,
     idempotent: false,
@@ -76,6 +101,15 @@ const createFolderInput = z.object({
 
 export const createFolder = defineAction({
   slug: 'createFolder',
+  label: { en: 'Create folder' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.path,
+          (path) => `created Dropbox folder ${path}`,
+          'created a Dropbox folder',
+        )
+      : `created ${calls.length} Dropbox folders`,
   description: 'Create an empty Dropbox folder.',
   input: createFolderInput,
   output: metadataResult,
@@ -93,6 +127,15 @@ const createTextFileInput = z.object({
 
 export const createTextFile = defineAction({
   slug: 'createTextFile',
+  label: { en: 'Create text file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.path,
+          (path) => `created Dropbox file ${path}`,
+          'created a Dropbox file',
+        )
+      : `created ${calls.length} Dropbox files`,
   description: 'Create a Dropbox file from text.',
   input: createTextFileInput,
   output: uploadResult,
@@ -122,6 +165,15 @@ const uploadFileInput = z.object({
 
 export const uploadFile = defineAction({
   slug: 'uploadFile',
+  label: { en: 'Upload file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.path,
+          (path) => `uploaded ${path} to Dropbox`,
+          'uploaded a file to Dropbox',
+        )
+      : `uploaded ${calls.length} files to Dropbox`,
   description: 'Upload a FrogBot file to Dropbox.',
   input: uploadFileInput,
   output: uploadResult,
@@ -147,6 +199,15 @@ export const uploadFile = defineAction({
 
 export const downloadFile = defineAction({
   slug: 'downloadFile',
+  label: { en: 'Download file' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.path,
+          (path) => `downloaded ${path} from Dropbox`,
+          'downloaded a Dropbox file',
+        )
+      : `downloaded ${calls.length} files from Dropbox`,
   description: 'Download a Dropbox file into FrogBot files.',
   input: pathInput,
   output: z.object({ file: savedFile }),
@@ -182,6 +243,15 @@ const temporaryLink = z
 
 export const getTemporaryLink = defineAction({
   slug: 'getTemporaryLink',
+  label: { en: 'Get temporary link' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.path,
+          (path) => `got a Dropbox link for ${path}`,
+          'got a Dropbox link',
+        )
+      : `got ${calls.length} Dropbox links`,
   description: 'Get a temporary download link for a Dropbox file.',
   input: pathInput,
   output: temporaryLink,

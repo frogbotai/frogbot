@@ -1,190 +1,152 @@
 <p align="center">
-  <a href="https://www.frogbot.ai"><img src="./.github/assets/frogbot-logo-square.svg" width="120" alt="FrogBot logo" /></a>
+  <a href="https://www.frogbot.ai"><img src="./.github/assets/frogbot-logo-square.svg" width="96" alt="FrogBot logo" /></a>
 </p>
 
 <h1 align="center">FrogBot</h1>
 
-<p align="center"><strong>The open-source lego bricks for coding agents.</strong></p>
+<p align="center"><strong>The open-source Lego bricks for coding agents.</strong></p>
 
-<p align="center">Turn vibe-coded slop into apps clients pay for.</p>
+<p align="center">Give your AI the tested parts every app needs.</p>
+
+<p align="center">
+  <a href="https://www.frogbot.ai">Website</a>
+  &nbsp;·&nbsp;
+  <a href="https://docs.frogbot.ai">Docs</a>
+  &nbsp;·&nbsp;
+  <a href="https://discord.com/invite/JBZF7syAnU">Discord</a>
+  &nbsp;·&nbsp;
+  <a href="https://cal.com/frogbotai/30min">Book a call</a>
+  &nbsp;·&nbsp;
+  <a href="./CONTRIBUTING.md">Contribute</a>
+</p>
 
 <p align="center">
   <a href="https://github.com/frogbotai/frogbot/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-green?style=flat-square" /></a>
-  &nbsp;
   <a href="https://www.npmjs.com/package/frogbot"><img alt="npm" src="https://img.shields.io/npm/v/frogbot?style=flat-square" /></a>
-  &nbsp;
   <a href="https://www.npmjs.com/package/frogbot"><img alt="npm downloads" src="https://img.shields.io/npm/dw/frogbot?style=flat-square" /></a>
-  &nbsp;
-  <a href="https://discord.com/invite/JBZF7syAnU"><img alt="Discord" src="https://img.shields.io/badge/Discord-join%20chat-5865F2?logo=discord&logoColor=white&style=flat-square" /></a>
-  &nbsp;
-  <img alt="Node" src="https://img.shields.io/badge/node-%E2%89%A524.22.3-brightgreen?style=flat-square" />
 </p>
 
-<hr/>
+<img src="./.github/readme/hero.png" width="100%" alt="A FrogBot CRM: deals on a board, and the app's assistant listing which deals close before New Year and the next step for each" />
 
-<h4 align="center">
-  <a href="#start-with-a-coding-agent"><strong>Start with a coding agent</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#templates"><strong>Templates</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#quickstart"><strong>Quickstart</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://docs.frogbot.ai"><strong>Explore the Docs</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://discord.com/invite/JBZF7syAnU"><strong>Join the Discord</strong></a>
-</h4>
-
-<hr/>
-
-## Start with a coding agent
-
-Paste this into Claude Code, Cursor, Codex, or OpenCode:
+Paste this into Claude Code, Cursor, Codex or OpenCode:
 
 ```text
 Install the frogbot skill from github.com/frogbotai/frogbot and help me build my first app.
 ```
 
-Your agent asks what the app is for, creates it, adds sample records and a login, and starts it.
+Your agent asks what the app is for, creates it, adds a login and sample records, and starts it on your computer. Every screenshot on this page is the `crm` template with its sample data, plus the short `find_deals` tool shown below.
 
-> **Coding agents:** in an empty folder, follow [skills/frogbot/reference/FIRST-APP.md](./skills/frogbot/reference/FIRST-APP.md). `create-frogbot-app` installs the [FrogBot skill](https://docs.frogbot.ai/skills/coding-agents) into the new app, so don't install it separately first.
+> **Coding agents:** in an empty folder, follow [skills/frogbot/reference/FIRST-APP.md](./skills/frogbot/reference/FIRST-APP.md). `create-frogbot-app` installs the [FrogBot skill](https://docs.frogbot.ai/skills/coding-agents) into the new app, so don't install it separately first. In an existing app, install the skill with `npx skills add frogbotai/frogbot`. Its [SKILL.md](./skills/frogbot/SKILL.md) lists every plugin and integration, so check it before you build a feature from scratch.
 
-## Templates
+## Why FrogBot
 
-Start from the app closest to yours. Every template runs on SQLite, Postgres or MongoDB, and `asana` and `crm` come with sample data you load from the dashboard.
+Ask a coding agent for a CRM and it starts from an empty folder. It writes a login page, a users table, password resets, roles, a list page and a form for every table. Ask again next week and you get a different login, built a different way, with different bugs.
 
-### `asana`
+That's where vibe-coded slop comes from. The agent can write code. It just rewrites the same parts of every app from memory, and nobody tests them.
 
-A task tracker like Asana: projects, tasks with keys such as `WEB-12` on a list, a board by status and a timeline, and a task panel with subtasks, attachments and comments.
+FrogBot is those parts, written once and tested. Your agent describes the data in one TypeScript file and snaps the bricks in. Then it spends its time on the part your client pays for.
 
-<img src="./docs/images/templates/asana.png" width="640" alt="The asana template's task board, grouped by status" />
+## Screens for every table, without a page for each
 
-```bash
-npx create-frogbot-app@latest my-app --template asana
+An app needs a table, a form, a search box and filters for every kind of record. An agent writes each one by hand, and each one breaks in its own way.
+
+With FrogBot you describe a collection once. You get a list, a board, a calendar or a timeline, plus search, filters, forms, drafts, version history and a REST API for it.
+
+<img src="./.github/readme/views.png" width="100%" alt="The CRM's activities on a month calendar: calls, meetings, a demo and an event, each linked to its deal" />
+
+[Admin views docs →](https://docs.frogbot.ai/admin/overview)
+
+## An assistant that only sees what the user can see
+
+Adding AI to an app usually means one API key that reads every row for every user.
+
+In FrogBot an agent lives in the same config file as your data. Its tools run as the person who is chatting, so the assistant reads only the records that person can read. It works with OpenAI, Anthropic, Google and 30+ other providers through the built-in [gateway](./packages/gateway).
+
+```ts
+const findDeals: Tool<typeof schema> = {
+  slug: 'find_deals',
+  description: 'Find open deals that close before a date.',
+  inputSchema: schema,
+  execute: ({ closesBefore }, ctx) =>
+    ctx.req.frogbot.find({
+      collection: 'deals',
+      where: { closeDate: { less_than: closesBefore } },
+      req: ctx.req,
+      overrideAccess: false, // the signed-in user's permissions apply
+    }),
+};
 ```
 
-### `crm`
+<img src="./.github/readme/agent.png" width="100%" alt="The CRM's assistant calling find_deals and answering with three deals, their amounts, close dates and next steps" />
 
-A CRM for a small sales team: companies with logos, contacts, a deals board from lead to won or lost, a calendar of calls and meetings, and tasks.
+[Agents and chat docs →](https://docs.frogbot.ai/chat/overview)
 
-<img src="./docs/images/templates/crm.png" width="640" alt="The crm template's deals board, from lead to won or lost" />
+## Roles in one file, not `if (user.isAdmin)` in forty
+
+Permissions an agent writes end up as checks scattered across pages and API routes. Miss one and an intern at your client can delete the pipeline.
+
+FrogBot keeps roles in one file, and the same rules apply in the admin, the API and every agent tool. In the CRM, a member can read Maya's deal but can't change it. The fields are locked, the Save button is gone, and the API answers 403.
+
+```ts
+access: {
+  read: allow('admin', 'manager', 'member'),
+  update: allow('admin', 'manager', { role: 'member', own: 'owner' }),
+  delete: allow('admin', 'manager'),
+},
+```
+
+<img src="./.github/readme/roles.png" width="100%" alt="Priya, a member, viewing a deal she doesn't own: every field is read-only and there is no Save button" />
+
+People sign in with a password, Google, Microsoft, Okta or any OpenID Connect provider, and can turn on two-factor codes.
+
+[Roles docs →](https://docs.frogbot.ai/plugins/roles) · [Sign-in docs →](https://docs.frogbot.ai/authentication/sign-in)
+
+## Comments and a change history on every record
+
+Once your client's team uses the app, someone asks who moved a deal or changed a price, and the app can't say.
+
+FrogBot adds comments with @mentions to any record, a notification inbox, and an Activity tab that shows who changed which field and when. Admins can also read a full audit log of every create, update and delete.
+
+<img src="./.github/readme/team.png" width="100%" alt="Maya mentions Sam in a comment on a deal, and Sam sees it in his notifications" />
+
+[Comments](https://docs.frogbot.ai/plugins/comments) · [Notifications](https://docs.frogbot.ai/plugins/notifications) · [Audit log](https://docs.frogbot.ai/plugins/audit-log)
+
+## The tools your client already pays for
+
+Every app ends up talking to Slack, Gmail or Stripe, and every time the agent writes a new OAuth flow.
+
+FrogBot ships 50 [pieces](./packages/pieces), including Slack, Gmail, Stripe, HubSpot, Salesforce, Notion, Xero and Zendesk. Each handles its own sign-in, and your agents and background jobs call them as tools. Jobs and cron schedules run from the same database.
+
+[Connections docs →](https://docs.frogbot.ai/connections/overview)
+
+## Online in one command
+
+```bash
+npx frogbot deploy
+```
+
+That puts the app on Dojo, FrogBot's hosting. You can deploy the same app to Docker, Fly, AWS, Google Cloud or Azure instead. The code is MIT licensed, so it's yours either way.
+
+[Deployment docs →](https://docs.frogbot.ai/deployment/overview)
+
+## Start from a template
+
+| [`asana`](./templates/asana)                                                                      | [`crm`](./templates/crm)                                                                       | [`gateway`](./templates/gateway)                                                                     | [`blank`](./templates/blank)                                                                     |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| <img src="./docs/images/templates/asana.png" width="220" alt="The asana template's task board" /> | <img src="./docs/images/templates/crm.png" width="220" alt="The crm template's deals board" /> | <img src="./docs/images/templates/gateway.png" width="220" alt="The gateway template's dashboard" /> | <img src="./docs/images/templates/blank.png" width="220" alt="The blank template's dashboard" /> |
+| Projects, tasks, a board and a timeline                                                           | Companies, contacts, deals and a calendar                                                      | One AI API for your team, with budgets                                                               | Users, uploads and the admin                                                                     |
+| `--template asana`                                                                                | `--template crm`                                                                               | `--template gateway`                                                                                 | `--template blank`                                                                               |
 
 ```bash
 npx create-frogbot-app@latest my-app --template crm
-```
-
-### `gateway`
-
-An AI gateway for your team: one OpenAI- and Anthropic-compatible API on your own provider keys, an API key per person, budgets and usage. Admins add people; users can't.
-
-<img src="./docs/images/templates/gateway.png" width="640" alt="The gateway template's dashboard, with the base URL, default model and a curl example" />
-
-```bash
-npx create-frogbot-app@latest my-app --template gateway
-```
-
-### `blank`
-
-Users, file uploads and the admin panel, ready for your own collections.
-
-<img src="./docs/images/templates/blank.png" width="640" alt="The blank template's dashboard" />
-
-```bash
-npx create-frogbot-app@latest my-app --template blank
-```
-
-See [Templates](https://docs.frogbot.ai/getting-started/templates) for what each one includes and how its sample data loads.
-
-## Quickstart
-
-You need Node.js 24.22.3 or newer. An AI provider key is optional: the CLI asks for one, and you can add it to `.env` later. Create and boot a project from a [template](#templates), or leave out `--template` and the CLI asks:
-
-```bash
-npx create-frogbot-app@latest my-app --template asana
 cd my-app
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to create your admin account, view your collections, and open **Chats** to talk to your agent. See [Installation](https://docs.frogbot.ai/getting-started/installation) for every CLI flag.
+You need Node.js 24.22.3 or newer. Open [http://localhost:3000](http://localhost:3000), create your admin account, and load the sample data from the dashboard. See [Templates](https://docs.frogbot.ai/getting-started/templates) and [Installation](https://docs.frogbot.ai/getting-started/installation).
 
-## How it works
-
-Everything lives in one typed configuration file—database collections, Admin UI views, AI providers, tools, and agents:
-
-```ts
-// frogbot.config.ts
-import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { buildConfig } from 'frogbot';
-import type { Tool } from 'frogbot';
-import { z } from 'zod';
-
-const lookupDealSchema = z.object({
-  dealId: z.string().describe('The deal ID to look up.'),
-});
-
-const lookupDeal: Tool<typeof lookupDealSchema> = {
-  slug: 'lookup_deal',
-  description: 'Fetch a deal record using the signed-in user permissions.',
-  inputSchema: lookupDealSchema,
-  execute: ({ dealId }, ctx) =>
-    ctx.req.frogbot.findByID({
-      collection: 'deals',
-      id: dealId,
-      req: ctx.req,
-      overrideAccess: false,
-    }),
-};
-
-export default buildConfig({
-  secret: process.env.FROGBOT_SECRET!,
-  db: sqliteAdapter({ client: { url: 'file:./frogbot.db' } }),
-  collections: [
-    {
-      slug: 'deals',
-      fields: [
-        { name: 'title', type: 'text', required: true },
-        {
-          name: 'stage',
-          type: 'select',
-          options: ['lead', 'qualified', 'proposal', 'won'],
-          defaultValue: 'lead',
-        },
-        { name: 'value', type: 'number' },
-      ],
-    },
-  ],
-  ai: {
-    providers: {
-      openai: {},
-    },
-  },
-  agents: [
-    {
-      slug: 'assistant',
-      model: 'openai/gpt-6.1-terra',
-      instructions: 'You are FrogBot, a concise sales and operations assistant.',
-      tools: [lookupDeal],
-      access: ({ req }) => !!req.user,
-    },
-  ],
-});
-```
-
-Boot locally with `frogbot dev`, generate end-to-end TypeScript types with `frogbot generate:types`, or put it online in one command with `npx frogbot deploy`.
-
-## Features
-
-- **Full data layer & Admin UI** — collections, fields, auth, access control, versions, drafts, and hooks, with instant Table, Kanban board, and Calendar views
-- **Config-first AI agents** — typed [Zod](https://zod.dev) tool schemas, per-agent and per-request access control functions, and server-owned chat history
-- **Automatic REST & streaming endpoints** — every agent (`POST /api/agents/:slug`) and collection (`/api/:slug`) gets instant HTTP endpoints with JSON and SSE streaming
-- **Embeddable MIT AI gateway** — route to OpenAI, Anthropic, Google, and 30+ more providers through one self-hosted [AI gateway](./packages/gateway)
-- **40+ native OAuth pieces & chat channels** — connect Slack, Discord, Linear, GitHub, Teams, Telegram, Gmail, Stripe, Notion, Xero, and more with managed OAuth and human-in-the-loop channel approvals
-- **Durable jobs & schedules** — background queues, cron schedules, retries, and workers backed by your database
-- **Single-command type generation** — `frogbot generate:types` produces end-to-end TypeScript types for your collections, agents, and pieces
-- **Own & deploy anywhere** — MIT licensed; swap SQLite, Postgres, or MongoDB and S3/R2/GCS/Azure/Vercel Blob adapters anytime, or deploy in one command with `npx frogbot deploy`
-
-## Packages
-
-This monorepo publishes the following packages:
+<details>
+<summary><strong>All packages</strong></summary>
 
 | Package                                                      | Description                                                                                       |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
@@ -245,37 +207,19 @@ See [`packages/pieces`](./packages/pieces) for all 40+ native integrations, incl
 | [`@frogbotai/transformer-sharp`](./packages/transformer-sharp)     | Image resizing and optimization (Sharp)                                            |
 | [`@frogbotai/live-preview`](./packages/live-preview)               | Live preview core (`@frogbotai/live-preview-react`, `@frogbotai/live-preview-vue`) |
 
-## Development
+</details>
+
+## Contributing
+
+Read [CONTRIBUTING.md](./CONTRIBUTING.md), keep changes focused, and make sure `pnpm check` and the relevant tests pass. To work on FrogBot itself:
 
 ```bash
 pnpm install
 pnpm build
-pnpm test
+pnpm test:unit <file>
 ```
 
-Integration tests run against real databases via Docker:
-
-```bash
-pnpm docker:start
-pnpm test:int:sqlite   # or test:int:pg / test:int:mongo
-```
-
-Requires Node ≥ 24.22.3 and [pnpm](https://pnpm.io).
-
-## Examples
-
-[`examples/`](./examples) shows other ways to set up FrogBot, such as the smallest possible config and Tailwind CSS in admin components.
-
-## Contributing
-
-Contributions are welcome! Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a PR, keep changes focused, and make sure `pnpm check` and relevant tests pass.
-
-## Need help?
-
-- [Documentation](https://docs.frogbot.ai)
-- [Discord](https://discord.com/invite/JBZF7syAnU)
-- [GitHub Issues](https://github.com/frogbotai/frogbot/issues)
-- [GitHub Discussions](https://github.com/frogbotai/frogbot/discussions)
+Questions go to [Discord](https://discord.com/invite/JBZF7syAnU), [Issues](https://github.com/frogbotai/frogbot/issues) or [Discussions](https://github.com/frogbotai/frogbot/discussions). If FrogBot saves you a weekend, a star helps other builders find it.
 
 ## License
 

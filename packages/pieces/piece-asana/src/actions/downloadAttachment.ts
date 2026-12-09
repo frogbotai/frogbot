@@ -18,6 +18,11 @@ const savedFile = z.object({
 
 export const downloadAttachment = defineAction({
   slug: 'downloadAttachment',
+  label: { en: 'Download attachment' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'downloaded an Asana attachment'
+      : `downloaded ${calls.length} Asana attachments`,
   description:
     'Save an Asana-hosted attachment into FrogBot files, as the caller. Files stored elsewhere (Google Drive, Dropbox, Box…) are not copied: file is null and link points at them.',
   input: z.object({ attachmentGid: gid('Attachment') }),
@@ -65,7 +70,6 @@ export const downloadAttachment = defineAction({
 
     const doc = await createPieceFile(req, 'Asana', {
       file: { data, mimetype: mimeType, name, size: data.length },
-      req,
       overrideAccess,
     });
 

@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { notionId } from '../config.js';
@@ -16,6 +17,11 @@ const findPageOutput = z.array(notionObject);
 
 export const findDatabaseItem = defineAction({
   slug: 'findDatabaseItem',
+  label: { en: 'Find database item' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'searched a Notion database'
+      : `searched Notion databases ${calls.length} times`,
   description: 'Find database items by fields.',
   input: z.object({ databaseId: notionId, fields: z.record(z.string(), z.unknown()) }),
   output: findDatabaseItemOutput,
@@ -47,6 +53,9 @@ export const findDatabaseItem = defineAction({
 
 export const getBlockContent = defineAction({
   slug: 'getBlockContent',
+  label: { en: 'Get block content' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'read a Notion page' : `read ${calls.length} Notion pages`,
   description: 'Retrieve page or block children.',
   input: z.object({ parentId: notionId, depth: z.number().int().min(1).default(1) }),
   output: blockContentOutput,
@@ -80,6 +89,9 @@ export const getBlockContent = defineAction({
 
 export const retrieveDatabase = defineAction({
   slug: 'retrieveDatabase',
+  label: { en: 'Retrieve database' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Notion database' : `got ${calls.length} Notion databases`,
   description: 'Retrieve a database structure.',
   input: z.object({ databaseId: notionId }),
   output: notionObject,
@@ -96,6 +108,11 @@ export const retrieveDatabase = defineAction({
 
 export const getPageComments = defineAction({
   slug: 'getPageComments',
+  label: { en: 'Get page comments' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got Notion page comments'
+      : `got comments on ${calls.length} Notion pages`,
   description: 'Retrieve all comments from a page.',
   input: z.object({ pageId: notionId }),
   output: pageCommentsOutput,
@@ -113,6 +130,11 @@ export const getPageComments = defineAction({
 
 export const findPage = defineAction({
   slug: 'findPage',
+  label: { en: 'Find page' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(calls[0].input.title, (title) => `searched Notion for ${title}`, 'searched Notion')
+      : `searched Notion ${calls.length} times`,
   description: 'Find pages by title.',
   input: z.object({
     title: z.string().min(1),

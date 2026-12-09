@@ -1,5 +1,5 @@
 import { apiKeysPlugin } from '@frogbotai/plugin-api-keys';
-import { allow, hasRole, rolesPlugin } from '@frogbotai/plugin-roles';
+import { allow, rolesPlugin } from '@frogbotai/plugin-roles';
 import type { CollectionConfig, FrogBotConfig } from 'frogbot';
 import { buildConfig } from 'frogbot';
 
@@ -19,7 +19,7 @@ export const roles = rolesPlugin({
 
 export const access: NonNullable<CollectionConfig['access']> = {
   read: allow('admin', { role: 'member', own: 'owner' }),
-  update: ({ req }) => hasRole(req, 'admin', 'finance'),
+  update: allow('admin', 'finance'),
 };
 
 export const rolesConfig = buildConfig({

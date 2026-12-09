@@ -467,6 +467,22 @@ describe('frogbot deploy: the name', () => {
     await expect(stat(join(root, '.frogbot'))).rejects.toThrow();
   });
 
+  it('gives a taken name the name_taken code in the --json result', async () => {
+    const { dojo, run, signIn } = await setup();
+
+    await signIn();
+    dojo.createReply = { status: 409, body: { error: 'name_taken' } };
+
+    const result = await run(['--no-data', '--name', 'deals', '--json']);
+
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stdout().join('\n'))).toMatchObject({
+      ok: false,
+      code: 'name_taken',
+      error: 'The name "deals" is taken on Dojo. Rerun with --name <another name>.',
+    });
+  });
+
   it("keeps Payload's message for another field error on slug", async () => {
     const { dojo, run, signIn } = await setup();
 
@@ -491,6 +507,27 @@ describe('frogbot deploy: the name', () => {
     expect(result.stderr()).toEqual([
       "[frogbot] Dojo couldn't create the app: The following field is invalid: slug",
     ]);
+  });
+
+  it("adds the --name hint to Dojo's words for a retired name", async () => {
+    const { root, dojo, run, signIn } = await setup();
+    const retired =
+      '"deals" belonged to a deleted app, so no app can use it again. Choose another name.';
+
+    await signIn();
+
+    dojo.createReply = {
+      status: 409,
+      body: { errors: [{ name: 'APIError', message: retired, data: { code: 'conflict' } }] },
+    };
+
+    const result = await run(['--no-data', '--name', 'deals']);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr()).toEqual([
+      `[frogbot] Dojo couldn't create the app: ${retired} Rerun with --name <another name>.`,
+    ]);
+    await expect(stat(join(root, '.frogbot'))).rejects.toThrow();
   });
 });
 

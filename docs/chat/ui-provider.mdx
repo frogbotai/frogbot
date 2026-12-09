@@ -47,13 +47,16 @@ The REST adapter reads renamed chat, message, and asset collection slugs from `/
 | `children` | `ReactNode` | Required | The components that use the chat context. |
 | `toolRenderers` | `ToolRenderer[]` | `[]` | Custom renderers for tool calls. See [Register tools and artifacts](/chat/ui-registries). |
 | `dataRenderers` | `DataRenderer[]` | `[]` | Custom renderers for `data-<kind>` message parts. See [Data renderer options](/chat/ui-registries#data-renderer-options). |
-| `artifactKinds` | `ArtifactRegistryItem[]` | `[]` | Artifact kinds the chat can render. See [Register tools and artifacts](/chat/ui-registries#artifact-options). |
-| `artifactPersistence` | `ArtifactPersistence` | — | `load` and `save` functions for artifacts. See [Register tools and artifacts](/chat/ui-registries#artifact-options). |
+| `artifactKinds` | `Record<string, ComponentType<ArtifactViewProps>>` | `{}` | The component that shows each [artifact kind](/chat/artifacts#build-a-kind) in the side panel, by slug: `{ document: DocumentArtifact }`. |
 | `commands` | `ComposerCommand[]` | No commands | `/` commands the composer offers. See [Command options](/chat/ui-registries#command-options). |
 | `mentionSources` | `MentionSource[]` | No mentions | Where `@` mentions come from. See [Mention source options](/chat/ui-registries#mention-source-options). |
 | `composerFeatures` | `ComposerFeature[]` | `defaultComposerFeatures` | The composer's features. A list replaces the defaults. See [Composer feature options](/chat/ui-registries#composer-feature-options). |
+| `detail` | `'verbose' \| 'normal' \| 'focus'` | Each agent's `chat.detail` | How much of a turn's work every `<Chat>` under the provider shows. See [Detail levels](/chat/overview#detail-levels). A `<Chat detail>`, and the level the person saved on their account page, win over it. |
 | `composerHistory` | `ComposerHistoryStorage` | `localStorage` | Where sent prompts are kept for Up and Down. See [Composer history storage options](/chat/ui-registries#composer-history-storage-options). |
 | `faviconUrl` | `(pageUrl: string) => string \| undefined` | — | The site icon `LinkList` shows for a page when its row has no `favicon`, or that icon fails. Without either, or when this returns `undefined` or the image fails, the row shows the host's first letter. The admin chat sets it from [`admin.chat.faviconUrl`](/chat/overview#site-icons-in-link-rows). See [Link lists](/chat/ui-registries#link-lists). |
+| `fileViewers` | `FileViewer[]` | `[]` | Viewers for files opened in the side panel, tried before the built-in ones. See [File viewers](/chat/side-panel#file-viewers). |
+| `recordPanel` | `ComponentType<{ collection, id }>` | — | Shows a record in the side panel, with its own bar. With it, a cited record opens in the panel; the admin chat passes the record panel. See [Chat side panel](/chat/side-panel). |
+| `recordFromHref` | `(href: string) => { collection, id } \| undefined` | — | The record a link in an answer points at. With `recordPanel`, a plain click on such a link opens the record in the side panel. The admin chat reads its own edit page links. |
 | `sourceHref` | `({ collection, id }) => string \| undefined` | — | The link for a record a tool cited, such as a [`searchTool`](/search/overview#search-from-an-agent) hit. Each message lists its sources under the answer; a record's title links here, and without it the title is plain text. The admin chat links to the record's edit page. |
 
 `ChatProvider` calls the adapter's `loadManifest` once per adapter and aborts it on unmount.
@@ -64,7 +67,9 @@ The REST adapter reads renamed chat, message, and asset collection slugs from `/
 | Fails | `errorContent` |
 | Resolves to `null` | `disabledContent` |
 
-`useChatProvider()` returns `{ adapter, manifest, error, loading, toolRenderers, dataRenderers, commands, mentionSources, composerFeatures, composerHistory, faviconUrl, sourceHref }`.
+`useChatProvider()` returns `{ adapter, manifest, error, loading, artifactKinds, toolRenderers, dataRenderers, commands, mentionSources, composerFeatures, composerHistory, faviconUrl, fileViewers, recordPanel, recordFromHref, sourceHref }`.
+
+A `ChatProvider` inside another inherits `fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref`, `faviconUrl` and `artifactKinds` when it doesn't set them, and with the same adapter it shares the outer provider's artifacts. A custom admin `Chat` that wraps `<Chat>` in its own provider to add `mentionSources` or `commands` keeps the admin's [side panel](/chat/side-panel) behaviour and its artifact kinds.
 
 ## REST adapter options
 
@@ -78,6 +83,7 @@ The REST adapter reads renamed chat, message, and asset collection slugs from `/
 | `chatsSlug` | `string` | From `/api/frogbot` | Chats collection slug. |
 | `messagesSlug` | `string` | From `/api/frogbot` | Messages collection slug. |
 | `assetsSlug` | `string` | From `/api/frogbot` | Chat assets collection slug. |
+| `artifactsSlug` | `string` | From `/api/frogbot` | [Artifacts](/chat/artifacts) collection slug. |
 
 The adapter reads `/api/frogbot` on each `loadManifest`, and slug lookups reuse the latest response, so a provider mount and the requests it makes share one fetch. With all three slugs and no `ChatProvider`, as in a sidebar that only lists chats, it never fetches it. `loadManifest` also reads `/api/agents` and returns `null` when chat is disabled on the server.
 
@@ -89,11 +95,11 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `loadManifest` | `({ signal }) => Promise<ChatManifest \| null>` | Required | Returns `{ defaultAgent, agents, transcribe, speak? }`, or `null` when chat is disabled. Each agent is an [agent manifest](/chat/manifest) entry with an optional `profile`. |
+| `loadManifest` | `({ signal }) => Promise<ChatManifest \| null>` | Required | Returns `{ defaultAgent, agents, transcribe, speak?, files? }`, or `null` when chat is disabled. Each agent is an [agent manifest](/chat/manifest) entry with an optional `profile`. |
 | `createTransport` | `({ agent, request, onChatId }) => ChatTransport<UIMessage>` | Required | Returns the AI SDK transport for one agent. `request()` returns `{ chatId, model, reasoning, autoApprove }` at send time; `chatId` is `undefined` for a new chat, and `autoApprove` is the Auto-approve switch, to store when the request creates the chat. Call `onChatId(chatId)` for a new chat before its stream ends. The backend behind the transport stores the turn: the UI never saves messages. |
 | `listChats` | `({ agent, page, limit }) => Promise<ChatPage>` | Required | One page of chats, newest first, as `{ docs, page, totalDocs, totalPages, hasNextPage, hasPrevPage }`. |
 | `getChat` | `(chatId) => Promise<ChatDocument>` | Required | One chat's document. |
-| `loadMessages` | `(chatId) => Promise<ChatMessages>` | Required | The chat's stored messages as `{ messages, queued }`. |
+| `loadMessages` | `(chatId) => Promise<ChatMessages>` | Required | The chat's stored messages as `{ messages, queued, summaries? }`. `summaries` holds the words of each [folded line](/chat/overview#detail-levels) by run key; the REST adapter collects them from each message's `summaries` field. Without them, lines show each tool's label and a count. |
 | `renameChat` | `(chatId, title) => Promise<ChatDocument>` | — | Without it, the Rename row action is hidden. |
 | `deleteChat` | `(chatId) => Promise<void>` | — | Without it, the Delete row action is hidden. With no rename, export or delete, rows have no menu. |
 | `exportChat` | `(chatId) => Promise<void>` | — | Shows an Export row action between Rename and Delete. The adapter saves the file; a rejected export is ignored. Without it, the Export action is hidden. |
@@ -106,7 +112,10 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 | `answerApproval` | `(agent, chatId, toolCallId, { approved, reason? }) => Promise<ToolCallSettlement>` | — | Answers a [tool approval](/chat/tool-approval) on the server. `Chat` uses it for Deny without a reason, which ends the turn; Approve and Deny with a reason go through the AI SDK's `addToolApprovalResponse`. Without it, Deny needs a reason. |
 | `setAutoApprove` | `(chatId, autoApprove) => Promise<ChatDocument>` | — | Saves the chat's [Auto-approve](/chat/tool-approval#auto-approve) switch. Without it, the switch shows only on a new chat. |
 | `uploadAttachment` | `(file) => Promise<{ id, mediaType, text? }>` | — | Stores a file and returns the ID sent in its `file-reference` part. Without it, the composer has no attach button, ignores dropped and pasted files, and keeps long pastes in the browser. |
-| `readAttachment` | `(id, { signal }) => Promise<StoredAttachment>` | — | Returns a stored file as `{ filename, mediaType, filesize?, text }` or `{ …, blob }`. Without it, a file reference shows "Attachment unavailable". |
+| `readAttachment` | `(id, { signal, as? }) => Promise<StoredAttachment>` | — | Returns a stored file as `{ filename, mediaType, filesize?, text }` or `{ …, blob }`. The side panel passes `as: 'blob'` to get the stored bytes even when the asset also has extracted text, as Word, Excel and PowerPoint files do, so its viewers and **Download** get the real file. Without it, a file reference shows "Attachment unavailable". |
+| `readArtifact` | `(id, { signal }) => Promise<StoredArtifact>` | — | Loads an [artifact](/chat/artifacts) as `{ id, kind, title, content, revision, updatedBy }`. Without it, artifacts don't open in the side panel. |
+| `saveArtifact` | `(id, { content, revision }) => Promise<ArtifactSaveResult>` | — | Saves a person's edit on top of `revision`. Returns `{ saved }`, or `{ conflict: { currentRevision, updatedBy, latestContent } }` when the artifact changed since. |
+| `saveFile` | `(file: File) => Promise<void>` | — | Saves a file to the app's [files collection](/upload/files), such as a document's **Save to Files**. Used only when `manifest.files` is `true`. |
 | `transcribe` | `(file) => Promise<string>` | — | Turns recorded audio into text. The microphone shows only with this and `manifest.transcribe`. |
 | `speak` | `(text, { signal }) => Promise<Blob>` | — | Turns text into audio for [read aloud](/chat/ui-chat#read-aloud). AI replies show the button only with this and `manifest.speak`. |
 | `buildMetadata` | `(message: UIMessage) => Record<string, unknown> \| Promise<Record<string, unknown>>` | — | Returns metadata to attach to each message the user sends or edits. |

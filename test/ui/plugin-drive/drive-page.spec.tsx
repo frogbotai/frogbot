@@ -1,0 +1,489 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  createRestDriveAdapter,
+  type DriveAdapter,
+} from '../../../packages/plugins/plugin-drive/src/client/adapter.js';
+import { DrivePage } from '../../../packages/plugins/plugin-drive/src/client/DrivePage.js';
+import { DRAG_TYPE } from '../../../packages/plugins/plugin-drive/src/client/format.js';
+import type {
+  DriveBrowseResult,
+  DriveEntry,
+} from '../../../packages/plugins/plugin-drive/src/types.js';
+
+if (!('PointerEvent' in window)) {
+  Object.defineProperty(window, 'PointerEvent', { value: MouseEvent });
+}
+
+if (!window.matchMedia) {
+  Object.defineProperty(window, 'matchMedia', {
+    value: () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+}
+
+const now = '2026-12-04T10:00:00.000Z';
+
+function entry(
+  kind: DriveEntry['kind'],
+  id: number,
+  name: string,
+  extra: Partial<DriveEntry> = {},
+): DriveEntry {
+  return { kind, id, name, updatedAt: now, owner: 1, parent: null, starred: false, ...extra };
+}
+
+function fakeAdapter(listings: Record<string, DriveBrowseResult>) {
+  const listing = (key: string): DriveBrowseResult =>
+    listings[key] ?? { breadcrumb: [], items: [], nextCursor: null };
+
+  const done = () => Promise.resolve();
+
+  return {
+    config: vi.fn(() =>
+      Promise.resolve({
+        filesSlug: 'files',
+        foldersSlug: 'folders',
+        folderField: '_h_folders',
+        usersSlug: 'users',
+        user: 1,
+        roles: [],
+      }),
+    ),
+    browse: vi.fn(({ folder, view, q }: { folder?: string; view?: string; q?: string }) =>
+      Promise.resolve(listing(q ? `q:${q}` : view ? `view:${view}` : `folder:${folder ?? ''}`)),
+    ),
+    details: vi.fn((item: { kind: 'file' | 'folder'; id: string | number }) =>
+      Promise.resolve({
+        ...entry(item.kind, Number(item.id), 'report.txt', { mimeType: 'text/plain', filesize: 5 }),
+        grants: [],
+      }),
+    ),
+    download: vi.fn(() => Promise.resolve(new Blob(['hello'], { type: 'text/plain' }))),
+    createFolder: vi.fn((name: string) => Promise.resolve(entry('folder', 99, name))),
+    upload: vi.fn((file: File) => Promise.resolve({ entry: entry('file', 100, file.name) })),
+    rename: vi.fn(done),
+    move: vi.fn(done),
+    movePreview: vi.fn(() => Promise.resolve({ gains: [], loses: [] })),
+    trash: vi.fn(done),
+    remove: vi.fn(done),
+    restore: vi.fn(done),
+    share: vi.fn(() => Promise.resolve([])),
+    mark: vi.fn(done),
+    people: vi.fn(() => Promise.resolve([])),
+  } satisfies DriveAdapter;
+}
+
+const root: DriveBrowseResult = {
+  breadcrumb: [],
+  items: [
+    entry('folder', 7, 'Plans'),
+    entry('file', 12, 'report.txt', { mimeType: 'text/plain', filesize: 5 }),
+  ],
+  nextCursor: null,
+};
+
+describe('DrivePage', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/admin/drive');
+    window.localStorage.clear();
+  });
+
+  it('lists My Drive and opens a file in the panel with its preview', async () => {
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+
+    const row = await screen.findByText('report.txt');
+
+    fireEvent.click(row);
+
+    const panel = await screen
+      .findByRole('complementary', { name: 'Drive panel' })
+      .catch(() => screen.findByLabelText('Drive panel'));
+
+    await waitFor(() =>
+      expect(adapter.details).toHaveBeenCalledWith({ kind: 'file', id: '12' }, expect.anything()),
+    );
+
+    await within(panel).findByText('hello');
+
+    expect(adapter.download).toHaveBeenCalledTimes(1);
+    expect(within(panel).getAllByText('report.txt').length).toBeGreaterThan(0);
+    expect(adapter.mark).toHaveBeenCalledWith({ kind: 'file', id: 12 }, { opened: true });
+    expect(new URL(window.location.href).searchParams.get('panel')).toBe('file:12');
+  });
+
+  it('opens a folder in the page with its breadcrumb', async () => {
+    const adapter = fakeAdapter({
+      'folder:': root,
+      'folder:7': {
+        breadcrumb: [{ id: 7, name: 'Plans' }],
+        items: [entry('file', 13, 'inside.txt')],
+        nextCursor: null,
+      },
+    });
+
+    render(<DrivePage adapter={adapter} />);
+    fireEvent.click(await screen.findByText('Plans'));
+
+    expect(await screen.findByText('inside.txt')).toBeTruthy();
+    expect(new URL(window.location.href).searchParams.get('folder')).toBe('7');
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain('Plans');
+  });
+
+  it('uploads dropped files into the folder shown, with progress', async () => {
+    const adapter = fakeAdapter({
+      'folder:7': {
+        breadcrumb: [{ id: 7, name: 'Plans' }],
+        items: [entry('file', 13, 'inside.txt')],
+        nextCursor: null,
+      },
+    });
+
+    window.history.replaceState(null, '', '/admin/drive?folder=7');
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('inside.txt');
+
+    const file = new File(['abc'], 'dropped.txt', { type: 'text/plain' });
+    const zone = screen.getByText('inside.txt').closest('.fb-dropzone') as HTMLElement;
+
+    fireEvent.dragEnter(zone, { dataTransfer: { types: ['Files'], files: [file] } });
+    fireEvent.drop(zone, { dataTransfer: { types: ['Files'], files: [file] } });
+
+    await waitFor(() =>
+      expect(adapter.upload).toHaveBeenCalledWith(file, '7', expect.any(Function)),
+    );
+
+    expect(await screen.findByText(/upload complete/)).toBeTruthy();
+  });
+
+  it('moves a row dragged onto a folder', async () => {
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+
+    const file = (await screen.findByText('report.txt')).closest('[role="row"]') as HTMLElement;
+    const folder = screen.getByText('Plans').closest('[role="row"]') as HTMLElement;
+
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      types: [DRAG_TYPE],
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? '',
+      effectAllowed: 'move',
+      dropEffect: 'move',
+    };
+
+    fireEvent.dragStart(file, { dataTransfer });
+    fireEvent.dragOver(folder, { dataTransfer });
+    fireEvent.drop(folder, { dataTransfer });
+
+    await waitFor(() => expect(adapter.move).toHaveBeenCalledWith([{ kind: 'file', id: 12 }], '7'));
+  });
+
+  it('trashes the selection with Delete and restores a folder from the trash', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({
+      'folder:': root,
+      'view:trash': {
+        breadcrumb: [],
+        items: [entry('folder', 7, 'Plans', { deletedAt: now })],
+        nextCursor: null,
+      },
+    });
+
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('Plans');
+
+    await user.click(screen.getByLabelText('Select Plans'));
+    fireEvent.keyDown(screen.getByRole('grid', { name: 'Files' }), { key: 'Delete' });
+
+    await waitFor(() => expect(adapter.trash).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+
+    await user.click(screen.getByRole('button', { name: 'Trash' }));
+    await screen.findByText('Plans');
+    await user.click(screen.getByLabelText('Select Plans'));
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => expect(adapter.restore).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+  });
+
+  it('trashes with Cmd+Backspace but not Backspace alone', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('Plans');
+    await user.click(screen.getByLabelText('Select Plans'));
+
+    const grid = screen.getByRole('grid', { name: 'Files' });
+
+    fireEvent.keyDown(grid, { key: 'Backspace' });
+
+    expect(adapter.trash).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(grid, { key: 'Backspace', metaKey: true });
+    await waitFor(() => expect(adapter.trash).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+  });
+
+  it('undoes a trash from its notice', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('Plans');
+
+    await user.click(screen.getByLabelText('Select Plans'));
+    fireEvent.keyDown(screen.getByRole('grid', { name: 'Files' }), { key: 'Delete' });
+
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(adapter.restore).toHaveBeenCalledWith([{ kind: 'folder', id: 7 }]));
+  });
+
+  it('reads a trashed file for the panel', async () => {
+    const urls: string[] = [];
+    const adapter = createRestDriveAdapter({
+      fetch: (input) => {
+        urls.push(String(input));
+
+        return Promise.resolve(
+          Response.json(
+            String(input).endsWith('/drive/config')
+              ? { filesSlug: 'files', foldersSlug: 'folders', folderField: '_h_folders' }
+              : { id: 12, filename: 'old.txt', url: '/api/files/file/old.txt', deletedAt: now },
+          ),
+        );
+      },
+    });
+
+    await adapter.details({ kind: 'file', id: 12 });
+
+    expect(urls.filter((url) => url.includes('/files/12'))).toEqual([
+      '/api/files/12?depth=1&trash=true',
+    ]);
+  });
+
+  it('renames with F2', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('report.txt');
+    await user.click(screen.getByLabelText('Select report.txt'));
+    fireEvent.keyDown(screen.getByRole('grid', { name: 'Files' }), { key: 'F2' });
+
+    const input = await screen.findByLabelText('Rename report.txt');
+
+    await user.clear(input);
+    await user.type(input, 'final.txt{Enter}');
+
+    await waitFor(() =>
+      expect(adapter.rename).toHaveBeenCalledWith({ kind: 'file', id: 12 }, 'final.txt'),
+    );
+
+    await act(() => Promise.resolve());
+  });
+
+  it('adds one history entry per search, and clearing it returns to the folder searched from', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({
+      'folder:7': {
+        breadcrumb: [{ id: 7, name: 'Plans' }],
+        items: [entry('file', 13, 'inside.txt')],
+        nextCursor: null,
+      },
+      'q:road': { breadcrumb: [], items: [entry('file', 14, 'roadmap.md')], nextCursor: null },
+    });
+
+    window.history.replaceState(null, '', '/admin/drive?folder=7');
+    render(<DrivePage adapter={adapter} />);
+    await screen.findByText('inside.txt');
+
+    const pushes = vi.spyOn(window.history, 'pushState');
+    const search = screen.getByLabelText('Search Drive');
+
+    await user.type(search, 'road');
+
+    expect(await screen.findByText('roadmap.md')).toBeTruthy();
+    expect(pushes).toHaveBeenCalledTimes(1);
+    expect(new URL(window.location.href).searchParams.get('q')).toBe('road');
+
+    await user.clear(search);
+
+    expect(await screen.findByText('inside.txt')).toBeTruthy();
+    expect(new URL(window.location.href).searchParams.get('folder')).toBe('7');
+    expect(new URL(window.location.href).searchParams.get('q')).toBeNull();
+
+    pushes.mockRestore();
+  });
+
+  it("opens Share on the item's Sharing tab, without opening the folder", async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+
+    await user.click(await screen.findByRole('button', { name: 'More actions for Plans' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Share' }));
+
+    const panel = await screen.findByRole('complementary', { name: 'Drive panel' });
+
+    expect(
+      (await within(panel).findByRole('tab', { name: 'Sharing' })).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(new URL(window.location.href).searchParams.get('folder')).toBeNull();
+    expect(new URL(window.location.href).searchParams.get('panel')).toBe('folder:7');
+    expect(adapter.browse).not.toHaveBeenCalledWith(
+      expect.objectContaining({ folder: '7' }),
+      expect.anything(),
+    );
+  });
+
+  it('lists the grants a file takes from its folders on its Sharing tab', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    adapter.details.mockImplementation((item) =>
+      Promise.resolve({
+        ...entry(item.kind, Number(item.id), 'report.txt', { mimeType: 'text/plain', parent: 7 }),
+        grants: [],
+        inherited: [
+          {
+            folder: { id: 7, name: 'Board Materials' },
+            grants: [
+              { to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'edit' },
+              { to: 'everyone', level: 'view' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    render(<DrivePage adapter={adapter} />);
+
+    await user.click(await screen.findByRole('button', { name: 'More actions for report.txt' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Share' }));
+
+    const inherited = await screen.findByRole('region', { name: 'Inherited from Board Materials' });
+
+    expect(within(inherited).getByText('Jordan Kim')).toBeTruthy();
+    expect(within(inherited).getByText('Edit')).toBeTruthy();
+    expect(within(inherited).getByText('Everyone signed in')).toBeTruthy();
+    expect(within(inherited).queryByRole('button')).toBeNull();
+  });
+
+  it("reads the grants of the folders above an item, stopping at one the person can't open", async () => {
+    const docs: Record<string, unknown> = {
+      '/api/files/12': {
+        id: 12,
+        filename: 'deck.pptx',
+        _h_folders: { id: 3, name: '2025 Archive' },
+        grants: [],
+      },
+      '/api/folders/3': { id: 3, name: '2025 Archive', _h_folders: 7, grants: [] },
+      '/api/folders/7': {
+        id: 7,
+        name: 'Board Materials',
+        _h_folders: 1,
+        grants: [{ to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'view' }],
+      },
+    };
+
+    const adapter = createRestDriveAdapter({
+      fetch: (input) => {
+        const path = String(input).split('?')[0];
+
+        if (path.endsWith('/drive/config')) {
+          return Promise.resolve(
+            Response.json({
+              filesSlug: 'files',
+              foldersSlug: 'folders',
+              folderField: '_h_folders',
+            }),
+          );
+        }
+
+        return Promise.resolve(
+          path in docs
+            ? Response.json(docs[path])
+            : Response.json({ errors: [{ message: 'Forbidden' }] }, { status: 403 }),
+        );
+      },
+    });
+
+    const details = await adapter.details({ kind: 'file', id: 12 });
+
+    expect(details.inherited).toEqual([
+      {
+        folder: { id: 7, name: 'Board Materials' },
+        grants: [{ to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'view' }],
+      },
+    ]);
+  });
+
+  it('shows an older Office file the server sniffed as application/x-cfb as one, with Download', async () => {
+    const adapter = fakeAdapter({
+      'folder:': {
+        breadcrumb: [],
+        items: [
+          entry('file', 21, 'old-deck-2003.ppt', { mimeType: 'application/vnd.ms-powerpoint' }),
+        ],
+        nextCursor: null,
+      },
+    });
+
+    adapter.details.mockImplementation((item) =>
+      Promise.resolve({
+        ...entry(item.kind, Number(item.id), 'old-deck-2003.ppt', {
+          mimeType: 'application/vnd.ms-powerpoint',
+        }),
+        grants: [],
+      }),
+    );
+
+    adapter.download.mockImplementation(() =>
+      Promise.resolve(new Blob([new Uint8Array(512)], { type: 'application/x-cfb' })),
+    );
+
+    render(<DrivePage adapter={adapter} />);
+    fireEvent.click(await screen.findByText('old-deck-2003.ppt'));
+
+    const panel = await screen.findByRole('complementary', { name: 'Drive panel' });
+
+    expect(await within(panel).findByText(/This is an older Office format/)).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Download' })).toBeTruthy();
+  });
+
+  it('says it is loading when a listing or a preview takes a moment', async () => {
+    let finish: (result: DriveBrowseResult) => void = () => undefined;
+    const adapter = fakeAdapter({});
+
+    adapter.browse.mockImplementationOnce(
+      () =>
+        new Promise<DriveBrowseResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    render(<DrivePage adapter={adapter} />);
+
+    expect(await screen.findByText('Loading…')).toBeTruthy();
+
+    act(() => finish(root));
+
+    expect(await screen.findByText('report.txt')).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+
+    adapter.download.mockImplementationOnce(() => new Promise<Blob>(() => undefined));
+    fireEvent.click(screen.getByText('report.txt'));
+
+    expect(await screen.findByText('Loading preview…')).toBeTruthy();
+  });
+});

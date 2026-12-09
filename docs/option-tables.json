@@ -131,6 +131,11 @@
   },
   {
     "page": "ai/overview",
+    "heading": "Chat options",
+    "type": "NonNullable<import('frogbot').AIConfig['chat']>"
+  },
+  {
+    "page": "ai/overview",
     "heading": "Built-in provider options",
     "type": "Exclude<NonNullable<NonNullable<import('frogbot').AIConfig['providers']>['openai']>, true>"
   },
@@ -315,14 +320,9 @@
     "type": "import('@frogbotai/ui/chat').DataRenderer"
   },
   {
-    "page": "chat/ui-registries",
-    "heading": "Artifact options",
-    "type": "import('@frogbotai/ui/chat/artifacts').ArtifactRegistryItem"
-  },
-  {
-    "page": "chat/ui-registries",
-    "heading": "Artifact options",
-    "type": "import('@frogbotai/ui/chat/artifacts').ArtifactPersistence"
+    "page": "chat/artifacts",
+    "heading": "Kind options",
+    "type": "import('frogbot').ArtifactKind"
   },
   {
     "page": "chat/ui-registries",
@@ -1380,6 +1380,11 @@
     "type": "import('@frogbotai/plugin-audit-log').AuditLogPluginOptions"
   },
   {
+    "page": "plugins/deep-research",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-deep-research').DeepResearchPluginOptions"
+  },
+  {
     "page": "plugins/notifications",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-notifications').NotificationsPluginOptions"
@@ -1903,5 +1908,20 @@
     "page": "admin/record-panel",
     "heading": "Components",
     "type": "import('frogbot').RecordPanelComponents"
+  },
+  {
+    "page": "chat/side-panel",
+    "heading": "File viewers",
+    "type": "import('frogbot').ChatFileViewerConfig"
+  },
+  {
+    "page": "chat/side-panel",
+    "heading": "File viewers",
+    "type": "import('@frogbotai/ui/chat').FileViewer"
+  },
+  {
+    "page": "plugins/drive",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-drive').DrivePluginOptions"
   }
 ]

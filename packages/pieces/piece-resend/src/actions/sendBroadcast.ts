@@ -9,6 +9,9 @@ const input = z.object({ broadcast_id: z.string() }).passthrough().extend({
 
 export const sendBroadcast = defineAction({
   slug: 'sendBroadcast',
+  label: { en: 'Send broadcast' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'sent a Resend broadcast' : `sent ${calls.length} Resend broadcasts`,
   description: 'Send a broadcast',
   idempotent: false,
   input,

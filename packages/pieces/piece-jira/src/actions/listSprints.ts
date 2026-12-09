@@ -19,6 +19,9 @@ const item = z
 
 export const listSprints = defineAction({
   slug: 'listSprints',
+  label: { en: 'List sprints' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira sprints' : `listed Jira sprints ${calls.length} times`,
   description: "List one page of a board's sprints, optionally by state.",
   input: z.object({
     boardId: z.number().int().positive(),

@@ -8,6 +8,7 @@ import CheckIcon from '../icons/icons/CheckIcon.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import ChevronUpIcon from '../icons/icons/ChevronUpIcon.js';
 import { PortalTheme } from '../theme/provider.js';
+import { type Slide, slideClass } from './slide.js';
 
 export const Select = Primitive.Root;
 export const SelectGroup = Primitive.Group;
@@ -67,16 +68,22 @@ export function SelectLabel({ className, ...props }: ComponentProps<typeof Primi
   );
 }
 
-export function SelectItem(input: Omit<ComponentProps<typeof Primitive.Item>, 'asChild'>) {
+export function SelectItem(
+  input: Omit<ComponentProps<typeof Primitive.Item>, 'asChild'> & { slide?: Slide },
+) {
   const {
     asChild: _asChild,
     className,
     children,
+    slide = 'right',
     ...props
-  } = input as ComponentProps<typeof Primitive.Item>;
+  } = input as ComponentProps<typeof Primitive.Item> & { slide?: Slide };
 
   return (
-    <Primitive.Item className={`fb-select__item${className ? ` ${className}` : ''}`} {...props}>
+    <Primitive.Item
+      className={`fb-select__item${slideClass(slide)}${className ? ` ${className}` : ''}`}
+      {...props}
+    >
       <Primitive.ItemText>{children}</Primitive.ItemText>
       <Primitive.ItemIndicator className="fb-select__item-indicator">
         <CheckIcon className="fb-select__item-indicator-icon" />

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { defaultChatsCollection } from '../../../../../packages/frogbot/src/chat/collections/chats.js';
 import { defaultMessagesCollection } from '../../../../../packages/frogbot/src/chat/collections/messages.js';
@@ -66,15 +66,84 @@ describe('defaultMessagesCollection', () => {
       'role',
       'parts',
       'metadata',
+      'text',
+      'summaries',
       'status',
       'delivery',
       'model',
       'reasoning',
       'author',
       'settlements',
+      'context',
       'version',
       'usage',
     ]);
+  });
+
+  it('works out run summaries on read in the reader’s language, never stored', async () => {
+    const summaries = field('summaries') as {
+      virtual: boolean;
+      hooks: { afterRead: ((args: unknown) => unknown)[] };
+    };
+
+    const readPage = {
+      slug: 'read_page',
+      summary: { en: 'read pages', de: 'Seiten gelesen' },
+      description: 'Read',
+      execute: () => '',
+    };
+
+    const req = {
+      i18n: { language: 'de', fallbackLanguage: 'en', t: (key: string) => key },
+      frogbot: { agents: { a: { config: { tools: [readPage] } } }, logger: { error: () => {} } },
+    };
+
+    const parts = [
+      { type: 'tool-read_page', toolCallId: 'c1', state: 'output-available', input: {} },
+      { type: 'tool-read_page', toolCallId: 'c2', state: 'output-available', input: {} },
+      { type: 'text', text: 'Done' },
+    ];
+
+    expect(summaries.virtual).toBe(true);
+    expect(await summaries.hooks.afterRead[0]({ req, siblingData: { parts } })).toEqual({
+      'c1+2': 'Seiten gelesen',
+    });
+    expect(await summaries.hooks.afterRead[0]({ req, siblingData: {} })).toBeUndefined();
+  });
+
+  it('words a stored run with the tools of the chat’s agent, looking the chat up once', async () => {
+    const summaries = field('summaries') as {
+      hooks: { afterRead: ((args: unknown) => Promise<unknown>)[] };
+    };
+
+    const readPage = (summary: string) => ({
+      slug: 'read_page',
+      summary,
+      description: 'Read',
+      execute: () => '',
+    });
+
+    const findByID = vi.fn(() => Promise.resolve({ id: 'chat-1', agent: 'sales' }));
+
+    const req = {
+      i18n: { language: 'en', fallbackLanguage: 'en', t: (key: string) => key },
+      frogbot: {
+        agents: {
+          support: { config: { tools: [readPage('read for support')] } },
+          sales: { config: { tools: [readPage('read for sales')] } },
+        },
+        findByID,
+        logger: { warn: () => {} },
+      },
+    };
+
+    const parts = [{ type: 'tool-read_page', toolCallId: 'c1', state: 'output-available' }];
+    const read = () =>
+      summaries.hooks.afterRead[0]({ req, siblingData: { chat: 'chat-1', parts } });
+
+    expect(await read()).toEqual({ 'c1+1': 'Read for sales' });
+    expect(await read()).toEqual({ 'c1+1': 'Read for sales' });
+    expect(findByID).toHaveBeenCalledOnce();
   });
 
   it('defaults messages to an indexed active status and a zero version', () => {
@@ -115,6 +184,20 @@ describe('defaultMessagesCollection', () => {
       expect(await access?.update?.({ req: reqWithUser('u1') } as never)).toBe(false);
     },
   );
+
+  it('hides stored turn context from clients: no read, create or update', async () => {
+    const access = (
+      field('context') as {
+        access?: { read?: FieldAccess; create?: FieldAccess; update?: FieldAccess };
+      }
+    ).access;
+
+    for (const kind of ['read', 'create', 'update'] as const) {
+      expect(await access?.[kind]?.({ req: reqWithUser('u1') } as never)).toBe(false);
+    }
+
+    expect(field('context')).toMatchObject({ type: 'json', admin: { hidden: true } });
+  });
 
   it('types parts as UIMessage parts via jsonSchema', () => {
     const parts = collection.fields.find((f) => 'name' in f && f.name === 'parts') as {
@@ -161,6 +244,32 @@ describe('defaultMessagesCollection', () => {
     } as never);
 
     expect(data).toMatchObject({ usage: { totalTokens: 5 } });
+  });
+
+  it('keeps a hidden, read-only text copy of the parts in step with each write', async () => {
+    const hook = collection.hooks?.beforeChange?.[0];
+    const text = field('text') as {
+      admin?: { hidden?: boolean };
+      access?: { create?: FieldAccess; update?: FieldAccess };
+    };
+
+    expect(text.admin?.hidden).toBe(true);
+    expect(await text.access?.update?.({ req: reqWithUser('u1') } as never)).toBe(false);
+
+    const updated = await hook?.({
+      data: { parts: [{ type: 'text', text: 'Acme pays net 30.' }] },
+      context: {},
+      originalDoc: { role: 'assistant', text: '' },
+    } as never);
+
+    const untouched = await hook?.({
+      data: { status: 'active' },
+      context: {},
+      originalDoc: { role: 'assistant', text: 'Kept.' },
+    } as never);
+
+    expect(updated).toMatchObject({ text: 'Acme pays net 30.' });
+    expect(untouched).not.toHaveProperty('text');
   });
 
   describe('access', () => {

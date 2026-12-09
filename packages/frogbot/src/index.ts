@@ -1,6 +1,7 @@
 export type * from './admin/fields/types.js';
 export type { IconName } from './admin/icons.js';
 export type {
+  ChatFileViewerConfig,
   NavItem,
   NavItemsArgs,
   NavItemsFunction,
@@ -95,8 +96,12 @@ export type {
   WidgetServerProps,
   WidgetWidth,
 } from './admin/views/types.js';
+export type { AskAgentInput, AskAgentResult } from './agents/askAgent/tool.js';
+export type { PromptSections } from './agents/context/sections.js';
+export type { ChatBaseline, TurnContext } from './agents/context/store.js';
 export type {
   AgentAccess,
+  AgentChatOptions,
   AgentConfig,
   AgentGenerateOpts,
   AgentGenerateResult,
@@ -104,6 +109,7 @@ export type {
   AgentInstructions,
   AgentManifest,
   AgentManifestEntry,
+  AgentMode,
   AgentModelId,
   AgentModelOptions,
   AgentPieceTrigger,
@@ -153,6 +159,8 @@ export type {
 export { getConfiguredModelIds } from './ai/models.js';
 export type {
   AIAccessFn,
+  AIChatAsksConfig,
+  AIChatConfig,
   AIConfig,
   AIOutput,
   BaseAIOpts,
@@ -172,6 +180,15 @@ export type {
   TranscribeAudio,
   TranscribeOpts,
 } from './ai/types.js';
+export type { ArtifactToolResult } from './artifacts/tools.js';
+export type {
+  AnyArtifactKind,
+  ArtifactAuthor,
+  ArtifactConflict,
+  ArtifactDocument,
+  ArtifactKind,
+  ArtifactKindInstructions,
+} from './artifacts/types.js';
 export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
 export { firstUser } from './auth/firstUser.js';
 export type { CompleteSignInArgs } from './auth/signIn/complete.js';
@@ -496,6 +513,7 @@ export type {
   PieceWebhookTrigger,
   SanitizedPiecesConfig,
   SecondFactor,
+  SignInClaims,
   SignInMethod,
 } from './pieces/types.js';
 export type { Plugin, PluginsMap, RegisteredPlugins } from './plugin.js';
@@ -545,8 +563,11 @@ export type {
   ToolAccess,
   ToolAnnotations,
   ToolCtx,
+  ToolLabel,
   ToolOutputLimits,
   ToolSource,
+  ToolSummary,
+  ToolSummaryCall,
 } from './tools/types.js';
 export type { Subscription, SubscriptionEnableProps } from './triggers/subscriptions.js';
 export type { IngressRegistry, TriggerEvent, TriggerSubscriber } from './triggers/types.js';
@@ -561,6 +582,14 @@ export type {
   UntypedFrogBotTypes,
 } from './types/generated.js';
 export type { FrogBotRequest, MigrationArgs, MigrationRequest } from './types/request.js';
+export type { HashUploadProps } from './uploads/hashUpload.js';
+export { hashUpload } from './uploads/hashUpload.js';
+export type { OfficeKind, OfficeTextProps } from './uploads/office/officeText.js';
+export { officeKind, officeText } from './uploads/office/officeText.js';
+export type { FilePointer, FilePointerRole } from './uploads/pointer.js';
+export { formatPointer, looksLikePointer, parsePointer } from './uploads/pointer.js';
+export type { PointerFile, ReadPointerProps } from './uploads/readPointer.js';
+export { readPointer } from './uploads/readPointer.js';
 export type {
   StorageAdapter,
   StorageAdapterCollections,
@@ -582,6 +611,7 @@ export type {
 } from './versions/types.js';
 export type {
   AgentErrorCode,
+  ChatDetail,
   Problem,
   ProblemEntry,
   ProblemField,

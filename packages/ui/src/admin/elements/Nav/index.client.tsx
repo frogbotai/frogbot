@@ -14,16 +14,19 @@ import type { ReactNode } from 'react';
 
 import { NavAdapterProvider, type NavLinkProps } from '../../../nav/adapter.js';
 import { NavShell, type NavShellProps } from '../../../nav/NavShell.js';
+import { ChatDetailSetting } from '../ChatDetailSetting/index.client.js';
 import type { PaletteModel } from '../CommandPalette/buildPaletteModel.js';
 import { RecordPalette } from '../CommandPalette/index.client.js';
 import { SettingsNav, type SettingsNavProps } from '../SettingsNav/index.client.js';
-import { HeaderToggleIcon } from './HeaderToggleIcon.js';
+import { HeaderToggleIcon, headerToggleSelector } from './HeaderToggleIcon.js';
 
 export type FrogBotNavClientProps = Omit<
   NavShellProps,
   'accountIcon' | 'children' | 'navItems' | 'scrollClassName'
 > & {
   accountPath: string;
+  /** Chat is on, so the account page offers the chat detail level. */
+  chatDetail?: boolean;
   CustomAvatar?: ReactNode;
   items: NonNullable<NavShellProps['navItems']>;
   palette: PaletteModel;
@@ -31,6 +34,8 @@ export type FrogBotNavClientProps = Omit<
 };
 
 export type FrogBotSettingsNavClientProps = SettingsNavProps & {
+  /** Chat is on, so the account page offers the chat detail level. */
+  chatDetail?: boolean;
   initialOpen?: boolean;
   palette: PaletteModel;
 };
@@ -39,7 +44,13 @@ function PayloadLink(props: NavLinkProps) {
   return <Link {...props} prefetch={false} />;
 }
 
-function PayloadNavAdapter({ children }: { children: ReactNode }) {
+function PayloadNavAdapter({
+  chatDetail = false,
+  children,
+}: {
+  chatDetail?: boolean;
+  children: ReactNode;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { getPreference, setPreference } = usePreferences();
@@ -49,7 +60,13 @@ function PayloadNavAdapter({ children }: { children: ReactNode }) {
   return (
     <NavAdapterProvider
       Link={PayloadLink}
-      drawer={{ hydrated, open: navOpen, ref: navRef, setOpen: setNavOpen }}
+      drawer={{
+        hydrated,
+        open: navOpen,
+        ref: navRef,
+        setOpen: setNavOpen,
+        toggle: () => document.querySelector<HTMLElement>(headerToggleSelector),
+      }}
       navigate={(path) => {
         if (/^https?:\/\//.test(path)) window.location.assign(path);
         else void startRouteTransition(() => router.push(path));
@@ -62,6 +79,7 @@ function PayloadNavAdapter({ children }: { children: ReactNode }) {
     >
       {children}
       <HeaderToggleIcon pathname={pathname} />
+      {chatDetail ? <ChatDetailSetting pathname={pathname} /> : null}
     </NavAdapterProvider>
   );
 }
@@ -69,12 +87,13 @@ function PayloadNavAdapter({ children }: { children: ReactNode }) {
 /** FrogBot's sidebar on Payload's router, preferences and nav state. */
 export function FrogBotNavClient({
   CustomAvatar,
+  chatDetail,
   items,
   palette,
   ...props
 }: FrogBotNavClientProps) {
   return (
-    <PayloadNavAdapter>
+    <PayloadNavAdapter chatDetail={chatDetail}>
       <NavShell
         {...props}
         accountIcon={CustomAvatar !== undefined ? CustomAvatar : <Account />}
@@ -88,12 +107,13 @@ export function FrogBotNavClient({
 
 /** The Settings sidebar in the same shell and drawer as FrogBot's sidebar. */
 export function FrogBotSettingsNavClient({
+  chatDetail,
   initialOpen,
   palette,
   ...settings
 }: FrogBotSettingsNavClientProps) {
   return (
-    <PayloadNavAdapter>
+    <PayloadNavAdapter chatDetail={chatDetail}>
       <NavShell
         homePath={settings.backHref}
         initialOpen={initialOpen}

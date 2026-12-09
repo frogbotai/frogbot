@@ -26,6 +26,8 @@ export const RENDER_RECORD_PANEL = 'frogbot-render-record-panel';
 
 export type RenderRecordPanelArgs = {
   collectionSlug: string;
+  /** The panel sits inside another side panel, such as the chat's, whose own guard asks about unsaved edits. */
+  embedded?: boolean;
   id?: number | string;
   initialData?: Data;
 };
@@ -116,17 +118,27 @@ function withPanelFields(
   return next;
 }
 
-function withSlots(Document: ReactNode, slots: Slots, fields: PanelFields): ReactNode {
+function withSlots(
+  Document: ReactNode,
+  slots: Slots,
+  fields: PanelFields,
+  embedded: boolean,
+): ReactNode {
   if (!isValidElement<{ children?: ReactNode; initialState?: FormState }>(Document)) {
     return Document;
   }
 
   if (Document.type === PageLocaleProvider) {
-    return cloneElement(Document, undefined, withSlots(Document.props.children, slots, fields));
+    return cloneElement(
+      Document,
+      undefined,
+      withSlots(Document.props.children, slots, fields, embedded),
+    );
   }
 
   return cloneElement(Document as ReactElement<Record<string, unknown>>, {
     ...slots,
+    ...(embedded ? { disableLeaveWithoutSaving: true } : {}),
     initialState: withPanelFields(Document.props.initialState, fields),
   });
 }
@@ -145,7 +157,7 @@ export const renderRecordPanelHandler: ServerFunction<
   RenderRecordPanelArgs,
   Promise<RenderRecordPanelResult>
 > = async (args) => {
-  const { collectionSlug, importMap, initialData, permissions, req } = args;
+  const { collectionSlug, embedded = false, importMap, initialData, permissions, req } = args;
   let id = args.id;
   const collection = req.payload.collections[collectionSlug]?.config;
 
@@ -263,6 +275,7 @@ export const renderRecordPanelHandler: ServerFunction<
       Document,
       { AfterFields, BeforeFields },
       { joins: sameCollectionJoins(collection), uploads: panelUploads(collection) },
+      embedded,
     ),
   };
 };

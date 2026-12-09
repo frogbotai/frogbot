@@ -91,6 +91,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
   if (!payload?.config || !permissions || !visibleEntities) return null;
 
   const frogbotReq = req ? attachRegisteredFrogBot(req) : undefined;
+  const chatDetail = frogbotReq?.frogbot.config.chat.enabled === true;
 
   const { admin, routes } = payload.config;
   const shellComponents = admin.components as typeof admin.components & RootAdminComponents;
@@ -186,6 +187,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     return (
       <FrogBotSettingsNavClient
         {...accountMenu}
+        chatDetail={chatDetail}
         accountHref={settings.accountHref}
         backHref={settings.backHref}
         initialOpen={navPreferences?.open}
@@ -237,6 +239,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
   return (
     <FrogBotNavClient
       {...accountMenu}
+      chatDetail={chatDetail}
       CustomAvatar={CustomAvatar}
       accountEmail={accountEmail}
       accountName={accountName}
