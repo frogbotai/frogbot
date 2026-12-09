@@ -622,6 +622,37 @@ test.describe('bands', () => {
     await expect(bar(page, tasks.plan.title)).toBeVisible();
   });
 
+  test('names sit in the left column, bars in the right, and the column edge stays put while scrolling', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline('week'));
+    await expect(page.locator('.frog-timeline__band-count').first()).toBeVisible();
+
+    const corner = await boxOf(page.locator('.frog-timeline__corner'));
+    const scale = await boxOf(page.locator('.frog-timeline__scale'));
+    const label = await boxOf(page.locator('.frog-timeline__band-label').first());
+    const lane = await boxOf(track(page, 0));
+
+    expect(scale.y).toBe(corner.y);
+    expect(scale.x).toBe(corner.x + corner.width);
+    expect(label.x).toBe(corner.x);
+    expect(label.y).toBe(corner.y + corner.height);
+    expect(lane.x).toBe(label.x + label.width);
+    expect(lane.y).toBe(label.y);
+
+    const edge = page.locator('.frog-timeline__band-resizer');
+    const before = (await boxOf(edge)).x;
+
+    expect(before).toBeCloseTo(label.x + label.width - 3, 0);
+
+    await page.locator('.frog-timeline__scroll').evaluate((element) => {
+      element.scrollLeft = 400;
+    });
+
+    await expect.poll(async () => (await boxOf(edge)).x).toBeCloseTo(before, 0);
+  });
+
   test('the band column resizes between 160 and 480px, persists, and resets on double-click', async ({
     page,
   }) => {
