@@ -6,8 +6,9 @@ import type { ClientField } from 'payload';
 import { useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
+import { formatRecordDate, type RecordDateField } from '../../fields/formatRecordDate.js';
 import { getOptionColor } from '../../fields/optionColor.js';
-import { formatShortDate } from '../../fields/shortDate.js';
+import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 import { DateMenu, isDateMenuField } from '../List/cellEdit/DateMenu.client.js';
 import { OptionMenu } from '../List/cellEdit/OptionMenu.client.js';
 
@@ -59,6 +60,7 @@ function PanelMenuPropertyComponent({
 }) {
   const menuField = field as MenuField;
   const { i18n } = useTranslation();
+  const dateContext = useRecordDateContext();
   const { value } = useField<unknown>({ path });
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -94,7 +96,7 @@ function PanelMenuPropertyComponent({
           {empty ? (
             <span className="fb-panel-menu-property__placeholder">{placeholder}</span>
           ) : field.type === 'date' ? (
-            formatShortDate(value, { locale: i18n.language })
+            formatRecordDate(value, { ...dateContext, field: field as RecordDateField })?.text
           ) : (
             <OptionValue field={menuField} value={value} />
           )}

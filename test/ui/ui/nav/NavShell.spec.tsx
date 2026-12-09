@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NavAdapterProvider } from '../../../../packages/ui/src/nav/adapter';
@@ -103,6 +104,94 @@ describe('NavShell', () => {
     expect(shell().dataset.navState).toBe('mobile-nav-closed');
   });
 
+  it('makes the open drawer a modal: dialog role, focus, Tab trap, scroll lock, focus return', async () => {
+    isMobile = true;
+
+    render(<NavShell homePath="/" navItems={[{ label: 'Providers', path: '/providers' }]} />);
+
+    const toggle = screen.getByRole('button', { name: 'Open navigation' });
+
+    expect(shell().getAttribute('role')).toBeNull();
+
+    toggle.focus();
+    fireEvent.click(toggle);
+
+    expect(shell().getAttribute('role')).toBe('dialog');
+    expect(shell().getAttribute('aria-modal')).toBe('true');
+    expect(shell().getAttribute('aria-label')).toBe('Navigation');
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Providers' }));
+    expect(document.documentElement.style.overflow).toBe('hidden');
+
+    const home = screen.getByRole('link', { name: 'Home' });
+    const providers = screen.getByRole('link', { name: 'Providers' });
+
+    await screen.findByRole('button', { name: 'Close sidebar' });
+    fireEvent.keyDown(document, { key: 'Tab' });
+
+    expect(document.activeElement).toBe(home);
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+
+    expect(document.activeElement).toBe(providers);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(shell().dataset.navState).toBe('mobile-nav-closed');
+    expect(document.documentElement.style.overflow).toBe('');
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('returns focus to its toggle when the tap that opened the drawer left focus on the body', () => {
+    isMobile = true;
+
+    render(<NavShell homePath="/" navItems={[{ label: 'Providers', path: '/providers' }]} />);
+
+    const toggle = screen.getByRole('button', { name: 'Open navigation' });
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.click(toggle);
+
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Providers' }));
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it("returns focus to the host's toggle when the host owns the drawer", () => {
+    isMobile = true;
+
+    const hostToggle = document.createElement('button');
+
+    document.body.append(hostToggle);
+
+    function Host() {
+      const [open, setOpen] = useState(false);
+
+      return (
+        <NavAdapterProvider drawer={{ hydrated: true, open, setOpen, toggle: () => hostToggle }}>
+          <button onClick={() => setOpen(true)} type="button">
+            Host open
+          </button>
+          <NavShell homePath="/" navItems={[{ label: 'Providers', path: '/providers' }]} />
+        </NavAdapterProvider>
+      );
+    }
+
+    render(<Host />);
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.click(screen.getByRole('button', { name: 'Host open' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Providers' }));
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(hostToggle);
+
+    hostToggle.remove();
+  });
+
   it('leaves the mobile toggle to a host that owns the drawer', () => {
     isMobile = true;
     const setOpen = vi.fn();
@@ -126,7 +215,7 @@ describe('NavShell', () => {
       </NavAdapterProvider>,
     );
 
-    const item = screen.getByRole('button', { name: 'Providers' });
+    const item = screen.getByRole('link', { name: 'Providers' });
 
     expect(item.className).toContain('fb-app-sidebar__item--active');
 

@@ -42,6 +42,7 @@ export async function CollectionViewShell(props: CollectionViewShellProps) {
 
   redirectRecordParam({
     collectionConfig,
+    collections: req.payload.config.collections,
     record: query.record,
     redirect: (path) =>
       props.server.redirect(formatAdminURL({ adminRoute: clientConfig.routes.admin, path })),

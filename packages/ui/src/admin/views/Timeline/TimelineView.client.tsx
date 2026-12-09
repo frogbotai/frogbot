@@ -12,6 +12,7 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
 import type { ComponentType } from 'react';
 
+import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
@@ -37,6 +38,7 @@ import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getBarTooltip, type TooltipField } from './tooltip.js';
@@ -103,6 +105,7 @@ export function TimelineViewClient({
   sort,
   start,
   tooltipFields,
+  weekStartsOn,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
   canUpdate: boolean;
@@ -125,6 +128,7 @@ export function TimelineViewClient({
   start: string;
   /** The view's `defaultFields`, listed in each bar's tooltip. */
   tooltipFields: TooltipField[];
+  weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
@@ -149,7 +153,7 @@ export function TimelineViewClient({
   });
 
   const toRange = (value: string, zone: string): RecordRange => {
-    const visible = getTimelineRange({ date: value, scale, timeZone: zone });
+    const visible = getTimelineRange({ date: value, scale, timeZone: zone, weekStartsOn });
 
     return {
       end: new Date(Date.parse(visible.end) + DAY).toISOString(),
@@ -194,12 +198,20 @@ export function TimelineViewClient({
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     rangeLabel: timeZone
-      ? `in ${formatTimelineRange(getTimelineRange({ date, scale, timeZone }))}`
+      ? `in ${formatTimelineRange(getTimelineRange({ date, scale, timeZone, weekStartsOn }))}`
       : undefined,
     ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
     variant: 'pill',
+  });
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
   });
 
   useRecordPanelEvents((event) => {
@@ -372,6 +384,7 @@ export function TimelineViewClient({
             scales={scales}
             status={states.status}
             timeZone={timeZone}
+            weekStartsOn={weekStartsOn}
           />
         ) : null}
       </div>

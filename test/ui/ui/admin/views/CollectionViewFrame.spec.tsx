@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ permissions: { collections: {} } }),
   ChevronIcon: () => null,
   Popup: ({ button, children }: { button: ReactNode; children: ReactNode }) => (
     <div>

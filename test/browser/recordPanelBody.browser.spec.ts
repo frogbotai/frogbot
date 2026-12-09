@@ -7,7 +7,7 @@ const shots = process.env.RECORD_PANEL_BODY_DIR;
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
 const bar = (page: Page) => page.locator('.fb-record-panel-header');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 const subtasks = (page: Page) => panel(page).locator('.fb-panel-join');
 const row = (page: Page, name: string) =>
   panel(page).locator('.fb-record-panel-properties__row', {
@@ -231,4 +231,45 @@ test('the header sits above the scrolling body, outside what Payload renders', a
   await title(page).fill('Pinned header saved');
   await bar(page).locator('.fb-record-panel-header__save').click();
   await expect.poll(async () => (await readTodo(page, id)).title).toBe('Pinned header saved');
+});
+
+test('Esc leaves the title first and keeps the panel, a second Esc closes it through the leave guard', async ({
+  page,
+}) => {
+  const id = await todo(page, { title: 'Budget feature' });
+
+  await openTodo(page, id, 'Budget feature');
+  await title(page).click();
+  await title(page).press('End');
+  await page.keyboard.type(' v2');
+  await page.keyboard.press('Escape');
+
+  await expect(panel(page)).toBeVisible();
+  await expect(title(page)).toHaveValue('Budget feature v2');
+  expect(await page.evaluate(() => document.activeElement?.matches('.fb-record-panel'))).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave anyway' }).click();
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test('Create new focuses the title, keeps what is typed at once, and Enter saves', async ({
+  page,
+}) => {
+  const id = await todo(page, { title: 'Budget feature' });
+
+  await openTodo(page, id, 'Budget feature');
+  await bar(page).getByRole('button', { name: 'More options' }).click();
+  await page.getByRole('menuitem', { name: 'Create New' }).click();
+  await page.keyboard.type('Hello');
+
+  await expect(title(page)).toHaveValue('Hello');
+  await expect(title(page)).toBeFocused();
+  await shoot(page, 'create-focus');
+
+  await page.keyboard.press('Enter');
+  await expect(page).not.toHaveURL(new RegExp(`record=${id}(&|$)`));
+  await expect(page).toHaveURL(/record=\d+/);
+  await expect(title(page)).toBeFocused();
+  created.push(Number(new URL(page.url()).searchParams.get('record')));
 });
