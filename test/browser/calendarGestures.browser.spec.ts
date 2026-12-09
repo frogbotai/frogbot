@@ -193,7 +193,8 @@ test('a click on empty grid with a panel open only closes the panel', async ({ p
   const { tuesday, y } = await grid(page);
 
   await page.locator('.frog-calendar__event', { hasText: review.title }).click();
-  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await expect(page.locator('.fb-record-panel #field-title')).toHaveValue(review.title);
+  await expect(page.locator('.loading-overlay')).toHaveCount(0);
   await page.mouse.click(tuesday.x + tuesday.width / 3, y(14));
 
   await expect(page.locator('.fb-record-panel')).toHaveCount(0);
@@ -201,6 +202,7 @@ test('a click on empty grid with a panel open only closes the panel', async ({ p
 
   await page.mouse.click(tuesday.x + tuesday.width / 3, y(9));
   await expect(page.locator('.fb-record-panel #field-title')).toBeVisible();
+  await expect(page.locator('.loading-overlay')).toHaveCount(0);
   await page.mouse.click(tuesday.x + tuesday.width / 3, y(14));
 
   await expect(page.locator('.fb-record-panel')).toHaveCount(0);

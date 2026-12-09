@@ -262,22 +262,20 @@ export function snapMinutes(minutes: number, step: number): number {
 /**
  * An instant snapped to the nearest step of the display zone's wall clock (§6): 10:07 → 10:00 and
  * 10:07:30 → 10:15 at 15, 23:53 → the next midnight, a half-hour zone still snaps to its own :00.
- * In the fall-back day's repeated hour it keeps the instant's own offset, so 01:20 EST stays EST.
+ * It moves by real time when that lands on a step, so 01:20 EST stays EST on the fall-back day.
  */
 export function snapWall(instant: number, timeZone: string, step: number): number {
   if (!Number.isInteger(step) || step <= 0) {
     throw new RangeError('step must be a positive whole number of minutes');
   }
 
-  const day = dayKey(instant, timeZone);
-  const minutes = snapMinutes(wallMinutes(instant, timeZone), step);
-  const offset = tzOffset(timeZone, new Date(instant));
-  const [year, month, date] = day.split('-').map(Number);
-  const own = Date.UTC(year, month - 1, date, 0, minutes) - offset * 60_000;
+  const wall = wallMinutes(instant, timeZone);
+  const minutes = snapMinutes(wall, step);
+  const near = instant + Math.round((minutes - wall) * 60_000);
 
-  if (tzOffset(timeZone, new Date(own)) === offset) return own;
+  if (snapMinutes(wallMinutes(near, timeZone), step) === wallMinutes(near, timeZone)) return near;
 
-  return wallTimeToInstant(day, minutes, timeZone);
+  return wallTimeToInstant(dayKey(instant, timeZone), minutes, timeZone);
 }
 
 /**
