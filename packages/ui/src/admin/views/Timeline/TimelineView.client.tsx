@@ -17,7 +17,6 @@ import { type ComponentType, useEffect, useMemo, useState } from 'react';
 import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
-import { useIsMobile } from '../../../hooks/use-mobile.js';
 import {
   formatTimelineRange,
   getTimelineRange,
@@ -53,6 +52,7 @@ import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { toggleBand } from './bands.js';
 import { BarField, BarHoverCard, formatBarDates, TimelineBarBody } from './BarHoverCard.js';
 import { getUpcomingQuery, toFitItem } from './fit.js';
+import { useTimelineOpening } from './useTimelineOpening.js';
 import { useTimelineTray } from './useTimelineTray.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
@@ -82,7 +82,8 @@ export function TimelineViewClient({
   collapsed: initialCollapsed,
   collectionSlug,
   color,
-  date,
+  date: openDate,
+  dateFitted,
   dateOnly,
   end,
   filter,
@@ -114,6 +115,8 @@ export function TimelineViewClient({
   collectionSlug: string;
   color?: string;
   date: string;
+  /** The server fitted `date` to the work for `mode`, as no URL or last visit named one. */
+  dateFitted?: boolean;
   dateOnly: TimelineDateOnly;
   end?: string;
   filter?: Record<string, unknown>;
@@ -142,9 +145,7 @@ export function TimelineViewClient({
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const phone = useIsMobile();
-  const mode: TimelineMode =
-    phone && !searchParams.has('mode') && modes.includes('day') ? 'day' : chosenMode;
+  const { date, mode, phone } = useTimelineOpening({ chosenMode, dateFitted, modes, openDate });
 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);

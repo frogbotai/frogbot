@@ -272,6 +272,41 @@ describe('timeline drag feedback (309)', () => {
     );
   });
 
+  const early: Task[] = [
+    {
+      band: 'web',
+      end: '2026-06-18T17:00:00.000Z',
+      id: 'early',
+      start: '2026-06-08T17:00:00.000Z',
+      title: 'Started last week',
+    },
+  ];
+
+  const chipText = (container: HTMLElement) =>
+    container.querySelector('.frog-timeline__drag-chip')?.textContent;
+
+  const barOf = (title: string) =>
+    screen.getByText(title).closest('.frog-timeline__bar') as HTMLElement;
+
+  it('moving a bar that starts before the range shows its real new dates', () => {
+    const { container } = renderTimeline({ items: early, onMove: vi.fn() });
+
+    pointer(barOf('Started last week'), 'pointerdown', 100);
+    pointer(window, 'pointermove', 100 + DAY_WIDTH + 5);
+
+    expect(chipText(container)).toBe('Jun 9 – Jun 19');
+  });
+
+  it('resizing a bar that starts before the range shows its real length', () => {
+    const { container } = renderTimeline({ items: early, onResize: vi.fn() });
+    const edge = barOf('Started last week').querySelector('[data-edge="end"]') as HTMLElement;
+
+    pointer(edge, 'pointerdown', 200);
+    pointer(window, 'pointermove', 200 + DAY_WIDTH + 5);
+
+    expect(chipText(container)).toBe('Jun 19\u00a0·\u00a012\u00a0days');
+  });
+
   it('snaps to whole days at every mode, so a Quarter move can land on any day', () => {
     const onMove = vi.fn();
 
