@@ -10,9 +10,9 @@ export type AggregateGroup = { group?: Record<string, unknown>; values?: Record<
 type AggregateResponse = { groups?: AggregateGroup[] };
 
 /**
- * Every column's total from one aggregate request, sent again only when the body or the server's
- * `version` of the list changes, so paging doesn't refetch but a save does. Keeps the last totals
- * while a request is pending; clears them on failure.
+ * Every column's total from one aggregate request, sent again when the body or the server's
+ * `version` of the list (its rows and counts) changes, so a save or an add totals again. Keeps the
+ * last totals while a request is pending; clears them on failure.
  */
 export function useListSummary(options: AggregateOptions): Record<string, unknown> | undefined {
   return useAggregateGroups(options)?.[0]?.values;
