@@ -41,6 +41,7 @@ async function budget(page: Page) {
 
 async function openFromList(page: Page, name: string) {
   await page.goto('/collections/todos');
+  await expect(page).toHaveURL(/limit=/);
   await page.locator('tbody tr', { hasText: name }).getByRole('link').first().click();
   await expect(title(page)).toHaveValue(name);
 }
@@ -48,6 +49,14 @@ async function openFromList(page: Page, name: string) {
 async function drillIn(page: Page) {
   await page.locator('.fb-panel-join').getByRole('button', { name: 'Spec the cap rules' }).click();
   await expect(title(page)).toHaveValue('Spec the cap rules');
+}
+
+async function goBack(page: Page) {
+  await page.waitForFunction(
+    () => (window.history.state as Record<string, unknown>)?.__NA === true,
+  );
+
+  await page.goBack();
 }
 
 async function scrollBody(page: Page) {
@@ -58,7 +67,9 @@ async function rightSide(page: Page) {
   return bar(page)
     .locator('.fb-side-panel-bar__end > *')
     .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent?.trim()),
+      nodes
+        .filter((node) => node.checkVisibility())
+        .map((node) => node.getAttribute('aria-label') ?? node.textContent?.trim()),
     );
 }
 
@@ -158,7 +169,7 @@ for (const theme of themes) {
       await openFromList(page, 'Budget feature');
 
       await panel(page).locator('#field-notes').fill('Changed');
-      await expect(bar(page).locator('.fb-record-panel-header__unsaved')).toHaveText('Unsaved');
+      await expect(bar(page).locator('.fb-record-panel-header__marker')).toHaveText('Unsaved');
       expect(await rightSide(page)).toEqual([
         'UnsavedSave',
         'More options',
@@ -184,11 +195,13 @@ for (const theme of themes) {
       await expect(bar(page).locator('.fb-record-panel-header__complete-icon')).toBeVisible();
       expect((await bar(page).boundingBox())!.height).toBeLessThan(64);
 
-      for (const name of ['More options', 'Open full page', 'Close']) {
+      for (const name of ['More options', 'Close']) {
         const box = (await bar(page).getByRole('button', { name }).boundingBox())!;
         expect(box.width).toBe(32);
         expect(box.x + box.width).toBeLessThanOrEqual(375);
       }
+
+      await expect(bar(page).getByRole('button', { name: 'Open full page' })).toHaveCount(0);
 
       const crumbTitle = bar(page).locator('.fb-side-panel-bar__title');
       expect((await crumbTitle.boundingBox())!.width).toBeGreaterThan(30);
@@ -225,3 +238,245 @@ for (const theme of themes) {
     });
   });
 }
+
+test.describe('push or overlay', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.request.delete('/api/payload-preferences/collection-todos-panel');
+  });
+
+  test.afterEach(async ({ page }) => {
+    await page.request.delete('/api/payload-preferences/collection-todos-panel');
+  });
+
+  test('a wide window pushes the view; a 1000 px one floats the panel over it', async ({
+    page,
+  }) => {
+    await budget(page);
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await openFromList(page, 'Budget feature');
+
+    const view = page.locator('main.collection-view');
+    await expect(panel(page)).toHaveAttribute('data-layout', 'push');
+    await expect(view).toHaveClass(/collection-view--panel-open/);
+
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(panel(page)).toHaveAttribute('data-layout', 'overlay');
+    await expect(view).toHaveClass(/collection-view--panel-overlay/);
+    expect(await view.evaluate((node) => getComputedStyle(node).paddingRight)).toBe('0px');
+    expect(await panel(page).evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe('none');
+
+    await page.locator('main.collection-view .list-header__title').click();
+    await expect(panel(page)).toHaveCount(0);
+  });
+
+  test('a saved width wider than the window allows shows clamped, and a double click resets it', async ({
+    page,
+  }) => {
+    await budget(page);
+    const saved = await page.request.post('/api/payload-preferences/collection-todos-panel', {
+      data: { value: { width: 960 } },
+    });
+
+    expect(saved.ok()).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFromList(page, 'Budget feature');
+
+    const view = page.locator('main.collection-view');
+    const viewWidth = (await view.boundingBox())!.width;
+
+    await expect
+      .poll(async () => Math.round((await panel(page).boundingBox())!.width))
+      .toBe(Math.round(viewWidth - 360));
+
+    await panel(page)
+      .getByRole('button', { name: /^Resize panel/ })
+      .dblclick();
+
+    await expect.poll(async () => Math.round((await panel(page).boundingBox())!.width)).toBe(560);
+  });
+
+  test('a click on the edge without a drag leaves a clamped saved width unchanged', async ({
+    page,
+  }) => {
+    await budget(page);
+    const prefs = '/api/payload-preferences/collection-todos-panel';
+    const saved = await page.request.post(prefs, { data: { value: { width: 960 } } });
+
+    expect(saved.ok()).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openFromList(page, 'Budget feature');
+
+    const handle = panel(page).getByRole('button', { name: /^Resize panel/ });
+    const shown = Math.round((await panel(page).boundingBox())!.width);
+    const widths: unknown[] = [];
+
+    expect(shown).toBeLessThan(960);
+
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('collection-todos-panel')) {
+        widths.push((request.postDataJSON() as { value?: { width?: number } }).value?.width);
+      }
+    });
+
+    await handle.click();
+    await handle.press('ArrowRight');
+
+    await expect.poll(() => widths.length).toBeGreaterThan(0);
+    expect(widths[0]).toBe(shown - 16);
+  });
+});
+
+test.describe('phone sheet', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  test('a row opens a sheet over a dimmed list, with a grab handle and no expand button', async ({
+    page,
+  }) => {
+    await budget(page);
+    await openFromList(page, 'Budget feature');
+
+    await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
+    await expect(page.locator('.fb-record-panel__scrim')).toBeVisible();
+    await expect(panel(page).locator('.fb-record-panel__grabber')).toBeVisible();
+    await expect.poll(async () => (await panel(page).boundingBox())!.y).toBe(12);
+    await expect(bar(page).getByRole('button', { name: 'Open full page' })).toHaveCount(0);
+
+    const close = (await bar(page).getByRole('button', { name: 'Close' }).boundingBox())!;
+    const more = (await bar(page).getByRole('button', { name: 'More options' }).boundingBox())!;
+
+    expect(close.x).toBeLessThan(60);
+    expect(more.x + more.width).toBeGreaterThan(330);
+
+    await bar(page).getByRole('button', { name: 'More options' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Open full page' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
+
+  test('a short swipe that stops springs back; a long one closes the sheet', async ({ page }) => {
+    await budget(page);
+    await openFromList(page, 'Budget feature');
+    await expect.poll(async () => (await panel(page).boundingBox())?.y).toBe(12);
+    const grab = await panel(page).locator('.fb-record-panel__header').boundingBox();
+    const x = grab!.x + grab!.width / 2;
+    const y = grab!.y + 4;
+
+    const swipe = async (distance: number, end: number) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+
+      for (let step = 1; step <= 6; step += 1) {
+        await page.mouse.move(x, y + (distance * step) / 6);
+      }
+
+      await page.mouse.move(x, y + end);
+      await page.mouse.up();
+    };
+
+    await swipe(60, 59);
+    await expect(panel(page)).toHaveCount(1);
+    expect(
+      await panel(page).evaluate((node) =>
+        node.getAnimations().map((animation) => (animation as CSSAnimation).animationName),
+      ),
+    ).not.toContain('fb-record-panel-sheet-in');
+    await expect
+      .poll(() => panel(page).evaluate((node) => (node as HTMLElement).style.transform))
+      .toBe('');
+    await expect.poll(async () => (await panel(page).boundingBox())!.y).toBe(12);
+
+    await swipe(150, 150);
+    await expect(panel(page)).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.get('record')).toBeNull();
+  });
+
+  test('a mostly sideways drag on the header keeps the sheet open', async ({ page }) => {
+    await budget(page);
+    await openFromList(page, 'Budget feature');
+    const grab = (await panel(page).locator('.fb-record-panel__header').boundingBox())!;
+    const x = grab.x + 40;
+    const y = grab.y + 4;
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 100, y + 40);
+    await page.mouse.move(x + 260, y + 130);
+    await page.mouse.up();
+
+    await expect(panel(page)).toHaveCount(1);
+    await expect
+      .poll(() => panel(page).evaluate((node) => (node as HTMLElement).style.transform))
+      .toBe('');
+  });
+
+  test('Back closes a Create sheet after an earlier one was closed with ✕', async ({ page }) => {
+    await budget(page);
+    await openFromList(page, 'Budget feature');
+
+    const createNew = async () => {
+      await bar(page).getByRole('button', { name: 'More options' }).click();
+      await page.getByRole('menuitem', { name: 'Create New' }).click();
+      await expect(title(page)).toHaveValue('');
+    };
+
+    await createNew();
+    await bar(page).getByRole('button', { name: 'Close' }).click();
+    await expect(panel(page)).toHaveCount(0);
+
+    await page
+      .locator('tbody tr', { hasText: 'Spec the cap rules' })
+      .getByRole('link')
+      .first()
+      .click();
+
+    await expect(title(page)).toHaveValue('Spec the cap rules');
+    await createNew();
+
+    await goBack(page);
+
+    await expect(panel(page)).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/collections/todos');
+  });
+
+  test('Back closes a Create sheet opened after closing a shared link', async ({ page }) => {
+    const { parent } = await budget(page);
+
+    await page.goto(`/collections/todos?record=${parent}`);
+    await expect(title(page)).toHaveValue('Budget feature');
+    await bar(page).getByRole('button', { name: 'Close' }).click();
+    await expect(panel(page)).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.get('record')).toBeNull();
+
+    await page
+      .locator('tbody tr', { hasText: 'Spec the cap rules' })
+      .getByRole('link')
+      .first()
+      .click();
+
+    await expect(title(page)).toHaveValue('Spec the cap rules');
+    await bar(page).getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('menuitem', { name: 'Create New' }).click();
+    await expect(title(page)).toHaveValue('');
+
+    await goBack(page);
+
+    await expect(panel(page)).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/collections/todos');
+  });
+
+  test('Back closes the sheet and stays on the list', async ({ page }) => {
+    await budget(page);
+    await openFromList(page, 'Budget feature');
+
+    await goBack(page);
+
+    await expect(panel(page)).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/collections/todos');
+    expect(new URL(page.url()).searchParams.get('record')).toBeNull();
+  });
+});

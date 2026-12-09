@@ -1,11 +1,26 @@
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTHS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
 
 function atDay(base: Date, offset: number): Date {
   return new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
 }
 
 function monthIndex(word: string): number {
-  return MONTHS.indexOf(word.slice(0, 3).toLowerCase());
+  const lower = word.toLowerCase();
+
+  return lower.length < 3 ? -1 : MONTHS.findIndex((month) => month.startsWith(lower));
 }
 
 function valid(year: number, month: number, day: number): Date | undefined {

@@ -4,7 +4,7 @@ import { useDroppable } from '@dnd-kit/core';
 import type { OptionColor } from '@frogbotai/protocol';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   DropdownMenu,
@@ -18,12 +18,13 @@ import { Tooltip } from '../components/tooltip.js';
 import MoreHorizontalIcon from '../icons/icons/MoreHorizontalIcon.js';
 import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
 import { type BoardColumnInfo, DefaultColumnHeader } from './ColumnHeader.js';
-import type { BoardDropData, BoardPlacement } from './useBoard.js';
+import { type BoardDropData, boardHeaderId, type BoardPlacement } from './useBoard.js';
 
 export type { BoardColumnInfo } from './ColumnHeader.js';
 
 const ROW_GAP = 8;
 const SKELETON_CARDS = 4;
+const PULSE_WINDOW = 2000;
 
 /**
  * A column's load state: first load before its skeleton shows, first load, the next page
@@ -54,6 +55,8 @@ export type BoardColumnProps<T> = {
   count?: number;
   emptyLabel?: string;
   end?: ReactNode;
+  /** A card to scroll into view and flash: one just dropped on a sorted board. */
+  flashId?: string | null;
   /** A card's usual height in pixels, before it is measured. */
   estimateSize?: number;
   /** Shown in the body when `status` is `error`, such as a message and Retry. */
@@ -75,6 +78,8 @@ export type BoardColumnProps<T> = {
   renderCard: (row: T) => ReactNode;
   renderColumnHeader?: (column: BoardColumnInfo, count: number) => ReactNode;
   rows: T[];
+  /** How the board is sorted, such as "Sorted by Due date ↑", when it isn't sorted by hand. */
+  sortLabel?: string;
   /** Drafts at the top of the column, such as the card the header's "+" opened. */
   start?: ReactNode;
   status?: BoardColumnStatus;
@@ -91,6 +96,7 @@ export function BoardColumn<T>({
   emptyLabel = 'No cards',
   end,
   estimateSize = 96,
+  flashId,
   error,
   footer,
   hasMore,
@@ -108,6 +114,7 @@ export function BoardColumn<T>({
   renderColumnHeader,
   rows,
   getId,
+  sortLabel,
   start,
   status,
 }: BoardColumnProps<T>) {
@@ -131,15 +138,52 @@ export function BoardColumn<T>({
     return offset < item.start + item.size / 2 ? item.index : item.index + 1;
   };
 
-  const drop = useDroppable({ data: { indexAt } satisfies BoardDropData, id: columnKey });
+  const drop = useDroppable({
+    data: { indexAt: collapsed ? () => 0 : indexAt } satisfies BoardDropData,
+    id: columnKey,
+  });
+
+  const headerDrop = useDroppable({
+    data: { header: true, indexAt: () => 0 } satisfies BoardDropData,
+    disabled: collapsed,
+    id: boardHeaderId(columnKey),
+  });
+
   const items = virtualizer.getVirtualItems();
-  const shift = placement ? placement.height + ROW_GAP : 0;
+  const slot = placement && placement.index >= 0 ? placement : undefined;
+  const wholeColumn = placement?.index === -1;
+  const shift = slot ? slot.height + ROW_GAP : 0;
   const sourceIndex = activeId ? rows.findIndex((row) => getId(row) === activeId) : -1;
   const sourceShift = sourceIndex < 0 ? 0 : activeHeight + ROW_GAP;
-  const placeholderTop = placement
-    ? (virtualizer.measurementsCache[placement.index]?.start ?? virtualizer.getTotalSize()) -
-      (placement.index > sourceIndex ? sourceShift : 0)
+  const placeholderTop = slot
+    ? (virtualizer.measurementsCache[slot.index]?.start ?? virtualizer.getTotalSize()) -
+      (slot.index > sourceIndex ? sourceShift : 0)
     : 0;
+
+  const flashIndex = flashId ? rows.findIndex((row) => getId(row) === flashId) : -1;
+
+  useEffect(() => {
+    if (flashIndex >= 0) {
+      virtualizer.scrollToIndex(flashIndex, { align: 'auto', behavior: 'smooth' });
+    }
+  }, [flashIndex, virtualizer]);
+
+  const previousTotal = useRef(total);
+  const placedAt = useRef(0);
+  const [pulse, setPulse] = useState(0);
+
+  const wasPlaced = useRef(false);
+
+  useLayoutEffect(() => {
+    if (wasPlaced.current && !placement) placedAt.current = Date.now();
+    wasPlaced.current = Boolean(placement);
+  }, [placement]);
+
+  useLayoutEffect(() => {
+    const dropped = Date.now() - placedAt.current < PULSE_WINDOW;
+    if (collapsed && dropped && total > previousTotal.current) setPulse((value) => value + 1);
+    previousTotal.current = total;
+  }, [collapsed, total]);
 
   const isEmpty = rows.length === 0;
   const loading = status === 'loading' && isEmpty && count !== 0;
@@ -165,6 +209,7 @@ export function BoardColumn<T>({
     return (
       <section
         aria-label={label}
+        data-column-key={columnKey}
         className={`frog-board__column frog-board__column--collapsed${placement ? ' frog-board__column--placing' : ''}${blockedClass}`}
         ref={drop.setNodeRef}
       >
@@ -175,7 +220,12 @@ export function BoardColumn<T>({
           onClick={() => onCollapsedChange?.(false)}
           type="button"
         >
-          <span className="frog-board__column-count">{total}</span>
+          <span
+            className={`frog-board__column-count${pulse ? ' frog-board__column-count--pulse' : ''}`}
+            key={pulse}
+          >
+            {placement ? total + 1 : total}
+          </span>
           <span className="frog-board__strip-label">{label}</span>
         </button>
         {onAdd ? (
@@ -201,7 +251,8 @@ export function BoardColumn<T>({
     <section
       aria-label={label}
       aria-busy={loading || waiting || undefined}
-      className={`frog-board__column${placement ? ' frog-board__column--placing' : ''}${status === 'refreshing' ? ' frog-board__column--refreshing' : ''}${blockedClass}`}
+      data-column-key={columnKey}
+      className={`frog-board__column${placement ? ' frog-board__column--placing' : ''}${wholeColumn ? ' frog-board__column--sorted-target' : ''}${status === 'refreshing' ? ' frog-board__column--refreshing' : ''}${blockedClass}`}
       ref={drop.setNodeRef}
     >
       {blocked ? (
@@ -209,7 +260,10 @@ export function BoardColumn<T>({
           {blocked}
         </div>
       ) : null}
-      <header className="frog-board__column-header">
+      <header
+        className={`frog-board__column-header${placement?.header && slot ? ' frog-board__column-header--over' : ''}`}
+        ref={headerDrop.setNodeRef}
+      >
         <div className="frog-board__column-title">
           {renderColumnHeader ? (
             renderColumnHeader(column, total)
@@ -269,7 +323,20 @@ export function BoardColumn<T>({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
+        {placement?.header && slot ? (
+          <span aria-hidden className="frog-board__top-label">
+            Move to top
+          </span>
+        ) : null}
       </header>
+      {wholeColumn ? (
+        <div className="frog-board__drop-target" role="status">
+          <span className="frog-board__drop-target-title">
+            Drop to move to <strong>{label}</strong>
+          </span>
+          {sortLabel ? <span className="frog-board__drop-target-sort">{sortLabel}</span> : null}
+        </div>
+      ) : null}
       <div className="frog-board__column-scroll" ref={parent}>
         {start}
         {loading
@@ -278,7 +345,7 @@ export function BoardColumn<T>({
             ))
           : null}
         {failed ? <div className="frog-board__column-error">{error}</div> : null}
-        {isEmpty && !placement && !loading && !failed && !waiting && !blocked ? (
+        {isEmpty && !slot && !loading && !failed && !waiting && !blocked ? (
           <div className="frog-board__empty">{emptyLabel}</div>
         ) : null}
         <div
@@ -287,12 +354,12 @@ export function BoardColumn<T>({
         >
           {items.map((item) => (
             <div
-              className="frog-board__virtual-row"
+              className={`frog-board__virtual-row${item.index === flashIndex ? ' frog-board__virtual-row--flash' : ''}`}
               data-index={item.index}
               key={item.key}
               ref={virtualizer.measureElement}
               style={{
-                transform: `translateY(${item.start - (item.index > sourceIndex ? sourceShift : 0) + (placement && item.index >= placement.index ? shift : 0)}px)`,
+                transform: `translateY(${item.start - (item.index > sourceIndex ? sourceShift : 0) + (slot && item.index >= slot.index ? shift : 0)}px)`,
               }}
             >
               {item.index === sourceIndex ? (
@@ -302,10 +369,10 @@ export function BoardColumn<T>({
               )}
             </div>
           ))}
-          {placement ? (
+          {slot ? (
             <div
               className="frog-board__placeholder"
-              style={{ height: placement.height, transform: `translateY(${placeholderTop}px)` }}
+              style={{ height: slot.height, transform: `translateY(${placeholderTop}px)` }}
             />
           ) : null}
         </div>

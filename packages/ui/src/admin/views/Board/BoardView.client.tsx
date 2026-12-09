@@ -26,18 +26,25 @@ import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvid
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { useSaveRecord } from '../records/saveRecord.js';
-import { SaveRecordError } from '../records/saveRecordError.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { ViewError } from '../states/ViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
 import { ColumnTotalsProvider } from './ColumnTotals.client.js';
-import { buildBoardReorderBody, placeAfter } from './data.js';
+import { placeAfter } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
 import { buildInlinePickers } from './inlinePickers.client.js';
-import { groupLabels, isSet, newCardData, pinnedCardValues, planNewCard } from './newCard.js';
+import {
+  boardSortLabel,
+  groupLabels,
+  isSet,
+  newCardData,
+  pinnedCardValues,
+  planNewCard,
+} from './newCard.js';
 import { useBoardColumnState } from './useBoardColumnState.js';
 import { useBoardRecords } from './useBoardRecords.js';
+import { useBoardRequest } from './useBoardRequest.js';
 import { useBoardTotals } from './useBoardTotals.js';
 import { type BoardDraft, useInlineAdd } from './useInlineAdd.js';
 
@@ -141,6 +148,10 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const { groupLabel, noValueLabel } = groupLabels(collectionConfig.fields, props.groupBy, i18n);
 
+  const sortLabel = isManual
+    ? undefined
+    : boardSortLabel(collectionConfig.fields, query.sort, i18n);
+
   const panel = useRecordPanel();
   const states = useViewStates({
     collectionConfig,
@@ -150,7 +161,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
     variant: 'block',
   });
 
-  const [boardColumns, setBoardColumns] = useBoardColumnState({
+  const [boardColumns, setBoardColumns, expandColumn] = useBoardColumnState({
     collectionSlug: props.collectionSlug,
     initial: props.columnState,
     viewSlug: props.viewSlug,
@@ -158,49 +169,12 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const groupKey = (row: Row) => getGroupValueKey(getPath(row, props.groupBy));
 
-  const request = async (path: string, init: RequestInit, report = true) => {
-    const response = await fetch(`${config.routes.api}${path}`, {
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      ...init,
-    });
-
-    const result = (await response.json().catch(() => ({}))) as Record<string, unknown> & {
-      errors?: { message?: string }[];
-    };
-
-    if (!response.ok) {
-      const message = String(
-        result.errors?.[0]?.message ?? result.error ?? result.message ?? response.statusText,
-      );
-
-      const error = new SaveRecordError(message, response.status, result);
-
-      if (report) notify.error(error, { object: labels(props.collectionSlug).singular });
-      throw error;
-    }
-
-    return result;
-  };
-
-  const reorder = async (row: Row, target: Row, before: boolean) => {
-    const body = buildBoardReorderBody({
-      before,
-      collectionSlug: props.collectionSlug,
-      orderField: props.orderField,
-      rowId: row.id,
-      target,
-    });
-
-    const result = await request('/reorder', { body: JSON.stringify(body), method: 'POST' });
-    if (result.message !== 'initial migration') return;
-    const fresh = (await request(
-      `/${props.collectionSlug}/${target.id}?depth=0&select[${props.orderField}]=true`,
-      { method: 'GET' },
-    )) as Row;
-
-    if (fresh[props.orderField]) await reorder(row, fresh, before);
-  };
+  const { reorder, request } = useBoardRequest({
+    api: config.routes.api,
+    collectionSlug: props.collectionSlug,
+    onError: (error) => notify.error(error, { object: labels(props.collectionSlug).singular }),
+    orderField: props.orderField,
+  });
 
   const columnLabel = (key: string | null) =>
     props.columns.find((column) => column.key === (key ?? ''))?.label ?? noValueLabel;
@@ -278,6 +252,9 @@ export function BoardViewClient(props: BoardViewClientProps) {
           save: { depth: 1, populate: props.populate },
         }),
       ],
+      ...(from !== to && boardColumns.collapsed.includes(to ?? '')
+        ? { extra: { label: 'Show', run: () => expandColumn(to ?? '') } }
+        : {}),
       kind: 'moved',
       label: (count) =>
         count > 1
@@ -561,6 +538,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
                     plural="cards"
                   />
                 )}
+                sortLabel={sortLabel}
                 rows={
                   savedAbove.size ? rows.filter((row) => !savedAbove.has(String(row.id))) : rows
                 }

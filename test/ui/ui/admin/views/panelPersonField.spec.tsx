@@ -1,0 +1,199 @@
+import { act, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { PanelPersonField } from '../../../../../packages/ui/src/admin/views/panel/PanelPersonField.client.js';
+
+const state = {
+  filterOptions: undefined as Record<string, unknown> | undefined,
+  title: 'name',
+  value: undefined as unknown,
+};
+
+const select: { onInputChange?: (term: string) => void; onMenuOpen?: () => void } = {};
+
+vi.mock('@payloadcms/ui', () => ({
+  FieldError: () => null,
+  FieldLabel: ({ label }: { label: ReactNode }) => <label>{label}</label>,
+  ReactSelect: ({
+    formatOptionLabel,
+    onInputChange,
+    onMenuOpen,
+    options,
+    value,
+  }: {
+    formatOptionLabel: (option: unknown, meta: { context: string }) => ReactNode;
+    onInputChange: (term: string) => void;
+    onMenuOpen: () => void;
+    options: Array<{ value: unknown }>;
+    value: Array<{ label: string; value: unknown }>;
+  }) => {
+    Object.assign(select, { onInputChange, onMenuOpen });
+
+    return (
+      <>
+        <div data-testid="value">
+          {value.map((option) => (
+            <span key={String(option.value)}>
+              {formatOptionLabel(option, { context: 'value' })}
+            </span>
+          ))}
+        </div>
+        <div data-testid="options">{options.map((option) => String(option.value)).join(',')}</div>
+      </>
+    );
+  },
+  useAuth: () => ({ user: { collection: 'users', id: 'me' } }),
+  useConfig: () => ({
+    config: { routes: { api: '/api' } },
+    getEntityConfig: () => ({ admin: { useAsTitle: state.title }, auth: {}, fields: [] }),
+  }),
+  useField: () => ({
+    filterOptions: state.filterOptions,
+    setValue: vi.fn(),
+    showError: false,
+    value: state.value,
+  }),
+  useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
+}));
+
+const field = { label: 'Owner', name: 'owner', relationTo: 'users', type: 'relationship' } as never;
+
+function serve(docs: (url: string) => Record<string, unknown>[] | number) {
+  const fetchMock = vi.fn((url: string) => {
+    const result = docs(decodeURIComponent(url));
+
+    return Promise.resolve({
+      json: () => Promise.resolve(typeof result === 'number' ? {} : { docs: result }),
+      ok: typeof result !== 'number',
+      status: typeof result === 'number' ? result : 200,
+    });
+  });
+
+  vi.stubGlobal('fetch', fetchMock);
+
+  return fetchMock;
+}
+
+async function settle() {
+  for (let i = 0; i < 10; i++) await act(async () => {});
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  state.filterOptions = undefined;
+});
+
+const everyone = [
+  { email: 'me@example.com', id: 'me', name: 'Me Myself', role: 'staff' },
+  { email: 'sam@example.com', id: 'staff-1', name: 'Sam Staff', role: 'staff' },
+  { email: 'gus@example.com', id: 'guest-1', name: 'Gus Guest', role: 'guest' },
+];
+
+const searchesFor = (fetchMock: ReturnType<typeof serve>) =>
+  fetchMock.mock.calls
+    .map(([url]) => decodeURIComponent(url))
+    .filter((url) => url.includes('limit=10'));
+
+describe('PanelPersonField', () => {
+  it('asks once for a person the API does not return, such as a deleted or unreadable user', async () => {
+    state.value = 'gone';
+    const fetchMock = serve(() => []);
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows initials for a person without a picture, and the email when there is no name', async () => {
+    state.value = 'me';
+    serve(() => [{ email: 'ro@example.com', id: 'me' }]);
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+
+    const value = screen.getByTestId('value');
+
+    expect(value.textContent).toContain('ro@example.com');
+    expect(value.querySelector('.fb-user-avatar')?.textContent).toBe('R');
+  });
+
+  it('shows the name and its initials when the person has one', async () => {
+    state.value = 'me';
+    serve(() => [{ email: 'ro@example.com', id: 'me', name: 'Colby Gilbert' }]);
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+
+    const value = screen.getByTestId('value');
+
+    expect(value.textContent).toContain('Colby Gilbert');
+    expect(value.querySelector('.fb-user-avatar')?.textContent).toBe('CG');
+  });
+
+  it("applies the field's filterOptions to every search, as Payload's relationship input does", async () => {
+    state.value = 'me';
+    state.filterOptions = { users: { role: { equals: 'staff' } } };
+    const fetchMock = serve((url) =>
+      url.includes('[role][equals]=staff')
+        ? everyone.filter(({ role }) => role === 'staff')
+        : everyone,
+    );
+
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+    act(() => select.onMenuOpen?.());
+    act(() => select.onInputChange?.('s'));
+    await settle();
+
+    const searches = searchesFor(fetchMock);
+
+    expect(searches.length).toBeGreaterThan(0);
+
+    for (const url of searches) expect(url).toContain('[role][equals]=staff');
+
+    expect(screen.getByTestId('options').textContent).not.toContain('guest-1');
+  });
+
+  it('offers no one, and no Assign to me, when filterOptions is false', async () => {
+    state.value = undefined;
+    state.filterOptions = { users: false };
+    const fetchMock = serve(() => everyone);
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+    act(() => select.onMenuOpen?.());
+    await settle();
+
+    expect(searchesFor(fetchMock)).toHaveLength(0);
+    expect(screen.getByTestId('options').textContent).toBe('');
+    expect(screen.queryByText('frogbot:panelAssignToMe')).toBeNull();
+  });
+
+  it('offers Assign to me only when the filter lets the viewer in', async () => {
+    state.value = undefined;
+    state.filterOptions = { users: { role: { equals: 'guest' } } };
+
+    serve((url) =>
+      url.includes('[role][equals]=guest')
+        ? everyone.filter(({ role }) => role === 'guest')
+        : everyone,
+    );
+
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+
+    expect(screen.queryByText('frogbot:panelAssignToMe')).toBeNull();
+  });
+
+  it('still finds names when the viewer cannot query the email field', async () => {
+    state.value = 'me';
+    const fetchMock = serve((url) => (url.includes('[email][like]') ? 400 : everyone.slice(2)));
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+    act(() => select.onInputChange?.('gus'));
+    await settle();
+    act(() => select.onInputChange?.('gu'));
+    await settle();
+
+    expect(screen.getByTestId('options').textContent).toContain('guest-1');
+    expect(searchesFor(fetchMock).filter((url) => url.includes('[email][like]'))).toHaveLength(1);
+  });
+});

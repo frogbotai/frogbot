@@ -66,7 +66,10 @@ vi.mock('@payloadcms/ui', () => ({
   useForm: () => ({ submit: mocks.submit }),
   useFormFields: (selector: (state: [Record<string, { value: unknown }>]) => unknown) =>
     selector([{}]),
+  useFormBackgroundProcessing: () => false,
   useFormModified: () => false,
+  useFormProcessing: () => false,
+  useLocale: () => undefined,
   useModal: () => ({ closeModal: vi.fn(), openModal: vi.fn() }),
   useTranslation: () => ({ i18n: { language: 'en', t }, t }),
 }));

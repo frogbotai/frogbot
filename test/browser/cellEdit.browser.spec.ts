@@ -332,6 +332,7 @@ test('a saving cell shows a spinner at its right edge until the rows refresh', a
 });
 
 test('clicking elsewhere saves, and the open panel shows the new value', async ({ page }) => {
+  await page.setViewportSize({ height: 900, width: 1680 });
   const name = `Panel ${stamp()}`;
   const deal = await create(page, 'deals', { name, amount: 100, stage: 'lead' });
 
@@ -493,6 +494,7 @@ async function pickPriority(page: Page, target: Locator, label: string) {
 test('a cell edit on the record open in the panel with unsaved edits asks first', async ({
   page,
 }) => {
+  await page.setViewportSize({ height: 900, width: 1680 });
   const title = `PanelGuard ${stamp()}`;
   const task = await create(page, 'tasks', { title, priority: 'low', notes: 'old' });
 

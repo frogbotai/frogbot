@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@payloadcms/ui', () => ({
   RenderFields: () => <div data-testid="render-fields" />,
-  useConfig: () => ({ config: { admin: {} } }),
+  useConfig: () => ({ config: { admin: {} }, getEntityConfig: () => undefined }),
   useDocumentInfo: () => ({
     docPermissions: mocks.docPermissions,
     hasSavePermission: true,
@@ -30,12 +30,21 @@ vi.mock('@payloadcms/ui', () => ({
   useFormFields: (select: (context: [Record<string, unknown>]) => unknown) =>
     select([{ status: { customComponents: { Field: mocks.customField }, value: mocks.value } }]),
   useOperation: () => 'update',
+  usePreferences: () => ({
+    getPreference: () => Promise.resolve(undefined),
+    setPreference: vi.fn(),
+  }),
   useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }),
   withCondition: (Component: unknown) => Component,
 }));
 
 vi.mock('../../../../../../packages/ui/src/admin/views/panel/PanelConfig.client', () => ({
-  usePanelLayout: () => ({ collectionConfig: { slug: 'tasks' }, properties: mocks.properties }),
+  usePanelLayout: () => ({
+    autoRows: [],
+    collectionConfig: { slug: 'tasks' },
+    properties: mocks.properties,
+    ranges: {},
+  }),
 }));
 
 const date = (admin?: object, extra?: object) =>
