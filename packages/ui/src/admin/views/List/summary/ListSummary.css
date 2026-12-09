@@ -71,6 +71,11 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .fb-list-subtotal__operation {
+    margin-inline-end: var(--spacer-1);
+    color: var(--color-text-tertiary);
+  }
+
   .fb-list-group__total {
     margin-inline-start: var(--spacer-1);
     color: var(--color-text-secondary);

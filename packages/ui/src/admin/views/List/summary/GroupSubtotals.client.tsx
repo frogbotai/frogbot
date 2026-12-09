@@ -18,10 +18,16 @@ import {
 } from './summary.js';
 import { useAggregateGroups } from './useListSummary.js';
 
-type Section = { heading: HTMLElement | null; key: string; table: HTMLTableElement | null };
+type Section = {
+  collapsed: boolean;
+  heading: HTMLElement | null;
+  key: string;
+  table: HTMLTableElement | null;
+};
 
 function readSections(container: HTMLElement): Section[] {
   return Array.from(container.querySelectorAll<HTMLElement>('[data-group-id]'), (section) => ({
+    collapsed: section.classList.contains('fb-list-group--collapsed'),
     heading: section.querySelector<HTMLElement>('.fb-list-group__heading'),
     key: section.dataset.groupId ?? '',
     table: section.querySelector<HTMLTableElement>('.table:not(.table--drag-preview) table'),
@@ -34,6 +40,7 @@ function sameSections(a: Section[], b: Section[]): boolean {
     a.every(
       (section, index) =>
         section.key === b[index]?.key &&
+        section.collapsed === b[index]?.collapsed &&
         section.table === b[index]?.table &&
         section.heading === b[index]?.heading,
     )
@@ -68,6 +75,8 @@ function useSections(containerRef: RefObject<HTMLElement | null>): Section[] {
 }
 
 type Format = (path: string, value: unknown) => string;
+
+type Label = (path: string) => string;
 
 /**
  * Each group's totals under its rows, from one aggregate request grouped by the list's group
@@ -126,6 +135,13 @@ export function GroupSubtotals({
     );
   };
 
+  const label: Label = (path) => {
+    const column = getOwn(columns, path);
+    const operation = getOwn(summary, path);
+
+    return column && operation ? getSummaryLabel(operation, column.kind) : '';
+  };
+
   const first = accessors.find(
     (path) => getOwn(columns, path) && ![undefined, 'count'].includes(getOwn(summary, path)),
   );
@@ -139,6 +155,7 @@ export function GroupSubtotals({
           accessors={accessors}
           format={format}
           key={section.key}
+          label={label}
           table={section.table}
           tooMany={subtotals.tooMany}
           values={values}
@@ -146,16 +163,12 @@ export function GroupSubtotals({
       );
     }
 
-    if (!section.heading || !first) return null;
-
-    const operation = getOwn(summary, first);
-    const column = getOwn(columns, first);
-    const label = operation && column ? getSummaryLabel(operation, column.kind) : '';
+    if (!section.collapsed || !section.heading || !first) return null;
 
     return createPortal(
       <span
         className="fb-list-group__total"
-        title={subtotals.tooMany ? 'Too many groups to total' : label}
+        title={subtotals.tooMany ? 'Too many groups to total' : label(first)}
       >
         {format(first, values[first])}
       </span>,
@@ -168,12 +181,14 @@ export function GroupSubtotals({
 function SubtotalRow({
   accessors,
   format,
+  label,
   table,
   tooMany,
   values,
 }: {
   accessors: string[];
   format: Format;
+  label: Label;
   table: HTMLTableElement;
   tooMany: boolean;
   values: Record<string, unknown>;
@@ -188,7 +203,14 @@ function SubtotalRow({
     <tr title={tooMany ? 'Too many groups to total' : undefined}>
       {accessors.map((accessor, index) => {
         const text = format(accessor, values[accessor]);
-        const value = text ? <span className="fb-list-subtotal__value">{text}</span> : null;
+        const value = text ? (
+          <span className="fb-list-subtotal__value">
+            {text === '—' ? null : (
+              <span className="fb-list-subtotal__operation">{label(accessor)}</span>
+            )}
+            {text}
+          </span>
+        ) : null;
 
         if (index === labelAt) {
           return (

@@ -207,6 +207,7 @@ export async function renderGroupedTable({
         navigationLabel,
         preferenceKey,
         req,
+        searching,
         viewType,
       });
     });
@@ -236,6 +237,7 @@ function renderGroup({
   navigationLabel,
   preferenceKey,
   req,
+  searching,
   step,
   viewType,
 }: {
@@ -255,6 +257,7 @@ function renderGroup({
   navigationLabel?: string;
   preferenceKey: string;
   req: PayloadRequest;
+  searching: boolean;
   step: number;
   viewType?: ViewTypes;
 }): ReactNode {
@@ -296,7 +299,7 @@ function renderGroup({
       count={group.count}
       data={data}
       groupKey={group.key}
-      key={group.key}
+      key={searching ? `${group.key}:search` : group.key}
       label={group.label}
       prefill={prefill}
       preferenceKey={preferenceKey}

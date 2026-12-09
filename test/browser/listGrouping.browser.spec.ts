@@ -124,6 +124,33 @@ test('keeps a collapsed group collapsed after a reload, and reset clears it', as
   await expect(rows(page, 'Lead').first()).toBeVisible();
 });
 
+test('a search opens a collapsed group that has a match, and clearing it closes it again', async ({
+  page,
+}) => {
+  const response = await page.request.get(
+    '/api/deals?limit=1&depth=0&where[stage][equals]=won&sort=name',
+  );
+
+  const [won] = ((await response.json()) as { docs: { name: string }[] }).docs;
+
+  await page.goto('/collections/deals');
+  await expect(rows(page, 'Won').first()).toBeVisible();
+
+  const saved = collapseSaved(page);
+  await group(page, 'Won').getByRole('button', { name: 'Collapse Won' }).click();
+  await saved;
+  await expect(rows(page, 'Won')).toHaveCount(0);
+
+  await page.locator('#search-filter-input').fill(won.name);
+  await expect(page).toHaveURL(/search=/);
+  await expect(group(page, 'Won').getByRole('button', { name: 'Collapse Won' })).toBeVisible();
+  await expect(rows(page, 'Won').filter({ hasText: won.name })).toBeVisible();
+
+  await page.locator('#search-filter-input').fill('');
+  await expect(page).not.toHaveURL(/search=/);
+  await expect(group(page, 'Won').getByRole('button', { name: 'Expand Won' })).toBeVisible();
+});
+
 test('collapsing a group after changing the sort keeps the new sort saved', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=stage&sort=name');
   await expect(group(page, 'Lost')).toBeVisible();

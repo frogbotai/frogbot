@@ -130,7 +130,10 @@ export function ListSummary({
     setChoices(JSON.parse(savedKey) as SummaryChoices);
   }, [savedKey]);
 
-  const accessors = target?.accessors ?? [];
+  const accessors =
+    target?.accessors ??
+    tableColumns.filter((column) => column.active).map((column) => column.accessor);
+
   const fields = new Map(tableColumns.map((column) => [column.accessor, column.field]));
   const summary = resolveSummary({ columns, defaults, saved: choices });
 

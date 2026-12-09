@@ -157,7 +157,7 @@ test('each group totals its own rows, the totals add up to the footer, and Avera
     ['proposal', 'Proposal'],
     ['won', 'Won'],
   ] as const) {
-    await expect(subtotal(page, label)).toHaveText(usd(sums[stage] ?? 0));
+    await expect(subtotal(page, label)).toHaveText(`Sum${usd(sums[stage] ?? 0)}`);
   }
 
   const total = Object.values(sums).reduce((sum, value) => sum + value, 0);
@@ -177,7 +177,7 @@ test('each group totals its own rows, the totals add up to the footer, and Avera
   );
 
   await expect(subtotal(page, 'Won')).toHaveText(
-    usd(won.reduce((sum, amount) => sum + amount, 0) / won.length),
+    `Average${usd(won.reduce((sum, amount) => sum + amount, 0) / won.length)}`,
   );
 });
 
