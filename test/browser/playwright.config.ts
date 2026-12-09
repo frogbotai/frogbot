@@ -378,6 +378,7 @@ const testProjects = [
       'messagesOverride.browser.spec.ts',
       'breadcrumbs.browser.spec.ts',
       'topBarPhone.browser.spec.ts',
+      'phoneTouch.browser.spec.ts',
       'navSections.browser.spec.ts',
       'money.browser.spec.ts',
       'fieldCell.browser.spec.ts',
@@ -401,7 +402,11 @@ const testProjects = [
     ],
   }),
   project({ name: 'question-firefox', browser: 'firefox', testMatch: crossBrowserQuestionSpecs }),
-  project({ name: 'question-webkit', browser: 'webkit', testMatch: crossBrowserQuestionSpecs }),
+  project({
+    name: 'question-webkit',
+    browser: 'webkit',
+    testMatch: [...crossBrowserQuestionSpecs, 'phoneTouch.browser.spec.ts'],
+  }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
   project({ name: 'deep-research', testMatch: 'deepResearch.browser.spec.ts' }),
   project({
