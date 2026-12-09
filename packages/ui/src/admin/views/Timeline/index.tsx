@@ -22,7 +22,6 @@ import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
-import { resolveTooltipFields } from './tooltipFields.js';
 
 export async function TimelineView(input: AdminViewServerProps) {
   const props = await withPageProps(input);
@@ -170,12 +169,6 @@ export async function TimelineView(input: AdminViewServerProps) {
             : timeline.defaultSort
         }
         start={timeline.start}
-        tooltipFields={resolveTooltipFields({
-          collectionConfig,
-          getCollection: (slug) => req.payload.collections[slug]?.config,
-          i18n: req.i18n,
-          paths: timeline.defaultFields,
-        })}
       />
     </CollectionViewShell>
   );
