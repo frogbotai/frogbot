@@ -62,23 +62,24 @@ export function onSheetEntry(): boolean {
 /**
  * Writes `?record=` without a navigation. It replaces the history entry, so Back doesn't step
  * through each record, except with `push`, which a phone sheet opening uses so Back closes it.
- * Closing a sheet that pushed its entry goes back over it instead, leaving no entry behind;
+ * Closing a sheet that pushed its entry goes back over it instead, leaving no entry behind, even
+ * a Create sheet, whose URL has no `?record=` to clear;
  * `keep` clears `?record=` but keeps that entry, for a sheet that stays open on a new record.
  */
 export function replaceRecordParam(
   param: string | undefined,
   { keep = false, push = false }: { keep?: boolean; push?: boolean } = {},
 ) {
-  const url = new URL(window.location.href);
-  if ((url.searchParams.get('record') ?? undefined) === param && !push) return;
-
   const pushed = onSheetEntry();
 
-  if (param === undefined && pushed && !keep) {
+  if (param === undefined && pushed && !keep && !push) {
     window.history.back();
 
     return;
   }
+
+  const url = new URL(window.location.href);
+  if ((url.searchParams.get('record') ?? undefined) === param && !push) return;
 
   if (param === undefined) url.searchParams.delete('record');
   else url.searchParams.set('record', param);

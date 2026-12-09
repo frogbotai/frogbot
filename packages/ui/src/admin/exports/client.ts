@@ -34,7 +34,7 @@ export { PhoneCell, PhoneField } from '../fields/Phone/index.client.js';
 export { RatingCell, RatingField } from '../fields/Rating/index.client.js';
 export { UrlCell } from '../fields/Url/index.client.js';
 export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
-export { shallowRouteState } from '../utilities/shallowRoute.js';
+export { shallowPopEvent, shallowRouteState } from '../utilities/shallowRoute.js';
 export {
   CreateFirstUserClient,
   type CreateFirstUserClientProps,

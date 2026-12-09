@@ -201,6 +201,43 @@ describe('record panel phone sheet history', () => {
 
     back.mockRestore();
   });
+
+  it('closing a Create sheet goes back over the entry it pushed, so Back has none left', () => {
+    phone = true;
+    render(<Tree />);
+    act(() => panel.create({}));
+
+    expect((window.history.state as Record<string, unknown>).fbPanel).toBe(true);
+
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+
+    act(() => panel.close());
+
+    expect(back).toHaveBeenCalledOnce();
+
+    back.mockRestore();
+  });
+
+  it('Back closes a Create sheet when the shallow route listener takes the popstate', () => {
+    const shallow = (event: Event) => {
+      event.stopImmediatePropagation();
+      window.dispatchEvent(new Event('frogbot:shallow-popstate'));
+    };
+
+    window.addEventListener('popstate', shallow);
+    phone = true;
+    render(<Tree />);
+    act(() => panel.create({}));
+    window.history.replaceState({ frogbotShallowRoute: true }, '', '/admin/collections/tasks');
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    expect(panel.state.mode).toBe('closed');
+
+    window.removeEventListener('popstate', shallow);
+  });
 });
 
 describe('record panel placement', () => {

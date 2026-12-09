@@ -83,7 +83,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const targets = useMemo(() => ({ footer, header }), [footer, header]);
   const panelRef = useRef(panel);
-  const { save, setWidth, width } = usePanelWidth(
+  const { reset, save, setWidth, width } = usePanelWidth(
     collectionSlug,
     settings ? settings.width : PANEL_WIDTH.default,
   );
@@ -473,13 +473,6 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     width: shownWidth,
   });
 
-  const resetWidth = () => {
-    const configured = settings ? settings.width : PANEL_WIDTH.default;
-
-    setWidth(configured);
-    save(configured);
-  };
-
   if (!shown) return null;
 
   const failed = error?.record === recordKey ? error : undefined;
@@ -498,6 +491,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       <div className={`${baseClass}__header`} ref={setHeader}>
         {frame ? (
           <SidePanelBar
+            closeFirst={phone}
             labels={{ close: t('general:close'), expand: 'Open full page' }}
             onClose={panel.close}
             onExpand={phone ? undefined : panel.expand}
@@ -592,7 +586,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           <button
             aria-label={`Resize panel, ${shownWidth} px`}
             className={`${baseClass}__resize fb-slide-none`}
-            onDoubleClick={resetWidth}
+            onDoubleClick={reset}
             title="Drag to resize, double-click to reset"
             type="button"
             {...resize}
