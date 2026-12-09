@@ -1,4 +1,8 @@
 @layer frogbot {
+  .table table > tfoot.fb-table-slot {
+    display: table-row-group;
+  }
+
   .fb-create-button {
     display: flex;
     order: 1;

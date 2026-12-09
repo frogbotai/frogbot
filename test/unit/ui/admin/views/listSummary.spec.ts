@@ -6,6 +6,7 @@ import {
   buildSummaryRequest,
   formatSummary,
   getSummaryLabel,
+  readSubtotals,
   readSummaryChoices,
   resolveSummary,
   type SummaryColumn,
@@ -172,6 +173,32 @@ describe('list summary', () => {
       expect(format({ kind: 'date', operation: 'min', value: '2026-01-05T12:00:00.000Z' })).toBe(
         '2026-01-05',
       );
+    });
+  });
+
+  describe('group subtotals', () => {
+    it("keys each group's totals like the list's groups, with no value as its own group", () => {
+      const read = readSubtotals(
+        [
+          { group: { stage: 'won' }, values: { amount: 30 } },
+          { group: { stage: null }, values: { amount: 5 } },
+        ],
+        'stage',
+      );
+
+      expect(read?.tooMany).toBe(false);
+      expect(read?.byGroup.get('string:won')).toEqual({ amount: 30 });
+      expect(read?.byGroup.get('null')).toEqual({ amount: 5 });
+    });
+
+    it('marks more than 50 groups as too many to total', () => {
+      const rows = Array.from({ length: 51 }, (_, index) => ({
+        group: { stage: `s${index}` },
+        values: {},
+      }));
+
+      expect(readSubtotals(rows, 'stage')?.tooMany).toBe(true);
+      expect(readSubtotals(undefined, 'stage')).toBeUndefined();
     });
   });
 });

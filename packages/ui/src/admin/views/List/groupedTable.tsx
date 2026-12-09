@@ -15,7 +15,7 @@ import { isValidElement, type ReactNode } from 'react';
 import { canCreateField } from '../Board/inlineAdd.js';
 import { setPath } from '../cells.js';
 import { buildGroupWhere } from '../groups/keys.js';
-import { type CountedGroup, getGroupPage, layoutGroups } from '../groups/layout.js';
+import { type CountedGroup, getGroupLimit, layoutGroups } from '../groups/layout.js';
 import {
   hasFixedGroups,
   resolveGroupField,
@@ -162,15 +162,17 @@ export async function renderGroupedTable({
   const hasMany = 'hasMany' in field && field.hasMany === true;
   const canPrefill = canCreate && canCreateField(fieldPermissions, path.split('.'));
 
+  const searching = typeof query.search === 'string' && query.search.trim() !== '';
+
   const counted = await Promise.all(
     layout.groups.map(async (group) => {
-      const isCollapsed = collapsed.includes(group.key);
+      const isCollapsed = !searching && collapsed.includes(group.key);
       const groupWhere = buildGroupWhere(where, path, group.value) as Where;
       const data: PaginatedDocs | undefined = isCollapsed
         ? undefined
         : await findRows(groupWhere, {
-            limit,
-            page: getGroupPage(query.queryByGroup, group.key),
+            limit: getGroupLimit(query.queryByGroup, group.key, limit),
+            page: 1,
           });
 
       const count = data ? data.totalDocs : await countRows(groupWhere);
@@ -201,6 +203,7 @@ export async function renderGroupedTable({
         hasMany,
         inlineAdd: groupCanCreate ? inlineAdd : undefined,
         path,
+        step: limit,
         navigationLabel,
         preferenceKey,
         req,
@@ -233,6 +236,7 @@ function renderGroup({
   navigationLabel,
   preferenceKey,
   req,
+  step,
   viewType,
 }: {
   canCreate: boolean;
@@ -251,6 +255,7 @@ function renderGroup({
   navigationLabel?: string;
   preferenceKey: string;
   req: PayloadRequest;
+  step: number;
   viewType?: ViewTypes;
 }): ReactNode {
   const collectionSlug = collectionConfig.slug;
@@ -295,6 +300,7 @@ function renderGroup({
       label={group.label}
       prefill={prefill}
       preferenceKey={preferenceKey}
+      step={step}
       tableId={tableId}
       viewType={viewType}
       where={JSON.parse(JSON.stringify(buildGroupWhere(undefined, path, group.value)))}

@@ -5,7 +5,7 @@ import {
   getGroupKey,
 } from '../../../../../packages/ui/src/admin/views/groups/keys.js';
 import {
-  getGroupPage,
+  getGroupLimit,
   layoutGroups,
   toggleCollapsed,
 } from '../../../../../packages/ui/src/admin/views/groups/layout.js';
@@ -157,12 +157,14 @@ describe('list groups', () => {
     expect(toggleCollapsed(undefined, 'c', true)).toEqual(['c']);
   });
 
-  it("reads a group's page from Payload's queryByGroup, as JSON or an object", () => {
-    expect(getGroupPage(JSON.stringify({ 'string:lead': { page: 3 } }), 'string:lead')).toBe(3);
-    expect(getGroupPage({ 'string:lead': { page: '2' } }, 'string:lead')).toBe(2);
-    expect(getGroupPage({ 'string:lead': { page: 2 } }, 'string:won')).toBe(1);
-    expect(getGroupPage('{not json', 'string:lead')).toBe(1);
-    expect(getGroupPage({ 'string:lead': { page: -1 } }, 'string:lead')).toBe(1);
+  it("reads a group's row limit from Payload's queryByGroup, as JSON or an object", () => {
+    expect(
+      getGroupLimit(JSON.stringify({ 'string:lead': { limit: 150 } }), 'string:lead', 50),
+    ).toBe(150);
+    expect(getGroupLimit({ 'string:lead': { limit: '100' } }, 'string:lead', 50)).toBe(100);
+    expect(getGroupLimit({ 'string:lead': { limit: 100 } }, 'string:won', 50)).toBe(50);
+    expect(getGroupLimit('{not json', 'string:lead', 50)).toBe(50);
+    expect(getGroupLimit({ 'string:lead': { limit: 10 } }, 'string:lead', 50)).toBe(50);
   });
 
   it('keys a configured collapsed value like the column it names', () => {

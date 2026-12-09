@@ -35,6 +35,7 @@ import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 import { headerAccessor } from './grid/grid.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
 import { InlineAddPicker } from './InlineAddPicker.client.js';
+import { useTableSlot } from './tableSlot.js';
 
 const baseClass = 'fb-list-add';
 
@@ -402,12 +403,13 @@ export function InlineAddRows({
   };
 
   const { columns, table } = target ?? { columns: { lead: 0, rest: 1 }, table: null };
+  const slot = useTableSlot(table, 'add', baseClass);
   const lead = columns.lead ? (
     <td aria-hidden className={`${baseClass}__lead`} colSpan={columns.lead} />
   ) : null;
 
   const rows = (
-    <tfoot className={baseClass} data-inline-add="">
+    <>
       {drafts.map((draft) => (
         <tr
           className={`${baseClass}__draft`}
@@ -503,15 +505,17 @@ export function InlineAddRows({
           <td colSpan={columns.rest} />
         </tr>
       ))}
-    </tfoot>
+    </>
   );
 
-  if (table) return createPortal(rows, table);
-  if (!autoOpen) return null;
+  if (slot) return createPortal(rows, slot);
+  if (table || !autoOpen) return null;
 
   return (
     <div className={`${baseClass}__standalone`}>
-      <table>{rows}</table>
+      <table>
+        <tfoot className={baseClass}>{rows}</tfoot>
+      </table>
     </div>
   );
 }

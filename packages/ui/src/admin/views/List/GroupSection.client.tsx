@@ -5,7 +5,6 @@ import './GroupSection.css';
 import {
   Button,
   ChevronIcon,
-  GroupByPageControls,
   ListSelection,
   SelectionProvider,
   TableSection,
@@ -23,6 +22,7 @@ import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import { toggleCollapsed } from '../groups/layout.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
 import { PROGRESS_DELAY } from '../states/useViewStates.js';
+import { GroupLoadMore } from './GroupLoadMore.client.js';
 import { InlineAddRows } from './InlineAdd.client.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
 import { ListSkeleton } from './ListSkeleton.js';
@@ -46,6 +46,8 @@ export type GroupSectionProps = {
   preferenceKey: string;
   /** The group's value as create data; absent for "No value". */
   prefill?: Record<string, unknown>;
+  /** How many more rows "Load more" asks for: the list's page size. */
+  step: number;
   tableId: string;
   viewType?: ViewTypes;
   where: Where;
@@ -72,6 +74,7 @@ export function GroupSection({
   label,
   preferenceKey,
   prefill,
+  step,
   tableId,
   viewType,
   where,
@@ -141,9 +144,6 @@ export function GroupSection({
               where={where}
             />
           ) : null}
-          {!collapsed && data && data.totalPages > 1 ? (
-            <GroupByPageControls data={data} groupByValue={groupKey} tableId={tableId} />
-          ) : null}
           {canCreate ? (
             <Button
               aria-label={`Add to ${label}`}
@@ -165,6 +165,15 @@ export function GroupSection({
           <TableSection.Content>
             <div id={contentId} ref={contentRef}>
               {children}
+              {data ? (
+                <GroupLoadMore
+                  containerRef={contentRef}
+                  groupKey={groupKey}
+                  shown={data.docs.length}
+                  step={step}
+                  total={data.totalDocs}
+                />
+              ) : null}
               {inlineAdd ? (
                 <InlineAddRows
                   autoOpen={count === 0}

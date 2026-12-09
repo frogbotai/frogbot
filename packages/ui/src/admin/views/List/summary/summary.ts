@@ -5,6 +5,8 @@ import { formatMoney, formatPercent } from 'frogbot/fields';
 import type { ClientField, Where } from 'payload';
 
 import { getFieldKind } from '../../../fields/kind.js';
+import { getPath } from '../../cells.js';
+import { getGroupKey, getGroupValueKey } from '../../groups/keys.js';
 
 /** A column the footer can total: number columns take every operation, dates their extremes. */
 export type SummaryColumn = {
@@ -68,6 +70,8 @@ export function resolveSummary({
 
 export type SummaryRequest = {
   draft: true;
+  groupBy?: string;
+  limit?: number;
   locale?: string;
   values: Record<string, { count: true } | Partial<Record<SummaryOperation, string>>>;
   where?: Where;
@@ -173,4 +177,29 @@ export function formatSummary({
   }
 
   return new Intl.NumberFormat(locale).format(value);
+}
+
+/** Groups past this many show "—" instead of a subtotal. */
+export const SUBTOTAL_GROUP_CAP = 50;
+
+/**
+ * Each group's totals from one aggregate request grouped by the list's group field, keyed like
+ * the list's groups (`getGroupKey`), or `tooMany` when the request found more groups than the cap.
+ */
+export function readSubtotals(
+  rows: { group?: Record<string, unknown>; values?: Record<string, unknown> }[] | undefined,
+  groupBy: string,
+): { byGroup: Map<string, Record<string, unknown>>; tooMany: boolean } | undefined {
+  if (!rows) return undefined;
+
+  const byGroup = new Map<string, Record<string, unknown>>();
+
+  for (const { group = {}, values = {} } of rows) {
+    const value = Object.hasOwn(group, groupBy) ? group[groupBy] : getPath(group, groupBy);
+    const key = getGroupValueKey(value) || getGroupKey(null);
+
+    byGroup.set(key, values);
+  }
+
+  return { byGroup, tooMany: rows.length > SUBTOTAL_GROUP_CAP };
 }

@@ -265,6 +265,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
   });
 
   let grouped: GroupedTable | undefined;
+  let summaryGroupBy: string | undefined;
   let inlineAdd: InlineAddSetup | undefined;
   let droppedFilter: string | undefined;
   let loadError: string | undefined;
@@ -377,6 +378,8 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
                 : undefined)),
         viewType: clientProps.viewType,
       });
+
+      if (grouped) summaryGroupBy = groupBy.replace(/^-/, '');
     }
 
     if (!groupBy) inlineAdd = addSetup?.();
@@ -519,7 +522,13 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       pagedGroups={grouped?.pagedGroups}
       adjusted={adjusted}
       rowColors={rowColors}
-      summary={summary && summaryBase ? { ...summary, base: summaryBase } : summary}
+      summary={
+        summary && {
+          ...summary,
+          ...(summaryBase ? { base: summaryBase } : {}),
+          ...(summaryGroupBy ? { groupBy: summaryGroupBy } : {}),
+        }
+      }
       viewSlug={view?.slug}
     />
   );

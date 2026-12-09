@@ -4,13 +4,25 @@ import { useEffect, useState } from 'react';
 
 import type { SummaryRequest } from './summary.js';
 
-type AggregateResponse = { groups?: { values?: Record<string, unknown> }[] };
+/** One row of `POST /api/<slug>/aggregate`: the group's values and its totals. */
+export type AggregateGroup = { group?: Record<string, unknown>; values?: Record<string, unknown> };
+
+type AggregateResponse = { groups?: AggregateGroup[] };
 
 /**
  * Every column's total from one aggregate request, sent again only when the body changes, so
  * paging doesn't refetch. Keeps the last totals while a request is pending; clears them on failure.
  */
-export function useListSummary({
+export function useListSummary(options: {
+  api: string;
+  body: SummaryRequest | undefined;
+  collectionSlug: string;
+}): Record<string, unknown> | undefined {
+  return useAggregateGroups(options)?.[0]?.values;
+}
+
+/** The rows of one aggregate request, with `useListSummary`'s caching and failure rules. */
+export function useAggregateGroups({
   api,
   body,
   collectionSlug,
@@ -18,8 +30,8 @@ export function useListSummary({
   api: string;
   body: SummaryRequest | undefined;
   collectionSlug: string;
-}): Record<string, unknown> | undefined {
-  const [values, setValues] = useState<Record<string, unknown>>();
+}): AggregateGroup[] | undefined {
+  const [values, setValues] = useState<AggregateGroup[]>();
   const key = body ? JSON.stringify(body) : '';
 
   useEffect(() => {
@@ -43,7 +55,7 @@ export function useListSummary({
 
         const result = response.ok ? ((await response.json()) as AggregateResponse) : undefined;
 
-        if (!controller.signal.aborted) setValues(result?.groups?.[0]?.values);
+        if (!controller.signal.aborted) setValues(result?.groups);
       } catch {
         if (!controller.signal.aborted) setValues(undefined);
       }

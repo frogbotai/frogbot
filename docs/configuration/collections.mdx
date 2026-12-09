@@ -380,11 +380,15 @@ views: [
 In a grouped list, each group has:
 
 - A collapse chevron. Collapsed groups are saved per person per view, and **Reset to default** clears them with the rest of the view's setup.
-- Its count.
-- A select-all for the rows on its page.
-- **+ Add**, which opens the create form with the group's value filled in. **No value** fills nothing in. The button is missing without create access to the collection or the group field.
+- Its count, and while collapsed its first total from the [summary row](/admin/collection-list#summary-row), such as `· $34,000`.
+- A select-all for the rows it shows.
+- **+ Add**, which opens the group's add row, or the create form with the group's value filled in while the group is collapsed. **No value** fills nothing in. The button is missing without create access to the collection or the group field.
+- **Load 50 more · 70 left** under its rows when it has more than it shows. Each click adds the list's page size and keeps the rows already shown in place. The count it shows is kept in the URL, so a refresh or a cell save keeps the loaded rows.
+- A **Subtotal** row when the view has a summary: each column's total over every row in the group, with the footer's operation. Past 50 groups, each subtotal reads `—`.
 
-Groups of option fields all show on one page. Groups of other fields are paged by the list's page size. Each group pages its own rows with the view's sort.
+A search expands every group, so no match hides in a collapsed one.
+
+Groups of option fields all show on one page. Groups of other fields are paged by the list's page size. Each group sorts its own rows with the view's sort.
 
 A field chosen from the **Group** control falls back to the standard grouped list when it is behind a read access function, is hidden, or is a relationship to several collections.
 

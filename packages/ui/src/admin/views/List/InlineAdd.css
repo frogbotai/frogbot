@@ -1,8 +1,4 @@
 @layer frogbot {
-  tfoot.fb-list-add {
-    display: table-row-group;
-  }
-
   .fb-list-add > tr > td {
     height: var(--fb-row-height, calc(var(--spacer-5) + var(--spacer-1)));
     padding-block: 0;

@@ -179,19 +179,31 @@ test('deleting the selected rows of one group leaves the other groups alone', as
   expect(await total(page, `${named}&where[stage][equals]=won`)).toBe(2);
 });
 
-test('pages one group without moving the others', async ({ page }) => {
+test('loads more rows in one group without moving the others, and keeps them on reload', async ({
+  page,
+}) => {
   await page.goto('/collections/deals?groupBy=stage&limit=10');
 
   const lead = group(page, 'Lead');
-  const first = await rows(page, 'Lead').first().getAttribute('data-id');
-  const proposal = await rows(page, 'Proposal').first().getAttribute('data-id');
+  const leads = Number(await count(page, 'Lead').innerText());
+  const shown = await rows(page, 'Lead').allInnerTexts();
+  const proposal = await rows(page, 'Proposal').first().innerText();
 
+  expect(leads).toBeGreaterThan(10);
   await expect(rows(page, 'Lead')).toHaveCount(10);
-  await lead.getByRole('button', { name: /next/i }).click();
+  await expect(lead.getByRole('button', { name: /next/i })).toHaveCount(0);
+
+  await lead
+    .getByRole('button', { name: `Load ${Math.min(10, leads - 10)} more · ${leads - 10} left` })
+    .click();
 
   await expect(page).toHaveURL(/queryByGroup/);
-  await expect(rows(page, 'Lead').first()).not.toHaveAttribute('data-id', first!);
-  await expect(rows(page, 'Proposal').first()).toHaveAttribute('data-id', proposal!);
+  await expect(rows(page, 'Lead')).toHaveCount(Math.min(20, leads));
+  expect((await rows(page, 'Lead').allInnerTexts()).slice(0, 10)).toEqual(shown);
+  await expect(rows(page, 'Proposal').first()).toHaveText(proposal);
+
+  await page.reload();
+  await expect(rows(page, 'Lead')).toHaveCount(Math.min(20, leads));
 });
 
 test('adds a deal in a group with the stage filled in', async ({ page }) => {
