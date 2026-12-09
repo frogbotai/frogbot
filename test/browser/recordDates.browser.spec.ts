@@ -110,7 +110,7 @@ test('the board card and the panel show the same day as the list, with no hydrat
   await expect.poll(() => zoneCookie(page)).toBe('America/New_York');
 
   await page.goto(`/collections/tasks?record=${taskId}`);
-  await expect(page.locator('.fb-record-panel #field-dueDate input')).toHaveValue(newYorkDay);
+  await expect(page.locator('.fb-record-panel #field-dueDate')).toHaveText(newYorkDay);
   expect(errors).toEqual([]);
 });
 
