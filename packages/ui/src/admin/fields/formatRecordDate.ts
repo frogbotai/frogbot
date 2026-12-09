@@ -83,26 +83,10 @@ export function savedTimeZone(field: RecordDateField, row: unknown): string | un
   return typeof zone === 'string' && zone ? zone : undefined;
 }
 
-const DAY_APPEARANCES = new Set([undefined, 'default', 'dayOnly']);
+function isDateOnly(field: RecordDateField): boolean {
+  const appearance = field.admin?.date?.pickerAppearance;
 
-/**
- * A date field that picks a day with no time: `dayOnly`, `default` or no appearance, as Payload's
- * picker treats them. Payload stores the day at 12:00 UTC, so it reads as that day in UTC.
- */
-export function isDayOnly(field: RecordDateField): boolean {
-  return (
-    field.type === 'date' &&
-    !STAMPS.has(field.name ?? '') &&
-    DAY_APPEARANCES.has(field.admin?.date?.pickerAppearance)
-  );
-}
-
-/** A day-only (`isDayOnly`) or `monthOnly` date field: its values read in UTC. */
-export function isDateOnly(field: RecordDateField): boolean {
-  return (
-    isDayOnly(field) ||
-    (field.type === 'date' && field.admin?.date?.pickerAppearance === 'monthOnly')
-  );
+  return appearance === 'dayOnly' || appearance === 'monthOnly';
 }
 
 /** The date-fns pattern a field asks for: its own `displayFormat`, else the app's `dateFormat`. */
@@ -268,9 +252,9 @@ function defaultText({
  * then the app's `admin.dateFormat` when it set one, then FrogBot's default: "Today",
  * "Tomorrow" and "Yesterday" for near days, "Dec 11" otherwise ("Dec 11, 2027" in another year),
  * with the time for date-and-time fields ("Tomorrow 9:30 AM") and "5m ago" for `createdAt` and
- * `updatedAt`. The zone is the field's saved zone, else UTC for a day-only (`isDayOnly`) or
- * month-only field (Payload stores those at 12:00 UTC, so the day is the same in every zone), else
- * the viewer's, so the server and the browser write the same text for the same `timeZone` and `now`. `overdue` is set for a day or
+ * `updatedAt`. The zone is the field's saved zone, else UTC for a day-only or month-only field
+ * (Payload stores those at 12:00 UTC, so the day is the same in every zone), else the viewer's, so the server and the
+ * browser write the same text for the same `timeZone` and `now`. `overdue` is set for a day or
  * date-and-time value before today on a record that isn't done (`done: false`). `card` hides
  * the default time except today or tomorrow away from midnight ("Today 3 PM", "Dec 20").
  * Returns `undefined` for a value that isn't a date.

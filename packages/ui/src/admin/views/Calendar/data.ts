@@ -1,7 +1,6 @@
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ColumnPreference, FlattenedField } from 'payload';
 
-import { isDateOnly as isRecordDateOnly } from '../../fields/formatRecordDate.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 
 const eventBorderColors: Record<OptionColor, string> = {
@@ -21,19 +20,33 @@ export type CalendarPreferenceValue = {
   mode?: string;
 };
 
+/** The header buttons' labels in the admin language, for the calendar and timeline headers. */
+export function getModeLabels(
+  t: (key: string) => string,
+): Record<CalendarMode | 'fit' | 'quarter', string> {
+  return {
+    day: t('frogbot:modeDay'),
+    fit: t('frogbot:fitToTasks'),
+    month: t('frogbot:modeMonth'),
+    quarter: t('frogbot:modeQuarter'),
+    week: t('frogbot:modeWeek'),
+  };
+}
+
 /** A calendar's modes when its view sets none. */
 export const CALENDAR_MODES: CalendarMode[] = ['month', 'week', 'day'];
 
 /**
- * The configured modes a view can use: the valid ones, once each, in order, or `fallback` when none
- * are, so a malformed `modes` that only warned in production still opens a working view.
+ * The configured modes a view can use: the `known` ones, once each, in order, or `fallback` when
+ * none are, so a malformed `modes` that only warned in production still opens a working view.
  */
 export function pickModes<TMode extends string>(
   configured: unknown,
   fallback: readonly TMode[],
+  known: readonly TMode[] = fallback,
 ): TMode[] {
   const valid = Array.isArray(configured)
-    ? configured.filter((mode): mode is TMode => fallback.includes(mode as TMode))
+    ? configured.filter((mode): mode is TMode => known.includes(mode as TMode))
     : [];
 
   return valid.length ? [...new Set(valid)] : [...fallback];
@@ -75,9 +88,15 @@ export function resolveCalendarDate({
   return queryDate || preferenceDate || today;
 }
 
-/** A date field that picks only a day or a month, as `formatRecordDate` reads it. */
+/**
+ * A date field set to pick only a day or a month: Payload stores its values at 12:00 UTC. A plain
+ * date field can hold any instant, such as `createdAt` or a hook's timestamp, so it counts as timed.
+ */
 export function isDateOnly(field: FlattenedField | undefined): boolean {
-  return field?.type === 'date' && isRecordDateOnly(field);
+  if (field?.type !== 'date') return false;
+  const appearance = field.admin?.date?.pickerAppearance;
+
+  return appearance === 'dayOnly' || appearance === 'monthOnly';
 }
 
 /** The CSS color for an event whose color field holds `value`, from the field's option colors. */

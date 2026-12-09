@@ -7,13 +7,12 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 're
 import { type WeekDay, weekStartFor } from '../../../../calendar/core/locale.js';
 import {
   formatRecordDate,
-  isDayOnly,
   readDateSettings,
   type RecordDateField,
 } from '../../../fields/formatRecordDate.js';
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { CellPopover } from './CellPopover.client.js';
-import { dateValue, dayKey, parseDateInput, readDay } from './dateInput.js';
+import { dateValue, dayKey, parseDateInput, pickedDateValue, readDay } from './dateInput.js';
 import type { CellMenuDone } from './OptionMenu.client.js';
 
 type DateField = ClientField & {
@@ -21,6 +20,14 @@ type DateField = ClientField & {
   required?: boolean;
   timezone?: unknown;
 };
+
+function isDayOnly(field: ClientField): boolean {
+  const { admin, type } = field as DateField;
+
+  return (
+    type === 'date' && [undefined, 'default', 'dayOnly'].includes(admin?.date?.pickerAppearance)
+  );
+}
 
 /**
  * Whether a date field edits through `DateMenu`: a day, or a day and time, saved in the viewer's
@@ -32,7 +39,7 @@ export function isDateMenuField(field: ClientField): boolean {
   return (
     type === 'date' &&
     !timezone &&
-    (isDayOnly(field as RecordDateField) || admin?.date?.pickerAppearance === 'dayAndTime')
+    (isDayOnly(field) || admin?.date?.pickerAppearance === 'dayAndTime')
   );
 }
 
@@ -82,7 +89,8 @@ export function DateMenu({
   settling: boolean;
 }) {
   const dateField = field as DateField;
-  const withTime = dateField.admin?.date?.pickerAppearance === 'dayAndTime';
+  const pickerAppearance = dateField.admin?.date?.pickerAppearance;
+  const withTime = pickerAppearance === 'dayAndTime';
   const { i18n } = useTranslation();
   const dateContext = useRecordDateContext();
   const { config } = useConfig();
@@ -93,7 +101,7 @@ export function DateMenu({
 
   const weekdays = [...WEEKDAYS.slice(weekStart), ...WEEKDAYS.slice(0, weekStart)];
   const { setValue, value } = useField<null | string>({ path });
-  const selected = readDay(value, { dayOnly: !withTime });
+  const selected = readDay(value, { dayOnly: pickerAppearance === 'dayOnly' });
   const [month, setMonth] = useState(() => selected ?? new Date());
   const [text, setText] = useState(initialQuery ?? '');
   const [invalid, setInvalid] = useState(false);
@@ -118,7 +126,7 @@ export function DateMenu({
   }, [initialQuery]);
 
   const choose = (day: Date | null, done?: CellMenuDone) => {
-    setValue(day ? dateValue(day, withTime ? { time } : {}) : null);
+    setValue(day ? pickedDateValue(day, { pickerAppearance, time }) : null);
     if (day) setMonth(day);
     if (done || !withTime || !day) onPick(done ?? 'saved');
   };
