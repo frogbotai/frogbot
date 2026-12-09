@@ -94,12 +94,15 @@ export function CellEditing({
   collectionSlug,
   columns,
   containerRef,
+  values,
 }: {
   /** The columns each row can edit, by row id, when that depends on the record. */
   cells?: Record<string, string[]>;
   collectionSlug: string;
   columns: string[];
   containerRef: RefObject<HTMLDivElement | null>;
+  /** Each row's own values for the editable columns, by row id and path. */
+  values?: Record<string, Record<string, unknown>>;
 }) {
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
@@ -451,6 +454,7 @@ export function CellEditing({
           pendingDone={cell.pendingDone}
           selectAll={cell.selectAll}
           settling={settled}
+          values={values?.[cell.rowId]}
           onDone={onDone}
           onSaved={onSaved}
           parentPath={parentPath}

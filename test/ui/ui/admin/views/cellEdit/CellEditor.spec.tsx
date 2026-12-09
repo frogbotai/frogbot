@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CellEditor } from '../../../../../../packages/ui/src/admin/views/List/cellEdit/CellEditor.client';
 
-const mocks = vi.hoisted(() => ({ claims: new Set<string>() }));
+const mocks = vi.hoisted(() => ({ claims: new Set<string>(), modified: false }));
 
 vi.mock('@payloadcms/ui', () => {
   const Pass = ({ children }: { children?: ReactNode }) => children;
@@ -29,10 +29,16 @@ vi.mock('@payloadcms/ui', () => {
       getEntityConfig: () => ({ slug: 'things' }),
     }),
     useField: () => ({ setValue: vi.fn(), value: 'high' }),
-    useForm: () => ({ submit: vi.fn(() => Promise.resolve()) }),
+    useForm: () => ({
+      getFields: () => ({ title: { initialValue: 'a', value: 'b' } }),
+      setModified: vi.fn(),
+      setSubmitted: vi.fn(),
+      submit: () => new Promise(() => undefined),
+      validateForm: () => Promise.resolve(true),
+    }),
     useFormInitializing: () => false,
     useFormFields: () => undefined,
-    useFormModified: () => false,
+    useFormModified: () => mocks.modified,
     useLocale: () => ({ code: 'en' }),
     useServerFunctions: () => ({ getFormState: () => Promise.resolve({ state: {} }) }),
     useTranslation: () => ({ i18n: { language: 'en-US' }, t: (key: string) => key }),
@@ -52,8 +58,13 @@ const priority = {
   type: 'select',
 } as ClientField;
 
-async function renderEditor({ initialText, menu }: { initialText?: string; menu?: boolean } = {}) {
+async function renderEditor({
+  initialText,
+  menu,
+  values,
+}: { initialText?: string; menu?: boolean; values?: Record<string, unknown> } = {}) {
   const onDone = vi.fn();
+  const onSaved = vi.fn();
   const table = document.createElement('table');
   const row = table.insertRow();
 
@@ -67,10 +78,11 @@ async function renderEditor({ initialText, menu }: { initialText?: string; menu?
       id="1"
       initialText={initialText}
       onDone={onDone}
-      onSaved={() => undefined}
+      onSaved={onSaved}
       parentPath=""
       path={menu ? 'priority' : 'title'}
       permissions={undefined}
+      values={values}
     />,
     { container: row.insertCell() },
   );
@@ -78,6 +90,7 @@ async function renderEditor({ initialText, menu }: { initialText?: string; menu?
   return {
     input: menu ? await screen.findByRole('combobox') : await screen.findByLabelText('custom'),
     onDone,
+    onSaved,
   };
 }
 
@@ -93,8 +106,22 @@ describe('CellEditor keys', () => {
 
   afterEach(() => {
     mocks.claims.clear();
+    mocks.modified = false;
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
+  });
+
+  it('opens from the row at once, but still primes the record preferences so the form never fetches them', async () => {
+    await renderEditor({ values: { title: 'a' } });
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/payload-preferences/collection-things-1',
+        expect.objectContaining({ credentials: 'include' }),
+      ),
+    );
+
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('cancels on Esc', async () => {
@@ -138,5 +165,31 @@ describe('CellEditor keys', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(onDone).toHaveBeenCalledWith('saved'));
+  });
+
+  it('saves with its own PATCH, so a form still busy from an offline edit cannot hold the save', async () => {
+    mocks.modified = true;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(
+          new Response(JSON.stringify(init?.method === 'PATCH' ? { doc: { title: 'b' } } : {}), {
+            status: 200,
+          }),
+        ),
+      ),
+    );
+
+    const { input, onDone, onSaved } = await renderEditor();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith('saved'));
+
+    const patch = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PATCH');
+
+    expect(patch?.[0]).toBe('/api/things/1?depth=0&locale=en');
+    expect((patch?.[1]?.body as FormData).get('_payload')).toBe('{"title":"b"}');
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ after: { title: 'b' } }));
   });
 });

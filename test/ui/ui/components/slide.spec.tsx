@@ -227,7 +227,13 @@ describe('Payload button selectors', () => {
     ({ body, prelude }) => prelude.includes('::after') && /inset-(?:block|inline)-/.test(body),
   );
 
-  const stillOnPurpose = ['.form-submit .btn'];
+  const stillOnPurpose = [
+    '.form-submit .btn',
+    '.view-controls .list-controls__actions .btn',
+    '.view-controls .fb-tool.btn',
+    '.view-controls__toolbar :is(.btn, .fb-button)',
+    '.fb-phone-tools__create .btn',
+  ];
 
   it('gives every listed control a transition, one direction and a reduced-motion reset', () => {
     expect(transition.length).toBeGreaterThan(0);

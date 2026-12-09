@@ -284,6 +284,7 @@ test('screenshots the list states for the PR @shots', async ({ page }) => {
   });
 
   await shoot(page, 'sorting', async (shot) => {
+    if (shot.viewportSize()?.width === 390) await savedView(shot, { phoneLayout: 'table' });
     await shot.goto(tasks);
     await expect(rows(shot).first()).toBeVisible();
     await holdListRequests(shot);

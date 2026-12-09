@@ -5,7 +5,6 @@ import './GroupSection.css';
 import {
   Button,
   ChevronIcon,
-  GroupByPageControls,
   ListSelection,
   SelectionProvider,
   TableSection,
@@ -16,13 +15,16 @@ import {
 } from '@payloadcms/ui';
 import type { OptionColor } from 'frogbot';
 import type { PaginatedDocs, ViewTypes, Where } from 'payload';
-import { type ReactNode, useState, useTransition } from 'react';
+import { type ReactNode, useRef, useState, useTransition } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import { toggleCollapsed } from '../groups/layout.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
 import { PROGRESS_DELAY } from '../states/useViewStates.js';
+import { GroupLoadMore } from './GroupLoadMore.client.js';
+import { InlineAddRows } from './InlineAdd.client.js';
+import type { InlineAddSetup } from './inlineAddFields.js';
 import { ListSkeleton } from './ListSkeleton.js';
 
 const baseClass = 'fb-list-group';
@@ -37,11 +39,15 @@ export type GroupSectionProps = {
   /** The group's page of rows; absent while collapsed or empty. */
   data?: PaginatedDocs;
   groupKey: string;
+  /** The group's "+ Add" row; absent when the list adds no rows inline. */
+  inlineAdd?: InlineAddSetup;
   label: string;
   /** The preference that keeps the view's collapsed groups. */
   preferenceKey: string;
   /** The group's value as create data; absent for "No value". */
   prefill?: Record<string, unknown>;
+  /** How many more rows "Load more" asks for: the list's page size. */
+  step: number;
   tableId: string;
   viewType?: ViewTypes;
   where: Where;
@@ -50,7 +56,9 @@ export type GroupSectionProps = {
 /**
  * One group of the grouped list, in Payload's table section: a header with a collapse chevron,
  * the label, the count, the group's selection and page controls, and "+ Add" prefilled with the
- * group's value. Collapsing is saved per user per view. Selecting across pages is off, because
+ * group's value. An expanded group ends with an add row that saves in place; the header's "+ Add"
+ * opens it, or the create form while the group is collapsed or adds nothing inline. Collapsing
+ * is saved per user per view. Selecting across pages is off, because
  * Payload's bulk delete would drop the group's filter and delete matching rows in every group.
  */
 export function GroupSection({
@@ -62,9 +70,11 @@ export function GroupSection({
   count,
   data,
   groupKey,
+  inlineAdd,
   label,
   preferenceKey,
   prefill,
+  step,
   tableId,
   viewType,
   where,
@@ -78,6 +88,8 @@ export function GroupSection({
   const [CreateDrawer, , drawer] = useDocumentDrawer({ collectionSlug });
   const collectionConfig = getEntityConfig({ collectionSlug });
   const contentId = `${tableId}-content`;
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [openSignal, setOpenSignal] = useState(0);
 
   const toggle = async () => {
     const next = !collapsed;
@@ -132,9 +144,6 @@ export function GroupSection({
               where={where}
             />
           ) : null}
-          {!collapsed && data && data.totalPages > 1 ? (
-            <GroupByPageControls data={data} groupByValue={groupKey} tableId={tableId} />
-          ) : null}
           {canCreate ? (
             <Button
               aria-label={`Add to ${label}`}
@@ -142,15 +151,39 @@ export function GroupSection({
               className={`${baseClass}__add`}
               icon={<PlusSignIcon aria-hidden size={16} />}
               iconPosition="left"
-              onClick={() => drawer.openDrawer()}
+              onClick={() =>
+                inlineAdd && !collapsed
+                  ? setOpenSignal((signal) => signal + 1)
+                  : drawer.openDrawer()
+              }
             >
               Add
             </Button>
           ) : null}
         </TableSection.Header>
-        {!collapsed && children ? (
+        {!collapsed && (children || (inlineAdd && count === 0)) ? (
           <TableSection.Content>
-            <div id={contentId}>{children}</div>
+            <div id={contentId} ref={contentRef}>
+              {children}
+              {data ? (
+                <GroupLoadMore
+                  containerRef={contentRef}
+                  groupKey={groupKey}
+                  shown={data.docs.length}
+                  step={step}
+                  total={data.totalDocs}
+                />
+              ) : null}
+              {inlineAdd ? (
+                <InlineAddRows
+                  autoOpen={count === 0}
+                  collectionSlug={collectionSlug}
+                  containerRef={contentRef}
+                  openSignal={openSignal}
+                  setup={inlineAdd}
+                />
+              ) : null}
+            </div>
           </TableSection.Content>
         ) : !collapsed && skeleton ? (
           <TableSection.Content>

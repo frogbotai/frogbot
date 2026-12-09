@@ -1,6 +1,13 @@
 import { getTranslation } from '@payloadcms/translations';
 import { CollectionQueryWidget as PayloadCollectionQueryWidget } from '@payloadcms/ui/rsc';
-import type { CollectionSlug, FlattenedField, Option, Where, WidgetServerProps } from 'payload';
+import type {
+  CollectionSlug,
+  FlattenedField,
+  Option,
+  PopulateType,
+  Where,
+  WidgetServerProps,
+} from 'payload';
 import { formatAdminURL, sortableFieldTypes } from 'payload/shared';
 import * as qs from 'qs-esm';
 
@@ -16,9 +23,10 @@ import { getPath } from '../../views/cells.js';
 import { getRuntimeViews } from '../../views/collectionViews.js';
 import { RowDate } from './RowDate.client.js';
 import { RowDoneCheck } from './RowDoneCheck.client.js';
-import { isDateSort, pickRowFacts, type RowFact } from './rows.js';
+import { isDateSort, pickRowFacts, type RowFact, rowSelect } from './rows.js';
 
 type WidgetData = {
+  fields?: string[];
   limit?: number;
   relatedCollection?: CollectionSlug;
   sortDirection?: 'asc' | 'desc';
@@ -44,7 +52,15 @@ function clampLimit(limit: unknown): number {
 export async function CollectionQueryWidget(props: Props) {
   const { req, widgetData } = props;
   const { i18n, payload, user } = req;
-  const { relatedCollection, sortDirection = 'desc', sortField, title, where } = widgetData ?? {};
+  const {
+    fields: factNames,
+    relatedCollection,
+    sortDirection = 'desc',
+    sortField,
+    title,
+    where,
+  } = widgetData ?? {};
+
   const collection = relatedCollection ? payload.collections[relatedCollection]?.config : undefined;
   const fields = collection?.flattenedFields ?? [];
   const sortFieldConfig = fields.find(({ name }) => name === sortField);
@@ -57,15 +73,51 @@ export async function CollectionQueryWidget(props: Props) {
     return <PayloadCollectionQueryWidget {...props} />;
   }
 
+  const titleField = collection.admin.useAsTitle || 'id';
+  const facts = pickRowFacts({
+    fields,
+    names: Array.isArray(factNames)
+      ? factNames.filter((name): name is string => typeof name === 'string')
+      : undefined,
+    sortField,
+    titleField,
+    views: getRuntimeViews({ collectionConfig: collection }),
+  });
+
+  const related = facts.flatMap(({ field, kind }) =>
+    kind === 'relationship' && 'relationTo' in field && typeof field.relationTo === 'string'
+      ? [field.relationTo]
+      : [],
+  );
+
+  const populate: PopulateType = Object.fromEntries(
+    related.map((slug) => [
+      slug,
+      { [payload.collections[slug]?.config.admin.useAsTitle || 'id']: true },
+    ]),
+  );
+
+  const useAsDone = readUseAsDone(collection.admin.custom);
+  const dateField = toDateField(sortField ?? 'updatedAt', sortFieldConfig);
+  const select = rowSelect({
+    facts,
+    sortField,
+    titleField,
+    timeZoneField: sortField && dateField.timezone ? `${sortField}_tz` : undefined,
+    useAsDone,
+  });
+
   const sort = sortField ? `${sortDirection === 'desc' ? '-' : ''}${sortField}` : undefined;
   let docs: Record<string, unknown>[];
 
   try {
     ({ docs } = await payload.find({
       collection: relatedCollection,
-      depth: 0,
+      depth: related.length ? 1 : 0,
+      ...(related.length ? { populate } : {}),
       limit: clampLimit(widgetData?.limit),
       overrideAccess: false,
+      select,
       sort,
       user,
       where,
@@ -74,21 +126,14 @@ export async function CollectionQueryWidget(props: Props) {
     return <PayloadCollectionQueryWidget {...props} />;
   }
 
-  const titleField = collection.admin.useAsTitle || 'id';
   const dateSort = isDateSort({ fields, sortField });
-  const useAsDone = readUseAsDone(collection.admin.custom);
   const canToggleDone = useAsDone
     ? Boolean(await collection.access.update({ req, slug: relatedCollection }))
     : false;
 
-  const dateField = toDateField(sortField ?? 'updatedAt', sortFieldConfig);
   const plural = getTranslation(collection.labels.plural, i18n);
-  const facts = pickRowFacts({
-    fields,
-    sortField,
-    titleField,
-    views: getRuntimeViews({ collectionConfig: collection }),
-  });
+  const columns = facts.filter(({ kind }) => kind !== 'relationship');
+  const contexts = facts.filter(({ kind }) => kind === 'relationship');
 
   const adminRoute = payload.config.routes.admin;
   const listHref = formatAdminURL({
@@ -108,6 +153,11 @@ export async function CollectionQueryWidget(props: Props) {
         {docs.length ? (
           <List>
             {docs.map((doc) => {
+              const context = contexts
+                .map(({ field }) => relatedTitle(doc[field.name], field, payload))
+                .filter(Boolean)
+                .join(' · ');
+
               return (
                 <ListItem
                   leading={
@@ -128,13 +178,18 @@ export async function CollectionQueryWidget(props: Props) {
                   key={String(doc.id)}
                   meta={
                     <>
-                      {facts.map((fact) => (
-                        <RowFactValue
-                          fact={fact}
-                          i18n={i18n}
+                      {context ? (
+                        <span className="fb-query-widget__fact fb-query-widget__fact--context">
+                          {context}
+                        </span>
+                      ) : null}
+                      {columns.map((fact) => (
+                        <span
+                          className={`fb-query-widget__fact fb-query-widget__fact--${fact.kind}`}
                           key={fact.field.name}
-                          value={doc[fact.field.name]}
-                        />
+                        >
+                          <RowFactValue fact={fact} i18n={i18n} value={doc[fact.field.name]} />
+                        </span>
                       ))}
                       {dateSort ? (
                         <RowDate
@@ -147,9 +202,14 @@ export async function CollectionQueryWidget(props: Props) {
                     </>
                   }
                   title={
-                    typeof doc[titleField] === 'string' && doc[titleField]
-                      ? doc[titleField]
-                      : String(doc.id)
+                    <>
+                      <span className="fb-query-widget__title">
+                        {typeof doc[titleField] === 'string' && doc[titleField]
+                          ? doc[titleField]
+                          : String(doc.id)}
+                      </span>
+                      {context ? <span className="fb-query-widget__context">{context}</span> : null}
+                    </>
                   }
                 />
               );
@@ -165,25 +225,6 @@ export async function CollectionQueryWidget(props: Props) {
 
 const STAMP_FIELDS = new Set(['createdAt', 'updatedAt']);
 
-function toDateField(name: string, field: FlattenedField | undefined): RecordDateField {
-  const date = (field?.admin as { date?: { displayFormat?: unknown; pickerAppearance?: unknown } })
-    ?.date;
-
-  const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
-
-  return {
-    admin: {
-      date: {
-        displayFormat: text(date?.displayFormat),
-        pickerAppearance: text(date?.pickerAppearance),
-      },
-    },
-    name,
-    timezone: field && 'timezone' in field ? Boolean(field.timezone) : undefined,
-    type: 'date',
-  };
-}
-
 function readUseAsDone(custom: unknown): string | undefined {
   const frogbot = (custom as { frogbot?: { useAsDone?: unknown } } | undefined)?.frogbot;
 
@@ -191,6 +232,20 @@ function readUseAsDone(custom: unknown): string | undefined {
 }
 
 const SORTABLE = new Set<string>(sortableFieldTypes);
+
+function relatedTitle(
+  value: unknown,
+  field: RowFact['field'],
+  payload: Props['req']['payload'],
+): string {
+  if (!value || typeof value !== 'object' || !('relationTo' in field)) return '';
+
+  const slug = typeof field.relationTo === 'string' ? field.relationTo : undefined;
+  const titleField = (slug && payload.collections[slug]?.config.admin.useAsTitle) || 'id';
+  const title = (value as Record<string, unknown>)[titleField];
+
+  return typeof title === 'string' || typeof title === 'number' ? String(title) : '';
+}
 
 function RowFactValue({
   fact,
@@ -240,4 +295,23 @@ function RowFactValue({
       value={value}
     />
   );
+}
+
+function toDateField(name: string, field: FlattenedField | undefined): RecordDateField {
+  const date = (field?.admin as { date?: { displayFormat?: unknown; pickerAppearance?: unknown } })
+    ?.date;
+
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+  return {
+    admin: {
+      date: {
+        displayFormat: text(date?.displayFormat),
+        pickerAppearance: text(date?.pickerAppearance),
+      },
+    },
+    name,
+    timezone: field && 'timezone' in field ? Boolean(field.timezone) : undefined,
+    type: 'date',
+  };
 }

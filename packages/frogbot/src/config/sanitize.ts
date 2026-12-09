@@ -69,6 +69,7 @@ import { assertUploadOptions } from './assertUploadOptions.js';
 import { attachFrogBotInstance } from './attachFrogBot.js';
 import { toBuildError } from './buildError.js';
 import { buildPayloadConfig } from './buildPayloadConfig.js';
+import { declareWidgetFields } from './declareWidgetFields.js';
 import { hideBuiltInGraphQL } from './hideBuiltInGraphQL.js';
 import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
@@ -81,8 +82,7 @@ import type {
 } from './sanitized.js';
 import { assertJobs } from './sanitizeJobs.js';
 import type { FrogBotConfig, OnInit } from './types.js';
-import type { ValidationMode } from './validationContext.js';
-import { getValidationMode } from './validationContext.js';
+import { getValidationMode, type ValidationMode } from './validationContext.js';
 import type { AttachFrogBot, ResolveFrogBot } from './wrapRequest.js';
 
 function validateInternalPathReservations(
@@ -538,7 +538,7 @@ export function sanitize(
 
       hideBuiltInGraphQL(built);
 
-      return rewriteComponentPaths(built);
+      return rewriteComponentPaths(declareWidgetFields(built));
     })
     .catch((error: unknown) => {
       throw toBuildError(error);

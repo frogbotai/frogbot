@@ -42,6 +42,7 @@ import {
   type Row,
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
+import { mergePaths, useCalendarCreateDefaults } from './createDefaults.client.js';
 import {
   anchoredDate,
   endOnlyRange,
@@ -52,22 +53,6 @@ import {
 import { useCalendarTray } from './useCalendarTray.js';
 
 const LIMIT = 1000;
-
-function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
-  return values.reduce<Record<string, unknown>>((result, value) => {
-    for (const [key, item] of Object.entries(value)) {
-      result[key] =
-        item && typeof item === 'object' && !Array.isArray(item)
-          ? mergePaths(
-              (result[key] as Record<string, unknown>) ?? {},
-              item as Record<string, unknown>,
-            )
-          : item;
-    }
-
-    return result;
-  }, {});
-}
 
 export function CalendarViewClient({
   allDayExpanded: initialAllDayExpanded,
@@ -183,6 +168,16 @@ export function CalendarViewClient({
     shownZone.current = timeZone;
   }, [notify, timeZone]);
 
+  const createDefaults = useCalendarCreateDefaults({
+    canCreate,
+    date,
+    dateOnly,
+    end,
+    endDateOnly,
+    start,
+    timeZone,
+  });
+
   const normalizeRow = (row: Record<string, unknown>): Row => {
     const startValue = String(getPath(row, start) ?? '');
     const endValue = end ? String(getPath(row, end) ?? '') || undefined : undefined;
@@ -274,7 +269,7 @@ export function CalendarViewClient({
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
-    onCreate: canCreate ? () => panel.create({}) : undefined,
+    onCreate: createDefaults ? () => panel.create(createDefaults()) : undefined,
     rangeLabel: days === 3 ? 'in these 3 days' : `this ${mode}`,
     ranged: records.data?.hasAny,
     records,

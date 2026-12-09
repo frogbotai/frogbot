@@ -43,10 +43,22 @@ describe('list grid settings', () => {
   });
 
   it('reads no widths from a missing or malformed preference', () => {
-    const empty = { defaultWidths: {}, rowHeight: 'default', startHeight: 'default', widths: {} };
+    const empty = {
+      defaultWidths: {},
+      phoneLayout: 'rows',
+      rowHeight: 'default',
+      startHeight: 'default',
+      widths: {},
+    };
 
     expect(readGridSettings(undefined)).toEqual(empty);
     expect(readGridSettings({ widths: [200] })).toEqual(empty);
+  });
+
+  it('reads phones as two-line rows unless the person saved the table', () => {
+    expect(readGridSettings(undefined).phoneLayout).toBe('rows');
+    expect(readGridSettings({ phoneLayout: 'table' }).phoneLayout).toBe('table');
+    expect(readGridSettings({ phoneLayout: 'cards' }).phoneLayout).toBe('rows');
   });
 
   it('reads the saved row height, and an unknown one as the view starting height', () => {
