@@ -68,6 +68,7 @@ export function CalendarViewClient({
   color,
   date,
   dateOnly,
+  defaultDuration,
   end,
   endDateOnly,
   Event,
@@ -92,6 +93,8 @@ export function CalendarViewClient({
   color?: string;
   date: string;
   dateOnly?: boolean;
+  /** Minutes a click on empty time grid creates. */
+  defaultDuration?: number;
   end?: string;
   endDateOnly?: boolean;
   Event?: ComponentType<CalendarEventProps>;
@@ -233,6 +236,12 @@ export function CalendarViewClient({
   });
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed' || (event.type === 'saved' && event.operation === 'create')) {
+      setPending(null);
+    }
+
+    if (event.type === 'closed') return;
+
     if (event.type === 'deleted') {
       setRows((current) => current.filter((item) => item.id !== String(event.id)));
 
@@ -259,6 +268,7 @@ export function CalendarViewClient({
 
   const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
+  const [pending, setPending] = useState<{ end: string; start: string } | null>(null);
   const [zoom, setZoom] = useState(initialZoom ?? 0);
   const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
 
@@ -381,17 +391,26 @@ export function CalendarViewClient({
             loading={states.loading}
             mode={mode}
             modes={modes}
+            defaultDuration={defaultDuration}
             onCreate={
               canCreate
-                ? (value) =>
+                ? (value) => {
+                    setPending(value);
+
                     panel.create(
                       mergePaths(
                         setPath(start, value.start),
                         ...(end ? [setPath(end, value.end)] : []),
                       ),
-                    )
+                    );
+                  }
                 : undefined
             }
+            overlayOpen={panel.state.mode !== 'closed'}
+            pending={panel.state.mode === 'create' ? pending : null}
+            pendingLabel={t('frogbot:calendarNewRecord', {
+              label: labels(collectionSlug).singular.toLowerCase(),
+            })}
             onMove={({ end: nextEnd, event, start: nextStart }) =>
               change('moved', event, nextStart, nextEnd)
             }

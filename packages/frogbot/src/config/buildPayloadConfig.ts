@@ -65,6 +65,7 @@ const FROGBOT_TRANSLATIONS = {
   back: 'Back',
   calendarDay: 'Day',
   calendarMode: 'Mode',
+  calendarNewRecord: 'New {{label}}',
   calendarMonth: 'Month',
   calendarNext: 'Next',
   calendarPrevious: 'Previous',

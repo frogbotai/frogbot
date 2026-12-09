@@ -40,6 +40,7 @@ import {
   useCalendar,
   type UseCalendarProps,
 } from './useCalendar.js';
+import { useCellCreate } from './useGesture.js';
 import { useNow } from './useNow.js';
 
 const DEFAULT_ROW_PX = 96;
@@ -59,7 +60,9 @@ function MonthCell({
   inMonth,
   loading,
   locale,
+  onCreate,
   onOpenDay,
+  overlayOpen,
   placing,
   timeZone,
   today,
@@ -68,7 +71,9 @@ function MonthCell({
   inMonth: boolean;
   loading?: boolean;
   locale: string;
+  onCreate?: () => void;
   onOpenDay: () => void;
+  overlayOpen: boolean;
   placing: boolean;
   timeZone: string;
   today: boolean;
@@ -87,6 +92,8 @@ function MonthCell({
     id: `month-${key}`,
   });
 
+  const create = useCellCreate(overlayOpen, onCreate);
+
   return (
     <div
       className={[
@@ -94,10 +101,12 @@ function MonthCell({
         !inMonth && 'frog-calendar__month-outside',
         weekend && 'frog-calendar__month-weekend',
         placing && 'frog-calendar__month-cell--placing',
+        onCreate && 'frog-calendar__month-cell--creatable',
       ]
         .filter(Boolean)
         .join(' ')}
       ref={drop.setNodeRef}
+      {...create}
     >
       <button
         aria-current={today ? 'date' : undefined}
@@ -129,6 +138,8 @@ export type MonthGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   isAllDay?: (event: T) => boolean;
   /** Draws skeleton bars in every day while the first events load. */
   loading?: boolean;
+  /** Whether a panel or popover is open: a click on an empty cell then only closes it. */
+  overlayOpen?: boolean;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   selectedId?: string | null;
 };
@@ -260,7 +271,11 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                       key={key}
                       loading={props.loading}
                       locale={props.locale ?? 'en-US'}
+                      onCreate={
+                        props.onCreate ? () => void calendar.handlers.createDay(key) : undefined
+                      }
                       onOpenDay={() => calendar.openDay(key)}
+                      overlayOpen={props.overlayOpen ?? false}
                       placing={placing.has(key)}
                       timeZone={calendar.range.timeZone}
                       today={key === today}

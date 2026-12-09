@@ -17,6 +17,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
 import { AllDayRow } from './AllDayRow.js';
+import { DEFAULT_DURATION, DEFAULT_SNAP } from './core/gesture.js';
 import { type CalendarEvent, dayKey, getRangeDays, toDayItems, zoneLabel } from './core/index.js';
 import { allDayHeight, layoutWeekRow, packRows } from './core/layout/allDay.js';
 import {
@@ -31,6 +32,7 @@ import { DayColumn } from './DayColumn.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_HOURS } from './skeleton.js';
 import {
+  type CalendarCreate,
   hasEnded,
   isAllDayEvent,
   placementDays,
@@ -50,6 +52,12 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   onAllDayExpandedChange?: (expanded: boolean) => void;
   /** Called with the new zoom step count when the user zooms with ⇧⌘. / ⇧⌘, / ⇧⌘0. */
   onZoomChange?: (zoom: number) => void;
+  /** Whether a panel or popover is open: a click on empty grid then only closes it (§7 test 6). */
+  overlayOpen?: boolean;
+  /** The range being created while its panel is open, drawn as a dashed chip until it closes. */
+  pending?: CalendarCreate | null;
+  /** The dashed chip's title, such as "New task"; default "New event". */
+  pendingLabel?: string;
   /** Week and day pass the chip's layout; month and the all-day row pass none. */
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   /** Marks the calendar busy while events load; the grid opens again once, when a range's first load ends. */
@@ -143,6 +151,10 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
       isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone }));
 
   const timed = calendar.cells.filter(({ event }) => !isAllDay(event));
+  const pending = props.pending
+    ? { end: Date.parse(props.pending.end), start: Date.parse(props.pending.start) }
+    : null;
+
   const active = calendar.events.find((event) => event.id === calendar.activeId);
   const columns = useSize('width', DEFAULT_COLUMN_PX * dayCount);
   const columnPx = columns.size / dayCount;
@@ -306,7 +318,13 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
       {...calendar.handlers}
     >
       <div
-        className={`frog-calendar__time-grid${dayCount === 1 ? ' frog-calendar__time-grid--day' : ''}`}
+        className={[
+          'frog-calendar__time-grid',
+          dayCount === 1 && 'frog-calendar__time-grid--day',
+          calendar.overTime && 'frog-calendar__time-grid--moving',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onKeyDown={onKeyDown}
         style={
           {
@@ -356,6 +374,8 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
           })}
         </div>
         <AllDayRow
+          onCreate={props.onCreate ? (day) => void calendar.handlers.createDay(day) : undefined}
+          overlayOpen={props.overlayOpen}
           activeId={calendar.activeId}
           canEdit={props.canEdit ?? (() => true)}
           days={days}
@@ -414,18 +434,23 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
                   columnPx={columnPx}
                   create={calendar.handlers.create}
                   date={day}
+                  defaultDuration={props.defaultDuration ?? DEFAULT_DURATION}
                   hourHeight={hour}
                   isPast={isPast}
                   key={key}
+                  locale={locale}
                   now={now}
                   nowTimeZone={displayZone}
+                  overlayOpen={props.overlayOpen ?? false}
+                  pending={pending}
+                  pendingLabel={props.pendingLabel ?? 'New event'}
                   placement={calendar.placement}
                   renderEvent={props.renderEvent}
                   resizable={calendar.resizable}
                   resize={calendar.handlers.resize}
                   segments={timed.filter((cell) => cell.cell === key)}
                   selectedId={props.selectedId}
-                  snap={props.snap ?? 30}
+                  snap={props.snap ?? DEFAULT_SNAP}
                   timeZone={calendar.range.timeZone}
                   todayShown={todayShown}
                   workHours={props.workHours}
@@ -455,7 +480,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
         </div>
       </div>
       <DragOverlay>
-        {active ? (
+        {active && !calendar.overTime ? (
           <div className="frog-calendar__overlay">
             <EventChip
               disabled

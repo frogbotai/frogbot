@@ -174,10 +174,13 @@ export function RecordPanelProvider({
     navigationRef.current += 1;
     setStack([]);
     setState({ mode: 'closed' });
+
+    for (const listener of listenersRef.current) listener({ mode: 'edit', type: 'closed' });
   }, [embedded, enabled, recordParam]);
 
   const go = useCallback(
     (next: RecordPanelState, parents: RecordPanelParent[] = [], label?: string) => {
+      const was = stateRef.current.mode;
       navigationRef.current += 1;
       formRef.current = undefined;
       setStack(parents);
@@ -186,6 +189,10 @@ export function RecordPanelProvider({
       if (!embedded) replaceRecordParam(next.mode === 'edit' ? next.id : undefined);
       else if (next.mode === 'closed') onCloseRef.current?.();
       else if (next.mode === 'edit') follow(next.id, label);
+
+      if (next.mode === 'closed' && was !== 'closed') {
+        for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
+      }
     },
     [embedded, follow],
   );
