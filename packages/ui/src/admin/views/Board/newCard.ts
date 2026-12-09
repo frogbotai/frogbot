@@ -3,6 +3,7 @@ import type { ClientField } from 'payload';
 
 import { findCardField } from '../cards/blocks/cardFields.js';
 import { pinnedValues } from '../groups/keys.js';
+import { describeBoardSort, parseSort } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
 
 const SYSTEM = new Set(['createdAt', 'id', 'updatedAt']);
@@ -122,4 +123,21 @@ export function groupLabels(
       'Uncategorized',
     ),
   };
+}
+
+/** "Sorted by Due date ↑" for a board sorted by a field, or `undefined` for one sorted by hand. */
+export function boardSortLabel(
+  fields: ClientField[],
+  sort: string | string[] | undefined,
+  i18n: Parameters<typeof getTranslation>[1],
+): string | undefined {
+  return describeBoardSort(parseSort(sort), (path) => {
+    const field = findCardField(fields, path);
+    const label =
+      field && 'label' in field && field.label
+        ? getTranslation(field.label as string, i18n)
+        : undefined;
+
+    return typeof label === 'string' && label ? label : path;
+  });
 }

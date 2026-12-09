@@ -9,22 +9,11 @@ import {
   useSearchParams,
   useTranslation,
 } from '@payloadcms/ui';
-import {
-  createContext,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-  use,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useNotify } from '../notify.js';
 import { getPanelSettings } from './config.js';
 import {
-  CLOSED,
   editURL,
   formatRecordParam,
   isNewTabClick,
@@ -37,6 +26,11 @@ import {
   stackOnto,
   wantsTitle,
 } from './panelNavigation.js';
+import {
+  RecordPanelContext,
+  type RecordScope,
+  RecordScopeContext,
+} from './recordPanelContext.client.js';
 import type {
   RecordPanelContextValue,
   RecordPanelEvent,
@@ -47,6 +41,7 @@ import type {
   RecordPanelTitleFocus,
 } from './types.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
+import { isPhone } from './usePhone.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
 export {
@@ -55,6 +50,11 @@ export {
   parseRecordParam,
   toggleRecord,
 } from './panelNavigation.js';
+export {
+  RecordPanelRecordScope,
+  useRecordPanel,
+  useRecordPanelEvents,
+} from './recordPanelContext.client.js';
 export type {
   RecordPanelContextValue,
   RecordPanelCreateOptions,
@@ -65,15 +65,6 @@ export type {
   RecordPanelParent,
   RecordPanelTitleFocus,
 } from './types.js';
-
-const RecordPanelContext = createContext<RecordPanelContextValue | undefined>(undefined);
-
-type RecordScope = {
-  collection: string;
-  scopeFor: (collection: string) => RecordPanelContextValue;
-};
-
-const RecordScopeContext = createContext<RecordScope | undefined>(undefined);
 
 const LEAVE_MODAL = 'fb-record-panel-leave';
 
@@ -152,18 +143,6 @@ export function RecordPanelProvider({
     }
   }, []);
 
-  useLinkedRecord({
-    adminRoute,
-    collectionSlug,
-    embedded,
-    enabled,
-    jump,
-    linked,
-    record,
-    recordParam,
-    stateRef,
-  });
-
   const go = useCallback(
     (
       next: RecordPanelState,
@@ -183,6 +162,10 @@ export function RecordPanelProvider({
           next.mode === 'edit'
             ? formatRecordParam(collectionSlug, next.collection, next.id)
             : undefined,
+          {
+            keep: next.mode === 'create',
+            push: next.mode !== 'closed' && stateRef.current.mode === 'closed' && isPhone(),
+          },
         );
       } else if (next.mode === 'closed') onCloseRef.current?.();
       else if (next.mode === 'edit') follow(next.id, label, next.collection);
@@ -202,20 +185,8 @@ export function RecordPanelProvider({
     );
   }, []);
 
-  const guardIn = useCallback(
-    (action: () => void, record: number | string | undefined, collection: string) => {
-      const id = record === undefined ? undefined : String(record);
-      const current = stateRef.current;
-      const isOpen =
-        id === undefined ||
-        (current.mode === 'edit' && current.id === id && current.collection === collection);
-
-      if (!formRef.current?.modified || !isOpen) {
-        action();
-
-        return;
-      }
-
+  const askToLeave = useCallback(
+    (action: () => void, id: string | undefined, collection: string) => {
       pendingRef.current =
         id === undefined
           ? action
@@ -228,6 +199,50 @@ export function RecordPanelProvider({
       openModal(LEAVE_MODAL);
     },
     [openModal, rerender],
+  );
+
+  useLinkedRecord({
+    adminRoute,
+    askToLeave,
+    close: () => go({ mode: 'closed' }),
+    collectionSlug,
+    embedded,
+    enabled,
+    formRef,
+    jump,
+    linked,
+    record,
+    recordParam,
+    stateRef,
+  });
+
+  const guardIn = useCallback(
+    (action: () => void, record: number | string | undefined, collection: string) => {
+      const id = record === undefined ? undefined : String(record);
+      const current = stateRef.current;
+      const isOpen =
+        id === undefined ||
+        (current.mode === 'edit' && current.id === id && current.collection === collection);
+
+      const form = formRef.current;
+
+      if (!form?.modified || !isOpen) {
+        action();
+
+        return;
+      }
+
+      if (form.autosave && form.flush) {
+        const ask = () => askToLeave(action, id, collection);
+
+        void form.flush().then((saved) => (saved ? action() : ask()), ask);
+
+        return;
+      }
+
+      askToLeave(action, id, collection);
+    },
+    [askToLeave],
   );
 
   const guard = useCallback<RecordPanelContextValue['guard']>(
@@ -536,62 +551,5 @@ export function RecordPanelProvider({
         }}
       />
     </RecordPanelContext>
-  );
-}
-
-/**
- * The record panel of the collection view around the caller: `open`, `create`, `close`,
- * `expand` and the open id. Outside a collection view it does nothing.
- */
-export function useRecordPanel(): RecordPanelContextValue {
-  return use(RecordPanelContext) ?? CLOSED;
-}
-
-/**
- * Gives the panel's body its record's collection: inside it, `useRecordPanel()` speaks for that
- * record, so its header, join rows and slots read, open and create records of that collection,
- * and a record of another collection sends the view no events. `collection` is the collection of
- * the record the body renders, which lags the record on top while the next one loads; it
- * defaults to the record on top.
- */
-export function RecordPanelRecordScope({
-  children,
-  collection,
-}: {
-  children: ReactNode;
-  collection?: string;
-}) {
-  const scope = use(RecordScopeContext);
-  const target = collection ?? scope?.collection;
-  const value = useMemo(
-    () => (scope && target !== undefined ? scope.scopeFor(target) : undefined),
-    [scope, target],
-  );
-
-  return value ? <RecordPanelContext value={value}>{children}</RecordPanelContext> : children;
-}
-
-/** Calls `listener` with each save and delete made in the panel. */
-export function useRecordPanelEvents(listener: (event: RecordPanelEvent) => void): void {
-  const { subscribe } = useRecordPanel();
-  const ref = useRef(listener);
-
-  useEffect(() => {
-    ref.current = listener;
-  });
-
-  useEffect(() => subscribe((event) => ref.current(event)), [subscribe]);
-}
-
-/** A click handler that opens a record in the panel, or its edit page in a new tab. */
-export function useOpenRecord(): (id: number | string) => (event: ReactMouseEvent) => void {
-  const { open } = useRecordPanel();
-
-  return useCallback(
-    (id: number | string) => (event: ReactMouseEvent) => {
-      if (event.button !== 0 && event.button !== 1) return;
-      open(id, event.nativeEvent);
-    },
-    [open],
   );
 }

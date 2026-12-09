@@ -2,7 +2,6 @@
 
 import { getTranslation } from '@payloadcms/translations';
 import {
-  Button,
   ConfirmationModal,
   useAuth,
   useConfig,
@@ -35,9 +34,13 @@ import { SaveRecordError } from '../records/saveRecordError.js';
 import { getUseAsDone } from '../records/state.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { usePanelLayout } from './PanelConfig.client.js';
+import { PanelSaveStatus } from './PanelSaveStatus.client.js';
 import { useRecordPanel } from './RecordPanelProvider.client.js';
-import { recordPanelStatus } from './status.js';
+import { useSaveDraft } from './saveDraft.js';
+import { panelSaveMode } from './status.js';
 import { useJoinParent } from './useJoinParent.js';
+import { useOnline } from './useOnline.js';
+import { usePhone } from './usePhone.js';
 
 const baseClass = 'fb-record-panel-header';
 
@@ -79,6 +82,7 @@ function MarkComplete({
   path: string;
 }) {
   const { hasSavePermission } = useDocumentInfo();
+  const online = useOnline();
   const { setValue, value } = useField<boolean>({ path });
   const done = value === true;
 
@@ -93,7 +97,7 @@ function MarkComplete({
       ]
         .filter(Boolean)
         .join(' ')}
-      disabled={busy || !hasSavePermission}
+      disabled={busy || !hasSavePermission || !online}
       onClick={() => {
         setValue(!done);
         onToggle(!done);
@@ -203,6 +207,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const { openModal } = useModal();
   const modified = useFormModified();
   const { submit } = useForm();
+  const saveDraft = useSaveDraft();
   const notify = useNotify();
   const labels = useRecordLabels();
   const saveRecord = useSaveRecord();
@@ -210,6 +215,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const [completing, setCompleting] = useState<'idle' | 'pending' | 'saving'>('idle');
   const completed = useRef(false);
   const [hasActions, setHasActions] = useState(false);
+  const phone = usePhone() && !panel.embedded;
   const {
     collectionSlug = panel.collectionSlug,
     data,
@@ -225,11 +231,9 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const collectionConfig = getEntityConfig({ collectionSlug });
   const joinParent = useJoinParent(layout?.collectionConfig ?? collectionConfig);
   const useAsDone = getUseAsDone(collectionConfig);
-  const autosave = Boolean(
-    collectionConfig.versions &&
-    typeof collectionConfig.versions.drafts === 'object' &&
-    collectionConfig.versions.drafts.autosave,
-  );
+  const saveMode = panelSaveMode(collectionConfig);
+  const online = useOnline();
+  const unsaved = modified && !saveMode.autosave && Boolean(hasSavePermission);
 
   const canCreate = Boolean(permissions?.collections?.[collectionSlug]?.create);
   const trash = Boolean(collectionConfig.trash);
@@ -240,31 +244,18 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
     if (completing !== 'pending') return;
     setCompleting('saving');
 
-    void Promise.resolve(submit({ disableSuccessStatus: true }))
-      .then((result) => {
-        if (completed.current && result?.res.ok) offerUndoComplete.current();
+    const saved = saveMode.drafts
+      ? saveDraft({ autosave: saveMode.autosave })
+      : Promise.resolve(submit({ disableSuccessStatus: true })).then((result) =>
+          Boolean(result?.res.ok),
+        );
+
+    void saved
+      .then((ok) => {
+        if (completed.current && ok) offerUndoComplete.current();
       })
       .finally(() => setCompleting('idle'));
-  }, [completing, submit]);
-
-  const status =
-    completing === 'idle'
-      ? recordPanelStatus({
-          autosave,
-          canSave: Boolean(hasSavePermission),
-          editing: isEditing,
-          modified,
-        })
-      : undefined;
-
-  const save = () => {
-    ref.current
-      ?.closest('.fb-record-panel')
-      ?.querySelector<HTMLButtonElement>(
-        '.fb-record-panel__body form :is(#action-save, #action-save-draft)',
-      )
-      ?.click();
-  };
+  }, [completing, saveDraft, saveMode.autosave, saveMode.drafts, submit]);
 
   const undoLabel = (kind: 'completed' | 'deleted' | 'duplicated') => (count: number) => {
     const { plural: objects, singular } = labels(collectionSlug);
@@ -306,6 +297,13 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
             restored(doc);
             panel.reload(recordId);
           },
+          ...(saveMode.drafts
+            ? {
+                save: {
+                  extraQuery: { draft: true, ...(saveMode.autosave ? { autosave: true } : {}) },
+                },
+              }
+            : {}),
         }),
       ],
       kind: 'completed',
@@ -432,7 +430,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
 
   const canDuplicate = isEditing && canCreate && !collectionConfig.disableDuplicate;
   const canDelete = isEditing && Boolean(hasDeletePermission);
-  const hasMenu = isEditing || canCreate || hasActions || Boolean(opened);
+  const hasMenu = phone || isEditing || canCreate || hasActions || Boolean(opened);
 
   const menu = hasMenu ? (
     <>
@@ -443,10 +441,16 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
       ) : null}
       {canDuplicate ? (
         <SidePanelMenuItem
+          disabled={!online}
           id="action-panel-duplicate"
           onSelect={() => panel.guard(() => void duplicate())}
         >
           {t('general:duplicate')}
+        </SidePanelMenuItem>
+      ) : null}
+      {phone ? (
+        <SidePanelMenuItem id="action-panel-expand" onSelect={panel.expand}>
+          Open full page
         </SidePanelMenuItem>
       ) : null}
       {canCreate ? (
@@ -466,6 +470,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           {savedAt ? null : <DropdownMenuSeparator />}
           <SidePanelMenuItem
             danger
+            disabled={!online}
             id="action-panel-delete"
             onSelect={() =>
               trash ? void trashRecord() : openModal(deleteModalSlug(collectionSlug))
@@ -494,8 +499,9 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
               ? { label: joinParent.title, onBack: () => panel.open(joinParent.id) }
               : chatBack
         }
+        closeFirst={phone}
         lead={
-          useAsDone && isEditing && (completing !== 'idle' || status !== 'save') ? (
+          useAsDone && isEditing && (completing !== 'idle' || !unsaved) ? (
             <MarkComplete
               busy={completing !== 'idle'}
               compact={titleScrolledOut}
@@ -514,26 +520,14 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
         }}
         menu={menu}
         onClose={panel.close}
-        onExpand={panel.expand}
+        onExpand={phone ? undefined : panel.expand}
         status={
-          status === 'save' ? (
-            <>
-              {modified ? (
-                <span className={`${baseClass}__unsaved`} title="Unsaved">
-                  <span className={`${baseClass}__unsaved-label`}>Unsaved</span>
-                </span>
-              ) : null}
-              <Button
-                buttonStyle="primary"
-                className={`${baseClass}__save`}
-                onClick={save}
-                size="medium"
-              >
-                {t('general:save')}
-              </Button>
-            </>
-          ) : status === 'saved' ? (
-            <span className={`${baseClass}__saved`}>Saved</span>
+          completing === 'idle' ? (
+            <PanelSaveStatus
+              canSave={Boolean(hasSavePermission)}
+              collectionConfig={collectionConfig}
+              rootRef={ref}
+            />
           ) : undefined
         }
         title={title}

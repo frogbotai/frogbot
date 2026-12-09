@@ -319,6 +319,44 @@ const VIEW_COMPONENTS: Record<CollectionView['type'], string> = {
   timeline: '@frogbotai/ui/admin/rsc#TimelineView',
 };
 
+function hasOwnField(field: Field): boolean {
+  return Boolean(
+    (field.admin as { components?: { Field?: unknown } } | undefined)?.components?.Field,
+  );
+}
+
+function getNamedPaths(fields: Field[], prefix: string): string[] {
+  return fields.flatMap((field): string[] => {
+    if (field.type === 'tabs') return [];
+    if ('name' in field && typeof field.name === 'string') return [`${prefix}${field.name}`];
+
+    return 'fields' in field ? getNamedPaths(field.fields, prefix) : [];
+  });
+}
+
+function getOwnFieldPaths(fields: Field[], prefix = ''): string[] {
+  return fields.flatMap((field): string[] => {
+    if (field.type === 'tabs') return [];
+
+    const named = 'name' in field && typeof field.name === 'string' ? field.name : undefined;
+
+    if (field.type === 'row' || field.type === 'collapsible') {
+      return hasOwnField(field)
+        ? getNamedPaths(field.fields, prefix)
+        : getOwnFieldPaths(field.fields, prefix);
+    }
+
+    if (field.type === 'group') {
+      if (named && hasOwnField(field)) return [`${prefix}${named}`];
+      if (!named && hasOwnField(field)) return getNamedPaths(field.fields, prefix);
+
+      return getOwnFieldPaths(field.fields, named ? `${prefix}${named}.` : prefix);
+    }
+
+    return named && hasOwnField(field) && !getFieldKindType(field) ? [`${prefix}${named}`] : [];
+  });
+}
+
 export function compileCollectionViews({
   collection,
   onRuntimeViews,
@@ -457,6 +495,7 @@ export function compileCollectionViews({
   } = source ?? {};
 
   const { edit, panel: _panelComponents, ...componentSource } = authoredComponents ?? {};
+  const ownFields = getOwnFieldPaths(collection.fields);
   const runtimeViews: Record<string, unknown> = {};
   const metadata: CollectionViewMetadata[] = [];
 
@@ -531,6 +570,7 @@ export function compileCollectionViews({
             ? false
             : {
                 ...(panel?.hidden ? { hidden: panel.hidden } : {}),
+                ...(ownFields.length ? { ownFields } : {}),
                 ...(panel?.properties ? { properties: panel.properties } : {}),
                 width: panel?.width ?? PANEL_WIDTH.default,
               },

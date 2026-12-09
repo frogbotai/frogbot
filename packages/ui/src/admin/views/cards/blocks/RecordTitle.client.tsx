@@ -41,7 +41,7 @@ export function RecordTitle({ row }: { row: CardRow }) {
         />
       ) : null}
       <Tooltip disabled={!clamped} label={title}>
-        <div className="fb-card__title" onPointerEnter={measure} ref={element}>
+        <div className="fb-card__title" data-record-title="" onPointerEnter={measure} ref={element}>
           {title}
         </div>
       </Tooltip>
