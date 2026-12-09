@@ -163,13 +163,13 @@ export function NoPosts() {
 
 ### CreateButton
 
-`admin.components.CreateButton` replaces the **Create New** button where it sits: in the toolbar before the ⋮ menu, and in the empty state (unless the view sets `NoResults`), on every view type. It renders in no trash view or relationship drawer. Below the small breakpoint it follows `toolbar` into the row under the toolbar.
+`admin.components.CreateButton` replaces the **New task** button (named for the record) where it sits: in the toolbar before the ⋮ menu, and in the empty state (unless the view sets `NoResults`), on every view type. It renders in no trash view or relationship drawer. In the phone toolbar (below 640px of toolbar width) it sits at the row's right end, and an admin `Button` inside it shows as a square icon button.
 
 It always renders, so it decides what a user without `create` access sees. It receives `collectionSlug`, `hasCreatePermission`, and `newDocumentURL`.
 
 `create` access still governs REST and GraphQL create, the document view, and relationship drawers.
 
-To match Create New, use the admin `Button` with `buttonStyle="primary"` and `size="medium"`:
+To match the built-in create button, use the admin `Button` with `buttonStyle="primary"` and `size="medium"`:
 
 ```tsx
 'use client'

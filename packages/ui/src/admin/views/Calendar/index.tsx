@@ -10,6 +10,7 @@ import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
+import { resolveWeekStart } from '../weekStart.js';
 import { CalendarPreference } from './CalendarPreference.client.js';
 import { CalendarViewClient } from './CalendarView.client.js';
 import {
@@ -169,6 +170,7 @@ export async function CalendarView(input: AdminViewServerProps) {
         snap={calendar.snap}
         start={calendar.start}
         end={calendar.end}
+        weekStartsOn={resolveWeekStart(initPageResult.req)}
       />
     </CollectionViewShell>
   );

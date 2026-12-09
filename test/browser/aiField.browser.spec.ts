@@ -227,7 +227,9 @@ test('Board cards show the AI value with no actions', async ({ page }) => {
     await setState(page, id, state);
   }
 
-  await page.goto(`/collections/${tasksSlug}/board`);
+  await page.goto(
+    `/collections/${tasksSlug}/board?columns=${encodeURIComponent(JSON.stringify(['title', aiFieldName]))}`,
+  );
 
   const done = boardSummary(page, 'Done task');
   const pending = boardSummary(page, 'Pending task');

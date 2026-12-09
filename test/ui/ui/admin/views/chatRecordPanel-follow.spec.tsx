@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ permissions: { collections: {} } }),
   ConfirmationModal: () => null,
   toast: { error: vi.fn() },
   useConfig: () => ({

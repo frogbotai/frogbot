@@ -1,12 +1,13 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { forgetViewSetup } from './__helpers/viewSetup';
-import { tasksSlug, timesheetsSlug } from './fixtures/question/shared';
+import { storiesSlug, tasksSlug, timesheetsSlug } from './fixtures/question/shared';
 
 let consoleErrors: string[];
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
   consoleErrors = [];
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
 
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text());
@@ -22,13 +23,13 @@ test.afterEach(() => {
 const phone = { width: 390, height: 844 };
 
 async function precedes(first: Locator, second: Locator) {
-  const other = await second.elementHandle();
+  return (await first.boundingBox())!.x < (await second.boundingBox())!.x;
+}
 
-  return first.evaluate(
-    (element, node) =>
-      Boolean(node && element.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING),
-    other,
-  );
+async function openViewOptions(page: Page) {
+  await page.locator('#view-options').click();
+
+  return page.locator('.fb-phone-tools__sheet');
 }
 
 for (const { name, path, label } of [
@@ -70,19 +71,14 @@ test.describe('list toolbar', () => {
     expect(await precedes(tool, page.locator('#toggle-list-filters'))).toBe(true);
   });
 
-  test('joins the row of control buttons on a phone, before Filters', async ({ page }) => {
+  test('moves into the View options sheet on a phone', async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`/collections/${tasksSlug}`);
 
-    const tool = page
-      .locator('.list-controls__actions > .view-controls__toolbar')
-      .getByRole('button', { name: 'List tool' });
+    const sheet = await openViewOptions(page);
 
-    const filters = page.locator('#toggle-list-filters');
-
-    await expect(tool).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'List tool' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'List tool' })).toHaveCount(1);
-    expect((await tool.boundingBox())!.x).toBeLessThan((await filters.boundingBox())!.x);
   });
 });
 
@@ -113,19 +109,14 @@ test('renders the board toolbar before Filters', async ({ page }) => {
   await expect(page.locator('.collection-view__toolbar')).toHaveCount(0);
 });
 
-test('puts the board toolbar in the row of control buttons on a phone', async ({ page }) => {
+test('puts the board toolbar in the View options sheet on a phone', async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto(`/collections/${tasksSlug}/board`);
 
-  const tool = page
-    .locator('.list-controls__actions > .view-controls__toolbar')
-    .getByRole('button', { name: 'Board tool' });
+  const sheet = await openViewOptions(page);
 
-  await expect(tool).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Board tool' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Board tool' })).toHaveCount(1);
-  expect((await tool.boundingBox())!.x).toBeLessThan(
-    (await page.locator('#toggle-list-filters').boundingBox())!.x,
-  );
 });
 
 test.describe('task document page', () => {
@@ -175,4 +166,248 @@ test('renders the root header and dashboard slots', async ({ page }) => {
   await expect(page.getByTestId('root-header-slot')).toBeAttached();
   await expect(page.getByText('Before the dashboard')).toBeVisible();
   await expect(page.getByText('After the dashboard')).toBeVisible();
+});
+
+test.describe('view tabs', () => {
+  const tabs = (page: Page) => page.getByRole('navigation', { name: 'Collection views' });
+
+  test.beforeEach(async ({ page }) => {
+    await page.request.delete(`/api/payload-preferences/frogbot:collection-view:${tasksSlug}`);
+  });
+
+  test('hovering a tab draws a light underline, and choosing it turns it dark with no shift', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/${tasksSlug}`);
+
+    const board = tabs(page).getByRole('link', { name: 'Board' });
+    const before = await board.boundingBox();
+    const colors = await page.evaluate(() => {
+      const probe = document.createElement('span');
+
+      document.body.append(probe);
+      probe.style.color = 'var(--color-border)';
+      const border = getComputedStyle(probe).color;
+
+      probe.style.color = 'var(--color-text)';
+      const text = getComputedStyle(probe).color;
+
+      probe.remove();
+
+      return { border, text };
+    });
+
+    await expect(board).toHaveCSS('box-shadow', 'none');
+    await board.hover();
+    await expect(board).toHaveCSS('box-shadow', `${colors.border} 0px -2px 0px 0px inset`);
+    expect(await board.boundingBox()).toEqual(before);
+
+    await board.click();
+    await page.waitForURL(/\/board(\?|$)/);
+
+    const active = tabs(page).getByRole('link', { name: 'Board' });
+
+    await expect(active).toHaveAttribute('aria-current', 'page');
+    await expect(active).toHaveCSS('box-shadow', `${colors.text} 0px -2px 0px 0px inset`);
+    expect((await active.boundingBox())?.height).toBe(before?.height);
+  });
+
+  test("the active tab's menu holds Reset to default, and each tab takes keyboard focus", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/${tasksSlug}`);
+
+    await tabs(page).getByRole('link', { name: 'List' }).hover();
+    await tabs(page).getByRole('button', { name: 'View menu' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Reset to default' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menuitem', { name: 'Reset to default' })).toBeHidden();
+    await expect(tabs(page).getByRole('button', { name: 'View menu' })).toBeFocused();
+
+    await tabs(page).getByRole('link', { name: 'List' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(tabs(page).getByRole('button', { name: 'View menu' })).toBeFocused();
+    await page.keyboard.press('Tab');
+
+    const board = tabs(page).getByRole('link', { name: 'Board' });
+
+    await expect(board).toBeFocused();
+    await expect(board).not.toHaveCSS('outline-style', 'none');
+  });
+
+  test('Trash sits apart at the right end of the row in a quieter style', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/${storiesSlug}`);
+
+    const trash = tabs(page).getByRole('link', { name: 'Trash' });
+    const board = tabs(page).getByRole('link', { name: 'Board' });
+
+    await expect(trash).toHaveClass(/fb-view-tabs__tab--end/);
+    await expect(trash).toHaveCSS('font-size', '13px');
+    await expect(trash).toHaveCSS('box-shadow', 'none');
+
+    const [trashBox, boardBox, rowBox] = await Promise.all([
+      trash.boundingBox(),
+      board.boundingBox(),
+      tabs(page).locator('.fb-view-tabs__row').boundingBox(),
+    ]);
+
+    expect(trashBox!.x - (boardBox!.x + boardBox!.width)).toBeGreaterThan(200);
+    expect(rowBox!.x + rowBox!.width - (trashBox!.x + trashBox!.width)).toBeLessThan(2);
+
+    await trash.click();
+    await page.waitForURL(/\/trash(\?|$)/);
+
+    await expect(tabs(page).getByRole('link', { name: 'Trash' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('the phone menu lists the views and the view actions, without sideways scroll', async ({
+    page,
+  }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`/collections/${storiesSlug}`);
+    await tabs(page).getByRole('button', { name: 'Collection views' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Board', 'Trash', 'Reset to default']);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+});
+
+test.describe('view toolbar', () => {
+  const controls = (page: Page) => page.locator('main.collection-view .view-controls');
+  const filters = (page: Page) => page.locator('#toggle-list-filters');
+
+  test('keeps one row with the record panel open, and only icons in a narrower toolbar', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(`/collections/${tasksSlug}`);
+    await page.locator('#create-new-doc').click();
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+    expect((await controls(page).boundingBox())!.height).toBeLessThanOrEqual(48);
+
+    const focused = (selector: string) =>
+      page.evaluate((match) => document.activeElement?.matches(match) ?? false, selector);
+
+    await expect
+      .poll(() => focused('.fb-record-panel input, .fb-record-panel textarea'))
+      .toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect.poll(() => focused('.fb-record-panel')).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.fb-record-panel')).toBeHidden();
+    await page.setViewportSize({ width: 1100, height: 900 });
+
+    await expect
+      .poll(async () => (await controls(page).boundingBox())!.height)
+      .toBeLessThanOrEqual(48);
+
+    const label = filters(page).locator('.btn__label');
+
+    expect((await label.boundingBox())!.width).toBeLessThanOrEqual(1);
+    await expect(filters(page)).toHaveAttribute('title', 'Filters');
+    await expect(page.locator('#toggle-row-height, .columns-button')).toHaveCount(0);
+    await expect(page.locator('#toggle-display')).toBeVisible();
+  });
+
+  test('shows the filter count with a clear button, and clearing removes every filter', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+
+    await page.goto(
+      `/collections/${tasksSlug}?where[and][0][title][like]=a&where[and][1][title][like]=e`,
+    );
+
+    await expect(filters(page)).toHaveAttribute('data-active', '');
+    await expect(filters(page).locator('.btn__label')).toHaveAttribute('data-count', '2');
+
+    await page.locator('.fb-tool-clear--filters').click();
+
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('where[and][0][title][like]'))
+      .toBeNull();
+    await expect(filters(page)).not.toHaveAttribute('data-active', '');
+    await expect(page.locator('.fb-tool-clear--filters')).toHaveCount(0);
+  });
+
+  test('names a board sort and a changed grouping, and each clear goes back to the view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(`/collections/${tasksSlug}/board?sort=-score&groupBy=channel`);
+
+    const sort = page.locator('#toggle-list-sort');
+    const group = page.locator('#toggle-group-by');
+
+    await expect(sort).toHaveAttribute('data-active', '');
+    await expect(sort.locator('.btn__label')).toHaveAttribute('data-value', 'Score');
+    await expect(group).toHaveAttribute('data-active', '');
+
+    await page.getByRole('button', { name: 'Clear sort' }).click();
+    await expect(sort).not.toHaveAttribute('data-active', '');
+
+    await page.getByRole('button', { name: 'Clear grouping' }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('groupBy')).toBe('status');
+    await expect(group).not.toHaveAttribute('data-active', '');
+  });
+
+  test('an active button keeps a dot when only its icon shows', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await page.goto(`/collections/${tasksSlug}?where[title][like]=a`);
+
+    await expect(filters(page)).toHaveAttribute('data-active', '');
+    expect(
+      await filters(page).evaluate((element) => getComputedStyle(element, '::after').content),
+    ).toBe('""');
+  });
+
+  test('board, calendar and timeline never show the query preset bar, and the list does', async ({
+    page,
+  }) => {
+    for (const path of ['', '/calendar', '/timeline']) {
+      await page.goto(`/collections/${timesheetsSlug}${path}`);
+      await expect(controls(page)).toBeVisible();
+      await expect(page.locator('.query-preset-bar')).toHaveCount(0);
+    }
+
+    await page.goto(`/collections/${timesheetsSlug}/list`);
+    await expect(controls(page)).toBeVisible();
+    await expect(page.locator('.query-preset-bar')).toBeVisible();
+  });
+
+  test('the phone toolbar reaches Group, Sort, Display and the menu in two taps', async ({
+    page,
+  }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`/collections/${tasksSlug}/board`);
+
+    expect((await controls(page).boundingBox())!.height).toBeLessThanOrEqual(45);
+
+    await page.locator('#view-options').click();
+
+    const sheet = page.locator('.fb-phone-tools__sheet');
+
+    await expect(sheet.getByText('Group', { exact: true })).toBeVisible();
+    await expect(sheet.locator('.sort-builder')).toBeVisible();
+    await expect(sheet.getByText('Columns', { exact: true })).toBeVisible();
+    await sheet.getByRole('menuitemradio', { name: 'Channel' }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('groupBy')).toBe('channel');
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.keyboard.press('Escape');
+
+      expect(
+        await controls(page).evaluate((element) => element.scrollWidth <= element.clientWidth),
+      ).toBe(true);
+    }
+  });
 });

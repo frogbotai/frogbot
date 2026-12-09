@@ -127,7 +127,12 @@ describe('list summary', () => {
   describe('formatting', () => {
     const format = (args: Partial<Parameters<typeof formatSummary>[0]>) =>
       formatSummary({
-        dateFormat: 'yyyy-MM-dd',
+        dates: {
+          dateFormat: 'yyyy-MM-dd',
+          locale: 'en',
+          now: new Date('2026-06-15T12:00:00.000Z'),
+          timeZone: 'UTC',
+        },
         i18n,
         kind: 'number',
         operation: 'sum',
@@ -154,7 +159,7 @@ describe('list summary', () => {
       expect(format({ value: 0.4567, operation: 'avg', field: percent })).toBe('45.7%');
     });
 
-    it("formats date extremes with the field's display format, else the admin's", () => {
+    it("formats date extremes with the field's display format, else the app's", () => {
       const closedAt = {
         name: 'closedAt',
         type: 'date',

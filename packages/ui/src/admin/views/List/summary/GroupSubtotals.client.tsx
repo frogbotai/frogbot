@@ -6,6 +6,7 @@ import type { ClientField } from 'payload';
 import { type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { useTableSlot } from '../tableSlot.js';
 import {
   formatSummary,
@@ -104,6 +105,7 @@ export function GroupSubtotals({
   summary: Record<string, SummaryOperation>;
 }) {
   const { config } = useConfig();
+  const dates = useRecordDateContext();
   const { i18n } = useTranslation();
   const sections = useSections(containerRef);
   const rows = useAggregateGroups({
@@ -125,7 +127,7 @@ export function GroupSubtotals({
 
     return (
       formatSummary({
-        dateFormat: config.admin.dateFormat,
+        dates,
         field: fields.get(path),
         i18n,
         kind: column.kind,

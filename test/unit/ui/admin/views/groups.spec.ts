@@ -45,9 +45,41 @@ describe('list groups', () => {
         req,
       }),
     ).resolves.toEqual([
-      { key: 'boolean:true', label: 'general:true', value: true },
-      { key: 'boolean:false', label: 'general:false', value: false },
+      { key: 'boolean:true', kind: 'option', label: 'general:true', value: true },
+      { key: 'boolean:false', kind: 'option', label: 'general:false', value: false },
     ]);
+  });
+
+  it('gives a users column the person for its avatar', async () => {
+    const findDistinct = vi.fn().mockResolvedValue({
+      values: [{ owner: { email: 'ada@example.com', id: 7, name: 'Ada Lovelace' } }],
+    });
+
+    await expect(
+      resolveGroups({
+        collectionSlug: 'deals',
+        field: { name: 'owner', type: 'relationship', relationTo: 'users' } as never,
+        path: 'owner',
+        req: {
+          payload: {
+            config: {
+              admin: { user: 'users' },
+              collections: [{ slug: 'users', admin: { useAsTitle: 'name' } }],
+            },
+            findDistinct,
+          },
+        } as never,
+      }),
+    ).resolves.toEqual([
+      {
+        key: 'number:7',
+        kind: 'user',
+        label: 'Ada Lovelace',
+        user: { email: 'ada@example.com', id: 7, name: 'Ada Lovelace' },
+        value: 7,
+      },
+    ]);
+    expect(findDistinct.mock.calls[0][0].populate).toEqual({ users: { email: true, name: true } });
   });
 
   it('lists relationship groups from the values present under the view filter', async () => {
@@ -64,13 +96,16 @@ describe('list groups', () => {
         path: 'company',
         req: {
           payload: {
-            config: { collections: [{ slug: 'companies', admin: { useAsTitle: 'name' } }] },
+            config: {
+              admin: { user: 'users' },
+              collections: [{ slug: 'companies', admin: { useAsTitle: 'name' } }],
+            },
             findDistinct,
           },
         } as never,
         where,
       }),
-    ).resolves.toEqual([{ key: 'number:3', label: 'Acme', value: 3 }]);
+    ).resolves.toEqual([{ key: 'number:3', kind: 'relation', label: 'Acme', value: 3 }]);
     expect(findDistinct).toHaveBeenCalledWith(
       expect.objectContaining({ overrideAccess: false, where }),
     );

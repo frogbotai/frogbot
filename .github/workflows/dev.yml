@@ -1,0 +1,40 @@
+name: dev
+
+# `frogbot dev` must serve the admin from a fresh checkout. Runs only on PRs that can break
+# that: the Next adapter, the CLI, a package's exports, the app it starts, or this check.
+on:
+  pull_request:
+    paths:
+      - packages/next/**
+      - packages/frogbot/src/bin/**
+      - packages/**/package.json
+      - templates/asana/**
+      - scripts/test-dev-server.mjs
+      - .github/workflows/dev.yml
+
+concurrency:
+  group: dev-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      # A worktree outside the checkout, like the fresh checkouts where Turbopack answered 500.
+      - run: git worktree add "$RUNNER_TEMP/fb" HEAD
+      - run: pnpm install --frozen-lockfile
+        working-directory: ${{ runner.temp }}/fb
+      - run: pnpm --filter 'asana^...' build
+        working-directory: ${{ runner.temp }}/fb
+      - run: node scripts/test-dev-server.mjs
+        working-directory: ${{ runner.temp }}/fb
