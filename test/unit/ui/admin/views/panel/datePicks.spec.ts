@@ -153,3 +153,53 @@ describe('pairRange', () => {
     expect(parseTypedDate('12pm', { now })?.date.getHours()).toBe(12);
   });
 });
+
+describe('typed dates and pairs across zones', () => {
+  const zone = process.env.TZ;
+  const inZone = (name: string, run: () => void) => {
+    process.env.TZ = name;
+
+    try {
+      run();
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  };
+
+  it('refuses words that only start like a month', () => {
+    for (const text of ['junk 5', 'decide 9', 'marshmallow 3', 'mayday 1', '5 octopus']) {
+      expect(parseTypedDate(text, { now }), text).toBeUndefined();
+    }
+
+    expect(local(parseTypedDate('sept 3', { now })?.date)).toBe('2026-9-3 0:00');
+  });
+
+  it('keeps the stored day when a time alone is typed into a date-only field east of UTC+12', () => {
+    inZone('Pacific/Auckland', () => {
+      const stored = new Date('2026-12-05T12:00:00.000Z');
+      const parsed = parseTypedDate('3pm', {
+        base: stored,
+        now: new Date(2026, 11, 9, 10),
+        withTime: false,
+      });
+
+      expect(pickedValue(parsed!.date, { withTime: false }).toISOString()).toBe(
+        '2026-12-05T12:00:00.000Z',
+      );
+    });
+  });
+
+  it('moves the end by whole days across a DST change, keeping its time of day', () => {
+    inZone('America/New_York', () => {
+      const pair = pairRange({
+        changed: 'start',
+        end: new Date(2026, 2, 10, 9),
+        previous: new Date(2026, 2, 1, 9),
+        start: new Date(2026, 2, 12, 9),
+      });
+
+      expect(local(pair.end)).toBe('2026-3-21 9:00');
+    });
+  });
+});
