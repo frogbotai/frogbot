@@ -171,25 +171,27 @@ export function resizeDays({
   const dayEdge = (key: string, zone: string, days: number) =>
     addDays(new TZDate(wallTimeToInstant(key, 0, zone), zone), days).getTime();
 
+  const noonDays = dateOnly && endDateOnly;
+
   if (edge === 'end') {
     const target = day < firstDay ? firstDay : day;
     const moved = shift(end, endZone, daysBetween(lastDay, target), endDateOnly);
-    const floor = endDateOnly
+    const floor = noonDays
       ? `${firstDay}T12:00:00.000Z`
       : new Date(dayEdge(firstDay, startZone, 1)).toISOString();
 
-    const fits = endDateOnly ? Date.parse(moved) >= start : Date.parse(moved) > start;
+    const fits = noonDays ? Date.parse(moved) >= start : Date.parse(moved) > start;
 
     return { end: fits ? moved : floor, start: event.start };
   }
 
   const target = day > lastDay ? lastDay : day;
   const moved = shift(start, startZone, daysBetween(firstDay, target), dateOnly);
-  const floor = dateOnly
+  const floor = noonDays
     ? `${lastDay}T12:00:00.000Z`
     : new Date(dayEdge(lastDay, endZone, 0)).toISOString();
 
-  const fits = dateOnly ? Date.parse(moved) <= end : Date.parse(moved) < end;
+  const fits = noonDays ? Date.parse(moved) <= end : Date.parse(moved) < end;
 
   return { end: event.end ?? event.start, start: fits ? moved : floor };
 }
