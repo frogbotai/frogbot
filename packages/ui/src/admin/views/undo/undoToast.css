@@ -20,6 +20,17 @@
     padding-inline: var(--spacer-2);
   }
 
+  .fb-undo-toast__actions {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: var(--spacer-1);
+    margin-inline-start: auto;
+  }
+
+  .fb-undo-toast__actions .fb-undo-toast__action {
+    margin-inline-start: 0;
+  }
+
   .fb-undo-toast__action:hover:not(:disabled) {
     background: var(--color-bg-hover);
   }

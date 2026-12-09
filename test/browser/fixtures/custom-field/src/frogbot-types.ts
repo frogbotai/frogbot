@@ -71,11 +71,13 @@ export interface Config {
     posts: Post;
     notes: Note;
     journal: Journal;
+    briefs: Brief;
     memos: Memo;
     cards: Card;
     tickets: Ticket;
     scraps: Scrap;
     todos: Todo;
+    contacts: Contact;
     'api-keys': ApiKey;
     'audit-logs': AuditLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
@@ -90,11 +92,13 @@ export interface Config {
     posts: PostsSelect;
     notes: NotesSelect;
     journal: JournalSelect;
+    briefs: BriefsSelect;
     memos: MemosSelect;
     cards: CardsSelect;
     tickets: TicketsSelect;
     scraps: ScrapsSelect;
     todos: TodosSelect;
+    contacts: ContactsSelect;
     'api-keys': ApiKeysSelect;
     'audit-logs': AuditLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
@@ -261,6 +265,27 @@ export interface Journal {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "briefs".
+ */
+export interface Brief {
+  id: number;
+  title?: string | null;
+  done?: boolean | null;
+  owner?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "memos".
  */
 export interface Memo {
@@ -344,6 +369,8 @@ export interface Todo {
   title: string;
   done?: boolean | null;
   priority?: ('low' | 'medium' | 'high') | null;
+  stage: 'todo' | 'in-progress' | 'in-review' | 'done';
+  label?: ('bug' | 'feature') | null;
   due?: string | null;
   owner?: (number | null) | User;
   estimate?: number | null;
@@ -354,6 +381,42 @@ export interface Todo {
     totalDocs?: number;
   };
   notes?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contacts".
+ */
+export interface Contact {
+  id: number;
+  title: string;
+  email?: string | null;
+  company?: string | null;
+  score?: number | null;
+  active?: boolean | null;
+  stage?: ('lead' | 'customer') | null;
+  source?: ('web' | 'referral') | null;
+  owner?: (number | null) | User;
+  followUp?: string | null;
+  closeBy?: string | null;
+  city?: string | null;
+  country?: string | null;
+  address?: {
+    street?: string | null;
+  };
+  aVeryLongLabelForThisFieldNameHere?: string | null;
+  bio?: string | null;
+  internalNotes?: string | null;
+  nickname?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -533,6 +596,20 @@ export interface JournalSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "briefs_select".
+ */
+export interface BriefsSelect {
+  title?: boolean;
+  done?: boolean;
+  owner?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  _status?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "memos_select".
  */
 export interface MemosSelect {
@@ -587,12 +664,45 @@ export interface TodosSelect {
   title?: boolean;
   done?: boolean;
   priority?: boolean;
+  stage?: boolean;
+  label?: boolean;
   due?: boolean;
   owner?: boolean;
   estimate?: boolean;
   parent?: boolean;
   subtasks?: boolean;
   notes?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contacts_select".
+ */
+export interface ContactsSelect {
+  title?: boolean;
+  email?: boolean;
+  company?: boolean;
+  score?: boolean;
+  active?: boolean;
+  stage?: boolean;
+  source?: boolean;
+  owner?: boolean;
+  followUp?: boolean;
+  closeBy?: boolean;
+  city?: boolean;
+  country?: boolean;
+  address?:
+    | boolean
+    | {
+        street?: boolean;
+      };
+  aVeryLongLabelForThisFieldNameHere?: boolean;
+  bio?: boolean;
+  internalNotes?: boolean;
+  nickname?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -704,11 +814,13 @@ export interface CollectionQueryWidget {
       | 'posts'
       | 'notes'
       | 'journal'
+      | 'briefs'
       | 'memos'
       | 'cards'
       | 'tickets'
       | 'scraps'
       | 'todos'
+      | 'contacts'
       | 'api-keys'
       | 'audit-logs';
     where?:
@@ -738,11 +850,13 @@ export interface ActivityWidget {
           | 'posts'
           | 'notes'
           | 'journal'
+          | 'briefs'
           | 'memos'
           | 'cards'
           | 'tickets'
           | 'scraps'
           | 'todos'
+          | 'contacts'
           | 'api-keys'
           | 'audit-logs'
         )[]
