@@ -1,8 +1,12 @@
 const FROGBOT_TRANSLATIONS = {
   back: 'Back',
+  calendarMode: 'Mode',
+  calendarNewRecord: 'New {{label}}',
   calendarNext: 'Next',
   calendarPrevious: 'Previous',
+  calendarThreeDays: '3 days',
   calendarToday: 'Today',
+  calendarZoneChanged: 'Times now shown in {{zone}}',
   chatDetail: 'Chat detail',
   chatDetailDescription:
     'How much of the assistant’s work your chats show. Normal folds each run of steps into one line you can open; Focus shows only the answers.',
@@ -13,6 +17,11 @@ const FROGBOT_TRANSLATIONS = {
   continueWith: 'Continue with {{label}}',
   fitToTasks: 'Fit to tasks',
   or: 'or',
+  panelAssignToMe: 'Assign to me',
+  panelFewerFields: 'Show fewer fields',
+  panelMoreField: 'Show 1 more field',
+  panelMoreFields: 'Show {{count}} more fields',
+  panelPersonYou: '(you)',
   signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
   signInSignUpClosed: "This app doesn't let new people sign up. Ask an admin to add you.",
   signInUnverifiedEmail: 'Verify your email with the provider, then try again.',
@@ -53,6 +62,15 @@ const FROGBOT_TRANSLATIONS = {
   toastUnchecked: '{{field}} unchecked',
   toastUndoing: 'Undoing…',
   toastUnreachable: "Couldn't reach the server",
+  clearFilters: 'Clear filters',
+  clearGrouping: 'Clear grouping',
+  clearSort: 'Clear sort',
+  display: 'Display',
+  group: 'Group',
+  openSearch: 'Search',
+  rowHeight: 'Row height',
+  view: 'View',
+  viewOptions: 'View options',
 };
 
 const MODE_LABELS: Record<

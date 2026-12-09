@@ -394,10 +394,7 @@ test('moving between threads follows the new label despite identical server meta
 });
 
 test('saving a new task labels its edit page with the task title', async ({ page }) => {
-  await openFirstPage(page, `/collections/${tasksSlug}`);
-  await expectLabel(page, 'Tasks');
-
-  await page.locator('#create-new-doc').click();
+  await openFirstPage(page, `/collections/${tasksSlug}/create`);
 
   await expectTabTitle(page, 'Create New');
   await recordTitles(page);

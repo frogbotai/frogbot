@@ -129,6 +129,12 @@ export type ListView = ViewConfig & {
    * @default not grouped
    */
   groupBy?: string;
+  /**
+   * `false` hides the "+ Add" rows at the end of the list and of each group. New rows take the
+   * fields' `defaultValue`s, then the filters' values, then the group's. Same key as the board.
+   * @default on when the person can create
+   */
+  inlineAdd?: false;
   /** Rows per page and the sizes people can pick. */
   pagination?: ViewPagination;
   /**
@@ -196,6 +202,12 @@ export type BoardView = ViewConfig &
      * @default none; the board asks the person to pick a field
      */
     groupBy?: string;
+    /**
+     * `false` makes "+ Add" open the create form instead of a card typed in the column. Same key
+     * as the list.
+     * @default on when a card can be saved from its title
+     */
+    inlineAdd?: false;
     /** Cards per column page; more load as a column scrolls. */
     pagination?: ViewPagination;
     type: 'board';
@@ -249,6 +261,11 @@ export type CalendarView = ViewConfig & {
    */
   end?: string;
   /**
+   * Minutes an event lasts when created with one click on the time grid.
+   * @default 30
+   */
+  defaultDuration?: number;
+  /**
    * The starting height of one hour in week and day mode, in px (24–160; values outside are
    * clamped with a warning). Hours still grow to fill a tall screen, and each person can zoom from
    * here with ⇧⌘. and ⇧⌘, (⇧⌘0 resets), saved in their preferences.
@@ -261,8 +278,8 @@ export type CalendarView = ViewConfig & {
    */
   modes?: CalendarMode[];
   /**
-   * Minutes a drag or resize snaps to.
-   * @default 30
+   * Minutes create, move and resize snap to. Holding Alt (Option) snaps to 5 and Shift to 60.
+   * @default 15
    */
   snap?: number;
   /** The date field each event starts on. */

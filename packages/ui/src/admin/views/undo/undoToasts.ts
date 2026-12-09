@@ -33,9 +33,13 @@ export type UndoChange<B = unknown> = {
 };
 
 /** A live undo toast as the screen draws it. */
+/** A second button on an undo toast, beside Undo, such as Show for a card moved into a folded column. */
+export type UndoToastExtra = { label: string; run: () => void };
+
 export type UndoToastState = {
   /** How many changes it undoes. */
   count: number;
+  extra?: UndoToastExtra;
   /** `frogbot-undo:<view>:<kind>`. */
   id: string;
   label: string;
@@ -45,6 +49,8 @@ export type UndoToastState = {
 /** One change to offer Undo for. */
 export type UndoOffer = {
   changes: UndoChange[];
+  /** A second button beside Undo. Only a toast's latest offer counts. */
+  extra?: UndoToastExtra;
   kind: UndoKind;
   /** The toast's text for a number of merged records, such as `3 tasks moved`. */
   label: (count: number) => string;
@@ -71,6 +77,7 @@ export type UndoToastsProps = {
 
 type Entry = {
   changes: Map<string, UndoChange>;
+  extra?: UndoToastExtra;
   id: string;
   label: (count: number) => string;
   onUndone?: () => void;
@@ -120,6 +127,7 @@ export function createUndoToasts({
   const draw = (entry: Entry) =>
     render({
       count: entry.changes.size,
+      ...(entry.extra ? { extra: entry.extra } : {}),
       id: entry.id,
       label: entry.label(entry.changes.size),
       status: entry.status,
@@ -168,7 +176,7 @@ export function createUndoToasts({
     if (others.length) fail(others[0].error, others.length, retry);
   };
 
-  const push = ({ changes, kind, label, onUndone, view }: UndoOffer): string => {
+  const push = ({ changes, extra, kind, label, onUndone, view }: UndoOffer): string => {
     const id = `frogbot-undo:${view}:${kind}`;
     const live = entries.get(id);
     const merged = new Map(live?.status === 'idle' ? live.changes : []);
@@ -178,7 +186,7 @@ export function createUndoToasts({
     }
 
     const paused = live?.status === 'idle' && live.paused;
-    const entry: Entry = { changes: merged, id, label, onUndone, paused, status: 'idle' };
+    const entry: Entry = { changes: merged, extra, id, label, onUndone, paused, status: 'idle' };
 
     if (live?.status === 'idle') stop(live);
     entries.set(id, entry);

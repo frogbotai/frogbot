@@ -72,7 +72,9 @@ function TimelineBarBody({ done, title }: { done: boolean; title: string }) {
   return (
     <span className="collection-timeline__title">
       {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}
-      <span className="collection-timeline__title-text">{title}</span>
+      <span className="collection-timeline__title-text" data-record-title="">
+        {title}
+      </span>
     </span>
   );
 }
@@ -214,6 +216,8 @@ export function TimelineViewClient({
   });
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed') return;
+
     if (event.type === 'deleted') {
       setRows((current) => current.filter((item) => item.id !== String(event.id)));
 

@@ -23,6 +23,7 @@ Add a board entry to `admin.views` to show documents as cards grouped into colum
 | `thumbnailFit` | `'cover' \| 'contain'` | No; `'cover'` | `'cover'` fills the image area and crops. `'contain'` fits the whole image, for logos. |
 | `filter` | `Where` | No | Invisible base filter applied to every board query, as plain data. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial card order within columns. Prefix a field with `-` for descending order. |
+| `inlineAdd` | `false` | No; on when a card can be saved from its title | `false` makes **+ Add** open the create form instead of a card typed into the column. Same key as the list. |
 | `pagination` | `ViewPagination` | No; `defaultLimit: 50` | Sets the documents fetched per column. Each column lazy-loads additional pages and virtualizes rendered cards. `limits` only drives list page-size choices. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the board without replacing collection operation access. |
 | `components` | `ViewComponents & BoardComponents` | No | Configures shared view slots and board components. |
@@ -74,11 +75,24 @@ export const Tasks: CollectionConfig = {
 }
 ```
 
-The group field must be a single select or relationship field. Select option order controls column order. Documents without a value appear in a column named by the field's `admin.placeholder` ("No assignee"), else **Uncategorized**. Columns are 272px wide at every screen size, and the board scrolls sideways when they don't fit; set `--frog-board-column-width` in CSS to change it.
+The group field must be a single select or relationship field. Select option order controls column order. Documents without a value appear in a column named by the field's `admin.placeholder` ("No assignee"), else **Uncategorized**. Columns are 272px wide, and the board scrolls sideways when they don't fit; set `--frog-board-column-width` in CSS to change it. Phones get their own layout: see [On phones](#on-phones).
 
 Dragging a card performs a normal collection update, including access checks, validation, and hooks. A rejected update restores the card to its original column and displays the error. When the group field is required, the no-value column fades while a card is dragged, says "Status is required", and ignores a drop.
 
 When the board is sorted by its manual order, dragging a card within a column saves its new position. The order is the collection's hidden `_order` field, so every board on one collection shares a single manual order, and new documents go to the bottom.
+
+## Dragging cards
+
+| While dragging | What happens |
+| --- | --- |
+| The card | Lifts, tilted slightly with a shadow. The column under it gets a thin ring. |
+| Near an edge | The column under the card scrolls near its top and bottom; the board scrolls near its left and right sides. |
+| Manual order | A dashed slot opens where the card will land. Dropping slides the card into it. |
+| Sorted board, another column | The whole column reads **Drop to move to In review** over **Sorted by Due date ↑** (or **Sorted by 2 fields**). After the drop, the card scrolls into view where the sort put it and flashes. |
+| Sorted board, its own column | Nothing opens. After a moment a hint reads **Sorted by Due date ↑: switch Sort to Manual to reorder**, and a drop puts the card back without saving. |
+| A column's header | With manual order, a line under the header reads **Move to top**, and the card lands first. |
+| A collapsed column | The strip highlights and its count shows one more. The card lands first and the column stays collapsed; the **Moved … to Done** toast has **Show** to expand it. |
+| Esc | Cancels; the card flies back. |
 
 Nested fields use dot paths such as `workflow.stage` and `details.dueDate`.
 
@@ -101,7 +115,7 @@ With the collection's [`admin.useAsDone`](/configuration/collections#done-record
 
 Users who can create documents in the collection see **+ Add** at the foot of each column, and a **+** in each column header (on hover or focus; always on touch screens) that adds at the top. A collapsed column's strip shows the same **+** on hover, which expands it. Either opens an empty card with a title input, and the new document gets that column's group value:
 
-- **Enter** saves the card and opens the next one, so several cards can be added in a row. Cards are saved one at a time, in the order they were typed. With the manual order, cards added at the top are saved above the column's first card, and the next card opens just below the one saved. On a sorted board, a card added at the top moves to its sorted place once saved.
+- **Enter** saves the card and opens the next one, so several cards can be added in a row. Cards are saved one at a time, in the order they were typed. With the manual order, the first card added at the top is saved above the column's first card, and each next one opens and saves just below the one before, so A, B, C read A, B, C. On a sorted board, a card added at the top moves to its sorted place once saved.
 - **Escape**, or **Backspace** in an empty title, discards the card. Leaving the card saves it when it can, or removes it when it is empty.
 - A save that fails keeps the card and its text, shows the error, and offers **Open form**.
 
@@ -126,6 +140,14 @@ While cards load, each column shows placeholder cards under its real header, nev
 Each column's menu has **Add card**, **Collapse column**, **Collapse empty columns** (every column with no cards, once) and **Hide column**, and lists hidden columns under **Show hidden (2)**. A collapsed column still accepts dropped cards, and clicking the strip expands it. Hidden columns are also listed under **Hidden** after the last column, where each can be shown again. Both are remembered per user in the board's preferences.
 
 A column with no cards shows **No cards** and still accepts dropped cards.
+
+## On phones
+
+Below 640px the board shows one column per screen, with a sliver of the next one, and swiping snaps from column to column.
+
+- **Column chips.** A strip above the board lists every column with its count and marks the one on screen. Tap a chip to jump to its column. Collapsed and hidden columns are greyed in the strip and left out of the swipe row; tapping one opens it.
+- **Long press to drag.** Press and hold a card for a quarter second to lift it; a normal swipe still scrolls. Hold the card at the screen's left or right edge for half a second to move to the next column, then drop.
+- **Tap** opens the record over the whole screen.
 
 ## Column headers
 

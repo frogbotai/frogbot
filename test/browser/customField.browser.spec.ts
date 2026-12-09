@@ -97,11 +97,13 @@ test('lists ungrouped collections under one Collections heading, with internal o
     'Posts',
     'Notes',
     'Journals',
+    'Briefs',
     'Memos',
     'Cards',
     'Tickets',
     'Scraps',
     'Todos',
+    'Contacts',
     'API Keys',
     'Audit Logs',
   ]);
@@ -123,11 +125,13 @@ test('lists ungrouped collection cards directly under the Collections settings p
     'Posts',
     'Notes',
     'Journals',
+    'Briefs',
     'Memos',
     'Cards',
     'Tickets',
     'Scraps',
     'Todos',
+    'Contacts',
   ]);
 });
 

@@ -76,6 +76,16 @@ export const Tasks: CollectionConfig = {
       ],
     },
     {
+      name: 'priority',
+      type: 'select',
+      options: [
+        { label: 'Low', value: 'low', color: 'blue' },
+        { label: 'Medium', value: 'medium', color: 'yellow' },
+        { label: 'High', value: 'high', color: 'red' },
+      ],
+      admin: { placeholder: 'No priority' },
+    },
+    {
       name: 'assignee',
       type: 'relationship',
       relationTo: 'users',

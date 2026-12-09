@@ -43,10 +43,22 @@ describe('list grid settings', () => {
   });
 
   it('reads no widths from a missing or malformed preference', () => {
-    const empty = { defaultWidths: {}, rowHeight: 'default', startHeight: 'default', widths: {} };
+    const empty = {
+      defaultWidths: {},
+      phoneLayout: 'rows',
+      rowHeight: 'default',
+      startHeight: 'default',
+      widths: {},
+    };
 
     expect(readGridSettings(undefined)).toEqual(empty);
     expect(readGridSettings({ widths: [200] })).toEqual(empty);
+  });
+
+  it('reads phones as two-line rows unless the person saved the table', () => {
+    expect(readGridSettings(undefined).phoneLayout).toBe('rows');
+    expect(readGridSettings({ phoneLayout: 'table' }).phoneLayout).toBe('table');
+    expect(readGridSettings({ phoneLayout: 'cards' }).phoneLayout).toBe('rows');
   });
 
   it('reads the saved row height, and an unknown one as the view starting height', () => {
@@ -167,6 +179,14 @@ describe('typed dates', () => {
     expect(day('feb 30')).toBeUndefined();
     expect(day('2027-13-01')).toBeUndefined();
     expect(day('')).toBeUndefined();
+  });
+
+  it('reads words that only start like a month as nothing', () => {
+    for (const text of ['junk 5', 'decide 9', 'marshmallow 3', 'mayday 1', '5 octopus']) {
+      expect(day(text), text).toBeUndefined();
+    }
+
+    expect(day('sept 3')).toEqual([2026, 9, 3]);
   });
 
   it('stores day-only dates at noon UTC and reads them back by their date', () => {

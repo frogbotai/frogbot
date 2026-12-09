@@ -1,24 +1,34 @@
 'use client';
 
 import { TZDate } from '@date-fns/tz';
-import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core';
-import { addDays } from 'date-fns';
-import { useRef, useState } from 'react';
+import type { DragEndEvent, DragMoveEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
+import { useEffect, useRef, useState } from 'react';
 
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
+import { DEFAULT_SNAP, moveStart, snapStep } from './core/gesture.js';
 import {
   type CalendarEvent,
   type CalendarMode,
   type CalendarRange,
+  classifyEvent,
   dayKey,
   expandToCells,
   getFloatingRange,
   getVisibleRange,
   parseCalendarDate,
-  snapTo,
   stepCalendarDate,
+  wallTimeToInstant,
 } from './core/index.js';
-import { isMultiDay } from './core/layout/allDay.js';
+import { createCalendarDay } from './createRange.js';
+import {
+  getCalendarPointerPosition,
+  isCalendarNoopDrop,
+  moveCalendarEvent,
+  resizeCalendarEvent,
+  resolveCalendarDrop,
+  sameInstant,
+} from './moves.js';
+import { cancelDrag, useLivePointer, useSnapKeys } from './useGesture.js';
 
 /** Where a drop lands: a `day` cell keeps the event's time of day, a `time` slot sets its start. */
 export type CalendarPlacement = { end: string; key: string; kind: 'day' | 'time'; start: string };
@@ -46,6 +56,10 @@ export type UseCalendarProps<T extends CalendarEvent> = {
   /** Whether events can be resized. Turn it off when there is no end to save. */
   canResize?: boolean;
   date: string;
+  /** Minutes a click on empty time grid creates (113). @default 30 */
+  defaultDuration?: number;
+  /** The days week mode shows: 7, or 3 on a calendar narrower than 720 px (`shownDays`). */
+  days?: number;
   /** Events are dates without a time, stored at 12:00 UTC: they show all day on their UTC date. */
   dateOnly?: boolean;
   /** The end is a date without a time too. Without it, a date-only event's end keeps its time. */
@@ -62,6 +76,7 @@ export type UseCalendarProps<T extends CalendarEvent> = {
   onOpenDay?: (date: string) => void;
   onResize?: (change: CalendarChange<T>) => Promise<void> | void;
   onSetMode?: (mode: CalendarMode) => void;
+  /** Minutes create, move and resize snap to; Alt snaps to 5 and Shift to 60. @default 15 */
   snap?: number;
   timeZone?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -87,22 +102,14 @@ export function hasEnded<T extends CalendarEvent>(
 }
 
 /**
- * Whether an event goes in the all-day row and as a bar in month: every date-only event, and a
- * timed one of about a day or more (`isMultiDay`, daylight-saving aware).
+ * Whether an event goes in the all-day row and as a bar in month: every date-only event, a timed
+ * one of about a day or more, and one that fills its whole day (`classifyEvent`).
  */
 export function isAllDayEvent<T extends CalendarEvent>(
   event: T,
   { dateOnly = false, timeZone = 'UTC' }: { dateOnly?: boolean; timeZone?: string } = {},
 ): boolean {
-  if (dateOnly) return true;
-
-  const start = Date.parse(event.start);
-  const end = Date.parse(event.end ?? event.start);
-
-  return isMultiDay(
-    (end - start) / 60_000,
-    end >= addDays(new TZDate(start, timeZone), 1).getTime(),
-  );
+  return classifyEvent(event, { dateOnly, timeZone }) === 'allDay';
 }
 
 /** The days a placement covers, as `yyyy-MM-dd` keys in the range: what the drop preview marks. */
@@ -121,131 +128,21 @@ export function placementDays(
   );
 }
 
-export function getCalendarPointerPosition({
-  activatorEvent,
-  delta,
-}: Pick<DragMoveEvent | DragEndEvent, 'activatorEvent' | 'delta'>) {
-  const event = activatorEvent as {
-    clientX?: number;
-    clientY?: number;
-    touches?: { clientX: number; clientY: number }[];
-  } | null;
-
-  const x = event?.clientX ?? event?.touches?.[0]?.clientX;
-  const y = event?.clientY ?? event?.touches?.[0]?.clientY;
-
-  return x === undefined || y === undefined ? null : { x: x + delta.x, y: y + delta.y };
-}
-
-export function resolveCalendarDrop(
-  data: CalendarDropData | undefined,
-  point: { x: number; y: number } | null,
-): CalendarPlacement | null {
-  return point && data?.slotAt ? data.slotAt(point.x, point.y) : null;
-}
-
-function sameInstant(a: string, b: string): boolean {
-  return Date.parse(a) === Date.parse(b);
-}
-
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
-
-export function moveCalendarEvent<T extends CalendarEvent>(
-  event: T,
-  placement: CalendarPlacement,
-  { dateOnly = false, endDateOnly = false, from, timeZone = 'UTC' }: CalendarMoveOptions = {},
-): CalendarChange<T> {
-  if (placement.kind === 'time' && !dateOnly) {
-    const duration = Date.parse(event.end ?? event.start) - Date.parse(event.start);
-    const start = new Date(placement.start).toISOString();
-
-    return { end: new Date(Date.parse(start) + duration).toISOString(), event, start };
-  }
-
-  const days = daysBetween(from ?? dayKey(event.start, timeZone), placement.key);
-  const shift = (value: string) =>
-    new Date(addDays(new TZDate(Date.parse(value), timeZone), days).getTime()).toISOString();
-
-  const noon = (value: string) => `${dayKey(value, timeZone)}T12:00:00.000Z`;
-  const start = dateOnly ? noon(shift(event.start)) : shift(event.start);
-  if (!event.end) return { end: start, event, start };
-  const end = endDateOnly ? noon(shift(event.end)) : shift(event.end);
-
-  return { end, event, start };
-}
-
-export function resizeCalendarEvent<T extends CalendarEvent>({
-  edge,
-  event,
-  instant,
-  snap,
-  timeZone = 'UTC',
-}: {
-  edge: CalendarResizeEdge;
-  event: T;
-  instant: string;
-  snap: number;
-  timeZone?: string;
-}): CalendarChange<T> {
-  const interval = snap * 60_000;
-  const originalStart = new Date(event.start).toISOString();
-  const originalEnd = new Date(event.end ?? event.start).toISOString();
-  const snapped = snapTo(instant, snap, timeZone);
-  const start =
-    edge === 'start'
-      ? new Date(Math.min(Date.parse(snapped), Date.parse(originalEnd) - interval)).toISOString()
-      : originalStart;
-
-  const end =
-    edge === 'end'
-      ? new Date(Math.max(Date.parse(snapped), Date.parse(originalStart) + interval)).toISOString()
-      : originalEnd;
-
-  return { end, event, start };
-}
-
-export function createCalendarRange(
-  start: string,
-  end: string,
-  snap: number,
-  timeZone = 'UTC',
-  {
-    dateOnly = false,
-    endDateOnly = false,
-  }: Pick<CalendarMoveOptions, 'dateOnly' | 'endDateOnly'> = {},
-): CalendarCreate {
-  const first = snapTo(start, snap, timeZone);
-  const second = snapTo(end, snap, timeZone);
-  const interval = snap * 60_000;
-  const firstTime = Date.parse(first);
-  const secondTime = Date.parse(second);
-  const startTime = Math.min(firstTime, secondTime);
-  const endTime = Math.max(firstTime, secondTime, startTime + interval);
-  const noon = (instant: number) => `${dayKey(instant, timeZone)}T12:00:00.000Z`;
-
-  return {
-    end: endDateOnly ? noon(Math.max(startTime, endTime - 1)) : new Date(endTime).toISOString(),
-    start: dateOnly ? noon(startTime) : new Date(startTime).toISOString(),
-  };
-}
-
-export function isCalendarNoopDrop<T extends CalendarEvent>(
-  event: T,
-  placement: CalendarPlacement,
-  { from, timeZone = 'UTC' }: CalendarMoveOptions = {},
-): boolean {
-  return placement.kind === 'day'
-    ? placement.key === (from ?? dayKey(event.start, timeZone))
-    : Date.parse(event.start) === Date.parse(placement.start);
-}
+export { createCalendarDay, createCalendarRange } from './createRange.js';
+export {
+  getCalendarPointerPosition,
+  isCalendarNoopDrop,
+  moveCalendarEvent,
+  resizeCalendarEvent,
+  resolveCalendarDrop,
+} from './moves.js';
 
 export function useCalendar<T extends CalendarEvent>({
   canEdit = () => true,
   canResize = true,
   date,
   dateOnly = false,
+  days,
   endDateOnly = false,
   events,
   getId = (event) => event.id,
@@ -256,11 +153,17 @@ export function useCalendar<T extends CalendarEvent>({
   onOpenDay,
   onResize,
   onSetMode,
-  snap = 30,
+  snap = DEFAULT_SNAP,
   timeZone = 'UTC',
   weekStartsOn = 0,
 }: UseCalendarProps<T>) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [overTime, setOverTime] = useState(false);
+  const grab = useRef<number | null>(null);
+  const lastMove = useRef<DragMoveEvent | null>(null);
+  const held = useRef<{ cell: unknown; event: T } | null>(null);
+  const live = useLivePointer();
+  const keys = useSnapKeys(() => refreshMove());
   const [activeHeight, setActiveHeight] = useState(0);
   const [placement, setPlacement] = useState<CalendarPlacement | null>(null);
   const placementRef = useRef<CalendarPlacement | null>(null);
@@ -277,7 +180,7 @@ export function useCalendar<T extends CalendarEvent>({
     return override ? { ...event, ...override } : event;
   });
 
-  const zonedRange = getVisibleRange({ date, mode, timeZone, weekStartsOn });
+  const zonedRange = getVisibleRange({ date, days, mode, timeZone, weekStartsOn });
   const range = dateOnly ? getFloatingRange(zonedRange) : zonedRange;
   const resizable = canResize && !dateOnly;
   const moveOptions = (from: unknown): CalendarMoveOptions => ({
@@ -297,7 +200,74 @@ export function useCalendar<T extends CalendarEvent>({
   const reset = () => {
     setActiveId(null);
     setActiveHeight(0);
+    setOverTime(false);
+    grab.current = null;
+    lastMove.current = null;
+    held.current = null;
+    live.stop();
     place(null);
+  };
+
+  const heldFor = (active: DragStartEvent['active']) => {
+    if (held.current) return held.current;
+    const id = String(active.data.current?.eventId ?? active.id);
+    const event = displayedEvents.find((candidate) => getId(candidate) === id);
+
+    return event ? { cell: active.data.current?.cell, event } : null;
+  };
+
+  const pointerAt = (drag: Pick<DragMoveEvent, 'activatorEvent' | 'delta'>) =>
+    live.current() ?? getCalendarPointerPosition(drag);
+
+  const grabOffset = (
+    drag: DragMoveEvent | DragEndEvent,
+    data: CalendarDropData | undefined,
+    event: T,
+    cell: unknown,
+  ) => {
+    const pressed = resolveCalendarDrop(
+      data,
+      getCalendarPointerPosition({ ...drag, delta: { x: 0, y: 0 } }),
+    );
+
+    if (
+      !pressed ||
+      typeof cell !== 'string' ||
+      isAllDayEvent(event, { timeZone: range.timeZone })
+    ) {
+      return 0;
+    }
+
+    const wall = new TZDate(Date.parse(pressed.start), range.timeZone);
+    const minutes = wall.getHours() * 60 + wall.getMinutes() + wall.getSeconds() / 60;
+
+    return wallTimeToInstant(cell, minutes, range.timeZone) - Date.parse(event.start);
+  };
+
+  const resolve = (
+    drag: DragMoveEvent | DragEndEvent,
+    event: T,
+    cell: unknown,
+  ): CalendarPlacement | null => {
+    const data = drag.over?.data.current as CalendarDropData | undefined;
+    const next = resolveCalendarDrop(data, pointerAt(drag));
+    if (next?.kind !== 'time' || dateOnly) return next;
+
+    if (grab.current === null) grab.current = grabOffset(drag, data, event, cell);
+
+    const step = snapStep(snap, keys.current);
+    const start = moveStart({
+      grab: grab.current,
+      pointer: Date.parse(next.start),
+      step,
+      timeZone: range.timeZone,
+    });
+
+    return {
+      ...next,
+      end: new Date(start + step * 60_000).toISOString(),
+      start: new Date(start).toISOString(),
+    };
   };
 
   const commit = async (
@@ -313,17 +283,20 @@ export function useCalendar<T extends CalendarEvent>({
     const id = String(active.data.current?.eventId ?? active.id);
     const event = displayedEvents.find((candidate) => getId(candidate) === id);
     if (!event || !canEdit(event)) return;
+    held.current = { cell: active.data.current?.cell, event };
+    live.start();
     const rect = active.rect.current.initial ?? active.rect.current.translated;
     setActiveId(id);
     setActiveHeight(rect?.height ?? 0);
   };
 
   const onDragMove = (drag: DragMoveEvent) => {
-    const id = String(drag.active.data.current?.eventId ?? drag.active.id);
-    const event = displayedEvents.find((candidate) => getId(candidate) === id);
-    const next = resolveCalendarDrop(drag.over?.data.current, getCalendarPointerPosition(drag));
+    lastMove.current = drag;
+    const { cell, event } = heldFor(drag.active) ?? {};
     if (!event || !canEdit(event)) return place(null);
-    const options = moveOptions(drag.active.data.current?.cell);
+    const next = resolve(drag, event, cell);
+    setOverTime(next?.kind === 'time');
+    const options = moveOptions(cell);
 
     place(
       next && !isCalendarNoopDrop(event, next, options)
@@ -332,17 +305,45 @@ export function useCalendar<T extends CalendarEvent>({
     );
   };
 
+  useEffect(() => {
+    if (activeId === null) return;
+
+    window.addEventListener('blur', cancelDrag);
+
+    return () => window.removeEventListener('blur', cancelDrag);
+  }, [activeId]);
+
+  const onDragOver = ({ over }: DragOverEvent) => {
+    if (lastMove.current) onDragMove({ ...lastMove.current, over });
+  };
+
+  const refreshMove = () => {
+    if (lastMove.current) onDragMove(lastMove.current);
+  };
+
+  const resizeBar = async (change: CalendarChange<T>) => {
+    if (!canResize || !canEdit(change.event) || Date.parse(change.end) < Date.parse(change.start)) {
+      return;
+    }
+
+    if (
+      sameInstant(change.start, change.event.start) &&
+      sameInstant(change.end, change.event.end ?? change.event.start)
+    ) {
+      return;
+    }
+
+    await commit(change, onResize);
+  };
+
   const onDragCancel = reset;
   const onDragEnd = async (drag: DragEndEvent) => {
-    const { active, over } = drag;
-    const id = String(active.data.current?.eventId ?? active.id);
-    const event = displayedEvents.find((candidate) => getId(candidate) === id);
-    const resolved = resolveCalendarDrop(over?.data.current, getCalendarPointerPosition(drag));
-    const dropped = placementRef.current ?? resolved;
-    const options = moveOptions(active.data.current?.cell);
+    const { cell, event } = heldFor(drag.active) ?? {};
+    const dropped = placementRef.current ?? (event ? resolve(drag, event, cell) : null);
+    const options = moveOptions(cell);
     reset();
     if (
-      over &&
+      drag.over &&
       dropped &&
       event &&
       canEdit(event) &&
@@ -352,26 +353,51 @@ export function useCalendar<T extends CalendarEvent>({
     }
   };
 
-  const resize = async (event: T, edge: CalendarResizeEdge, instant: string) => {
+  const resize = async (event: T, edge: CalendarResizeEdge, instant: string, step = snap) => {
     if (!resizable || !canEdit(event)) return;
 
-    await commit(
-      resizeCalendarEvent({ edge, event, instant, snap, timeZone: range.timeZone }),
-      onResize,
-    );
+    const change = resizeCalendarEvent({
+      edge,
+      event,
+      instant,
+      snap: step,
+      timeZone: range.timeZone,
+    });
+
+    if (
+      sameInstant(change.start, event.start) &&
+      sameInstant(change.end, event.end ?? event.start)
+    ) {
+      return;
+    }
+
+    await commit(change, onResize);
   };
 
-  const create = async (start: string, end: string) => {
-    await onCreate?.(
-      createCalendarRange(start, end, snap, range.timeZone, { dateOnly, endDateOnly }),
-    );
+  const create = async ({ end, start }: { end: number; start: number }) => {
+    const noon = (instant: number) => `${dayKey(instant, range.timeZone)}T12:00:00.000Z`;
+
+    await onCreate?.({
+      end: endDateOnly ? noon(Math.max(start, end - 1)) : new Date(end).toISOString(),
+      start: dateOnly ? noon(start) : new Date(start).toISOString(),
+    });
+  };
+
+  const createDay = async (day: string) => {
+    await onCreate?.(createCalendarDay(day, range.timeZone, { dateOnly, endDateOnly }));
   };
 
   const navigate = (direction: 'next' | 'previous' | 'today') => {
     if (direction === 'today') return onNavigate?.(new Date().toISOString());
 
     onNavigate?.(
-      stepCalendarDate({ date, direction: direction === 'next' ? 1 : -1, mode, timeZone }),
+      stepCalendarDate({
+        date,
+        days,
+        direction: direction === 'next' ? 1 : -1,
+        mode,
+        timeZone,
+      }),
     );
   };
 
@@ -385,14 +411,30 @@ export function useCalendar<T extends CalendarEvent>({
   };
 
   return {
+    activeEvent: activeId === null ? null : (held.current?.event ?? null),
     activeHeight,
     activeId,
+    barsResizable: canResize,
     cells,
     events: displayedEvents,
-    handlers: { create, onDragCancel, onDragEnd, onDragMove, onDragStart, resize },
+    handlers: {
+      create,
+      createDay,
+      onDragCancel,
+      onDragEnd,
+      onDragMove,
+      onDragOver,
+      onDragStart,
+      resize,
+      resizeBar,
+    },
     navigate,
     openDay,
+    overTime,
     placement,
+    pointerAt,
+    preview: place,
+    refreshMove,
     range,
     resizable,
     setMode: onSetMode,

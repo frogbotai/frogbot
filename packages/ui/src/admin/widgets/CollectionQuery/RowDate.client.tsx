@@ -6,7 +6,8 @@ import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 /**
  * A row's date, written as every view writes it, in the zone a `timezone: true` field was saved
  * in, else the viewer's, and relative to the request time, so the server and the browser agree on
- * "Today" and on what has passed.
+ * "Today" and on what has passed. A row with no date keeps an empty cell, so the facts beside it
+ * stay in their columns.
  */
 export function RowDate({
   done,
@@ -26,14 +27,12 @@ export function RowDate({
     row: field.name ? { [`${field.name}_tz`]: savedTimeZone } : undefined,
   });
 
-  if (!date) return null;
-
   return (
     <time
-      className={`fb-query-widget__date${date.overdue ? ' fb-query-widget__date--overdue' : ''}`}
-      dateTime={date.dateTime}
+      className={`fb-query-widget__date${date?.overdue ? ' fb-query-widget__date--overdue' : ''}`}
+      dateTime={date?.dateTime}
     >
-      {date.text}
+      {date?.text}
     </time>
   );
 }

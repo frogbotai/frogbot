@@ -1,11 +1,26 @@
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTHS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
 
 function atDay(base: Date, offset: number): Date {
   return new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
 }
 
 function monthIndex(word: string): number {
-  return MONTHS.indexOf(word.slice(0, 3).toLowerCase());
+  const lower = word.toLowerCase();
+
+  return lower.length < 3 ? -1 : MONTHS.findIndex((month) => month.startsWith(lower));
 }
 
 function valid(year: number, month: number, day: number): Date | undefined {
@@ -62,6 +77,21 @@ export function dateValue(day: Date, { time }: { time?: string } = {}): string {
   const [hours = 0, minutes = 0] = time.split(':').map(Number);
 
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes).toISOString();
+}
+
+/**
+ * The value the date menu saves for a picked day. A `dayOnly` field stores the day at noon UTC
+ * and reads it in UTC, the same day everywhere. A `dayAndTime` field stores `time` in the viewer's
+ * zone. Any other date field holds an instant that reads in the viewer's zone, so it stores noon
+ * there, the picked day for the viewer.
+ */
+export function pickedDateValue(
+  day: Date,
+  { pickerAppearance, time }: { pickerAppearance?: string; time?: string },
+): string {
+  if (pickerAppearance === 'dayOnly') return dateValue(day);
+
+  return dateValue(day, { time: pickerAppearance === 'dayAndTime' && time ? time : '12:00' });
 }
 
 /** A stored date value as the local day it shows on, reading day-only values by their date. */

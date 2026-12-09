@@ -128,10 +128,8 @@
     padding-right: var(--fb-record-panel-width, 560px);
   }
 
-  .collection-view--panel-open .list-controls__search-row,
-  .collection-view--panel-open .list-controls__actions {
-    flex-wrap: wrap;
-    row-gap: var(--spacer-2);
+  .fb-record-panel[data-layout="overlay"] {
+    box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);
   }
 
   .fb-record-panel__resize {
@@ -175,6 +173,145 @@
     background: var(--color-bg);
     container-type: inline-size;
     flex: none;
+  }
+
+  .fb-record-panel__progress {
+    background: var(--color-border);
+    flex: none;
+    height: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .fb-record-panel__progress::after {
+    animation: fb-record-panel-progress 1.2s ease-in-out infinite;
+    background: var(--color-border-selected-strong);
+    content: "";
+    inset: 0 auto 0 0;
+    position: absolute;
+    width: 40%;
+  }
+
+  .fb-record-panel__body[data-loading] > .fb-record-panel__layer {
+    opacity: 0.6;
+    transition: opacity 120ms ease-out;
+  }
+
+  @keyframes fb-record-panel-progress {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(250%);
+    }
+  }
+
+  @keyframes fb-record-panel-pulse {
+    50% {
+      opacity: 0.3;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fb-record-panel__progress::after,
+    .fb-record-panel-header__marker--saving::before {
+      animation: none;
+    }
+  }
+
+  .fb-record-panel__offline {
+    align-items: center;
+    background: var(--color-bg-secondary);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    display: flex;
+    flex: none;
+    font-size: var(--text-body-medium-font-size);
+    min-height: 32px;
+    padding: 0 var(--spacer-5);
+  }
+
+  .fb-record-panel-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-2);
+    padding: var(--spacer-5);
+  }
+
+  .fb-record-panel-skeleton .fb-skeleton {
+    animation-duration: 1.5s;
+  }
+
+  .fb-record-panel-skeleton__title {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin: 0 0 var(--spacer-3);
+  }
+
+  .fb-record-panel-skeleton__title-bar {
+    height: 28px;
+    margin-bottom: var(--spacer-3);
+    width: 60%;
+  }
+
+  .fb-record-panel-skeleton__row {
+    align-items: center;
+    display: grid;
+    gap: var(--spacer-3);
+    grid-template-columns: 72px 1fr;
+    height: 36px;
+  }
+
+  .fb-record-panel-skeleton__label,
+  .fb-record-panel-skeleton__value,
+  .fb-record-panel-skeleton__line {
+    height: 12px;
+  }
+
+  .fb-record-panel-skeleton__divider {
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    margin: var(--spacer-3) 0;
+    width: 100%;
+  }
+
+  .fb-record-panel-message {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-2);
+    margin: 0 auto;
+    max-width: 280px;
+    padding: calc(var(--spacer-6) * 2) var(--spacer-5);
+    text-align: center;
+  }
+
+  .fb-record-panel-message__icon {
+    color: var(--color-icon-secondary);
+  }
+
+  .fb-record-panel-message__heading {
+    color: var(--color-text);
+    font-size: var(--text-body-large-font-size);
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .fb-record-panel-message__detail {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .fb-record-panel-message__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacer-2);
+    justify-content: center;
+    margin-top: var(--spacer-2);
   }
 
   .fb-record-panel__footer {
@@ -361,10 +498,6 @@
     .fb-record-panel-header__complete-icon {
       display: block;
     }
-
-    .fb-record-panel-header__unsaved-label {
-      display: none;
-    }
   }
 
   .fb-record-panel-header__complete:disabled {
@@ -380,25 +513,42 @@
     margin: 0;
   }
 
-  .fb-record-panel-header__unsaved,
-  .fb-record-panel-header__saved {
-    color: var(--color-text-secondary);
-    font-size: var(--text-body-medium-font-size);
-  }
-
-  .fb-record-panel-header__unsaved {
+  .fb-record-panel-header__marker {
     align-items: center;
-    color: var(--color-text-warning);
+    color: var(--color-text-secondary);
     display: inline-flex;
+    font-size: var(--text-body-medium-font-size);
     gap: var(--spacer-1-5);
+    white-space: nowrap;
   }
 
-  .fb-record-panel-header__unsaved::before {
+  .fb-record-panel-header__marker::before {
     background: currentcolor;
     border-radius: 50%;
     content: "";
     height: 6px;
     width: 6px;
+  }
+
+  .fb-record-panel-header__marker--unsaved {
+    color: var(--color-text-warning);
+  }
+
+  .fb-record-panel-header__marker--saved {
+    color: var(--color-text-success);
+  }
+
+  .fb-record-panel-header__marker--saving::before {
+    animation: fb-record-panel-pulse 1s ease-in-out infinite;
+  }
+
+  .fb-record-panel-header__tag {
+    background: var(--color-bg-secondary);
+    border-radius: var(--radius-small);
+    color: var(--color-text-secondary);
+    font-size: var(--text-body-small-font-size);
+    padding: 0 var(--spacer-1-5);
+    white-space: nowrap;
   }
 
   .fb-record-panel-title {
@@ -441,12 +591,25 @@
     margin: var(--spacer-1) 0 0;
   }
 
+  /*
+   * One grid for every row, so the labels share one column sized to the longest label (88-140 px,
+   * as in Asana) and rows are 36 px with no gap between them.
+   */
   .fb-record-panel-properties {
     border-bottom: 1px solid var(--color-border);
+    column-gap: var(--spacer-3);
     display: grid;
-    gap: var(--spacer-2);
-    margin-bottom: var(--spacer-5);
-    padding-bottom: var(--spacer-4);
+    grid-template-columns: minmax(88px, max-content) minmax(0, 1fr);
+    margin-bottom: var(--spacer-4);
+    padding-bottom: var(--spacer-2);
+  }
+
+  .fb-record-panel-properties__row,
+  .fb-record-panel-properties__row > .field-type,
+  .fb-record-panel-properties__row > * > .field-type {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
   }
 
   .fb-panel-menu-property__value {
@@ -475,29 +638,148 @@
     color: var(--color-text-secondary);
   }
 
-  /* A property its condition hides leaves an empty row, which would add a grid gap. */
+  /* A property its condition hides leaves an empty row. */
   .fb-record-panel-properties__row:empty {
     display: none;
+  }
+
+  .fb-record-panel-properties__row > *:not(.field-type) {
+    grid-column: 1 / -1;
   }
 
   .fb-record-panel-properties__row > .field-type,
   .fb-record-panel-properties__row > * > .field-type {
     align-items: center;
-    column-gap: var(--spacer-3);
-    display: grid;
-    grid-template-columns: minmax(96px, 32%) minmax(0, 1fr);
     margin: 0;
+    min-height: 36px;
+  }
+
+  /* Payload nests a checkbox's label deeper, so its wrappers step aside. */
+  .fb-record-panel-properties__row :is(.checkbox-input, .checkbox-input__wrap) {
+    display: contents;
+  }
+
+  .fb-record-panel-properties__row .checkbox-input__input {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .fb-record-panel-properties__row .field-type > .field-label,
-  .fb-record-panel-properties__row .field-type > label {
+  .fb-record-panel-properties__row .field-type > label,
+  .fb-record-panel-properties__row .checkbox-input__wrap > .field-label {
     color: var(--color-text-secondary);
+    font-size: 13px;
     grid-column: 1;
+    grid-row: 1;
+    line-height: 18px;
     margin: 0;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .fb-record-panel-properties__row .field-type > :not(.field-label, label) {
+    font-size: var(--text-body-medium-font-size);
     grid-column: 2;
+    min-width: 0;
+  }
+
+  /* Values sit in a 32 px box inside the 36 px row, with a 6 px radius for the hover fill. */
+  .fb-record-panel-properties__row
+    :is(input:not([type="checkbox"], [type="radio"]), .form-input-group, .rs__control) {
+    border-radius: 6px;
+    min-height: 32px;
+  }
+
+  .fb-record-panel-properties__row input:not([type="checkbox"], [type="radio"]),
+  .fb-record-panel-properties__row .rs__control {
+    height: 32px;
+    padding-bottom: 0;
+    padding-top: 0;
+  }
+
+  .fb-record-panel-properties__row .rs__value-container {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .fb-record-panel-properties__more {
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 32px;
+    padding: 0 var(--spacer-2);
+    margin-left: calc(var(--spacer-2) * -1);
+  }
+
+  .fb-record-panel-properties__more:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  .fb-record-panel-properties__more:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: var(--accessibility-outline-offset);
+  }
+
+  /* A finger needs 44 px, so rows on touch screens grow to it. */
+  @media (pointer: coarse) {
+    .fb-record-panel-properties__row > .field-type,
+    .fb-record-panel-properties__row > * > .field-type {
+      min-height: 44px;
+    }
+  }
+
+  /* A narrow panel or a phone fixes the labels at 96 px, so values keep the rest of the line. */
+  @container (width < 420px) {
+    .fb-record-panel-properties {
+      grid-template-columns: 96px minmax(0, 1fr);
+    }
+  }
+
+  /* Option pills: the value at rest, and every option in the picker with a check on the current one. */
+  .fb-panel-select__option {
+    align-items: center;
+    display: flex;
+    gap: var(--spacer-2);
+    min-width: 0;
+  }
+
+  .fb-panel-select__option .fb-option-pill {
+    min-height: 22px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-panel-select__check {
+    color: var(--color-icon-secondary);
+    flex: none;
+    margin-left: auto;
+  }
+
+  .fb-panel-select__menu .rs__option {
+    background: none;
+    color: var(--color-text);
+    min-height: 32px;
+    padding: var(--spacer-1) var(--spacer-2);
+  }
+
+  .fb-panel-select__menu .rs__option--is-focused,
+  .fb-panel-select__menu .rs__option--is-selected.rs__option--is-focused {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-panel-select .rs__single-value {
+    max-width: none;
   }
 
   /* Asana marks nothing as required in the panel; a missing value still shows its error. */
@@ -533,25 +815,26 @@
     background: var(--color-bg-hover);
   }
 
-  .fb-record-panel-properties__row
-    :is(
-      .rs__indicators,
-      .input-stepper,
-      .relationship-add-new,
-      .date-time-picker__input-wrapper > svg
-    ) {
+  .fb-record-panel-properties__row :is(.input-stepper, .date-time-picker__input-wrapper > svg) {
     visibility: hidden;
   }
 
   .fb-record-panel-properties__row
     .field-type:is(:hover, :focus-within)
-    :is(
-      .rs__indicators,
-      .input-stepper,
-      .relationship-add-new,
-      .date-time-picker__input-wrapper > svg
-    ) {
+    :is(.input-stepper, .date-time-picker__input-wrapper > svg) {
     visibility: visible;
+  }
+
+  /*
+   * Chevrons and the + button take no room at rest, so a value uses the whole line. Payload's own
+   * display rules sit outside the layers, so this takes them out of the flow instead.
+   */
+  .fb-record-panel-properties__row
+    .field-type:not(:hover, :focus-within)
+    :is(.rs__indicators, .relationship-add-new) {
+    pointer-events: none;
+    position: absolute;
+    visibility: hidden;
   }
 
   .fb-record-panel-properties__row
@@ -747,21 +1030,119 @@
     width: 14px;
   }
 
-  @media (max-width: 767px) {
-    .fb-record-panel {
-      border-left: 0;
-      left: 0;
-      top: 0;
-      width: 100vw;
-      z-index: var(--z-modal);
+  .fb-record-panel[data-layout="sheet"] {
+    animation: fb-record-panel-sheet-in 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    border-left: 0;
+    border-radius: 8px 8px 0 0;
+    left: 0;
+    overflow: hidden;
+    top: 12px;
+    width: 100%;
+    z-index: var(--z-modal);
+  }
+
+  .fb-record-panel[data-layout="sheet"][data-phase="closing"] {
+    animation: fb-record-panel-sheet-out 200ms cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
+  }
+
+  /* The slide-in runs once: a released drag springs back instead of replaying it. */
+  .fb-record-panel[data-layout="sheet"]:is([data-dragging], [data-settled]):not(
+      [data-phase="closing"]
+    ) {
+    animation: none;
+  }
+
+  .fb-record-panel__scrim {
+    animation: fb-record-panel-fade-in 280ms ease-out;
+    background: rgb(0 0 0 / 0.4);
+    inset: 0;
+    position: fixed;
+    z-index: var(--z-modal);
+  }
+
+  .fb-record-panel__scrim[data-phase="closing"] {
+    animation: fb-record-panel-fade-out 200ms ease-in forwards;
+  }
+
+  .fb-record-panel__grabber {
+    display: flex;
+    justify-content: center;
+    left: 0;
+    padding-top: 6px;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    top: 0;
+    z-index: 3;
+  }
+
+  .fb-record-panel__grabber::before {
+    background: var(--color-border-strong);
+    border-radius: 2px;
+    content: "";
+    height: 4px;
+    width: 36px;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel__header {
+    touch-action: none;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-side-panel-bar {
+    min-height: 52px;
+    padding-top: 0.75rem;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-side-panel-bar__start:has(> .fb-side-panel-bar__title:only-child) {
+    justify-content: center;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel__footer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  /* On a phone the labels take a fixed 96 px column and long values wrap instead of cutting off. */
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__single-value,
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__multi-value__label {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .fb-panel-person__name {
+    flex-shrink: 1;
+    max-width: none;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .collection-view--panel-overlay {
+    padding-right: 0;
+  }
+
+  @keyframes fb-record-panel-sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes fb-record-panel-sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fb-record-panel[data-layout="sheet"] {
+      animation: fb-record-panel-fade-in 100ms ease-out;
     }
 
-    .fb-record-panel__resize {
-      display: none;
-    }
-
-    .collection-view--panel-open {
-      padding-right: 0;
+    .fb-record-panel[data-layout="sheet"][data-phase="closing"] {
+      animation: fb-record-panel-fade-out 100ms ease-in forwards;
     }
   }
 }

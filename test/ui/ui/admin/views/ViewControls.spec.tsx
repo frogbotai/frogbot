@@ -4,8 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   FilterBuilder: vi.fn(() => null),
   ListControls: vi.fn(),
+  MobileViewControls: vi.fn(({ toolbar }: { toolbar?: React.ReactNode }) => (
+    <div data-testid="phone-toolbar">{toolbar}</div>
+  )),
   SortBuilder: vi.fn(() => null),
   smallBreak: false,
+  width: 1200,
 }));
 
 vi.mock('@payloadcms/ui', async () => {
@@ -27,10 +31,18 @@ vi.mock('@payloadcms/ui', async () => {
           onClick: () => setOpen(!open),
           type: 'button',
         }),
-        createElement('div', { className: 'list-controls__actions', 'data-testid': 'actions' }),
+        createElement(
+          'div',
+          { className: 'list-controls__actions', 'data-testid': 'actions' },
+          props.layoutToggle as React.ReactNode,
+        ),
       );
     },
-    useListQuery: () => ({ query: {} }),
+    useListQuery: () => ({ query: {}, refineListData: vi.fn() }),
+    useTranslation: () => ({
+      i18n: { language: 'en', t: (key: string) => key },
+      t: (key: string) => key,
+    }),
     useWindowInfo: () => ({ breakpoints: { s: mocks.smallBreak } }),
   };
 });
@@ -38,6 +50,14 @@ vi.mock('@payloadcms/ui', async () => {
 vi.mock('../../../../../packages/ui/src/admin/views/controls/FilterBuilder.client.js', () => ({
   FilterBuilder: mocks.FilterBuilder,
   useFilterFields: () => [],
+}));
+
+vi.mock('../../../../../packages/ui/src/admin/views/controls/DisplayControl.client.js', () => ({
+  DisplayControl: () => <button type="button">Display</button>,
+}));
+
+vi.mock('../../../../../packages/ui/src/admin/views/controls/MobileViewControls.client.js', () => ({
+  MobileViewControls: mocks.MobileViewControls,
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/controls/SortBuilder.client.js', () => ({
@@ -58,7 +78,22 @@ const renderControls = (props: Record<string, unknown> = {}) =>
     <ViewControls collectionConfig={collectionConfig as never} collectionSlug="posts" {...props} />,
   );
 
+Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+  configurable: true,
+  get: () => mocks.width,
+});
+
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    disconnect() {}
+    observe() {}
+  },
+);
+
 beforeEach(() => {
+  mocks.width = 1200;
+  mocks.MobileViewControls.mockClear();
   mocks.FilterBuilder.mockClear();
   mocks.ListControls.mockClear();
   mocks.SortBuilder.mockClear();
@@ -91,26 +126,33 @@ describe('ViewControls', () => {
       undefined,
     );
 
-    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(document.getElementById('toggle-list-sort')!);
 
     await waitFor(() => expect(screen.getByTestId('sort-height').dataset.height).toBe('auto'));
   });
 
-  it('moves the toolbar into the list controls row only on small screens', async () => {
-    const toolbar = [<button key="t">Tool</button>];
+  it("puts the view's toolbar and the Display menu in Payload's controls row, and leaves out Payload's Columns", () => {
+    renderControls({ beforeActions: [<button key="t">Tool</button>], enableColumns: true });
 
-    renderControls({ beforeActions: toolbar });
-
-    expect(screen.queryByRole('button', { name: 'Tool' })).toBeNull();
-
-    mocks.smallBreak = true;
-    renderControls({ beforeActions: toolbar });
-
-    const tool = await screen.findByRole('button', { name: 'Tool' });
+    const tool = screen.getByRole('button', { name: 'Tool' });
 
     expect(tool.closest('.view-controls__toolbar')?.parentElement).toBe(
-      screen.getAllByTestId('actions').at(-1),
+      screen.getByTestId('actions'),
     );
+    expect(screen.getByRole('button', { name: 'Display' })).not.toBeNull();
+    expect(mocks.ListControls.mock.lastCall![0]).toMatchObject({
+      beforeActions: undefined,
+      enableColumns: false,
+    });
+    expect(mocks.MobileViewControls).not.toHaveBeenCalled();
+  });
+
+  it('switches to the phone toolbar below 640px', () => {
+    mocks.width = 600;
+    renderControls({ beforeActions: [<button key="t">Tool</button>] });
+
+    expect(screen.getByTestId('phone-toolbar').textContent).toBe('Tool');
+    expect(screen.queryByTestId('actions')).toBeNull();
   });
 
   it("opens FrogBot's filter builder from Payload's Filters button", async () => {
