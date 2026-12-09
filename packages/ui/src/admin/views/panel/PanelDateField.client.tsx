@@ -161,22 +161,35 @@ function PickerHeader({ children, className, state }: ContainerProps & { state: 
   const picks = quickPicks({ current, now, required, withTime });
 
   useEffect(() => {
+    const list = root.current?.querySelector<HTMLElement>('.react-datepicker__time-list');
+    if (!list) return;
+
     const center = () => {
-      const list = root.current?.querySelector<HTMLElement>('.react-datepicker__time-list');
-      const item = list?.querySelector<HTMLElement>(
+      const item = list.querySelector<HTMLElement>(
         '.fb-panel-date__time--target, .react-datepicker__time-list-item--selected',
       );
 
-      if (!list || !item) return;
+      if (!item) return;
       const [box, row] = [list.getBoundingClientRect(), item.getBoundingClientRect()];
       list.scrollTop += row.top + row.height / 2 - (box.top + box.height / 2);
     };
 
+    const resize = new ResizeObserver(center);
+    const stop = () => resize.disconnect();
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(center);
     });
 
-    return () => cancelAnimationFrame(frame);
+    resize.observe(list);
+    list.addEventListener('pointerdown', stop, { once: true });
+    list.addEventListener('wheel', stop, { once: true });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+      list.removeEventListener('pointerdown', stop);
+      list.removeEventListener('wheel', stop);
+    };
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
