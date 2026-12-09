@@ -10,6 +10,10 @@
     padding: 0.5rem 0.75rem 0.5rem 1.25rem;
   }
 
+  .fb-side-panel-bar--close-first {
+    padding-left: 0.75rem;
+  }
+
   .fb-side-panel-bar__start {
     align-items: center;
     display: flex;
@@ -112,6 +116,10 @@
     margin-right: 0.25rem;
     padding-right: 0.5rem;
     white-space: nowrap;
+  }
+
+  .fb-side-panel-bar__status:empty {
+    display: none;
   }
 
   .fb-side-panel-bar__button {

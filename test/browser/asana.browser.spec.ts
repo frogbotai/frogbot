@@ -237,6 +237,7 @@ test.describe('the task panel', () => {
       'Due Date',
       /^Project/,
       'Status',
+      'Priority',
     ]);
     await expect(row(page, 'startDate').locator('#field-startDate')).toHaveText('Jun 11');
     await expect(row(page, 'dueDate').locator('#field-dueDate')).toHaveText('Jun 17');
@@ -302,7 +303,7 @@ test.describe('the task panel', () => {
 
     await openTask(page, subtask.id, 'Write the pricing FAQ');
     await expect(row(page, 'project')).toHaveCount(0);
-    await expect(panel(page).locator('.fb-record-panel-properties__row:visible')).toHaveCount(4);
+    await expect(panel(page).locator('.fb-record-panel-properties__row:visible')).toHaveCount(5);
     await expect(panel(page).locator('.field-label .required:visible')).toHaveCount(0);
 
     await bar(page).getByRole('button', { name: 'Back to Design the pricing page' }).click();

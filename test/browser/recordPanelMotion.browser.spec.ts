@@ -21,7 +21,7 @@ async function openTodo(page: Page, id: number, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1680, height: 800 });
 });
 
 test.afterEach(async ({ page }) => {
@@ -99,6 +99,12 @@ test('opening another record from the view fades the body without sliding', asyn
   await expect(layer(page)).toHaveAttribute('data-nav', 'switch');
 });
 
+async function overView(page: Page) {
+  const view = (await page.locator('.collection-view__view').boundingBox())!;
+
+  await page.mouse.move(view.x + 40, view.y + 40);
+}
+
 test('the panel meets the window top once the page header scrolls away', async ({ page }) => {
   const id = await todo(page, { title: 'Budget feature' });
 
@@ -114,7 +120,7 @@ test('the panel meets the window top once the page header scrolls away', async (
     view.append(filler);
   });
 
-  await page.mouse.move(200, 400);
+  await overView(page);
   await page.mouse.wheel(0, 800);
 
   await expect.poll(async () => (await panel(page).boundingBox())!.y).toBeLessThanOrEqual(1);
@@ -136,7 +142,7 @@ test('the panel stays at the window top while it slides out after a scroll', asy
     view.append(filler);
   });
 
-  await page.mouse.move(200, 400);
+  await overView(page);
   await page.mouse.wheel(0, 800);
   await expect.poll(async () => (await panel(page).boundingBox())!.y).toBeLessThanOrEqual(1);
 
@@ -145,14 +151,26 @@ test('the panel stays at the window top while it slides out after a scroll', asy
       new Promise<{ phase?: string; top: number }>((resolve) => {
         const aside = document.querySelector<HTMLElement>('.fb-record-panel')!;
 
+        const read = () => ({
+          phase: aside.dataset.phase,
+          top: aside.isConnected ? aside.getBoundingClientRect().top : -1,
+        });
+
+        const observer = new MutationObserver(() => {
+          if (aside.dataset.phase !== 'closing') return;
+          observer.disconnect();
+          resolve(read());
+        });
+
+        observer.observe(aside, { attributeFilter: ['data-phase'] });
+
+        window.setTimeout(() => {
+          observer.disconnect();
+          resolve(read());
+        }, 2000);
+
         aside.focus();
         aside.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
-
-        requestAnimationFrame(() => {
-          const node = document.querySelector<HTMLElement>('.fb-record-panel');
-
-          resolve({ phase: node?.dataset.phase, top: node?.getBoundingClientRect().top ?? -1 });
-        });
       }),
   );
 

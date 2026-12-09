@@ -11,7 +11,6 @@ import {
 } from '@payloadcms/ui';
 import {
   createContext,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   use,
   useCallback,
@@ -47,6 +46,7 @@ import type {
   RecordPanelTitleFocus,
 } from './types.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
+import { isPhone } from './usePhone.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
 export {
@@ -152,18 +152,6 @@ export function RecordPanelProvider({
     }
   }, []);
 
-  useLinkedRecord({
-    adminRoute,
-    collectionSlug,
-    embedded,
-    enabled,
-    jump,
-    linked,
-    record,
-    recordParam,
-    stateRef,
-  });
-
   const go = useCallback(
     (
       next: RecordPanelState,
@@ -183,6 +171,10 @@ export function RecordPanelProvider({
           next.mode === 'edit'
             ? formatRecordParam(collectionSlug, next.collection, next.id)
             : undefined,
+          {
+            keep: next.mode === 'create',
+            push: next.mode !== 'closed' && stateRef.current.mode === 'closed' && isPhone(),
+          },
         );
       } else if (next.mode === 'closed') onCloseRef.current?.();
       else if (next.mode === 'edit') follow(next.id, label, next.collection);
@@ -202,20 +194,8 @@ export function RecordPanelProvider({
     );
   }, []);
 
-  const guardIn = useCallback(
-    (action: () => void, record: number | string | undefined, collection: string) => {
-      const id = record === undefined ? undefined : String(record);
-      const current = stateRef.current;
-      const isOpen =
-        id === undefined ||
-        (current.mode === 'edit' && current.id === id && current.collection === collection);
-
-      if (!formRef.current?.modified || !isOpen) {
-        action();
-
-        return;
-      }
-
+  const askToLeave = useCallback(
+    (action: () => void, id: string | undefined, collection: string) => {
       pendingRef.current =
         id === undefined
           ? action
@@ -228,6 +208,50 @@ export function RecordPanelProvider({
       openModal(LEAVE_MODAL);
     },
     [openModal, rerender],
+  );
+
+  useLinkedRecord({
+    adminRoute,
+    askToLeave,
+    close: () => go({ mode: 'closed' }),
+    collectionSlug,
+    embedded,
+    enabled,
+    formRef,
+    jump,
+    linked,
+    record,
+    recordParam,
+    stateRef,
+  });
+
+  const guardIn = useCallback(
+    (action: () => void, record: number | string | undefined, collection: string) => {
+      const id = record === undefined ? undefined : String(record);
+      const current = stateRef.current;
+      const isOpen =
+        id === undefined ||
+        (current.mode === 'edit' && current.id === id && current.collection === collection);
+
+      const form = formRef.current;
+
+      if (!form?.modified || !isOpen) {
+        action();
+
+        return;
+      }
+
+      if (form.autosave && form.flush) {
+        const ask = () => askToLeave(action, id, collection);
+
+        void form.flush().then((saved) => (saved ? action() : ask()), ask);
+
+        return;
+      }
+
+      askToLeave(action, id, collection);
+    },
+    [askToLeave],
   );
 
   const guard = useCallback<RecordPanelContextValue['guard']>(
@@ -581,17 +605,4 @@ export function useRecordPanelEvents(listener: (event: RecordPanelEvent) => void
   });
 
   useEffect(() => subscribe((event) => ref.current(event)), [subscribe]);
-}
-
-/** A click handler that opens a record in the panel, or its edit page in a new tab. */
-export function useOpenRecord(): (id: number | string) => (event: ReactMouseEvent) => void {
-  const { open } = useRecordPanel();
-
-  return useCallback(
-    (id: number | string) => (event: ReactMouseEvent) => {
-      if (event.button !== 0 && event.button !== 1) return;
-      open(id, event.nativeEvent);
-    },
-    [open],
-  );
 }

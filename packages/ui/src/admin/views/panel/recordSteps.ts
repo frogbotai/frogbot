@@ -58,9 +58,36 @@ export function revealRecord(view: Element, id: string, skip?: Element | null): 
   return true;
 }
 
-/** The record after (`1`) or before (`-1`) `current`; none at either end or when it isn't shown. */
+/**
+ * The record after (`1`) or before (`-1`) `current`, none at either end. When the view doesn't
+ * show `current`, such as a deleted record, `1` gives the first record and `-1` the last.
+ */
 export function adjacentRecord(ids: string[], current: string, step: 1 | -1): string | undefined {
   const index = ids.indexOf(current);
 
-  return index === -1 ? undefined : ids[index + step];
+  if (index === -1) return step === 1 ? ids[0] : ids.at(-1);
+
+  return ids[index + step];
+}
+
+/**
+ * The title the view shows for the record `id`: its element's `data-record-title`, the text of a
+ * `[data-record-title]` inside it, or a list row's `useAsTitle` cell. Empty when the view doesn't
+ * show it.
+ */
+export function viewRecordTitle(
+  view: Element,
+  id: string,
+  { skip, titleField }: { skip?: Element | null; titleField?: string } = {},
+): string {
+  const element = findRecord(view, id, skip);
+  if (!element) return '';
+
+  const cell = titleField ? `.cell-${CSS.escape(titleField.replace(/\./g, '__'))}` : undefined;
+  const title =
+    element.dataset.recordTitle ||
+    element.querySelector<HTMLElement>('[data-record-title]')?.textContent ||
+    (cell ? element.querySelector<HTMLElement>(cell)?.textContent : undefined);
+
+  return title?.trim() ?? '';
 }
