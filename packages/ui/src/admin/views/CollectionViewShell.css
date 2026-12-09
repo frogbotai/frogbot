@@ -49,6 +49,7 @@
 
   .collection-view__tabs-row > .fb-view-tabs {
     flex: 1 1 auto;
+    margin-top: 0;
     min-width: 0;
   }
 
