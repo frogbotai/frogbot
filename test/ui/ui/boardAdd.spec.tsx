@@ -1,0 +1,437 @@
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { useEffect, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+type Row = Record<string, unknown> & { id: number | string };
+
+const state = vi.hoisted(() => ({
+  collectionConfig: {} as Record<string, unknown>,
+  query: {} as Record<string, unknown>,
+  refetched: [] as string[][],
+  sortBy: undefined as string | undefined,
+  rows: [] as Record<string, unknown>[],
+}));
+
+vi.mock('@payloadcms/ui', () => ({
+  RelationshipProvider: ({ children }: { children: unknown }) => children,
+  useConfig: () => ({
+    config: { admin: { dateFormat: 'MMM d' }, routes: { api: '/api' } },
+    getEntityConfig: () => state.collectionConfig,
+  }),
+  useListQuery: () => ({ query: state.query }),
+  useTableColumns: () => ({ columns: [] }),
+  useTranslation: () => ({
+    i18n: { fallbackLanguage: 'en', language: 'en', t: (key: string) => key },
+  }),
+}));
+
+vi.mock('@payloadcms/ui/shared', () => ({
+  formatDocTitle: ({ data }: { data: Row }) => String(data.title ?? data.id),
+}));
+
+Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+  configurable: true,
+  get: () => 1000,
+});
+
+Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 272 });
+
+HTMLElement.prototype.getBoundingClientRect = function () {
+  return {
+    bottom: 1000,
+    height: 1000,
+    left: 0,
+    right: 272,
+    top: 0,
+    width: 272,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  };
+};
+
+vi.mock('../../../packages/ui/src/admin/views/Board/useBoardRecords.js', () => ({
+  useBoardRecords: ({
+    filter,
+    onLoad,
+  }: {
+    filter?: unknown;
+    onLoad?: (where: unknown) => void;
+  }) => {
+    const [rows, setRows] = useState<Row[]>(state.rows as Row[]);
+    const [where, setWhere] = useState<unknown>(undefined);
+
+    useEffect(() => {
+      onLoad?.(filter);
+      void Promise.resolve().then(() => setWhere(filter));
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the mock loads once, as the board's first load
+    }, []);
+
+    return {
+      columnStatus: () => ({}),
+      data: { columns: {}, where },
+      fetchColumn: () => Promise.resolve(),
+      isEmpty: rows.length === 0,
+      refetchColumns: (keys: string[]) => {
+        state.refetched.push(keys);
+        const sortBy = state.sortBy;
+
+        if (sortBy) {
+          setRows((current) =>
+            [...current].sort((a, b) => String(a[sortBy]).localeCompare(String(b[sortBy]))),
+          );
+        }
+
+        return Promise.resolve();
+      },
+      rows,
+      setRows,
+    };
+  },
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/records/saveRecord.js', () => ({
+  useSaveRecord: () => () => Promise.resolve({}),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/notify.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNotify: () => ({ error: () => undefined }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/records/recordLabels.js', () => ({
+  useRecordLabels: () => () => ({ plural: 'tasks', singular: 'task' }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
+  useUndoableChange: () => ({
+    offer: () => undefined,
+    record: (value: unknown) => value,
+    remove: (value: unknown) => value,
+  }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/states/useViewStates.js', () => ({
+  useViewStates: () => ({ covering: false, loading: false, overlay: null, status: null }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/states/ViewStates.js', () => ({
+  ViewError: () => null,
+}));
+
+const panelCreate = vi.hoisted(() => vi.fn());
+
+vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+  useRecordPanel: () => ({ create: panelCreate }),
+  useRecordPanelEvents: () => undefined,
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/Board/useBoardColumnState.js', async () => {
+  const { useState: useReactState } = await import('react');
+
+  return {
+    useBoardColumnState: ({ initial }: { initial: unknown }) => useReactState(initial),
+  };
+});
+
+vi.mock('../../../packages/ui/src/admin/views/Board/BoardDocumentCard.js', () => ({
+  BoardDocumentCard: ({ row }: { row: Row }) => (
+    <div className="frog-board__card board-test-card" data-id={String(row.id)}>
+      {String(row.title)}
+    </div>
+  ),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/cards/blocks/CardContext.client.js', () => ({
+  CardProvider: ({ children }: { children: unknown }) => children,
+  useCardContext: () => ({ collectionConfig: state.collectionConfig }),
+}));
+
+import { BoardViewClient } from '../../../packages/ui/src/admin/views/Board/BoardView.client';
+import { ColumnTotal } from '../../../packages/ui/src/admin/views/Board/ColumnTotals.client';
+import { DefaultColumnHeader } from '../../../packages/ui/src/board/ColumnHeader';
+
+const statusField = {
+  name: 'status',
+  type: 'select',
+  options: [
+    { label: 'To do', value: 'todo' },
+    { label: 'Done', value: 'done' },
+  ],
+};
+
+const tasksConfig = (fields: unknown[] = [{ name: 'title', type: 'text' }, statusField]) => ({
+  admin: { useAsTitle: 'title' },
+  fields,
+  slug: 'tasks',
+});
+
+const statusColumns = [
+  { key: 'string:todo', kind: 'option' as const, label: 'To do', value: 'todo' },
+  { key: 'string:done', kind: 'option' as const, label: 'Done', value: 'done' },
+];
+
+type Call = { body: Record<string, unknown>; method: string; url: string };
+
+function stubFetch() {
+  const calls: Call[] = [];
+  let id = 100;
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init: RequestInit = {}) => Promise.resolve(respond(url, init))),
+  );
+
+  function respond(url: string, init: RequestInit) {
+    const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+
+    calls.push({ body, method: init.method ?? 'GET', url });
+
+    if (url.includes('/aggregate')) {
+      const count = body.where ? 1 : 5;
+
+      return new Response(
+        JSON.stringify({
+          groups: [{ group: { status: 'todo' }, values: { amount: count * 100, count } }],
+        }),
+      );
+    }
+
+    if (url.includes('/reorder')) return new Response(JSON.stringify({ success: true }));
+
+    if (init.method === 'POST' && url.startsWith('/api/tasks?')) {
+      id += 1;
+
+      return new Response(JSON.stringify({ doc: { ...body, _order: `a${id}`, id } }));
+    }
+
+    return new Response(JSON.stringify({}));
+  }
+
+  return calls;
+}
+
+function renderBoard(
+  props: Partial<Parameters<typeof BoardViewClient>[0]> & {
+    fields?: unknown[];
+    query?: Record<string, unknown>;
+    rows?: Row[];
+    sortBy?: string;
+  } = {},
+) {
+  const { fields, query, rows, sortBy, ...rest } = props;
+
+  state.collectionConfig = tasksConfig(fields);
+  state.query = query ?? { sort: '_order' };
+
+  state.rows = rows ?? [
+    { _order: 'a1', id: 't1', status: 'todo', title: 'Alpha' },
+    { _order: 'a2', id: 't2', status: 'todo', title: 'Beta' },
+  ];
+
+  state.sortBy = sortBy;
+  state.refetched = [];
+
+  return render(
+    <BoardViewClient
+      canCreate
+      canToggleDone={false}
+      canUpdate
+      collectionSlug="tasks"
+      columnState={{ collapsed: [], hidden: [] }}
+      columns={statusColumns}
+      groupBy="status"
+      inlineAdd={{ groupRequired: false, inline: true, required: [] }}
+      limit={20}
+      orderField="_order"
+      thumbnail={{} as never}
+      viewSlug="board"
+      {...rest}
+    />,
+  );
+}
+
+const column = (container: HTMLElement, label: string) =>
+  Array.from(container.querySelectorAll<HTMLElement>('.frog-board__column')).find(
+    (section) => section.getAttribute('aria-label') === label,
+  )!;
+
+async function typeAndEnter(input: HTMLElement, title: string) {
+  fireEvent.change(input, { target: { value: title } });
+
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await act(() => Promise.resolve());
+}
+
+const posts = (calls: Call[]) =>
+  calls.filter(({ method, url }) => method === 'POST' && url.startsWith('/api/tasks?'));
+
+describe('BoardView: header "+" at the top (214)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    panelCreate.mockReset();
+  });
+
+  it('opens the next draft below the card just saved at position 1', async () => {
+    const calls = stubFetch();
+    const { container, getByRole } = renderBoard();
+
+    const todo = column(container, 'To do');
+
+    fireEvent.click(getByRole('button', { name: 'Add to To do' }));
+
+    await typeAndEnter(todo.querySelector('.frog-board__inline-input')!, 'Ship it');
+
+    await waitFor(() => expect(calls.some(({ url }) => url.includes('/reorder'))).toBe(true));
+
+    await waitFor(() =>
+      expect(todo.querySelector('.board-test-card')?.textContent).toBe('Ship it'),
+    );
+
+    const reorder = calls.find(({ url }) => url.includes('/reorder'))!;
+
+    expect(reorder.body).toMatchObject({
+      docsToMove: ['101'],
+      newKeyWillBe: 'less',
+      target: { id: 't1' },
+    });
+
+    const saved = todo.querySelector<HTMLElement>('.board-test-card')!;
+    const draft = todo.querySelector<HTMLElement>('.frog-board__inline-input')!;
+
+    expect(draft).not.toBeNull();
+    expect(saved.compareDocumentPosition(draft) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      Array.from(todo.querySelectorAll('.board-test-card')).map((card) => card.textContent),
+    ).toEqual(['Ship it', 'Alpha', 'Beta']);
+  });
+
+  it('on a sorted board, puts the saved card in its sort position, not at the top', async () => {
+    stubFetch();
+    const { container, getByRole } = renderBoard({ query: { sort: 'title' }, sortBy: 'title' });
+
+    fireEvent.click(getByRole('button', { name: 'Add to To do' }));
+
+    const todo = column(container, 'To do');
+
+    await typeAndEnter(todo.querySelector('.frog-board__inline-input')!, 'Zed');
+
+    await waitFor(() =>
+      expect(
+        Array.from(todo.querySelectorAll('.board-test-card')).map((card) => card.textContent),
+      ).toContain('Zed'),
+    );
+
+    await act(() => Promise.resolve());
+
+    expect(
+      Array.from(todo.querySelectorAll('.board-test-card')).map((card) => card.textContent),
+    ).toEqual(['Alpha', 'Beta', 'Zed']);
+  });
+});
+
+describe('BoardView: what a new card is created with (213)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    panelCreate.mockReset();
+  });
+
+  it('keeps a pinned value beside a nested group field in the same group', async () => {
+    const calls = stubFetch();
+    const fields = [
+      { name: 'title', type: 'text' },
+      {
+        name: 'meta',
+        type: 'group',
+        fields: [{ ...statusField }, { name: 'owner', type: 'relationship', relationTo: 'users' }],
+      },
+    ];
+
+    const { container, getByRole } = renderBoard({
+      fields,
+      groupBy: 'meta.status',
+      query: { sort: '_order', where: { or: [{ and: [{ 'meta.owner': { equals: '5' } }] }] } },
+      rows: [{ _order: 'a1', id: 't1', meta: { status: 'todo' }, title: 'Alpha' }],
+    });
+
+    fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
+
+    const todo = column(container, 'To do');
+
+    await typeAndEnter(todo.querySelector('.frog-board__inline-input')!, 'Ship it');
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+
+    expect(posts(calls)[0].body).toMatchObject({
+      meta: { owner: 5, status: 'todo' },
+      title: 'Ship it',
+    });
+  });
+
+  it('lets the column win over a filter on the group field, including the no-value column', async () => {
+    const calls = stubFetch();
+    const { container, getByRole } = renderBoard({
+      query: {
+        sort: '_order',
+        where: { and: [{ status: { equals: 'todo' } }, { title: { like: 'x' } }] },
+      },
+      rows: [
+        { _order: 'a1', id: 't1', status: 'todo', title: 'Alpha' },
+        { _order: 'a2', id: 't2', title: 'Loose' },
+      ],
+    });
+
+    fireEvent.click(getByRole('button', { name: 'Add a card to Done' }));
+
+    await typeAndEnter(
+      column(container, 'Done').querySelector('.frog-board__inline-input')!,
+      'In done',
+    );
+
+    fireEvent.click(getByRole('button', { name: 'Add a card to Uncategorized' }));
+
+    await typeAndEnter(
+      column(container, 'Uncategorized').querySelector('.frog-board__inline-input')!,
+      'In none',
+    );
+
+    await waitFor(() => expect(posts(calls)).toHaveLength(2));
+
+    expect(posts(calls)[0].body).toMatchObject({ status: 'done', title: 'In done' });
+    expect(posts(calls)[1].body).toMatchObject({ status: null, title: 'In none' });
+  });
+});
+
+describe('BoardView: more top adds and totals (214, 215)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    panelCreate.mockReset();
+  });
+
+  it('sends one filtered aggregate request on load when a ColumnTotal is on the board', async () => {
+    const calls = stubFetch();
+    const { container } = renderBoard({
+      ColumnHeader: ({ column: info, count }) => (
+        <DefaultColumnHeader column={info} count={count}>
+          <ColumnTotal column={info} field="amount" op="sum" />
+        </DefaultColumnHeader>
+      ),
+      fields: [{ name: 'title', type: 'text' }, statusField, { name: 'amount', type: 'number' }],
+      filter: { project: { equals: 1 } },
+    });
+
+    await waitFor(() =>
+      expect(
+        column(container, 'To do').querySelector('.frog-board__column-count')?.textContent,
+      ).toBe('1'),
+    );
+
+    await act(() => Promise.resolve());
+
+    const aggregates = calls.filter(({ url }) => url.includes('/aggregate'));
+
+    expect(column(container, 'To do').querySelector('.frog-board__column-count')?.textContent).toBe(
+      '1',
+    );
+    expect(aggregates.map(({ body }) => body.where ?? null)).toEqual([{ project: { equals: 1 } }]);
+  });
+});

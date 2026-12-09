@@ -558,6 +558,14 @@
     .frog-timeline__band-resizer {
       display: none;
     }
+    /* A swipe that starts on a bar scrolls the track; phones don't drag bars (314). */
+    .frog-timeline__bar--editable {
+      touch-action: auto;
+    }
+    .frog-timeline__resize {
+      display: none;
+      touch-action: auto;
+    }
     /* Outside titles stop at 160px on a phone (314). */
     .frog-timeline__bar[data-label-outside] > .frog-timeline__bar-content {
       max-width: min(var(--frog-timeline-label-room), 160px);

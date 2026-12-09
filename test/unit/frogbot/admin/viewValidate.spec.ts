@@ -176,6 +176,20 @@ describe('view config validation', () => {
     expect(
       problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: 'done' })[0],
     ).toContain('collapsed must be a list of band values.');
+    expect(problems({ type: 'timeline', start: 'due', collapsed: ['done'] })).toEqual([
+      '[frogbot] Collection "tasks" timeline view "timeline" collapsed needs groupBy, because only grouped bands can fold.',
+    ]);
+  });
+
+  it('checks the list row color and starting row height', () => {
+    expect(problems({ type: 'list', color: 'status', rowHeight: 'compact' })).toEqual([]);
+    expect(problems({ type: 'list', rowHeight: 44 })).toEqual([]);
+    expect(problems({ type: 'list', color: 'notes' })[0]).toContain(
+      'has color "notes", which must name a select or radio field.',
+    );
+    expect(problems({ type: 'list', rowHeight: 'huge' })).toEqual([
+      `[frogbot] Collection "tasks" list view "list" has rowHeight "huge", which must be 'compact', 'default', 'tall' or a number of pixels.`,
+    ]);
   });
 
   it('checks the panel hidden fields', () => {

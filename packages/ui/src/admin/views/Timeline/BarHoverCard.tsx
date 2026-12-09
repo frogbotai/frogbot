@@ -8,8 +8,6 @@ import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { getItemDays, type TimelineDateOnly } from '../../../timeline/core.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
-import { isShortDate } from '../../fields/shortDate.js';
-import { ShortDateCell } from '../../fields/ShortDateCell/index.client.js';
 import { getPath } from '../cells.js';
 import type { TimelineRow } from './TimelineView.client.js';
 
@@ -74,7 +72,7 @@ export function formatBarDates({
   return `${from} – ${to}\u00a0·\u00a0${length}\u00a0${length === 1 ? 'day' : 'days'}`;
 }
 
-/** One field's value as a board card shows it: a user as initials, a date short, the rest as in the list. */
+/** One field's value as a board card shows it: a user as initials, the rest as in the list. */
 export function BarField({
   collectionSlug,
   field,
@@ -111,10 +109,8 @@ export function BarField({
     );
   }
 
-  const Cell = isShortDate(field) ? ShortDateCell : FieldCell;
-
   return (
-    <Cell
+    <FieldCell
       cellData={value}
       collectionSlug={collectionSlug}
       field={field}
@@ -175,5 +171,15 @@ export function BarHoverCard({
       ) : null}
       <div className="collection-timeline__card-hint">{hint}</div>
     </div>
+  );
+}
+
+/** A bar's title, with a check when the record is done. */
+export function TimelineBarBody({ done, title }: { done: boolean; title: string }) {
+  return (
+    <span className="collection-timeline__title">
+      {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}
+      <span className="collection-timeline__title-text">{title}</span>
+    </span>
   );
 }

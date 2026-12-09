@@ -14,10 +14,9 @@ import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
 import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
+import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
-import { useIsMobile } from '../../../hooks/use-mobile.js';
-import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import {
   formatTimelineRange,
   getTimelineRange,
@@ -31,7 +30,7 @@ import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
-import { getPath, mergePaths, setPath, toCellData } from '../cells.js';
+import { getDatePath, getPath, mergePaths, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { type Translate } from '../notify.js';
@@ -46,12 +45,14 @@ import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { toggleBand } from './bands.js';
-import { BarField, BarHoverCard, formatBarDates } from './BarHoverCard.js';
+import { BarField, BarHoverCard, formatBarDates, TimelineBarBody } from './BarHoverCard.js';
 import { getUpcomingQuery, toFitItem } from './fit.js';
+import { useTimelineOpening } from './useTimelineOpening.js';
 import { useTimelineTray } from './useTimelineTray.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
@@ -65,22 +66,6 @@ export type TimelineRow = Record<string, unknown> & {
 const LIMIT = 1000;
 const DAY = 86_400_000;
 
-function readDate(row: Record<string, unknown>, path: string | undefined): string | undefined {
-  if (!path) return undefined;
-  const value = getPath(row, path);
-
-  return typeof value === 'string' && value ? value : undefined;
-}
-
-function TimelineBarBody({ done, title }: { done: boolean; title: string }) {
-  return (
-    <span className="collection-timeline__title">
-      {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}
-      <span className="collection-timeline__title-text">{title}</span>
-    </span>
-  );
-}
-
 export function TimelineViewClient({
   Bar,
   bandWidth: initialBandWidth,
@@ -90,7 +75,8 @@ export function TimelineViewClient({
   collapsed: initialCollapsed,
   collectionSlug,
   color,
-  date,
+  date: openDate,
+  dateFitted,
   dateOnly,
   end,
   filter,
@@ -107,6 +93,7 @@ export function TimelineViewClient({
   startRequired,
   unscheduledShown,
   viewSlug,
+  weekStartsOn,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
   /** The band column width the user last chose, in px. */
@@ -121,6 +108,8 @@ export function TimelineViewClient({
   collectionSlug: string;
   color?: string;
   date: string;
+  /** The server fitted `date` to the work for `mode`, as no URL or last visit named one. */
+  dateFitted?: boolean;
   dateOnly: TimelineDateOnly;
   end?: string;
   filter?: Record<string, unknown>;
@@ -142,15 +131,14 @@ export function TimelineViewClient({
   /** Whether the tray already opened itself once for this user and view. */
   unscheduledShown: boolean;
   viewSlug: string;
+  weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const phone = useIsMobile();
-  const mode: TimelineMode =
-    phone && !searchParams.has('mode') && modes.includes('day') ? 'day' : chosenMode;
+  const { date, mode, phone } = useTimelineOpening({ chosenMode, dateFitted, modes, openDate });
 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);
@@ -161,6 +149,7 @@ export function TimelineViewClient({
   const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
   const { serverFunction } = useServerFunctions();
+  const savedBands = JSON.stringify([initialCollapsed, initialBandWidth ?? null]);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [bandWidth, setBandWidth] = useState(initialBandWidth);
   const [pending, setPending] = useState<{ band: string; range: TimelineCreateRange }>();
@@ -169,6 +158,13 @@ export function TimelineViewClient({
   useEffect(() => {
     if (!creating) setPending(undefined);
   }, [creating]);
+
+  useEffect(() => {
+    const [saved, width] = JSON.parse(savedBands) as [string[], null | number];
+
+    setCollapsed(saved);
+    setBandWidth(width ?? undefined);
+  }, [savedBands]);
 
   const remember = (patch: Record<string, unknown>) =>
     void patchPreference({
@@ -197,9 +193,9 @@ export function TimelineViewClient({
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
     ...row,
     color: color ? barColor(getPath(row, color)) : undefined,
-    end: readDate(row, end),
+    end: getDatePath(row, end),
     id: String(row.id),
-    start: readDate(row, start),
+    start: getDatePath(row, start),
   });
 
   const toRange = (value: string, zone: string): RecordRange => {
@@ -254,6 +250,14 @@ export function TimelineViewClient({
     records,
     timeZone: timeZone ?? undefined,
     variant: 'pill',
+  });
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
   });
 
   useRecordPanelEvents((event) => {
@@ -335,7 +339,7 @@ export function TimelineViewClient({
     getBandControlsKey(collectionSlug, viewSlug),
     bands?.length
       ? {
-          collapseAll: () => fold(bands.map((band) => band.key)),
+          collapseAll: () => fold([...new Set([...collapsed, ...bands.map((band) => band.key)])]),
           expandAll: () => fold([]),
         }
       : undefined,
@@ -550,6 +554,7 @@ export function TimelineViewClient({
             modes={modes}
             status={states.status}
             timeZone={timeZone}
+            weekStartsOn={weekStartsOn}
           />
         ) : null}
         {tray.pill}

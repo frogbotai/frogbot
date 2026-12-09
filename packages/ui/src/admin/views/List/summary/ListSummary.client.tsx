@@ -17,6 +17,7 @@ import type { ClientField, Where } from 'payload';
 import { type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { patchPreference } from '../../preferences.js';
 import { headerAccessor } from '../grid/grid.js';
 import {
@@ -34,6 +35,8 @@ import { useListSummary } from './useListSummary.js';
 const baseClass = 'fb-list-summary';
 
 export type ListSummaryProps = {
+  /** The fingerprint of the view's `summary`, saved with a choice so a config change resets it. */
+  base?: string;
   collectionSlug: string;
   /** The columns the aggregate can total, keyed by path, resolved on the server. */
   columns: Record<string, SummaryColumn>;
@@ -102,6 +105,7 @@ function useTableTarget(containerRef: RefObject<HTMLElement | null>): TableTarge
  * saved in the user's view preference.
  */
 export function ListSummary({
+  base,
   collectionSlug,
   columns,
   containerRef,
@@ -113,6 +117,7 @@ export function ListSummary({
   const { config } = useConfig();
   const { serverFunction } = useServerFunctions();
   const { i18n } = useTranslation();
+  const dates = useRecordDateContext();
   const { columns: tableColumns } = useTableColumns();
   const target = useTableTarget(containerRef);
   const locale = useLocale();
@@ -148,7 +153,10 @@ export function ListSummary({
 
     await patchPreference({
       key: preferenceKey,
-      patch: { summary: Object.keys(next).length ? next : undefined },
+      patch: {
+        summary: Object.keys(next).length ? next : undefined,
+        ...(base ? { base: { summary: Object.keys(next).length ? base : null } } : {}),
+      },
       serverFunction,
     });
   };
@@ -198,7 +206,7 @@ export function ListSummary({
                 value={
                   operation && values
                     ? formatSummary({
-                        dateFormat: config.admin.dateFormat,
+                        dates,
                         field,
                         i18n,
                         kind: column.kind,

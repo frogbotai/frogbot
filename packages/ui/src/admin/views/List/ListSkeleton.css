@@ -1,0 +1,22 @@
+@layer frogbot {
+  .fb-list-skeleton .table table {
+    table-layout: fixed;
+  }
+
+  .fb-list-skeleton tbody td {
+    vertical-align: middle;
+  }
+
+  .fb-list-skeleton__bar {
+    height: 12px;
+    max-width: 100%;
+  }
+
+  .fb-list-skeleton__label {
+    display: block;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

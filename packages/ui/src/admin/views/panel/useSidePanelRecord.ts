@@ -7,11 +7,12 @@ import { useSidePanel } from '../../../components/side-panel-host.js';
 
 /**
  * Keeps the entry of the side panel around an embedded record panel naming the record it shows:
- * `follow` replaces the entry after the record panel moves on its own, and `rename` gives it the
- * record's title once the form knows it.
+ * `follow` replaces the entry after the record panel moves on its own, to a record of
+ * `collection` (the panel's own by default), and `rename` gives it the record's title once the
+ * form knows it.
  */
 export function useSidePanelRecord(collectionSlug: string): {
-  follow: (id: string, label?: string) => void;
+  follow: (id: string, label?: string, collection?: string) => void;
   rename: (id: string, title: string) => void;
 } {
   const sidePanel = useSidePanel();
@@ -22,8 +23,8 @@ export function useSidePanelRecord(collectionSlug: string): {
   });
 
   const follow = useCallback(
-    (id: string, label?: string) => {
-      ref.current?.open(recordEntry({ collection: collectionSlug, id, label: label || `#${id}` }), {
+    (id: string, label?: string, collection = collectionSlug) => {
+      ref.current?.open(recordEntry({ collection, id, label: label || `#${id}` }), {
         replace: true,
       });
     },

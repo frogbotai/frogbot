@@ -13,27 +13,127 @@
     border: 1px solid var(--color-border);
     border-radius: 8px;
     display: flex;
-    flex: 1 1 228px;
+    flex: 0 0 var(--frog-board-column-width, 272px);
     flex-direction: column;
     max-height: 70vh;
-    min-width: 228px;
+    min-width: 0;
+    position: relative;
+    transition: opacity 120ms ease;
+  }
+
+  .frog-board__column--blocked {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
+
+  .frog-board__blocked {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    left: 0;
+    padding: 0 12px;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    text-align: center;
+    top: 56px;
   }
 
   .frog-board__column-header {
     align-items: center;
     display: flex;
-    gap: 8px;
-    justify-content: space-between;
-    padding: 12px;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 8px 0 12px;
   }
 
   .frog-board__column-title {
     align-items: center;
     display: flex;
     flex: 1 1 auto;
-    gap: 8px;
-    justify-content: space-between;
     min-width: 0;
+  }
+
+  .frog-board__column-heading {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .frog-board__column-label {
+    font-size: 13px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .frog-board__column-label--none {
+    color: var(--color-text-secondary);
+    font-weight: 500;
+  }
+
+  .frog-board__column-person {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .frog-board__column-total {
+    color: var(--color-text-tertiary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .frog-board__header-add {
+    align-items: center;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    flex: 0 0 auto;
+    height: 24px;
+    justify-content: center;
+    opacity: 0;
+    padding: 0;
+    width: 24px;
+  }
+
+  .frog-board__column-header:hover .frog-board__header-add,
+  .frog-board__header-add:focus-visible,
+  .frog-board__column--collapsed:hover .frog-board__header-add {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .frog-board__header-add {
+      opacity: 1;
+    }
+  }
+
+  .frog-board__header-add:hover {
+    background: var(--color-bg-tertiary);
+    color: var(--color-text);
+  }
+
+  .frog-board__header-add:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: 1px;
+  }
+
+  .frog-board__strip-add {
+    align-self: center;
+    margin-bottom: 8px;
+  }
+
+  .frog-board__menu-label {
+    color: var(--color-text-tertiary);
+    font-size: 12px;
+    padding: 6px 8px 2px;
   }
 
   .frog-board__column-menu,
@@ -172,6 +272,7 @@
   .frog-board__column-count {
     color: var(--color-text-tertiary);
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
 
   .frog-board__column-scroll {
@@ -194,17 +295,37 @@
   .frog-board__card {
     background: var(--card);
     border: 1px solid var(--special-border-translucent);
-    border-radius: 6px;
+    border-radius: 8px;
     box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 8%, transparent);
-    cursor: grab;
+    cursor: pointer;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px;
+    gap: 6px;
+    padding: 10px 12px;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease,
+      transform 80ms ease;
   }
 
-  .frog-board__card:active {
-    cursor: grabbing;
+  @media (hover: hover) {
+    .frog-board__card:not(.frog-board__inline, .fb-record--selected):hover {
+      border-color: var(--special-border-translucent-strong);
+      box-shadow: 0 2px 6px color-mix(in srgb, var(--color-text) 10%, transparent);
+    }
+
+    .frog-board__card[data-drag-disabled]:not(.frog-board__inline):hover {
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 8%, transparent);
+    }
+  }
+
+  .frog-board__card:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: 2px;
+  }
+
+  .frog-board__card:not(.frog-board__inline):active {
+    transform: scale(0.99);
   }
 
   .frog-board__card--dragging {
@@ -226,7 +347,8 @@
     top: 0;
   }
 
-  .frog-board__overlay .frog-board__card {
+  .frog-board__overlay .frog-board__card,
+  .frog-board__overlay .frog-board__card:hover {
     border-color: var(--color-text-tertiary);
     box-shadow: 0 8px 24px color-mix(in srgb, var(--color-text) 25%, transparent);
     cursor: grabbing;
@@ -270,6 +392,39 @@
   .frog-board__inline-input::placeholder {
     color: var(--color-text-tertiary);
     font-weight: 400;
+  }
+
+  .frog-board__picker {
+    align-items: center;
+    display: flex;
+    font-size: 12px;
+    gap: 8px;
+  }
+
+  .frog-board__picker-label {
+    color: var(--color-text-secondary);
+    flex: 0 0 auto;
+  }
+
+  .frog-board__picker-input {
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    color: var(--color-text);
+    flex: 1 1 auto;
+    font: inherit;
+    min-height: 28px;
+    min-width: 0;
+    padding: 2px 6px;
+  }
+
+  .frog-board__picker--missing .frog-board__picker-input {
+    border-color: var(--color-border-danger-strong);
+  }
+
+  .frog-board__inline-hint {
+    color: var(--color-text-tertiary);
+    font-size: 11px;
   }
 
   .frog-board__inline-error {
@@ -320,9 +475,23 @@
     outline: var(--accessibility-outline);
   }
 
-  .frog-board__card--edged {
+  .frog-board__card--edged,
+  .frog-board__card--edged[data-drag-disabled]:hover {
     box-shadow:
       inset 3px 0 0 var(--frog-board-card-edge),
       0 1px 2px color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+
+  @media (hover: hover) {
+    .frog-board__card--edged:not([data-drag-disabled], .fb-record--selected):hover {
+      box-shadow:
+        inset 3px 0 0 var(--frog-board-card-edge),
+        0 2px 6px color-mix(in srgb, var(--color-text) 10%, transparent);
+    }
+  }
+
+  /* Images on board cards are shorter, so a card stays card-shaped. */
+  .frog-board__card {
+    --fb-card-image-height: 120px;
   }
 }

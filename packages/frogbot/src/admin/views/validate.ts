@@ -27,7 +27,7 @@ export const VIEW_KEYS: Record<CollectionView['type'], readonly string[]> = {
   calendar: ['color', 'defaultMode', 'end', 'modes', 'snap', 'start'],
   custom: ['component', 'shell'],
   gallery: [...CARD_KEYS, 'pagination'],
-  list: ['editable', 'groupBy', 'pagination', 'summary'],
+  list: ['color', 'editable', 'groupBy', 'pagination', 'rowHeight', 'summary'],
   timeline: ['collapsed', 'color', 'defaultMode', 'end', 'groupBy', 'modes', 'start'],
 };
 
@@ -332,9 +332,15 @@ function checkCollapsed(
     return;
   }
 
-  const match = view.groupBy ? matchPath(collection, view.groupBy) : undefined;
+  if (!view.groupBy) {
+    problems.push(`${prefix} collapsed needs groupBy, because only grouped ${unit}s can fold.`);
 
-  if (!match?.ok || !match.field) return;
+    return;
+  }
+
+  const match = matchPath(collection, view.groupBy);
+
+  if (!match.ok || !match.field) return;
 
   const values = columnValues(match.field);
 
@@ -356,7 +362,7 @@ function checkCollapsed(
 }
 
 function checkColor(collection: CollectionConfig, view: View, problems: string[], prefix: string) {
-  if (view.type !== 'board' || !view.color) return;
+  if ((view.type !== 'board' && view.type !== 'list') || !view.color) return;
 
   const match = matchPath(collection, view.color, { builtIns: [] });
 
@@ -364,6 +370,19 @@ function checkColor(collection: CollectionConfig, view: View, problems: string[]
 
   problems.push(
     `${prefix} has color "${view.color}", which must name a select or radio field.${match.ok ? '' : didYouMean(view.color, match.names)}`,
+  );
+}
+
+function checkRowHeight(view: View, problems: string[], prefix: string) {
+  if (view.type !== 'list' || view.rowHeight === undefined) return;
+
+  const { rowHeight } = view as { rowHeight: unknown };
+
+  if (rowHeight === 'compact' || rowHeight === 'default' || rowHeight === 'tall') return;
+  if (typeof rowHeight === 'number' && Number.isFinite(rowHeight)) return;
+
+  problems.push(
+    `${prefix} has rowHeight ${JSON.stringify(rowHeight)}, which must be 'compact', 'default', 'tall' or a number of pixels.`,
   );
 }
 
@@ -434,6 +453,7 @@ export function findViewConfigProblems(
     checkPagination(view, problems, prefix, opening);
     checkCollapsed(collection, view, problems, prefix);
     checkColor(collection, view, problems, prefix);
+    checkRowHeight(view, problems, prefix);
   }
 
   checkPanel(collection, problems);

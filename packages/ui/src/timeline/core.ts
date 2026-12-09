@@ -227,6 +227,22 @@ export function getItemDays(
   return last < first ? { first, last: first } : { first, last };
 }
 
+/** An item's days as offsets from the range's first day, which can run past either end. */
+export function getItemSpan(
+  item: TimelineItem,
+  range: TimelineRange,
+  dateOnly?: TimelineDateOnly,
+): TimelineSpan | undefined {
+  const days = getItemDays(item, range.timeZone, dateOnly);
+
+  return (
+    days && {
+      first: daysBetween(range.days[0], days.first),
+      last: daysBetween(range.days[0], days.last),
+    }
+  );
+}
+
 /** How `layoutTimelineBars` packs bars into rows. */
 export type TimelineLayoutOptions<T extends TimelineItem> = {
   dateOnly?: TimelineDateOnly;

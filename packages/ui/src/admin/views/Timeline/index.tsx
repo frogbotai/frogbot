@@ -21,6 +21,7 @@ import { getCollapsedKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
+import { resolveWeekStart } from '../weekStart.js';
 import { getTimelineBandState, type TimelinePreferenceValue } from './bands.js';
 import { fitTimeline, fitTimelineFallback, planTimelineFit } from './fit.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
@@ -204,6 +205,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         collectionSlug={collectionSlug}
         color={timeline.color}
         date={date}
+        dateFitted={Boolean(plan.date && fitted)}
         dateOnly={dateOnly}
         end={timeline.end}
         filter={timeline.filter}
@@ -224,6 +226,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         startRequired={Boolean(startField && 'required' in startField && startField.required)}
         unscheduledShown={preferenceValue?.unscheduledShown === true}
         viewSlug={timeline.slug}
+        weekStartsOn={resolveWeekStart(req)}
       />
     </CollectionViewShell>
   );

@@ -82,7 +82,7 @@ test.describe('at 390px', () => {
 
   test('a list first loaded empty is measured once results appear', async ({ page }) => {
     await page.goto(`/collections/${tasksSlug}?search=zzznothing`);
-    await expect(page.locator('.collection-view__view')).toHaveCount(0);
+    await expect(page.locator('.fb-view-state__empty')).toBeVisible();
 
     await page
       .locator('main.collection-view')
