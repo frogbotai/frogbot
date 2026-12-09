@@ -153,7 +153,9 @@ function FrameStepNav({ isTrash, listHref, panelOpen, pluralLabel, title }: Fram
     if (!panelOpen) closedNav.current = stepNav;
   }, [panelOpen, stepNav]);
 
-  return null;
+  if (isTrash || !ownNav.current || stepNav === ownNav.current) return null;
+
+  return <h1 className="collection-view__title">{title}</h1>;
 }
 
 function Frame(props: CollectionViewFrameProps) {

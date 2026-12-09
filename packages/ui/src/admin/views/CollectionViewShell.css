@@ -32,6 +32,33 @@
     white-space: nowrap;
   }
 
+  .app-header__step-nav-wrapper:has(.fb-view-title) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .app-header__step-nav-wrapper:has(.fb-view-title) .step-nav {
+    min-width: 0;
+  }
+
+  .step-nav__item:has(> .fb-view-title) {
+    border-block: 0;
+    min-width: 0;
+    padding-block: 0;
+  }
+
+  .collection-view__title {
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
   .collection-view > .list-header:not(:has(> .list-header__content)) {
     padding-top: 0;
   }

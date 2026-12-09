@@ -255,7 +255,7 @@ The array order sets the tab order. The first view, of any type, is the collecti
 
 Omit `views` to use one default list view. The tab row shows only when there are two tabs or more, so a collection with no `views` has none, unless Trash or the hierarchy view adds a tab: with Trash on it shows List and Trash.
 
-Trash keeps the `Collection / Trash` breadcrumb and its own title row. A custom view that renders `SetStepNav` shows its own breadcrumb in place of the title.
+Trash keeps the `Dashboard / <Collection> / Trash` breadcrumb and its own title row. A custom view that renders `SetStepNav` shows its own breadcrumb in place of the title.
 
 Each tab shows its view's `icon` and `label` and links to the view's own route, so a view's URL can be shared and keeps its `access` rule. Trash and the hierarchy tab, when the collection has them, sit apart at the right end of the row in a quieter style. Tabs that don't fit go into an **N more** menu, and the open view always stays in the row. The open view's tab has a menu (its chevron shows on hover) with the view's `menuItems` and **Reset to default**; with only one tab, those stay in the toolbar's menu. Below the small breakpoint (768px) the tabs become one menu, with the view's actions under the views. Opening the collection again returns to the view the user last picked with the tabs.
 
