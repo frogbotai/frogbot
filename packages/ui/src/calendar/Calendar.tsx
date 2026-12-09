@@ -29,6 +29,10 @@ export type CalendarLabels = CalendarHeaderLabels & {
 };
 
 export type CalendarProps<T extends CalendarEvent> = TimeGridProps<T> & {
+  /** After the header's mode buttons, such as the Unscheduled button. */
+  actions?: ReactNode;
+  /** Beside the grid, which narrows for it, such as the Unscheduled tray. */
+  aside?: ReactNode;
   /** The header's words, translated by the app. */
   labels?: CalendarLabels;
   /** Translated labels for the mode buttons. @default 'Day', 'Week' and 'Month' */
@@ -74,6 +78,7 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
       ref={own.ref}
     >
       <CalendarHeader
+        actions={props.actions}
         compact={phone}
         date={props.date}
         label={calendarTitle(props.mode, navigation.range, props.locale ?? 'en-US')}
@@ -90,13 +95,16 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
         todayShown={todayShown}
       />
       {props.status}
-      <div className="frog-calendar__body">
-        {props.mode === 'month' ? (
-          <MonthGrid {...grid} compact={isCompactMonth(width)} countLabel={props.labels?.count} />
-        ) : (
-          <TimeGrid {...grid} />
-        )}
-        {props.overlay}
+      <div className="frog-calendar__frame">
+        <div className="frog-calendar__body">
+          {props.mode === 'month' ? (
+            <MonthGrid {...grid} compact={isCompactMonth(width)} countLabel={props.labels?.count} />
+          ) : (
+            <TimeGrid {...grid} />
+          )}
+          {props.overlay}
+        </div>
+        {props.aside}
       </div>
     </section>
   );

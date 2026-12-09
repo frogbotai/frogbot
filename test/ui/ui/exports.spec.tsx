@@ -9,7 +9,7 @@ import type {
 import * as ui from '../../../packages/ui/src/index.js';
 
 const isViewExport = (name: string) =>
-  /board|calendar|timeline|^(EventChip|MonthGrid|TimeGrid|expandToCells|getVisibleRange|layoutLanes|snapTo)$/i.test(
+  /board|calendar|timeline|^(EventChip|MonthGrid|TimeGrid|expandToCells|getVisibleRange|PHONE_CALENDAR_PX)$/i.test(
     name,
   ) && !/^Dashboard/.test(name);
 
@@ -24,20 +24,21 @@ describe('@frogbotai/ui view exports', () => {
         'CalendarHeader',
         'EventChip',
         'MonthGrid',
+        'PHONE_CALENDAR_PX',
         'TimeGrid',
         'Timeline',
+        'calendarTitle',
+        'createCalendarDay',
         'createCalendarRange',
         'expandToCells',
         'getTimelineRange',
         'getVisibleRange',
         'isCalendarNoopDrop',
-        'layoutLanes',
         'layoutTimelineBars',
         'moveCalendarEvent',
         'moveTimelineItem',
         'resizeCalendarEvent',
         'resizeTimelineItem',
-        'snapTo',
         'useBoard',
         'useCalendar',
         'useTimeline',

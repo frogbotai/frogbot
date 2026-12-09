@@ -2,9 +2,10 @@
 
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from 'react';
 
+import { useEdgeAutoScroll } from '../calendar/useEdgeAutoScroll.js';
 import type { TimelineDateOnly, TimelineMode, TimelineRange } from './core.js';
 import { createSpan, createTimelineRange, type TimelineCreateRange } from './create.js';
-import { ROW_HEIGHT, TRACK_PADDING } from './trackGeometry.js';
+import { ROW_HEIGHT, TRACK_PADDING, visibleTrack } from './trackGeometry.js';
 
 /** A create in progress on one band: the hovered day, or the days a press has drawn so far. */
 export type TimelineCreateDraft = {
@@ -65,6 +66,14 @@ export function useTimelineCreate({
   }, []);
 
   const lastRow = useRef(0);
+  const draw = useRef<(clientX: number) => void>(() => {});
+  const edge = useEdgeAutoScroll({
+    area: () => visibleTrack(scroller?.current ?? null),
+    axis: 'x',
+    onFrame: (pointer) => draw.current(pointer.x),
+    scroller,
+  });
+
   const days = range.days.length;
 
   const dayAt = (clientX: number, track: HTMLElement) => {
@@ -153,6 +162,7 @@ export function useTimelineCreate({
     };
 
     const stop = () => {
+      edge.end();
       pressing.current = false;
       setDraft(null);
       window.removeEventListener('pointermove', move);
@@ -161,14 +171,20 @@ export function useTimelineCreate({
       window.removeEventListener('keydown', cancel);
     };
 
-    const move = (event: globalThis.PointerEvent) => {
-      if (to === undefined && Math.abs(event.clientX - startX) < threshold) return;
-      if (touch) return stop();
-      const next = indexAt(event.clientX);
+    draw.current = (clientX) => {
+      const next = indexAt(clientX);
 
       if (next === to) return;
       to = next;
       setDraft({ band, drawing: true, row, ...createSpan(from, to, mode) });
+    };
+
+    const move = (event: globalThis.PointerEvent) => {
+      if (to === undefined && Math.abs(event.clientX - startX) < threshold) return;
+      if (touch) return stop();
+      if (to === undefined) edge.begin({ x: startX, y: event.clientY });
+      edge.move({ x: event.clientX, y: event.clientY });
+      draw.current(event.clientX);
     };
 
     const finish = () => {

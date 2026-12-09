@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { type RefObject, useMemo, useRef, useState } from 'react';
 
+import { useEdgeAutoScroll } from '../calendar/useEdgeAutoScroll.js';
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
   moveTimelineItem,
@@ -11,6 +12,7 @@ import {
   type TimelineEdge,
   type TimelineItem,
 } from './core.js';
+import { visibleTrack } from './trackGeometry.js';
 
 /** What a pointer is doing to a bar: moving it, or dragging one of its edges, by `days`. */
 export type TimelineDrag = { days: number; id: string; kind: 'move' | TimelineEdge };
@@ -21,6 +23,8 @@ export type UseTimelineProps<T extends TimelineItem> = {
   items: T[];
   onMove?: (change: TimelineChange<T>) => Promise<void> | void;
   onResize?: (change: TimelineChange<T>) => Promise<void> | void;
+  /** The scroll box, so a drag counts the days it scrolled past. */
+  scroller?: RefObject<HTMLElement | null>;
   timeZone: string;
 };
 
@@ -33,7 +37,8 @@ const PHONE_QUERY = '(max-width: 767px)';
  * Drag state for a timeline. A press on a bar becomes a drag after 4px, or 8px for a touch, which
  * on a phone never drags so a swipe scrolls; each whole day
  * of travel shifts the preview, and a move inside the same day changes nothing, so it renders
- * nothing. Release saves through `onMove` or `onResize`. The bar keeps
+ * nothing. Near the side of the visible track it scrolls (ticket 08's edge auto-scroll) and the drag
+ * keeps counting days. Release saves through `onMove` or `onResize`. The bar keeps
  * its new dates until its own save settles, whatever refetches land meanwhile, and goes back if
  * the save fails.
  */
@@ -43,6 +48,7 @@ export function useTimeline<T extends TimelineItem>({
   items,
   onMove,
   onResize,
+  scroller,
   timeZone,
 }: UseTimelineProps<T>) {
   const { overrides, run } = usePendingOverrides<T, Pick<TimelineItem, 'end' | 'start'>>({
@@ -53,6 +59,13 @@ export function useTimeline<T extends TimelineItem>({
 
   const [drag, setDrag] = useState<TimelineDrag | null>(null);
   const dragged = useRef(false);
+  const update = useRef<(clientX: number) => void>(() => {});
+  const edge = useEdgeAutoScroll({
+    area: () => visibleTrack(scroller?.current ?? null),
+    axis: 'x',
+    onFrame: (pointer) => update.current(pointer.x),
+    scroller: scroller ?? { current: null },
+  });
 
   const rest = useMemo(
     () =>
@@ -106,9 +119,12 @@ export function useTimeline<T extends TimelineItem>({
     if (touch && window.matchMedia(PHONE_QUERY).matches) return;
     const threshold = touch ? TOUCH_THRESHOLD : MOUSE_THRESHOLD;
     const startX = pointer.clientX;
+    const scrolled = () => scroller?.current?.scrollLeft ?? 0;
+    const startScroll = scrolled();
     let latest: TimelineDrag | null = null;
 
     const stop = () => {
+      edge.end();
       setDrag(null);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', finish);
@@ -116,15 +132,20 @@ export function useTimeline<T extends TimelineItem>({
       window.removeEventListener('keydown', cancel);
     };
 
-    const move = (event: PointerEvent) => {
-      const distance = event.clientX - startX;
-      if (!dragged.current && Math.abs(distance) < threshold) return;
-      dragged.current = true;
-      const days = Math.round(distance / dayWidth);
+    update.current = (clientX) => {
+      const days = Math.round((clientX - startX + scrolled() - startScroll) / dayWidth);
 
       if (latest?.days === days) return;
       latest = { days, id: item.id, kind };
       setDrag(latest);
+    };
+
+    const move = (event: PointerEvent) => {
+      if (!dragged.current && Math.abs(event.clientX - startX) < threshold) return;
+      if (!dragged.current) edge.begin({ x: startX, y: event.clientY });
+      dragged.current = true;
+      edge.move({ x: event.clientX, y: event.clientY });
+      update.current(event.clientX);
     };
 
     const finish = () => {
