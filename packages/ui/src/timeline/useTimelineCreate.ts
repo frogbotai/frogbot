@@ -1,6 +1,6 @@
 'use client';
 
-import { type PointerEvent, type RefObject, useRef, useState } from 'react';
+import { type PointerEvent, type RefObject, useEffect, useRef, useState } from 'react';
 
 import type { TimelineDateOnly, TimelineMode, TimelineRange } from './core.js';
 import { createSpan, createTimelineRange, type TimelineCreateRange } from './create.js';
@@ -49,6 +49,20 @@ export function useTimelineCreate({
 }) {
   const [draft, setDraft] = useState<TimelineCreateDraft | null>(null);
   const pressing = useRef(false);
+  const busyNow = useRef(busy);
+  const busyAtPress = useRef(false);
+  busyNow.current = busy;
+
+  useEffect(() => {
+    const note = () => {
+      busyAtPress.current = busyNow.current;
+    };
+
+    window.addEventListener('pointerdown', note, true);
+
+    return () => window.removeEventListener('pointerdown', note, true);
+  }, []);
+
   const lastRow = useRef(0);
   const days = range.days.length;
 
@@ -114,7 +128,7 @@ export function useTimelineCreate({
 
   const press = (band: string, pointer: PointerEvent<HTMLElement>, before?: () => void) => {
     if (!onCreate || pointer.button !== 0 || pointer.shiftKey || dayWidth <= 0) return false;
-    if (busy || onBar(pointer)) return false;
+    if (busy || busyAtPress.current || onBar(pointer)) return false;
 
     const track = pointer.currentTarget;
     const touch = pointer.pointerType === 'touch';
