@@ -12,18 +12,20 @@ import {
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ComponentType } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import {
   getFloatingRange,
   getVisibleRange,
+  shownDays,
   stepCalendarDate,
 } from '../../../calendar/core/index.js';
 import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
+import { useWidth } from '../../../calendar/useWidth.js';
 import { getPath, setPath } from '../cells.js';
-import { type Translate } from '../notify.js';
+import { type Translate, useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
@@ -142,6 +144,19 @@ export function CalendarViewClient({
 
   const mode: CalendarMode = autoDay && !searchParams.has('mode') ? 'day' : resolvedMode;
   const timeZone = useBrowserTimeZone();
+  const notify = useNotify();
+  const shownZone = useRef(timeZone);
+  const box = useWidth<HTMLDivElement>();
+  const days = shownDays(mode, box.width);
+
+  useEffect(() => {
+    if (shownZone.current && timeZone && shownZone.current !== timeZone) {
+      notify.success('frogbot:calendarZoneChanged', { zone: timeZone });
+    }
+
+    shownZone.current = timeZone;
+  }, [notify, timeZone]);
+
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
     color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
@@ -151,7 +166,7 @@ export function CalendarViewClient({
   });
 
   const shownRange = (value: string, zone: string) => {
-    const zoned = getVisibleRange({ date: value, mode, timeZone: zone, weekStartsOn });
+    const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });
 
     return dateOnly ? getFloatingRange(zoned) : zoned;
   };
@@ -159,11 +174,11 @@ export function CalendarViewClient({
   const toRange = (value: string, zone: string): RecordRange => {
     const visible = shownRange(value, zone);
     const step = (direction: -1 | 1) =>
-      shownRange(stepCalendarDate({ date: value, direction, mode, timeZone: zone }), zone);
+      shownRange(stepCalendarDate({ date: value, days, direction, mode, timeZone: zone }), zone);
 
     return {
       end: step(1).end,
-      key: `${mode}:${visible.start}`,
+      key: `${mode}:${days}:${visible.start}`,
       start: step(-1).start,
       visible: { end: visible.end, start: visible.start },
     };
@@ -173,13 +188,14 @@ export function CalendarViewClient({
     collectionSlug,
     filter,
     limit: LIMIT,
-    neighbours: timeZone
-      ? ([-1, 1] as const).map((direction) =>
-          toRange(stepCalendarDate({ date, direction, mode, timeZone }), timeZone),
-        )
-      : [],
+    neighbours:
+      timeZone && box.width
+        ? ([-1, 1] as const).map((direction) =>
+            toRange(stepCalendarDate({ date, days, direction, mode, timeZone }), timeZone),
+          )
+        : [],
     normalize: normalizeRow,
-    range: timeZone ? toRange(date, timeZone) : undefined,
+    range: timeZone && box.width ? toRange(date, timeZone) : undefined,
     rangeWhere: (range) => getRangeWhere({ end, range, start }),
     searchIndex,
     start,
@@ -199,7 +215,7 @@ export function CalendarViewClient({
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     onCreate: canCreate ? () => panel.create({}) : undefined,
-    rangeLabel: `this ${mode}`,
+    rangeLabel: days === 3 ? 'in these 3 days' : `this ${mode}`,
     ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
@@ -321,20 +337,24 @@ export function CalendarViewClient({
 
   return (
     <RelationshipProvider>
-      <div className="collection-calendar">
+      <div className="collection-calendar" ref={box.ref}>
         {records.data?.truncated ? (
           <div className="collection-calendar__notice">
             Showing the first {LIMIT} events in this range.
           </div>
         ) : null}
-        {timeZone ? (
+        {timeZone && box.width ? (
           <Calendar
             allDayExpanded={allDayExpanded}
             hourHeight={hourHeight}
             labels={{
+              count: (count) =>
+                `${count} ${count === 1 ? labels(collectionSlug).singular : labels(collectionSlug).plural}`,
+              mode: t('frogbot:calendarMode'),
               modes: {
                 day: t('frogbot:calendarDay'),
                 month: t('frogbot:calendarMonth'),
+                threeDays: t('frogbot:calendarThreeDays'),
                 week: t('frogbot:calendarWeek'),
               },
               next: t('frogbot:calendarNext'),
@@ -397,6 +417,7 @@ export function CalendarViewClient({
             status={states.status}
             timeZone={timeZone}
             weekStartsOn={weekStartsOn}
+            width={box.width}
             workHours={workHours}
             zoom={zoom}
           />

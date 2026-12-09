@@ -64,11 +64,14 @@ const noopEmailAdapter: PayloadEmailAdapter<void> = ({ payload }) => ({
 const FROGBOT_TRANSLATIONS = {
   back: 'Back',
   calendarDay: 'Day',
+  calendarMode: 'Mode',
   calendarMonth: 'Month',
   calendarNext: 'Next',
   calendarPrevious: 'Previous',
+  calendarThreeDays: '3 days',
   calendarToday: 'Today',
   calendarWeek: 'Week',
+  calendarZoneChanged: 'Times now shown in {{zone}}',
   chatDetail: 'Chat detail',
   chatDetailDescription:
     'How much of the assistant’s work your chats show. Normal folds each run of steps into one line you can open; Focus shows only the answers.',

@@ -10,6 +10,7 @@ import {
   type CalendarEvent,
   type CalendarMode,
   type CalendarRange,
+  classifyEvent,
   dayKey,
   expandToCells,
   getFloatingRange,
@@ -18,7 +19,6 @@ import {
   snapTo,
   stepCalendarDate,
 } from './core/index.js';
-import { isMultiDay } from './core/layout/allDay.js';
 
 /** Where a drop lands: a `day` cell keeps the event's time of day, a `time` slot sets its start. */
 export type CalendarPlacement = { end: string; key: string; kind: 'day' | 'time'; start: string };
@@ -46,6 +46,8 @@ export type UseCalendarProps<T extends CalendarEvent> = {
   /** Whether events can be resized. Turn it off when there is no end to save. */
   canResize?: boolean;
   date: string;
+  /** The days week mode shows: 7, or 3 on a calendar narrower than 720 px (`shownDays`). */
+  days?: number;
   /** Events are dates without a time, stored at 12:00 UTC: they show all day on their UTC date. */
   dateOnly?: boolean;
   /** The end is a date without a time too. Without it, a date-only event's end keeps its time. */
@@ -87,22 +89,14 @@ export function hasEnded<T extends CalendarEvent>(
 }
 
 /**
- * Whether an event goes in the all-day row and as a bar in month: every date-only event, and a
- * timed one of about a day or more (`isMultiDay`, daylight-saving aware).
+ * Whether an event goes in the all-day row and as a bar in month: every date-only event, a timed
+ * one of about a day or more, and one that fills its whole day (`classifyEvent`).
  */
 export function isAllDayEvent<T extends CalendarEvent>(
   event: T,
   { dateOnly = false, timeZone = 'UTC' }: { dateOnly?: boolean; timeZone?: string } = {},
 ): boolean {
-  if (dateOnly) return true;
-
-  const start = Date.parse(event.start);
-  const end = Date.parse(event.end ?? event.start);
-
-  return isMultiDay(
-    (end - start) / 60_000,
-    end >= addDays(new TZDate(start, timeZone), 1).getTime(),
-  );
+  return classifyEvent(event, { dateOnly, timeZone }) === 'allDay';
 }
 
 /** The days a placement covers, as `yyyy-MM-dd` keys in the range: what the drop preview marks. */
@@ -246,6 +240,7 @@ export function useCalendar<T extends CalendarEvent>({
   canResize = true,
   date,
   dateOnly = false,
+  days,
   endDateOnly = false,
   events,
   getId = (event) => event.id,
@@ -277,7 +272,7 @@ export function useCalendar<T extends CalendarEvent>({
     return override ? { ...event, ...override } : event;
   });
 
-  const zonedRange = getVisibleRange({ date, mode, timeZone, weekStartsOn });
+  const zonedRange = getVisibleRange({ date, days, mode, timeZone, weekStartsOn });
   const range = dateOnly ? getFloatingRange(zonedRange) : zonedRange;
   const resizable = canResize && !dateOnly;
   const moveOptions = (from: unknown): CalendarMoveOptions => ({
@@ -371,7 +366,13 @@ export function useCalendar<T extends CalendarEvent>({
     if (direction === 'today') return onNavigate?.(new Date().toISOString());
 
     onNavigate?.(
-      stepCalendarDate({ date, direction: direction === 'next' ? 1 : -1, mode, timeZone }),
+      stepCalendarDate({
+        date,
+        days,
+        direction: direction === 'next' ? 1 : -1,
+        mode,
+        timeZone,
+      }),
     );
   };
 

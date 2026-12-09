@@ -4,9 +4,10 @@ import { TZDate } from '@date-fns/tz';
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
   pointerWithin,
   rectIntersection,
+  TouchSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
@@ -16,7 +17,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
 import { AllDayRow } from './AllDayRow.js';
-import { type CalendarEvent, dayKey, getRangeDays, toDayItems } from './core/index.js';
+import { type CalendarEvent, dayKey, getRangeDays, toDayItems, zoneLabel } from './core/index.js';
 import { allDayHeight, layoutWeekRow, packRows } from './core/layout/allDay.js';
 import {
   hourPx,
@@ -62,7 +63,18 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
 };
 
 const TIMES_PX = 64;
+const NARROW_TIMES_PX = 44;
 const NARROW_CALENDAR_PX = 600;
+const NARROW_GUTTER_PX = 480;
+
+/**
+ * The grid's drag sensors: a mouse drag starts after 5 px; a finger must rest on a chip for
+ * 400 ms (6 px slack) to lift it, so a swipe scrolls the grid instead (121 rule 5).
+ */
+export const CALENDAR_SENSORS = {
+  mouse: { activationConstraint: { distance: 5 } },
+  touch: { activationConstraint: { delay: 400, tolerance: 6 } },
+} as const;
 const DEFAULT_COLUMN_PX = 200;
 const MAX_SCROLL_TRIES = 30;
 
@@ -115,8 +127,12 @@ function hourLabel(hour: number, locale: string) {
 
 export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const calendar = useCalendar(props);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
-  const dayCount = props.mode === 'day' ? 1 : 7;
+  const sensors = useSensors(
+    useSensor(MouseSensor, CALENDAR_SENSORS.mouse),
+    useSensor(TouchSensor, CALENDAR_SENSORS.touch),
+  );
+
+  const dayCount = props.mode === 'day' ? 1 : (props.days ?? 7);
   const days = getRangeDays(calendar.range, dayCount);
   const locale = props.locale ?? 'en-US';
   const displayZone = props.timeZone ?? 'UTC';
@@ -153,7 +169,8 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   );
 
   const allDayItems = toDayItems([...allDayEvents.values()], calendar.range);
-  const cap = columns.size + TIMES_PX < NARROW_CALENDAR_PX ? 3 : 4;
+  const timesPx = columns.size + TIMES_PX < NARROW_GUTTER_PX ? NARROW_TIMES_PX : TIMES_PX;
+  const cap = columns.size + timesPx < NARROW_CALENDAR_PX ? 3 : 4;
   const allDayLayout = layoutWeekRow(allDayItems, packRows(allDayItems), {
     cap: expanded ? Infinity : cap,
     days: dayCount,
@@ -291,11 +308,20 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
         className={`frog-calendar__time-grid${dayCount === 1 ? ' frog-calendar__time-grid--day' : ''}`}
         onKeyDown={onKeyDown}
         style={
-          { '--frog-calendar-days': dayCount, '--frog-calendar-hour': `${hour}px` } as CSSProperties
+          {
+            '--frog-calendar-days': dayCount,
+            '--frog-calendar-gutter': `${timesPx}px`,
+            '--frog-calendar-hour': `${hour}px`,
+          } as CSSProperties
         }
       >
         <div className="frog-calendar__days-header">
-          <span />
+          <span
+            className="frog-calendar__zone"
+            title={zoneLabel(keys, displayZone, { locale, style: 'long' })}
+          >
+            {zoneLabel(keys, displayZone, { locale })}
+          </span>
           {days.map((day, index) => {
             const key = keys[index];
             const isToday = key === today;

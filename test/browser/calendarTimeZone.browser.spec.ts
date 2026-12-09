@@ -394,3 +394,139 @@ test("events take their status option's color", async ({ page }, testInfo) => {
 
   await attach(page, testInfo, 'day-colors', [1280, 375]);
 });
+
+test('the grid corner names the time zone, with its long name on hover', async ({ page }) => {
+  await page.goto(calendar('week'));
+
+  const corner = page.locator('.frog-calendar__zone');
+
+  await expect(corner).toHaveText('PDT');
+  await expect(corner).toHaveAttribute('title', 'Pacific Daylight Time');
+
+  await page.goto(`/collections/${tasksSlug}/calendar?mode=week&date=2026-11-03T20:00:00.000Z`);
+  await expect(corner).toHaveText('PDT → PST');
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { height: 844, width: 390 } });
+
+  test('opens on Day, draws week as 3 days and pages by 3', async ({ page }, testInfo) => {
+    await page.goto(`/collections/${tasksSlug}/calendar?date=${now}`);
+
+    const menu = page.getByRole('combobox', { name: 'Mode' });
+
+    await expect(menu).toHaveValue('day');
+    await expect(page.locator('.frog-calendar__day-column')).toHaveCount(1);
+    await attach(page, testInfo, 'phone-day');
+
+    await menu.selectOption({ label: '3 days' });
+    await expect(page.locator('.frog-calendar__day-column')).toHaveCount(3);
+    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 8 – 10, 2026');
+    await expect(chip(page, tasks.overnight.title).first()).toBeVisible();
+    await attach(page, testInfo, 'phone-3-days');
+
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 11 – 13, 2026');
+    await expect(chip(page, 'Busy 1')).toBeVisible();
+
+    const scroll = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+    }));
+
+    expect(scroll.page).toBeLessThanOrEqual(scroll.viewport);
+  });
+
+  test('month shows dots and lists the tapped day', async ({ page }, testInfo) => {
+    await page.goto(calendar('month'));
+
+    const eleventh = page.getByRole('button', { name: 'Friday, September 11' });
+
+    await expect(page.locator('.frog-calendar__compact-cell')).toHaveCount(42);
+    await expect(eleventh.locator('.frog-calendar__compact-dot')).toHaveCount(3);
+    await eleventh.click();
+
+    const list = page.getByRole('region', { name: 'Friday, September 11' });
+
+    await expect(list.locator('.frog-calendar__event')).toHaveCount(4);
+    await expect(list).toContainText('4 tasks');
+    await attach(page, testInfo, 'phone-month');
+  });
+});
+
+test.describe('across daylight saving in New York', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  const march = `/collections/${tasksSlug}/calendar?mode=week&date=2026-03-10T17:00:00.000Z`;
+
+  test('a move across the March change keeps its wall-clock time', async ({ page }) => {
+    const response = await page.request.post(`/api/${tasksSlug}`, {
+      data: {
+        title: 'Early sync',
+        dueAt: '2026-03-08T06:00:00.000Z',
+        endsAt: '2026-03-08T06:30:00.000Z',
+      },
+    });
+
+    const id = String(((await response.json()) as { doc: { id: string } }).doc.id);
+
+    await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
+    await page.goto(march);
+    await hourOf(page);
+
+    await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
+      scroll.scrollTop = 0;
+    });
+
+    const from = await boxOf(chip(page, 'Early sync'));
+    const monday = await boxOf(page.locator('.frog-calendar__day-column').nth(1));
+
+    await page.mouse.move(from.x + 10, from.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(monday.x + monday.width / 3, from.y + 3, { steps: 12 });
+    await page.mouse.up();
+
+    await expect
+      .poll(async () => {
+        const saved = await page.request.get(`/api/${tasksSlug}/${id}`);
+
+        return (await saved.json()) as { dueAt: string; endsAt: string };
+      })
+      .toMatchObject({ dueAt: '2026-03-09T05:00:00.000Z', endsAt: '2026-03-09T05:30:00.000Z' });
+  });
+
+  test('a click at 2:30 AM on 8 March creates at 3:30 AM, and the corner reads EST → EDT', async ({
+    page,
+  }) => {
+    await page.goto(march);
+    await hourOf(page);
+    await expect(page.locator('.frog-calendar__zone')).toHaveText('EST → EDT');
+
+    const sunday = page.locator('.frog-calendar__day-column').first();
+    const hourHeight = await page
+      .locator('.frog-calendar__time-grid')
+      .evaluate((grid) =>
+        parseFloat(getComputedStyle(grid).getPropertyValue('--frog-calendar-hour')),
+      );
+
+    await page.locator('.frog-calendar__time-scroll').evaluate((scroll) => {
+      scroll.scrollTop = 0;
+    });
+
+    const box = await boxOf(sunday);
+
+    await page.mouse.click(box.x + box.width / 3, box.y + 2.5 * hourHeight + 1);
+    await page.locator('.fb-record-panel #field-title').fill('Gap call');
+    await page.locator('.fb-record-panel-header__save').click();
+
+    await expect
+      .poll(async () => {
+        const found = await page.request.get(
+          `/api/${tasksSlug}?where[title][equals]=Gap%20call&depth=0`,
+        );
+
+        return ((await found.json()) as { docs: { dueAt?: string }[] }).docs[0]?.dueAt;
+      })
+      .toBe('2026-03-08T07:30:00.000Z');
+  });
+});

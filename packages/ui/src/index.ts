@@ -8,17 +8,31 @@ export {
   useBoard,
   type UseBoardProps,
 } from './board/useBoard.js';
-export { Calendar, type CalendarProps } from './calendar/Calendar.js';
+export {
+  Calendar,
+  type CalendarLabels,
+  type CalendarProps,
+  PHONE_CALENDAR_PX,
+} from './calendar/Calendar.js';
 export { CalendarHeader, type CalendarHeaderLabels } from './calendar/CalendarHeader.js';
 export {
   type CalendarCellEvent,
   type CalendarEvent,
   type CalendarMode,
   type CalendarRange,
+  classifyEvent,
+  COMPACT_MONTH_PX,
   expandToCells,
   getVisibleRange,
+  isCompactMonth,
+  segmentMinutes,
+  shownDays,
   snapTo,
+  snapWall,
+  THREE_DAY_PX,
   toDayItems,
+  wallTimeToInstant,
+  zoneLabel,
 } from './calendar/core/index.js';
 export {
   allDayHeight,

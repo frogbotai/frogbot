@@ -2,12 +2,17 @@
 
 import { TZDate } from '@date-fns/tz';
 import { useDroppable } from '@dnd-kit/core';
-import { addDays, addMinutes, differenceInCalendarDays, format, set, startOfDay } from 'date-fns';
+import { addDays, addMinutes, format, startOfDay } from 'date-fns';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 
 import { CalendarMore } from './CalendarMore.js';
-import type { CalendarCellEvent, CalendarEvent } from './core/index.js';
+import {
+  type CalendarCellEvent,
+  type CalendarEvent,
+  segmentMinutes,
+  wallTimeToInstant,
+} from './core/index.js';
 import { chipMetrics } from './core/layout/chipMetrics.js';
 import type { WorkHours } from './core/layout/scroll.js';
 import { layoutTimed, type TimedBox } from './core/layout/timed.js';
@@ -101,23 +106,7 @@ export function DayColumn<T extends CalendarEvent>({
   const zonedNow = now === null ? null : new TZDate(now, nowTimeZone);
   const isToday = zonedNow !== null && format(zonedNow, 'yyyy-MM-dd') === key;
   const nowMinute = zonedNow === null ? null : zonedNow.getHours() * 60 + zonedNow.getMinutes();
-  const minuteOf = (instant: number) => {
-    const zoned = new TZDate(instant, timeZone);
-    if (differenceInCalendarDays(zoned, dayStart) > 0) return MINUTES_PER_DAY;
-
-    return Math.max(0, zoned.getHours() * 60 + zoned.getMinutes());
-  };
-
-  const minutesOf = (start: number, end: number) => {
-    const from = Math.max(start, dayStart.getTime());
-    const to = Math.min(end, dayEnd.getTime());
-    const top = minuteOf(from);
-    const wallBottom = minuteOf(to);
-    const bottom =
-      wallBottom > top ? wallBottom : Math.min(MINUTES_PER_DAY, top + (to - from) / 60_000);
-
-    return { bottom, top };
-  };
+  const minutesOf = (start: number, end: number) => segmentMinutes(start, end, key, timeZone);
 
   const box = (start: number, end: number) => {
     const { bottom, top } = minutesOf(start, end);
@@ -138,12 +127,8 @@ export function DayColumn<T extends CalendarEvent>({
     const ratio = rect?.height ? (clientY - rect.top) / rect.height : 0;
     const minutes = Math.max(0, Math.min(MINUTES_PER_DAY, ratio * MINUTES_PER_DAY));
     const snapped = Math.round(minutes / snap) * snap;
-    const instant =
-      snapped >= MINUTES_PER_DAY
-        ? dayEnd
-        : set(dayStart, { hours: Math.floor(snapped / 60), minutes: snapped % 60 });
 
-    return new Date(instant.getTime()).toISOString();
+    return new Date(wallTimeToInstant(key, snapped, timeZone)).toISOString();
   };
 
   const drop = useDroppable({
@@ -166,6 +151,7 @@ export function DayColumn<T extends CalendarEvent>({
     const target = pointer.target as HTMLElement;
 
     if (
+      pointer.pointerType === 'touch' ||
       pointer.button !== 0 ||
       !pointer.currentTarget.contains(target) ||
       target.closest('.frog-calendar__event, .frog-calendar__more-chip')

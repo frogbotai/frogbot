@@ -3,9 +3,10 @@
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
   pointerWithin,
   rectIntersection,
+  TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
@@ -17,6 +18,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Skeleton } from '../components/skeleton.js';
 import { CalendarBars, columnLeft, columnWidth } from './CalendarBars.js';
 import { CalendarMore } from './CalendarMore.js';
+import { CompactMonth } from './CompactMonth.js';
 import {
   type CalendarCellEvent,
   type CalendarEvent,
@@ -29,6 +31,7 @@ import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, layoutWeekRow, packRows } from './core/l
 import { MONTH_SLOT_METRICS, monthSlots } from './core/layout/month.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_MONTH_BARS } from './skeleton.js';
+import { CALENDAR_SENSORS } from './TimeGrid.js';
 import {
   type CalendarPlacement,
   hasEnded,
@@ -119,6 +122,10 @@ function MonthCell({
 }
 
 export type MonthGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
+  /** Phone-narrow: dots per day and the picked day's list below the grid (121 rule 2). */
+  compact?: boolean;
+  /** The compact day list's count, such as `11 tasks`. */
+  countLabel?: (count: number) => string;
   isAllDay?: (event: T) => boolean;
   /** Draws skeleton bars in every day while the first events load. */
   loading?: boolean;
@@ -162,7 +169,11 @@ function useRowHeight() {
  */
 export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
   const calendar = useCalendar(props);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const sensors = useSensors(
+    useSensor(MouseSensor, CALENDAR_SENSORS.mouse),
+    useSensor(TouchSensor, CALENDAR_SENSORS.touch),
+  );
+
   const days = getRangeDays(calendar.range, 42);
   const active = calendar.events.find((event) => event.id === calendar.activeId);
   const month = format(parseCalendarDate(props.date, props.timeZone ?? 'UTC'), 'yyyy-MM');
@@ -206,89 +217,111 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
           <strong key={day.toISOString()}>
             {new Intl.DateTimeFormat(props.locale ?? 'en-US', {
               timeZone: calendar.range.timeZone,
-              weekday: 'short',
+              weekday: props.compact ? 'narrow' : 'short',
             }).format(day)}
           </strong>
         ))}
       </div>
-      <div className="frog-calendar__month-grid" ref={grid.ref}>
-        {Array.from({ length: 6 }, (_, week) => {
-          const weekDays = days.slice(week * 7, week * 7 + 7);
-          const layout = layoutWeekRow(items, rows, {
-            cap: slots,
-            selectedId: props.selectedId,
-            weekStart: week * 7,
-          });
+      {props.compact ? (
+        <CompactMonth
+          canEdit={canEdit}
+          cellsOn={cellsOn}
+          countLabel={props.countLabel}
+          dayLabel={(day) => dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
+          days={days}
+          isBar={isBar}
+          locale={props.locale ?? 'en-US'}
+          month={month}
+          onOpenDay={calendar.openDay}
+          placing={placing}
+          renderEvent={props.renderEvent}
+          timeZone={calendar.range.timeZone}
+          today={today}
+        />
+      ) : (
+        <div className="frog-calendar__month-grid" ref={grid.ref}>
+          {Array.from({ length: 6 }, (_, week) => {
+            const weekDays = days.slice(week * 7, week * 7 + 7);
+            const layout = layoutWeekRow(items, rows, {
+              cap: slots,
+              selectedId: props.selectedId,
+              weekStart: week * 7,
+            });
 
-          return (
-            <div className="frog-calendar__month-week" key={week}>
-              {weekDays.map((day) => {
-                const key = format(day, 'yyyy-MM-dd');
-
-                return (
-                  <MonthCell
-                    date={day}
-                    inMonth={key.startsWith(month)}
-                    key={key}
-                    loading={props.loading}
-                    locale={props.locale ?? 'en-US'}
-                    onOpenDay={() => calendar.openDay(key)}
-                    placing={placing.has(key)}
-                    timeZone={calendar.range.timeZone}
-                    today={key === today}
-                  />
-                );
-              })}
-              <div className="frog-calendar__bars">
-                <CalendarBars
-                  activeId={calendar.activeId}
-                  bars={layout.bars}
-                  canEdit={canEdit}
-                  days={weekDays}
-                  events={events}
-                  isBar={isBar}
-                  isPast={(event) =>
-                    hasEnded(event, now, {
-                      dateOnly: props.dateOnly,
-                      timeZone: props.timeZone ?? 'UTC',
-                    })
-                  }
-                  renderEvent={props.renderEvent}
-                  selectedId={props.selectedId}
-                  top={MONTH_SLOT_METRICS.dateHeader}
-                />
-                {layout.more.map((more) => {
-                  const day = weekDays[more.col];
+            return (
+              <div className="frog-calendar__month-week" key={week}>
+                {weekDays.map((day) => {
                   const key = format(day, 'yyyy-MM-dd');
 
                   return (
-                    <CalendarMore
-                      canEdit={canEdit}
-                      cell={key}
-                      cells={cellsOn(key)}
-                      dialogLabel={dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
-                      heading={dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
+                    <MonthCell
+                      date={day}
+                      inMonth={key.startsWith(month)}
                       key={key}
-                      layout={LINE}
+                      loading={props.loading}
+                      locale={props.locale ?? 'en-US'}
                       onOpenDay={() => calendar.openDay(key)}
-                      renderEvent={props.renderEvent}
-                      style={{
-                        height: DAY_BAR_HEIGHT,
-                        left: columnLeft(more.col, 7),
-                        top: MONTH_SLOT_METRICS.dateHeader + more.row * DAY_ROW_PITCH,
-                        width: columnWidth(1, 7),
-                      }}
-                      variant="link"
-                    >
-                      +{more.ids.length} more
-                    </CalendarMore>
+                      placing={placing.has(key)}
+                      timeZone={calendar.range.timeZone}
+                      today={key === today}
+                    />
                   );
                 })}
+                <div className="frog-calendar__bars">
+                  <CalendarBars
+                    activeId={calendar.activeId}
+                    bars={layout.bars}
+                    canEdit={canEdit}
+                    days={weekDays}
+                    events={events}
+                    isBar={isBar}
+                    isPast={(event) =>
+                      hasEnded(event, now, {
+                        dateOnly: props.dateOnly,
+                        timeZone: props.timeZone ?? 'UTC',
+                      })
+                    }
+                    renderEvent={props.renderEvent}
+                    selectedId={props.selectedId}
+                    top={MONTH_SLOT_METRICS.dateHeader}
+                  />
+                  {layout.more.map((more) => {
+                    const day = weekDays[more.col];
+                    const key = format(day, 'yyyy-MM-dd');
+
+                    return (
+                      <CalendarMore
+                        canEdit={canEdit}
+                        cell={key}
+                        cells={cellsOn(key)}
+                        dialogLabel={dayLabel(
+                          day,
+                          props.locale ?? 'en-US',
+                          calendar.range.timeZone,
+                        )}
+                        heading={dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
+                        key={key}
+                        layout={LINE}
+                        onOpenDay={() => calendar.openDay(key)}
+                        renderEvent={props.renderEvent}
+                        style={{
+                          height: DAY_BAR_HEIGHT,
+                          left: columnLeft(more.col, 7),
+                          top: MONTH_SLOT_METRICS.dateHeader + more.row * DAY_ROW_PITCH,
+                          width: columnWidth(1, 7),
+                        }}
+                        variant="link"
+                      >
+                        +{more.ids.length} more
+                      </CalendarMore>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
       <DragOverlay>
         {active ? (
           <div className="frog-calendar__overlay">
