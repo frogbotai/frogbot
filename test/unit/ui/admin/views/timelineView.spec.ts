@@ -35,8 +35,8 @@ vi.mock('../../../../../packages/ui/src/admin/views/collectionViews.js', () => (
       initPageResult: {
         permissions: { collections: {} },
         req: {
-          i18n: { t: (key: string) => key },
-          payload: { find: mocks.find },
+          i18n: { language: 'en', t: (key: string) => key },
+          payload: { config: { admin: {} }, find: mocks.find },
           query: mocks.query,
           user: { id: 1 },
         },
