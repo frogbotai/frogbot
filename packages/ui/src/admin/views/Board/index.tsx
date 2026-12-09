@@ -5,6 +5,7 @@ import type { AdminViewServerProps, PayloadComponent } from 'payload';
 import { getFromImportMap, transformColumnsToSearchParams } from 'payload/shared';
 import type { ComponentType } from 'react';
 
+import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
@@ -182,6 +183,7 @@ export async function BoardView(input: AdminViewServerProps) {
           collections: payload.config.collections,
           thumbnail,
         })}
+        searchIndex={pickLexicalIndex(collectionConfig)}
         thumbnail={thumbnail}
         viewSlug={board.slug}
         canCreate={Boolean(permissions?.create)}

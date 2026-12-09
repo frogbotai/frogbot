@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, type Request, test } from '@playwright/test';
 
 import { approvalsSlug, archivesSlug, photosSlug, storiesSlug } from './fixtures/question/shared';
 
@@ -362,4 +362,112 @@ test('keeps the total right when a move refreshes it during an inline save', asy
   await expect(titles(page, 'Todo')).toHaveText(['b', 'Held']);
   await expect(count(page, 'Todo')).toHaveText('2');
   await expect(count(page, 'Doing')).toHaveText('1');
+});
+
+test('search filters every column, its count and its next page, and clearing brings all back', async ({
+  page,
+}) => {
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
+
+  for (let index = 0; index < 7; index += 1) {
+    await create(page, { status: 'todo', title: `Pricing ${index}` });
+  }
+
+  await create(page, { status: 'todo', title: 'Roadmap' });
+  await create(page, { status: 'done', title: 'Pricing page' });
+  await create(page, { status: 'done', title: 'Launch notes' });
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(count(page, 'Todo')).toHaveText('8');
+  await expect(count(page, 'Done')).toHaveText('2');
+
+  await page
+    .locator('main.collection-view')
+    .getByPlaceholder(/search/i)
+    .first()
+    .fill('pricing');
+
+  await page.waitForURL(/search=pricing/);
+
+  await expect(count(page, 'Todo')).toHaveText('7');
+  await expect(count(page, 'Done')).toHaveText('1');
+  await expect(titles(page, 'Done')).toHaveText(['Pricing page']);
+
+  const body = column(page, 'Todo').locator('.frog-board__column-scroll');
+
+  await body.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(titles(page, 'Todo')).toHaveCount(7);
+  await expect(titles(page, 'Todo').filter({ hasText: 'Roadmap' })).toHaveCount(0);
+
+  await page
+    .locator('main.collection-view')
+    .getByPlaceholder(/search/i)
+    .first()
+    .fill('');
+
+  await expect(count(page, 'Todo')).toHaveText('8');
+  await expect(titles(page, 'Done')).toHaveText(['Pricing page', 'Launch notes']);
+});
+
+function columnQuery(request: Request, text: string) {
+  const query = decodeURIComponent(request.postData() ?? '');
+
+  return new RegExp(`\\[like\\]=${text}(&|$)`).test(query) && query.includes('[equals]=todo');
+}
+
+async function holdStaleColumn(page: Page) {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const counts = { current: 0, held: 0, stale: 0 };
+
+  const onDone = (request: Request) => {
+    if (columnQuery(request, 'pri')) counts.stale += 1;
+    if (columnQuery(request, 'pricing')) counts.current += 1;
+  };
+
+  page.on('requestfinished', onDone);
+  page.on('requestfailed', onDone);
+
+  await page.route(`**/api/${storiesSlug}`, async (route) => {
+    if (!columnQuery(route.request(), 'pri')) return route.continue();
+    counts.held += 1;
+    await released;
+    await route.continue().catch(() => undefined);
+  });
+
+  return { counts, release };
+}
+
+test('a slow reply for an earlier keystroke never replaces the current search results', async ({
+  page,
+}) => {
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
+  await create(page, { status: 'todo', title: 'Pricing one' });
+  await create(page, { status: 'todo', title: 'Prime time' });
+  await create(page, { status: 'todo', title: 'Roadmap' });
+
+  const stale = await holdStaleColumn(page);
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(count(page, 'Todo')).toHaveText('3');
+
+  const searchBox = page
+    .locator('main.collection-view')
+    .getByPlaceholder(/search/i)
+    .first();
+
+  await searchBox.fill('pri');
+  await page.waitForURL(/search=pri/);
+  await expect.poll(() => stale.counts.held).toBeGreaterThan(0);
+  await searchBox.fill('pricing');
+  await page.waitForURL(/search=pricing/);
+  await expect.poll(() => stale.counts.current).toBeGreaterThanOrEqual(stale.counts.held);
+  await expect(count(page, 'Todo')).toHaveText('1');
+  await expect(titles(page, 'Todo')).toHaveText(['Pricing one']);
+
+  stale.release();
+  await expect.poll(() => stale.counts.stale).toBe(stale.counts.held);
+  // eslint-disable-next-line playwright/no-wait-for-timeout -- a reply that must never render has no condition to wait for, so give it time to land
+  await page.waitForTimeout(500);
+  await expect(titles(page, 'Todo')).toHaveText(['Pricing one']);
 });

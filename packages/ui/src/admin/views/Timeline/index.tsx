@@ -3,6 +3,7 @@ import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
 import { TIMELINE_SCALES } from '../../../timeline/core.js';
+import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { resolveBoardGroupBy } from '../Board/data.js';
 import { CalendarPreference } from '../Calendar/CalendarPreference.client.js';
@@ -126,6 +127,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         optionColors={colorField ? getOptionColors(colorField) : undefined}
         scale={scale}
         scales={scales}
+        searchIndex={pickLexicalIndex(collectionConfig)}
         start={timeline.start}
       />
     </CollectionViewShell>

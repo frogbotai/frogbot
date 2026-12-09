@@ -23,7 +23,6 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `filter` | `Where` | No | Invisible base filter applied to every timeline query, as plain data. |
 | `defaultFields` | `string[]` | No | Not read by the timeline: each bar shows the document's title. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Not read by the timeline: bars are ordered by their dates. |
-| `searchableFields` | `string[]` | No | Not read by the timeline. Its search uses the list view's `searchableFields`, plus `useAsTitle`. |
 | `pagination` | `ViewPagination` | No | Accepted for consistency with other views, but timeline views ignore it. Each visible range loads at most 1000 records. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the timeline without replacing collection operation access. |
 | `components` | `ViewComponents & TimelineComponents` | No | Configures shared view slots and timeline components. |

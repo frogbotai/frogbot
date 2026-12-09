@@ -21,11 +21,13 @@ import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { getTimelineRange, type TimelineDateOnly } from '../../../timeline/core.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
-import { appendQuery, getPath, setPath, toCellData } from '../cells.js';
+import { getPath, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { findRecords } from '../records/findRecords.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
+import { buildViewSearchWhere } from '../records/viewSearch.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -85,6 +87,7 @@ export function TimelineViewClient({
   optionColors,
   scale,
   scales,
+  searchIndex,
   start,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
@@ -101,6 +104,8 @@ export function TimelineViewClient({
   optionColors?: Record<string, OptionColor>;
   scale: TimelineScale;
   scales: TimelineScale[];
+  /** The collection's lexical search index, ORed into search as ranked matches. */
+  searchIndex?: string;
   start: string;
 }) {
   const { config, getEntityConfig } = useConfig();
@@ -134,18 +139,26 @@ export function TimelineViewClient({
       start: new Date(Date.parse(visible.start) - DAY).toISOString(),
     };
 
-    const params = new URLSearchParams({ depth: '1', limit: String(LIMIT), pagination: 'false' });
     const rangeWhere = getRangeWhere({ end, endOnly: true, range, start });
-
-    appendQuery(params, 'where', { and: [filter, query.where, rangeWhere].filter(Boolean) });
-    appendQuery(params, 'search', query.search);
-    const response = await fetch(`${config.routes.api}/${collectionSlug}?${params}`, {
-      credentials: 'include',
+    const searchWhere = await buildViewSearchWhere({
+      apiRoute: config.routes.api,
+      collectionConfig,
+      index: searchIndex,
+      search: query.search,
       signal,
     });
 
-    if (!response.ok) throw new Error(response.statusText);
-    const result = (await response.json()) as { docs: TimelineRow[]; totalDocs?: number };
+    const result = await findRecords<{ docs: TimelineRow[]; totalDocs?: number }>({
+      api: config.routes.api,
+      collectionSlug,
+      query: {
+        depth: 1,
+        limit: LIMIT,
+        pagination: false,
+        where: { and: [filter, query.where, rangeWhere, searchWhere].filter(Boolean) },
+      },
+      signal,
+    });
 
     setRows(result.docs.map(normalizeRow));
 

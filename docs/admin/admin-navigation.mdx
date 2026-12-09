@@ -421,7 +421,7 @@ Press Cmd+K (Ctrl+K on Windows and Linux) anywhere in the admin, outside a drawe
 
 As you type, the palette also lists matching records, grouped by collection in sidebar order, at most 5 per collection. Enter or a click opens the record. Each collection the sidebar shows and you can read is searched in two ways:
 
-- **Contains:** like the list view's search box, records whose `admin.listSearchableFields` contain the text, or whose `admin.useAsTitle` field does when that's unset. Partial words match, so "acm" finds "Acme Corp".
+- **Contains:** like every view's search box, records whose `admin.useAsTitle` field or a field of the collection's first lexical search index contains the text ([Search](/configuration/collections#search)). Partial words match, so "acm" finds "Acme Corp".
 - **Search index:** when the collection declares a [search index](/search/overview), the first one with a `lexical` component adds whole-word matches from any of its fields, after the "contains" matches. The palette skips vector-only indexes, and indexes whose fields have field-level `access.read`.
 
 ```ts

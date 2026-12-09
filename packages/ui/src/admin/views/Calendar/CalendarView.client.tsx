@@ -23,10 +23,12 @@ import { getFloatingRange, getVisibleRange } from '../../../calendar/core/index.
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
-import { appendQuery, getPath, setPath } from '../cells.js';
+import { getPath, setPath } from '../cells.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
+import { buildViewSearchWhere } from '../records/viewSearch.js';
 import { getRangeWhere, resolveEventColor } from './data.js';
 
 type Row = Record<string, unknown> & {
@@ -130,6 +132,7 @@ export function CalendarViewClient({
   mode,
   modes,
   optionColors,
+  searchIndex,
   snap,
   start,
 }: {
@@ -146,6 +149,8 @@ export function CalendarViewClient({
   mode: CalendarMode;
   modes?: CalendarMode[];
   optionColors?: Record<string, OptionColor>;
+  /** The collection's lexical search index, ORed into search as ranked matches. */
+  searchIndex?: string;
   snap?: number;
   start: string;
 }) {
@@ -179,18 +184,27 @@ export function CalendarViewClient({
 
   const load = async (signal?: AbortSignal) => {
     if (!range) return;
-    const params = new URLSearchParams({ depth: '1', limit: '1000', pagination: 'false' });
     const rangeWhere = getRangeWhere({ end, range, start });
-
-    appendQuery(params, 'where', { and: [filter, query.where, rangeWhere].filter(Boolean) });
-    appendQuery(params, 'search', query.search);
-    const response = await fetch(`${config.routes.api}/${collectionSlug}?${params}`, {
-      credentials: 'include',
+    const searchWhere = await buildViewSearchWhere({
+      apiRoute: config.routes.api,
+      collectionConfig,
+      index: searchIndex,
+      search: query.search,
       signal,
     });
 
-    if (!response.ok) throw new Error(response.statusText);
-    const result = (await response.json()) as { docs: Row[]; totalDocs?: number };
+    const result = await findRecords<{ docs: Row[]; totalDocs?: number }>({
+      api: config.routes.api,
+      collectionSlug,
+      query: {
+        depth: 1,
+        limit: 1000,
+        pagination: false,
+        where: { and: [filter, query.where, rangeWhere, searchWhere].filter(Boolean) },
+      },
+      signal,
+    });
+
     setRows(result.docs.map(normalizeRow));
 
     setTruncated(

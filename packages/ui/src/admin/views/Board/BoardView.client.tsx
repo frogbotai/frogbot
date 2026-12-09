@@ -7,7 +7,7 @@ import {
   useListQuery,
   useTableColumns,
 } from '@payloadcms/ui';
-import type { PopulateType } from 'payload';
+import type { PopulateType, Where } from 'payload';
 import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Board, type BoardColumnState } from '../../../board/Board.js';
@@ -18,6 +18,8 @@ import { adjustGroupCount, buildGroupWhere, getGroupValueKey } from '../groups/k
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
+import { buildViewSearchWhere } from '../records/viewSearch.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
 import { buildBoardReorderBody } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
@@ -39,6 +41,8 @@ export type BoardViewClientProps = {
   orderField: string;
   /** Payload's `populate` for the card image's upload field. */
   populate?: PopulateType;
+  /** The collection's lexical search index, ORed into search as ranked matches. */
+  searchIndex?: string;
   thumbnail: CardThumbnail;
   canCreate: boolean;
   canToggleDone: boolean;
@@ -67,7 +71,35 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const [rows, setRows] = useState<Row[]>([]);
   const [pages, setPages] = useState<Record<string, number>>({});
   const [hasMore, setHasMore] = useState<Record<string, boolean>>({});
-  const where = props.filter ? { and: [props.filter, query.where].filter(Boolean) } : query.where;
+  const searchText = String(query.search ?? '');
+  const [search, setSearch] = useState<{ text: string; where?: Where }>({ text: '' });
+  const clauses = [props.filter, query.where, search.where].filter(Boolean);
+  const where = clauses.length > 1 ? { and: clauses } : clauses[0];
+
+  useEffect(() => {
+    if (!searchText.trim()) {
+      setSearch((current) => (current.where ? { text: searchText } : current));
+
+      return;
+    }
+
+    const controller = new AbortController();
+
+    void buildViewSearchWhere({
+      apiRoute: config.routes.api,
+      collectionConfig,
+      index: props.searchIndex,
+      search: searchText,
+      signal: controller.signal,
+    }).then(
+      (clause) => setSearch({ text: searchText, where: clause }),
+      () => undefined,
+    );
+
+    return () => controller.abort();
+  }, [collectionConfig, config.routes.api, props.searchIndex, searchText]);
+
+  const searchReady = search.text.trim() === searchText.trim();
   const totals = useBoardTotals({
     api: config.routes.api,
     collectionSlug: props.collectionSlug,
@@ -83,23 +115,29 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const groupKey = (row: Row) => getGroupValueKey(getPath(row, props.groupBy));
 
+  const loads = useRef(new AbortController());
+
   const fetchColumn = async (key: string, page: number, replace = false) => {
+    const { signal } = loads.current;
     const value = props.columns.find((column) => column.key === key)?.value;
-    const params = new URLSearchParams({
-      depth: '1',
-      limit: String(props.limit),
-      page: String(page),
+    const result = await findRecords<{ docs: Row[]; hasNextPage: boolean }>({
+      api: config.routes.api,
+      collectionSlug: props.collectionSlug,
+      query: {
+        depth: 1,
+        limit: props.limit,
+        page,
+        populate: props.populate,
+        sort: query.sort,
+        where: buildGroupWhere(where, props.groupBy, value),
+      },
+      signal,
+    }).catch((error: unknown) => {
+      if (signal.aborted) return undefined;
+      throw error;
     });
 
-    appendQuery(params, 'where', buildGroupWhere(where, props.groupBy, value));
-    appendQuery(params, 'sort', query.sort);
-    appendQuery(params, 'populate', props.populate);
-    const response = await fetch(`${config.routes.api}/${props.collectionSlug}?${params}`, {
-      credentials: 'include',
-    });
-
-    if (!response.ok) throw new Error(response.statusText);
-    const result = (await response.json()) as { docs: Row[]; hasNextPage: boolean };
+    if (!result || signal.aborted) return;
 
     setRows((current) =>
       replace
@@ -112,6 +150,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
   };
 
   const loadBoard = () => {
+    loads.current.abort();
+    loads.current = new AbortController();
     setRows([]);
 
     void Promise.all([
@@ -129,8 +169,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
   });
 
   useEffect(() => {
-    loadBoardRef.current();
-  }, [query.sort, query.where]);
+    if (searchReady) loadBoardRef.current();
+  }, [query.sort, query.where, search, searchReady]);
 
   const request = async (path: string, init: RequestInit, notify = true) => {
     const response = await fetch(`${config.routes.api}${path}`, {
