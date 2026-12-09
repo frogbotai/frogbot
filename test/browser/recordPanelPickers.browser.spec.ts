@@ -112,11 +112,13 @@ test('the date picker opens with quick picks and the time centered, and Tomorrow
   const list = picker(page).locator('.react-datepicker__time-list');
   const noon = picker(page).locator('.fb-panel-date__time--target');
   await expect(noon).toHaveText('12:00 PM');
-  const [listBox, noonBox] = [(await list.boundingBox())!, (await noon.boundingBox())!];
+  await expect
+    .poll(async () => {
+      const [listBox, noonBox] = [(await list.boundingBox())!, (await noon.boundingBox())!];
 
-  expect(Math.abs(noonBox.y + noonBox.height / 2 - (listBox.y + listBox.height / 2))).toBeLessThan(
-    noonBox.height,
-  );
+      return Math.abs(noonBox.y + noonBox.height / 2 - (listBox.y + listBox.height / 2));
+    })
+    .toBeLessThan(28);
 
   await shoot(page, 'date-picker');
 
