@@ -1059,6 +1059,12 @@ test.describe('create (310)', () => {
     expect(Math.round(((await boxOf(placeholder)).width + 4) / width)).toBe(3);
 
     await page.keyboard.press('Escape');
+
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.matches('input, textarea') ?? false))
+      .toBe(false);
+
+    await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
     await expect(placeholder).toHaveCount(0);
     expect(await created(page)).toEqual([]);
