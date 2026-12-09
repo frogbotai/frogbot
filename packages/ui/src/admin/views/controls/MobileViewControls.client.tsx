@@ -59,10 +59,13 @@ function PhoneSearch() {
   const search = typeof query?.search === 'string' ? query.search : '';
   const [open, setOpen] = useState(Boolean(search));
   const ref = useRef<HTMLDivElement>(null);
+  const tapped = useRef(false);
   const label = t('frogbot:openSearch');
 
   useEffect(() => {
-    if (open) ref.current?.querySelector('input')?.focus();
+    if (!open || !tapped.current) return;
+    tapped.current = false;
+    ref.current?.querySelector('input')?.focus();
   }, [open]);
 
   if (!open && !search) {
@@ -70,7 +73,10 @@ function PhoneSearch() {
       <button
         aria-label={label}
         className={`${baseClass}__icon fb-slide-none`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          tapped.current = true;
+          setOpen(true);
+        }}
         title={label}
         type="button"
       >

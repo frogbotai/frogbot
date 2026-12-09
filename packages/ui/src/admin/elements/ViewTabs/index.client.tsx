@@ -11,7 +11,7 @@ import {
   useRouteTransition,
   useWindowInfo,
 } from '@payloadcms/ui';
-import { Fragment, type MouseEvent, type ReactNode, use, useRef } from 'react';
+import { Fragment, type MouseEvent, type ReactNode, use, useState } from 'react';
 
 import { getLastViewPreferenceKey } from '../../views/preferences.js';
 import { settleSaves } from '../../views/records/saveRecord.js';
@@ -57,8 +57,8 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
     breakpoints: { s: smallBreak },
   } = useWindowInfo();
 
-  const rowRef = useRef<HTMLDivElement>(null);
-  const stripRef = useRef<HTMLDivElement>(null);
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
+  const [strip, setStrip] = useState<HTMLDivElement | null>(null);
   const ordered = [
     ...tabs.filter((tab) => tab.placement !== 'end'),
     ...tabs.filter((tab) => tab.placement === 'end'),
@@ -68,8 +68,8 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
   const { hidden, shown } = useOverflowTabs({
     activeIndex,
     count: ordered.length,
-    rowRef,
-    stripRef,
+    row,
+    strip,
   });
 
   if (tabs.length < 2) return null;
@@ -202,7 +202,7 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
   return (
     <nav aria-label="Collection views" className={baseClass}>
       <div aria-hidden className={`${baseClass}__strip-box`}>
-        <div className={`${baseClass}__strip`} ref={stripRef}>
+        <div className={`${baseClass}__strip`} ref={setStrip}>
           {ordered.map((item) => tab(item, true))}
           <span className={`${baseClass}__measure`} data-measure-more="">
             <span className={`${baseClass}__label`}>{`${ordered.length} more`}</span>
@@ -210,7 +210,7 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
           </span>
         </div>
       </div>
-      <div className={`${baseClass}__row`} ref={rowRef}>
+      <div className={`${baseClass}__row`} ref={setRow}>
         {start.map((item) => tab(item))}
         {end.length || overflow.length ? <span className={`${baseClass}__spacer`} /> : null}
         {end.map((item) => tab(item))}

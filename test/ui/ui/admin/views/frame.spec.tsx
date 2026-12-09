@@ -232,6 +232,30 @@ describe('buildFrameSlots', () => {
     ).toEqual(['Reset board']);
   });
 
+  it("clears a board's sort to its own defaultSort or manual order, never the collection's", () => {
+    const base = args();
+    const collectionConfig = {
+      ...(base.collectionConfig as object),
+      defaultSort: '-createdAt',
+    } as never;
+
+    const board = base.runtime[1];
+
+    expect(
+      buildFrameSlots({ ...base, activeSlug: 'board', collectionConfig, view: board }).viewDefaults
+        .sort,
+    ).toBe('');
+    expect(
+      buildFrameSlots({
+        ...base,
+        activeSlug: 'board',
+        collectionConfig,
+        view: { ...board, defaultSort: 'title' },
+      }).viewDefaults.sort,
+    ).toBe('title');
+    expect(buildFrameSlots({ ...base, collectionConfig }).viewDefaults.sort).toBe('-createdAt');
+  });
+
   it('gives a custom view, which saves no setup, no reset item', () => {
     const view = { component: './Map#Map', slug: 'map', type: 'custom' as const };
     const { viewMenuItems } = buildFrameSlots(args({ view }));
