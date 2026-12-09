@@ -13,7 +13,7 @@ export type TimelineViewport = {
 /** Rows this far above and below the screen stay drawn, in px: five rows (313). */
 export const ROW_OVERSCAN = 160;
 
-/** Bars this share of the screen's width to the left and right of it stay drawn (313). */
+/** Bars this share of the visible track's width to the left and right of it stay drawn (313). */
 export const COLUMN_OVERSCAN = 0.25;
 
 /** How finely a scroll position is tracked, in px: a scroll inside one step draws nothing new. */
@@ -33,7 +33,7 @@ export function stepScroll(value: number): number {
 export function visibleWindow(viewport: TimelineViewport) {
   if (viewport.height <= 0 || viewport.width <= 0) return undefined;
 
-  const margin = viewport.width * COLUMN_OVERSCAN;
+  const margin = Math.max(0, viewport.width - viewport.label) * COLUMN_OVERSCAN;
 
   return {
     bottom: viewport.top + viewport.height + ROW_OVERSCAN + SCROLL_STEP,
