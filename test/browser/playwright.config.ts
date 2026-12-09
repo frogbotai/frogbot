@@ -424,6 +424,7 @@ const testProjects = [
       'recordPanelPickers.browser.spec.ts',
       'recordPanelMotion.browser.spec.ts',
       'recordPanelSlots.browser.spec.ts',
+      'recordPanelEdges.browser.spec.ts',
       'sidePanelMatrix.browser.spec.ts',
       'buttonPadding.browser.spec.ts',
     ],
