@@ -239,6 +239,7 @@ export function Timeline<T extends TimelineItem>({
 
     return (
       <div
+        key={item.id}
         {...hover}
         aria-current={isCurrent?.(item) || undefined}
         className={classes}
@@ -247,7 +248,6 @@ export function Timeline<T extends TimelineItem>({
         data-label-outside={bar.outside ? 'end' : undefined}
         data-long={bar.long ? '' : undefined}
         data-marker={bar.marker ? '' : undefined}
-        key={item.id}
         onClick={open(item)}
         onKeyDown={(keyboard) => {
           hover.onKeyDown(keyboard);
