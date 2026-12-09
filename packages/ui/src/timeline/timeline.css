@@ -509,7 +509,7 @@
       --frog-timeline-label-width: 0px;
     }
     .frog-timeline__scroll {
-      height: calc(100dvh - var(--frog-timeline-top, 0px));
+      height: calc(100dvh - var(--frog-timeline-top, 0px) - var(--frog-timeline-below, 0px));
       max-height: none;
     }
     .frog-timeline__corner {
