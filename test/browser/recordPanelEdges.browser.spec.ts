@@ -27,6 +27,7 @@ const header = (page: Page) => page.locator('.fb-record-panel-header');
 const title = (page: Page) => page.locator('.fb-record-panel-title__input');
 const offlineBanner = (page: Page) =>
   panel(page).getByText("You're offline. Changes can't be saved.");
+
 const recordParam = (page: Page) => new URL(page.url()).searchParams.get('record');
 
 test.beforeEach(async ({ page }) => {

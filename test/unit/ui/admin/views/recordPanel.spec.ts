@@ -399,6 +399,12 @@ describe('recordPanelStatus', () => {
       { buttons: ['publish'], marker: 'saved' },
     ],
     ['autosave, saving', autosave, { saving: true }, { buttons: ['publish'], marker: 'saving' }],
+    [
+      'autosave, an edit kept while offline',
+      autosave,
+      { modified: true, offline: true },
+      { buttons: ['publish'], marker: 'unsaved' },
+    ],
     ['autosave, new', autosave, { editing: false }, { buttons: ['publish'] }],
     [
       'autosave with the Save draft button',
@@ -473,8 +479,9 @@ describe('adjacentRecord', () => {
     expect(adjacentRecord(ids, 'a', -1)).toBeUndefined();
   });
 
-  it('does nothing when the open record is not in the view', () => {
-    expect(adjacentRecord(ids, 'z', 1)).toBeUndefined();
+  it('steps to the first or last record when the open one is not in the view', () => {
+    expect(adjacentRecord(ids, 'z', 1)).toBe('a');
+    expect(adjacentRecord(ids, 'z', -1)).toBe('c');
     expect(adjacentRecord([], 'a', -1)).toBeUndefined();
   });
 });

@@ -174,6 +174,17 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           return;
         }
 
+        if (result.created !== undefined) {
+          const key = `edit:${args.collectionSlug}:${result.created}`;
+          const pending = titleFocus.pending.current;
+
+          if (pending?.key === recordKey) titleFocus.pending.current = { ...pending, key };
+          savedRecord.current = key;
+          panelRef.current.switchTo(result.created);
+
+          return;
+        }
+
         const body = bodyRef.current;
         const layer = body?.querySelector<HTMLElement>('.fb-record-panel__layer');
         const moved = layer && layer.dataset.record !== recordKey;
@@ -207,7 +218,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       });
 
     return () => controller.abort();
-  }, [embedded, recordKey, requestKey, retries]);
+  }, [embedded, recordKey, requestKey, retries, titleFocus.pending]);
 
   useEffect(() => {
     if (!mostRecentUpdate || handledUpdate.current === mostRecentUpdate) return;

@@ -39,6 +39,7 @@ import { useRecordPanel } from './RecordPanelProvider.client.js';
 import { useSaveDraft } from './saveDraft.js';
 import { panelSaveMode } from './status.js';
 import { useJoinParent } from './useJoinParent.js';
+import { useOnline } from './useOnline.js';
 
 const baseClass = 'fb-record-panel-header';
 
@@ -80,6 +81,7 @@ function MarkComplete({
   path: string;
 }) {
   const { hasSavePermission } = useDocumentInfo();
+  const online = useOnline();
   const { setValue, value } = useField<boolean>({ path });
   const done = value === true;
 
@@ -94,7 +96,7 @@ function MarkComplete({
       ]
         .filter(Boolean)
         .join(' ')}
-      disabled={busy || !hasSavePermission}
+      disabled={busy || !hasSavePermission || !online}
       onClick={() => {
         setValue(!done);
         onToggle(!done);
@@ -228,6 +230,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const joinParent = useJoinParent(layout?.collectionConfig ?? collectionConfig);
   const useAsDone = getUseAsDone(collectionConfig);
   const saveMode = panelSaveMode(collectionConfig);
+  const online = useOnline();
   const unsaved = modified && !saveMode.autosave && Boolean(hasSavePermission);
 
   const canCreate = Boolean(permissions?.collections?.[collectionSlug]?.create);
@@ -292,6 +295,13 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
             restored(doc);
             panel.reload(recordId);
           },
+          ...(saveMode.drafts
+            ? {
+                save: {
+                  extraQuery: { draft: true, ...(saveMode.autosave ? { autosave: true } : {}) },
+                },
+              }
+            : {}),
         }),
       ],
       kind: 'completed',
@@ -429,6 +439,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
       ) : null}
       {canDuplicate ? (
         <SidePanelMenuItem
+          disabled={!online}
           id="action-panel-duplicate"
           onSelect={() => panel.guard(() => void duplicate())}
         >
@@ -452,6 +463,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           {savedAt ? null : <DropdownMenuSeparator />}
           <SidePanelMenuItem
             danger
+            disabled={!online}
             id="action-panel-delete"
             onSelect={() =>
               trash ? void trashRecord() : openModal(deleteModalSlug(collectionSlug))
