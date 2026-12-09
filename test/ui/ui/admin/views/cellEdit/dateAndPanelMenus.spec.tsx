@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@payloadcms/ui', () => ({
   RenderFields: () => <div data-testid="render-fields" />,
-  useConfig: () => ({ config: { admin: {} } }),
+  useConfig: () => ({ config: { admin: {} }, getEntityConfig: () => undefined }),
   useDocumentInfo: () => ({
     docPermissions: mocks.docPermissions,
     hasSavePermission: true,
@@ -43,6 +43,7 @@ vi.mock('../../../../../../packages/ui/src/admin/views/panel/PanelConfig.client'
     autoRows: [],
     collectionConfig: { slug: 'tasks' },
     properties: mocks.properties,
+    ranges: {},
   }),
 }));
 
