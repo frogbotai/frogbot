@@ -57,7 +57,7 @@
       gap: var(--spacer-1-5);
       overflow: hidden;
       color: var(--color-text);
-      font-size: var(--text-body-font-size);
+      font-size: var(--text-body-medium-font-size);
       font-weight: 600;
     }
 
@@ -104,6 +104,20 @@
       > td[data-phone-meta]:not([data-phone-meta="1"])::before {
       content: "·";
       margin-inline-end: var(--spacer-1-5);
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr:has(> td[data-phone-action]) {
+      padding-inline-end: calc(var(--spacer-4) + 6rem);
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-action] {
+      position: absolute;
+      inset-inline-end: var(--spacer-4);
+      top: 50%;
+      z-index: 1;
+      display: inline-flex;
+      max-width: 6rem;
+      transform: translateY(-50%);
     }
 
     .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] .fb-list-done {

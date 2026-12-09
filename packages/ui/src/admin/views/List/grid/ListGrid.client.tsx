@@ -252,6 +252,9 @@ function useRowMarks(
 const isDataCell = (cell: HTMLTableCellElement) =>
   !Array.from(cell.classList).some((name) => name.startsWith('cell-_'));
 
+const isActionCell = (cell: HTMLTableCellElement) =>
+  cell.querySelector('button:not(.fb-cell-pencil, .fb-done-check)') !== null;
+
 function isEmptyCell(cell: HTMLTableCellElement): boolean {
   const placeholder = cell.querySelector('.empty-cell')?.textContent ?? '';
   const text = (cell.textContent ?? '').replace(placeholder, '').trim();
@@ -263,11 +266,15 @@ function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
   const data = cells.filter(isDataCell);
   const title = titleClass ? data.find((cell) => cell.classList.contains(titleClass)) : undefined;
   const lead = title ?? data[0];
-  const meta = data.filter((cell) => cell !== lead && !isEmptyCell(cell)).slice(0, 3);
+  const actions = data.filter((cell) => cell !== lead && isActionCell(cell));
+  const meta = data
+    .filter((cell) => cell !== lead && !actions.includes(cell) && !isEmptyCell(cell))
+    .slice(0, 3);
 
   for (const cell of cells) {
     cell.toggleAttribute('data-title-cell', cell === title);
     cell.toggleAttribute('data-phone-title', cell === lead);
+    cell.toggleAttribute('data-phone-action', actions.includes(cell));
 
     const index = meta.indexOf(cell);
 

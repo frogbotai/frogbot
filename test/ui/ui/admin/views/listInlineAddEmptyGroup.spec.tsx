@@ -66,6 +66,7 @@ const props: Omit<GroupSectionProps, 'count'> = {
   label: 'To do',
   preferenceKey: 'k',
   prefill: { status: 'todo' },
+  step: 50,
   tableId: 't',
   viewType: 'list',
   where: {},
