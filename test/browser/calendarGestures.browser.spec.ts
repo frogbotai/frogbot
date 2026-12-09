@@ -193,6 +193,98 @@ test('resizing shows the moving edge time beside the chip', async ({ page }, tes
     .toBe('2026-09-09T18:45:00.000Z');
 });
 
+test('dragging a new block to the bottom edge scrolls the grid', async ({ page }) => {
+  await page.goto(week);
+  const { hour, tuesday, y } = await grid(page);
+  const scroller = page.locator('.frog-calendar__time-scroll');
+
+  await scroller.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+
+  const bottom = (await boxOf(scroller)).y + (await boxOf(scroller)).height;
+  const top = await scroller.evaluate((element) => element.scrollTop);
+  const x = tuesday.x + tuesday.width / 3;
+
+  await page.mouse.move(x, y(9) + 7 * hour);
+  await page.mouse.down();
+  await page.mouse.move(x, bottom - 4, { steps: 12 });
+
+  await expect
+    .poll(() => scroller.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(top + 100);
+  await expect(page.locator('.frog-calendar__draft')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.frog-calendar__draft')).toHaveCount(0);
+});
+
+test('holding a moved chip at the right edge pages to next week, and the drop saves there', async ({
+  page,
+}, testInfo) => {
+  await page.goto(week);
+  await grid(page);
+  const chip = page.locator('.frog-calendar__event', { hasText: review.title });
+  const from = await boxOf(chip);
+  const days = await boxOf(page.locator('.frog-calendar__day-columns'));
+  const y = from.y + from.height / 2;
+
+  await page.mouse.move(from.x + from.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(days.x + days.width - 8, y, { steps: 16 });
+
+  await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – 19, 2026');
+  await page.mouse.move(days.x + days.width - days.width / 14, y, { steps: 4 });
+  await attach(page, testInfo, 'edge-page');
+  await page.mouse.up();
+
+  await expect
+    .poll(async () => {
+      const saved = await page.request.get(`/api/${tasksSlug}/${reviewId}`);
+
+      return (await saved.json()) as { dueAt: string; endsAt: string };
+    })
+    .toMatchObject({ dueAt: '2026-09-19T17:00:00.000Z', endsAt: '2026-09-19T18:00:00.000Z' });
+});
+
+test('dragging a bar end in month stretches it by whole days, with a day-count pill', async ({
+  page,
+}, testInfo) => {
+  const response = await page.request.post(`/api/${tasksSlug}`, {
+    data: {
+      dueAt: '2026-09-14T07:00:00.000Z',
+      endsAt: '2026-09-16T07:00:00.000Z',
+      title: 'Offsite',
+    },
+  });
+
+  const id = String(((await response.json()) as { doc: { id: string } }).doc.id);
+
+  await page.goto(`/collections/${tasksSlug}/calendar?mode=month&date=${now}`);
+  const bar = page.locator('.frog-calendar__event--bar', { hasText: 'Offsite' });
+
+  await bar.hover();
+  const handle = await boxOf(bar.getByLabel('Resize end'));
+  const target = await boxOf(page.locator('[data-calendar-day="2026-09-18"]'));
+
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, handle.y + handle.height / 2, { steps: 10 });
+
+  await expect(page.locator('.frog-calendar__edge-time--bar')).toHaveText('Sep 14 – 18 · 5 days');
+  await attach(page, testInfo, 'bar-resize');
+  await page.mouse.up();
+
+  await expect
+    .poll(async () => {
+      const saved = await page.request.get(`/api/${tasksSlug}/${id}`);
+
+      return (await saved.json()) as { dueAt: string; endsAt: string };
+    })
+    .toMatchObject({ dueAt: '2026-09-14T07:00:00.000Z', endsAt: '2026-09-19T07:00:00.000Z' });
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { height: 844, width: 390 } });
 

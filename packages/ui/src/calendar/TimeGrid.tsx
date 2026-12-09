@@ -31,6 +31,7 @@ import { formatEventTime, hourCycleFor, plainSpaces } from './core/locale.js';
 import { DayColumn } from './DayColumn.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_HOURS } from './skeleton.js';
+import { BarResizePill, useBarResize } from './useBarResize.js';
 import {
   type CalendarCreate,
   hasEnded,
@@ -39,7 +40,9 @@ import {
   useCalendar,
   type UseCalendarProps,
 } from './useCalendar.js';
+import { useGridEdges } from './useGridEdges.js';
 import { useNow } from './useNow.js';
+import { useSize } from './useSize.js';
 
 export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   /** Whether the all-day row shows every row instead of its cap; saved per user by the admin. */
@@ -87,35 +90,6 @@ export const CALENDAR_SENSORS = {
 const DEFAULT_COLUMN_PX = 200;
 const MAX_SCROLL_TRIES = 30;
 
-function useSize(axis: 'height' | 'width', fallback: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<number | null>(null);
-
-  useLayoutEffect(() => {
-    const node = ref.current;
-
-    if (!node) return;
-
-    const measure = () => {
-      const px = axis === 'width' ? node.getBoundingClientRect().width : node.clientHeight;
-
-      if (px > 0) setSize(px);
-    };
-
-    measure();
-
-    if (typeof ResizeObserver === 'undefined') return;
-
-    const observer = new ResizeObserver(measure);
-
-    observer.observe(node);
-
-    return () => observer.disconnect();
-  }, [axis]);
-
-  return { measured: size !== null, ref, size: size ?? fallback };
-}
-
 function minutesIn(instant: number, timeZone: string) {
   const zoned = new TZDate(instant, timeZone);
 
@@ -155,10 +129,20 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
     ? { end: Date.parse(props.pending.end), start: Date.parse(props.pending.start) }
     : null;
 
-  const active = calendar.events.find((event) => event.id === calendar.activeId);
+  const active = calendar.activeEvent;
   const columns = useSize('width', DEFAULT_COLUMN_PX * dayCount);
   const columnPx = columns.size / dayCount;
   const scroll = useSize('height', 0);
+  const edges = useGridEdges({ area: columns.ref, calendar, scroller: scroll.ref });
+  const bars = useBarResize<T>({
+    dateOnly: props.dateOnly,
+    endDateOnly: props.endDateOnly,
+    locale,
+    onCommit: calendar.handlers.resizeBar,
+    onPreview: calendar.preview,
+    timeZone: calendar.range.timeZone,
+  });
+
   const [ownZoom, setOwnZoom] = useState(0);
   const zoom = props.zoom ?? ownZoom;
   const hour = hourPx({ availableHeight: scroll.size, hourHeight: props.hourHeight, zoom });
@@ -211,6 +195,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   }, [allDayPx, calendar.activeId, scroll.ref]);
 
   const openScroll = () => {
+    if (calendar.activeId !== null) return;
     let tries = 0;
     let frame = 0;
 
@@ -311,11 +296,12 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
 
   return (
     <DndContext
+      autoScroll={false}
       collisionDetection={(args) =>
         pointerWithin(args).length ? pointerWithin(args) : rectIntersection(args)
       }
       sensors={sensors}
-      {...calendar.handlers}
+      {...edges.handlers}
     >
       <div
         className={[
@@ -385,6 +371,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
           isPast={isPast}
           layout={allDayLayout}
           onExpandedChange={setExpanded}
+          onResizeStart={calendar.barsResizable ? bars.begin : undefined}
           placing={
             calendar.placement?.kind === 'day'
               ? placementDays(calendar.placement, calendar.range)
@@ -429,6 +416,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
               return (
                 <DayColumn
                   activeId={calendar.activeId}
+                  autoScroll={edges.autoScroll}
                   canCreate={Boolean(props.onCreate)}
                   canEdit={props.canEdit ?? (() => true)}
                   columnPx={columnPx}
@@ -491,6 +479,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
           </div>
         ) : null}
       </DragOverlay>
+      <BarResizePill label={bars.label} />
     </DndContext>
   );
 }

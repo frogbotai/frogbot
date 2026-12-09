@@ -18,12 +18,20 @@ const LONG_PRESS_TOLERANCE_PX = 6;
 /** A range drawn on the grid that is not a record yet, or a record's new place while moving. */
 export type CalendarDraft = { end: number; start: number };
 
+/** The time grid's edge auto-scroll (115): `redraw` runs after each scrolled frame. */
+export type ColumnAutoScroll = {
+  begin: (origin: { x: number; y: number }, redraw: () => void) => void;
+  end: () => void;
+  move: (pointer: { x: number; y: number }) => void;
+};
+
 /**
  * Create and resize in one day column (112–114): a drag draws a snapped draft, a click creates
  * `defaultDuration` minutes, a long-press starts a create on touch, and a resize previews its new
  * edge. Alt snaps to 5 minutes and Shift to 60, read again as the keys change.
  */
 export function useColumnGestures<T extends CalendarEvent>({
+  autoScroll,
   canCreate,
   create,
   day: key,
@@ -34,6 +42,7 @@ export function useColumnGestures<T extends CalendarEvent>({
   snap,
   timeZone,
 }: {
+  autoScroll?: ColumnAutoScroll;
   canCreate: boolean;
   create: (range: CalendarDraft) => void;
   /** The column's day, `yyyy-MM-dd`. */
@@ -67,19 +76,23 @@ export function useColumnGestures<T extends CalendarEvent>({
 
     redraw.current = draw;
     if (longPress) draw();
+    autoScroll?.begin({ x: press.clientX, y: press.clientY }, draw);
 
     trackGesture({
       dragging: longPress,
       element: column,
       onCancel: () => {
+        autoScroll?.end();
         redraw.current = null;
         setDraft(null);
       },
       onDrag: (point) => {
         last = point.y;
+        autoScroll?.move(point);
         draw();
       },
       onEnd: (point, dragged) => {
+        autoScroll?.end();
         redraw.current = null;
         setDraft(null);
 
@@ -176,13 +189,17 @@ export function useColumnGestures<T extends CalendarEvent>({
       });
 
     const stop = () => {
+      autoScroll?.end();
       redraw.current = null;
       setPreview(null);
       setEdge(null);
     };
 
-    redraw.current = () => setPreview(at(last));
+    const draw = () => setPreview(at(last));
+
+    redraw.current = draw;
     setEdge(resized);
+    autoScroll?.begin({ x: press.clientX, y: press.clientY }, draw);
 
     trackGesture({
       dragging: true,
@@ -190,7 +207,8 @@ export function useColumnGestures<T extends CalendarEvent>({
       onCancel: stop,
       onDrag: (point) => {
         last = point.y;
-        redraw.current?.();
+        autoScroll?.move(point);
+        draw();
       },
       onEnd: (point) => {
         const change = at(point.y);

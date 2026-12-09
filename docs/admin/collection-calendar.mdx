@@ -92,6 +92,8 @@ The `start` and `end` paths must resolve to date fields. Nested date fields use 
 - **Drag to create:** drag on empty time grid to draw a block that shows its time range and length (`9 – 10:30a`, `1 h 30 m`). On release the create panel opens, and a dashed **New task** block holds the place until the panel closes or saves.
 - **Click to create:** one click creates `defaultDuration` minutes (30) at the nearest `snap` step. A click on an empty month or all-day cell creates a whole-day item. When a record panel is open, a click on empty grid only closes it.
 - **Move and resize:** the block under the pointer shows the new range while you drag, and a resize shows the moving edge's time beside it. A chip stays where you grabbed it, so grabbing its middle keeps the pointer at its middle.
+- **Edges:** while you create, move or resize, the grid scrolls when the pointer nears its top or bottom, faster the closer it gets. Hold a moved chip at the left or right side of the days for a moment to page to the previous or next week (or month), and keep dragging there.
+- **Stretch multi-day items:** drag either end of a bar in month view or the all-day row to change its days. It snaps to whole days, keeps at least one, and shows the new range (`Dec 7 – 11 · 5 days`). Timed values keep their time of day; date-only values stay date-only. Bars have handles only when the view has an `end` field.
 - **Snap keys:** hold Alt (Option) for 5-minute steps or Shift for 1-hour steps while dragging.
 - **Cancel:** Esc, switching windows or tabs, or resizing the window drops the drag without saving. Dropping a chip on its own place saves nothing.
 - **Now:** a red line with the time marks now on today, and a faint line crosses the other days of the week.

@@ -163,3 +163,45 @@ export function useCellCreate(overlayOpen: boolean, create: (() => void) | undef
     },
   };
 }
+
+/**
+ * Follows the pointer through a dnd-kit drag. dnd-kit's `delta` also counts scrolling, so once the
+ * grid auto-scrolls (§9) the real pointer is the only true position. `current` is null until the
+ * pointer moves after `start`.
+ */
+export function useLivePointer() {
+  const point = useRef<GesturePoint | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => stopRef.current?.(), []);
+
+  const stop = () => {
+    stopRef.current?.();
+    stopRef.current = null;
+    point.current = null;
+  };
+
+  return {
+    current: () => point.current,
+    start: () => {
+      stop();
+      const mouse = (event: MouseEvent) => {
+        point.current = { x: event.clientX, y: event.clientY };
+      };
+
+      const touch = (event: TouchEvent) => {
+        const finger = event.touches[0];
+        if (finger) point.current = { x: finger.clientX, y: finger.clientY };
+      };
+
+      window.addEventListener('mousemove', mouse, true);
+      window.addEventListener('touchmove', touch, true);
+
+      stopRef.current = () => {
+        window.removeEventListener('mousemove', mouse, true);
+        window.removeEventListener('touchmove', touch, true);
+      };
+    },
+    stop,
+  };
+}

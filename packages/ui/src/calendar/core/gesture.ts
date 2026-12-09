@@ -1,4 +1,7 @@
-import { snapWall, wallTimeToInstant } from './index.js';
+import { TZDate } from '@date-fns/tz';
+import { addDays } from 'date-fns';
+
+import { dayKey, snapWall, wallTimeToInstant } from './index.js';
 
 /** Pixels a press must travel before it becomes a drag; less is a click (§7). */
 export const GESTURE_THRESHOLD_PX = 4;
@@ -103,4 +106,95 @@ export function moveStart({
   timeZone: string;
 }): number {
   return snapWall(pointer - grab, timeZone, step);
+}
+
+const DAY_MS = 86_400_000;
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+/**
+ * The first and last day a bar covers, `yyyy-MM-dd`: a timed end at midnight ends the day before.
+ */
+export function barDays(
+  event: { end?: string; start: string },
+  {
+    dateOnly = false,
+    endDateOnly = false,
+    timeZone,
+  }: { dateOnly?: boolean; endDateOnly?: boolean; timeZone: string },
+): [string, string] {
+  const start = Date.parse(event.start);
+  const end = Date.parse(event.end ?? event.start);
+  const endZone = endDateOnly ? 'UTC' : timeZone;
+
+  return [
+    dayKey(start, dateOnly ? 'UTC' : timeZone),
+    endDateOnly || end <= start ? dayKey(end, endZone) : dayKey(end - 60_000, endZone),
+  ];
+}
+
+/**
+ * A multi-day bar stretched by one end to `day` (128): whole days, at least one, clamped and never
+ * swapped. Timed values keep their time of day and move by days in the zone; date-only values
+ * save noon UTC.
+ */
+export function resizeDays({
+  dateOnly = false,
+  day,
+  edge,
+  endDateOnly = false,
+  event,
+  timeZone,
+}: {
+  dateOnly?: boolean;
+  /** The day under the pointer, `yyyy-MM-dd`. */
+  day: string;
+  edge: 'end' | 'start';
+  endDateOnly?: boolean;
+  event: { end?: string; start: string };
+  timeZone: string;
+}): { end: string; start: string } {
+  const startZone = dateOnly ? 'UTC' : timeZone;
+  const endZone = endDateOnly ? 'UTC' : timeZone;
+  const start = Date.parse(event.start);
+  const end = Date.parse(event.end ?? event.start);
+  const [firstDay, lastDay] = barDays(event, { dateOnly, endDateOnly, timeZone });
+
+  const shift = (instant: number, zone: string, days: number, noon: boolean) => {
+    const moved = addDays(new TZDate(instant, zone), days).getTime();
+
+    return noon ? `${dayKey(moved, 'UTC')}T12:00:00.000Z` : new Date(moved).toISOString();
+  };
+
+  if (edge === 'end') {
+    const target = day < firstDay ? firstDay : day;
+
+    return {
+      end: shift(end, endZone, daysBetween(lastDay, target), endDateOnly),
+      start: event.start,
+    };
+  }
+
+  const target = day > lastDay ? lastDay : day;
+
+  return {
+    end: event.end ?? event.start,
+    start: shift(start, startZone, daysBetween(firstDay, target), dateOnly),
+  };
+}
+
+/** A bar's days as a pill reads them: `Dec 7 – 11 · 5 days`; a range across New Year adds the years. */
+export function dayRangeLabel(first: string, last: string, locale: string): string {
+  const from = new Date(`${first}T12:00:00Z`);
+  const to = new Date(`${last}T12:00:00Z`);
+  const count = daysBetween(first, last) + 1;
+  const range = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).formatRange(from, to);
+
+  return `${range.replace(/\s+/g, ' ')} · ${count} ${count === 1 ? 'day' : 'days'}`;
 }
