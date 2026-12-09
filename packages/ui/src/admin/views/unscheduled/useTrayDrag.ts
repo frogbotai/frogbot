@@ -11,7 +11,8 @@ export type TrayDrag = { id: string; title: string; x: number; y: number };
  * A pointer drag out of the Unscheduled tray. A mouse or pen press that travels 4px starts it;
  * `onMove` follows the pointer, release calls `onDrop` and Escape cancels. A touch never drags,
  * so a swipe scrolls the tray and a tap opens the record. `clicked` swallows the click that ends a
- * drag, so the row doesn't also open.
+ * drag released over its own row, so the row doesn't also open; a drop elsewhere sends the row no
+ * click, so nothing is swallowed.
  */
 export function useTrayDrag({
   onDrop,
@@ -30,6 +31,7 @@ export function useTrayDrag({
 
   const press = useCallback((id: string, title: string, pointer: PointerEvent) => {
     if (pointer.pointerType === 'touch' || pointer.button !== 0) return;
+    const row = pointer.currentTarget;
     const origin = { x: pointer.clientX, y: pointer.clientY };
     let current: TrayDrag | undefined;
 
@@ -59,7 +61,7 @@ export function useTrayDrag({
     const up = (event: globalThis.PointerEvent) => {
       end();
       if (!current) return;
-      dropped.current = true;
+      dropped.current = event.target instanceof Node && row.contains(event.target);
       const last = { ...current, x: event.clientX, y: event.clientY };
       update(undefined);
       handlers.current.onDrop(last);
@@ -78,6 +80,7 @@ export function useTrayDrag({
     };
 
     pointer.preventDefault();
+    dropped.current = false;
     stop.current = end;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);

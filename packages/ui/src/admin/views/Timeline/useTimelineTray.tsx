@@ -8,7 +8,11 @@ import type { TimelineBand } from '../../../timeline/Timeline.js';
 import type { TimelineDropTarget } from '../../../timeline/useTimelineDrop.js';
 import { getPath, mergePaths, setPath } from '../cells.js';
 import { type Translate } from '../notify.js';
-import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import {
+  toggleRecord,
+  useRecordPanel,
+  useRecordPanelEvents,
+} from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
@@ -29,7 +33,7 @@ import type { TimelineRow } from './TimelineView.client.js';
 /**
  * The timeline's Unscheduled tray (308): the header button, the tray beside the tracks, and a
  * drag from a row onto a band, which saves the mode's create length from the day under the
- * pointer and, for a band of another group, that group. The drop offers Undo, which clears the
+ * pointer and, for a band of another group, that group ("No value" clears it). The drop offers Undo, which clears the
  * dates and puts the group back, so the record returns to the tray. The tray opens itself once per
  * person and view when the range has no dated records but undated ones match.
  */
@@ -46,6 +50,7 @@ export function useTimelineTray({
   formatDate,
   getBand,
   groupBy,
+  groupMany,
   normalizeRow,
   nothingDated,
   remember,
@@ -70,6 +75,7 @@ export function useTimelineTray({
   formatDate: (value: string) => string;
   getBand: (row: TimelineRow) => string;
   groupBy?: string;
+  groupMany?: boolean;
   normalizeRow: (doc: Record<string, unknown>) => TimelineRow;
   nothingDated: boolean;
   remember: (patch: Record<string, unknown>) => void;
@@ -117,6 +123,21 @@ export function useTimelineTray({
     rememberRef.current({ unscheduledShown: true });
   }, [autoOpened, nothingDated, tray.count]);
 
+  useRecordPanelEvents((event) => {
+    if (event.type === 'deleted') return tray.remove(String(event.id));
+    const dated =
+      !isEmptyValue(getPath(event.doc, start)) || (end && !isEmptyValue(getPath(event.doc, end)));
+
+    if (dated) tray.remove(String(event.doc.id));
+    else tray.refresh();
+  });
+
+  const groupData = (band: string) => {
+    if (!groupBy) return {};
+
+    return band === '' ? setPath(groupBy, groupMany ? [] : null) : bandData(band);
+  };
+
   const describe = (row: TimelineRow) =>
     row.start && row.end && row.end.slice(0, 10) !== row.start.slice(0, 10)
       ? `${formatDate(row.start)} – ${formatDate(row.end)}`
@@ -128,11 +149,12 @@ export function useTimelineTray({
   };
 
   const schedule = async (item: TimelineRow, target: TimelineDropTarget): Promise<void> => {
-    const regroup = Boolean(canGroup && groupBy && target.band !== getBand(item));
+    const group = canGroup && target.band !== getBand(item) ? groupData(target.band) : {};
+    const regroup = Object.keys(group).length > 0;
     const patch = mergePaths(
       setPath(start, target.range.start),
       ...(end ? [setPath(end, target.range.end)] : []),
-      regroup ? bandData(target.band) : {},
+      group,
     );
 
     const before = mergePaths(

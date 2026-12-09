@@ -25,7 +25,9 @@ export type UnscheduledState<T> = {
 /**
  * The records a calendar or timeline can't place, because they have no date: the view's filter,
  * the current filters and search, and no `start` (nor `end`, when the view has one). Loads a count
- * and the first 25, then 25 more on `loadMore`. Off, it loads nothing and counts zero.
+ * and the first 25, then the next 25 after the rows already loaded on `loadMore`, so a row
+ * scheduled meanwhile doesn't make one skipped. A change of filters or search drops a page still
+ * loading. Off, it loads nothing and counts zero.
  */
 export function useUnscheduled<T extends { id: string }>({
   collectionSlug,
@@ -56,13 +58,14 @@ export function useUnscheduled<T extends { id: string }>({
     count?: number;
     hasMore: boolean;
     loading: boolean;
-    page: number;
     rows: T[];
-  }>({ hasMore: false, loading: enabled, page: 0, rows: [] });
+  }>({ hasMore: false, loading: enabled, rows: [] });
 
   const normalizeRef = useRef(normalize);
   normalizeRef.current = normalize;
   const whereRef = useRef<Record<string, unknown>>(undefined);
+  const pageRef = useRef<AbortController>(undefined);
+  const removed = useRef(new Set<string>());
   const key = JSON.stringify([
     collectionSlug,
     enabled,
@@ -87,8 +90,13 @@ export function useUnscheduled<T extends { id: string }>({
   );
 
   useEffect(() => {
+    pageRef.current?.abort();
+    pageRef.current = undefined;
+    whereRef.current = undefined;
+    removed.current = new Set();
+
     if (!enabled) {
-      setState({ count: 0, hasMore: false, loading: false, page: 0, rows: [] });
+      setState({ count: 0, hasMore: false, loading: false, rows: [] });
 
       return;
     }
@@ -117,7 +125,6 @@ export function useUnscheduled<T extends { id: string }>({
         count: result.totalDocs ?? result.docs.length,
         hasMore: Boolean(result.hasNextPage),
         loading: false,
-        page: 1,
         rows: result.docs.map((doc) => normalizeRef.current(doc)),
       });
     })().catch(() => {
@@ -130,41 +137,57 @@ export function useUnscheduled<T extends { id: string }>({
   const loadMore = useCallback(() => {
     const where = whereRef.current;
     if (!where || state.loading || !state.hasMore) return;
-    const next = state.page + 1;
+    const loaded = state.rows.length;
+    const first = Math.floor(loaded / UNSCHEDULED_PAGE) + 1;
+    const pages = loaded % UNSCHEDULED_PAGE ? [first, first + 1] : [first];
+    const controller = new AbortController();
 
+    pageRef.current = controller;
     setState((current) => ({ ...current, loading: true }));
 
-    void fetchPage(where, next)
-      .then((result) =>
-        setState((current) => ({
-          ...current,
-          hasMore: Boolean(result.hasNextPage),
-          loading: false,
-          page: next,
-          rows: [
-            ...current.rows,
-            ...result.docs
-              .map((doc) => normalizeRef.current(doc))
-              .filter((row) => !current.rows.some((item) => item.id === row.id)),
-          ],
-        })),
-      )
-      .catch(() => setState((current) => ({ ...current, loading: false })));
-  }, [fetchPage, state.hasMore, state.loading, state.page]);
+    void Promise.all(pages.map((page) => fetchPage(where, page, controller.signal)))
+      .then((results) => {
+        if (controller.signal.aborted) return;
+        const last = results[results.length - 1];
 
-  const remove = useCallback(
-    (id: string) =>
-      setState((current) =>
-        current.rows.some((row) => row.id === id)
-          ? {
-              ...current,
-              count: Math.max(0, (current.count ?? 1) - 1),
-              rows: current.rows.filter((row) => row.id !== id),
-            }
-          : current,
-      ),
-    [],
-  );
+        setState((current) => {
+          const known = new Set(current.rows.map((row) => row.id));
+          const added = results
+            .flatMap((result) => result.docs)
+            .map((doc) => normalizeRef.current(doc))
+            .filter((row) => {
+              if (known.has(row.id) || removed.current.has(row.id)) return false;
+              known.add(row.id);
+
+              return true;
+            });
+
+          return {
+            ...current,
+            hasMore: Boolean(last.hasNextPage),
+            loading: false,
+            rows: [...current.rows, ...added],
+          };
+        });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState((current) => ({ ...current, loading: false }));
+      });
+  }, [fetchPage, state.hasMore, state.loading, state.rows.length]);
+
+  const remove = useCallback((id: string) => {
+    removed.current.add(id);
+
+    setState((current) =>
+      current.rows.some((row) => row.id === id)
+        ? {
+            ...current,
+            count: Math.max(0, (current.count ?? 1) - 1),
+            rows: current.rows.filter((row) => row.id !== id),
+          }
+        : current,
+    );
+  }, []);
 
   const refresh = useCallback(() => setVersion((current) => current + 1), []);
 
