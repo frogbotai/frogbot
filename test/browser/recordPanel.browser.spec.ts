@@ -331,6 +331,10 @@ test('resizes between 400 and 960 px and remembers the width', async ({ page }) 
   await openOnBoard(page, a);
   await expect(panel(page)).toHaveCSS('width', '560px');
 
+  await panel(page).evaluate((node) =>
+    Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+
   const handle = page.locator('.fb-record-panel__resize');
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
