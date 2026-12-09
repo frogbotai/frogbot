@@ -23,6 +23,7 @@ vi.mock('@payloadcms/ui', async (original) => ({
     config: { admin: { dateFormat: 'PP' }, routes: { api: '/api' } },
     getEntityConfig: () => ({ admin: { useAsTitle: 'title' }, fields: [], slug: 'tasks' }),
   }),
+  useListQuery: () => ({ query: {} }),
   usePathname: () => '/admin/collections/tasks',
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
