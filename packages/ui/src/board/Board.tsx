@@ -266,8 +266,8 @@ export function Board<T>(props: BoardProps<T>) {
           className="fb-tooltip frog-board__hint"
           role="status"
           style={{
-            left: Math.max(12, Math.min(board.hint.x + 14, window.innerWidth - HINT_WIDTH - 12)),
-            top: board.hint.y + 18,
+            left: Math.max(12, Math.min(board.hint.x, window.innerWidth - HINT_WIDTH - 12)),
+            top: board.hint.y,
           }}
         >
           {props.sortLabel}: switch Sort to Manual to reorder

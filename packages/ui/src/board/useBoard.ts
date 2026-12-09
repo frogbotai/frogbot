@@ -198,6 +198,17 @@ export function boardPointer({
   return { x: start.clientX + delta.x, y: start.clientY + delta.y };
 }
 
+/** Where the sorted-board hint goes: under the lifted card, or under the pointer when the card's rect isn't known. */
+export function hintSpot(
+  active: Pick<DragMoveEvent['active'], 'rect'>,
+  pointer: { x: number; y: number } | undefined,
+): { x: number; y: number } | undefined {
+  const card = active.rect?.current?.translated;
+  if (card) return { x: card.left, y: card.bottom + 8 };
+
+  return pointer && { x: pointer.x + 14, y: pointer.y + 18 };
+}
+
 export function useBoard<T>({
   allowReorder = false,
   blocked = {},
@@ -286,7 +297,7 @@ export function useBoard<T>({
     const id = String(active.id);
     const sameColumn = key !== null && key === resolveTarget(id);
     const point = boardPointer({ activatorEvent, delta });
-    if (sameColumn && !allowReorder) showHintAt(point);
+    if (sameColumn && !allowReorder) showHintAt(hintSpot(active, point));
     else if (hintPoint.current) clearHint();
     if (key === null) return place(null);
     const columnRows = grouped.find((candidate) => candidate.key === key)?.rows ?? [];

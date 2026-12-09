@@ -292,7 +292,7 @@
     opacity: 0.4;
   }
 
-  .frog-board__hint {
+  .fb-tooltip.frog-board__hint {
     max-width: min(280px, calc(100vw - 24px));
     position: fixed;
     z-index: 1000;
