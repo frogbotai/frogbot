@@ -82,6 +82,7 @@ export function Timeline<T extends TimelineItem>({
   canEdit = () => true,
   canResize = true,
   compact = false,
+  createPaused = false,
   date,
   dateOnly = {},
   getBand = () => bands[0]?.key ?? '',
@@ -153,7 +154,7 @@ export function Timeline<T extends TimelineItem>({
 
   useFillHeight(scroller);
   const create = useTimelineCreate({
-    busy: Boolean(timeline.drag),
+    busy: Boolean(timeline.drag) || createPaused,
     dateOnly,
     dayWidth,
     mode,
