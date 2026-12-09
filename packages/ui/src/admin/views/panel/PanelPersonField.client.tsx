@@ -80,6 +80,7 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const latest = useRef(0);
+  const requested = useRef(new Set<string>());
   const me = user && user.collection === relationTo ? (user as { id: Id }).id : undefined;
 
   const toPerson = useMemo(
@@ -94,10 +95,14 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
 
   useEffect(() => {
     const missing = [selectedId, me].filter(
-      (one): one is Id => one !== undefined && !people[String(one)],
+      (one): one is Id =>
+        one !== undefined && !people[String(one)] && !requested.current.has(String(one)),
     );
 
     if (!missing.length) return;
+
+    for (const one of missing) requested.current.add(String(one));
+
     const query = qs.stringify(
       { depth: 0, limit: missing.length, where: { id: { in: missing } } },
       { addQueryPrefix: true },
@@ -163,7 +168,12 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
   const selected =
     selectedId === undefined
       ? []
-      : [{ label: person(selectedId).name ?? String(selectedId), value: selectedId }];
+      : [
+          {
+            label: person(selectedId).name ?? person(selectedId).email ?? String(selectedId),
+            value: selectedId,
+          },
+        ];
 
   const placeholder = (field.admin as { placeholder?: Record<string, string> | string } | undefined)
     ?.placeholder;

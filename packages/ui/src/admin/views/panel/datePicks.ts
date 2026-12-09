@@ -138,7 +138,7 @@ function readDay(text: string, now: Date, locale: string): Date | null | undefin
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(word);
   if (iso) return validDay(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
 
-  const numeric = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?$/.exec(word);
+  const numeric = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?\.?$/.exec(text.trim());
 
   if (numeric) {
     const [first, second] = [Number(numeric[1]), Number(numeric[2])];
@@ -209,5 +209,5 @@ export function pairRange({
 
   const delta = previous ? start.getTime() - previous.getTime() : start.getTime() - end.getTime();
 
-  return { end: new Date(end.getTime() + Math.max(delta, 0)), start };
+  return { end: new Date(Math.max(end.getTime() + Math.max(delta, 0), start.getTime())), start };
 }

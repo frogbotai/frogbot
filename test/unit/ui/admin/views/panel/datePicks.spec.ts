@@ -135,4 +135,21 @@ describe('pairRange', () => {
       pairRange({ changed: 'start', end: null, previous: null, start: day(3) }).end,
     ).toBeNull();
   });
+
+  it('keeps the end after the start when the saved pair was already out of order', () => {
+    const at = (date: number) => new Date(2026, 11, date, 12);
+    const moved = pairRange({ changed: 'start', end: at(7), previous: at(10), start: at(11) });
+
+    expect(moved.end!.getTime()).toBeGreaterThanOrEqual(moved.start!.getTime());
+  });
+
+  it('reads numeric dates written with dots, as German, Russian and Polish do', () => {
+    expect(local(parseTypedDate('9.12.', { locale: 'de', now })?.date)).toBe('2026-12-9 0:00');
+    expect(local(parseTypedDate('9.12.2026', { locale: 'de', now })?.date)).toBe('2026-12-9 0:00');
+  });
+
+  it('reads 12am as midnight and 12pm as noon', () => {
+    expect(parseTypedDate('12am', { now })?.date.getHours()).toBe(0);
+    expect(parseTypedDate('12pm', { now })?.date.getHours()).toBe(12);
+  });
 });
