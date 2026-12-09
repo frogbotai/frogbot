@@ -72,13 +72,20 @@ export function useBarResize<T extends CalendarEvent>({
         show(point);
         const next = change();
         stop();
-        if (next) void onCommit(next);
+        if (next && !sameRange(next, event)) void onCommit(next);
       },
       press,
     });
   };
 
   return { begin, label };
+}
+
+function sameRange(next: { end: string; start: string }, event: CalendarEvent): boolean {
+  return (
+    Date.parse(next.start) === Date.parse(event.start) &&
+    Date.parse(next.end) === Date.parse(event.end ?? event.start)
+  );
 }
 
 /** The resize pill, fixed just above the pointer. */
