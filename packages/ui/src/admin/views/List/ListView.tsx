@@ -37,7 +37,7 @@ import {
   type ViewSetup,
 } from '../viewSetup.js';
 import { getEditableColumns } from './cellEdit/editable.js';
-import { findEditableCells, readCellValues } from './cellEdit/editableCells.js';
+import { findEditableCells, isUnconditional, readCellValues } from './cellEdit/editableCells.js';
 import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 import { DefaultListView } from './DefaultListView.client.js';
 import { defaultColumnWidth, readGridSettings, type WidthField } from './grid/grid.js';
@@ -499,7 +499,10 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       AfterListTable={clientProps.AfterListTable}
       BeforeList={clientProps.BeforeList}
       BeforeListTable={clientProps.BeforeListTable}
-      cellValues={readCellValues({ columns: editableColumns, docs: rows })}
+      cellValues={readCellValues({
+        columns: editableColumns.filter((path) => isUnconditional(collectionConfig.fields, path)),
+        docs: rows,
+      })}
       Description={clientProps.Description ?? slots.Description}
       doneEditable={doneEditable}
       doneIds={doneIds}

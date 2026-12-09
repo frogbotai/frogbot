@@ -1,7 +1,8 @@
-import type { SanitizedCollectionPermission } from 'payload';
+import type { Field, SanitizedCollectionPermission } from 'payload';
 import { describe, expect, it } from 'vitest';
 
 import { getEditableColumns } from '../../../../../packages/ui/src/admin/views/List/cellEdit/editable.js';
+import { isUnconditional } from '../../../../../packages/ui/src/admin/views/List/cellEdit/editableCells.js';
 
 const kind = (type: string) => ({ custom: { frogbot: { kind: { type } } } });
 
@@ -213,5 +214,32 @@ describe('getEditableColumns', () => {
         permissions: permissions({ _status: access() }),
       }),
     ).toEqual([]);
+  });
+});
+
+describe('isUnconditional', () => {
+  const fields: Field[] = [
+    { name: 'title', type: 'text' },
+    {
+      name: 'address',
+      type: 'group',
+      fields: [
+        { name: 'country', type: 'text' },
+        { name: 'city', type: 'text', admin: { condition: () => true } },
+      ],
+    },
+    {
+      name: 'hidden',
+      type: 'group',
+      admin: { condition: () => true },
+      fields: [{ name: 'note', type: 'text' }],
+    },
+  ];
+
+  it('opens instantly only when no field on the path has a condition', () => {
+    expect(isUnconditional(fields, 'title')).toBe(true);
+    expect(isUnconditional(fields, 'address.country')).toBe(true);
+    expect(isUnconditional(fields, 'address.city')).toBe(false);
+    expect(isUnconditional(fields, 'hidden.note')).toBe(false);
   });
 });

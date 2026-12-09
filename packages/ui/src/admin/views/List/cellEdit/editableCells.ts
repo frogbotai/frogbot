@@ -1,5 +1,6 @@
 import { isId } from 'frogbot/internal';
-import type { PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
+import type { Field, PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
+import { flattenTopLevelFields } from 'payload/shared';
 
 import { getPath } from '../../cells.js';
 import { type AnyField, readField, resolveFieldAtPath } from './fieldPath.js';
@@ -138,4 +139,24 @@ export function readCellValues({
       return [[String(doc.id), values]];
     }),
   );
+}
+
+/**
+ * Whether a cell's field and every field above it render without an `admin.condition`. A
+ * condition reads sibling values the row doesn't hold, so such a cell keeps loading its record.
+ */
+export function isUnconditional(fields: Field[], path: string): boolean {
+  let level: Field[] = fields;
+
+  for (const part of path.split('.')) {
+    const field = (flattenTopLevelFields(level) as Field[]).find(
+      (item) => 'name' in item && item.name === part,
+    );
+
+    if (!field || field.admin?.condition) return false;
+
+    level = 'fields' in field ? field.fields : [];
+  }
+
+  return true;
 }
