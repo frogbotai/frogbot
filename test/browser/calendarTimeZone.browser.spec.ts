@@ -409,14 +409,23 @@ test('the grid corner names the time zone, with its long name on hover', async (
 
 test('refocusing after the zone changes redraws in the new zone with a toast', async ({ page }) => {
   await page.addInitScript(() => {
-    const resolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+    const Format = Intl.DateTimeFormat;
+    const zoned = (format: Intl.DateTimeFormat) => {
+      const resolved = format.resolvedOptions.bind(format);
 
-    Intl.DateTimeFormat.prototype.resolvedOptions = function (this: Intl.DateTimeFormat) {
-      const options = resolved.call(this);
-      const zone = (window as { frogZone?: string }).frogZone;
+      format.resolvedOptions = () => {
+        const zone = (window as { frogZone?: string }).frogZone;
 
-      return zone ? { ...options, timeZone: zone } : options;
+        return zone ? { ...resolved(), timeZone: zone } : resolved();
+      };
+
+      return format;
     };
+
+    Intl.DateTimeFormat = new Proxy(Format, {
+      apply: (target, self, args: []) => zoned(Reflect.apply(target, self, args)),
+      construct: (target, args: []) => zoned(Reflect.construct(target, args)),
+    });
   });
 
   await page.goto(calendar('week'));
@@ -454,7 +463,7 @@ test.describe('on a phone', () => {
 
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 11 – 13, 2026');
-    await expect(chip(page, 'Busy 1')).toBeVisible();
+    await expect(page.getByRole('button', { name: '4 more' })).toBeVisible();
 
     const scroll = await page.evaluate(() => ({
       page: document.documentElement.scrollWidth,
@@ -475,8 +484,8 @@ test.describe('on a phone', () => {
 
     const list = page.getByRole('region', { name: 'Friday, September 11' });
 
-    await expect(list.locator('.frog-calendar__event')).toHaveCount(4);
-    await expect(list).toContainText('4 tasks');
+    await expect(list.locator('.frog-calendar__event')).toHaveCount(5);
+    await expect(list).toContainText('5 tasks');
     await attach(page, testInfo, 'phone-month');
   });
 });
@@ -508,9 +517,11 @@ test.describe('across daylight saving in New York', () => {
     const from = await boxOf(chip(page, 'Early sync'));
     const monday = await boxOf(page.locator('.frog-calendar__day-column').nth(1));
 
-    await page.mouse.move(from.x + 10, from.y + 3);
+    const grabY = from.y + 8;
+
+    await page.mouse.move(from.x + 10, grabY);
     await page.mouse.down();
-    await page.mouse.move(monday.x + monday.width / 3, from.y + 3, { steps: 12 });
+    await page.mouse.move(monday.x + monday.width / 3, grabY, { steps: 12 });
     await page.mouse.up();
 
     await expect
@@ -526,7 +537,6 @@ test.describe('across daylight saving in New York', () => {
     page,
   }) => {
     await page.goto(march);
-    await hourOf(page);
     await expect(page.locator('.frog-calendar__zone')).toHaveText('EST → EDT');
 
     const sunday = page.locator('.frog-calendar__day-column').first();

@@ -146,7 +146,17 @@ export function CalendarViewClient({
   const timeZone = useBrowserTimeZone();
   const notify = useNotify();
   const shownZone = useRef(timeZone);
-  const box = useWidth<HTMLDivElement>();
+  const measured = useWidth<HTMLDivElement>();
+  const [closedWidth, setClosedWidth] = useState(measured.width);
+  const panelClosed = panel.state.mode === 'closed';
+
+  if (panelClosed && measured.width !== closedWidth) setClosedWidth(measured.width);
+
+  const box = {
+    ref: measured.ref,
+    width: panelClosed ? measured.width : (closedWidth ?? measured.width),
+  };
+
   const days = shownDays(mode, box.width);
 
   useEffect(() => {

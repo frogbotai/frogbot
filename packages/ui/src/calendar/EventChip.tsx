@@ -150,6 +150,7 @@ export function EventChip<T extends CalendarEvent>({
               aria-label={`Resize ${edge}`}
               className={`frog-calendar__resize frog-calendar__resize--${edge} fb-slide-none`}
               key={edge}
+              onMouseDown={(mouse) => mouse.stopPropagation()}
               onPointerDown={resize(edge)}
               type="button"
             />
