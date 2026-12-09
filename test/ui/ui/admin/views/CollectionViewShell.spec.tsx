@@ -33,7 +33,7 @@ function shellProps(count: () => Promise<unknown>) {
       permissions: { collections: { tasks: { create: true, delete: true } } },
       req: {
         i18n: {},
-        payload: { count: vi.fn(count) },
+        payload: { config: { collections: [] }, count: vi.fn(count) },
         query: { where: { nonexistentField: { equals: 'x' } } },
       },
     },

@@ -10,6 +10,7 @@ import {
 import { RowDoneCheck } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/RowDoneCheck.client.js';
 
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ permissions: { collections: {} } }),
   toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
   useConfig: () => ({
     config: { routes: { api: '/api' } },

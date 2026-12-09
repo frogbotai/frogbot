@@ -86,6 +86,8 @@ export type NotifyErrorOptions = {
 export type Notify = {
   /** A failed action: 8 s with Retry, 6 s without. */
   error: (error: unknown, options?: NotifyErrorOptions) => void;
+  /** Something the view did on its own that the person should know, worded by the view: 4 s. */
+  info: (message: string) => void;
   /** An undo-style notice with no Undo button, such as "Can't undo": 3 s. */
   notice: (key: string, vars?: Record<string, unknown>) => void;
   /** A result that isn't otherwise visible, such as a copied link: 4 s. */
@@ -104,6 +106,7 @@ export function createNotify(t: Translate): Notify {
         ...(retry ? { action: { label: t('frogbot:toastRetry'), onClick: retry } } : {}),
       });
     },
+    info: (message) => toast.info(sentence(message), { duration: TOAST_DURATION.success }),
     notice: (key, vars) => toast(sentence(t(key, vars)), { duration: TOAST_DURATION.undoNotice }),
     success: (key, vars) =>
       toast.success(sentence(t(key, vars)), { duration: TOAST_DURATION.success }),

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { timelineStart } from './__helpers/timelineDate';
 import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T21:30:00.000Z';
@@ -21,7 +22,7 @@ const views = {
   },
   timeline: {
     item: (page: Page) => page.locator('.frog-timeline__bar', { hasText: 'Plan the launch' }),
-    path: `/collections/${tasksSlug}/timeline?mode=week&date=${now}`,
+    path: `/collections/${tasksSlug}/timeline?mode=week&date=${timelineStart(now, 'week')}`,
   },
 };
 
