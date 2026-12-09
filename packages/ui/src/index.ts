@@ -21,6 +21,12 @@ export {
   layoutLanes,
   snapTo,
 } from './calendar/core/index.js';
+export {
+  formatEventTime,
+  hourCycleFor,
+  type WeekDay,
+  weekStartFor,
+} from './calendar/core/locale.js';
 export { EventChip } from './calendar/EventChip.js';
 export { MonthGrid, type MonthGridProps } from './calendar/MonthGrid.js';
 export { TimeGrid, type TimeGridProps } from './calendar/TimeGrid.js';

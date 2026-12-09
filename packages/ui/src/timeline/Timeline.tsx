@@ -301,7 +301,7 @@ export function Timeline<T extends TimelineItem>({
     };
   };
 
-  const renderTimelineBar = (laid: TimelineBarLayout<T>) => {
+  const renderTimelineBar = (laid: TimelineBarLayout<T>, band: number) => {
     const bar = preview(laid);
     const { item } = bar;
     const editable = canEdit(item);
@@ -336,6 +336,8 @@ export function Timeline<T extends TimelineItem>({
         data-label-outside={bar.outside ? 'end' : undefined}
         data-long={bar.long ? '' : undefined}
         data-marker={bar.marker ? '' : undefined}
+        data-record-id={item.id}
+        data-record-order={band * 10000 + bar.first}
         onClick={open(item)}
         onKeyDown={(keyboard) => {
           hover.onKeyDown(keyboard);
@@ -534,7 +536,9 @@ export function Timeline<T extends TimelineItem>({
                                   }
                                 />
                               ))
-                          : shownBars(laid.bars, top, area).map(renderTimelineBar)}
+                          : shownBars(laid.bars, top, area).map((bar) =>
+                              renderTimelineBar(bar, index),
+                            )}
                   </div>
                 </Fragment>
               );

@@ -12,7 +12,8 @@ const INTERACTIVE =
 /**
  * Opens records in the panel from the view's own markup: a plain click on a link to a record's
  * edit page, or on a list row away from its controls. Cmd, Ctrl, Shift and middle clicks keep
- * the link's own behavior, so they open the full page in a new tab.
+ * the link's own behavior, so they open the full page in a new tab. A double click selects the
+ * record's title.
  */
 export function useRecordLinks({
   collectionSlug,
@@ -72,7 +73,7 @@ export function useRecordLinks({
         if (!id) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        panelRef.current.open(id);
+        panelRef.current.open(id, { detail: event.detail });
 
         return;
       }
@@ -80,7 +81,7 @@ export function useRecordLinks({
       const row = target.closest<HTMLElement>('.table tbody > tr');
       if (!row || target.closest(INTERACTIVE)) return;
       const id = rowRecordId(row);
-      if (id) panelRef.current.open(id);
+      if (id) panelRef.current.open(id, { detail: event.detail });
     };
 
     document.addEventListener('click', onClick, true);

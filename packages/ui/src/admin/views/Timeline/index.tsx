@@ -21,6 +21,7 @@ import { getCollapsedKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
+import { resolveWeekStart } from '../weekStart.js';
 import { getTimelineBandState, type TimelinePreferenceValue } from './bands.js';
 import { fitTimeline, fitTimelineFallback, planTimelineFit } from './fit.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
@@ -215,6 +216,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         }
         start={timeline.start}
         viewSlug={timeline.slug}
+        weekStartsOn={resolveWeekStart(req)}
       />
     </CollectionViewShell>
   );

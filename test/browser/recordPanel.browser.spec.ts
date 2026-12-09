@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { prepareView } from './__helpers/viewShots';
 import { la, timezoneId, todayDate } from './fixtures/crm/shared';
@@ -12,6 +12,7 @@ const filter = `where[title][like]=${encodeURIComponent(prefix)}`;
 const board = `/collections/tasks/board?${filter}`;
 const list = `/collections/tasks?${filter}`;
 const created: number[] = [];
+const createdDeals: number[] = [];
 
 async function createTask(page: Page, title: string, data: Record<string, unknown> = {}) {
   const response = await page.request.post('/api/tasks', {
@@ -26,7 +27,9 @@ async function createTask(page: Page, title: string, data: Record<string, unknow
 }
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
-const panelTitle = (page: Page) => page.locator('.fb-record-panel-title__input');
+const panelTitle = (page: Page) =>
+  page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
+
 const card = (page: Page, task: Task) => page.locator('.frog-board__card', { hasText: task.title });
 const recordParam = (page: Page) => new URL(page.url()).searchParams.get('record');
 
@@ -43,6 +46,8 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   for (const id of created.splice(0)) await page.request.delete(`/api/tasks/${id}`);
+
+  for (const id of createdDeals.splice(0)) await page.request.delete(`/api/deals/${id}`);
 
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
@@ -71,6 +76,33 @@ test('opens a board card beside the view, switches records and closes', async ({
   await page.keyboard.press('Escape');
   await expect(panel(page)).toHaveCount(0);
   await expect.poll(() => recordParam(page)).toBeNull();
+});
+
+test('keeps the done check, drag handle and title on one line beside the open panel', async ({
+  page,
+}) => {
+  const a = await createTask(page, 'one line A with a title long enough to need truncating');
+
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await page.goto(list);
+  await page.locator('tbody tr', { hasText: a.title }).getByRole('link').first().click();
+  await expect(panelTitle(page)).toHaveValue(a.title);
+
+  const row = page.locator('tbody tr', { hasText: a.title });
+  const middle = async (part: Locator) => {
+    const box = (await part.boundingBox())!;
+
+    return box.y + box.height / 2;
+  };
+
+  const middles = [
+    await middle(row.locator('.fb-done-check')),
+    await middle(row.locator('td.cell-_dragHandle > *').first()),
+    await middle(row.locator('td.cell-title').getByRole('link')),
+  ];
+
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
+  expect((await row.boundingBox())!.height).toBeLessThan(56);
 });
 
 test('opens list rows and calendar events in the panel, and Cmd-click opens a tab', async ({
@@ -329,6 +361,10 @@ test('resizes between 400 and 960 px and remembers the width', async ({ page }) 
   await openOnBoard(page, a);
   await expect(panel(page)).toHaveCSS('width', '560px');
 
+  await panel(page).evaluate((node) =>
+    Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+
   const handle = page.locator('.fb-record-panel__resize');
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
@@ -376,4 +412,38 @@ test('the panel create form switches to the record it saved', async ({ page }) =
   const docs = ((await found.json()) as { docs: Task[] }).docs;
   created.push(...docs.filter((doc) => doc.title === `${prefix} created`).map((doc) => doc.id));
   await expect.poll(() => recordParam(page), { timeout: 10_000 }).not.toBeNull();
+});
+
+test('opens a related deal as a stacked panel and goes back to the task', async ({ page }) => {
+  const response = await page.request.post('/api/deals', {
+    data: { name: `${prefix} stacked deal`, stage: 'lead' },
+  });
+
+  expect(response.ok()).toBe(true);
+  const deal = ((await response.json()) as { doc: { id: number } }).doc;
+  createdDeals.push(deal.id);
+  const task = await createTask(page, 'stacked task', { deal: deal.id });
+
+  await page.goto(board);
+  await openOnBoard(page, task);
+
+  const open = panel(page).getByRole('button', { name: `Open ${prefix} stacked deal` });
+  await expect(open).toHaveClass(/fb-panel-open/);
+  await open.click();
+
+  await expect(panelTitle(page)).toHaveValue(`${prefix} stacked deal`);
+  await expect.poll(() => recordParam(page)).toBe(`deals:${deal.id}`);
+  await expect(card(page, task)).not.toHaveClass(/fb-record--selected/);
+
+  await panel(page)
+    .getByRole('button', { name: `Back to ${task.title}` })
+    .click();
+
+  await expect(panelTitle(page)).toHaveValue(task.title);
+  await expect.poll(() => recordParam(page)).toBe(String(task.id));
+  await expect(card(page, task)).toHaveClass(/fb-record--selected/);
+
+  await page.goto(`${board}&record=deals:${deal.id}`);
+  await expect(panelTitle(page)).toHaveValue(`${prefix} stacked deal`);
+  await expect(panel(page).getByRole('button', { name: /^Back to/ })).toHaveCount(0);
 });

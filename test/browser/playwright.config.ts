@@ -378,6 +378,7 @@ const testProjects = [
       'messagesOverride.browser.spec.ts',
       'breadcrumbs.browser.spec.ts',
       'topBarPhone.browser.spec.ts',
+      'phoneTouch.browser.spec.ts',
       'navSections.browser.spec.ts',
       'money.browser.spec.ts',
       'fieldCell.browser.spec.ts',
@@ -404,7 +405,11 @@ const testProjects = [
     ],
   }),
   project({ name: 'question-firefox', browser: 'firefox', testMatch: crossBrowserQuestionSpecs }),
-  project({ name: 'question-webkit', browser: 'webkit', testMatch: crossBrowserQuestionSpecs }),
+  project({
+    name: 'question-webkit',
+    browser: 'webkit',
+    testMatch: [...crossBrowserQuestionSpecs, 'phoneTouch.browser.spec.ts'],
+  }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
   project({ name: 'deep-research', testMatch: 'deepResearch.browser.spec.ts' }),
   project({
@@ -416,6 +421,7 @@ const testProjects = [
       'cssLayers.browser.spec.ts',
       'payloadDialog.browser.spec.ts',
       'recordPanelBody.browser.spec.ts',
+      'recordPanelMotion.browser.spec.ts',
       'recordPanelSlots.browser.spec.ts',
       'sidePanelMatrix.browser.spec.ts',
       'buttonPadding.browser.spec.ts',
@@ -504,7 +510,15 @@ const testProjects = [
       'views.browser.spec.ts',
     ],
   }),
-  project({ name: 'asana', testMatch: ['asana.browser.spec.ts', 'asanaPolish.browser.spec.ts'] }),
+  project({
+    name: 'asana',
+    testMatch: [
+      'asana.browser.spec.ts',
+      'asanaPolish.browser.spec.ts',
+      'navSidebar.browser.spec.ts',
+      'recordDates.browser.spec.ts',
+    ],
+  }),
   project({
     name: 'dojo',
     testMatch: [
