@@ -92,39 +92,9 @@
     color: var(--color-text);
   }
 
-  .fb-panel-person__me:focus-visible,
-  .fb-panel-date__pick:focus-visible {
+  .fb-panel-person__me:focus-visible {
     outline: var(--accessibility-outline);
     outline-offset: var(--accessibility-outline-offset);
-  }
-
-  /* Dates: quick picks and a typed-date box above the month, as wide as the month and time list. */
-  .fb-panel-date__picker {
-    flex-direction: column;
-  }
-
-  .fb-panel-date__calendar {
-    align-items: flex-start;
-    display: flex;
-    position: relative;
-  }
-
-  /* Payload stacks the time list under the month on small screens; the wrapper keeps that. */
-  @media (max-width: 768px) {
-    .fb-panel-date__calendar {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    .fb-panel-date__calendar .react-datepicker__time-container {
-      border-left: 0;
-      border-top: var(--stroke-width-small) solid var(--color-border);
-      width: auto;
-    }
-
-    .fb-panel-date__calendar .react-datepicker__time-box {
-      width: auto;
-    }
   }
 
   .fb-panel-person .rs__placeholder {
@@ -133,87 +103,9 @@
     white-space: nowrap;
   }
 
-  .fb-panel-date__header {
-    align-self: stretch;
-    box-sizing: border-box;
-    contain: inline-size;
-    width: 100%;
-    border-bottom: 1px solid var(--color-border);
-    display: grid;
-    gap: var(--spacer-2);
-    padding: var(--spacer-2);
-  }
-
-  .fb-panel-date__typed {
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    color: var(--color-text);
-    font: inherit;
-    font-size: 13px;
-    height: 32px;
-    padding: 0 var(--spacer-2);
-    width: 100%;
-  }
-
-  .fb-panel-date__typed:focus {
-    border-color: var(--color-border-selected-strong);
-    outline: none;
-  }
-
-  .fb-panel-date__typed--invalid {
-    animation: fb-panel-date-shake 0.3s;
-    border-color: var(--color-border-danger-strong);
-  }
-
-  .fb-panel-date__picks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--spacer-1);
-  }
-
-  .fb-panel-date__pick {
-    background: var(--color-bg-secondary);
-    border: 0;
-    border-radius: 9999px;
-    color: var(--color-text);
-    cursor: pointer;
-    font: inherit;
-    font-size: 12px;
-    min-height: 24px;
-    padding: 0 var(--spacer-2);
-    white-space: nowrap;
-  }
-
-  .fb-panel-date__pick:hover {
-    background: var(--color-bg-hover);
-  }
-
-  .fb-panel-date__time--target:not(.react-datepicker__time-list-item--selected) {
-    background: var(--color-bg-hover);
-    font-weight: 600;
-  }
-
   @media (pointer: coarse) {
-    .fb-panel-date__pick,
     .fb-panel-person__me {
       min-height: 44px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .fb-panel-date__typed--invalid {
-      animation: none;
-    }
-  }
-
-  @keyframes fb-panel-date-shake {
-    25% {
-      transform: translateX(-4px);
-    }
-
-    75% {
-      transform: translateX(4px);
     }
   }
 }

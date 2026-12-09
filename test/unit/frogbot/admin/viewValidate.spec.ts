@@ -81,8 +81,20 @@ describe('view config validation', () => {
     expect(
       problems({ type: 'timeline', start: 'due', modes: ['week'], defaultMode: 'weak' }),
     ).toEqual([
-      '[frogbot] Collection "tasks" timeline view "timeline" has defaultMode "weak", which is not one of its modes (week). Did you mean "week"?',
+      '[frogbot] Collection "tasks" timeline view "timeline" has defaultMode "weak", which is not one of its modes (week). Add it to modes or pick one of them. Did you mean "week"?',
     ]);
+  });
+
+  it('lets only the timeline have quarter and auto', () => {
+    expect(
+      problems({ type: 'timeline', start: 'due', modes: ['week', 'quarter'], defaultMode: 'auto' }),
+    ).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', modes: ['quarter'] })[0]).toContain(
+      "has modes [\"quarter\"]; use a non-empty list of distinct 'day', 'week', 'month'.",
+    );
+    expect(problems({ type: 'calendar', start: 'due', defaultMode: 'auto' })[0]).toContain(
+      'has defaultMode "auto", which is not one of its modes',
+    );
   });
 
   it('checks defaultFields names', () => {
@@ -150,6 +162,17 @@ describe('view config validation', () => {
     expect(problems({ type: 'board', groupBy: 'status', color: 'notes' })[0]).toContain(
       'has color "notes", which must name a select or radio field.',
     );
+  });
+
+  it('checks the list row color and starting row height', () => {
+    expect(problems({ type: 'list', color: 'status', rowHeight: 'compact' })).toEqual([]);
+    expect(problems({ type: 'list', rowHeight: 44 })).toEqual([]);
+    expect(problems({ type: 'list', color: 'notes' })[0]).toContain(
+      'has color "notes", which must name a select or radio field.',
+    );
+    expect(problems({ type: 'list', rowHeight: 'huge' })).toEqual([
+      `[frogbot] Collection "tasks" list view "list" has rowHeight "huge", which must be 'compact', 'default', 'tall' or a number of pixels.`,
+    ]);
   });
 
   it('checks the panel hidden fields', () => {

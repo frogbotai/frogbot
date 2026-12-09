@@ -12,7 +12,7 @@ import { useRecordDateContext } from '../ViewerTime/index.client.js';
 
 /**
  * A date cell as every FrogBot view writes it (`formatRecordDate`), in a `<time>`, red once it
- * passes on a record that isn't done. Keeps the default cell's link and click. Nothing for no date.
+ * passes on a record that isn't done. A board card hides the time as its due date does. Keeps the default cell's link and click. Nothing for no date.
  */
 export function RecordDateCell(props: DefaultCellComponentProps) {
   const { getEntityConfig } = useConfig();
@@ -26,6 +26,7 @@ export function RecordDateCell(props: DefaultCellComponentProps) {
 
   const date = formatRecordDate(props.cellData, {
     ...context,
+    card: props.viewType === 'board',
     done: useAsDone ? markedDone || isRecordDone(props.rowData, useAsDone) : undefined,
     field: props.field as RecordDateField,
     row: props.rowData,

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   formatRecordDate,
+  formatRecordDateRange,
   readDateSettings,
   type RecordDateField,
   recordDatePattern,
@@ -192,5 +193,48 @@ describe('recordDatePattern', () => {
         { ...options, dateFormat: 'dd/MM/yyyy', value: null },
       ),
     ).toBe('yyyy-MM-dd');
+  });
+});
+
+describe('formatRecordDate days and ranges for cards', () => {
+  it('counts days from today in the viewer zone', () => {
+    const days = (value: string) =>
+      formatRecordDate(value, { field: day, locale: 'en-US', now, timeZone: zone })?.days;
+
+    expect(days('2026-12-08T20:00:00.000Z')).toBe(0);
+    expect(days('2026-12-09T20:00:00.000Z')).toBe(1);
+    expect(days('2026-12-07T20:00:00.000Z')).toBe(-1);
+    expect(days('2026-12-11T20:00:00.000Z')).toBe(3);
+  });
+
+  it('shows a time on a card only today or tomorrow, and never at midnight', () => {
+    const card = (value: string) =>
+      formatRecordDate(value, { card: true, field: timed, locale: 'en-US', now, timeZone: zone })
+        ?.text;
+
+    expect(card('2026-12-08T20:00:00.000Z')).toBe('Today 3 PM');
+    expect(card('2026-12-09T14:15:00.000Z')).toBe('Tomorrow 9:15 AM');
+    expect(card('2026-12-09T05:00:00.000Z')).toBe('Tomorrow');
+    expect(card('2026-12-20T20:00:00.000Z')).toBe('Dec 20');
+    expect(card('2026-12-07T20:00:00.000Z')).toBe('Yesterday');
+  });
+
+  it('writes two days as one short range, with the year only in another year', () => {
+    const range = (from: string, to: string, dateFormat?: string) =>
+      formatRecordDateRange(
+        { field: { name: 'startDate', type: 'date' }, value: from },
+        { field: day, value: to },
+        { dateFormat, locale: 'en-US', now, timeZone: zone },
+      );
+
+    expect(range('2026-12-07T17:00:00.000Z', '2026-12-11T17:00:00.000Z')).toBe('Dec 7 – 11');
+    expect(range('2026-12-28T17:00:00.000Z', '2027-01-04T17:00:00.000Z')).toBe(
+      'Dec 28, 2026 – Jan 4, 2027',
+    );
+    expect(range('2026-12-07T17:00:00.000Z', '2026-12-11T17:00:00.000Z', 'dd/MM/yyyy')).toBe(
+      '07/12/2026 – 11/12/2026',
+    );
+    expect(range('2026-12-11T13:00:00.000Z', '2026-12-11T17:00:00.000Z')).toBeUndefined();
+    expect(range('not a date', '2026-12-11T17:00:00.000Z')).toBeUndefined();
   });
 });

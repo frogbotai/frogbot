@@ -5,8 +5,16 @@ import type { OptionColor } from '@frogbotai/protocol';
 import { useRef, useState } from 'react';
 
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
+import type { BoardColumnInfo } from './ColumnHeader.js';
 
-export type BoardColumn = { color?: OptionColor; key: string; label: string; value?: unknown };
+export type BoardColumn = {
+  color?: OptionColor;
+  key: string;
+  kind?: BoardColumnInfo['kind'];
+  label: string;
+  user?: BoardColumnInfo['user'];
+  value?: unknown;
+};
 
 export type BoardMove<T> = {
   after?: T;
@@ -55,6 +63,8 @@ export function isBoardNoopDrop({
 }
 
 export type UseBoardProps<T> = {
+  /** Columns a dragged card can't go to, with the reason shown while dragging: `{ '': 'Status is required' }`. */
+  blocked?: Record<string, string>;
   columns: BoardColumn[];
   getId: (row: T) => string;
   groupBy: (row: T) => string | null | undefined;
@@ -134,6 +144,7 @@ function pointerY({ activatorEvent, delta }: Pick<DragMoveEvent, 'activatorEvent
 
 export function useBoard<T>({
   allowReorder = false,
+  blocked = {},
   columns,
   getId,
   groupBy,
@@ -187,6 +198,7 @@ export function useBoard<T>({
     if (key === null) return place(null);
     const id = String(active.id);
     const sameColumn = key === resolveTarget(id);
+    if (!sameColumn && blocked[key] !== undefined) return place(null);
     if (sameColumn && !allowReorder) return place(null);
     const column = grouped.find((candidate) => candidate.key === key);
     const columnRows = column?.rows ?? [];
@@ -208,6 +220,7 @@ export function useBoard<T>({
     if (!row) return;
     const from = resolveTarget(getId(row)) || null;
     const to = resolveTarget(String(over.id)) || null;
+    if (from !== to && blocked[to ?? ''] !== undefined) return;
     if (from === to && (!allowReorder || !dropped)) return;
     const id = getId(row);
     const targetColumn = grouped.find(({ key }) => key === (to ?? ''));

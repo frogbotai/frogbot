@@ -33,6 +33,10 @@ function cell(page: Page, title: string, column: string) {
   return page.locator('tbody tr', { hasText: title }).locator(`td.cell-${column}`);
 }
 
+function menu(page: Page) {
+  return page.locator('.fb-option-menu');
+}
+
 function editor(target: Locator) {
   return target.locator('.fb-cell-editor');
 }
@@ -93,10 +97,16 @@ test('edits money, select, date and relationship cells, and Esc restores', async
   const stage = cell(page, name, 'stage');
 
   await stage.click();
+
+  await expect(menu(page).getByRole('option', { name: 'Lead' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
   await page.keyboard.type('Won');
-  await expect(page.locator('.rs__menu')).toContainText('Won');
+  await expect(menu(page).getByRole('option')).toHaveText(['Won']);
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
+  await expect(stage).toBeFocused();
 
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).stage).toBe('won');
   await expect(stage).toContainText('Won');
@@ -104,21 +114,21 @@ test('edits money, select, date and relationship cells, and Esc restores', async
   const closeDate = cell(page, name, 'closeDate');
 
   await closeDate.click();
-  await editor(closeDate).locator('input').fill('Jun 20, 2026');
+  await expect(page.locator('.fb-date-menu')).toBeVisible();
+  await page.keyboard.type('jun 20 2026');
   await page.keyboard.press('Enter');
-  await expect(editor(closeDate)).toHaveCount(0);
+  await expect(page.locator('.fb-date-menu')).toHaveCount(0);
 
   await expect
     .poll(async () => String((await stored(page, 'deals', deal.id)).closeDate))
-    .toMatch(/^2026-06-2[01]/);
+    .toBe('2026-06-20T12:00:00.000Z');
   await expect(closeDate).toContainText('Jun 20, 2026');
 
   const relation = cell(page, name, 'company');
 
   await relation.click();
   await page.keyboard.type(String(company.name));
-  await expect(page.locator('.rs__menu')).toContainText(String(company.name));
-  await page.keyboard.press('Enter');
+  await expect(menu(page).getByRole('option').first()).toHaveText(String(company.name));
   await page.keyboard.press('Enter');
 
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).company).toBe(company.id);
@@ -165,7 +175,7 @@ test('typing starts an edit, Tab saves and moves on, wrapping to the next row', 
   await page.keyboard.press('Tab');
 
   await expect(editor(firstRow.locator('td'))).toHaveCount(0);
-  await expect(editor(nextRow.locator('td.cell-company'))).toHaveCount(1);
+  await expect(editor(nextRow.locator('td.cell-name'))).toHaveCount(1);
   await page.keyboard.press('Escape');
 
   expect((await stored(page, 'deals', second.id)).amount).toBe(2);
@@ -195,7 +205,9 @@ test('arrows move between cells and Enter starts an edit', async ({ page }) => {
   await expect(cell(page, name, 'closeDate')).toBeFocused();
 });
 
-test('a failed save shows the error and keeps the typed value', async ({ page }) => {
+test('a refused save rings the cell, shows the message under it, and Esc restores', async ({
+  page,
+}) => {
   const name = `Denied ${stamp()}`;
   const deal = await create(page, 'deals', { name, amount: 10, stage: 'lead' });
 
@@ -207,8 +219,16 @@ test('a failed save shows the error and keeps the typed value', async ({ page })
       route.request().method() === 'PATCH'
         ? route.fulfill({
             contentType: 'application/json',
-            json: { errors: [{ message: 'You are not allowed to perform this action.' }] },
-            status: 403,
+            json: {
+              errors: [
+                {
+                  data: { errors: [{ message: 'Amount is too high.', path: 'amount' }] },
+                  message: 'The following field is invalid: Amount',
+                  name: 'ValidationError',
+                },
+              ],
+            },
+            status: 400,
           })
         : route.fallback(),
   );
@@ -220,13 +240,88 @@ test('a failed save shows the error and keeps the typed value', async ({ page })
   await page.keyboard.type('99');
   await page.keyboard.press('Enter');
 
-  await expect(page.getByText('You are not allowed to perform this action.')).toBeVisible();
+  const message = page.locator('.fb-cell-popover[role="alert"]');
+
+  await expect(message).toHaveText('Amount is too high.');
+  await expect(amount).toHaveAttribute('data-cell-error', '');
   await expect(editor(amount).locator('input')).toHaveValue('99');
+  await expect(editor(amount)).toHaveCSS('box-shadow', /rgb/);
+
+  const cellBox = await amount.boundingBox();
+  const messageBox = await message.boundingBox();
+
+  expect(Math.abs((messageBox?.x ?? 0) - (cellBox?.x ?? 0))).toBeLessThan(2);
+  expect(
+    (messageBox?.y ?? 0) - ((cellBox?.y ?? 0) + (cellBox?.height ?? 0)),
+  ).toBeGreaterThanOrEqual(0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(editor(amount)).toHaveCount(0);
+  await expect(message).toHaveCount(0);
   await expect(amount).toContainText('$10.00');
   expect((await stored(page, 'deals', deal.id)).amount).toBe(10);
+});
+
+test('offline, a cell says it is not saved and Retry saves once back online', async ({ page }) => {
+  const name = `Offline ${stamp()}`;
+  const deal = await create(page, 'deals', { name, amount: 10, stage: 'lead' });
+
+  await openDeals(page, name);
+
+  const amount = cell(page, name, 'amount');
+
+  await amount.click();
+  await expect(editor(amount).locator('input')).toBeFocused();
+  await page.context().setOffline(true);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('42');
+  await page.keyboard.press('Enter');
+
+  const message = page.locator('.fb-cell-popover[role="alert"]');
+
+  await expect(message).toContainText('Not saved — offline.');
+  await expect(editor(amount).locator('input')).toHaveValue('42');
+
+  await page.context().setOffline(false);
+  await page.waitForFunction(() => navigator.onLine);
+  await message.getByRole('button', { name: 'Retry' }).click();
+  await expect.poll(async () => (await stored(page, 'deals', deal.id)).amount).toBe(42);
+  await expect(message).toHaveCount(0);
+});
+
+test('a saving cell shows a spinner at its right edge until the rows refresh', async ({ page }) => {
+  const name = `Spinner ${stamp()}`;
+
+  await create(page, 'deals', { name, amount: 10, stage: 'lead' });
+  await openDeals(page, name);
+
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await page.route(
+    (url) => url.pathname.startsWith('/collections/deals'),
+    async (route) => {
+      if (route.request().headers().rsc === '1') await held;
+      await route.fallback();
+    },
+  );
+
+  const amount = cell(page, name, 'amount');
+
+  await amount.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('11');
+  await page.keyboard.press('Enter');
+
+  const spinner = amount.locator('.fb-cell-editor__spinner');
+
+  await expect(spinner).toBeVisible();
+  await expect(spinner).toHaveCSS('width', '12px');
+  release();
+  await expect(spinner).toHaveCount(0, { timeout: 10_000 });
 });
 
 test('clicking elsewhere saves, and the open panel shows the new value', async ({ page }) => {
@@ -280,7 +375,7 @@ test('select-all pressed while the editor loads selects the old value', async ({
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).amount).toBe(321);
 });
 
-test('selection, the row link and plain cells never start an edit', async ({ page }) => {
+test('selection, the title link and plain cells never start an edit on click', async ({ page }) => {
   const name = `Plain ${stamp()}`;
 
   await create(page, 'tasks', { title: name, status: 'todo' });
@@ -290,7 +385,7 @@ test('selection, the row link and plain cells never start an edit', async ({ pag
 
   await row.locator('td.cell-_select input[type="checkbox"]').check();
   await expect(page.locator('.fb-cell-editor')).toHaveCount(0);
-  await expect(row.locator('td.cell-title')).not.toHaveAttribute('data-cell-edit');
+  await expect(row.locator('td.cell-title')).toHaveAttribute('data-cell-edit-click', 'false');
   await expect(row.locator('td.cell-deal')).not.toHaveAttribute('data-cell-edit');
   await expect(row.locator('td.cell-status')).toHaveAttribute('data-cell-edit', 'status');
 
@@ -385,9 +480,7 @@ test('a checkbox column the view does not edit shows a read-only checkbox', asyn
 
 async function pickPriority(page: Page, target: Locator, label: string) {
   await target.click();
-  await expect(page.locator('.rs__menu')).toBeVisible();
-  await page.locator('.rs__menu .rs__option', { hasText: label }).click();
-  await page.keyboard.press('Enter');
+  await menu(page).getByRole('option', { name: label }).click();
   await expect(editor(target)).toHaveCount(0);
 }
 
@@ -415,9 +508,7 @@ test('a cell edit on the record open in the panel with unsaved edits asks first'
 
   await priority.click();
   await modal.getByRole('button', { name: 'Leave anyway' }).click();
-  await expect(page.locator('.rs__menu')).toBeVisible();
-  await page.locator('.rs__menu .rs__option', { hasText: 'High' }).click();
-  await page.keyboard.press('Enter');
+  await menu(page).getByRole('option', { name: 'High' }).click();
 
   await expect.poll(async () => (await stored(page, 'tasks', task.id)).priority).toBe('high');
   await expect(notes).toHaveValue('old');
@@ -450,8 +541,7 @@ test('saving a cell keeps the row selected', async ({ page }) => {
 async function shootEditing(page: Page, target: Locator, file: string, open?: Locator) {
   await target.scrollIntoViewIfNeeded();
   await target.click();
-  await expect(editor(target).locator('input').first()).toBeFocused();
-  if (open) await expect(open).toBeVisible();
+  await expect((open ?? editor(target)).locator('input').first()).toBeFocused();
   await page.screenshot({ animations: 'disabled', path: path.join(shots, file) });
 }
 
@@ -482,8 +572,7 @@ test('shoots the deals list editing a money and a select cell', async ({ page })
       await page.keyboard.press('Escape');
       await expect(editor(amount)).toHaveCount(0);
 
-      await shootEditing(page, stage, `deals-cell-edit-stage-${suffix}`, page.locator('.rs__menu'));
-      await page.keyboard.press('Escape');
+      await shootEditing(page, stage, `deals-cell-edit-stage-${suffix}`, menu(page));
       await page.keyboard.press('Escape');
       await expect(editor(stage)).toHaveCount(0);
     }
@@ -498,10 +587,16 @@ test('a cell edit offers Undo, which puts the old value back', async ({ page }) 
 
   const stage = cell(page, name, 'stage');
   await stage.click();
+
+  await expect(menu(page).getByRole('option', { name: 'Lead' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
   await page.keyboard.type('Won');
-  await expect(page.locator('.rs__menu')).toContainText('Won');
+  await expect(menu(page).getByRole('option')).toHaveText(['Won']);
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
+  await expect(stage).toBeFocused();
 
   const toast = page.locator('.payload-toast-item.fb-undo-toast', {
     hasText: 'Stage changed to Won',
@@ -511,4 +606,152 @@ test('a cell edit offers Undo, which puts the old value back', async ({ page }) 
   await expect.poll(async () => (await stored(page, 'deals', deal.id)).stage).toBe('lead');
   await expect(stage).toContainText('Lead');
   await expect(toast).toHaveCount(0);
+});
+
+test('the title opens the record, its pencil renames, and Space opens the panel', async ({
+  page,
+}) => {
+  const name = `Title ${stamp()}`;
+  const task = await create(page, 'tasks', { title: name });
+
+  await openTasks(page, name);
+
+  const title = cell(page, name, 'title');
+  const link = title.getByRole('link', { name });
+
+  await expect(link).toHaveAttribute('href', new RegExp(`/collections/tasks/${task.id}$`));
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`[?&]record=${task.id}`));
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await expect(editor(title)).toHaveCount(0);
+  await openTasks(page, name);
+
+  await title.hover();
+  await page.getByRole('button', { name: 'Rename' }).click();
+  await expect(editor(title).locator('input')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(`${name} renamed`);
+  await page.keyboard.press('Enter');
+
+  await expect
+    .poll(async () => (await stored(page, 'tasks', task.id)).title)
+    .toBe(`${name} renamed`);
+
+  const renamed = cell(page, `${name} renamed`, 'title');
+
+  await expect(renamed).toBeFocused();
+  await page.keyboard.press('F2');
+  await expect(editor(renamed).locator('input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor(renamed)).toHaveCount(0);
+
+  await page.keyboard.press(' ');
+  await expect(page).toHaveURL(new RegExp(`[?&]record=${task.id}`));
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+});
+
+test('a select cell menu stays inside the viewport and typing filters it', async ({ page }) => {
+  const name = `Menu ${stamp()}`;
+
+  await create(page, 'tasks', { title: name, priority: 'low' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTasks(page, name);
+
+  const priority = cell(page, name, 'priority');
+
+  await priority.scrollIntoViewIfNeeded();
+  await priority.click();
+  await expect(menu(page).getByRole('option')).toHaveText(['Low', 'Medium', 'High', 'No value']);
+
+  const box = await menu(page).boundingBox();
+
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+
+  await page.keyboard.type('hi');
+  await expect(menu(page).getByRole('option')).toHaveText(['High']);
+  await page.keyboard.press('Escape');
+  await expect(editor(priority)).toHaveCount(0);
+
+  await priority.focus();
+  await page.keyboard.type('me');
+  await expect(menu(page).getByRole('option')).toHaveText(['Medium']);
+  await page.keyboard.press('Enter');
+  await expect(priority).toContainText('Medium');
+});
+
+test('a date cell menu hangs from its cell inside the viewport, above it in the bottom row', async ({
+  page,
+}) => {
+  const name = `DateMenu ${stamp()}`;
+  const deal = await create(page, 'deals', { name, amount: 1, stage: 'lead' });
+
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await prepareView(page);
+  await page.goto('/collections/deals?groupBy=&limit=50');
+
+  const rows = page.locator('.fb-list-grid tbody tr');
+  const dateMenu = page.locator('.fb-date-menu');
+
+  const open = async (row: Locator) => {
+    const target = row.locator('td.cell-closeDate');
+
+    await target.scrollIntoViewIfNeeded();
+    await target.click();
+    await expect(dateMenu).toBeVisible();
+
+    const boxes = { cell: (await target.boundingBox())!, menu: (await dateMenu.boundingBox())! };
+
+    expect(boxes.menu.x).toBeGreaterThanOrEqual(0);
+    expect(boxes.menu.y).toBeGreaterThanOrEqual(0);
+    expect(boxes.menu.x + boxes.menu.width).toBeLessThanOrEqual(1600);
+    expect(boxes.menu.y + boxes.menu.height).toBeLessThanOrEqual(1000);
+    expect(Math.abs(boxes.menu.x - boxes.cell.x)).toBeLessThanOrEqual(2);
+    await page.keyboard.press('Escape');
+    await expect(dateMenu).toHaveCount(0);
+
+    return boxes;
+  };
+
+  const top = await open(rows.first());
+
+  expect(top.menu.y).toBeGreaterThanOrEqual(top.cell.y + top.cell.height);
+
+  const bottom = await open(rows.last());
+
+  expect(bottom.menu.y + bottom.menu.height).toBeLessThanOrEqual(bottom.cell.y);
+
+  await openDeals(page, name);
+
+  const closeDate = cell(page, name, 'closeDate');
+
+  await closeDate.click();
+  await dateMenu.getByRole('button', { name: 'Tomorrow' }).click();
+  await expect(dateMenu).toHaveCount(0);
+  await expect(closeDate).toBeFocused();
+  await expect
+    .poll(async () => String((await stored(page, 'deals', deal.id)).closeDate))
+    .toBe('2026-06-16T12:00:00.000Z');
+});
+
+test('Cmd or Ctrl and a click on a title opens the record page', async ({ page }) => {
+  const name = `CmdClick ${stamp()}`;
+  const task = await create(page, 'tasks', { title: name });
+
+  await openTasks(page, name);
+
+  const popup = page.context().waitForEvent('page');
+
+  await cell(page, name, 'title')
+    .getByRole('link', { name })
+    .click({ modifiers: ['ControlOrMeta'] });
+
+  const opened = await popup;
+
+  await expect(opened).toHaveURL(new RegExp(`/collections/tasks/${task.id}$`));
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  await opened.close();
 });
