@@ -35,6 +35,14 @@ vi.mock('../../../../../packages/ui/src/admin/elements/Nav/renderNavIcon.js', ()
   renderNavIcon: mocks.renderNavIcon,
 }));
 
+vi.mock('../../../../../packages/ui/src/admin/views/controls/CreateRecordButton.client.js', () => ({
+  CreateRecordButton: ({ id, label }: { id: string; label: string }) => (
+    <button id={id} type="button">
+      {label}
+    </button>
+  ),
+}));
+
 vi.mock('../../../../../packages/ui/src/admin/views/ResetViewMenuItem.client.js', () => ({
   ResetViewMenuItem: ({ viewSlug }: { viewSlug: string }) => <button>Reset {viewSlug}</button>,
 }));
@@ -137,20 +145,20 @@ describe('buildFrameSlots', () => {
     expect(tabs.filter(({ active }) => active)).toHaveLength(1);
   });
 
-  it('puts the toolbar and then the CreateButton in the toolbar, with the slot props', () => {
-    const { hasCreateButton, Toolbar } = buildFrameSlots(
+  it('renders the toolbar items with the slot props, and the CreateButton as its own slot', () => {
+    const { CreateButton, hasCreateButton, Toolbar } = buildFrameSlots(
       args({ CreateButton: './Create', toolbar: ['./One', './Two'] }),
     );
 
     const toolbar = show(Toolbar);
+    const create = show(CreateButton);
 
     expect(hasCreateButton).toBe(true);
     expect(toolbar.getAllByRole('button').map((node) => node.textContent)).toEqual([
       './One',
       './Two',
-      './Create',
     ]);
-    expect(toolbar.getByText('./Create').parentElement?.className).toBe('fb-create-button');
+    expect(create.getByText('./Create').parentElement?.className).toBe('fb-create-button');
     expect(JSON.parse(toolbar.getByText('./One').dataset.props!)).toEqual({
       collectionSlug: 'deals',
       hasCreatePermission: true,
@@ -159,22 +167,28 @@ describe('buildFrameSlots', () => {
     });
   });
 
-  it("uses Payload's empty state with the CreateButton, so it shows once there and once in the toolbar", () => {
-    const { NoResults, Toolbar } = buildFrameSlots(args({ CreateButton: './Create' }));
+  it("uses Payload's empty state with the CreateButton", () => {
+    const { NoResults } = buildFrameSlots(args({ CreateButton: './Create' }));
     const empty = show(NoResults);
 
-    expect(show(Toolbar).getAllByRole('button', { name: './Create' })).toHaveLength(1);
     expect(empty.getAllByRole('button', { name: './Create' })).toHaveLength(1);
     expect(empty.getByRole('heading').textContent).toBe('general:noResultsFound');
   });
 
-  it('links the empty state to the create page without a CreateButton', () => {
-    const { NoResults, Toolbar } = buildFrameSlots(args());
+  it('puts the create button named for the record in the empty state without a CreateButton', () => {
+    const { CreateButton, NoResults, Toolbar } = buildFrameSlots(args());
+    const create = show(NoResults).getByRole('button');
 
     expect(Toolbar).toBeUndefined();
-    expect(show(NoResults).getByRole('link').getAttribute('href')).toBe(
-      '/admin/collections/deals/create',
-    );
+    expect(CreateButton).toBeUndefined();
+    expect(create.id).toBe('empty-create');
+    expect(create.textContent).toContain('general:newLabel');
+  });
+
+  it('leaves the empty state without a create button when the user cannot create', () => {
+    const { NoResults } = buildFrameSlots(args({ hasCreatePermission: false }));
+
+    expect(show(NoResults).queryByRole('button')).toBeNull();
   });
 
   it("renders the view's own NoResults instead", () => {
@@ -187,31 +201,32 @@ describe('buildFrameSlots', () => {
   });
 
   it('keeps the CreateButton and the reset item out of the trash page', () => {
-    const { listMenuItems, NoResults, Toolbar } = buildFrameSlots(
+    const { CreateButton, NoResults, Toolbar, viewMenuItems } = buildFrameSlots(
       args({ CreateButton: './Create', toolbar: ['./One'], viewType: 'trash' }),
     );
 
     expect(show(Toolbar).getByRole('button').textContent).toBe('./One');
+    expect(CreateButton).toBeUndefined();
     expect(show(NoResults).queryByRole('button')).toBeNull();
-    expect(listMenuItems).toEqual([]);
+    expect(viewMenuItems).toEqual([]);
   });
 
   it('ends the view menu with Reset to default', () => {
-    const { listMenuItems } = buildFrameSlots(args({ view: args().runtime[1] }));
+    const { viewMenuItems } = buildFrameSlots(args({ view: args().runtime[1] }));
 
-    expect(show(listMenuItems).getByRole('button').textContent).toBe('Reset board');
+    expect(show(viewMenuItems).getByRole('button').textContent).toBe('Reset board');
   });
 
   it("renders the view's menu items before Reset, but leaves them to Payload's list view with skipLayoutSlots", () => {
     const board = { ...args().runtime[1], components: { menuItems: ['./Menu'] } };
 
     expect(
-      show(buildFrameSlots(args({ view: board })).listMenuItems)
+      show(buildFrameSlots(args({ view: board })).viewMenuItems)
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['./Menu', 'Reset board']);
     expect(
-      show(buildFrameSlots({ ...args({ view: board }), skipLayoutSlots: true }).listMenuItems)
+      show(buildFrameSlots({ ...args({ view: board }), skipLayoutSlots: true }).viewMenuItems)
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Reset board']);
@@ -219,8 +234,8 @@ describe('buildFrameSlots', () => {
 
   it('gives a custom view, which saves no setup, no reset item', () => {
     const view = { component: './Map#Map', slug: 'map', type: 'custom' as const };
-    const { listMenuItems } = buildFrameSlots(args({ view }));
+    const { viewMenuItems } = buildFrameSlots(args({ view }));
 
-    expect(listMenuItems).toEqual([]);
+    expect(viewMenuItems).toEqual([]);
   });
 });

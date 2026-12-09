@@ -148,7 +148,7 @@ test('puts the tabs that do not fit into a More menu, and keeps the chosen one i
   );
   await expect(tabs(page).getByRole('link')).toHaveText(['Calendar']);
 
-  await narrow.evaluate((element) => element.remove());
+  await narrow.evaluate((element) => element.parentNode?.removeChild(element));
   await expect(tabs(page).getByRole('link')).toHaveText(['List', 'Board', 'Calendar']);
   await expect(more).toHaveCount(0);
 });
