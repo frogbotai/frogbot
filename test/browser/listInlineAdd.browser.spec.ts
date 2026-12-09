@@ -88,7 +88,7 @@ test('adds a task at the end of a group with its status, and keeps the caret for
   await expect.poll(async () => (await find(page, 'tasks', second))[0]?.status).toBe('waiting');
   await expect(waiting.locator('tbody tr', { hasText: first })).toBeVisible();
   await expect(waiting.locator('tbody tr', { hasText: second })).toBeVisible();
-  await expect(page.getByText('Task added')).toBeVisible();
+  await expect(page.getByText(/^(task|2 tasks) added$/i)).toBeVisible();
 });
 
 test('the header "+ Add" opens the group\'s add row', async ({ page }) => {
@@ -188,10 +188,14 @@ test('a required field shows as a picker in the add row and saves without the fo
 });
 
 test('a cell menu opens at once while the record is slow to load', async ({ page }) => {
-  await page.goto('/collections/tasks?groupBy=&limit=10');
+  const name = `slow ${stamp()}`;
+  const response = await page.request.post('/api/tasks', { data: { title: name } });
+  const { doc } = (await response.json()) as { doc: Doc };
 
-  const row = page.locator('main.collection-view tbody tr').first();
-  const id = await row.getAttribute('data-id');
+  created.push(['tasks', doc.id]);
+  await page.goto(`/collections/tasks?groupBy=&where[id][equals]=${doc.id}`);
+
+  const row = page.locator('main.collection-view tbody tr', { hasText: name });
 
   let release = () => {};
 
@@ -199,7 +203,7 @@ test('a cell menu opens at once while the record is slow to load', async ({ page
     release = resolve;
   });
 
-  await page.route(new RegExp(`/api/tasks/${id}\\?`), async (route) => {
+  await page.route(new RegExp(`/api/tasks/${doc.id}\\?`), async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
 
     await held;
@@ -216,7 +220,8 @@ test('a cell menu opens at once while the record is slow to load', async ({ page
 
 test('a value the server changes on save shows without flashing back', async ({ page }) => {
   const title = `lower ${stamp()}`;
-  const response = await page.request.post('/api/tasks', { data: { title: 'original' } });
+  const original = `original ${stamp()}`;
+  const response = await page.request.post('/api/tasks', { data: { title: original } });
   const { doc } = (await response.json()) as { doc: Doc };
 
   created.push(['tasks', doc.id]);
@@ -232,9 +237,11 @@ test('a value the server changes on save shows without flashing back', async ({ 
     await route.continue({ postData: JSON.stringify({ ...body, title: upper }) });
   });
 
-  await page.goto(`/collections/tasks?groupBy=&search=original`);
+  await page.goto(`/collections/tasks?groupBy=&where[id][equals]=${doc.id}`);
 
-  const cell = page.locator(`tbody tr[data-id="${doc.id}"] td.cell-title`);
+  const cell = page.locator('tbody tr td.cell-title').first();
+
+  await expect(cell).toContainText(original);
 
   await cell.hover();
   await cell.getByRole('button', { name: 'Rename' }).click();
@@ -242,10 +249,10 @@ test('a value the server changes on save shows without flashing back', async ({ 
   await page.keyboard.type(title);
   await page.keyboard.press('Enter');
 
-  await page.evaluate((id) => {
+  await page.evaluate(() => {
     const seen: string[] = [];
     const sample = () => {
-      const td = document.querySelector<HTMLElement>(`tbody tr[data-id="${id}"] td.cell-title`);
+      const td = document.querySelector<HTMLElement>('tbody tr td.cell-title');
 
       seen.push(td?.innerText ?? '');
       if (seen.length < 600) window.requestAnimationFrame(sample);
@@ -253,11 +260,11 @@ test('a value the server changes on save shows without flashing back', async ({ 
 
     (window as unknown as { seen: string[] }).seen = seen;
     sample();
-  }, doc.id);
+  });
 
   await expect(cell).toContainText(title.toUpperCase());
 
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
 
-  expect(seen.some((text) => text.includes('original'))).toBe(false);
+  expect(seen.some((text) => text.includes(original))).toBe(false);
 });

@@ -55,7 +55,8 @@ export type GroupSectionProps = {
  * One group of the grouped list, in Payload's table section: a header with a collapse chevron,
  * the label, the count, the group's selection and page controls, and "+ Add" prefilled with the
  * group's value. An expanded group ends with an add row that saves in place; the header's "+ Add"
- * opens it, or the create form while the group is collapsed or adds nothing inline. Collapsing is saved per user per view. Selecting across pages is off, because
+ * opens it, or the create form while the group is collapsed or adds nothing inline. Collapsing
+ * is saved per user per view. Selecting across pages is off, because
  * Payload's bulk delete would drop the group's filter and delete matching rows in every group.
  */
 export function GroupSection({

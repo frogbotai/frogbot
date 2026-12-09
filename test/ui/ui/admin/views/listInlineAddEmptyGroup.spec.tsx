@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GroupSection } from '../../../../../packages/ui/src/admin/views/List/GroupSection.client.js';
+import {
+  GroupSection,
+  type GroupSectionProps,
+} from '../../../../../packages/ui/src/admin/views/List/GroupSection.client.js';
 import { InlineAddRows } from '../../../../../packages/ui/src/admin/views/List/InlineAdd.client.js';
 
 vi.mock('@payloadcms/ui', () => {
@@ -54,7 +57,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/records/recordLabels.js', ()
 
 const setup = { data: { status: 'todo' }, form: false, pickers: [], titlePath: 'title' };
 
-const props = {
+const props: Omit<GroupSectionProps, 'count'> = {
   canCreate: true,
   collapsed: false,
   collectionSlug: 'tasks',
@@ -65,7 +68,8 @@ const props = {
   prefill: { status: 'todo' },
   tableId: 't',
   viewType: 'list',
-} as never;
+  where: {},
+};
 
 const table = (
   <div className="table">
@@ -93,7 +97,7 @@ describe('empty group add row', () => {
       ),
     );
 
-    const view = render(<GroupSection {...(props as object)} count={0} />);
+    const view = render(<GroupSection {...props} count={0} />);
     const input = screen.getByRole('textbox');
 
     fireEvent.change(input, { target: { value: 'First' } });

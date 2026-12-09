@@ -11,6 +11,8 @@ import { getPath } from '../cells.js';
 import { newRecordData, type WhereDefaultField } from '../groups/whereDefaults.js';
 import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 
+const SYSTEM_PATHS = new Set(['createdAt', 'id', 'updatedAt']);
+
 /** How a list or group's add row creates a record, decided on the server. */
 export type InlineAddSetup = {
   /** The new record's data from the filters and the group, before the typed title. */
@@ -75,6 +77,8 @@ export function resolveInlineAdd({
   }
 
   const field = (path: string): WhereDefaultField => {
+    if (SYSTEM_PATHS.has(path)) return undefined;
+
     const found = resolveFieldAtPath<Field>(collectionConfig.fields, path)?.field;
 
     if (!found || !fieldAffectsData(found) || fieldIsVirtual(found)) return undefined;

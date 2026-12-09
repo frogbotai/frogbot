@@ -38,6 +38,18 @@ describe('resolveInlineAdd', () => {
     expect(setup.data).toEqual({ priority: 'high', status: 'todo' });
   });
 
+  it('never copies the id or timestamps a filter names', () => {
+    const setup = resolve({
+      extra: [
+        { name: 'id', type: 'number' },
+        { name: 'createdAt', type: 'date' },
+      ],
+      where: { and: [{ id: { equals: 7 } }, { createdAt: { equals: '2026-01-01' } }] },
+    })!();
+
+    expect(setup.data).toEqual({});
+  });
+
   it('shows an empty required relationship as a picker, and drops it once a filter fills it', () => {
     expect(resolve()!().pickers).toEqual(['project']);
     expect(resolve({ where: { project: { equals: 3 } } })!().pickers).toEqual([]);

@@ -70,13 +70,11 @@ export const cellDrafts: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     views: [
-      { type: 'list', defaultFields: ['title', 'note', 'extra'], editable: ['note', 'extra'] },
       {
         type: 'list',
-        defaultFields: ['title', 'note'],
-        filter: { note: { equals: 'starred' } },
-        label: 'Starred',
-        slug: 'starred',
+        defaultFields: ['title', 'note', 'extra'],
+        editable: ['note', 'extra'],
+        filter: { or: [{ title: { exists: true } }, { note: { equals: 'starred' } }] },
       },
     ],
   },
