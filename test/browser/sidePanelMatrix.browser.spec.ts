@@ -265,7 +265,7 @@ test.describe('push or overlay', () => {
     expect(await view.evaluate((node) => getComputedStyle(node).paddingRight)).toBe('0px');
     expect(await panel(page).evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe('none');
 
-    await page.locator('main.collection-view .list-header__title').click();
+    await view.click({ position: { x: 4, y: 4 } });
     await expect(panel(page)).toHaveCount(0);
   });
 
