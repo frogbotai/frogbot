@@ -26,11 +26,14 @@ function Row({ days, row, ticks }: { days: number; row: 'bottom' | 'top'; ticks:
  * the track scrolls, the narrower one below with the today pill and the hovered bar's days.
  */
 export function TimelineScale({
+  active = false,
   days,
   hovered,
   now,
   ticks,
 }: {
+  /** Tints `hovered` more strongly, as while a drag or a create is under way. */
+  active?: boolean;
   days: number;
   /** The hovered bar's first and last day, tinted in the header. */
   hovered?: { first: number; last: number };
@@ -46,6 +49,7 @@ export function TimelineScale({
         <span
           aria-hidden="true"
           className="frog-timeline__scale-hover"
+          data-active={active ? '' : undefined}
           style={{
             left: percent(hovered.first, days),
             width: percent(hovered.last - hovered.first + 1, days),

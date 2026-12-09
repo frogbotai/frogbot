@@ -50,6 +50,9 @@ function renderTimeline(props: Partial<TimelineProps<Task>> = {}) {
 const bar = (title: string) =>
   screen.getByText(title).closest<HTMLElement>('.frog-timeline__bar') as HTMLElement;
 
+const dayOf = (title: string) =>
+  (Number(/translateX\(([-\d.]+)px\)/.exec(bar(title).style.transform)?.[1]) - 2) / DAY_WIDTH;
+
 const edgeOf = (title: string, edge: 'end' | 'start') =>
   bar(title).querySelector<HTMLElement>(`[data-edge="${edge}"]`) as HTMLElement;
 
@@ -91,18 +94,23 @@ afterEach(() => {
 describe('timeline UI', () => {
   it('draws one band per group with bars on their days, stacking overlaps', () => {
     const { container } = renderTimeline();
-    const labels = [...container.querySelectorAll('.frog-timeline__band-label')].map(
-      (label) => label.textContent,
-    );
+    const labels = [...container.querySelectorAll('.frog-timeline__band-label')].map((label) => [
+      label.querySelector('.frog-timeline__band-name')?.textContent,
+      label.querySelector('.frog-timeline__band-count')?.textContent,
+    ]);
 
-    expect(labels).toEqual(['Website', 'Mobile', 'Ops']);
+    expect(labels).toEqual([
+      ['Website', '2'],
+      ['Mobile', '1'],
+      ['Ops', '0'],
+    ]);
     expect(screen.getByText('Jun 14 – Jul 4, 2026')).toBeTruthy();
 
-    expect(bar('Write copy').style.left).toBe(`${(1 / 21) * 100}%`);
-    expect(bar('Write copy').style.width).toBe('calc(19.0476% - 4px)');
+    expect(dayOf('Write copy')).toBe(1);
+    expect(bar('Write copy').style.width).toBe(`${4 * DAY_WIDTH - 4}px`);
     expect(bar('Design pricing').style.top).not.toBe(bar('Write copy').style.top);
-    expect(bar('Invite testers').style.left).toBe(`${(10 / 21) * 100}%`);
-    expect(bar('Invite testers').style.width).toBe('calc(4.7619% - 4px)');
+    expect(dayOf('Invite testers')).toBe(10);
+    expect(bar('Invite testers').style.width).toBe(`${DAY_WIDTH - 4}px`);
     expect(screen.queryByText('No dates')).toBeNull();
 
     const ops = container.querySelector('[data-band="ops"]') as HTMLElement;
@@ -117,7 +125,7 @@ describe('timeline UI', () => {
     const line = container.querySelector<HTMLElement>('.frog-timeline__now');
 
     expect(line?.style.left).toBe(`${(3.5 / 21) * 100}%`);
-    expect(line?.style.gridRow).toBe('2 / 5');
+    expect(line?.style.gridRow).toBe('2 / 8');
     expect(container.querySelectorAll('.frog-timeline__today')).toHaveLength(1);
 
     unmount();
@@ -328,7 +336,7 @@ describe('timeline UI', () => {
       end: '2026-06-21T17:00:00.000Z',
       start: '2026-06-18T17:00:00.000Z',
     });
-    expect(bar('Write copy').style.left).toBe(`${(4 / 21) * 100}%`);
+    expect(dayOf('Write copy')).toBe(4);
 
     fireEvent.click(bar('Write copy'));
 
@@ -360,7 +368,7 @@ describe('timeline UI', () => {
     });
 
     expect(onMove).toHaveBeenCalledTimes(1);
-    expect(bar('Write copy').style.left).toBe(`${(1 / 21) * 100}%`);
+    expect(dayOf('Write copy')).toBe(1);
   });
 
   it('resizes from either edge and fills in a missing start', async () => {
@@ -528,5 +536,146 @@ describe('timeline UI', () => {
     const { container } = renderTimeline({ items, ordered: true });
 
     expect(viewRecordIds(container)).toEqual(['early', 'late', 'mobile']);
+  });
+});
+
+describe('timeline bands and windowing (312, 313)', () => {
+  it('folds a band to a strip of its bars, keeps its count, and unfolds from the strip', () => {
+    const onToggleBand = vi.fn();
+    const { container } = renderTimeline({ collapsed: ['web'], onToggleBand });
+    const web = container.querySelector('[data-band="web"]') as HTMLElement;
+
+    expect(web.style.height).toBe('32px');
+    expect(within(web).queryAllByRole('button')).toHaveLength(0);
+    expect(web.querySelectorAll('.frog-timeline__density')).toHaveLength(2);
+    expect(screen.queryByText('Write copy')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Expand Website' }).getAttribute('aria-expanded'),
+    ).toBe('false');
+    expect(
+      container.querySelector('.frog-timeline__band-label--collapsed .frog-timeline__band-count')
+        ?.textContent,
+    ).toBe('2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Mobile' }));
+    fireEvent.click(web);
+
+    expect(onToggleBand.mock.calls).toEqual([
+      ['mobile', true],
+      ['web', false],
+    ]);
+  });
+
+  it('counts done records as done/total when given isDone', () => {
+    const { container } = renderTimeline({ isDone: (task) => task.id === 'copy' });
+
+    expect(container.querySelector('.frog-timeline__band-count')?.textContent).toBe('1/2');
+  });
+
+  it('draws no chevrons without onToggleBand, and no fold for an unlabeled timeline', () => {
+    renderTimeline();
+
+    expect(screen.queryByRole('button', { name: /Collapse/ })).toBeNull();
+  });
+
+  it('resizes the band column between 160 and 480px and resets on double-click', () => {
+    const onBandWidth = vi.fn();
+    const { container } = renderTimeline({ bandWidth: 240, onBandWidth });
+    const handle = container.querySelector('.frog-timeline__band-resizer') as HTMLElement;
+    const section = container.querySelector('.frog-timeline') as HTMLElement;
+
+    expect(section.style.getPropertyValue('--frog-timeline-band-width')).toBe('240px');
+
+    pointer(handle, 'pointerdown', 240);
+    pointer(window, 'pointermove', 900);
+
+    expect(section.style.getPropertyValue('--frog-timeline-band-width')).toBe('480px');
+
+    pointer(window, 'pointerup', 900);
+    pointer(handle, 'pointerdown', 240);
+    pointer(window, 'pointermove', 20);
+    pointer(window, 'pointerup', 20);
+    fireEvent.doubleClick(handle);
+
+    expect(onBandWidth.mock.calls).toEqual([[480], [160], [undefined]]);
+  });
+
+  it('saves nothing and puts the width back when a band column drag is cancelled', () => {
+    const onBandWidth = vi.fn();
+    const { container } = renderTimeline({ bandWidth: 240, onBandWidth });
+    const handle = container.querySelector('.frog-timeline__band-resizer') as HTMLElement;
+    const section = container.querySelector('.frog-timeline') as HTMLElement;
+
+    pointer(handle, 'pointerdown', 240);
+    pointer(window, 'pointermove', 400);
+    pointer(window, 'pointercancel', 400);
+
+    expect(onBandWidth).not.toHaveBeenCalled();
+    expect(section.style.getPropertyValue('--frog-timeline-band-width')).toBe('240px');
+  });
+
+  it('renders nothing new while a drag stays inside the same day, including its first move', async () => {
+    const renderBar = vi.fn((task: Task) => task.title);
+
+    renderTimeline({ onMove: vi.fn(), renderBar });
+
+    pointer(bar('Write copy'), 'pointerdown', 100);
+
+    const after = renderBar.mock.calls.length;
+
+    act(() => pointer(window, 'pointermove', 110));
+
+    expect(bar('Write copy').classList).toContain('frog-timeline__bar--dragging');
+
+    act(() => {
+      pointer(window, 'pointermove', 115);
+      pointer(window, 'pointermove', 120);
+      pointer(window, 'pointermove', 124);
+    });
+
+    expect(renderBar.mock.calls.length).toBe(after);
+
+    act(() => pointer(window, 'pointermove', 100 + DAY_WIDTH));
+
+    expect(renderBar.mock.calls.length).toBeGreaterThan(after);
+
+    await act(async () => {
+      pointer(window, 'pointerup', 100 + DAY_WIDTH);
+      await Promise.resolve();
+    });
+
+    expect(bar('Write copy').classList).not.toContain('frog-timeline__bar--dragging');
+  });
+
+  it('draws only the rows near the screen once the scroll box has a size', () => {
+    const many: Task[] = Array.from({ length: 80 }, (_, index) => ({
+      band: 'web',
+      end: '2026-06-20T12:00:00.000Z',
+      id: `t${index}`,
+      start: '2026-06-15T12:00:00.000Z',
+      title: `Task ${index}`,
+    }));
+
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('frog-timeline__scroll') ? 300 : 0;
+    });
+
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('frog-timeline__scroll') ? 1200 : 0;
+    });
+
+    const { container } = renderTimeline({ items: many });
+    const drawn = container.querySelectorAll('.frog-timeline__bar').length;
+
+    expect(drawn).toBeGreaterThan(10);
+    expect(drawn).toBeLessThan(40);
+    expect(container.querySelector('.frog-timeline__band-count')?.textContent).toBe('80');
+    expect((container.querySelector('[data-band="web"]') as HTMLElement).style.height).toBe(
+      `${80 * 32 + 12}px`,
+    );
   });
 });

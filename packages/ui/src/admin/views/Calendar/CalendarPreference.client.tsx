@@ -1,12 +1,15 @@
 'use client';
 
-import { usePreferences } from '@payloadcms/ui';
+import { useServerFunctions } from '@payloadcms/ui';
 import { useCallback, useEffect } from 'react';
 
-import { getViewPreferenceUpdate } from '../preferences.js';
+import { getViewPreferenceKey, patchPreference } from '../preferences.js';
 import type { CalendarPreferenceValue } from './data.js';
 
-/** Saves the date and zoom a calendar or timeline was opened at from the URL, for its next visit. */
+/**
+ * Saves the date and zoom a calendar or timeline was opened at from the URL, for its next visit.
+ * It patches only those keys, so the timeline's folded bands and band width stay as they are.
+ */
 export function CalendarPreference({
   collectionSlug,
   date,
@@ -18,43 +21,36 @@ export function CalendarPreference({
   mode?: CalendarPreferenceValue['mode'];
   viewSlug: string;
 }) {
-  const { getPreference, setPreference } = usePreferences();
+  const { serverFunction } = useServerFunctions();
 
   useEffect(() => {
     if (date === undefined && mode === undefined) return;
-    const [key, value] = getViewPreferenceUpdate<CalendarPreferenceValue>(
-      collectionSlug,
-      viewSlug,
-      {
+
+    void patchPreference({
+      key: getViewPreferenceKey(collectionSlug, viewSlug),
+      patch: {
         ...(date === undefined ? {} : { date }),
         ...(mode === undefined ? {} : { mode }),
       },
-    );
-
-    void getPreference<CalendarPreferenceValue>(key).then((current) =>
-      setPreference(key, { ...(current ?? {}), ...value }),
-    );
-  }, [collectionSlug, date, getPreference, mode, setPreference, viewSlug]);
+      serverFunction,
+    });
+  }, [collectionSlug, date, mode, serverFunction, viewSlug]);
 
   return null;
 }
 
 /** Merges `value` into a calendar view's saved preference, such as the all-day row's expansion. */
 export function useSaveCalendarPreference(collectionSlug: string, viewSlug: string) {
-  const { getPreference, setPreference } = usePreferences();
+  const { serverFunction } = useServerFunctions();
 
   return useCallback(
     (value: Partial<CalendarPreferenceValue>) => {
-      const [key, update] = getViewPreferenceUpdate<CalendarPreferenceValue>(
-        collectionSlug,
-        viewSlug,
-        value,
-      );
-
-      void getPreference<CalendarPreferenceValue>(key).then((current) =>
-        setPreference(key, { ...(current ?? {}), ...update }),
-      );
+      void patchPreference({
+        key: getViewPreferenceKey(collectionSlug, viewSlug),
+        patch: value,
+        serverFunction,
+      });
     },
-    [collectionSlug, getPreference, setPreference, viewSlug],
+    [collectionSlug, serverFunction, viewSlug],
   );
 }

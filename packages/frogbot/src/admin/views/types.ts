@@ -311,6 +311,13 @@ export type TimelineMode = 'day' | 'month' | 'quarter' | 'week';
  */
 export type TimelineView = ViewConfig & {
   /**
+   * Band values folded to a strip for a user who hasn't chosen. Their own choice then wins until
+   * "Reset to default". Same key as the board's.
+   * @default none
+   * @example ['done']
+   */
+  collapsed?: string[];
+  /**
    * A select or radio field whose option colors tint each bar. Same key as the board and calendar.
    * @default no tint
    */

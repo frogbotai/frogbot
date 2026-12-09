@@ -1,6 +1,7 @@
 'use client';
 
 import { format } from 'date-fns';
+import type { ReactNode } from 'react';
 
 import { type CalendarMode, parseCalendarDate } from './core/index.js';
 
@@ -24,6 +25,7 @@ const LABELS: Record<HeaderMode | 'fit', string> = {
 };
 
 export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
+  actions,
   compact = false,
   date,
   label,
@@ -38,7 +40,9 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   todayShown = false,
   todayOutside = false,
 }: {
-  /** A phone-narrow calendar: one row, and the modes in a menu instead of buttons. */
+  /** Controls after the mode switch, such as the Unscheduled button. */
+  actions?: ReactNode;
+  /** A phone-narrow calendar: one row, the modes in a menu instead of buttons, and no Fit (314 rule 2). */
   compact?: boolean;
   date: string;
   /** Replaces the date label, for views that show a range. */
@@ -49,7 +53,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   modeLabels?: Partial<Record<TMode | 'fit', string>>;
   modes?: TMode[];
   navigate: (direction: 'next' | 'previous' | 'today') => void;
-  /** Shows a Fit button after the arrows, which fits the view to the work. */
+  /** Shows a Fit button after the arrows, which fits the view to the work; not on a compact header. */
   onFit?: () => void;
   setMode?: (mode: TMode) => void;
   timeZone?: string;
@@ -62,7 +66,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   const title = label ?? format(zoned, mode === 'day' ? 'EEEE, MMMM d, yyyy' : 'MMMM yyyy');
 
   return (
-    <header className="frog-calendar__header">
+    <header className={`frog-calendar__header${compact ? ' frog-calendar__header--compact' : ''}`}>
       <div className="frog-calendar__navigation">
         <button
           aria-label={labels?.previous ?? 'Previous'}
@@ -92,7 +96,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
         >
           ›
         </button>
-        {onFit ? (
+        {onFit && !compact ? (
           <button
             aria-label={modeLabels?.fit ?? LABELS.fit}
             className="fb-slide-up-1 frog-calendar__fit"
@@ -106,18 +110,21 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
       </div>
       <strong title={title}>{title}</strong>
       {compact && modes.length > 1 ? (
-        <select
-          aria-label={labels?.mode ?? 'Mode'}
-          className="frog-calendar__mode-menu"
-          onChange={(change) => setMode?.(change.currentTarget.value as TMode)}
-          value={mode}
-        >
-          {modes.map((candidate) => (
-            <option key={candidate} value={candidate}>
-              {modeLabels?.[candidate] ?? LABELS[candidate]}
-            </option>
-          ))}
-        </select>
+        <div className="frog-calendar__modes">
+          <select
+            aria-label={labels?.mode ?? 'Mode'}
+            className="frog-calendar__mode-menu"
+            onChange={(change) => setMode?.(change.currentTarget.value as TMode)}
+            value={mode}
+          >
+            {modes.map((candidate) => (
+              <option key={candidate} value={candidate}>
+                {modeLabels?.[candidate] ?? LABELS[candidate]}
+              </option>
+            ))}
+          </select>
+          {actions}
+        </div>
       ) : (
         <div className="frog-calendar__modes" role="group">
           {modes.length > 1
@@ -133,6 +140,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
                 </button>
               ))
             : null}
+          {actions}
         </div>
       )}
     </header>

@@ -84,7 +84,7 @@ export function useTrackMetrics(
 
   const dayWidth = metrics.width > 0 ? metrics.width / days : MODE_SPEC[mode].minDayWidth;
 
-  return { dayWidth, font: metrics.font || '500 12px sans-serif' };
+  return { dayWidth, font: metrics.font || '500 12px sans-serif', measured: metrics.width > 0 };
 }
 
 type LayoutInput<T extends TimelineItem> = {
@@ -102,7 +102,8 @@ type LayoutInput<T extends TimelineItem> = {
   range: TimelineRange;
 };
 
-function measureBar(days: number, first: number, dayWidth: number, mode: TimelineMode) {
+/** A bar's left edge and width in track px, or a centred marker for a one-day item on a narrow day. */
+export function measureBar(days: number, first: number, dayWidth: number, mode: TimelineMode) {
   const marker = days === 1 && dayWidth < MARKER_WIDTH;
 
   if (marker) {

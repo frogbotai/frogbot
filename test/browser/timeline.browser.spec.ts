@@ -82,6 +82,14 @@ async function task(page: Page, key: string) {
   return (await response.json()) as { dueAt?: string | null; endsAt?: string | null };
 }
 
+async function undated(page: Page, title: string, status: string) {
+  const response = await page.request.post(`/api/${tasksSlug}`, { data: { status, title } });
+
+  expect(response.ok()).toBe(true);
+
+  return String((await response.json()).doc.id);
+}
+
 async function shoot(page: Page, testInfo: TestInfo, name: string) {
   const file = testInfo.outputPath(`${name}.png`);
 
@@ -224,11 +232,12 @@ test.describe('editing', () => {
   test('groups by status and shows a due-only record as one day', async ({ page }) => {
     await page.goto(timeline());
 
-    await expect(page.locator('.frog-timeline__band-label')).toHaveText([
+    await expect(page.locator('.frog-timeline__band-name')).toHaveText([
       'Backlog',
       'Done',
       'No value',
     ]);
+    await expect(page.locator('.frog-timeline__band-count')).toHaveText(['1', '1', '1']);
 
     const due = await boxOf(bar(page, tasks.dueOnly.title));
 
@@ -347,6 +356,7 @@ test.describe('editing', () => {
 
     await bar(page, tasks.evening.title).focus();
     await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
 
     const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
 
@@ -413,7 +423,8 @@ test.describe('editing', () => {
       test.use({ hasTouch: touch, isMobile: touch, viewport: { height: 900, width } });
 
       test('the middle of a one-day bar is the bar, so a click opens it', async ({ page }) => {
-        await page.goto(timeline(scale));
+        const start = timelineStart(now, scale === 'week' ? 'day' : scale);
+        await page.goto(`/collections/${tasksSlug}/timeline?mode=${scale}&date=${start}`);
 
         const target = bar(page, tasks.dueOnly.title);
         await target.scrollIntoViewIfNeeded();
@@ -435,9 +446,11 @@ test.describe('editing', () => {
   }
 
   test.describe('touch', () => {
-    test.use({ hasTouch: true, isMobile: true, viewport: { height: 900, width: 390 } });
+    test.use({ hasTouch: true, isMobile: true, viewport: { height: 900, width: 1024 } });
 
-    test('dragging the end handle with a finger changes only the end', async ({ page }) => {
+    test('on a tablet, dragging the end handle with a finger changes only the end', async ({
+      page,
+    }) => {
       await page.goto(timeline());
 
       const plan = bar(page, tasks.plan.title);
@@ -570,10 +583,12 @@ test.describe('editing', () => {
   }, testInfo) => {
     await page.setViewportSize({ height: 844, width: 390 });
     await page.goto(timeline('week'));
-    await expect(bar(page, tasks.plan.title)).toBeVisible();
 
     const scroll = page.locator('.frog-timeline__scroll');
     const label = page.locator('.frog-timeline__band-label').first();
+
+    await expect(label).toBeVisible();
+    await expect(page.locator('.frog-timeline')).not.toHaveAttribute('aria-busy', 'true');
     const before = await boxOf(label);
 
     expect(await scroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
@@ -593,6 +608,202 @@ test.describe('editing', () => {
     ).toBe(true);
 
     await shoot(page, testInfo, 'timeline-390');
+  });
+});
+
+test.describe('bands', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  const preferenceKey = `collection-${tasksSlug}-view-timeline`;
+  const saved = async (page: Page) => {
+    const response = await page.request.get(`/api/payload-preferences/${preferenceKey}`);
+
+    return ((await response.json()) as { value?: Record<string, unknown> }).value ?? {};
+  };
+
+  const track = (page: Page, index: number) => page.locator('.frog-timeline__track').nth(index);
+
+  test('a folded band keeps its count and a strip of its days, and survives a reload', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline());
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Collapse Backlog' }).click();
+
+    await expect(bar(page, tasks.plan.title)).toHaveCount(0);
+    await expect(track(page, 0).locator('.frog-timeline__density')).toHaveCount(1);
+    expect((await boxOf(track(page, 0))).height).toBe(32);
+    await expect(page.locator('.frog-timeline__band-count').first()).toHaveText('1');
+    await expect.poll(async () => (await saved(page)).collapsed).toEqual(['string:backlog']);
+    await shoot(page, testInfo, 'timeline-band-collapsed');
+
+    await page.reload();
+
+    await expect(page.getByRole('button', { name: 'Expand Backlog' })).toBeVisible();
+    await expect(bar(page, tasks.plan.title)).toHaveCount(0);
+
+    await track(page, 0).click();
+
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+    await expect.poll(async () => (await saved(page)).collapsed).toEqual([]);
+  });
+
+  test('Collapse all and Expand all in the view menu fold every band', async ({ page }) => {
+    await page.goto(timeline());
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    await page
+      .getByRole('navigation', { name: 'Collection views' })
+      .getByRole('button', { name: 'View menu' })
+      .click();
+
+    await page.getByRole('menuitem', { name: 'Collapse all' }).click();
+
+    await expect(page.locator('.frog-timeline__bar')).toHaveCount(0);
+    await expect(page.locator('.frog-timeline__band-label--collapsed')).toHaveCount(3);
+
+    await page
+      .getByRole('navigation', { name: 'Collection views' })
+      .getByRole('button', { name: 'View menu' })
+      .click();
+
+    await page.getByRole('menuitem', { name: 'Expand all' }).click();
+
+    await expect(page.locator('.frog-timeline__band-label--collapsed')).toHaveCount(0);
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+  });
+
+  test('names sit in the left column, bars in the right, and the column edge stays put while scrolling', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline('week'));
+    await expect(page.locator('.frog-timeline__band-count').first()).toBeVisible();
+
+    const corner = await boxOf(page.locator('.frog-timeline__corner'));
+    const scale = await boxOf(page.locator('.frog-timeline__scale'));
+    const label = await boxOf(page.locator('.frog-timeline__band-label').first());
+    const lane = await boxOf(track(page, 0));
+
+    expect(scale.y).toBe(corner.y);
+    expect(scale.x).toBe(corner.x + corner.width);
+    expect(label.x).toBe(corner.x);
+    expect(label.y).toBe(corner.y + corner.height);
+    expect(lane.x).toBe(label.x + label.width);
+    expect(lane.y).toBe(label.y);
+
+    const edge = page.locator('.frog-timeline__band-resizer');
+    const before = (await boxOf(edge)).x;
+
+    expect(before).toBeCloseTo(label.x + label.width - 3, 0);
+
+    await page.locator('.frog-timeline__scroll').evaluate((element) => {
+      element.scrollLeft = 400;
+    });
+
+    await expect.poll(async () => (await boxOf(edge)).x).toBeCloseTo(before, 0);
+  });
+
+  test('the band column resizes between 160 and 480px, persists, and resets on double-click', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline());
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    const label = page.locator('.frog-timeline__band-label').first();
+    const handle = page.locator('.frog-timeline__band-resizer');
+
+    expect((await boxOf(label)).width).toBe(200);
+
+    const box = await boxOf(handle);
+
+    await page.mouse.move(box.x + 3, box.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 403, box.y + 60, { steps: 4 });
+    await page.mouse.up();
+
+    expect((await boxOf(label)).width).toBe(480);
+    await expect.poll(async () => (await saved(page)).bandWidth).toBe(480);
+
+    await page.reload();
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+    expect((await boxOf(label)).width).toBe(480);
+
+    await handle.dblclick();
+
+    expect((await boxOf(label)).width).toBe(200);
+    await expect.poll(async () => (await saved(page)).bandWidth).toBeUndefined();
+  });
+
+  test('with 800 tasks only the bars near the screen are drawn, a tall band keeps its name in view, and a drag still lands', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ height: 1000, width: 1280 });
+
+    const first = Date.parse(`${timelineStart(now, 'week')}T18:00:00.000Z`);
+    const many = Array.from({ length: 800 }, (_, index) => ({
+      status: 'backlog',
+      title: `Load ${index}`,
+      dueAt: new Date(first + (index % 50) * DAY).toISOString(),
+      endsAt: new Date(first + ((index % 50) + 2 + (index % 4)) * DAY).toISOString(),
+    }));
+
+    for (let index = 0; index < many.length; index += 50) {
+      const results = await Promise.all(
+        many
+          .slice(index, index + 50)
+          .map((data) => page.request.post(`/api/${tasksSlug}`, { data })),
+      );
+
+      expect(results.every((response) => response.ok())).toBe(true);
+    }
+
+    await page.goto(timeline('week'));
+    await expect(page.locator('.frog-timeline__band-count').first()).toHaveText('801');
+    await expect(bar(page, 'Load 0')).toBeVisible();
+
+    expect(await page.locator('.frog-timeline__bar').count()).toBeLessThan(250);
+
+    const scroll = page.locator('.frog-timeline__scroll');
+    const head = page.locator('.frog-timeline__band-head').first();
+
+    await scroll.evaluate((element) => {
+      element.scrollTop = 1500;
+    });
+
+    await expect
+      .poll(async () => (await boxOf(head)).y - (await boxOf(scroll)).y)
+      .toBeCloseTo(54, 0);
+    await expect(page.locator('.frog-timeline__bar').first()).toBeVisible();
+    expect(await page.locator('.frog-timeline__bar').count()).toBeLessThan(250);
+
+    await scroll.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+
+    const target = bar(page, 'Load 0');
+
+    await expect(target).toBeVisible();
+
+    const box = await boxOf(target);
+    const width = (await boxOf(track(page, 0))).width / 56;
+
+    await dragBy(page, box.x + 10, box.y + box.height / 2, width * 2);
+
+    await expect
+      .poll(
+        async () =>
+          (
+            await page.request
+              .get(`/api/${tasksSlug}?where[title][equals]=Load 0`)
+              .then((r) => r.json())
+          ).docs[0].dueAt,
+      )
+      .toBe(new Date(first + 2 * DAY).toISOString());
   });
 });
 
@@ -788,5 +999,355 @@ test.describe('readable bars', () => {
     expect(barBox.x).toBeLessThan(visibleLeft);
     expect(Math.abs(titleBox.x - (visibleLeft + 8))).toBeLessThanOrEqual(1);
     expect(titleBox.x).toBeLessThanOrEqual(barBox.x + barBox.width - 100 + 1);
+  });
+});
+
+test.describe('create (310)', () => {
+  const doneTrack = (page: Page) => page.locator('.frog-timeline__track').nth(1);
+
+  const created = async (page: Page) => {
+    const response = await page.request.get(
+      `/api/${tasksSlug}?where[title][equals]=Made on the timeline&limit=5`,
+    );
+
+    return (
+      (await response.json()) as {
+        docs: { dueAt?: string; endsAt?: string; status?: string }[];
+      }
+    ).docs;
+  };
+
+  test('at Week, hovering shows a 5-day ghost and a click opens the form with the dates and band', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline('week'));
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    const lane = await boxOf(doneTrack(page));
+    const width = lane.width / 56;
+    const at = { x: lane.x + width * 10.5, y: lane.y + 12 };
+
+    await page.mouse.move(at.x, at.y);
+
+    const ghost = page.locator('.frog-timeline__ghost[data-kind="hover"]');
+
+    await expect(ghost).toBeVisible();
+    expect(Math.round(((await boxOf(ghost)).width + 4) / width)).toBe(5);
+    await shoot(page, testInfo, 'timeline-create-hover');
+
+    await page.mouse.click(at.x, at.y);
+
+    const panel = page.locator('.fb-record-panel');
+
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('#field-status')).toContainText('Done');
+    await expect(page.locator('.frog-timeline__ghost[data-kind="placeholder"]')).toBeVisible();
+    await shoot(page, testInfo, 'timeline-create-form');
+
+    await panel.locator('#field-title').fill('Made on the timeline');
+    await panel.locator('.fb-record-panel-header__save').click();
+
+    await expect.poll(async () => (await created(page)).length).toBe(1);
+
+    const [doc] = await created(page);
+    const first = timelineStart(now, 'week');
+    const day = (offset: number) =>
+      new Date(Date.parse(`${first}T12:00:00Z`) + offset * DAY).toISOString().slice(0, 10);
+
+    expect(doc.status).toBe('done');
+    expect(doc.dueAt?.slice(0, 10)).toBe(day(10));
+    expect(doc.endsAt?.slice(0, 10)).toBe(day(14));
+    await expect(page.locator('.frog-timeline__ghost[data-kind="placeholder"]')).toHaveCount(0);
+  });
+
+  test('a drag across three days opens the form with a 3-day range, and cancel leaves nothing', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline());
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    const lane = await boxOf(doneTrack(page));
+    const width = lane.width / 21;
+    const y = lane.y + 12;
+
+    await dragBy(page, lane.x + width * 14.5, y, width * 2);
+
+    const panel = page.locator('.fb-record-panel');
+
+    await expect(panel).toBeVisible();
+
+    const placeholder = page.locator('.frog-timeline__ghost[data-kind="placeholder"]');
+
+    expect(Math.round(((await boxOf(placeholder)).width + 4) / width)).toBe(3);
+
+    await page.keyboard.press('Escape');
+
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.matches('input, textarea') ?? false))
+      .toBe(false);
+
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(placeholder).toHaveCount(0);
+    expect(await created(page)).toEqual([]);
+  });
+
+  test('the title beside a short bar is not empty track: no ghost, and a click there creates nothing', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(timeline('week'));
+
+    const chip = bar(page, 'Evening review');
+
+    await expect(chip).toHaveAttribute('data-label-outside', 'end');
+
+    const title = await boxOf(chip.locator('.frog-timeline__bar-content'));
+
+    await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2);
+    await expect(page.locator('.frog-timeline__ghost')).toHaveCount(0);
+    await page.mouse.click(title.x + title.width / 2, title.y + title.height / 2);
+    await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  });
+
+  test('with the form open, a click on empty track closes it and creates nothing', async ({
+    page,
+  }) => {
+    await page.goto(timeline());
+    await bar(page, tasks.plan.title).click();
+
+    const panel = page.locator('.fb-record-panel');
+
+    await expect(panel).toBeVisible();
+
+    const lane = await boxOf(doneTrack(page));
+
+    await page.mouse.click(lane.x + 20, lane.y + 12);
+
+    await expect(page).not.toHaveURL(/record=/);
+    await expect(page.locator('.frog-timeline__ghost[data-kind="placeholder"]')).toHaveCount(0);
+  });
+});
+
+test.describe('unscheduled tray (308)', () => {
+  const read = async (page: Page, id: string) =>
+    (await (await page.request.get(`/api/${tasksSlug}/${id}`)).json()) as {
+      dueAt?: string | null;
+      endsAt?: string | null;
+      status?: string | null;
+    };
+
+  test('lists undated tasks by band; a drag onto another band schedules it there, and Undo puts it back', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    const id = await undated(page, 'Plan hiring', 'backlog');
+
+    await undated(page, 'Draft the FAQ', 'backlog');
+    await undated(page, 'Pick a status page', 'done');
+    await page.goto(timeline('week'));
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+
+    const toggle = page.locator('.frog-tray-toggle');
+
+    await expect(toggle).toHaveText('Unscheduled (3)');
+    await toggle.click();
+
+    const tray = page.locator('.frog-tray');
+
+    await expect(tray.locator('h3')).toHaveText(['Backlog', 'Done']);
+    await expect(tray.locator('.frog-tray__row')).toHaveCount(3);
+    await shoot(page, testInfo, 'timeline-tray');
+
+    const row = await boxOf(tray.locator('.frog-tray__row', { hasText: 'Plan hiring' }));
+    const lane = await boxOf(page.locator('.frog-timeline__track').nth(1));
+    const width = lane.width / 56;
+    const patches: string[] = [];
+
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH') patches.push(request.postData() ?? '');
+    });
+
+    await page.mouse.move(row.x + 40, row.y + row.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(row.x + 20, row.y + row.height / 2, { steps: 3 });
+    await page.mouse.move(lane.x + width * 10.5, lane.y + 12, { steps: 8 });
+    await expect(tray).toHaveClass(/frog-tray--collapsed/);
+    await expect(page.locator('.frog-timeline__ghost[data-kind="draw"]')).toBeVisible();
+    await page.mouse.up();
+
+    await expect(toggle).toHaveText('Unscheduled (2)');
+    await expect(bar(page, 'Plan hiring')).toBeVisible();
+
+    const first = timelineStart(now, 'week');
+    const day = (offset: number) =>
+      new Date(Date.parse(`${first}T12:00:00Z`) + offset * DAY).toISOString().slice(0, 10);
+
+    await expect.poll(async () => (await read(page, id)).status).toBe('done');
+
+    const saved = await read(page, id);
+
+    expect(saved.dueAt?.slice(0, 10)).toBe(day(10));
+    expect(saved.endsAt?.slice(0, 10)).toBe(day(14));
+    expect(JSON.parse(patches[0])).toMatchObject({ status: 'done' });
+    expect(Object.keys(JSON.parse(patches[0])).sort()).toEqual(['dueAt', 'endsAt', 'status']);
+
+    await page
+      .locator('.payload-toast-item.fb-undo-toast', { hasText: 'Scheduled Plan hiring' })
+      .getByRole('button', { name: 'Undo' })
+      .click();
+
+    await expect.poll(async () => (await read(page, id)).status).toBe('backlog');
+    expect((await read(page, id)).dueAt ?? null).toBeNull();
+    await expect(toggle).toHaveText('Unscheduled (3)');
+    await expect(bar(page, 'Plan hiring')).toHaveCount(0);
+  });
+
+  test('search narrows the count, and with nothing undated there is no button', async ({
+    page,
+  }) => {
+    await undated(page, 'Plan hiring', 'backlog');
+    await page.goto(timeline('week'));
+    await expect(page.locator('.frog-tray-toggle')).toHaveText('Unscheduled (1)');
+
+    await page.goto(`${timeline('week')}&search=launch`);
+    await expect(bar(page, tasks.plan.title)).toBeVisible();
+    await expect(page.locator('.frog-tray-toggle')).toHaveCount(0);
+  });
+
+  test('opens by itself once when the range has nothing dated, and not again after closing', async ({
+    page,
+  }) => {
+    await undated(page, 'Plan hiring', 'backlog');
+    await page.goto(`/collections/${tasksSlug}/timeline?mode=week&date=2027-03-07`);
+
+    const tray = page.locator('.frog-tray');
+
+    await expect(tray).toBeVisible();
+    await tray.getByRole('button', { name: 'Close' }).click();
+    await expect(tray).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.locator('.frog-tray-toggle')).toHaveText('Unscheduled (1)');
+    await expect(tray).toHaveCount(0);
+  });
+});
+
+test.describe('phone (314)', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { height: 844, width: 390 } });
+
+  test('opens at Day with 7 days, band names as full-width headers, one scroll area', async ({
+    page,
+  }, testInfo) => {
+    await undated(page, 'Pick a status page', 'done');
+    await page.goto(`/collections/${tasksSlug}/timeline?date=${timelineStart(now, 'day')}`);
+    await expect(page.locator('.frog-timeline__band-label').first()).toBeVisible();
+
+    const scroll = page.locator('.frog-timeline__scroll');
+    const label = page.locator('.frog-timeline__band-label').first();
+    const lane = page.locator('.frog-timeline__track').first();
+
+    expect((await boxOf(label)).width).toBeGreaterThanOrEqual((await boxOf(scroll)).width - 2);
+    expect((await boxOf(lane)).y).toBeGreaterThan((await boxOf(label)).y);
+    expect((await boxOf(lane)).width / 7).toBeGreaterThanOrEqual(40);
+    await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 6 – 12');
+    await expect(page.locator('.frog-calendar__mode-menu option:checked')).toHaveText('Day');
+    await expect(page.locator('.frog-tray-toggle')).toHaveAccessibleName('Unscheduled (1)');
+    const toggle = await boxOf(page.locator('.frog-tray-toggle'));
+
+    expect(toggle.x + toggle.width).toBeLessThanOrEqual(390);
+    expect((await boxOf(page.locator('.frog-calendar__header'))).height).toBeLessThanOrEqual(60);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+
+    await shoot(page, testInfo, 'timeline-phone');
+  });
+
+  test('opening with no date or mode shows the record that runs today', async ({ page }) => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    await page.request.post('/api/browser/reset');
+
+    const response = await page.request.post(`/api/${tasksSlug}`, {
+      data: {
+        status: 'backlog',
+        dueAt: `${today}T16:00:00.000Z`,
+        endsAt: new Date(Date.parse(`${today}T18:00:00.000Z`) + 2 * DAY).toISOString(),
+        title: 'Runs today',
+      },
+    });
+
+    expect(response.ok()).toBe(true);
+    await page.goto(`/collections/${tasksSlug}/timeline`);
+
+    const shown = bar(page, 'Runs today');
+
+    await expect(shown).toBeVisible();
+
+    const lane = await boxOf(page.locator('.frog-timeline__track').first());
+    const box = await boxOf(shown);
+
+    expect(box.y - lane.y).toBeLessThan(40);
+    expect(box.x).toBeGreaterThanOrEqual(lane.x);
+    expect(box.x).toBeLessThan(lane.x + lane.width);
+  });
+
+  test('a bar and its handles let a sideways swipe scroll, as the empty track does', async ({
+    page,
+  }) => {
+    await page.goto(timeline());
+
+    const plan = bar(page, tasks.plan.title);
+    const actions = await plan.evaluate((element) => ({
+      bar: getComputedStyle(element).touchAction,
+      handle: getComputedStyle(element.querySelector('[data-edge="end"]') as Element).touchAction,
+      track: getComputedStyle(element.closest('.frog-timeline__track') as Element).touchAction,
+    }));
+
+    expect(actions).toEqual({ bar: 'auto', handle: 'auto', track: 'auto' });
+    await expect(plan.locator('[data-edge="end"]')).toBeHidden();
+  });
+
+  test('a swipe across a bar scrolls and never moves it', async ({ page }) => {
+    await page.goto(timeline('week'));
+
+    const plan = bar(page, tasks.plan.title);
+    const scroll = page.locator('.frog-timeline__scroll');
+
+    await plan.scrollIntoViewIfNeeded();
+
+    const scrolled = await scroll.evaluate((element) => element.scrollLeft);
+
+    const box = await boxOf(plan);
+    const session = await page.context().newCDPSession(page);
+    const y = box.y + box.height / 2;
+    const touch = (type: 'touchEnd' | 'touchMove' | 'touchStart', x: number) =>
+      session.send('Input.dispatchTouchEvent', {
+        touchPoints: type === 'touchEnd' ? [] : [{ radiusX: 10, radiusY: 10, x, y }],
+        type,
+      });
+
+    const x = box.x + box.width / 2;
+
+    await touch('touchStart', x);
+
+    for (const step of [20, 40, 60, 80]) await touch('touchMove', x - step);
+
+    await touch('touchEnd', x - 80);
+
+    await expect
+      .poll(() => scroll.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(scrolled);
+    expect(await task(page, 'plan')).toMatchObject({
+      dueAt: tasks.plan.dueAt,
+      endsAt: tasks.plan.endsAt,
+    });
   });
 });

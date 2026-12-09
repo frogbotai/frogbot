@@ -13,6 +13,7 @@ import { sortString, type ViewDefaults } from './controls/toolbarState.js';
 import { createLabelFor } from './createLabel.js';
 import { fieldLabelAt } from './List/listEmpty.js';
 import { ResetViewMenuItem } from './ResetViewMenuItem.client.js';
+import { BandsMenuItems } from './Timeline/BandsMenuItems.client.js';
 
 /** A view's tab icon when it sets none. */
 export const VIEW_TYPE_ICONS: Record<string, string> = {
@@ -254,6 +255,15 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
       />
     ) : null;
 
+  const bands =
+    args.view?.type === 'timeline' && !isTrash ? (
+      <BandsMenuItems
+        collectionSlug={collectionSlug}
+        key="timeline-bands"
+        viewSlug={args.view.slug}
+      />
+    ) : null;
+
   const view = args.view as { defaultSort?: unknown; groupBy?: string; type?: string } | undefined;
   const viewDefaults: ViewDefaults = {
     groupBy: view?.groupBy,
@@ -285,6 +295,6 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
     tabs: buildViewTabs(args),
     Toolbar: toolbar.length ? toolbar : undefined,
     viewDefaults,
-    viewMenuItems: [...menuItems, ...(reset ? [reset] : [])],
+    viewMenuItems: [...menuItems, ...(bands ? [bands] : []), ...(reset ? [reset] : [])],
   };
 }

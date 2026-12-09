@@ -4,7 +4,8 @@ import {
   getUpcomingQuery,
   planTimelineFit,
 } from '../../../packages/ui/src/admin/views/Timeline/fit.js';
-import { fitRange, leadInDays } from '../../../packages/ui/src/timeline/fit.js';
+import { getTimelineRange } from '../../../packages/ui/src/timeline/core.js';
+import { fitRange, leadInDays, refitTimelineDate } from '../../../packages/ui/src/timeline/fit.js';
 
 const today = '2026-12-07';
 const task = (id: string, start: string, end?: string) => ({
@@ -170,5 +171,31 @@ describe('timeline fit on open', () => {
         ],
       },
     });
+  });
+});
+
+describe('timeline fit on a phone (314)', () => {
+  it.each(['week', 'month'] as const)(
+    'a record starting today is on the 7-day day track when the server fitted at %s',
+    (fitted) => {
+      const day = '2026-12-09';
+      const items = [
+        { end: '2026-12-11T17:00:00.000Z', id: 'a', start: '2026-12-09T17:00:00.000Z' },
+      ];
+
+      const { date } = fitRange({ items, mode: fitted, today: day });
+      const phone = refitTimelineDate({ compact: true, date, fitted, mode: 'day' });
+
+      expect(getTimelineRange({ compact: true, date: phone, mode: 'day' }).days).toContain(day);
+    },
+  );
+
+  it('centres the first upcoming record on the day track', () => {
+    const items = [task('a', '2026-12-20', '2026-12-22')];
+    const { date } = fitRange({ dateOnly, items, mode: 'week', today });
+
+    expect(refitTimelineDate({ compact: true, date, fitted: 'week', mode: 'day' })).toBe(
+      '2026-12-17',
+    );
   });
 });

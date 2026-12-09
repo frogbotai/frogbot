@@ -9,7 +9,7 @@ const views = {
   list: `/collections/${tasksSlug}`,
   board: `/collections/${tasksSlug}/board`,
   calendar: `/collections/${tasksSlug}/calendar?date=${now}`,
-  timeline: `/collections/${tasksSlug}/timeline?mode=week&date=${timelineStart(now, 'week')}`,
+  timeline: `/collections/${tasksSlug}/timeline?mode=week&date=${timelineStart(now, 'day')}`,
 };
 
 const title = 'Plan the launch';
