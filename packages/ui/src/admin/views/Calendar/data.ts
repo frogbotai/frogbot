@@ -1,6 +1,7 @@
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ColumnPreference, FlattenedField } from 'payload';
 
+import { clampHourHeight } from '../../../calendar/core/layout/scroll.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 
 const eventBorderColors: Record<OptionColor, string> = {
@@ -14,10 +15,15 @@ const eventBorderColors: Record<OptionColor, string> = {
 };
 
 export type CalendarPreferenceValue = {
+  /** Whether the week and day all-day row shows every row instead of its cap. */
+  allDayExpanded?: boolean;
   columns?: ColumnPreference[];
+  /** The last viewed date; only the timeline reads it, since a calendar always opens on today. */
   date?: string;
   /** The calendar's mode, or the timeline's zoom. */
   mode?: string;
+  /** The user's zoom in 8 px steps, and the view `hourHeight` it was made against. */
+  zoom?: { hourHeight: number; steps: number };
 };
 
 /** The header buttons' labels in the admin language, for the calendar and timeline headers. */
@@ -178,4 +184,41 @@ export function getRangeWhere({
       },
     ],
   };
+}
+
+const warned = new Set<string>();
+
+function warnOnce(message: string) {
+  if (warned.has(message)) return;
+
+  warned.add(message);
+  // eslint-disable-next-line no-console -- a config warning goes to the terminal
+  console.warn(message);
+}
+
+/**
+ * A view's `hourHeight` inside 24–160 px, and its `workHours` when they make sense, warning once
+ * per server about a value it had to change or drop.
+ */
+export function sanitizeCalendarHours(
+  prefix: string,
+  { hourHeight, workHours }: { hourHeight?: number; workHours?: { end: number; start: number } },
+): { hourHeight: number; workHours?: { end: number; start: number } } {
+  const height = clampHourHeight(hourHeight);
+
+  if (hourHeight !== undefined && height !== hourHeight) {
+    warnOnce(`${prefix} hourHeight ${hourHeight} is outside 24–160 px; using ${height}.`);
+  }
+
+  const valid =
+    workHours !== undefined &&
+    workHours.start >= 0 &&
+    workHours.end <= 24 &&
+    workHours.start < workHours.end;
+
+  if (workHours !== undefined && !valid) {
+    warnOnce(`${prefix} workHours need 0 ≤ start < end ≤ 24; ignoring them.`);
+  }
+
+  return { hourHeight: height, workHours: valid ? workHours : undefined };
 }
