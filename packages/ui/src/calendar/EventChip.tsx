@@ -96,6 +96,7 @@ export function EventChip<T extends CalendarEvent>({
 
   const resize = (edge: CalendarResizeEdge) => (pointer: PointerEvent) => {
     pointer.stopPropagation();
+    pointer.preventDefault();
     onResizeStart?.(edge, pointer);
   };
 

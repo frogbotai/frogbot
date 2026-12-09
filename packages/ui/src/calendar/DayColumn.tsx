@@ -182,6 +182,7 @@ export function DayColumn<T extends CalendarEvent>({
       ? {
           ...segment,
           end: new Date(Math.min(Date.parse(preview.end), dayEnd.getTime())).toISOString(),
+          event: { ...segment.event, end: preview.end, start: preview.start },
           start: new Date(Math.max(Date.parse(preview.start), dayStart.getTime())).toISOString(),
         }
       : segment,

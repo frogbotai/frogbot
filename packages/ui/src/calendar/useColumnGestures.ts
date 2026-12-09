@@ -118,7 +118,11 @@ export function useColumnGestures<T extends CalendarEvent>({
       pointerId: pointer.pointerId,
     };
 
-    if (pointer.pointerType !== 'touch') return startCreate(column, press, false);
+    if (pointer.pointerType !== 'touch') {
+      pointer.preventDefault();
+
+      return startCreate(column, press, false);
+    }
 
     const timer = window.setTimeout(() => {
       cleanup();
