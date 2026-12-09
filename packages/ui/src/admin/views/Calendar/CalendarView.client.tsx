@@ -1,6 +1,5 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
   RelationshipProvider,
   useConfig,
@@ -12,7 +11,6 @@ import {
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
-import type { ClientCollectionConfig, Column } from 'payload';
 import type { ComponentType } from 'react';
 import { useMemo, useState } from 'react';
 
@@ -22,36 +20,28 @@ import {
   getVisibleRange,
   stepCalendarDate,
 } from '../../../calendar/core/index.js';
-import type { WeekDay } from '../../../calendar/core/locale.js';
+import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
-import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
-import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath, setPath } from '../cells.js';
 import { type Translate } from '../notify.js';
-import {
-  toggleRecord,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
-import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
+import {
+  CalendarDocumentEvent,
+  type CalendarEventProps,
+  type Row,
+} from './CalendarEvent.client.js';
+import { useSaveCalendarPreference } from './CalendarPreference.client.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
-
-type Row = Record<string, unknown> & {
-  color?: string;
-  end?: string;
-  id: string;
-  start: string;
-};
 
 function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
   return values.reduce<Record<string, unknown>>((result, value) => {
@@ -69,74 +59,8 @@ function mergePaths(...values: Record<string, unknown>[]): Record<string, unknow
   }, {});
 }
 
-function CalendarDocumentEvent({
-  cardColumns,
-  collectionConfig,
-  collectionSlug,
-  Event,
-  order,
-  row,
-}: {
-  cardColumns: Column[];
-  collectionConfig: ClientCollectionConfig;
-  collectionSlug: string;
-  Event?: ComponentType<{ row: Row }>;
-  order?: number;
-  row: Row;
-}) {
-  const panel = useRecordPanel();
-  const selected = panel.openId === String(row.id);
-  const done = isRecordDone(row, getUseAsDone(collectionConfig));
-  const { i18n } = useTranslation();
-  const { config } = useConfig();
-  const title = formatDocTitle({
-    collectionConfig,
-    data: row,
-    dateFormat: config.admin.dateFormat,
-    i18n,
-  });
-
-  return (
-    <div
-      className={recordClassName({ done, selected })}
-      data-record-id={String(row.id)}
-      data-record-order={order}
-      onAuxClick={(event) => event.button === 1 && panel.open(row.id, event.nativeEvent)}
-      onClick={(event) => toggleRecord(panel, row.id, event.nativeEvent)}
-      role="presentation"
-    >
-      {Event ? (
-        <Event row={row} />
-      ) : (
-        <>
-          <div className="collection-calendar__title" data-record-title="">
-            {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}{' '}
-            {title}
-          </div>
-          {cardColumns.map(({ accessor, field }) => (
-            <div className="collection-calendar__field" key={accessor}>
-              <span className="collection-calendar__field-label">
-                {getTranslation(('label' in field ? field.label : undefined) || accessor, i18n)}
-              </span>
-              <span className="collection-calendar__field-value">
-                <FieldCell
-                  cellData={getPath(row, accessor)}
-                  collectionSlug={collectionSlug}
-                  field={field}
-                  link={false}
-                  rowData={row}
-                  viewType="calendar"
-                />
-              </span>
-            </div>
-          ))}
-        </>
-      )}
-    </div>
-  );
-}
-
 export function CalendarViewClient({
+  allDayExpanded: initialAllDayExpanded,
   canCreate,
   canUpdate,
   collectionSlug,
@@ -147,14 +71,20 @@ export function CalendarViewClient({
   endDateOnly,
   Event,
   filter,
+  hourHeight,
   mode: resolvedMode,
   modes,
   optionColors,
   searchIndex,
   snap,
   start,
+  viewSlug,
   weekStartsOn,
+  workHours,
+  zoom: initialZoom,
 }: {
+  /** Whether the all-day row opened expanded, from the user's saved preference. */
+  allDayExpanded?: boolean;
   canUpdate: boolean;
   canCreate: boolean;
   collectionSlug: string;
@@ -163,8 +93,10 @@ export function CalendarViewClient({
   dateOnly?: boolean;
   end?: string;
   endDateOnly?: boolean;
-  Event?: ComponentType<{ row: Row }>;
+  Event?: ComponentType<CalendarEventProps>;
   filter?: Record<string, unknown>;
+  /** The view's starting hour height in px, already clamped to 24–160. */
+  hourHeight: number;
   mode: CalendarMode;
   modes?: CalendarMode[];
   optionColors?: Record<string, OptionColor>;
@@ -172,7 +104,11 @@ export function CalendarViewClient({
   searchIndex?: string;
   snap?: number;
   start: string;
+  viewSlug: string;
   weekStartsOn: WeekDay;
+  workHours?: { end: number; start: number };
+  /** The user's saved zoom steps for this `hourHeight`. */
+  zoom?: number;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n, t: translate } = useTranslation();
@@ -215,11 +151,23 @@ export function CalendarViewClient({
     start: String(getPath(row, start)),
   });
 
-  const toRange = (value: string, zone: string): RecordRange => {
+  const shownRange = (value: string, zone: string) => {
     const zoned = getVisibleRange({ date: value, mode, timeZone: zone, weekStartsOn });
-    const range = dateOnly ? getFloatingRange(zoned) : zoned;
 
-    return { end: range.end, key: `${mode}:${range.start}`, start: range.start };
+    return dateOnly ? getFloatingRange(zoned) : zoned;
+  };
+
+  const toRange = (value: string, zone: string): RecordRange => {
+    const visible = shownRange(value, zone);
+    const step = (direction: -1 | 1) =>
+      shownRange(stepCalendarDate({ date: value, direction, mode, timeZone: zone }), zone);
+
+    return {
+      end: step(1).end,
+      key: `${mode}:${visible.start}`,
+      start: step(-1).start,
+      visible: { end: visible.end, start: visible.start },
+    };
   };
 
   const records = useRangeRecords({
@@ -293,9 +241,12 @@ export function CalendarViewClient({
     );
   });
 
-  const navigate = (key: 'date' | 'mode', value: string) => {
+  const navigate = (key: 'date' | 'mode', value: string, also?: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
+
+    for (const [name, item] of Object.entries(also ?? {})) params.set(name, item);
+
     void router.replace(`${pathname}?${params}`);
   };
 
@@ -306,6 +257,11 @@ export function CalendarViewClient({
     navigate: (value) => navigate('date', value),
     rows,
   });
+
+  const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
+  const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
+  const [zoom, setZoom] = useState(initialZoom ?? 0);
+  const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -400,6 +356,14 @@ export function CalendarViewClient({
         ) : null}
         {timeZone ? (
           <Calendar
+            allDayExpanded={allDayExpanded}
+            hourHeight={hourHeight}
+            labels={{
+              next: t('frogbot:calendarNext'),
+              previous: t('frogbot:calendarPrevious'),
+              today: t('frogbot:calendarToday'),
+            }}
+            locale={i18n.language}
             canEdit={() => canUpdate}
             canResize={Boolean(end)}
             date={date}
@@ -424,27 +388,41 @@ export function CalendarViewClient({
             onMove={({ end: nextEnd, event, start: nextStart }) =>
               change('moved', event, nextStart, nextEnd)
             }
+            onAllDayExpandedChange={(next) => {
+              setAllDayExpanded(next);
+              savePreference({ allDayExpanded: next });
+            }}
             onNavigate={(value) => navigate('date', value)}
+            onOpenDay={(value) => navigate('date', value, { mode: dayMode })}
             onResize={({ end: nextEnd, event, start: nextStart }) =>
               change('resized', event, nextStart, nextEnd)
             }
             onSetMode={(value) => navigate('mode', value)}
+            onZoomChange={(next) => {
+              setZoom(next);
+              savePreference({ zoom: { hourHeight, steps: next } });
+            }}
             overlay={states.overlay}
-            refreshing={states.refreshing}
-            renderEvent={(row) => (
+            refreshing={states.refreshing || records.status === 'loading'}
+            renderEvent={(row, layout) => (
               <CalendarDocumentEvent
                 Event={Event}
                 cardColumns={cardColumns}
                 collectionConfig={collectionConfig}
                 collectionSlug={collectionSlug}
                 order={order.get(row.id)}
+                layout={layout}
                 row={row}
+                timeZone={timeZone}
               />
             )}
+            selectedId={panel.openId}
             snap={snap}
             status={states.status}
             timeZone={timeZone}
             weekStartsOn={weekStartsOn}
+            workHours={workHours}
+            zoom={zoom}
           />
         ) : null}
       </div>

@@ -479,6 +479,8 @@ export const Companies: CollectionConfig = {
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order. |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`. |
 | `snap` | `number` | No; `30` | Minute interval used when creating, moving, or resizing events. |
+| `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160). Hours still grow to fill a tall screen, and each person can zoom from here. |
+| `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone. Week and day shade the hours outside them and open at `start` when today isn't shown. |
 | `components` | `ViewComponents & CalendarComponents` | No | Adds shared shell slots and calendar-specific components. |
 
 **Calendar components**

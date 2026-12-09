@@ -42,6 +42,7 @@ export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
 export { shallowPopEvent, shallowRouteState } from '../utilities/shallowRoute.js';
 export type { BoardCardProps, BoardColumnHeaderProps } from '../views/Board/BoardView.client.js';
 export { ColumnTotal } from '../views/Board/ColumnTotals.client.js';
+export type { CalendarEventProps } from '../views/Calendar/CalendarEvent.client.js';
 export { AssigneeAvatars } from '../views/cards/blocks/AssigneeAvatars.client.js';
 export { CardField } from '../views/cards/blocks/CardField.client.js';
 export { CardMeta } from '../views/cards/blocks/CardMeta.client.js';

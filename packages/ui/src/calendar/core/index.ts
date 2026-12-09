@@ -36,12 +36,6 @@ export type CalendarCellEvent<T extends CalendarEvent = CalendarEvent> = {
   endsAfterCell: boolean;
 };
 
-export type CalendarLane<T extends CalendarEvent = CalendarEvent> = {
-  event: T;
-  lane: number;
-  laneCount: number;
-};
-
 /** A calendar date in a zone: `yyyy-MM-dd` is that local day, anything else is an instant. */
 export function parseCalendarDate(date: string, timeZone: string): TZDate {
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -170,39 +164,28 @@ export function expandToCells<T extends CalendarEvent>(
   return cells;
 }
 
-export function layoutLanes<T extends CalendarEvent>(events: T[]): CalendarLane<T>[] {
-  const sorted = [...events].sort(
-    (a, b) =>
-      Date.parse(a.start) - Date.parse(b.start) ||
-      Date.parse(b.end ?? b.start) - Date.parse(a.end ?? a.start),
-  );
+/**
+ * Each event's inclusive span of days, as day indexes from the range's first day (negative before
+ * it), on its real dates: what `packRows` packs so a bar keeps its row across weeks.
+ */
+export function toDayItems<T extends CalendarEvent>(
+  events: T[],
+  range: CalendarRange,
+): { event: T; first: number; id: string; last: number }[] {
+  const rangeStart = startOfDay(new TZDate(range.start, range.timeZone));
 
-  const result: CalendarLane<T>[] = [];
+  return events.map((event) => {
+    const start = new TZDate(event.start, range.timeZone);
+    const end = new TZDate(event.end ?? event.start, range.timeZone);
+    const lastInstant = end.getTime() > start.getTime() ? addMinutes(end, -1) : start;
 
-  for (let groupStart = 0; groupStart < sorted.length;) {
-    let groupEnd = groupStart + 1;
-    let latestEnd = Date.parse(sorted[groupStart].end ?? sorted[groupStart].start);
-
-    while (groupEnd < sorted.length && Date.parse(sorted[groupEnd].start) < latestEnd) {
-      latestEnd = Math.max(latestEnd, Date.parse(sorted[groupEnd].end ?? sorted[groupEnd].start));
-      groupEnd++;
-    }
-
-    const laneEnds: number[] = [];
-    const group = sorted.slice(groupStart, groupEnd).map((event) => {
-      const start = Date.parse(event.start);
-      let lane = laneEnds.findIndex((end) => end <= start);
-      if (lane === -1) lane = laneEnds.length;
-      laneEnds[lane] = Date.parse(event.end ?? event.start);
-
-      return { event, lane };
-    });
-
-    result.push(...group.map(({ event, lane }) => ({ event, lane, laneCount: laneEnds.length })));
-    groupStart = groupEnd;
-  }
-
-  return result;
+    return {
+      event,
+      first: differenceInCalendarDays(startOfDay(start), rangeStart),
+      id: event.id,
+      last: differenceInCalendarDays(startOfDay(lastInstant), rangeStart),
+    };
+  });
 }
 
 export function snapTo(date: string, minutes: number, timeZone = 'UTC'): string {
