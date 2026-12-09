@@ -6,6 +6,7 @@ import {
   boardPointer,
   groupBoardRows,
   hideEmptyNoValue,
+  hintSpot,
   isBoardNoopDrop,
   resolveBoardDrop,
   resolveBoardPlacement,
@@ -193,6 +194,23 @@ describe('resolveBoardPlacement', () => {
 
   it('places nothing in a blocked column', () => {
     expect(resolveBoardPlacement({ ...base, blocked: true, index: 0 })).toBeNull();
+  });
+});
+
+describe('hintSpot', () => {
+  it('puts the sorted-board hint under the lifted card, so the card never covers it', () => {
+    const translated = { bottom: 300, left: 400 };
+
+    expect(hintSpot({ rect: { current: { translated } } } as never, { x: 450, y: 250 })).toEqual({
+      x: 400,
+      y: 308,
+    });
+  });
+
+  it('falls back to just below the pointer', () => {
+    expect(
+      hintSpot({ rect: { current: { translated: null } } } as never, { x: 10, y: 10 }),
+    ).toEqual({ x: 24, y: 28 });
   });
 });
 

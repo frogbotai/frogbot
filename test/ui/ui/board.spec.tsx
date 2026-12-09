@@ -487,7 +487,7 @@ describe('sorted board drops', () => {
       vi.advanceTimersByTime(1);
     });
 
-    expect(result.current.hint).toEqual({ x: 10, y: 10 });
+    expect(result.current.hint).toEqual({ x: 24, y: 28 });
 
     act(() => result.current.handlers.onDragMove(moveOver('backlog')));
 
