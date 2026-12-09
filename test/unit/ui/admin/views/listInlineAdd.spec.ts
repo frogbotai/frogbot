@@ -62,4 +62,55 @@ describe('resolveInlineAdd', () => {
 
     expect(setup).toMatchObject({ form: true, pickers: ['project'] });
   });
+
+  it('asks for no required field whose admin.condition hides it on the new record', () => {
+    const bugOnly = { condition: (data: { kind?: string }) => data.kind === 'bug' };
+    const extra: Field[] = [
+      { name: 'kind', type: 'select', defaultValue: 'task', options: ['task', 'bug'] },
+      { name: 'severity', type: 'select', options: ['minor'], required: true, admin: bugOnly },
+      {
+        name: 'steps',
+        type: 'array',
+        required: true,
+        fields: [{ name: 'text', type: 'text' }],
+        admin: bugOnly,
+      },
+      {
+        type: 'row',
+        admin: bugOnly,
+        fields: [{ name: 'reproduced', type: 'text', required: true }],
+      },
+    ];
+
+    expect(resolve({ extra })!()).toMatchObject({ form: false, pickers: ['project'] });
+    expect(resolve({ extra, where: { kind: { equals: 'bug' } } })!()).toMatchObject({
+      form: true,
+      pickers: ['project', 'severity', 'reproduced'],
+    });
+  });
+
+  it('reads a group field condition against the group values', () => {
+    const extra: Field[] = [
+      {
+        name: 'meta',
+        type: 'group',
+        fields: [
+          { name: 'kind', type: 'select', options: ['task', 'bug'] },
+          {
+            name: 'severity',
+            type: 'select',
+            options: ['minor'],
+            required: true,
+            admin: { condition: (_data, siblings: { kind?: string }) => siblings.kind === 'bug' },
+          },
+        ],
+      },
+    ];
+
+    expect(resolve({ extra })!().pickers).toEqual(['project']);
+    expect(resolve({ extra })!({ meta: { kind: 'bug' } }).pickers).toEqual([
+      'project',
+      'meta.severity',
+    ]);
+  });
 });
