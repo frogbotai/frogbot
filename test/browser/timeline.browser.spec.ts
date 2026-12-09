@@ -340,6 +340,7 @@ test.describe('editing', () => {
 
     await bar(page, tasks.evening.title).focus();
     await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
 
     const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
 
@@ -591,7 +592,7 @@ test.describe('bands', () => {
     await expect(track(page, 0).locator('.frog-timeline__density')).toHaveCount(1);
     expect((await boxOf(track(page, 0))).height).toBe(32);
     await expect(page.locator('.frog-timeline__band-count').first()).toHaveText('1');
-    await expect.poll(async () => (await saved(page)).collapsed).toEqual(['backlog']);
+    await expect.poll(async () => (await saved(page)).collapsed).toEqual(['string:backlog']);
     await shoot(page, testInfo, 'timeline-band-collapsed');
 
     await page.reload();

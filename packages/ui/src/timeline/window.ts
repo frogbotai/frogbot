@@ -1,8 +1,11 @@
 /** The part of the timeline's scroll box on screen, in px of its content. Zero sizes mean unmeasured. */
 export type TimelineViewport = { height: number; left: number; top: number; width: number };
 
-/** Rows this far above and below the screen stay drawn, in px (313). */
-export const ROW_OVERSCAN = 400;
+/** Rows this far above and below the screen stay drawn, in px: five rows (313). */
+export const ROW_OVERSCAN = 160;
+
+/** Bars this share of the screen's width to the left and right of it stay drawn (313). */
+export const COLUMN_OVERSCAN = 0.25;
 
 /** How finely a scroll position is tracked, in px: a scroll inside one step draws nothing new. */
 export const SCROLL_STEP = 100;
@@ -14,18 +17,19 @@ export function stepScroll(value: number): number {
 
 /**
  * The span of content worth drawing: rows within `ROW_OVERSCAN` px above and below the screen, and
- * bars from one screen to the left to two screens to the right. Undefined until the box is
- * measured, which draws everything.
+ * bars within a quarter screen of the visible track. Undefined until the box is measured, which
+ * draws everything.
  */
 export function visibleWindow(viewport: TimelineViewport, labelWidth: number) {
   if (viewport.height <= 0 || viewport.width <= 0) return undefined;
 
   const track = viewport.left - labelWidth;
+  const margin = viewport.width * COLUMN_OVERSCAN;
 
   return {
     bottom: viewport.top + viewport.height + ROW_OVERSCAN + SCROLL_STEP,
-    left: track - viewport.width,
-    right: track + 2 * viewport.width + SCROLL_STEP,
+    left: track - margin,
+    right: track + viewport.width - labelWidth + margin + SCROLL_STEP,
     top: viewport.top - ROW_OVERSCAN,
   };
 }

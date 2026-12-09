@@ -10,32 +10,33 @@ import { isInWindow, stepScroll, visibleWindow } from '../../../packages/ui/src/
 describe('timeline visible window (313)', () => {
   const viewport = { height: 600, left: 1000, top: 2000, width: 800 };
 
-  it('keeps rows within 400px above and below the screen', () => {
+  it('keeps rows within 160px above and below the screen', () => {
     const area = visibleWindow(viewport, 200);
     const row = (top: number) => ({ bottom: top + 26, left: 1000, right: 1100, top });
 
-    expect(isInWindow(area, row(2000 - 400 - 27))).toBe(false);
-    expect(isInWindow(area, row(2000 - 400))).toBe(true);
-    expect(isInWindow(area, row(2000 + 600 + 400))).toBe(true);
-    expect(isInWindow(area, row(2000 + 600 + 400 + 101))).toBe(false);
+    expect(isInWindow(area, row(2000 - 160 - 27))).toBe(false);
+    expect(isInWindow(area, row(2000 - 160))).toBe(true);
+    expect(isInWindow(area, row(2000 + 600 + 160))).toBe(true);
+    expect(isInWindow(area, row(2000 + 600 + 160 + 101))).toBe(false);
   });
 
-  it('keeps bars from one screen left to two screens right of the track’s visible part', () => {
+  it('keeps bars within a quarter screen of the track’s visible part', () => {
     const area = visibleWindow(viewport, 200);
     const bar = (left: number, right: number) => ({ bottom: 2026, left, right, top: 2000 });
     const visibleTrack = 1000 - 200;
+    const end = visibleTrack + 800 - 200;
 
-    expect(isInWindow(area, bar(0, visibleTrack - 800 - 1))).toBe(false);
-    expect(isInWindow(area, bar(0, visibleTrack - 800))).toBe(true);
-    expect(isInWindow(area, bar(visibleTrack + 1600, visibleTrack + 1700))).toBe(true);
-    expect(isInWindow(area, bar(visibleTrack + 1600 + 101, visibleTrack + 1800))).toBe(false);
+    expect(isInWindow(area, bar(0, visibleTrack - 200 - 1))).toBe(false);
+    expect(isInWindow(area, bar(0, visibleTrack - 200))).toBe(true);
+    expect(isInWindow(area, bar(end + 200 + 100, end + 400))).toBe(true);
+    expect(isInWindow(area, bar(end + 200 + 101, end + 400))).toBe(false);
   });
 
   it('counts a bar’s outside label as part of the bar', () => {
     const area = visibleWindow({ height: 600, left: 0, top: 0, width: 800 }, 0);
 
-    expect(isInWindow(area, { bottom: 26, left: -900, right: -810, top: 0 })).toBe(false);
-    expect(isInWindow(area, { bottom: 26, left: -900, right: -790, top: 0 })).toBe(true);
+    expect(isInWindow(area, { bottom: 26, left: -900, right: -201, top: 0 })).toBe(false);
+    expect(isInWindow(area, { bottom: 26, left: -900, right: -190, top: 0 })).toBe(true);
   });
 
   it('draws everything until the scroll box has a size', () => {
