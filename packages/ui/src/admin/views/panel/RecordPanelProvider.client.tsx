@@ -171,6 +171,7 @@ export function RecordPanelProvider({
 
     navigationRef.current += 1;
     formRef.current = undefined;
+    setLastNav('switch');
     setStack([]);
     setState({ id: record, mode: 'edit' });
   }, [embedded, record]);
@@ -188,6 +189,7 @@ export function RecordPanelProvider({
       if (current.mode === 'edit' && current.id === recordParam) return;
 
       navigationRef.current += 1;
+      setLastNav('switch');
       setStack([]);
       setState({ id: recordParam, mode: 'edit' });
 
@@ -395,6 +397,7 @@ export function RecordPanelProvider({
 
       navigationRef.current += 1;
       formRef.current = undefined;
+      setLastNav('switch');
       setState({ id, mode: 'edit' });
       if (embedded) follow(id);
       else replaceRecordParam(id);

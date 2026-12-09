@@ -67,11 +67,13 @@ export function copyLayer(layer: HTMLElement, nav: RecordPanelNav, scrollTop: nu
 
 /** Shows `copy` in `body` until its slide ends. */
 export function playCopy(body: HTMLElement, copy: HTMLElement) {
-  const remove = () => copy.remove();
-
   body.prepend(copy);
-  copy.addEventListener('animationend', remove, { once: true });
-  window.setTimeout(remove, SETTLE_MS);
+
+  copy.addEventListener('animationend', (event) => {
+    if (event.target === copy) copy.remove();
+  });
+
+  window.setTimeout(() => copy.remove(), SETTLE_MS);
 }
 
 /**

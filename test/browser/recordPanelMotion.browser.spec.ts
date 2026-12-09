@@ -123,3 +123,39 @@ test('the panel meets the window top once the page header scrolls away', async (
 
   await expect.poll(async () => (await panel(page).boundingBox())!.y).toBe(top!.y);
 });
+
+test('the panel stays at the window top while it slides out after a scroll', async ({ page }) => {
+  const id = await todo(page, { title: 'Budget feature' });
+
+  await openTodo(page, id, 'Budget feature');
+
+  await page.locator('.collection-view__view').evaluate((view) => {
+    const filler = document.createElement('div');
+
+    filler.style.height = '3000px';
+    view.append(filler);
+  });
+
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, 800);
+  await expect.poll(async () => (await panel(page).boundingBox())!.y).toBeLessThanOrEqual(1);
+
+  const during = await page.evaluate(
+    () =>
+      new Promise<{ phase?: string; top: number }>((resolve) => {
+        const aside = document.querySelector<HTMLElement>('.fb-record-panel')!;
+
+        aside.focus();
+        aside.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+
+        requestAnimationFrame(() => {
+          const node = document.querySelector<HTMLElement>('.fb-record-panel');
+
+          resolve({ phase: node?.dataset.phase, top: node?.getBoundingClientRect().top ?? -1 });
+        });
+      }),
+  );
+
+  expect(during.phase).toBe('closing');
+  expect(during.top).toBeLessThanOrEqual(1);
+});

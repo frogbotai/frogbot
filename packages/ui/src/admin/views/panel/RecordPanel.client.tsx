@@ -302,7 +302,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     if (copy && bodyRef.current) playCopy(bodyRef.current, copy);
   }, [content]);
 
-  usePinnedTop(asideRef, open && !panel.embedded);
+  usePinnedTop(asideRef, shown && !panel.embedded);
   const modalStateRef = useRef(modalState);
 
   useEffect(() => {
