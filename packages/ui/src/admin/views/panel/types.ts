@@ -2,10 +2,14 @@ import type { Data } from 'payload';
 
 import type { PanelSettings } from './config.js';
 
-/** A save or delete the panel made, so views can update the record behind it. */
+/**
+ * A save or delete the panel made, so views can update the record behind it, or the panel closing
+ * without either, so a view can drop what it drew for it, such as a pending create.
+ */
 export type RecordPanelEvent =
   | { doc: Data & { id: number | string }; operation: 'create' | 'update'; type: 'saved' }
-  | { id: number | string; type: 'deleted' };
+  | { id: number | string; type: 'deleted' }
+  | { mode: 'create' | 'edit'; type: 'closed' };
 
 /** What the form inside the panel reports: unsaved edits to guard, and the title for a back link. */
 export type RecordPanelForm = { modified: boolean; title?: string };

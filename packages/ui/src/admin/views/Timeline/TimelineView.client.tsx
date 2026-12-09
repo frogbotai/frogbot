@@ -268,6 +268,8 @@ export function TimelineViewClient({
   });
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed') return;
+
     if (event.type === 'deleted') {
       setRows((current) => current.filter((item) => item.id !== String(event.id)));
 

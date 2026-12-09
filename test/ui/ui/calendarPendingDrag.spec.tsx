@@ -19,12 +19,20 @@ function deferred() {
   return { promise, resolve };
 }
 
-const drop = (id: string, cell: string, placement: CalendarPlacement) =>
+const drop = (
+  id: string,
+  cell: string,
+  placement: CalendarPlacement,
+  press: CalendarPlacement = placement,
+) =>
   ({
     activatorEvent: { clientX: 0, clientY: 0 },
     active: { data: { current: { cell, eventId: id } }, id },
-    delta: { x: 0, y: 0 },
-    over: { data: { current: { slotAt: () => placement } }, id: placement.key },
+    delta: { x: 0, y: 1 },
+    over: {
+      data: { current: { slotAt: (_x: number, y: number) => (y === 0 ? press : placement) } },
+      id: placement.key,
+    },
   }) as unknown as DragEndEvent;
 
 const day = (key: string): CalendarPlacement => ({
@@ -118,7 +126,7 @@ describe('a second calendar drag while the first save is pending', () => {
 
     act(() => {
       void result.current.handlers.onDragEnd(
-        drop('e', '2026-09-07', time('2026-09-07T14:00:00.000Z')),
+        drop('e', '2026-09-07', time('2026-09-07T14:00:00.000Z'), time('2026-09-07T10:00:00.000Z')),
       );
     });
 
