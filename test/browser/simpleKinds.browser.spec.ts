@@ -13,9 +13,14 @@ const full = {
   phone: '5551234567',
   sku: '0123456789012',
   dueAt: `${day}T12:00:00.000Z`,
+  endsAt: `${day}T15:00:00.000Z`,
 };
 
-const empty = { title: 'Empty', dueAt: `${day}T15:00:00.000Z` };
+const empty = {
+  title: 'Empty',
+  dueAt: `${day}T15:00:00.000Z`,
+  endsAt: `${day}T18:00:00.000Z`,
+};
 
 const zero = { title: 'Zero', progress: 0, timeSpent: 0 };
 
@@ -33,7 +38,7 @@ const boardPath = `/collections/${tasksSlug}/board`;
 const boardWith = (columns: string[]) =>
   `${boardPath}?columns=${encodeURIComponent(JSON.stringify(['title', ...columns]))}`;
 
-const calendarPath = `/collections/${tasksSlug}/calendar?mode=month&date=${day}T00:00:00.000Z`;
+const calendarPath = `/collections/${tasksSlug}/calendar?mode=day&date=${day}T00:00:00.000Z`;
 
 const taskPath = (id: number | string) => `/collections/${tasksSlug}/${id}`;
 
