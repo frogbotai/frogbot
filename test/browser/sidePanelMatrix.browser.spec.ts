@@ -146,7 +146,7 @@ for (const theme of themes) {
 
       await page.goto(`/collections/todos?record=${parent}`);
       await expect(title(page)).toHaveValue('Budget feature');
-      await expect(page.locator('.list-header__title, h1').first()).toContainText('Todos');
+      await expect(page.locator('.app-header__step-nav')).toContainText('Todos');
       await expect.poll(() => crumbs(page)).toBe('');
       await shoot(page, `${theme}-5-link`);
     });

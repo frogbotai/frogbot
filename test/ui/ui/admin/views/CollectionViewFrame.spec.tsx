@@ -1,16 +1,28 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
-import { isValidElement, type ReactElement, type ReactNode, useEffect } from 'react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import {
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useSyncExternalStore,
+} from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const plural: Record<string, string> = { tasks: 'Tasks', notes: 'Notes' };
+  const stepNav = { listeners: new Set<() => void>(), nav: [] as unknown[] };
 
   return {
+    panelMode: 'closed',
     pathname: '/admin/collections/tasks/board',
     plural,
     push: vi.fn(),
     setPreference: vi.fn(() => Promise.resolve()),
-    setStepNav: vi.fn(),
+    setStepNav: vi.fn((nav: unknown[]) => {
+      stepNav.nav = nav;
+      stepNav.listeners.forEach((listener) => listener());
+    }),
+    stepNav,
     useRecordLinks: vi.fn((_args: { disabled?: boolean }) => undefined),
     smallBreak: false,
     ViewControls: vi.fn(
@@ -58,7 +70,17 @@ vi.mock('@payloadcms/ui', () => ({
     isTransitioning: false,
     startRouteTransition: (fn: () => void) => fn(),
   }),
-  useStepNav: () => ({ setStepNav: mocks.setStepNav }),
+  useStepNav: () => ({
+    setStepNav: mocks.setStepNav,
+    stepNav: useSyncExternalStore(
+      (listener) => {
+        mocks.stepNav.listeners.add(listener);
+
+        return () => mocks.stepNav.listeners.delete(listener);
+      },
+      () => mocks.stepNav.nav,
+    ),
+  }),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   useWindowInfo: () => ({ breakpoints: { s: mocks.smallBreak } }),
 }));
@@ -73,7 +95,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanel.client.js'
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   RecordPanelProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
-  useRecordPanel: () => ({ enabled: true, openId: undefined, state: { mode: 'closed' } }),
+  useRecordPanel: () => ({ enabled: true, openId: undefined, state: { mode: mocks.panelMode } }),
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/useRecordLinks.js', () => ({
@@ -122,6 +144,7 @@ function frame({
 
 describe('CollectionViewFrame', () => {
   beforeEach(() => {
+    mocks.panelMode = 'closed';
     mocks.pathname = '/admin/collections/tasks/board';
     mocks.push.mockClear();
     mocks.setPreference.mockClear();
@@ -296,6 +319,44 @@ describe('CollectionViewFrame', () => {
     render(frame({ children: <OwnTrail /> }));
 
     expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
+  });
+
+  it("leaves the open record's breadcrumb, then brings back the view's own on close", () => {
+    function OwnTrail() {
+      useEffect(() => {
+        mocks.setStepNav([{ label: 'Roadmap' }]);
+      }, []);
+
+      return null;
+    }
+
+    const { rerender } = render(frame({ children: <OwnTrail /> }));
+    const record = [{ label: 'Tasks', url: '/admin/collections/tasks' }, { label: 'Spec' }];
+
+    mocks.panelMode = 'open';
+    rerender(frame({ children: <OwnTrail /> }));
+    act(() => mocks.setStepNav(record));
+    rerender(frame({ children: <OwnTrail /> }));
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith(record);
+
+    mocks.panelMode = 'closed';
+    rerender(frame({ children: <OwnTrail /> }));
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
+  });
+
+  it('brings back the title when a record opened with the page closes', () => {
+    mocks.panelMode = 'open';
+    const { rerender } = render(frame());
+
+    act(() => mocks.setStepNav([{ label: 'Spec' }]));
+    mocks.panelMode = 'closed';
+    rerender(frame());
+
+    const label: ReactElement<{ children: string }> = mocks.setStepNav.mock.lastCall?.[0][0].label;
+
+    expect(label.props.children).toBe('Tasks');
   });
 
   it('keeps the collection and Trash breadcrumb on the trash view', () => {

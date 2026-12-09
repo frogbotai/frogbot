@@ -65,6 +65,7 @@ export default buildConfig({
           ],
         },
       ],
+      trash: true,
     },
     { slug: filesSlug, upload: true, fields: [] },
   ],

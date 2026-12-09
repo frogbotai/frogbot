@@ -112,17 +112,30 @@ type FrameStepNavProps = {
 
 function FrameStepNav({ isTrash, listHref, panelOpen, pluralLabel, title }: FrameStepNavProps) {
   const { i18n } = useTranslation();
-  const { setStepNav } = useStepNav();
+  const { setStepNav, stepNav } = useStepNav();
   const pathname = usePathname();
   const trashLabel = i18n.t('general:trash');
+  const ownNav = useRef<typeof stepNav>(null);
+  const closedNav = useRef<typeof stepNav>(null);
+  const wasOpen = useRef(panelOpen);
 
   useEffect(() => {
-    setStepNav(
-      isTrash
-        ? [{ label: pluralLabel, url: listHref }, { label: trashLabel }]
-        : [{ label: <h1 className="list-header__title fb-view-title">{title}</h1> }],
-    );
-  }, [isTrash, listHref, panelOpen, pathname, pluralLabel, setStepNav, title, trashLabel]);
+    const nav = isTrash
+      ? [{ label: pluralLabel, url: listHref }, { label: trashLabel }]
+      : [{ label: <h1 className="list-header__title fb-view-title">{title}</h1> }];
+
+    ownNav.current = nav;
+    setStepNav(nav);
+  }, [isTrash, listHref, pathname, pluralLabel, setStepNav, title, trashLabel]);
+
+  useEffect(() => {
+    if (wasOpen.current && !panelOpen) setStepNav(closedNav.current ?? ownNav.current ?? []);
+    wasOpen.current = panelOpen;
+  }, [panelOpen, setStepNav]);
+
+  useEffect(() => {
+    if (!panelOpen) closedNav.current = stepNav;
+  }, [panelOpen, stepNav]);
 
   return null;
 }
