@@ -88,8 +88,14 @@ async function chatCount(page: Page) {
   return (await response.json()).totalDocs as number;
 }
 
+const chatAgent = 'Questioner agent';
+
 async function expectLabel(page: Page, ...segments: string[]) {
   await expect(stepNav(page)).toHaveText(['Dashboard', ...segments].join('/'));
+}
+
+async function expectChatLabel(page: Page, title?: string) {
+  await expect(stepNav(page)).toHaveText(title ? `${chatAgent}/${title}` : chatAgent);
 }
 
 async function expectTabTitle(page: Page, text: string) {
@@ -241,12 +247,7 @@ test('opening a chat from a collection list replaces the collection label with t
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/${chatId}$`));
   await expect(composerInput(page)).toBeVisible();
   await expect(stepNav(page)).not.toContainText('Users');
-  await expectLabel(page, 'Chats', threadTitle);
-
-  await expect(stepNav(page).getByRole('link', { name: 'Chats', exact: true })).toHaveAttribute(
-    'href',
-    `/collections/${chatsSlug}`,
-  );
+  await expectChatLabel(page, threadTitle);
 
   await expectNoReload(page);
 
@@ -269,7 +270,7 @@ test('moving through chat, Settings, and a board labels each page without a relo
   await recents(page).getByRole('link', { name: threadTitle, exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/\\d+$`));
-  await expectLabel(page, 'Chats', threadTitle);
+  await expectChatLabel(page, threadTitle);
 
   await expectTabTitle(page, threadTitle);
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain('Users - FrogBot');
@@ -279,7 +280,7 @@ test('moving through chat, Settings, and a board labels each page without a relo
 
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/create$`));
   await expect(composerInput(page)).toBeVisible();
-  await expectLabel(page);
+  await expectChatLabel(page);
 
   await expectTabTitle(page, 'Creating - Chat');
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain(`${threadTitle} - FrogBot`);
@@ -380,14 +381,14 @@ test('moving between threads follows the new label despite identical server meta
   const secondId = await createChat(page, secondGeneratedTitle);
 
   await openFirstPage(page, `/collections/${chatsSlug}/${firstId}`);
-  await expectLabel(page, 'Chats', threadTitle);
+  await expectChatLabel(page, threadTitle);
   await expectTabTitle(page, threadTitle);
   await recordTitles(page);
 
   await recents(page).getByRole('link', { name: secondGeneratedTitle, exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/${secondId}$`));
-  await expectLabel(page, 'Chats', secondGeneratedTitle);
+  await expectChatLabel(page, secondGeneratedTitle);
   await expectTabTitle(page, secondGeneratedTitle);
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain(`${threadTitle} - FrogBot`);
   await expectNoReload(page);
@@ -436,7 +437,7 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
   await sidebar(page).getByRole('link', { name: 'New Chat', exact: true }).click();
 
   await expect(composerInput(page)).toBeVisible();
-  await expectLabel(page);
+  await expectChatLabel(page);
 
   await expectTabTitle(page, 'Creating - Chat');
   await recordTitles(page);
@@ -457,14 +458,13 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
   reply.release();
   await chatDocumentRequest;
 
-  await expectLabel(page, 'Chats');
-  await expectTabTitle(page, 'Chats');
+  await expectChatLabel(page);
 
   chatDocument.release();
 
   await expect(page.getByText('Here is the summary.', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/\\d+$`));
-  await expectLabel(page, 'Chats', placeholderTitle);
+  await expectChatLabel(page, placeholderTitle);
 
   await page.unroute(chatDocumentPath);
 
@@ -474,7 +474,7 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
 
   await expect(async () => {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(stepNav(page)).toHaveText(`Dashboard/Chats/${generatedTitle}`, { timeout: 1_000 });
+    await expect(stepNav(page)).toHaveText(`${chatAgent}/${generatedTitle}`, { timeout: 1_000 });
   }).toPass();
   await expect(
     recents(page).getByRole('link', { name: generatedTitle, exact: true }),
@@ -491,7 +491,7 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(recents(page).getByRole('link', { name: renamedTitle, exact: true })).toBeVisible();
-  await expectLabel(page, 'Chats', renamedTitle);
+  await expectChatLabel(page, renamedTitle);
   await expectNoReload(page);
 
   await expectTabTitle(page, renamedTitle);
@@ -549,7 +549,7 @@ for (const title of ['', ' \n\t ']) {
     await openFirstPage(page, `/collections/${chatsSlug}/${chatId}`);
     await recordTitles(page);
 
-    await expectLabel(page, 'Chats', 'Untitled');
+    await expectChatLabel(page, 'Untitled');
     await expectTabTitle(page, 'Untitled');
     expect(await recordedTitles(page)).not.toContain(' - FrogBot');
   });
@@ -578,7 +578,7 @@ test('New Chat after a new thread clears the screen and sends the next message t
 
   await expect(page.getByText('Here is the summary.', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/\\d+$`));
-  await expectLabel(page, 'Chats', placeholderTitle);
+  await expectChatLabel(page, placeholderTitle);
 
   const firstPath = new URL(page.url()).pathname;
 
@@ -589,7 +589,7 @@ test('New Chat after a new thread clears the screen and sends the next message t
 
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/create$`));
   await expect(page.getByText('Here is the summary.', { exact: true })).toHaveCount(0);
-  await expectLabel(page);
+  await expectChatLabel(page);
 
   await expectTabTitle(page, 'Creating - Chat');
 
@@ -603,7 +603,7 @@ test('New Chat after a new thread clears the screen and sends the next message t
     ).toBeVisible({ timeout: 1_000 });
   }).toPass();
 
-  await expectLabel(page);
+  await expectChatLabel(page);
 
   await expectTabTitle(page, 'Creating - Chat');
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain(`${generatedTitle} - FrogBot`);
@@ -616,7 +616,7 @@ test('New Chat after a new thread clears the screen and sends the next message t
   await expect(page).not.toHaveURL(new RegExp(`${firstPath}$`));
   await expect(page.getByText(firstMessage, { exact: true })).toHaveCount(0);
   await expect(page.getByText('Here is the summary.', { exact: true })).toHaveCount(0);
-  await expectLabel(page, 'Chats', secondMessage);
+  await expectChatLabel(page, secondMessage);
 
   await expect(
     recents(page).getByRole('link', { name: generatedTitle, exact: true }),
@@ -648,7 +648,7 @@ test('Back after New Chat from a new thread shows the first conversation again',
 
   await expect(chatView(page).getByText('Here is the summary.', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(threadPath);
-  await expectLabel(page, 'Chats', placeholderTitle);
+  await expectChatLabel(page, placeholderTitle);
 
   const threadURL = page.url();
 
@@ -659,7 +659,7 @@ test('Back after New Chat from a new thread shows the first conversation again',
 
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/create$`));
   await expect(chatView(page).getByText('Here is the summary.', { exact: true })).toHaveCount(0);
-  await expectLabel(page);
+  await expectChatLabel(page);
 
   await expectTabTitle(page, 'Creating - Chat');
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain(`${placeholderTitle} - FrogBot`);
@@ -672,9 +672,9 @@ test('Back after New Chat from a new thread shows the first conversation again',
   await expect(page).toHaveURL(threadURL);
   await expect(chatView(page).getByText(firstMessage, { exact: true })).toBeVisible();
   await expect(chatView(page).getByText('Here is the summary.', { exact: true })).toBeVisible();
-  await expectLabel(page, 'Chats', placeholderTitle);
+  await expectChatLabel(page, placeholderTitle);
 
-  const shown = ['Dashboard', 'Dashboard/Chats', `Dashboard/Chats/${placeholderTitle}`];
+  const shown = ['Dashboard', '', chatAgent, `${chatAgent}/${placeholderTitle}`];
   const labels = await recordedLabels(page);
 
   expect(labels.filter((label) => !shown.includes(label))).toEqual([]);
@@ -748,7 +748,7 @@ test('the first conversation stays on screen after a new chat moves to its threa
   await expectChatViewKept(page);
   await expect(chatView(page).getByText(firstMessage, { exact: true })).toBeVisible();
   await expect(chatView(page).getByText('Here is the summary.', { exact: true })).toBeVisible();
-  await expectLabel(page, 'Chats', generatedTitle);
+  await expectChatLabel(page, generatedTitle);
 
   await expect(
     recents(page).getByRole('link', { name: generatedTitle, exact: true }),
@@ -756,9 +756,10 @@ test('the first conversation stays on screen after a new chat moves to its threa
 
   const shown = [
     'Dashboard',
-    'Dashboard/Chats',
-    `Dashboard/Chats/${placeholderTitle}`,
-    `Dashboard/Chats/${generatedTitle}`,
+    '',
+    chatAgent,
+    `${chatAgent}/${placeholderTitle}`,
+    `${chatAgent}/${generatedTitle}`,
   ];
 
   const labels = await recordedLabels(page);
@@ -860,7 +861,7 @@ test('stopping the first reply keeps the new chat and continues it with the next
   await expect(page).toHaveURL(threadPath);
   await expectChatViewKept(page);
   await expect(chatView(page).getByText(firstMessage, { exact: true })).toBeVisible();
-  await expectLabel(page, 'Chats', placeholderTitle);
+  await expectChatLabel(page, placeholderTitle);
 
   const stoppedPath = new URL(page.url()).pathname;
 
@@ -897,7 +898,7 @@ test('Back from a new thread returns to the page before the new chat and Forward
 
   await expect(page).toHaveURL(threadPath);
   await expectChatViewKept(page);
-  await expectLabel(page, 'Chats', placeholderTitle);
+  await expectChatLabel(page, placeholderTitle);
 
   const threadURL = page.url();
 
@@ -919,7 +920,7 @@ test('Back from a new thread returns to the page before the new chat and Forward
 
   await expect(page).toHaveURL(threadURL);
   await expect(chatView(page).getByText('Here is the summary.', { exact: true })).toBeVisible();
-  await expectLabel(page, 'Chats', placeholderTitle);
+  await expectChatLabel(page, placeholderTitle);
   await expectNoReload(page);
 
   await expectTabTitle(page, placeholderTitle);

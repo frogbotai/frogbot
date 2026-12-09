@@ -80,7 +80,38 @@ async function expectPhoneTopBar(page: Page, title: string) {
   expect.soft(leafBox.width, 'the long leaf label uses more than 160px').toBeGreaterThan(160);
 }
 
-test('the phone chat top bar shows only the long thread title clear of the menu button', async ({
+async function expectPhoneChatTopBar(page: Page, title: string) {
+  const text = page.locator('.app-header__step-nav .fb-chat-title__text');
+  const picker = page.locator('.app-header__step-nav .fb-agent-selector');
+  const toggle = page.locator('.app-header__sidebar-toggle');
+
+  await expect(page.locator('.fb-nav-shell')).toHaveAttribute(
+    'data-nav-state',
+    'mobile-nav-closed',
+  );
+  await expect(text).toHaveText(title);
+  await expect(text).toBeVisible();
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('.fb-composer-select__trigger-label')).toBeHidden();
+  await expect(page.locator('.fb-mobile-nav-toggle'), 'one sidebar control').toHaveCount(0);
+
+  const [textBox, pickerBox, toggleBox] = await Promise.all([
+    bounds(text),
+    bounds(picker),
+    bounds(toggle),
+  ]);
+
+  expect
+    .soft(pickerBox.left, 'the picker comes after the menu button')
+    .toBeGreaterThanOrEqual(toggleBox.right);
+  expect
+    .soft(textBox.left, 'the title comes after the picker')
+    .toBeGreaterThanOrEqual(pickerBox.right);
+  expect.soft(textBox.width, 'the long title uses more than 160px').toBeGreaterThan(160);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+}
+
+test('the phone chat top bar shows the agent avatar and the long thread title clear of the menu button', async ({
   page,
 }) => {
   const response = await page.request.post(`/api/${chatsSlug}`, {
@@ -94,7 +125,7 @@ test('the phone chat top bar shows only the long thread title clear of the menu 
   await page.goto(`/collections/${chatsSlug}/${chatId}`);
   await expect(composerInput(page)).toBeVisible();
 
-  await expectPhoneTopBar(page, chatTitle);
+  await expectPhoneChatTopBar(page, chatTitle);
 });
 
 test('the phone task edit top bar shows only the long task title clear of the menu button', async ({
@@ -152,9 +183,9 @@ test('an unbroken 80-character phone title uses ellipsis without sideways scroll
 
   await page.goto(`/collections/${chatsSlug}/${chatId}`);
   await expect(composerInput(page)).toBeVisible();
-  await expectPhoneTopBar(page, title);
+  await expectPhoneChatTopBar(page, title);
 
-  const leaf = page.locator('.app-header__step-nav .step-nav__last');
+  const leaf = page.locator('.app-header__step-nav .fb-chat-title__text');
 
   await expect(leaf).toHaveCSS('text-overflow', 'ellipsis');
   await expect(leaf).toHaveCSS('overflow', 'hidden');

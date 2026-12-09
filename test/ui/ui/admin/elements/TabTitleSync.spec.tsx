@@ -87,6 +87,12 @@ describe('TabTitleSync', () => {
     expect(document.head.querySelector('title')).toBe(ownedTitle());
   });
 
+  it('uses the title prop of an element label, as the chat title slot gives', () => {
+    render(<Admin nav={[{ label: <span title="Staging deploy" /> }]} />);
+
+    expect(document.title).toBe('Staging deploy - FrogBot');
+  });
+
   it('translates the last label in the current language', () => {
     mocks.language = 'fr';
 

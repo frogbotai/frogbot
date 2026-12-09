@@ -1,51 +1,36 @@
 'use client';
 
-import { type ReactNode, useRef } from 'react';
+import { Children, type ReactNode, useRef } from 'react';
 
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuItemIndicator,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../components/dropdown-menu.js';
 import AttachmentIcon from '../../icons/icons/AttachmentIcon.js';
-import CheckIcon from '../../icons/icons/CheckIcon.js';
 import PlusSignIcon from '../../icons/icons/PlusSignIcon.js';
 import TerminalIcon from '../../icons/icons/TerminalIcon.js';
-
-/** An item in the composer's + menu. Give `checked` for an on/off setting. */
-export type ComposerAction = {
-  id: string;
-  label: string;
-  icon?: ReactNode;
-  checked?: boolean;
-  disabled?: boolean;
-  onSelect: () => void;
-};
+import { useComposer } from './controls.js';
 
 export type ComposerAddMenuProps = {
-  actions?: readonly ComposerAction[];
-  disabled?: boolean;
-  /** Adds picked files. Without it the menu has no "Add files or photos" item. */
-  onFiles?: (files: File[]) => void;
-  /** Opens the slash command menu. Without it the menu has no "Slash commands" item. */
-  onCommands?: () => void;
+  /** Items after "Add files or photos" and "Slash commands", such as `ComposerMenuItem`s. */
+  children?: ReactNode;
 };
 
-/** The composer's + button: the file picker, or a menu once there is more than files to offer. */
-export function ComposerAddMenu({
-  actions = [],
-  disabled,
-  onFiles,
-  onCommands,
-}: ComposerAddMenuProps) {
+/**
+ * The default `AddMenu`: the composer's + button. It opens the file picker, or a menu once there is
+ * more than files to offer. "Add files or photos" shows when the app has file uploads, and "Slash
+ * commands" when the composer is empty and there are commands.
+ */
+export function ComposerAddMenu({ children }: ComposerAddMenuProps) {
+  const { addFiles: onFiles, disabled, openCommands: onCommands } = useComposer();
+  const items = Children.toArray(children);
   const input = useRef<HTMLInputElement>(null);
   const keepFocus = useRef(false);
 
-  if (!onFiles && !onCommands && actions.length === 0) return null;
+  if (!onFiles && !onCommands && items.length === 0) return null;
 
   const fileInput = onFiles && (
     <input
@@ -73,7 +58,7 @@ export function ComposerAddMenu({
     </button>
   );
 
-  if (!onCommands && actions.length === 0) {
+  if (!onCommands && items.length === 0) {
     return (
       <>
         {fileInput}
@@ -115,33 +100,8 @@ export function ComposerAddMenu({
               Slash commands
             </DropdownMenuItem>
           )}
-          {(onFiles || onCommands) && actions.length > 0 && <DropdownMenuSeparator />}
-          {actions.map((action) =>
-            action.checked === undefined ? (
-              <DropdownMenuItem
-                key={action.id}
-                disabled={action.disabled}
-                onSelect={action.onSelect}
-              >
-                {action.icon}
-                {action.label}
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuCheckboxItem
-                key={action.id}
-                checked={action.checked}
-                disabled={action.disabled}
-                onCheckedChange={action.onSelect}
-                className="fb-dropdown-menu__item fb-slide-right-1"
-              >
-                {action.icon}
-                {action.label}
-                <DropdownMenuItemIndicator className="fb-composer-add__check">
-                  <CheckIcon />
-                </DropdownMenuItemIndicator>
-              </DropdownMenuCheckboxItem>
-            ),
-          )}
+          {(onFiles || onCommands) && items.length > 0 && <DropdownMenuSeparator />}
+          {items}
         </DropdownMenuContent>
       </DropdownMenu>
     </>

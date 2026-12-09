@@ -11,7 +11,12 @@ import type { GreetingProps } from '../../../chat/greeting.js';
 import { messageSummaries } from '../../../chat/messages.js';
 import type { FileViewer, FileViewerProps } from '../../../chat/panel/file-viewers.js';
 import type { ToolRenderer, ToolRendererProps } from '../../../chat/tool-registry.js';
-import { ChatViewClient, type ChatViewSelection } from './ChatView.client.js';
+import {
+  ChatViewClient,
+  type ChatViewSelection,
+  type ChatViewSlot,
+  type ChatViewSlots,
+} from './ChatView.client.js';
 
 const DEFAULT_FAVICON_URL = 'https://www.google.com/s2/favicons?domain={host}&sz=32';
 
@@ -46,9 +51,18 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
   const chatComponents = (
     adminComponents as typeof adminComponents & {
       chat?: {
+        AddMenu?: PayloadComponent;
+        afterAddMenu?: PayloadComponent[];
+        AgentPicker?: PayloadComponent;
         artifactKinds?: Record<string, { Component: PayloadComponent }>;
         AssistantMessageActions?: PayloadComponent;
+        beforeModelPicker?: PayloadComponent[];
         Chat?: PayloadComponent;
+        ChatTitle?: PayloadComponent;
+        composerMenuItems?: PayloadComponent[];
+        MicButton?: PayloadComponent;
+        ModelPicker?: PayloadComponent;
+        SendButton?: PayloadComponent;
         fileViewers?: ChatFileViewerConfig[];
         Greeting?: PayloadComponent;
         toolComponents?: Record<string, Record<string, PayloadComponent>>;
@@ -131,6 +145,48 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
   const userMessageActionsProps = clientProps(chatComponents?.UserMessageActions);
   const assistantMessageActionsProps = clientProps(chatComponents?.AssistantMessageActions);
 
+  const slot = <TProps extends object>(
+    component: PayloadComponent | undefined,
+    name: string,
+  ): ChatViewSlot<TProps> | undefined => {
+    if (!component) return undefined;
+
+    const Component = resolveChatComponent<TProps>(component);
+
+    if (!Component) {
+      payload.logger.warn(
+        `[frogbot] admin.components.chat.${name} isn't in the import map, so it's left out. Run \`frogbot generate:importmap\`.`,
+      );
+
+      return undefined;
+    }
+
+    const props = clientProps(component);
+
+    return props ? { Component, clientProps: props } : { Component };
+  };
+
+  const slotList = (components: PayloadComponent[] | undefined, name: string) =>
+    (components ?? []).flatMap((component) => {
+      const resolved = slot(component, name);
+
+      return resolved ? [resolved] : [];
+    });
+
+  const slots: ChatViewSlots = Object.fromEntries(
+    Object.entries({
+      AddMenu: slot(chatComponents?.AddMenu, 'AddMenu'),
+      afterAddMenu: slotList(chatComponents?.afterAddMenu, 'afterAddMenu'),
+      AgentPicker: slot(chatComponents?.AgentPicker, 'AgentPicker'),
+      beforeModelPicker: slotList(chatComponents?.beforeModelPicker, 'beforeModelPicker'),
+      ChatTitle: slot(chatComponents?.ChatTitle, 'ChatTitle'),
+      composerMenuItems: slotList(chatComponents?.composerMenuItems, 'composerMenuItems'),
+      MicButton: slot(chatComponents?.MicButton, 'MicButton'),
+      ModelPicker: slot(chatComponents?.ModelPicker, 'ModelPicker'),
+      SendButton: slot(chatComponents?.SendButton, 'SendButton'),
+    }).filter(([, value]) => (Array.isArray(value) ? value.length > 0 : value !== undefined)),
+  );
+
   const componentProps = {
     ...(ChatComponent ? { ChatComponent } : {}),
     ...(GreetingComponent ? { GreetingComponent } : {}),
@@ -155,6 +211,7 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
         ? { userName: chatUser.firstName }
         : {}),
     ...(assistantMessageActionsProps ? { assistantMessageActionsProps } : {}),
+    ...(Object.keys(slots).length > 0 ? { slots } : {}),
   };
 
   if (
@@ -178,7 +235,6 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
     return agent ? (
       <ChatViewClient
         agent={agent}
-        chatsSlug={chatsSlug}
         documentPath={documentPath}
         initialMessages={[]}
         {...componentProps}
@@ -229,7 +285,6 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
     <ChatViewClient
       agent={initialChat.agent}
       chatId={routeID}
-      chatsSlug={chatsSlug}
       documentPath={documentPath}
       initialChat={initialChat}
       initialMessages={messagesToUIMessages(

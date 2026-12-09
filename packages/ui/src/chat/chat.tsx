@@ -32,7 +32,6 @@ import { ChannelConversationNotice } from './channel-conversation-notice.js';
 import { deriveChatTitle } from './chat-history.js';
 import { ChatShell } from './chat-shell.js';
 import { ChatStatus } from './chat-status.js';
-import type { ComposerAction } from './composer/add-menu.js';
 import {
   Composer,
   type ComposerHandle,
@@ -144,11 +143,22 @@ export type ChatProps = {
   icon?: ReactNode;
   userName?: string;
   loadingContent?: ReactNode;
-  headerSlot?: ReactNode;
-  /** Extra items for the composer's + menu. */
-  composerActions?: readonly ComposerAction[];
-  composerStartSlot?: ReactNode;
-  composerEndSlot?: ReactNode;
+  /** Shown above the thread, such as an agent picker and the chat's title. */
+  chatTitle?: ReactNode;
+  /** Replaces the composer's + button and its menu; reads the composer with `useComposer`. */
+  AddMenu?: ComponentType<{ children?: ReactNode }>;
+  /** Items in the + menu after "Add files or photos" and "Slash commands", such as `ComposerMenuItem`s. */
+  composerMenuItems?: ReactNode;
+  /** Composer controls after the + button. */
+  afterAddMenu?: ReactNode;
+  /** Composer controls on the right, before the model picker. */
+  beforeModelPicker?: ReactNode;
+  /** The model picker, such as a `ModelSelector`. */
+  modelPicker?: ReactNode;
+  /** Replaces the microphone button; reads the composer with `useComposer`. */
+  MicButton?: ComponentType;
+  /** Replaces the send, stop and queue buttons; reads the composer with `useComposer`. */
+  SendButton?: ComponentType;
   dockSlot?: ReactNode;
   dockBlocking?: boolean;
   onBeforeSubmit?: (prompt: ComposerSubmission) => boolean | Promise<boolean>;
@@ -251,9 +261,14 @@ function ChatInner({
   agent,
   agents,
   commands: providerCommands,
-  composerActions,
-  composerEndSlot,
-  composerStartSlot,
+  AddMenu,
+  afterAddMenu,
+  beforeModelPicker,
+  chatTitle,
+  composerMenuItems,
+  MicButton,
+  modelPicker,
+  SendButton,
   contextParts: contextPartsProp,
   defaultChatId,
   detail: detailProp,
@@ -263,7 +278,6 @@ function ChatInner({
   errorContent,
   fallbackTitle = 'Untitled',
   greeting: GreetingComponent = Greeting,
-  headerSlot,
   icon,
   initialChat,
   initialMessages,
@@ -1235,7 +1249,7 @@ function ChatInner({
           actions: mutate,
         })}
       >
-        {headerSlot}
+        {chatTitle}
         {chat.messages.length === 0 && !history.loading ? (
           <div className="fb-chat__empty">
             {emptyContent ??
@@ -1359,7 +1373,10 @@ function ChatInner({
           ) : (
             <Composer
               ref={composerHandle}
-              actions={composerActions}
+              AddMenu={AddMenu}
+              menuItems={composerMenuItems}
+              MicButton={MicButton}
+              SendButton={SendButton}
               adapter={adapter}
               commands={commands}
               modelInputs={modelInputs}
@@ -1374,7 +1391,7 @@ function ChatInner({
               onStop={stop}
               onSubmit={submit}
               placeholder={placeholder}
-              startSlot={
+              afterAddMenu={
                 <>
                   <ContextChips
                     onRemove={(part) =>
@@ -1382,10 +1399,11 @@ function ChatInner({
                     }
                     parts={sentContext}
                   />
-                  {composerStartSlot}
+                  {afterAddMenu}
                 </>
               }
-              endSlot={composerEndSlot}
+              beforeModelPicker={beforeModelPicker}
+              modelPicker={modelPicker}
               submitContent={submitContent}
               stopContent={stopContent}
             />

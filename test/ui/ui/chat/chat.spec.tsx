@@ -75,6 +75,7 @@ import { Chat, type ChatSidebarContext } from '../../../../packages/ui/src/chat/
 import { ChatDock } from '../../../../packages/ui/src/chat/chat-dock';
 import { ChatHistory } from '../../../../packages/ui/src/chat/chat-history';
 import type { ComposerCommand } from '../../../../packages/ui/src/chat/composer/context';
+import { ComposerMenuItem } from '../../../../packages/ui/src/chat/composer/controls';
 import type { DataRenderer } from '../../../../packages/ui/src/chat/data-part';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import { SteeredPart } from '../../../../packages/ui/src/chat/steered-part';
@@ -217,7 +218,7 @@ describe('Chat', () => {
       { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
     ];
 
-    render(<Chat agent="support" headerSlot={<div>Agent controls</div>} />);
+    render(<Chat agent="support" chatTitle={<div>Agent controls</div>} />);
     const header = screen.getByText('Agent controls');
     const message = screen.getByText('Hello');
 
@@ -554,7 +555,7 @@ describe('Chat', () => {
         .getByRole('button', { name: 'Derived conversation title' })
         .getAttribute('aria-current'),
     ).toBe('page');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('executes client tools and records their output', async () => {
@@ -1533,12 +1534,15 @@ describe('Chat tool approval', () => {
     expect(screen.queryByText('Auto-approve')).toBeNull();
   });
 
-  it('puts composerActions in the + menu', async () => {
+  it('puts composerMenuItems in the + menu', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
 
     render(
-      <Chat agent="support" composerActions={[{ id: 'export', label: 'Export chat', onSelect }]} />,
+      <Chat
+        agent="support"
+        composerMenuItems={<ComposerMenuItem onSelect={onSelect}>Export chat</ComposerMenuItem>}
+      />,
     );
 
     await user.click(screen.getByRole('button', { name: 'Add files and more' }));

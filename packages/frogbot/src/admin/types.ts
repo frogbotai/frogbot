@@ -81,11 +81,31 @@ export interface RootAdminComponents {
   /** Add components to the dashboard, above its content. */
   beforeDashboard?: FrogBotComponent[];
   chat?: {
+    /** Replace the composer's + button and its menu. It reads the composer with `useComposer`. */
+    AddMenu?: FrogBotComponent;
+    /** Add controls to the composer, after the + button. */
+    afterAddMenu?: FrogBotComponent[];
+    /** Replace the agent picker in the chat's title. It gets `selectedAgent` and `onAgentChange`. */
+    AgentPicker?: FrogBotComponent;
     AssistantMessageActions?: FrogBotComponent;
+    /** Add controls to the composer's right side, before the model picker. */
+    beforeModelPicker?: FrogBotComponent[];
     Chat?: FrogBotComponent;
+    /** Replace the chat's title in the top bar: the agent picker, then the chat's name. It gets
+     *  `agentPicker` and `title`. */
+    ChatTitle?: FrogBotComponent;
+    /** Add items to the composer's + menu, after Add files and Slash commands. */
+    composerMenuItems?: FrogBotComponent[];
     /** Viewers for files opened in the chat's side panel, tried before the built-in ones. */
     fileViewers?: ChatFileViewerConfig[];
     Greeting?: FrogBotComponent;
+    /** Replace the composer's microphone button. It reads the composer with `useComposer`. */
+    MicButton?: FrogBotComponent;
+    /** Replace the model and effort picker. It gets the `ModelSelector` props. */
+    ModelPicker?: FrogBotComponent;
+    /** Replace the composer's send, stop and queue buttons. They read the composer with
+     *  `useComposer`. */
+    SendButton?: FrogBotComponent;
     UserMessageActions?: FrogBotComponent;
   };
   /** Component slots for admin branding. */

@@ -2,6 +2,7 @@
 
 import { $getRoot, type LexicalEditor } from 'lexical';
 import {
+  type ComponentType,
   type DragEvent,
   type FormEvent,
   type ReactNode,
@@ -12,8 +13,6 @@ import {
   useState,
 } from 'react';
 
-import createLucideIcon from '../../icons/createLucideIcon.js';
-import ArrowUpIcon from '../../icons/icons/ArrowUpIcon.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import {
   AttachmentList,
@@ -22,19 +21,20 @@ import {
   useAttachments,
 } from '../attachments.js';
 import { AudioWaveform } from '../audio-waveform.js';
-import { MicControl } from '../mic-control.js';
 import { useChatProvider } from '../provider.js';
-import { type ComposerAction, ComposerAddMenu } from './add-menu.js';
+import { ComposerAddMenu } from './add-menu.js';
 import type { ComposerCommand, ComposerEditorContextValue } from './context.js';
+import {
+  type ComposerControls,
+  ComposerControlsProvider,
+  ComposerMicButton,
+  ComposerSendButton,
+} from './controls.js';
 import { ComposerEditor } from './editor.js';
 import { defaultComposerFeatures } from './features.js';
 import { createComposerHistory, localStorageHistory } from './history.js';
 import { $readPrompt, $writePrompt, type ComposerPrompt, emptyPrompt } from './prompt.js';
 import { matchCommand } from './slash-menu.js';
-
-const StopSquareIcon = createLucideIcon('StopSquare', [
-  ['rect', { width: '20', height: '20', x: '2', y: '2', rx: '3' }],
-]);
 
 /** A prompt about to be sent, with the attachments that go with it. */
 export type ComposerSubmission = ComposerPrompt & { attachments: readonly ComposerAttachment[] };
@@ -60,8 +60,20 @@ export interface ComposerHandle {
 }
 
 export interface ComposerProps {
-  /** Extra items for the + menu, after "Add files or photos" and "Slash commands". */
-  actions?: readonly ComposerAction[];
+  /** Replaces the + button and its menu; reads the composer with `useComposer`. */
+  AddMenu?: ComponentType<{ children?: ReactNode }>;
+  /** Items in the + menu after "Add files or photos" and "Slash commands". */
+  menuItems?: ReactNode;
+  /** Controls after the + button. */
+  afterAddMenu?: ReactNode;
+  /** Controls on the right, before the model picker. */
+  beforeModelPicker?: ReactNode;
+  /** The model picker, right of `beforeModelPicker`. */
+  modelPicker?: ReactNode;
+  /** Replaces the microphone button; reads the composer with `useComposer`. */
+  MicButton?: ComponentType;
+  /** Replaces the send, stop and queue buttons; reads the composer with `useComposer`. */
+  SendButton?: ComponentType;
   adapter?: ChatPlatformAdapter;
   'aria-label'?: string;
   autoFocus?: boolean;
@@ -70,7 +82,6 @@ export interface ComposerProps {
   commands?: readonly ComposerCommand[];
   defaultValue?: string;
   disabled?: boolean;
-  endSlot?: ReactNode;
   hidden?: boolean;
   modelInputs?: readonly ComposerModelInput[];
   modelName?: string;
@@ -87,7 +98,6 @@ export interface ComposerProps {
   /** Whether a send goes to `onQueue`; defaults to `pending`. */
   queueing?: boolean;
   ref?: Ref<ComposerHandle>;
-  startSlot?: ReactNode;
   stopContent: ReactNode;
   submitContent: ReactNode;
 }
@@ -97,7 +107,13 @@ function toError(error: unknown) {
 }
 
 export function Composer({
-  actions,
+  AddMenu = ComposerAddMenu,
+  menuItems,
+  afterAddMenu,
+  beforeModelPicker,
+  modelPicker,
+  MicButton = ComposerMicButton,
+  SendButton = ComposerSendButton,
   adapter,
   'aria-label': ariaLabel = 'Message',
   autoFocus,
@@ -105,7 +121,6 @@ export function Composer({
   commands: ownCommands,
   defaultValue = '',
   disabled,
-  endSlot,
   hidden,
   modelInputs,
   modelName,
@@ -119,7 +134,6 @@ export function Composer({
   placeholder,
   queueing = pending,
   ref,
-  startSlot,
   stopContent,
   submitContent,
 }: ComposerProps) {
@@ -344,6 +358,21 @@ export function Composer({
       $getRoot().selectEnd().insertRawText(text);
     });
 
+  const controls: ComposerControls = {
+    disabled: Boolean(disabled),
+    sendable: sendable && !attachments.uploading,
+    pending,
+    queueing: queueing && Boolean(onQueue),
+    submit: () => submit(),
+    stop: onStop,
+    addFiles: attachments.storage ? (files) => void attachments.add(files) : undefined,
+    openCommands: slashable ? openCommands : undefined,
+    appendText,
+    setWaveform: setAudioData,
+    submitLabel: submitContent,
+    stopLabel: stopContent,
+  };
+
   return (
     <form
       className={['fb-composer', disabled && 'fb-composer--disabled', className]
@@ -389,62 +418,20 @@ export function Composer({
               onChange={setPrompt}
               placeholder={placeholder}
             />
-            <div className="fb-composer__controls">
-              <div className="fb-composer__start">
-                <ComposerAddMenu
-                  actions={actions}
-                  disabled={disabled}
-                  onFiles={attachments.storage ? (files) => void attachments.add(files) : undefined}
-                  onCommands={slashable ? openCommands : undefined}
-                />
-                {!disabled && <MicControl onWaveformChange={setAudioData} onText={appendText} />}
-                {startSlot}
+            <ComposerControlsProvider value={controls}>
+              <div className="fb-composer__controls">
+                <div className="fb-composer__start">
+                  <AddMenu>{menuItems}</AddMenu>
+                  {afterAddMenu}
+                </div>
+                <div className="fb-composer__end">
+                  {beforeModelPicker}
+                  {modelPicker}
+                  <MicButton />
+                  <SendButton />
+                </div>
               </div>
-              <div className="fb-composer__end">
-                {endSlot}
-                {!disabled && queueing && onQueue && sendable && !attachments.uploading && (
-                  <button
-                    key="queue"
-                    type="button"
-                    onClick={() => submit()}
-                    className="fb-composer__action fb-composer__queue fb-slide-up-1"
-                    aria-label="Queue message"
-                  >
-                    <ArrowUpIcon className="fb-composer__action-icon" />
-                  </button>
-                )}
-                {!disabled &&
-                  (pending ? (
-                    <button
-                      key="stop"
-                      type="button"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        onStop?.();
-                      }}
-                      className="fb-composer__action fb-composer__stop fb-slide-up-1"
-                      aria-label={typeof stopContent === 'string' ? stopContent : 'Stop response'}
-                    >
-                      <StopSquareIcon className="fb-composer__action-icon fb-composer__stop-icon" />
-                      <span className="fb-composer__sr-only">{stopContent}</span>
-                    </button>
-                  ) : (
-                    sendable &&
-                    !attachments.uploading &&
-                    !(queueing && onQueue) && (
-                      <button
-                        key="submit"
-                        type="submit"
-                        className="fb-composer__action fb-composer__submit fb-slide-up-1"
-                        aria-label={typeof submitContent === 'string' ? submitContent : 'Submit'}
-                      >
-                        <ArrowUpIcon className="fb-composer__action-icon" />
-                        <span className="fb-composer__sr-only">{submitContent}</span>
-                      </button>
-                    )
-                  ))}
-              </div>
-            </div>
+            </ComposerControlsProvider>
           </div>
         </div>
       </div>

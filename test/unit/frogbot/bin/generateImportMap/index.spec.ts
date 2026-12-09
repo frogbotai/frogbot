@@ -144,6 +144,52 @@ describe('frogbot importMap generator', () => {
     expect(output).not.toContain("import('payload')");
   });
 
+  it('imports every chat title and composer slot', async () => {
+    const dir = await makeDir('frogbot-importmap-chat-slots-');
+    const config = sanitize({
+      secret: 'test-secret',
+      db: { defaultIDType: 'number' } as never,
+      admin: {
+        components: {
+          chat: {
+            AddMenu: './chat/AddMenu.tsx#AddMenu',
+            afterAddMenu: ['./chat/Row.tsx#AfterAdd'],
+            AgentPicker: './chat/AgentPicker.tsx#AgentPicker',
+            beforeModelPicker: ['./chat/Row.tsx#BeforeModel'],
+            ChatTitle: './chat/ChatTitle.tsx#ChatTitle',
+            composerMenuItems: ['./chat/Drive.tsx#AddFromDrive'],
+            MicButton: './chat/Mic.tsx#Mic',
+            ModelPicker: './chat/ModelPicker.tsx#ModelPicker',
+            SendButton: './chat/Send.tsx#Send',
+          },
+        },
+      },
+      collections: [{ slug: 'users', auth: true, fields: [] }],
+    });
+
+    const payloadConfig = await config._internal.payloadConfig;
+    payloadConfig.admin.importMap.baseDir = dir;
+    payloadConfig.admin.importMap.importMapFile = join(dir, 'importMap.js');
+
+    await generateImportMap(payloadConfig);
+
+    const output = await readFile(join(dir, 'importMap.js'), 'utf-8');
+
+    for (const key of [
+      './chat/AddMenu.tsx#AddMenu',
+      './chat/Row.tsx#AfterAdd',
+      './chat/AgentPicker.tsx#AgentPicker',
+      './chat/Row.tsx#BeforeModel',
+      './chat/ChatTitle.tsx#ChatTitle',
+      './chat/Drive.tsx#AddFromDrive',
+      './chat/Mic.tsx#Mic',
+      './chat/ModelPicker.tsx#ModelPicker',
+      './chat/Send.tsx#Send',
+    ]) {
+      expect(output).toContain(`'${key}':`);
+    }
+  });
+
   it('imports object-form account-menu components when the other list is empty', async () => {
     const dir = await makeDir('frogbot-importmap-account-menu-');
     const config = sanitize({

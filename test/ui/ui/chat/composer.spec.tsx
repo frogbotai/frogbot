@@ -14,6 +14,7 @@ import type {
   ComposerCommand,
   MentionSource,
 } from '../../../../packages/ui/src/chat/composer/context';
+import { ComposerMenuItem, useComposer } from '../../../../packages/ui/src/chat/composer/controls';
 import {
   type ComposerHistoryStorage,
   HISTORY_LIMIT,
@@ -199,8 +200,8 @@ describe('Composer', () => {
     render(
       <Composer
         onSubmit={onSubmit}
-        startSlot={<span>start</span>}
-        endSlot={<span>end</span>}
+        afterAddMenu={<span>start</span>}
+        beforeModelPicker={<span>end</span>}
         submitContent="Send"
         stopContent="Stop"
       />,
@@ -228,11 +229,59 @@ describe('Composer', () => {
   });
 
   it('renders no tab-context control without an end slot', () => {
-    render(
-      <Composer endSlot={undefined} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
-    );
+    render(<Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />);
 
     expect(screen.queryByRole('button', { name: 'Add tab context' })).toBeNull();
+  });
+
+  it('always shows Send, greyed out until there is something to send', () => {
+    const onSubmit = vi.fn();
+
+    render(<Composer onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />);
+
+    const send = screen.getByRole('button', { name: 'Send' });
+
+    expect(send.hasAttribute('disabled')).toBe(true);
+
+    fireEvent.click(send);
+
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    type('Hello');
+
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('lets an app replace Send and the microphone with components that read the composer', () => {
+    const onSubmit = vi.fn();
+
+    function OwnSend() {
+      const { sendable, submit } = useComposer();
+
+      return (
+        <button type="button" disabled={!sendable} onClick={submit}>
+          Go
+        </button>
+      );
+    }
+
+    render(
+      <Composer
+        MicButton={() => <span>Own mic</span>}
+        SendButton={OwnSend}
+        onSubmit={onSubmit}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByText('Own mic')).toBeTruthy();
+
+    type('Hello');
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ text: 'Hello', mentions: [] }, []);
   });
 
   it('stops while pending', () => {
@@ -710,14 +759,14 @@ describe('Composer', () => {
     expect(server.fetch).toHaveBeenCalledOnce();
   });
 
-  it('hides Send when only red cards remain and there is no text', async () => {
+  it('greys out Send when only red cards remain and there is no text', async () => {
     const { drop } = renderComposer();
 
     drop(binary('report.zip', 'application/zip'));
 
     await screen.findByRole('group', { name: "report.zip, ZIP, won't be sent" });
 
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('leaves every card as it was when the model changes', async () => {
@@ -763,7 +812,7 @@ describe('Composer', () => {
 
     await screen.findByRole('group', { name: 'notes.txt, TXT, uploading' });
 
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove notes.txt' }));
 
@@ -1740,11 +1789,13 @@ describe('+ menu', () => {
     expect(screen.queryByRole('button', { name: 'Add files and more' })).toBeNull();
   });
 
-  it('lists files, then app actions after a separator, and runs a picked action', async () => {
+  it('lists files, then app items after a separator, and runs a picked item', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
 
-    renderMenu({ actions: [{ id: 'export', label: 'Export chat', onSelect }] });
+    renderMenu({
+      menuItems: <ComposerMenuItem onSelect={onSelect}>Export chat</ComposerMenuItem>,
+    });
 
     await user.click(screen.getByRole('button', { name: 'Add files and more' }));
 
@@ -1756,21 +1807,24 @@ describe('+ menu', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a checked action as a checkbox item', async () => {
+  it('lets an app replace the whole + with its own AddMenu, which reads the composer', async () => {
     const user = userEvent.setup();
-    const onSelect = vi.fn();
 
-    renderMenu({ actions: [{ id: 'web', label: 'Web search', checked: true, onSelect }] });
+    function OwnAddMenu() {
+      const { addFiles } = useComposer();
 
-    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+      return (
+        <button type="button" onClick={() => addFiles?.([])}>
+          {addFiles ? 'Own add' : 'No files'}
+        </button>
+      );
+    }
 
-    const item = screen.getByRole('menuitemcheckbox', { name: 'Web search' });
+    renderMenu({ AddMenu: OwnAddMenu });
 
-    expect(item.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
 
-    await user.click(item);
-
-    expect(onSelect).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Own add' }));
   });
 
   it('offers Slash commands while the composer is empty and types / to open the list', async () => {
