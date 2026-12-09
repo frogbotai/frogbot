@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { prepareView } from './__helpers/viewShots';
 import { la, timezoneId, todayDate } from './fixtures/crm/shared';
@@ -73,6 +73,33 @@ test('opens a board card beside the view, switches records and closes', async ({
   await page.keyboard.press('Escape');
   await expect(panel(page)).toHaveCount(0);
   await expect.poll(() => recordParam(page)).toBeNull();
+});
+
+test('keeps the done check, drag handle and title on one line beside the open panel', async ({
+  page,
+}) => {
+  const a = await createTask(page, 'one line A with a title long enough to need truncating');
+
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await page.goto(list);
+  await page.locator('tbody tr', { hasText: a.title }).getByRole('link').first().click();
+  await expect(panelTitle(page)).toHaveValue(a.title);
+
+  const row = page.locator('tbody tr', { hasText: a.title });
+  const middle = async (part: Locator) => {
+    const box = (await part.boundingBox())!;
+
+    return box.y + box.height / 2;
+  };
+
+  const middles = [
+    await middle(row.locator('.fb-done-check')),
+    await middle(row.locator('td.cell-_dragHandle > *').first()),
+    await middle(row.locator('td.cell-title').getByRole('link')),
+  ];
+
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
+  expect((await row.boundingBox())!.height).toBeLessThan(56);
 });
 
 test('opens list rows and calendar events in the panel, and Cmd-click opens a tab', async ({
