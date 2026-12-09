@@ -90,6 +90,7 @@ const base: ComponentProps<typeof TimelineViewClient> = {
   noValueLabel: 'No project',
   start: 'start',
   viewSlug: 'timeline',
+  weekStartsOn: 0,
 };
 
 const lastTimeline = () => mocks.timeline.at(-1) ?? {};
