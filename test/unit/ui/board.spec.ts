@@ -210,7 +210,7 @@ describe('boardPointer', () => {
         delta: { x: 1, y: 1 },
       }),
     ).toEqual({ x: 2, y: 3 });
-    expect(boardPointer({ activatorEvent: null, delta: { x: 0, y: 0 } })).toBeUndefined();
+    expect(boardPointer({ activatorEvent: {} as never, delta: { x: 0, y: 0 } })).toBeUndefined();
   });
 });
 

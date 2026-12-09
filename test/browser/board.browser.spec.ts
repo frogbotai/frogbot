@@ -993,7 +993,7 @@ test('Esc mid-drag puts the card back where it started', async ({ page }) => {
 });
 
 test('holding a card near the bottom of a column scrolls it', async ({ page }) => {
-  await page.setViewportSize({ height: 560, width: 1280 });
+  await page.setViewportSize({ height: 420, width: 1280 });
 
   for (let index = 0; index < 12; index += 1) {
     await create(page, { status: 'done', title: `Done ${String(index).padStart(2, '0')}` });
@@ -1023,15 +1023,16 @@ test('holding a card near the bottom of a column scrolls it', async ({ page }) =
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
 
-  async function touch(page: Page, type: string, x: number, y: number) {
+  type Touch = 'touchEnd' | 'touchMove' | 'touchStart';
+
+  async function touchscreen(page: Page) {
     const client = await page.context().newCDPSession(page);
 
-    await client.send('Input.dispatchTouchEvent', {
-      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
-      type,
-    });
-
-    await client.detach();
+    return (type: Touch, x: number, y: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+        type,
+      });
   }
 
   test('shows one column per screen with a chip strip that follows and jumps', async ({ page }) => {
@@ -1068,16 +1069,17 @@ test.describe('on a phone', () => {
     await create(page, { status: 'todo', title: 'Pressed' });
     await page.goto(`/collections/${storiesSlug}`);
 
+    const touch = await touchscreen(page);
     const card = (await titles(page, 'Todo').first().boundingBox())!;
     const x = card.x + card.width / 2;
     const y = card.y + card.height / 2;
 
-    await touch(page, 'touchStart', x, y);
+    await touch('touchStart', x, y);
     await expect(page.locator('.frog-board__overlay')).toBeVisible();
-    await touch(page, 'touchMove', x + 4, y + 2);
+    await touch('touchMove', x + 4, y + 2);
 
     for (let step = 1; step <= 6; step += 1) {
-      await touch(page, 'touchMove', x + ((380 - x) * step) / 6, y);
+      await touch('touchMove', x + ((380 - x) * step) / 6, y);
     }
 
     await expect
@@ -1088,9 +1090,9 @@ test.describe('on a phone', () => {
       })
       .toBeLessThan(8);
 
-    await touch(page, 'touchMove', 200, y);
-    await touch(page, 'touchMove', 195, y + 40);
-    await touch(page, 'touchEnd', 195, y + 40);
+    await touch('touchMove', 200, y);
+    await touch('touchMove', 195, y + 40);
+    await touch('touchEnd', 195, y + 40);
 
     await expect(titles(page, 'Doing')).toHaveText(['Pressed']);
   });

@@ -458,6 +458,15 @@ describe('sorted board drops', () => {
     expect(result.current.placement).toEqual({ height: 60, index: -1, key: 'backlog' });
   });
 
+  it('follows the card into a column it entered, even when the last move event named the one before', () => {
+    const { result } = sorted();
+
+    act(() => result.current.handlers.onDragMove(moveOver('backlog')));
+    act(() => result.current.handlers.onDragOver(moveOver('')));
+
+    expect(result.current.placement?.key).toBe('');
+  });
+
   it("refuses the card's own column, shows the hint after 600 ms, and never saves the drop", async () => {
     vi.useFakeTimers();
     const onMove = vi.fn();
