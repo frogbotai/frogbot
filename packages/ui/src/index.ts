@@ -10,25 +10,62 @@ export {
   type UseBoardProps,
 } from './board/useBoard.js';
 export { Calendar, type CalendarProps } from './calendar/Calendar.js';
-export { CalendarHeader } from './calendar/CalendarHeader.js';
+export { CalendarHeader, type CalendarHeaderLabels } from './calendar/CalendarHeader.js';
 export {
   type CalendarCellEvent,
   type CalendarEvent,
-  type CalendarLane,
   type CalendarMode,
   type CalendarRange,
   expandToCells,
   getVisibleRange,
-  layoutLanes,
   snapTo,
+  toDayItems,
 } from './calendar/core/index.js';
+export {
+  allDayHeight,
+  type DayItem,
+  isMultiDay,
+  layoutWeekRow,
+  packRows,
+  type WeekBar,
+  type WeekMore,
+  type WeekRowLayout,
+} from './calendar/core/layout/allDay.js';
+export {
+  type ChipMetrics,
+  chipMetrics,
+  type ChipMetricsConstants,
+  minChipMinutes,
+} from './calendar/core/layout/chipMetrics.js';
+export {
+  MONTH_SLOT_METRICS,
+  type MonthSlotMetrics,
+  monthSlots,
+} from './calendar/core/layout/month.js';
+export {
+  clampHourHeight,
+  HOUR_PX,
+  hourPx,
+  initialScrollTop,
+  isNearNow,
+  stepZoom,
+  type WorkHours,
+} from './calendar/core/layout/scroll.js';
+export {
+  layoutTimed,
+  type TimedBox,
+  type TimedItem,
+  type TimedLayout,
+  type TimedLayoutOptions,
+  type TimedMore,
+} from './calendar/core/layout/timed.js';
 export {
   formatEventTime,
   hourCycleFor,
   type WeekDay,
   weekStartFor,
 } from './calendar/core/locale.js';
-export { EventChip } from './calendar/EventChip.js';
+export { type CalendarEventLayout, EventChip } from './calendar/EventChip.js';
 export { MonthGrid, type MonthGridProps } from './calendar/MonthGrid.js';
 export { TimeGrid, type TimeGridProps } from './calendar/TimeGrid.js';
 export {
@@ -281,3 +318,19 @@ export {
 } from './nav/RecentChats.js';
 export { type SidebarState, useSidebarState } from './nav/sidebarState.js';
 export { Placeholder } from './placeholder.js';
+export {
+  getTimelineRange,
+  layoutTimelineBars,
+  moveTimelineItem,
+  resizeTimelineItem,
+  type TimelineBar,
+  type TimelineChange,
+  type TimelineDateOnly,
+  type TimelineEdge,
+  type TimelineItem,
+  type TimelineLayoutOptions,
+  type TimelineMode,
+  type TimelineRange,
+} from './timeline/core.js';
+export { Timeline, type TimelineBand, type TimelineProps } from './timeline/Timeline.js';
+export { type TimelineDrag, useTimeline, type UseTimelineProps } from './timeline/useTimeline.js';

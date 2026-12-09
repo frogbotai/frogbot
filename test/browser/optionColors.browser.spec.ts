@@ -16,6 +16,7 @@ const shipped = {
   status: 'done',
   labels,
   dueAt: '2026-01-15T12:00:00.000Z',
+  endsAt: '2026-01-15T15:00:00.000Z',
 };
 
 const queued = { title: 'Queued', status: 'backlog' };
@@ -131,7 +132,7 @@ test('Board column headers and cards show the option colours', async ({ page }) 
 });
 
 test('a Calendar event shows the coloured status', async ({ page }) => {
-  await page.goto(`/collections/${tasksSlug}/calendar?mode=month&date=2026-01-15T00:00:00.000Z`);
+  await page.goto(`/collections/${tasksSlug}/calendar?mode=day&date=2026-01-15T00:00:00.000Z`);
 
   const event = page.locator('.frog-calendar__event', { hasText: shipped.title });
 

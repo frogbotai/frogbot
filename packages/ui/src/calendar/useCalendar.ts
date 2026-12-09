@@ -9,14 +9,16 @@ import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
   type CalendarEvent,
   type CalendarMode,
+  type CalendarRange,
   dayKey,
   expandToCells,
   getFloatingRange,
   getVisibleRange,
-  layoutLanes,
+  parseCalendarDate,
   snapTo,
   stepCalendarDate,
 } from './core/index.js';
+import { isMultiDay } from './core/layout/allDay.js';
 
 /** Where a drop lands: a `day` cell keeps the event's time of day, a `time` slot sets its start. */
 export type CalendarPlacement = { end: string; key: string; kind: 'day' | 'time'; start: string };
@@ -50,16 +52,74 @@ export type UseCalendarProps<T extends CalendarEvent> = {
   endDateOnly?: boolean;
   events: T[];
   getId?: (event: T) => string;
+  /** The language for titles, day names and times, such as the admin's `en-US`; default `en-US`. */
+  locale?: string;
   mode: CalendarMode;
   onCreate?: (range: CalendarCreate) => Promise<void> | void;
   onMove?: (change: CalendarChange<T>) => Promise<void> | void;
   onNavigate?: (date: string) => void;
+  /** Opens day mode at a date in one step; without it the calendar sets the mode, then the date. */
+  onOpenDay?: (date: string) => void;
   onResize?: (change: CalendarChange<T>) => Promise<void> | void;
   onSetMode?: (mode: CalendarMode) => void;
   snap?: number;
   timeZone?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 };
+
+/**
+ * Whether an event is over at `now`. A date-only event lasts through its last date in the display
+ * zone, so today's stays bright although it is stored at 12:00 UTC.
+ */
+export function hasEnded<T extends CalendarEvent>(
+  event: T,
+  now: number | null,
+  { dateOnly = false, timeZone = 'UTC' }: { dateOnly?: boolean; timeZone?: string } = {},
+): boolean {
+  if (now === null) return false;
+
+  const start = Date.parse(event.start);
+  const end = Date.parse(event.end ?? event.start);
+
+  if (!dateOnly) return end < now;
+
+  return dayKey(end > start ? end - 60_000 : start, 'UTC') < dayKey(now, timeZone);
+}
+
+/**
+ * Whether an event goes in the all-day row and as a bar in month: every date-only event, and a
+ * timed one of about a day or more (`isMultiDay`, daylight-saving aware).
+ */
+export function isAllDayEvent<T extends CalendarEvent>(
+  event: T,
+  { dateOnly = false, timeZone = 'UTC' }: { dateOnly?: boolean; timeZone?: string } = {},
+): boolean {
+  if (dateOnly) return true;
+
+  const start = Date.parse(event.start);
+  const end = Date.parse(event.end ?? event.start);
+
+  return isMultiDay(
+    (end - start) / 60_000,
+    end >= addDays(new TZDate(start, timeZone), 1).getTime(),
+  );
+}
+
+/** The days a placement covers, as `yyyy-MM-dd` keys in the range: what the drop preview marks. */
+export function placementDays(
+  placement: CalendarPlacement | null,
+  range: CalendarRange,
+): Set<string> {
+  if (!placement) return new Set();
+
+  if (placement.kind === 'time') return new Set([placement.key]);
+
+  return new Set(
+    expandToCells([{ end: placement.end, id: 'placement', start: placement.start }], range).map(
+      ({ cell }) => cell,
+    ),
+  );
+}
 
 export function getCalendarPointerPosition({
   activatorEvent,
@@ -193,6 +253,7 @@ export function useCalendar<T extends CalendarEvent>({
   onCreate,
   onMove,
   onNavigate,
+  onOpenDay,
   onResize,
   onSetMode,
   snap = 30,
@@ -227,7 +288,6 @@ export function useCalendar<T extends CalendarEvent>({
   });
 
   const cells = expandToCells(displayedEvents, range);
-  const lanes = layoutLanes(displayedEvents);
 
   const place = (next: CalendarPlacement | null) => {
     placementRef.current = next;
@@ -315,14 +375,23 @@ export function useCalendar<T extends CalendarEvent>({
     );
   };
 
+  const openDay = (day: string) => {
+    const date = new Date(parseCalendarDate(day, timeZone).getTime()).toISOString();
+
+    if (onOpenDay) return onOpenDay(date);
+
+    onSetMode?.('day');
+    onNavigate?.(date);
+  };
+
   return {
     activeHeight,
     activeId,
     cells,
     events: displayedEvents,
     handlers: { create, onDragCancel, onDragEnd, onDragMove, onDragStart, resize },
-    lanes,
     navigate,
+    openDay,
     placement,
     range,
     resizable,

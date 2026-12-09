@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getVisibleRange } from '../../../../packages/ui/src/calendar/core/index';
 import {
+  calendarTitle,
   formatEventTime,
   hourCycleFor,
   type WeekDay,
@@ -141,5 +142,40 @@ describe('formatEventTime', () => {
     expect(
       formatEventTime('2026-12-08T14:00:00Z', '2026-12-08T14:30:00Z', { ...us, hour12: false }),
     ).toBe('09:00 – 09:30');
+  });
+});
+
+describe('calendarTitle', () => {
+  const week = (date: string, weekStartsOn: WeekDay = 0) =>
+    getVisibleRange({ date, mode: 'week', timeZone: 'America/Los_Angeles', weekStartsOn });
+
+  it.each([
+    ['2026-12-09T20:00:00.000Z', 'Dec 6 – 12, 2026'],
+    ['2026-12-05T20:00:00.000Z', 'Nov 29 – Dec 5, 2026'],
+    ['2026-12-30T20:00:00.000Z', 'Dec 27, 2026 – Jan 2, 2027'],
+  ])('titles the week of %s as %s', (date, title) => {
+    expect(calendarTitle('week', week(date), 'en-US')).toBe(title);
+  });
+
+  it('titles a German week, a month and a day', () => {
+    expect(calendarTitle('week', week('2026-12-09T20:00:00.000Z', 1), 'de-DE')).toBe(
+      '7.–13. Dez. 2026',
+    );
+
+    const month = getVisibleRange({
+      date: '2026-12-09T20:00:00.000Z',
+      mode: 'month',
+      timeZone: 'America/Los_Angeles',
+    });
+
+    expect(calendarTitle('month', month, 'en-US')).toBe('December 2026');
+
+    const day = getVisibleRange({
+      date: '2026-12-05T20:00:00.000Z',
+      mode: 'day',
+      timeZone: 'America/Los_Angeles',
+    });
+
+    expect(calendarTitle('day', day, 'en-US')).toBe('Saturday, December 5, 2026');
   });
 });
