@@ -3,6 +3,7 @@ import { act, fireEvent, render, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MonthGrid } from '../../../packages/ui/src/calendar/MonthGrid.js';
+import { TimeGrid } from '../../../packages/ui/src/calendar/TimeGrid.js';
 import { useCalendar } from '../../../packages/ui/src/calendar/useCalendar.js';
 import {
   useEdgeAutoScroll,
@@ -25,6 +26,21 @@ function pointer(type: string, clientX: number, clientY: number) {
 
   return Object.assign(event, { pointerId: 1, pointerType: 'mouse' });
 }
+
+function pointDaysAt(container: HTMLElement) {
+  document.elementsFromPoint = (x: number) => {
+    const cell = container.querySelector<HTMLElement>(
+      `[data-calendar-day="2026-09-${String(x).padStart(2, '0')}"]`,
+    );
+
+    return cell ? [cell] : [];
+  };
+}
+
+const barHandle = (container: HTMLElement, edge: 'end' | 'start') =>
+  container.querySelector<HTMLElement>(
+    `.frog-calendar__event--bar .frog-calendar__resize--${edge}`,
+  )!;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -329,6 +345,83 @@ describe('multi-day bar resize (128)', () => {
         start: '2026-09-08T12:00:00.000Z',
       }),
     );
+  });
+
+  it('drags a date-only end onto the start day to 1 day at noon UTC', () => {
+    const onResize = vi.fn();
+    const view = render(
+      <MonthGrid<Row>
+        date="2026-09-07T12:00:00.000Z"
+        dateOnly
+        endDateOnly
+        events={[
+          {
+            end: '2026-09-10T12:00:00.000Z',
+            id: 'trip',
+            start: '2026-09-08T12:00:00.000Z',
+            title: 'Trip',
+          },
+        ]}
+        mode="month"
+        onResize={onResize}
+        renderEvent={(row) => row.title}
+        timeZone="America/Los_Angeles"
+      />,
+    );
+
+    pointDaysAt(view.container);
+    fireEvent(barHandle(view.container, 'end'), pointer('pointerdown', 10, 5));
+
+    act(() => {
+      window.dispatchEvent(pointer('pointermove', 8, 5));
+    });
+
+    expect(view.container.querySelector('.frog-calendar__edge-time--bar')?.textContent).toBe(
+      'Sep 8 · 1 day',
+    );
+
+    act(() => {
+      window.dispatchEvent(pointer('pointerup', 8, 5));
+    });
+
+    expect(onResize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        end: '2026-09-08T12:00:00.000Z',
+        start: '2026-09-08T12:00:00.000Z',
+      }),
+    );
+  });
+
+  it('makes no request when an end handle is pressed and released in place', () => {
+    const onResize = vi.fn();
+    const view = render(
+      <TimeGrid<Row>
+        date="2026-09-07T12:00:00.000Z"
+        dateOnly
+        endDateOnly
+        events={[
+          {
+            end: '2026-09-08T12:00:00.000Z',
+            id: 'trip',
+            start: '2026-09-08T12:00:00.000Z',
+            title: 'Trip',
+          },
+        ]}
+        mode="week"
+        onResize={onResize}
+        renderEvent={(row) => row.title}
+        timeZone="America/Los_Angeles"
+      />,
+    );
+
+    pointDaysAt(view.container);
+    fireEvent(barHandle(view.container, 'end'), pointer('pointerdown', 8, 5));
+
+    act(() => {
+      window.dispatchEvent(pointer('pointerup', 8, 5));
+    });
+
+    expect(onResize).not.toHaveBeenCalled();
   });
 
   it('a held touch on a handle never also starts a move', () => {

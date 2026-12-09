@@ -104,6 +104,40 @@ describe('resizeDays (128)', () => {
     ).toEqual({ end: late.end, start: '2026-12-09T05:00:00.000Z' });
   });
 
+  describe('date-only floor (128 rules 3 and 4)', () => {
+    const bar = { end: '2026-12-09T12:00:00.000Z', start: '2026-12-07T12:00:00.000Z' };
+    const options = { dateOnly: true, endDateOnly: true, timeZone: 'America/New_York' };
+
+    it('drags the right end onto the start day to a 1-day bar at noon UTC', () => {
+      const next = resizeDays({ ...options, day: '2026-12-07', edge: 'end', event: bar });
+
+      expect(next).toEqual({ end: '2026-12-07T12:00:00.000Z', start: bar.start });
+      expect(barDays(next, options)).toEqual(['2026-12-07', '2026-12-07']);
+    });
+
+    it('clamps the right end dragged past the start day to a 1-day bar at noon UTC', () => {
+      expect(resizeDays({ ...options, day: '2026-12-01', edge: 'end', event: bar })).toEqual({
+        end: '2026-12-07T12:00:00.000Z',
+        start: bar.start,
+      });
+    });
+
+    it('leaves a 1-day bar unchanged when its end is dropped on its own day', () => {
+      const single = { end: '2026-12-07T12:00:00.000Z', start: '2026-12-07T12:00:00.000Z' };
+
+      expect(resizeDays({ ...options, day: '2026-12-07', edge: 'end', event: single })).toEqual(
+        single,
+      );
+    });
+
+    it('clamps the left end dragged past the right end to a 1-day bar at noon UTC', () => {
+      expect(resizeDays({ ...options, day: '2026-12-20', edge: 'start', event: bar })).toEqual({
+        end: bar.end,
+        start: '2026-12-09T12:00:00.000Z',
+      });
+    });
+  });
+
   it('reads the days a bar covers', () => {
     expect(barDays(timed, { timeZone: 'America/New_York' })).toEqual(['2026-12-07', '2026-12-09']);
   });
