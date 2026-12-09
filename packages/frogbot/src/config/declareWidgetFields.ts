@@ -5,10 +5,12 @@ import type { SanitizedConfig, TextField } from 'payload';
  * `collection-query`'s `data.fields` (the facts a row shows after its title) on Payload's built-in
  * widget. Apps set it in code, so the widget's edit drawer keeps it hidden.
  */
-export function declareWidgetFields(built: SanitizedConfig): void {
+export function declareWidgetFields(built: SanitizedConfig): SanitizedConfig {
   const widget = built.admin.dashboard?.widgets.find(({ slug }) => slug === 'collection-query');
 
-  if (!widget || widget.fields?.some((field) => 'name' in field && field.name === 'fields')) return;
+  if (!widget || widget.fields?.some((field) => 'name' in field && field.name === 'fields')) {
+    return built;
+  }
 
   const facts: TextField = {
     name: 'fields',
@@ -22,4 +24,6 @@ export function declareWidgetFields(built: SanitizedConfig): void {
   };
 
   widget.fields = [...(widget.fields ?? []), facts];
+
+  return built;
 }

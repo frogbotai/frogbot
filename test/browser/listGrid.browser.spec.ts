@@ -653,3 +653,38 @@ test.describe('tasks columns', () => {
     expect(new Set(grouped)).toEqual(new Set(flat));
   });
 });
+
+test('a date near midnight reads the viewer’s day, with no hydration error', async ({ page }) => {
+  const name = 'Late-evening renewal';
+  const created = await page.request.post('/api/deals', {
+    data: { closeDate: '2027-03-10T02:30:00.000Z', name },
+  });
+
+  const id = ((await created.json()) as { doc: { id: number } }).doc.id;
+
+  cleanups.push(() => page.request.delete(`/api/deals/${id}`));
+  await page.context().clearCookies({ name: 'frogbot-tz' });
+
+  const hydration: string[] = [];
+
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /hydrat|#418|#425/i.test(message.text())) {
+      hydration.push(message.text());
+    }
+  });
+
+  page.on('pageerror', (error) => {
+    if (/hydrat|#418|#425/i.test(error.message)) hydration.push(error.message);
+  });
+
+  const path = `/collections/deals?where[name][equals]=${encodeURIComponent(name)}`;
+
+  await page.goto(path);
+  await expect(page.locator('td.cell-closeDate time').first()).toHaveText('Mar 9, 2027');
+
+  await expect
+    .poll(async () => (await page.context().cookies()).find((c) => c.name === 'frogbot-tz')?.value)
+    .toBe(timezoneId);
+
+  expect(hydration).toEqual([]);
+});

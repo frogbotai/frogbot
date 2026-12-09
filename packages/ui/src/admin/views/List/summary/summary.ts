@@ -1,9 +1,13 @@
 import type { I18nClient } from '@payloadcms/translations';
-import { formatDate } from '@payloadcms/ui/shared';
 import type { SummaryOperation } from 'frogbot';
 import { formatMoney, formatPercent } from 'frogbot/fields';
 import type { ClientField, Where } from 'payload';
 
+import {
+  formatRecordDate,
+  type RecordDateContext,
+  type RecordDateField,
+} from '../../../fields/formatRecordDate.js';
 import { getFieldKind } from '../../../fields/kind.js';
 
 /** A column the footer can total: number columns take every operation, dates their extremes. */
@@ -123,15 +127,15 @@ export function getSummaryLabel(operation: SummaryOperation, kind: SummaryColumn
 
 /** A total as its column's cells show values; empty for no value, so `0` stays distinct from none. */
 export function formatSummary({
-  dateFormat,
+  dates,
   field,
   i18n,
   kind,
   operation,
   value,
 }: {
-  /** The admin's `dateFormat`, used when the field sets no `displayFormat`. */
-  dateFormat: string;
+  /** The viewer's date context, for date extremes, written as the column's cells write them. */
+  dates: RecordDateContext;
   field?: ClientField;
   i18n: I18nClient;
   kind: SummaryColumn['kind'];
@@ -147,12 +151,10 @@ export function formatSummary({
   }
 
   if (kind === 'date') {
-    const pattern =
-      (field?.type === 'date'
-        ? (field.admin?.date as undefined | { displayFormat?: string })?.displayFormat
-        : undefined) ?? dateFormat;
+    const dateField: RecordDateField =
+      field?.type === 'date' ? (field as RecordDateField) : { type: 'date' };
 
-    return typeof value === 'string' ? formatDate({ date: value, i18n, pattern }) : '';
+    return formatRecordDate(value, { ...dates, field: dateField })?.text ?? '';
   }
 
   if (typeof value !== 'number' || !Number.isFinite(value)) return '';

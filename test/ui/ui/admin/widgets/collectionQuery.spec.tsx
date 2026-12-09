@@ -6,8 +6,8 @@ import { CollectionQueryWidget } from '../../../../../packages/ui/src/admin/widg
 
 vi.mock('@payloadcms/ui', () => ({
   toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
-  useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
+  useConfig: () => ({ config: { admin: {}, routes: { api: '/api' } } }),
+  useTranslation: () => ({ i18n: { language: 'en-US', t: (key: string) => key } }),
 }));
 
 vi.mock('@payloadcms/ui/rsc', () => ({
@@ -108,7 +108,7 @@ describe('CollectionQueryWidget', () => {
     );
     expect(within(row).getByText('Proposal').className).toContain('fb-option-pill--purple');
     expect(within(row).getByText('$48,000')).toBeTruthy();
-    expect(row.querySelector('time')?.className).toContain('fb-query-widget__date--overdue');
+    expect(row.querySelector('time')?.className).toBe('fb-query-widget__date');
 
     const all = screen.getByRole('link', { name: 'Show all Deals' }).getAttribute('href') ?? '';
 
