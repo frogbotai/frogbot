@@ -2,64 +2,163 @@ import { describe, expect, it } from 'vitest';
 
 import { getRangeWhere } from '../../../packages/ui/src/admin/views/Calendar/data.js';
 import {
+  centerTimelineDate,
   formatTimelineRange,
   getDayAt,
   getItemDays,
+  getNowOffset,
+  getRangeCenter,
   getTimelineRange,
+  getWeekendDays,
   layoutTimelineBars,
+  MODE_SPEC,
   moveTimelineItem,
   resizeTimelineItem,
   stepTimelineDate,
+  type TimelineMode,
 } from '../../../packages/ui/src/timeline/core.js';
+import { getTicks } from '../../../packages/ui/src/timeline/ticks.js';
 
 const LA = 'America/Los_Angeles';
 
 describe('timeline range', () => {
-  it('shows two weeks by day, eight weeks by week and three months by month', () => {
-    const day = getTimelineRange({ date: '2026-06-17', scale: 'day', timeZone: LA });
-    const week = getTimelineRange({ date: '2026-06-17', scale: 'week', timeZone: LA });
-    const month = getTimelineRange({ date: '2026-06-17', scale: 'month', timeZone: LA });
+  it('shows 3 weeks by day, 8 weeks by week, 6 months by month and 12 by quarter, from the date', () => {
+    const range = (mode: TimelineMode) =>
+      getTimelineRange({ date: '2026-06-17', mode, timeZone: LA });
 
-    expect(day.days).toHaveLength(14);
-    expect(day.days[0]).toBe('2026-06-14');
-    expect(week.days).toHaveLength(56);
-    expect(week.days[0]).toBe('2026-05-31');
-    expect(month.days[0]).toBe('2026-06-01');
-    expect(month.days.at(-1)).toBe('2026-08-31');
-    expect(day.start).toBe('2026-06-14T07:00:00.000Z');
+    expect(range('day').days).toHaveLength(21);
+    expect(range('day').days[0]).toBe('2026-06-17');
+    expect(range('week').days).toHaveLength(56);
+    expect(range('month').days.at(-1)).toBe('2026-12-16');
+    expect(range('quarter').days.at(-1)).toBe('2027-06-16');
+    expect(range('day').start).toBe('2026-06-17T07:00:00.000Z');
+  });
+
+  it('keeps week at 24px a day, and each mode’s step at half its track', () => {
+    expect(MODE_SPEC.week.minDayWidth).toBe(24);
+    expect(MODE_SPEC.day.minDayWidth).toBe(40);
+    expect(MODE_SPEC.month.minDayWidth).toBe(6);
+    expect(MODE_SPEC.quarter.minDayWidth).toBe(3);
   });
 
   it('reads the range in the browser zone', () => {
     const range = getTimelineRange({
       date: '2026-06-14T03:00:00.000Z',
-      scale: 'day',
+      mode: 'day',
       timeZone: LA,
     });
 
-    expect(range.days[0]).toBe('2026-06-07');
+    expect(range.days[0]).toBe('2026-06-13');
   });
 
-  it('steps a week by day, four weeks by week and a month by month', () => {
-    const step = (scale: 'day' | 'month' | 'week', direction: 1 | -1) =>
-      stepTimelineDate({ date: '2026-06-17', direction, scale, timeZone: 'UTC' }).slice(0, 10);
+  it('steps 1 week by day, 4 weeks by week, 3 months by month and 6 by quarter', () => {
+    const step = (mode: TimelineMode, direction: 1 | -1) =>
+      stepTimelineDate({ date: '2026-06-17', direction, mode, timeZone: 'UTC' });
 
     expect(step('day', 1)).toBe('2026-06-24');
     expect(step('week', -1)).toBe('2026-05-20');
-    expect(step('month', 1)).toBe('2026-07-17');
+    expect(step('month', 1)).toBe('2026-09-17');
+    expect(step('quarter', -1)).toBe('2025-12-17');
   });
 
-  it('labels the range', () => {
-    expect(formatTimelineRange(getTimelineRange({ date: '2026-06-17', scale: 'day' }))).toBe(
-      'Jun 14 – Jun 27, 2026',
+  it('centres a day, so Today and a mode switch keep it in the middle', () => {
+    expect(centerTimelineDate('2026-06-17', 'day')).toBe('2026-06-07');
+    expect(centerTimelineDate('2026-06-17', 'week')).toBe('2026-05-20');
+    expect(centerTimelineDate('2026-06-17', 'month')).toBe('2026-03-17');
+    expect(centerTimelineDate('2026-06-17', 'quarter')).toBe('2025-12-17');
+    expect(centerTimelineDate('2026-05-31', 'month')).toBe('2026-02-28');
+  });
+
+  it('keeps mid-January in view from week to month and back', () => {
+    const week = getTimelineRange({ date: '2026-12-20', mode: 'week' });
+    const center = getRangeCenter(week);
+    const month = getTimelineRange({ date: centerTimelineDate(center, 'month'), mode: 'month' });
+    const back = getTimelineRange({
+      date: centerTimelineDate(getRangeCenter(month), 'week'),
+      mode: 'week',
+    });
+
+    expect(center).toBe('2027-01-17');
+    expect(month.days).toContain('2027-01-17');
+    expect(back.days).toContain('2027-01-15');
+    expect(getRangeCenter(back)).toBe(getRangeCenter(month));
+  });
+
+  it('labels the range in the locale', () => {
+    expect(formatTimelineRange(getTimelineRange({ date: '2026-06-14', mode: 'day' }))).toBe(
+      'Jun 14 – Jul 4, 2026',
     );
-    expect(formatTimelineRange(getTimelineRange({ date: '2026-12-20', scale: 'day' }))).toBe(
-      'Dec 20, 2026 – Jan 2, 2027',
+    expect(formatTimelineRange(getTimelineRange({ date: '2026-12-20', mode: 'day' }))).toBe(
+      'Dec 20, 2026 – Jan 9, 2027',
     );
+    expect(
+      formatTimelineRange(getTimelineRange({ date: '2026-06-14', mode: 'day' }), 'de-DE'),
+    ).toBe('14. Juni – 4. Juli 2026');
+  });
+});
+
+describe('timeline header', () => {
+  const ticks = (mode: TimelineMode, date: string, weekStartsOn = 0) =>
+    getTicks(getTimelineRange({ date, mode }), mode, { weekStartsOn });
+
+  it('shows the month over each day by day, with weekends marked', () => {
+    const { bottom, lines, top } = ticks('day', '2026-11-29');
+
+    expect(top.map(({ label, span }) => [label, span])).toEqual([
+      ['November 2026', 2],
+      ['December 2026', 19],
+    ]);
+    expect(bottom.slice(0, 3).map(({ label }) => label)).toEqual(['S 29', 'M 30', 'T 1']);
+    expect(bottom[0].weekend).toBe(true);
+    expect(lines).toHaveLength(21);
+  });
+
+  it('shows week ranges over weekday letters by week, from the week start, with a faint line every day', () => {
+    const sunday = ticks('week', '2026-12-06');
+    const monday = ticks('week', '2026-12-06', 1);
+
+    expect(sunday.top[0]).toMatchObject({ first: 0, span: 7 });
+    expect(sunday.top[0].label).toMatch(/^Dec 6\s–\s12, 2026$/);
+    expect(sunday.bottom.slice(0, 7).map(({ label }) => label)).toEqual([
+      'S',
+      'M',
+      'T',
+      'W',
+      'T',
+      'F',
+      'S',
+    ]);
+    expect(sunday.bottom[0].weekend).toBe(true);
+    expect(sunday.bottom[1].weekend).toBe(false);
+    expect(sunday.lines.filter(({ faint }) => !faint).map(({ first }) => first)).toEqual([
+      0, 7, 14, 21, 28, 35, 42, 49,
+    ]);
+    expect(sunday.minor).toEqual({ offset: 0, period: 1 });
+    expect(monday.top[0]).toMatchObject({ first: 0, span: 1 });
+    expect(monday.top[0].label).toMatch(/^Nov 30\s–\sDec 6, 2026$/);
+    expect(monday.top[1].first).toBe(1);
+  });
+
+  it('shows quarters over months by month, with a faint line every week', () => {
+    const { bottom, minor, top } = ticks('month', '2026-11-01');
+
+    expect(top.map(({ label }) => label)).toEqual(['Q4 2026', 'Q1 2027', 'Q2 2027']);
+    expect(bottom.map(({ label }) => label)).toEqual(['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr']);
+    expect(minor).toEqual({ offset: 0, period: 7 });
+  });
+
+  it('shows 12 months at quarter, as quarters over month names, with strong quarter lines', () => {
+    const { bottom, lines, top } = ticks('quarter', '2026-10-01');
+
+    expect(top.map(({ label }) => label)).toEqual(['Q4 2026', 'Q1 2027', 'Q2 2027', 'Q3 2027']);
+    expect(bottom.map(({ label }) => label).slice(0, 4)).toEqual(['Oct', 'Nov', 'Dec', 'Jan']);
+    expect(lines.filter(({ faint }) => faint)).toHaveLength(8);
+    expect(lines.filter(({ faint }) => !faint)).toHaveLength(4);
   });
 });
 
 describe('timeline bars', () => {
-  const range = getTimelineRange({ date: '2026-06-17', scale: 'day', timeZone: 'UTC' });
+  const range = getTimelineRange({ date: '2026-06-14', mode: 'day', timeZone: 'UTC' });
 
   it('reads a timed value in the zone and a date-only value on its UTC day', () => {
     const item = { end: '2026-06-20T12:00:00.000Z', id: '1', start: '2026-06-16T02:00:00.000Z' };
@@ -122,7 +221,7 @@ describe('timeline bars', () => {
     ];
 
     const rowsOf = (minDays: number) =>
-      layoutTimelineBars(items, range, {}, minDays).bars.map(({ item, row }) => [item.id, row]);
+      layoutTimelineBars(items, range, { minDays }).bars.map(({ item, row }) => [item.id, row]);
 
     expect(rowsOf(1)).toEqual([
       ['a', 0],
@@ -145,7 +244,7 @@ describe('timeline bars', () => {
     ];
 
     const rowsOf = (ordered: boolean) =>
-      layoutTimelineBars(items, range, {}, 1, ordered).bars.map(({ item, row }) => [item.id, row]);
+      layoutTimelineBars(items, range, { ordered }).bars.map(({ item, row }) => [item.id, row]);
 
     expect(rowsOf(true)).toEqual([
       ['late', 0],
@@ -179,8 +278,18 @@ describe('timeline bars', () => {
       ]),
     ).toEqual([
       ['left', 0, 2, true, false],
-      ['right', 12, 13, false, true],
+      ['right', 12, 20, false, true],
     ]);
+  });
+
+  it('reserves room for labels, so one-day bars on consecutive days take a row each', () => {
+    const at = (day: number) => `2026-06-${String(day).padStart(2, '0')}T12:00:00.000Z`;
+    const items = [16, 17, 18].map((day) => ({ end: at(day), id: String(day), start: at(day) }));
+    const { bars, rows } = layoutTimelineBars(items, range, { reserve: () => 4 });
+
+    expect(rows).toBe(3);
+    expect(bars.map(({ row }) => row)).toEqual([0, 1, 2]);
+    expect(layoutTimelineBars(items, range, { reserve: () => 1 }).rows).toBe(1);
   });
 
   it('maps a pointer to the day under it', () => {
@@ -387,5 +496,39 @@ describe('range query', () => {
         },
       ],
     });
+  });
+});
+
+describe('timeline today and weekends', () => {
+  const days = ['2026-06-14', '2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18'];
+
+  it('puts the now line at the time of day by day and mid-column otherwise', () => {
+    const noon = Date.parse('2026-06-17T12:00:00.000Z');
+    const morning = Date.parse('2026-06-17T06:00:00.000Z');
+
+    expect(getNowOffset({ days, mode: 'day', now: noon, timeZone: 'UTC' })).toBe(3.5);
+    expect(getNowOffset({ days, mode: 'day', now: morning, timeZone: 'UTC' })).toBe(3.25);
+    expect(getNowOffset({ days, mode: 'week', now: morning, timeZone: 'UTC' })).toBe(3.5);
+    expect(getNowOffset({ days, mode: 'month', now: noon, timeZone: 'UTC' })).toBe(3.5);
+    expect(
+      getNowOffset({
+        days,
+        mode: 'week',
+        now: Date.parse('2026-07-01T12:00:00Z'),
+        timeZone: 'UTC',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('reads today in the zone', () => {
+    const lateEvening = Date.parse('2026-06-18T03:00:00.000Z');
+
+    expect(getNowOffset({ days, mode: 'week', now: lateEvening, timeZone: LA })).toBe(3.5);
+  });
+
+  it('shades Saturday and Sunday, or Friday and Saturday for Saturday weeks', () => {
+    expect(getWeekendDays(0)).toEqual([6, 0]);
+    expect(getWeekendDays(1)).toEqual([6, 0]);
+    expect(getWeekendDays(6)).toEqual([5, 6]);
   });
 });

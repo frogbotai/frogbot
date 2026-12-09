@@ -1,6 +1,7 @@
 import type { SanitizedCollectionPermission } from 'payload';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { primeDocPreferences } from '../../../../../packages/ui/src/admin/views/List/cellEdit/cellEditorState.js';
 import { getEditableColumns } from '../../../../../packages/ui/src/admin/views/List/cellEdit/editable.js';
 
 const kind = (type: string) => ({ custom: { frogbot: { kind: { type } } } });
@@ -213,5 +214,57 @@ describe('getEditableColumns', () => {
         permissions: permissions({ _status: access() }),
       }),
     ).toEqual([]);
+  });
+});
+
+describe('primeDocPreferences', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const prime = (fetch: typeof globalThis.fetch) => {
+    const syncPreference = vi.fn();
+
+    vi.stubGlobal('fetch', fetch);
+
+    return {
+      result: primeDocPreferences({
+        apiRoute: '/api',
+        collectionSlug: 'deals',
+        id: '7',
+        signal: new AbortController().signal,
+        syncPreference,
+      }),
+      syncPreference,
+    };
+  };
+
+  it("hands the stored preferences to Payload's cache under the record's key", async () => {
+    const fields = { notes: { collapsed: true } };
+    const fetch = vi.fn(() => Promise.resolve(Response.json({ value: { fields } })));
+    const { result, syncPreference } = prime(fetch);
+
+    await expect(result).resolves.toEqual({ fields });
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/payload-preferences/collection-deals-7',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+    expect(syncPreference).toHaveBeenCalledWith('collection-deals-7', { fields });
+  });
+
+  it('caches null when the record has no preferences, so the form never asks again', async () => {
+    const { result, syncPreference } = prime(() =>
+      Promise.resolve(new Response(null, { status: 404 })),
+    );
+
+    await expect(result).resolves.toEqual({ fields: {} });
+    expect(syncPreference).toHaveBeenCalledWith('collection-deals-7', null);
+  });
+
+  it('rejects when the network fails, instead of leaving the form waiting', async () => {
+    const { result, syncPreference } = prime(() =>
+      Promise.reject(new TypeError('Failed to fetch')),
+    );
+
+    await expect(result).rejects.toThrow('Failed to fetch');
+    expect(syncPreference).not.toHaveBeenCalled();
   });
 });
