@@ -18,7 +18,7 @@ export const EDGE_PAGE_DELAY_MS = 600;
 /** How often, in ms, the calendar keeps paging while the pointer stays at a side edge. */
 export const EDGE_PAGE_REPEAT_MS = 700;
 
-/** How near the side of the day area, in px, the pointer must be to page. */
+/** How near the side of the day area, in px on either side of it, the pointer must be to page. */
 export const EDGE_PAGE_ZONE_PX = 24;
 
 export type EdgePoint = { x: number; y: number };
@@ -161,13 +161,15 @@ export function useEdgePaging({
     end,
     move: (pointer) => {
       const rect = area.current?.getBoundingClientRect();
-      const direction = !rect
-        ? null
-        : pointer.x <= rect.left + EDGE_PAGE_ZONE_PX
-          ? -1
-          : pointer.x >= rect.right - EDGE_PAGE_ZONE_PX
-            ? 1
-            : null;
+      const near = (edge: number) => Math.abs(pointer.x - edge) <= EDGE_PAGE_ZONE_PX;
+      const direction =
+        !rect || pointer.y < rect.top || pointer.y > rect.bottom
+          ? null
+          : near(rect.left)
+            ? -1
+            : near(rect.right)
+              ? 1
+              : null;
 
       if (direction === (timer.current?.direction ?? null)) return;
 

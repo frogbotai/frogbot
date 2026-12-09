@@ -378,6 +378,7 @@
     background: transparent;
     border: 0;
     cursor: ns-resize;
+    touch-action: none;
     height: 6px;
     left: 0;
     padding: 0;

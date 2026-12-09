@@ -168,20 +168,26 @@ export function resizeDays({
     return noon ? `${dayKey(moved, 'UTC')}T12:00:00.000Z` : new Date(moved).toISOString();
   };
 
+  const dayEdge = (key: string, zone: string, days: number) =>
+    addDays(new TZDate(wallTimeToInstant(key, 0, zone), zone), days).getTime();
+
   if (edge === 'end') {
     const target = day < firstDay ? firstDay : day;
+    const moved = shift(end, endZone, daysBetween(lastDay, target), endDateOnly);
 
     return {
-      end: shift(end, endZone, daysBetween(lastDay, target), endDateOnly),
+      end:
+        Date.parse(moved) > start ? moved : new Date(dayEdge(firstDay, startZone, 1)).toISOString(),
       start: event.start,
     };
   }
 
   const target = day > lastDay ? lastDay : day;
+  const moved = shift(start, startZone, daysBetween(firstDay, target), dateOnly);
 
   return {
     end: event.end ?? event.start,
-    start: shift(start, startZone, daysBetween(firstDay, target), dateOnly),
+    start: Date.parse(moved) < end ? moved : new Date(dayEdge(lastDay, endZone, 0)).toISOString(),
   };
 }
 
