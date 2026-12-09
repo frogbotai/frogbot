@@ -2,13 +2,13 @@
 
 import { useDroppable } from '@dnd-kit/core';
 import { addDays, format } from 'date-fns';
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import type { CSSProperties, PointerEvent, ReactNode, Ref } from 'react';
 
 import { CalendarBars, columnLeft, columnWidth } from './CalendarBars.js';
 import type { CalendarEvent } from './core/index.js';
 import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, type WeekRowLayout } from './core/layout/allDay.js';
 import type { CalendarEventLayout } from './EventChip.js';
-import type { CalendarPlacement } from './useCalendar.js';
+import type { CalendarPlacement, CalendarResizeEdge } from './useCalendar.js';
 import { useCellCreate } from './useGesture.js';
 
 const TOP_PAD = 2;
@@ -47,6 +47,7 @@ function AllDayCell({
       ]
         .filter(Boolean)
         .join(' ')}
+      data-calendar-day={key}
       ref={drop.setNodeRef}
       {...create}
     />
@@ -68,6 +69,7 @@ export function AllDayRow<T extends CalendarEvent>({
   layout,
   onCreate,
   onExpandedChange,
+  onResizeStart,
   overlayOpen = false,
   placing,
   renderEvent,
@@ -85,6 +87,8 @@ export function AllDayRow<T extends CalendarEvent>({
   /** Creates a whole-day item on a clicked empty day (113). */
   onCreate?: (day: string) => void;
   onExpandedChange: (expanded: boolean) => void;
+  /** Starts stretching a bar by one end (128). */
+  onResizeStart?: (event: T, edge: CalendarResizeEdge, press: PointerEvent) => void;
   overlayOpen?: boolean;
   placing: Set<string>;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
@@ -128,6 +132,7 @@ export function AllDayRow<T extends CalendarEvent>({
           events={events}
           isBar={() => true}
           isPast={isPast}
+          onResizeStart={onResizeStart}
           renderEvent={renderEvent}
           selectedId={selectedId}
           top={TOP_PAD}

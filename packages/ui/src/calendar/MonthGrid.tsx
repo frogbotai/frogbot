@@ -32,6 +32,7 @@ import { MONTH_SLOT_METRICS, monthSlots } from './core/layout/month.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { SKELETON_MONTH_BARS } from './skeleton.js';
 import { CALENDAR_SENSORS } from './TimeGrid.js';
+import { BarResizePill, useBarResize } from './useBarResize.js';
 import {
   type CalendarPlacement,
   hasEnded,
@@ -41,6 +42,7 @@ import {
   type UseCalendarProps,
 } from './useCalendar.js';
 import { useCellCreate } from './useGesture.js';
+import { useGridEdges } from './useGridEdges.js';
 import { useNow } from './useNow.js';
 
 const DEFAULT_ROW_PX = 96;
@@ -105,6 +107,7 @@ function MonthCell({
       ]
         .filter(Boolean)
         .join(' ')}
+      data-calendar-day={key}
       ref={drop.setNodeRef}
       {...create}
     >
@@ -186,11 +189,21 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
   );
 
   const days = getRangeDays(calendar.range, 42);
-  const active = calendar.events.find((event) => event.id === calendar.activeId);
+  const active = calendar.activeEvent;
   const month = format(parseCalendarDate(props.date, props.timeZone ?? 'UTC'), 'yyyy-MM');
   const now = useNow();
   const today = now === null ? null : dayKey(now, props.timeZone ?? 'UTC');
   const grid = useRowHeight();
+  const edges = useGridEdges({ area: grid.ref, calendar });
+  const bars = useBarResize<T>({
+    dateOnly: props.dateOnly,
+    endDateOnly: props.endDateOnly,
+    locale: props.locale ?? 'en-US',
+    onCommit: calendar.handlers.resizeBar,
+    onPreview: calendar.preview,
+    timeZone: calendar.range.timeZone,
+  });
+
   const slots = monthSlots(grid.rowPx);
   const events = new Map(calendar.events.map((event) => [event.id, event]));
   const items = toDayItems([...events.values()], calendar.range);
@@ -220,8 +233,9 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
       collisionDetection={(args) =>
         pointerWithin(args).length ? pointerWithin(args) : rectIntersection(args)
       }
+      autoScroll={false}
       sensors={sensors}
-      {...calendar.handlers}
+      {...edges.handlers}
     >
       <div className="frog-calendar__month-weekdays">
         {days.slice(0, 7).map((day) => (
@@ -296,6 +310,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                         timeZone: props.timeZone ?? 'UTC',
                       })
                     }
+                    onResizeStart={calendar.barsResizable ? bars.begin : undefined}
                     renderEvent={props.renderEvent}
                     selectedId={props.selectedId}
                     top={MONTH_SLOT_METRICS.dateHeader}
@@ -350,6 +365,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
           </div>
         ) : null}
       </DragOverlay>
+      <BarResizePill label={bars.label} />
     </DndContext>
   );
 }

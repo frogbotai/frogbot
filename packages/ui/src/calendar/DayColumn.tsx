@@ -20,7 +20,11 @@ import { layoutTimed, type TimedBox } from './core/layout/timed.js';
 import { formatEventTime } from './core/locale.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import type { CalendarPlacement, CalendarResizeEdge } from './useCalendar.js';
-import { type CalendarDraft, useColumnGestures } from './useColumnGestures.js';
+import {
+  type CalendarDraft,
+  type ColumnAutoScroll,
+  useColumnGestures,
+} from './useColumnGestures.js';
 
 const MINUTES_PER_DAY = 1_440;
 const NARROW_CHIP_PX = 90;
@@ -49,6 +53,7 @@ function clearHeight(box: TimedBox, top: number, height: number, others: Placed[
 
 export function DayColumn<T extends CalendarEvent>({
   activeId,
+  autoScroll,
   canCreate,
   canEdit,
   columnPx,
@@ -75,6 +80,8 @@ export function DayColumn<T extends CalendarEvent>({
   workHours,
 }: {
   activeId: string | null;
+  /** Scrolls the grid while a create or resize rests near its top or bottom edge (115). */
+  autoScroll?: ColumnAutoScroll;
   canCreate: boolean;
   canEdit: (event: T) => boolean;
   /** The column's measured width in px, borders included. */
@@ -166,6 +173,7 @@ export function DayColumn<T extends CalendarEvent>({
   };
 
   const { beginCreate, beginResize, draft, edge, preview } = useColumnGestures<T>({
+    autoScroll,
     canCreate,
     create,
     day: key,

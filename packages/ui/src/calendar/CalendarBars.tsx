@@ -1,11 +1,12 @@
 'use client';
 
 import { format } from 'date-fns';
-import type { ReactNode } from 'react';
+import type { PointerEvent, ReactNode } from 'react';
 
 import type { CalendarEvent } from './core/index.js';
 import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, type WeekBar } from './core/layout/allDay.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
+import type { CalendarResizeEdge } from './useCalendar.js';
 
 const BAR: CalendarEventLayout = { variant: 'bar' };
 const LINE: CalendarEventLayout = { variant: 'line' };
@@ -32,6 +33,7 @@ export function CalendarBars<T extends CalendarEvent>({
   events,
   isBar,
   isPast,
+  onResizeStart,
   renderEvent,
   selectedId,
   top,
@@ -45,6 +47,8 @@ export function CalendarBars<T extends CalendarEvent>({
   isBar: (event: T) => boolean;
   /** Whether the event is over: its bars are dimmed. */
   isPast: (event: T) => boolean;
+  /** Gives multi-day bars with an end a handle on each unclipped end (128). */
+  onResizeStart?: (event: T, edge: CalendarResizeEdge, press: PointerEvent) => void;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   selectedId?: string | null;
   top: number;
@@ -57,6 +61,13 @@ export function CalendarBars<T extends CalendarEvent>({
     const keys = days
       .slice(bar.startCol, bar.startCol + bar.span)
       .map((day) => format(day, 'yyyy-MM-dd'));
+
+    const edges = [!bar.clippedLeft && 'start', !bar.clippedRight && 'end'].filter(
+      (edge): edge is CalendarResizeEdge => Boolean(edge),
+    );
+
+    const resizable =
+      onResizeStart && isBar(event) && event.end && canEdit(event) && edges.length > 0;
 
     return (
       <EventChip
@@ -74,8 +85,10 @@ export function CalendarBars<T extends CalendarEvent>({
         hidden={activeId === event.id}
         key={`${event.id}:${bar.startCol}`}
         layout={isBar(event) ? BAR : LINE}
+        onResizeStart={resizable ? (edge, press) => onResizeStart(event, edge, press) : undefined}
         past={isPast(event)}
         renderEvent={renderEvent}
+        resizeEdges={edges}
         style={{
           height: DAY_BAR_HEIGHT,
           left: columnLeft(bar.startCol, days.length),
