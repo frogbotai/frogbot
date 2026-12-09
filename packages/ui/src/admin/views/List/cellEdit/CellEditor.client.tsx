@@ -35,8 +35,14 @@ import {
   useState,
 } from 'react';
 
+import { getPath, setPath } from '../../cells.js';
+import { mergePatch } from '../../records/saveQueue.js';
+
 /** How an edit ended: cancelled, saved, or saved and moving to the next or previous cell. */
 export type CellEditorDone = 'cancel' | 'next' | 'prev' | 'saved';
+
+/** A saved cell: the record's values at the cell's paths before and after the save. */
+export type CellEditorSaved = { after: Data; before: Data; id: string; path: string };
 
 /** Lets the list save the open cell before something else takes over, such as another click. */
 export type CellEditorHandle = { commit: () => Promise<boolean> };
@@ -57,7 +63,7 @@ export type CellEditorProps = {
   settling?: boolean;
   onDone: (done: CellEditorDone) => void;
   /** Called after a save, before `onDone`. */
-  onSaved: () => void;
+  onSaved: (saved: CellEditorSaved) => void;
   parentPath: string;
   path: string;
   permissions: SanitizedCollectionPermission | undefined;
@@ -77,6 +83,13 @@ const TEXT_INPUT =
 
 function cellPaths(field: ClientField, path: string): string[] {
   return field.type === 'date' && field.timezone ? [path, `${path}_tz`] : [path];
+}
+
+function valuesAt(data: Data | undefined, paths: string[]): Data {
+  return paths.reduce<Data>(
+    (patch, path) => mergePatch(patch, setPath(path, data ? (getPath(data, path) ?? null) : null)),
+    {},
+  );
 }
 
 function pickPaths(state: FormState, paths: string[]): FormState {
@@ -423,10 +436,17 @@ export function CellEditor({
     };
   }, [fields, handleRef]);
 
-  const onSuccess = useCallback(() => {
-    savedRef.current = true;
-    onSaved();
-  }, [onSaved]);
+  const before = loaded?.data;
+
+  const onSuccess = useCallback(
+    (json: unknown) => {
+      const doc = (json as { doc?: Data } | undefined)?.doc;
+
+      savedRef.current = true;
+      onSaved({ after: valuesAt(doc, paths), before: valuesAt(before, paths), id, path });
+    },
+    [before, id, onSaved, path, paths],
+  );
 
   if (!loaded) return null;
 

@@ -2,7 +2,6 @@
 
 import {
   ConfirmationModal,
-  toast,
   useConfig,
   useModal,
   useRouter,
@@ -23,6 +22,7 @@ import {
 } from 'react';
 
 import { shallowRouteState } from '../../utilities/shallowRoute.js';
+import { useNotify } from '../notify.js';
 import { getPanelSettings } from './config.js';
 import type {
   RecordPanelContextValue,
@@ -94,6 +94,7 @@ export function RecordPanelProvider({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation();
+  const report = useNotify();
   const { closeModal, openModal } = useModal();
   const adminRoute = config.routes.admin;
   const settings = getPanelSettings(getEntityConfig({ collectionSlug }));
@@ -186,7 +187,8 @@ export function RecordPanelProvider({
   const guard = useCallback<RecordPanelContextValue['guard']>(
     (action, record) => {
       const id = record === undefined ? undefined : String(record);
-      const isOpen = id === undefined || (state.mode === 'edit' && state.id === id);
+      const current = stateRef.current;
+      const isOpen = id === undefined || (current.mode === 'edit' && current.id === id);
 
       if (!formRef.current?.modified || !isOpen) {
         action();
@@ -205,7 +207,7 @@ export function RecordPanelProvider({
 
       openModal(LEAVE_MODAL);
     },
-    [openModal, rerender, state],
+    [openModal, rerender],
   );
 
   const parentsFor = useCallback(
@@ -236,11 +238,13 @@ export function RecordPanelProvider({
         return;
       }
 
-      if (state.mode === 'edit' && state.id === id) return;
+      const current = stateRef.current;
+
+      if (current.mode === 'edit' && current.id === id) return;
 
       guard(() => go({ id, mode: 'edit' }, parentsFor(options?.from)));
     },
-    [adminRoute, collectionSlug, enabled, go, guard, parentsFor, router, state],
+    [adminRoute, collectionSlug, enabled, go, guard, parentsFor, router],
   );
 
   const back = useCallback(() => {
@@ -275,7 +279,7 @@ export function RecordPanelProvider({
           }
 
           if (response?.status !== 403 && response?.status !== 404) {
-            toast.error(t('error:unspecific'));
+            report.error(t('error:unspecific'));
 
             return;
           }
@@ -284,7 +288,7 @@ export function RecordPanelProvider({
         setStack([]);
       })();
     });
-  }, [config.routes.api, go, guard, stack, t]);
+  }, [config.routes.api, go, guard, report, stack, t]);
 
   const create = useCallback<RecordPanelContextValue['create']>(
     (initialData, options) => {
@@ -316,9 +320,17 @@ export function RecordPanelProvider({
     [rerender],
   );
 
-  const switchTo = useCallback(
-    (rawId: number | string) => {
+  const switchTo = useCallback<RecordPanelContextValue['switchTo']>(
+    (rawId, options) => {
       const id = String(rawId);
+      const current = stateRef.current;
+
+      if (
+        options?.from !== undefined &&
+        !(current.mode === 'edit' && current.id === String(options.from))
+      ) {
+        return;
+      }
 
       navigationRef.current += 1;
       formRef.current = undefined;

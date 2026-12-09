@@ -1,0 +1,57 @@
+@layer frogbot {
+  .payload-toast-container .payload-toast-item.fb-undo-toast {
+    align-items: center;
+  }
+
+  .fb-undo-toast__action {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-medium);
+    color: var(--color-text-brand);
+    cursor: pointer;
+    display: inline-flex;
+    flex-shrink: 0;
+    font: inherit;
+    font-weight: var(--font-weight-strong);
+    gap: var(--spacer-1);
+    margin-inline-start: auto;
+    min-block-size: var(--spacer-5);
+    padding-inline: var(--spacer-2);
+  }
+
+  .fb-undo-toast__action:hover:not(:disabled) {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-undo-toast__action:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: var(--accessibility-outline-offset);
+  }
+
+  .fb-undo-toast__action:disabled {
+    color: var(--color-text-secondary);
+    cursor: default;
+  }
+
+  .fb-undo-toast__spinner {
+    animation: fb-undo-spin 0.8s linear infinite;
+    block-size: 12px;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    inline-size: 12px;
+  }
+
+  @keyframes fb-undo-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fb-undo-toast__spinner {
+      animation: none;
+    }
+  }
+}

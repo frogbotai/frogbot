@@ -4,7 +4,6 @@ import './RecordPanel.css';
 
 import {
   LoadingOverlay,
-  toast,
   useConfig,
   useDocumentEvents,
   useModal,
@@ -17,6 +16,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 
 import { isInOpenMenu, useSidePanelEscape } from '../../../components/side-panel-bar.js';
 import { useResizeHandle } from '../../../components/side-panel-resize.js';
+import { useNotify } from '../notify.js';
 import { clampPanelWidth, getPanelPreferenceKey, PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
@@ -76,6 +76,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const { config, getEntityConfig } = useConfig();
   const drafts = Boolean(getEntityConfig({ collectionSlug }).versions?.drafts);
   const { t } = useTranslation();
+  const notify = useNotify();
   const { modalState } = useModal();
   const { serverFunction } = useServerFunctions();
   const { mostRecentUpdate } = useDocumentEvents();
@@ -136,7 +137,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
         if (controller.signal.aborted) return;
 
         if (!result || result.notFound) {
-          toast.error(t('error:documentNotFound', { id: args.id ?? '' }));
+          notify.error(t('error:documentNotFound', { id: args.id ?? '' }));
           panelRef.current.reset();
 
           return;
@@ -146,7 +147,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        toast.error(error instanceof Error ? error.message : t('error:unspecific'));
+        notify.error(error, { fallback: t('error:unspecific') });
         panelRef.current.reset();
       })
       .finally(() => {
@@ -154,7 +155,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       });
 
     return () => controller.abort();
-  }, [collectionSlug, embedded, recordKey, requestKey, serverFunction, t]);
+  }, [collectionSlug, embedded, notify, recordKey, requestKey, serverFunction, t]);
 
   useEffect(() => {
     if (!mostRecentUpdate || mostRecentUpdate.entitySlug !== collectionSlug) return;

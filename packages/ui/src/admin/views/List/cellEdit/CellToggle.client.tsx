@@ -1,11 +1,18 @@
 'use client';
 
-import { useConfig, useLocale, useRouter } from '@payloadcms/ui';
+import { getTranslation } from '@payloadcms/translations';
+import { useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
+import type { ClientField } from 'payload';
 import { createContext, type ReactNode, use, useRef, useTransition } from 'react';
 
 import { setPath } from '../../cells.js';
+import { type Translate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
+import { useRecordLabels } from '../../records/recordLabels.js';
 import { useSaveRecord } from '../../records/saveRecord.js';
+import { useUndoableChange } from '../../undo/useUndoableChange.js';
+import { cellChangeLabel } from './cellChangeLabel.js';
+import { resolveFieldAtPath } from './fieldPath.js';
 
 type CellToggleContext = {
   canEdit: (rowId: string, path: string) => boolean;
@@ -17,7 +24,7 @@ const Context = createContext<CellToggleContext | null>(null);
 /**
  * Lets a list's editable checkbox cells save in place with one click: one `PATCH` with the new
  * value through the page's per-record save queue, as a draft where the collection has drafts, so validation, hooks and access run as on
- * the edit page.
+ * the edit page. Each saved toggle offers Undo, which puts the old value back the same way.
  */
 export function CellToggleProvider({
   cells,
@@ -35,9 +42,64 @@ export function CellToggleProvider({
   const locale = useLocale();
   const router = useRouter();
   const panel = useRecordPanel();
+  const undo = useUndoableChange();
+  const labels = useRecordLabels();
+  const { i18n } = useTranslation();
+  const t = i18n.t as Translate;
   const [, startTransition] = useTransition();
-  const drafts = Boolean(getEntityConfig({ collectionSlug })?.versions?.drafts);
   const unsaved = useRef(new Map<string, { before: boolean; token: number }>());
+  const collection = getEntityConfig({ collectionSlug });
+  const drafts = Boolean(collection?.versions?.drafts);
+  const extraQuery = { locale: locale?.code, ...(drafts ? { draft: true } : {}) };
+  const patchOf = (path: string, value: boolean) => ({
+    ...setPath(path, value),
+    ...(drafts ? { _status: 'draft' } : {}),
+  });
+
+  const refresh = (rowId: string) => {
+    panel.reload(rowId);
+
+    const { pathname, search } = window.location;
+
+    startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+  };
+
+  const offerUndo = (
+    rowId: string,
+    path: string,
+    value: boolean,
+    before: boolean,
+    show: (v: boolean) => void,
+  ) =>
+    undo.offer({
+      changes: [
+        undo.record({
+          before: patchOf(path, before),
+          collectionSlug,
+          id: rowId,
+          onReverted: () => {
+            show(before);
+            refresh(rowId);
+          },
+          save: { extraQuery },
+        }),
+      ],
+      kind: 'edited',
+      label: (count) =>
+        count > 1
+          ? t('frogbot:toastChangedMany', { count, objects: labels(collectionSlug).plural })
+          : cellChangeLabel({
+              after: setPath(path, value),
+              field: resolveFieldAtPath<ClientField>(collection?.fields ?? [], path)?.field ?? {
+                name: path,
+                type: 'checkbox',
+              },
+              label: (text) => getTranslation(text, i18n),
+              path,
+              t,
+            }),
+      view: `list:${collectionSlug}`,
+    });
 
   const save: CellToggleContext['save'] = (rowId, path, value, show) =>
     panel.guard(() => {
@@ -58,18 +120,15 @@ export function CellToggleProvider({
 
       void saveRecord({
         collectionSlug,
-        extraQuery: { locale: locale?.code, ...(drafts ? { draft: true } : {}) },
+        extraQuery,
         id: rowId,
-        patch: { ...setPath(path, value), ...(drafts ? { _status: 'draft' } : {}) },
+        patch: patchOf(path, value),
         retry: () => save(rowId, path, value, show),
       }).then(
         () => {
           if (!settle(false)) return;
-          panel.reload(rowId);
-
-          const { pathname, search } = window.location;
-
-          startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+          refresh(rowId);
+          if (before !== value) offerUndo(rowId, path, value, before, show);
         },
         () => void settle(true),
       );

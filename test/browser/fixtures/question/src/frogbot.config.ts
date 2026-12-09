@@ -285,6 +285,7 @@ export default buildConfig({
     },
     {
       slug: storiesSlug,
+      trash: true,
       admin: {
         useAsTitle: 'title',
         views: [{ type: 'board', groupBy: 'status', pagination: { defaultLimit: 5 } }],
