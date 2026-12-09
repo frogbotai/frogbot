@@ -146,3 +146,46 @@ test('the account menu keeps its slots', async ({ page }) => {
   await expectIn(page, slots.beforeAccountMenu, '.fb-account-menu');
   await expectIn(page, slots.afterAccountMenu, '.fb-account-menu');
 });
+
+test('the header row stays 56px tall with the title in it', async ({ page }) => {
+  await page.goto(`/collections/${tasksSlug}`);
+  await expect(viewTitle(page)).toHaveText('Tasks');
+
+  expect(Math.round((await page.locator('.app-header').boundingBox())!.height)).toBe(56);
+});
+
+test('the page keeps one h1 while a record is open in the panel', async ({ page }) => {
+  const id = await createTask(page, 'Write the header');
+
+  await page.goto(`/collections/${tasksSlug}?record=${id}`);
+  await expect(stepNav(page)).toContainText('Write the header');
+
+  await expect(page.locator('h1')).toHaveCount(1);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('a long title truncates before the actions leave its row', async ({ page }) => {
+    await page.goto(`/collections/${tasksSlug}`);
+    await expect(viewTitle(page)).toHaveText('Tasks');
+
+    await viewTitle(page).evaluate((h1) => {
+      h1.textContent = 'Quarterly engineering roadmap planning tasks for every team';
+    });
+
+    const titleBox = await box(viewTitle(page));
+    const actions = await page.locator('.app-header__actions').evaluate((element) => {
+      const { left, top } = element.getBoundingClientRect();
+      const root = document.documentElement;
+
+      return { left, overflow: root.scrollWidth - root.clientWidth, top };
+    });
+
+    expect(actions.overflow).toBeLessThanOrEqual(0);
+    expect(actions.top).toBeLessThan(titleBox.bottom);
+    expect(
+      await viewTitle(page).evaluate((h1) => h1.getBoundingClientRect().right),
+    ).toBeLessThanOrEqual(actions.left + 1);
+  });
+});
