@@ -124,7 +124,9 @@ export function ListFrameClient({ listProps, ...frame }: ListFrameClientProps) {
 function RefreshOnPanelSave() {
   const router = useRouter();
 
-  useRecordPanelEvents(() => router.refresh());
+  useRecordPanelEvents((event) => {
+    if (event.type !== 'closed') router.refresh();
+  });
 
   return null;
 }
