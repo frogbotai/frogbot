@@ -18,6 +18,7 @@ import { type IconName, iconRegistry, isIconName } from '../icons/registry.js';
 import { isRenderableNode } from '../lib/isRenderableNode.js';
 import { AccountMenu } from './AccountMenu.js';
 import { useActiveLink } from './activeLink.js';
+import { useNavAdapter } from './adapter.js';
 import { SidebarOpenContext } from './sidebarState.js';
 
 export type AppSidebarNavItem = {
@@ -57,21 +58,25 @@ const baseClass = 'fb-app-sidebar';
 
 const classes = (...values: (false | string | undefined)[]) => values.filter(Boolean).join(' ');
 
+const isPlainClick = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
 function SidebarNavItem({
   currentPath,
   exact,
   item,
   labelsVisible,
-  onClick,
+  onNavigate,
   open,
 }: {
   currentPath: string;
   exact: boolean;
   item: AppSidebarNavItem;
   labelsVisible: boolean;
-  onClick: (event: MouseEvent) => void;
+  onNavigate: (path: string) => void;
   open: boolean;
 }) {
+  const { Link } = useNavAdapter();
   const active = useActiveLink(item.path, currentPath, { exact });
   const Icon =
     typeof item.icon === 'string'
@@ -82,15 +87,22 @@ function SidebarNavItem({
 
   return (
     <Tooltip delay={0} disabled={open} label={item.label} side="right">
-      <button
+      <Link
+        aria-current={active ? 'page' : undefined}
         aria-label={item.label}
         className={classes(
           `${baseClass}__item`,
           'fb-slide-right-1',
           active && `${baseClass}__item--active`,
         )}
-        onClick={onClick}
-        type="button"
+        href={item.path}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (!isPlainClick(event)) return;
+
+          event.preventDefault();
+          onNavigate(item.path);
+        }}
       >
         {isRenderableNode(Icon)
           ? Icon
@@ -99,7 +111,7 @@ function SidebarNavItem({
               size: 24,
             })}
         {labelsVisible && <span className={`${baseClass}__label`}>{item.label}</span>}
-      </button>
+      </Link>
     </Tooltip>
   );
 }
@@ -145,10 +157,7 @@ export function AppSidebar({
     return () => clearTimeout(timeout);
   }, [open]);
 
-  const navigate = (event: MouseEvent, path: string) => {
-    event.stopPropagation();
-    onNavigate(path);
-  };
+  const { Link } = useNavAdapter();
 
   const renderItem = (item: AppSidebarNavItem, index: number) => (
     <SidebarNavItem
@@ -157,7 +166,7 @@ export function AppSidebar({
       item={item}
       key={`${index}:${item.path}`}
       labelsVisible={labelsVisible}
-      onClick={(event) => navigate(event, item.path)}
+      onNavigate={onNavigate}
       open={open}
     />
   );
@@ -176,27 +185,39 @@ export function AppSidebar({
         role="presentation"
       >
         <div className={`${baseClass}__header`}>
-          <Tooltip delay={0} disabled={open} label="Open sidebar" side="right">
-            <button
-              aria-label={open ? 'Home' : 'Open sidebar'}
-              className={classes(
-                `${baseClass}__logo`,
-                'fb-slide-right-1',
-                showToggleIcon && `${baseClass}__logo--toggle`,
-              )}
+          {open ? (
+            <Link
+              aria-label="Home"
+              className={`${baseClass}__logo fb-slide-right-1`}
+              href={homePath}
               onClick={(event) => {
-                if (!open) return;
-                navigate(event, homePath);
+                if (!isPlainClick(event)) return;
+
+                event.preventDefault();
+                onNavigate(homePath);
               }}
-              type="button"
             >
-              {showToggleIcon ? (
-                <SidebarLeftIcon className="fb-sidebar-toggle-icon" size={20} />
-              ) : (
-                logo || <BrandFrogBotHeadIcon size={40} />
-              )}
-            </button>
-          </Tooltip>
+              {logo || <BrandFrogBotHeadIcon size={40} />}
+            </Link>
+          ) : (
+            <Tooltip delay={0} label="Open sidebar" side="right">
+              <button
+                aria-label="Open sidebar"
+                className={classes(
+                  `${baseClass}__logo`,
+                  'fb-slide-right-1',
+                  showToggleIcon && `${baseClass}__logo--toggle`,
+                )}
+                type="button"
+              >
+                {showToggleIcon ? (
+                  <SidebarLeftIcon className="fb-sidebar-toggle-icon" size={20} />
+                ) : (
+                  logo || <BrandFrogBotHeadIcon size={40} />
+                )}
+              </button>
+            </Tooltip>
+          )}
           {labelsVisible && (
             <div className={`${baseClass}__header-controls`}>
               {beforeSidebarClose}
