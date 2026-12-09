@@ -9,7 +9,6 @@ import { getOptionColors } from '../../fields/optionColor.js';
 import { resolveBoardGroupBy } from '../Board/data.js';
 import { CalendarPreference } from '../Calendar/CalendarPreference.client.js';
 import {
-  type CalendarPreferenceValue,
   isDateOnly,
   pickModes,
   resolveCalendarDate,
@@ -18,10 +17,12 @@ import {
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
+import { getCollapsedKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
 import { resolveWeekStart } from '../weekStart.js';
+import { getTimelineBandState, type TimelinePreferenceValue } from './bands.js';
 import { fitTimeline, fitTimelineFallback, planTimelineFit } from './fit.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
 
@@ -50,7 +51,7 @@ export async function TimelineView(input: AdminViewServerProps) {
   const urlQuery = (req.query ?? {}) as { date?: unknown; mode?: unknown };
   const queryMode = typeof urlQuery.mode === 'string' ? urlQuery.mode : undefined;
   const queryDate = typeof urlQuery.date === 'string' ? urlQuery.date : undefined;
-  const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
+  const preferenceValue = setup.preference as TimelinePreferenceValue | undefined;
   const modes = pickModes(timeline.modes, TIMELINE_MODES, TIMELINE_ZOOMS);
   const defaultMode = timeline.defaultMode ?? 'auto';
   const fieldAt = (path: string | undefined) =>
@@ -60,6 +61,8 @@ export async function TimelineView(input: AdminViewServerProps) {
     end: isDateOnly(fieldAt(timeline.end)),
     start: isDateOnly(fieldAt(timeline.start)),
   };
+
+  const startField = fieldAt(timeline.start);
 
   const chosenMode = resolveCalendarMode({
     configuredModes: modes,
@@ -118,6 +121,13 @@ export async function TimelineView(input: AdminViewServerProps) {
   const groups = groupField
     ? await resolveGroups({ collectionSlug, field: groupField, path: groupBy ?? '', req })
     : undefined;
+
+  const bandState = getTimelineBandState(
+    preferenceValue,
+    groupField && groupBy === timeline.groupBy
+      ? (timeline.collapsed ?? []).map((value) => getCollapsedKey(groupField, value))
+      : [],
+  );
 
   const permissions = initPageResult.permissions.collections?.[collectionSlug];
   const canUpdate = Boolean(
@@ -185,6 +195,12 @@ export async function TimelineView(input: AdminViewServerProps) {
       />
       <TimelineViewClient
         Bar={Bar}
+        bandWidth={bandState.bandWidth}
+        collapsed={bandState.collapsed}
+        canCreate={Boolean(permissions?.create)}
+        canGroup={Boolean(
+          groupBy && permissions?.update && canUpdateField(permissions.fields, groupBy),
+        )}
         canUpdate={canUpdate}
         collectionSlug={collectionSlug}
         color={timeline.color}
@@ -193,6 +209,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         end={timeline.end}
         filter={timeline.filter}
         groupBy={groupField ? groupBy : undefined}
+        groupMany={Boolean(groupField && 'hasMany' in groupField && groupField.hasMany)}
         groups={groups}
         noValueLabel={req.i18n.t('general:noValue')}
         optionColors={colorField ? getOptionColors(colorField) : undefined}
@@ -205,6 +222,9 @@ export async function TimelineView(input: AdminViewServerProps) {
             : timeline.defaultSort
         }
         start={timeline.start}
+        startRequired={Boolean(startField && 'required' in startField && startField.required)}
+        unscheduledShown={preferenceValue?.unscheduledShown === true}
+        viewSlug={timeline.slug}
         weekStartsOn={resolveWeekStart(req)}
       />
     </CollectionViewShell>

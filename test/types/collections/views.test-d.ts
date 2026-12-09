@@ -69,6 +69,7 @@ export const timeline: TimelineView = {
   start: 'startDate',
   end: 'dueDate',
   groupBy: 'project',
+  collapsed: ['archived'],
   color: 'status',
   modes: ['week', 'month', 'day'],
   defaultMode: 'month',

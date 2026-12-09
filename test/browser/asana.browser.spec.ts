@@ -74,7 +74,7 @@ test('the tasks timeline shows every seeded task in its project band', async ({ 
   await prepareView(page);
   await page.goto(`/collections/tasks/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`);
 
-  const labels = page.locator('.frog-timeline__band-label');
+  const labels = page.locator('.frog-timeline__band-name');
 
   await expect(labels).toHaveText(['Website relaunch', 'Mobile app beta', 'Support handbook']);
 

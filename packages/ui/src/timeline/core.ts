@@ -32,6 +32,11 @@ export const MODE_SPEC: Record<
   week: { length: { days: 56 }, minDayWidth: 24, step: { days: 28 } },
 };
 
+/** A mode's track length: at day, a phone shows one week instead of three (314). */
+export function modeLength(mode: TimelineMode, compact = false): TimelineLength {
+  return compact && mode === 'day' ? { days: 7 } : MODE_SPEC[mode].length;
+}
+
 function addLength<D extends Date>(date: D, length: TimelineLength, sign: 1 | -1 = 1): D {
   return 'months' in length
     ? addMonths(date, sign * length.months)
@@ -93,16 +98,19 @@ export function shiftKey(key: string, days: number): string {
 
 /** The days a mode shows from `date`, its first visible day: 3 weeks, 8 weeks, 6 or 12 months. */
 export function getTimelineRange({
+  compact,
   date,
   mode,
   timeZone = 'UTC',
 }: {
+  /** A phone's shorter track, one week at day. */
+  compact?: boolean;
   date: string;
   mode: TimelineMode;
   timeZone?: string;
 }): TimelineRange {
   const start = startOfDay(parseCalendarDate(date, timeZone));
-  const end = addLength(start, MODE_SPEC[mode].length);
+  const end = addLength(start, modeLength(mode, compact));
   const days: string[] = [];
 
   for (let day = start; day < end; day = addDays(day, 1)) days.push(format(day, 'yyyy-MM-dd'));
@@ -137,8 +145,8 @@ export function stepTimelineDate({
  * The first visible day that puts `center`, a `yyyy-MM-dd` key, in the middle of the track. Today
  * uses it, and so does a mode switch, with the old track's middle day.
  */
-export function centerTimelineDate(center: string, mode: TimelineMode): string {
-  const { length } = MODE_SPEC[mode];
+export function centerTimelineDate(center: string, mode: TimelineMode, compact = false): string {
+  const length = modeLength(mode, compact);
   const day = new Date(`${center}T12:00:00Z`);
 
   if (!('months' in length)) {
@@ -343,7 +351,8 @@ export function moveTimelineItem<T extends TimelineItem>(
   };
 }
 
-function localNoon(key: string, timeZone: string): string {
+/** Noon of a `yyyy-MM-dd` day in a zone, as an ISO instant. */
+export function localNoon(key: string, timeZone: string): string {
   const [year, month, day] = key.split('-').map(Number);
 
   return new Date(new TZDate(year, month - 1, day, 12, timeZone).getTime()).toISOString();

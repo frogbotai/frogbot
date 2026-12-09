@@ -24,11 +24,16 @@ export type UseTimelineProps<T extends TimelineItem> = {
   timeZone: string;
 };
 
-const DRAG_THRESHOLD = 4;
+const MOUSE_THRESHOLD = 4;
+const TOUCH_THRESHOLD = 8;
+
+const PHONE_QUERY = '(max-width: 767px)';
 
 /**
- * Drag state for a timeline. A press on a bar becomes a drag after a few pixels; each whole day
- * of travel shifts the preview, and release saves through `onMove` or `onResize`. The bar keeps
+ * Drag state for a timeline. A press on a bar becomes a drag after 4px, or 8px for a touch, which
+ * on a phone never drags so a swipe scrolls; each whole day
+ * of travel shifts the preview, and a move inside the same day changes nothing, so it renders
+ * nothing. Release saves through `onMove` or `onResize`. The bar keeps
  * its new dates until its own save settles, whatever refetches land meanwhile, and goes back if
  * the save fails.
  */
@@ -91,11 +96,15 @@ export function useTimeline<T extends TimelineItem>({
   const begin = (
     item: T,
     kind: TimelineDrag['kind'],
-    pointer: { button: number; clientX: number },
+    pointer: { button: number; clientX: number; pointerType?: string },
     dayWidth: number,
   ) => {
     dragged.current = false;
     if (pointer.button !== 0 || !canEdit(item) || dayWidth <= 0) return;
+    const touch = pointer.pointerType === 'touch';
+
+    if (touch && window.matchMedia(PHONE_QUERY).matches) return;
+    const threshold = touch ? TOUCH_THRESHOLD : MOUSE_THRESHOLD;
     const startX = pointer.clientX;
     let latest: TimelineDrag | null = null;
 
@@ -109,9 +118,12 @@ export function useTimeline<T extends TimelineItem>({
 
     const move = (event: PointerEvent) => {
       const distance = event.clientX - startX;
-      if (!dragged.current && Math.abs(distance) < DRAG_THRESHOLD) return;
+      if (!dragged.current && Math.abs(distance) < threshold) return;
       dragged.current = true;
-      latest = { days: Math.round(distance / dayWidth), id: item.id, kind };
+      const days = Math.round(distance / dayWidth);
+
+      if (latest?.days === days) return;
+      latest = { days, id: item.id, kind };
       setDrag(latest);
     };
 

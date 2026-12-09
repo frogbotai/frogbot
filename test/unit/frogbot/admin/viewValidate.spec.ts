@@ -178,6 +178,20 @@ describe('view config validation', () => {
     );
   });
 
+  it('checks a timeline’s collapsed bands like a board’s columns', () => {
+    expect(
+      problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: ['done'] }),
+    ).toEqual([]);
+    expect(
+      problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: ['dnoe'] }),
+    ).toEqual([
+      '[frogbot] Collection "tasks" timeline view "timeline" collapsed names "dnoe", which is not a "status" value (todo, doing, done). Did you mean "done"?',
+    ]);
+    expect(
+      problems({ type: 'timeline', start: 'due', groupBy: 'status', collapsed: 'done' })[0],
+    ).toContain('collapsed must be a list of band values.');
+  });
+
   it('checks the list row color and starting row height', () => {
     expect(problems({ type: 'list', color: 'status', rowHeight: 'compact' })).toEqual([]);
     expect(problems({ type: 'list', rowHeight: 44 })).toEqual([]);
