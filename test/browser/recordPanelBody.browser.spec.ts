@@ -396,7 +396,7 @@ test('only an optional select offers clear, and only on hover', async ({ page })
 
   const stage = row(page, 'stage');
   await stage.hover();
-  await expect(stage.locator('.rs__dropdown-indicator')).toBeVisible();
+  await expect(stage.locator('.dropdown-indicator')).toBeVisible();
   await expect(stage.locator('.clear-indicator')).toHaveCount(0);
 });
 
