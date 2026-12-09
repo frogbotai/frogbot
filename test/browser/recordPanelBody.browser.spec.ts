@@ -65,7 +65,7 @@ test('property values are flat at rest, filled on hover, editable on click, and 
   await openTodo(page, id, 'Flat rows');
 
   const estimate = row(page, 'estimate').locator('.form-input-group');
-  const due = row(page, 'due').locator('input');
+  const due = row(page, 'due').locator('#field-due');
   await page.mouse.move(0, 0);
   expect(await styleOf(estimate)).toEqual({ background: transparent, border: transparent });
   expect(await styleOf(due)).toEqual({ background: transparent, border: transparent });
@@ -80,11 +80,9 @@ test('property values are flat at rest, filled on hover, editable on click, and 
   await shoot(page, 'flat-hover');
 
   const priority = row(page, 'priority');
-  await expect(priority.locator('.rs__indicators')).toBeHidden();
-  await priority.locator('.rs__control').click();
-  await expect(page.locator('.rs__menu')).toBeVisible();
-  await page.locator('.rs__option', { hasText: 'high' }).click();
-  await expect(priority.locator('.rs__single-value')).toHaveText('high');
+  await priority.locator('#field-priority').click();
+  await page.locator('.fb-option-menu').getByRole('option', { name: 'high' }).click();
+  await expect(priority.locator('#field-priority')).toHaveText('high');
 
   await estimate.locator('input').fill('-1');
   await bar(page).getByRole('button', { name: 'Save' }).click();
