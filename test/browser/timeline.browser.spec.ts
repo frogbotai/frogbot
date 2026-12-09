@@ -60,11 +60,19 @@ async function calendarColumn(page: Page, title: string) {
     .locator('.frog-calendar__event', { has: page.getByText(title, { exact: true }) })
     .first()
     .evaluate((element) => {
-      const selector = element.closest('.frog-calendar__all-day-cell')
-        ? '.frog-calendar__all-day-cell'
-        : '.frog-calendar__day-column';
+      if (element.closest('.frog-calendar__all-day')) {
+        const left = element.getBoundingClientRect().left + 4;
 
-      return [...document.querySelectorAll(selector)].indexOf(element.closest(selector) as Element);
+        return [...document.querySelectorAll('.frog-calendar__all-day-cell')].findIndex((cell) => {
+          const box = cell.getBoundingClientRect();
+
+          return box.left <= left && left < box.right;
+        });
+      }
+
+      return [...document.querySelectorAll('.frog-calendar__day-column')].indexOf(
+        element.closest('.frog-calendar__day-column') as Element,
+      );
     });
 }
 

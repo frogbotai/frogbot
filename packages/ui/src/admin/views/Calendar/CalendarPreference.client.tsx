@@ -1,7 +1,7 @@
 'use client';
 
 import { useServerFunctions } from '@payloadcms/ui';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { getViewPreferenceKey, patchPreference } from '../preferences.js';
 import type { CalendarPreferenceValue } from './data.js';
@@ -37,4 +37,20 @@ export function CalendarPreference({
   }, [collectionSlug, date, mode, serverFunction, viewSlug]);
 
   return null;
+}
+
+/** Merges `value` into a calendar view's saved preference, such as the all-day row's expansion. */
+export function useSaveCalendarPreference(collectionSlug: string, viewSlug: string) {
+  const { serverFunction } = useServerFunctions();
+
+  return useCallback(
+    (value: Partial<CalendarPreferenceValue>) => {
+      void patchPreference({
+        key: getViewPreferenceKey(collectionSlug, viewSlug),
+        patch: value,
+        serverFunction,
+      });
+    },
+    [collectionSlug, serverFunction, viewSlug],
+  );
 }
