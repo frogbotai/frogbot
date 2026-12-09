@@ -41,7 +41,7 @@ import {
   type Row,
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
-import { getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
+import { anchoredDate, getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
 
@@ -162,6 +162,7 @@ export function CalendarViewClient({
   };
 
   const days = shownDays(mode, box.width);
+  const [anchor, setAnchor] = useState<string | null>(null);
 
   useEffect(() => {
     if (shownZone.current && timeZone && shownZone.current !== timeZone) {
@@ -185,6 +186,11 @@ export function CalendarViewClient({
     return dateOnly ? getFloatingRange(zoned) : zoned;
   };
 
+  const visibleDate =
+    anchor && timeZone && mode === 'week' && days < 7
+      ? anchoredDate({ anchor, date, visible: shownRange(date, timeZone) })
+      : date;
+
   const toRange = (value: string, zone: string): RecordRange => {
     const visible = shownRange(value, zone);
     const step = (direction: -1 | 1) =>
@@ -205,11 +211,14 @@ export function CalendarViewClient({
     neighbours:
       timeZone && box.width
         ? ([-1, 1] as const).map((direction) =>
-            toRange(stepCalendarDate({ date, days, direction, mode, timeZone }), timeZone),
+            toRange(
+              stepCalendarDate({ date: visibleDate, days, direction, mode, timeZone }),
+              timeZone,
+            ),
           )
         : [],
     normalize: normalizeRow,
-    range: timeZone && box.width ? toRange(date, timeZone) : undefined,
+    range: timeZone && box.width ? toRange(visibleDate, timeZone) : undefined,
     rangeWhere: (range) => getRangeWhere({ end, range, start }),
     searchIndex,
     start,
@@ -282,6 +291,7 @@ export function CalendarViewClient({
 
     for (const [name, item] of Object.entries(also ?? {})) params.set(name, item);
 
+    setAnchor(null);
     void router.replace(`${pathname}?${params}`);
   };
 
@@ -299,9 +309,13 @@ export function CalendarViewClient({
   const [zoom, setZoom] = useState(initialZoom ?? 0);
   const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
 
+  const openStart = rows.find((row) => row.id === panel.openId)?.start;
+
   useEffect(() => {
     if (panel.state.mode !== 'create') setPending(null);
-  }, [panel.state.mode]);
+    if (panel.state.mode === 'closed') setAnchor(null);
+    else if (panel.state.mode === 'edit' && openStart) setAnchor(openStart);
+  }, [openStart, panel.state.mode]);
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -410,7 +424,7 @@ export function CalendarViewClient({
             locale={i18n.language}
             canEdit={() => canUpdate}
             canResize={Boolean(end)}
-            date={date}
+            date={visibleDate}
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
             events={events}
@@ -423,6 +437,7 @@ export function CalendarViewClient({
               canCreate
                 ? (value) => {
                     setPending(value);
+                    setAnchor(value.start);
 
                     panel.create(
                       mergePaths(

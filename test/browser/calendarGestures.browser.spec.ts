@@ -354,6 +354,35 @@ test('dragging a bar end in month stretches it by whole days, with a day-count p
     .toMatchObject({ dueAt: '2026-09-14T07:00:00.000Z', endsAt: '2026-09-19T07:00:00.000Z' });
 });
 
+test.describe('at 1600 px', () => {
+  test.use({ viewport: { height: 1100, width: 1600 } });
+
+  test('drawing on Friday keeps Friday on screen when the panel narrows the week', async ({
+    page,
+  }) => {
+    await page.goto(week);
+    const { hour } = await grid(page);
+    const friday = await boxOf(page.locator('.frog-calendar__day-column').nth(5));
+    const x = friday.x + friday.width / 2;
+    const y = (hours: number) => friday.y + hours * hour;
+
+    await page.mouse.move(x, y(9) + 1);
+    await page.mouse.down();
+    await page.mouse.move(x, y(10) + 1, { steps: 10 });
+    await page.mouse.up();
+
+    await expect(page.locator('.fb-record-panel #field-title')).toBeVisible();
+
+    const pending = page.locator('.frog-calendar__draft--pending');
+
+    await expect(pending).toBeInViewport();
+    await expect(page.locator('.frog-calendar__header strong')).toContainText('11');
+
+    await page.locator('.fb-record-panel').getByRole('button', { name: 'Close' }).click();
+    await expect(page.locator('.frog-calendar__day-column')).toHaveCount(7);
+  });
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { height: 844, width: 390 } });
 
