@@ -139,11 +139,17 @@ export function RecordPanelProvider({
   });
 
   const jump = useCallback((next: RecordPanelState) => {
+    const was = stateRef.current.mode;
     navigationRef.current += 1;
     formRef.current = undefined;
     setLastNav('switch');
     setStack([]);
     setState(next);
+    stateRef.current = next;
+
+    if (next.mode === 'closed' && was !== 'closed') {
+      for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
+    }
   }, []);
 
   useLinkedRecord({
@@ -164,11 +170,13 @@ export function RecordPanelProvider({
       parents: RecordPanelParent[] = [],
       { label, nav = 'switch' }: { label?: string; nav?: RecordPanelNav } = {},
     ) => {
+      const was = stateRef.current.mode;
       navigationRef.current += 1;
       formRef.current = undefined;
       setLastNav(nav);
       setStack(parents);
       setState(next);
+      stateRef.current = next;
 
       if (!embedded) {
         replaceRecordParam(
@@ -178,6 +186,10 @@ export function RecordPanelProvider({
         );
       } else if (next.mode === 'closed') onCloseRef.current?.();
       else if (next.mode === 'edit') follow(next.id, label, next.collection);
+
+      if (next.mode === 'closed' && was !== 'closed') {
+        for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
+      }
     },
     [collectionSlug, embedded, follow],
   );

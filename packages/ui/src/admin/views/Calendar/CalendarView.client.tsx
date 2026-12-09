@@ -12,18 +12,20 @@ import {
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ComponentType } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import {
   getFloatingRange,
   getVisibleRange,
+  shownDays,
   stepCalendarDate,
 } from '../../../calendar/core/index.js';
 import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
+import { useWidth } from '../../../calendar/useWidth.js';
 import { getPath, setPath } from '../cells.js';
-import { type Translate } from '../notify.js';
+import { type Translate, useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
@@ -39,7 +41,7 @@ import {
   type Row,
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
-import { getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
+import { anchoredDate, getModeLabels, getRangeWhere, resolveEventColor } from './data.js';
 
 const LIMIT = 1000;
 
@@ -67,6 +69,7 @@ export function CalendarViewClient({
   color,
   date,
   dateOnly,
+  defaultDuration,
   end,
   endDateOnly,
   Event,
@@ -91,6 +94,8 @@ export function CalendarViewClient({
   color?: string;
   date: string;
   dateOnly?: boolean;
+  /** Minutes a click on empty time grid creates. */
+  defaultDuration?: number;
   end?: string;
   endDateOnly?: boolean;
   Event?: ComponentType<CalendarEventProps>;
@@ -143,6 +148,30 @@ export function CalendarViewClient({
 
   const mode: CalendarMode = autoDay && !searchParams.has('mode') ? 'day' : resolvedMode;
   const timeZone = useBrowserTimeZone();
+  const notify = useNotify();
+  const shownZone = useRef(timeZone);
+  const measured = useWidth<HTMLDivElement>();
+  const [closedWidth, setClosedWidth] = useState(measured.width);
+  const panelClosed = panel.state.mode === 'closed';
+
+  if (panelClosed && measured.width !== closedWidth) setClosedWidth(measured.width);
+
+  const box = {
+    ref: measured.ref,
+    width: panelClosed || mode !== 'month' ? measured.width : (closedWidth ?? measured.width),
+  };
+
+  const days = shownDays(mode, box.width);
+  const [anchor, setAnchor] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (shownZone.current && timeZone && shownZone.current !== timeZone) {
+      notify.success('frogbot:calendarZoneChanged', { zone: timeZone });
+    }
+
+    shownZone.current = timeZone;
+  }, [notify, timeZone]);
+
   const normalizeRow = (row: Record<string, unknown>): Row => ({
     ...row,
     color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
@@ -152,19 +181,24 @@ export function CalendarViewClient({
   });
 
   const shownRange = (value: string, zone: string) => {
-    const zoned = getVisibleRange({ date: value, mode, timeZone: zone, weekStartsOn });
+    const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });
 
     return dateOnly ? getFloatingRange(zoned) : zoned;
   };
 
+  const visibleDate =
+    anchor && timeZone && mode === 'week' && days < 7
+      ? anchoredDate({ anchor, date, visible: shownRange(date, timeZone) })
+      : date;
+
   const toRange = (value: string, zone: string): RecordRange => {
     const visible = shownRange(value, zone);
     const step = (direction: -1 | 1) =>
-      shownRange(stepCalendarDate({ date: value, direction, mode, timeZone: zone }), zone);
+      shownRange(stepCalendarDate({ date: value, days, direction, mode, timeZone: zone }), zone);
 
     return {
       end: step(1).end,
-      key: `${mode}:${visible.start}`,
+      key: `${mode}:${days}:${visible.start}`,
       start: step(-1).start,
       visible: { end: visible.end, start: visible.start },
     };
@@ -174,13 +208,17 @@ export function CalendarViewClient({
     collectionSlug,
     filter,
     limit: LIMIT,
-    neighbours: timeZone
-      ? ([-1, 1] as const).map((direction) =>
-          toRange(stepCalendarDate({ date, direction, mode, timeZone }), timeZone),
-        )
-      : [],
+    neighbours:
+      timeZone && box.width
+        ? ([-1, 1] as const).map((direction) =>
+            toRange(
+              stepCalendarDate({ date: visibleDate, days, direction, mode, timeZone }),
+              timeZone,
+            ),
+          )
+        : [],
     normalize: normalizeRow,
-    range: timeZone ? toRange(date, timeZone) : undefined,
+    range: timeZone && box.width ? toRange(visibleDate, timeZone) : undefined,
     rangeWhere: (range) => getRangeWhere({ end, range, start }),
     searchIndex,
     start,
@@ -218,7 +256,7 @@ export function CalendarViewClient({
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     onCreate: canCreate ? () => panel.create({}) : undefined,
-    rangeLabel: `this ${mode}`,
+    rangeLabel: days === 3 ? 'in these 3 days' : `this ${mode}`,
     ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
@@ -226,6 +264,12 @@ export function CalendarViewClient({
   });
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed' || (event.type === 'saved' && event.operation === 'create')) {
+      setPending(null);
+    }
+
+    if (event.type === 'closed') return;
+
     if (event.type === 'deleted') {
       setRows((current) => current.filter((item) => item.id !== String(event.id)));
 
@@ -247,6 +291,7 @@ export function CalendarViewClient({
 
     for (const [name, item] of Object.entries(also ?? {})) params.set(name, item);
 
+    setAnchor(null);
     void router.replace(`${pathname}?${params}`);
   };
 
@@ -260,8 +305,17 @@ export function CalendarViewClient({
 
   const dayMode: CalendarMode = (modes ?? ['day']).includes('day') ? 'day' : 'week';
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
+  const [pending, setPending] = useState<{ end: string; start: string } | null>(null);
   const [zoom, setZoom] = useState(initialZoom ?? 0);
   const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
+
+  const openStart = rows.find((row) => row.id === panel.openId)?.start;
+
+  useEffect(() => {
+    if (panel.state.mode !== 'create') setPending(null);
+    if (panel.state.mode === 'closed') setAnchor(null);
+    else if (panel.state.mode === 'edit' && openStart) setAnchor(openStart);
+  }, [openStart, panel.state.mode]);
 
   const apply = (doc: SavedDoc) => {
     const saved = normalizeRow(doc);
@@ -348,17 +402,21 @@ export function CalendarViewClient({
 
   return (
     <RelationshipProvider>
-      <div className="collection-calendar">
+      <div className="collection-calendar" ref={box.ref}>
         {records.data?.truncated ? (
           <div className="collection-calendar__notice">
             Showing the first {LIMIT} events in this range.
           </div>
         ) : null}
-        {timeZone ? (
+        {timeZone && box.width ? (
           <Calendar
             allDayExpanded={allDayExpanded}
             hourHeight={hourHeight}
             labels={{
+              count: (count) =>
+                `${count} ${count === 1 ? labels(collectionSlug).singular : labels(collectionSlug).plural}`,
+              mode: t('frogbot:calendarMode'),
+              threeDays: t('frogbot:calendarThreeDays'),
               next: t('frogbot:calendarNext'),
               previous: t('frogbot:calendarPrevious'),
               today: t('frogbot:calendarToday'),
@@ -366,7 +424,7 @@ export function CalendarViewClient({
             locale={i18n.language}
             canEdit={() => canUpdate}
             canResize={Boolean(end)}
-            date={date}
+            date={visibleDate}
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
             events={events}
@@ -374,17 +432,27 @@ export function CalendarViewClient({
             mode={mode}
             modeLabels={getModeLabels(t)}
             modes={modes}
+            defaultDuration={defaultDuration}
             onCreate={
               canCreate
-                ? (value) =>
+                ? (value) => {
+                    setPending(value);
+                    setAnchor(value.start);
+
                     panel.create(
                       mergePaths(
                         setPath(start, value.start),
                         ...(end ? [setPath(end, value.end)] : []),
                       ),
-                    )
+                    );
+                  }
                 : undefined
             }
+            overlayOpen={panel.state.mode !== 'closed'}
+            pending={panel.state.mode === 'create' ? pending : null}
+            pendingLabel={t('frogbot:calendarNewRecord', {
+              label: labels(collectionSlug).singular.toLowerCase(),
+            })}
             onMove={({ end: nextEnd, event, start: nextStart }) =>
               change('moved', event, nextStart, nextEnd)
             }
@@ -421,6 +489,7 @@ export function CalendarViewClient({
             status={states.status}
             timeZone={timeZone}
             weekStartsOn={weekStartsOn}
+            width={box.width}
             workHours={workHours}
             zoom={zoom}
           />

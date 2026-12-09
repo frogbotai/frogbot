@@ -172,6 +172,7 @@ export async function CalendarView(input: AdminViewServerProps) {
         modes={modes}
         optionColors={optionColors}
         searchIndex={pickLexicalIndex(collectionConfig)}
+        defaultDuration={calendar.defaultDuration}
         snap={calendar.snap}
         start={calendar.start}
         end={calendar.end}

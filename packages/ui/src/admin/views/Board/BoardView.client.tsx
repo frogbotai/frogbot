@@ -398,6 +398,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const pendingDraft = useRef<string | undefined>(undefined);
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed') return;
+
     if (event.type === 'deleted') {
       removeRow(event.id);
 

@@ -228,7 +228,15 @@ admin: {
 
 The panel saves the way the edit page does: the **Save** button or Cmd/Ctrl-S, or autosave when the collection has `versions.drafts.autosave`, which hides **Save**. A save updates the record's card, row or event; unsaved values never show on it. Switching records, `j` and `k`, closing, Esc and clicking outside ask before throwing away unsaved edits.
 
-Custom views hear about saves and deletes with `useRecordPanelEvents`:
+Custom views hear about the panel with `useRecordPanelEvents`. Each event has a `type`:
+
+| `type`    | When                                        | Carries                                       |
+| --------- | ------------------------------------------- | --------------------------------------------- |
+| `saved`   | a create or update saved                    | `doc`, and `operation` (`create` or `update`) |
+| `deleted` | the record was deleted                      | `id`                                          |
+| `closed`  | the panel closed without saving or deleting | `mode` (`create` or `edit`)                   |
+
+A view that drew something for the panel, such as a placeholder for a record being created, removes it on `closed`.
 
 ```tsx
 'use client'
@@ -242,7 +250,7 @@ export function TaskStrip({ initial }: { initial: Task[] }) {
   useRecordPanelEvents((event) => {
     if (event.type === 'deleted') {
       setTasks((current) => current.filter((task) => task.id !== event.id))
-    } else {
+    } else if (event.type === 'saved') {
       setTasks((current) => current.map((task) => (task.id === event.doc.id ? event.doc : task)))
     }
   })
