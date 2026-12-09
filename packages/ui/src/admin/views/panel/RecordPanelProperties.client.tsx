@@ -1,10 +1,12 @@
 'use client';
 
-import { RenderFields, useDocumentInfo } from '@payloadcms/ui';
+import { RenderFields, useDocumentInfo, useFormFields, useOperation } from '@payloadcms/ui';
 import type { ClientField, SanitizedFieldPermissions, SanitizedFieldsPermissions } from 'payload';
+import { getFieldPermissions } from 'payload/shared';
 
 import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
 import { usePanelLayout } from './PanelConfig.client.js';
+import { isPanelMenuField, PanelMenuProperty } from './PanelMenuProperty.client.js';
 
 function permissionsAt(
   fields: SanitizedFieldsPermissions | undefined,
@@ -36,6 +38,29 @@ function PanelProperty({
   slug: string;
 }) {
   const shown = useRecordDateField(field, path);
+  const operation = useOperation();
+  const customField = useFormFields(([fields]) => fields[path]?.customComponents?.Field);
+
+  if (isPanelMenuField(field) && customField === undefined) {
+    const access = getFieldPermissions({
+      field,
+      operation: operation ?? 'update',
+      parentName: parentPath.split('.').at(-1) ?? '',
+      permissions,
+    });
+
+    if (!access.read) return null;
+
+    const locked = (readOnly || field.admin?.readOnly) && field.admin?.readOnly !== false;
+
+    return (
+      <PanelMenuProperty
+        field={field}
+        path={path}
+        readOnly={Boolean(locked) || !access.operation}
+      />
+    );
+  }
 
   return (
     <RenderFields

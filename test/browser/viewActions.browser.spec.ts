@@ -90,11 +90,14 @@ test('keeps the URL filters on a default board', async ({ page }) => {
   await page.goto(`/collections/${timesheetsSlug}?where[title][equals]=Probe`);
   await forgetViewSetup(page, timesheetsSlug, 'board');
 
-  await expect(page.locator('#toggle-list-filters')).toHaveAttribute('aria-expanded', 'true');
+  const toggle = page.locator('#toggle-list-filters');
+  await expect(toggle.locator('.btn__label')).toHaveAttribute('data-count', '1');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect
     .poll(() =>
       page
-        .locator('.list-controls__where input')
+        .locator('#list-controls-where input')
         .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)),
     )
     .toContain('Probe');

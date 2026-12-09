@@ -13,6 +13,7 @@ import {
   useFormInitializing,
   useFormModified,
   useLocale,
+  usePreferences,
   useServerFunctions,
 } from '@payloadcms/ui';
 import type {
@@ -36,14 +37,31 @@ import {
 } from 'react';
 
 import { useRecordDateField } from '../../../fields/RecordDate/useRecordDateField.client.js';
-import { getPath, setPath } from '../../cells.js';
-import { mergePatch } from '../../records/saveQueue.js';
+import { describeError, useNotify } from '../../notify.js';
+import { useRecordLabels } from '../../records/recordLabels.js';
+import { SaveRecordError } from '../../records/saveRecordError.js';
+import {
+  cellPaths,
+  fieldError,
+  fieldPermissionsAt,
+  menuKind,
+  pickPaths,
+  primeDocPreferences,
+  typeInto,
+  valuesAt,
+} from './cellEditorState.js';
+import { CellPopover } from './CellPopover.client.js';
+import { DateMenu } from './DateMenu.client.js';
+import { OptionMenu } from './OptionMenu.client.js';
 
 /** How an edit ended: cancelled, saved, or saved and moving to the next or previous cell. */
 export type CellEditorDone = 'cancel' | 'next' | 'prev' | 'saved';
 
 /** A saved cell: the record's values at the cell's paths before and after the save. */
 export type CellEditorSaved = { after: Data; before: Data; id: string; path: string };
+
+/** Why the open cell didn't save, shown under it; `retry` offers to send it again. */
+export type CellEditorError = { message: string; retry?: boolean };
 
 /** Lets the list save the open cell before something else takes over, such as another click. */
 export type CellEditorHandle = { commit: () => Promise<boolean> };
@@ -82,54 +100,10 @@ const OPEN_MENUS = '.rs__menu, .react-datepicker-popper, .popup__content';
 const TEXT_INPUT =
   'input:is([type="text"], [type="search"], [type="tel"], [type="url"], [type="email"], [type="number"]), input:not([type]), textarea';
 
-function cellPaths(field: ClientField, path: string): string[] {
-  return field.type === 'date' && field.timezone ? [path, `${path}_tz`] : [path];
-}
-
-function valuesAt(data: Data | undefined, paths: string[]): Data {
-  return paths.reduce<Data>(
-    (patch, path) => mergePatch(patch, setPath(path, data ? (getPath(data, path) ?? null) : null)),
-    {},
-  );
-}
-
-function pickPaths(state: FormState, paths: string[]): FormState {
-  return Object.fromEntries(
-    Object.entries(state).filter(([key]) =>
-      paths.some((path) => key === path || key.startsWith(`${path}.`)),
-    ),
-  );
-}
-
-function fieldPermissionsAt(
-  permissions: SanitizedCollectionPermission | undefined,
-  parentPath: string,
-): SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions> {
-  let fields: SanitizedCollectionPermission['fields'] | true | undefined = permissions?.fields;
-
-  for (const name of parentPath ? parentPath.split('.') : []) {
-    if (fields === true || fields === undefined) break;
-    const step = fields[name];
-
-    fields = step === true ? true : step?.fields;
-  }
-
-  return fields ?? true;
-}
-
-function typeInto(input: HTMLInputElement | HTMLTextAreaElement, text: string) {
-  const prototype =
-    input instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype;
-
-  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, text);
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
 function CellEditorFields({
   action,
   drafts,
+  error,
   field,
   handleRef,
   initialText,
@@ -138,23 +112,32 @@ function CellEditorFields({
   paths,
   pendingDone,
   permissions,
+  refusedRef,
   savedRef,
   selectAll,
+  setError,
+  settling,
 }: Pick<
   CellEditorProps,
   'field' | 'handleRef' | 'initialText' | 'onDone' | 'parentPath' | 'pendingDone' | 'selectAll'
 > & {
   action: string;
   drafts: boolean;
+  error?: CellEditorError;
   paths: string[];
+  settling: boolean;
   permissions: SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions>;
+  refusedRef: RefObject<boolean>;
   savedRef: RefObject<boolean>;
+  setError: (error: CellEditorError | undefined) => void;
 }) {
-  const { getFields, submit } = useForm();
+  const { getFields, setSubmitted, submit, validateForm } = useForm();
   const shown = useRecordDateField(field, paths[0] ?? '');
+  const [cell, setCell] = useState<HTMLTableCellElement | null>(null);
   const modified = useFormModified();
   const rootRef = useRef<HTMLDivElement>(null);
   const selectAllRef = useRef(selectAll);
+  const menu = menuKind(field);
   const pendingRef = useRef<Promise<boolean> | null>(null);
   const modifiedRef = useRef(modified);
 
@@ -169,25 +152,69 @@ function CellEditorFields({
 
     savedRef.current = false;
 
-    const fields = getFields();
-    const others = Object.keys(getDataFromFormState(fields, true)).map((key) => [key, undefined]);
+    const send = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setError({ message: 'Not saved — offline.', retry: true });
 
-    pendingRef.current = submit({
-      action,
-      method: 'PATCH',
-      overrides: {
-        ...Object.fromEntries(others),
-        ...getDataFromFormState(pickPaths(fields, paths), true),
-        ...(drafts ? { _status: 'draft' } : {}),
-      },
-    })
-      .then(() => savedRef.current)
-      .finally(() => {
-        pendingRef.current = null;
+        return false;
+      }
+
+      if (!(await validateForm())) {
+        setSubmitted(true);
+        setError({ message: fieldError(getFields(), paths) ?? 'Check this value.' });
+
+        return false;
+      }
+
+      refusedRef.current = false;
+
+      const fields = getFields();
+      const others = Object.keys(getDataFromFormState(fields, true)).map((key) => [key, undefined]);
+
+      await submit({
+        action,
+        method: 'PATCH',
+        overrides: {
+          ...Object.fromEntries(others),
+          ...getDataFromFormState(pickPaths(fields, paths), true),
+          ...(drafts ? { _status: 'draft' } : {}),
+        },
       });
 
+      if (!savedRef.current && !refusedRef.current) {
+        setError({ message: "Not saved — couldn't reach the server.", retry: true });
+      }
+
+      return savedRef.current;
+    };
+
+    pendingRef.current = send().finally(() => {
+      pendingRef.current = null;
+    });
+
     return pendingRef.current;
-  }, [action, drafts, getFields, paths, savedRef, submit]);
+  }, [
+    action,
+    drafts,
+    getFields,
+    paths,
+    refusedRef,
+    savedRef,
+    setError,
+    setSubmitted,
+    submit,
+    validateForm,
+  ]);
+
+  useEffect(() => {
+    if (!modified && !error) return;
+
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+
+    window.addEventListener('beforeunload', warn);
+
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [error, modified]);
 
   useEffect(() => {
     handleRef.current = { commit };
@@ -203,8 +230,11 @@ function CellEditorFields({
 
     if (!root || !cell) return;
     cell.toggleAttribute('data-cell-editing', true);
+    setCell(cell);
 
     const focusField = () => {
+      if (menu) return true;
+
       const target = root.querySelector<HTMLElement>(FOCUSABLE);
 
       if (!target) return false;
@@ -232,8 +262,13 @@ function CellEditorFields({
     return () => {
       observer.disconnect();
       cell.removeAttribute('data-cell-editing');
+      cell.removeAttribute('data-cell-error');
     };
-  }, [initialText]);
+  }, [initialText, menu]);
+
+  useEffect(() => {
+    cell?.toggleAttribute('data-cell-error', Boolean(error));
+  }, [cell, error]);
 
   const finish = useCallback(
     (done: CellEditorDone) => {
@@ -245,6 +280,9 @@ function CellEditorFields({
   );
 
   const queuedRef = useRef(pendingDone);
+  const pickedRef = useRef(false);
+  const [picks, setPicks] = useState(0);
+  const Menu = menu === 'date' ? DateMenu : OptionMenu;
 
   useEffect(() => {
     if (pendingDone) queuedRef.current = pendingDone;
@@ -253,15 +291,15 @@ function CellEditorFields({
   useEffect(() => {
     const done = queuedRef.current;
 
-    if (!done || (initialText && !modified)) return;
+    if (!done || (initialText && !modified && !pickedRef.current)) return;
     queuedRef.current = undefined;
     finish(done);
-  }, [finish, initialText, modified, pendingDone]);
+  }, [finish, initialText, modified, pendingDone, picks]);
 
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     const inPicker = (event.target as HTMLElement).closest(DATE_PICKER);
 
-    if (event.key === 'Tab') {
+    if (event.key === 'Tab' && !menu) {
       event.preventDefault();
       event.stopPropagation();
       finish(event.shiftKey ? 'prev' : 'next');
@@ -302,14 +340,43 @@ function CellEditorFields({
       ref={rootRef}
       role="group"
     >
-      <RenderFields
-        fields={[shown]}
-        forceRender
-        parentIndexPath=""
-        parentPath={parentPath}
-        parentSchemaPath={parentPath}
-        permissions={permissions}
-      />
+      {menu ? (
+        <Menu
+          cell={cell}
+          field={field}
+          initialQuery={initialText}
+          onPick={(done) => {
+            pickedRef.current = true;
+            queuedRef.current = done;
+            setPicks((count) => count + 1);
+          }}
+          path={paths[0]}
+          settling={settling}
+        />
+      ) : (
+        <RenderFields
+          fields={[shown]}
+          forceRender
+          parentIndexPath=""
+          parentPath={parentPath}
+          parentSchemaPath={parentPath}
+          permissions={permissions}
+        />
+      )}
+      {error && cell ? (
+        <CellPopover cell={cell} className="fb-cell-popover--error" role="alert">
+          <span>{error.message}</span>
+          {error.retry ? (
+            <button
+              className="fb-cell-popover__retry fb-slide-up-1"
+              onClick={() => finish('saved')}
+              type="button"
+            >
+              Retry
+            </button>
+          ) : null}
+        </CellPopover>
+      ) : null}
     </div>
   );
 }
@@ -369,8 +436,13 @@ export function CellEditor({
   const { user } = useAuth();
   const locale = useLocale();
   const { getFormState } = useServerFunctions();
+  const { syncPreference } = usePreferences();
   const [loaded, setLoaded] = useState<{ data: Data; state: FormState }>();
   const savedRef = useRef(false);
+  const [error, setError] = useState<CellEditorError>();
+  const refusedRef = useRef(false);
+  const notify = useNotify();
+  const labels = useRecordLabels();
   const [fields] = useState(pendingHandle);
   const drafts = Boolean(getEntityConfig({ collectionSlug })?.versions?.drafts);
   const pathsKey = cellPaths(field, path).join('\n');
@@ -391,7 +463,17 @@ export function CellEditor({
 
     void (async () => {
       try {
-        const response = await fetch(action, { credentials: 'include', signal: controller.signal });
+        const [response, docPreferences] = await Promise.all([
+          fetch(action, { credentials: 'include', signal: controller.signal }),
+          primeDocPreferences({
+            apiRoute,
+            collectionSlug,
+            id,
+            signal: controller.signal,
+            syncPreference,
+          }),
+        ]);
+
         if (!response.ok) throw new Error(response.statusText);
 
         const data = (await response.json()) as Data;
@@ -400,7 +482,7 @@ export function CellEditor({
           collectionSlug,
           data,
           docPermissions: permissions,
-          docPreferences: { fields: {} },
+          docPreferences,
           id,
           operation: 'update',
           renderAllFields: true,
@@ -416,7 +498,7 @@ export function CellEditor({
     })();
 
     return () => controller.abort();
-  }, [action, collectionSlug, getFormState, id, onDone, permissions]);
+  }, [action, apiRoute, collectionSlug, getFormState, id, onDone, permissions, syncPreference]);
 
   const paths = useMemo(() => pathsKey.split('\n'), [pathsKey]);
 
@@ -440,14 +522,31 @@ export function CellEditor({
 
   const before = loaded?.data;
 
-  const onSuccess = useCallback(
-    (json: unknown) => {
-      const doc = (json as { doc?: Data } | undefined)?.doc;
+  const handleResponse = useCallback(
+    async (res: Response) => {
+      const body: unknown = await res.json().catch(() => ({}));
 
-      savedRef.current = true;
-      onSaved({ after: valuesAt(doc, paths), before: valuesAt(before, paths), id, path });
+      if (res.ok) {
+        const doc = (body as { doc?: Data } | undefined)?.doc;
+
+        savedRef.current = true;
+        setError(undefined);
+        onSaved({ after: valuesAt(doc, paths), before: valuesAt(before, paths), id, path });
+
+        return;
+      }
+
+      refusedRef.current = true;
+
+      setError({
+        message: describeError(new SaveRecordError(res.statusText, res.status, body), {
+          object: labels(collectionSlug).singular,
+          online: true,
+          t: notify.t,
+        }),
+      });
     },
-    [before, id, onSaved, path, paths],
+    [before, collectionSlug, id, labels, notify.t, onSaved, path, paths],
   );
 
   if (!loaded) return null;
@@ -468,15 +567,23 @@ export function CellEditor({
     >
       <OperationProvider operation="update">
         <Form
-          className={settling ? `${baseClass} ${baseClass}--settling` : baseClass}
+          className={[
+            baseClass,
+            menuKind(field) ? `${baseClass}--menu` : '',
+            settling ? `${baseClass}--settling` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           disableSuccessStatus
+          handleResponse={handleResponse}
           initialState={loaded.state}
-          onSuccess={onSuccess}
           schemaPath={collectionSlug}
         >
+          {settling ? <span aria-hidden className={`${baseClass}__spinner`} /> : null}
           <ReadyCellEditorFields
             action={action}
             drafts={drafts}
+            error={error}
             field={field}
             handleRef={fields.ref}
             initialText={initialText}
@@ -485,8 +592,11 @@ export function CellEditor({
             parentPath={parentPath}
             paths={paths}
             permissions={fieldPermissionsAt(permissions, parentPath)}
+            refusedRef={refusedRef}
             savedRef={savedRef}
             selectAll={selectAll}
+            setError={setError}
+            settling={settling}
           />
         </Form>
       </OperationProvider>
