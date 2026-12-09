@@ -94,6 +94,91 @@ test('tapping a row opens the record, and a long press selects it instead', asyn
   await expect(page).toHaveURL(/record=/);
 });
 
+const checked = (page: Page) => grid(page).locator('.cell-_select input:checked');
+
+async function rowPoint(page: Page, index: number) {
+  const box = (await rows(page).nth(index).boundingBox())!;
+
+  return { x: box.x + box.width - 40, y: box.y + box.height / 2 };
+}
+
+test('a long press that ends by sliding away leaves the next tap working', async ({ page }) => {
+  await page.goto(list);
+  await expect(rows(page).nth(2)).toBeVisible();
+
+  const first = await rowPoint(page, 0);
+  const cdp = await page.context().newCDPSession(page);
+
+  await cdp.send('Input.dispatchTouchEvent', { touchPoints: [first], type: 'touchStart' });
+  await expect(checked(page)).toHaveCount(1);
+
+  await cdp.send('Input.dispatchTouchEvent', {
+    touchPoints: [{ x: first.x, y: first.y - 40 }],
+    type: 'touchMove',
+  });
+
+  await cdp.send('Input.dispatchTouchEvent', { touchPoints: [], type: 'touchEnd' });
+
+  const third = await rowPoint(page, 2);
+
+  await page.touchscreen.tap(third.x, third.y);
+  await expect(checked(page)).toHaveCount(2);
+  await expect(page).not.toHaveURL(/record=/);
+});
+
+test('a long press the browser cancels leaves the next checkbox tap working', async ({ page }) => {
+  await page.goto(list);
+  await expect(rows(page).nth(2)).toBeVisible();
+
+  const first = await rowPoint(page, 0);
+  const cdp = await page.context().newCDPSession(page);
+
+  await cdp.send('Input.dispatchTouchEvent', { touchPoints: [first], type: 'touchStart' });
+  await expect(checked(page)).toHaveCount(1);
+  await cdp.send('Input.dispatchTouchEvent', { touchPoints: [], type: 'touchCancel' });
+
+  await checked(page).first().tap();
+  await expect(checked(page)).toHaveCount(0);
+});
+
+test('at exactly 768px the list is still the table', async ({ page }) => {
+  await page.setViewportSize({ height: 1024, width: 768 });
+  await page.goto(list);
+  await expect(rows(page).first()).toBeVisible();
+  await expect(grid(page).locator('.table thead').first()).toBeVisible();
+});
+
+test('line 2 shows a value in full while the line has room, and ends one that does not fit with an ellipsis', async ({
+  page,
+}) => {
+  await page.goto(list);
+
+  const first = rows(page).first();
+
+  await expect(first.locator('td[data-phone-meta="1"]')).toBeVisible();
+
+  const set = (texts: string[]) =>
+    first.evaluate((row, values) => {
+      const cells = Array.from(row.querySelectorAll<HTMLElement>('td[data-phone-meta]'));
+
+      cells.forEach((cell, index) => {
+        cell.textContent = values[index] ?? 'A';
+      });
+
+      const cell = cells[0];
+
+      return {
+        cut: cell.scrollWidth > cell.clientWidth,
+        ellipsis: getComputedStyle(cell).textOverflow,
+        rowHeight: row.getBoundingClientRect().height,
+      };
+    }, texts);
+
+  expect(await set(['Website relaunch plan'])).toMatchObject({ cut: false });
+  expect(await set(['x'.repeat(200)])).toMatchObject({ cut: true, ellipsis: 'ellipsis' });
+  expect((await set(['x'.repeat(200)])).rowHeight).toBeLessThanOrEqual(72);
+});
+
 test('View options switches phones back to the table, saved per view', async ({ page }) => {
   await page.goto(list);
   await expect(rows(page).first()).toBeVisible();
