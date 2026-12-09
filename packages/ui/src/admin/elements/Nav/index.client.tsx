@@ -18,7 +18,7 @@ import { ChatDetailSetting } from '../ChatDetailSetting/index.client.js';
 import type { PaletteModel } from '../CommandPalette/buildPaletteModel.js';
 import { RecordPalette } from '../CommandPalette/index.client.js';
 import { SettingsNav, type SettingsNavProps } from '../SettingsNav/index.client.js';
-import { HeaderToggleIcon } from './HeaderToggleIcon.js';
+import { HeaderToggleIcon, headerToggleSelector } from './HeaderToggleIcon.js';
 
 export type FrogBotNavClientProps = Omit<
   NavShellProps,
@@ -60,7 +60,13 @@ function PayloadNavAdapter({
   return (
     <NavAdapterProvider
       Link={PayloadLink}
-      drawer={{ hydrated, open: navOpen, ref: navRef, setOpen: setNavOpen }}
+      drawer={{
+        hydrated,
+        open: navOpen,
+        ref: navRef,
+        setOpen: setNavOpen,
+        toggle: () => document.querySelector<HTMLElement>(headerToggleSelector),
+      }}
       navigate={(path) => {
         if (/^https?:\/\//.test(path)) window.location.assign(path);
         else void startRouteTransition(() => router.push(path));
