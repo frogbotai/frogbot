@@ -32,6 +32,11 @@ export function resolveCardThumbnail({
   };
 }
 
+/** Whether cards can draw an image at all: an image field, or an upload collection's own file. */
+export function hasCardImage(thumbnail: CardThumbnail): boolean {
+  return thumbnail !== false && (Boolean(thumbnail.field) || thumbnail.upload);
+}
+
 /** Payload's `populate` for the resolved image field, so its upload loads with what a card needs. */
 export function getCardThumbnailPopulate({
   collectionConfig,
