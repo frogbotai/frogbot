@@ -107,8 +107,16 @@ export function TimelineBandGhosts({
 }: {
   band: string;
   dayWidth: number;
-  /** A bar of this band being dragged: where it started, how, and the days it would land on. */
-  drag?: { from: TimelineSpan & { row: number }; kind: 'move' | TimelineEdge; to: TimelineSpan };
+  /**
+   * A bar of this band being dragged: where it started, how, the visible days it would land on, and
+   * all of its new days, which can run past the range.
+   */
+  drag?: {
+    dates: TimelineSpan;
+    from: TimelineSpan & { row: number };
+    kind: 'move' | TimelineEdge;
+    to: TimelineSpan;
+  };
   draft: TimelineCreateDraft | null;
   locale?: string;
   placeholder?: { row: number; span: TimelineSpan };
@@ -127,7 +135,7 @@ export function TimelineBandGhosts({
         <>
           <TimelineGhost dayWidth={dayWidth} kind="origin" row={drag.from.row} span={drag.from} />
           <TimelineDragChip dayWidth={dayWidth} row={drag.from.row} span={drag.to}>
-            {dragLabel(drag.to, drag.kind, range, locale)}
+            {dragLabel(drag.dates, drag.kind, range, locale)}
           </TimelineDragChip>
         </>
       ) : null}
