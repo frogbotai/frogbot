@@ -301,7 +301,7 @@ test.describe('phone sheet', () => {
     await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
     await expect(page.locator('.fb-record-panel__scrim')).toBeVisible();
     await expect(panel(page).locator('.fb-record-panel__grabber')).toBeVisible();
-    expect((await panel(page).boundingBox())!.y).toBe(12);
+    await expect.poll(async () => (await panel(page).boundingBox())?.y).toBe(12);
     await expect(bar(page).getByRole('button', { name: 'Open full page' })).toHaveCount(0);
 
     await bar(page).getByRole('button', { name: 'More options' }).click();
@@ -316,6 +316,7 @@ test.describe('phone sheet', () => {
   test('a short swipe that stops springs back; a long one closes the sheet', async ({ page }) => {
     await budget(page);
     await openFromList(page, 'Budget feature');
+    await expect.poll(async () => (await panel(page).boundingBox())?.y).toBe(12);
     const grab = await panel(page).locator('.fb-record-panel__header').boundingBox();
     const x = grab!.x + 60;
     const y = grab!.y + 10;
