@@ -83,7 +83,7 @@ export function BoardColumnChips({ boardRef, columns, onReveal }: BoardColumnChi
       {columns.map((column) => (
         <button
           aria-current={column.key === active || undefined}
-          className={`frog-board-chips__chip${column.muted ? ' frog-board-chips__chip--muted' : ''}`}
+          className={`frog-board-chips__chip fb-slide-up-1${column.muted ? ' frog-board-chips__chip--muted' : ''}`}
           key={column.key}
           onClick={() => {
             if (column.muted) onReveal(column.key);
