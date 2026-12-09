@@ -364,6 +364,27 @@ describe('CollectionViewFrame', () => {
     expect(item.label.props.children).toBe('Tasks');
   });
 
+  it("puts back the new page's title, not the old one, when a record closes after a route change", () => {
+    const { rerender } = render(frame());
+
+    mocks.panelMode = 'open';
+    rerender(frame());
+    act(() => mocks.setStepNav([{ label: 'Spec' }]));
+
+    mocks.pathname = '/admin/collections/notes/board';
+    rerender(frame({ collectionSlug: 'notes' }));
+    act(() => mocks.setStepNav([{ label: 'Note' }]));
+
+    mocks.panelMode = 'closed';
+    rerender(frame({ collectionSlug: 'notes' }));
+
+    const item = mocks.setStepNav.mock.lastCall?.[0][0] as {
+      label: ReactElement<{ children: string }>;
+    };
+
+    expect(item.label.props.children).toBe('Notes');
+  });
+
   it('keeps the collection and Trash breadcrumb on the trash view', () => {
     render(frame({ type: 'trash', viewType: 'trash' }));
 

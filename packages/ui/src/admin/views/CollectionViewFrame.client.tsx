@@ -141,6 +141,7 @@ function FrameStepNav({ isTrash, listHref, panelOpen, pluralLabel, title }: Fram
       : [{ label: <h1 className="list-header__title fb-view-title">{title}</h1> }];
 
     ownNav.current = nav;
+    closedNav.current = null;
     setStepNav(nav);
   }, [isTrash, listHref, pathname, pluralLabel, setStepNav, title, trashLabel]);
 
