@@ -4,8 +4,10 @@ import { format } from 'date-fns';
 
 import { type CalendarMode, parseCalendarDate } from './core/index.js';
 
-/** The header's Previous, Today and Next words, translated by the app; English when left out. */
+/** The header's words, translated by the app; English when left out. */
 export type CalendarHeaderLabels = {
+  /** Names the phone header's mode menu. */
+  mode?: string;
   next?: string;
   previous?: string;
   today?: string;
@@ -22,6 +24,7 @@ const LABELS: Record<HeaderMode | 'fit', string> = {
 };
 
 export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
+  compact = false,
   date,
   label,
   labels,
@@ -35,6 +38,8 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
   todayShown = false,
   todayOutside = false,
 }: {
+  /** A phone-narrow calendar: one row, and the modes in a menu instead of buttons. */
+  compact?: boolean;
   date: string;
   /** Replaces the date label, for views that show a range. */
   label?: string;
@@ -61,6 +66,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
       <div className="frog-calendar__navigation">
         <button
           aria-label={labels?.previous ?? 'Previous'}
+          data-calendar-page="-1"
           className="fb-slide-left-1"
           onClick={() => navigate('previous')}
           type="button"
@@ -79,6 +85,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
         </button>
         <button
           aria-label={labels?.next ?? 'Next'}
+          data-calendar-page="1"
           className="fb-slide-right-1"
           onClick={() => navigate('next')}
           type="button"
@@ -97,22 +104,37 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
           </button>
         ) : null}
       </div>
-      <strong>{title}</strong>
-      <div className="frog-calendar__modes" role="group">
-        {modes.length > 1
-          ? modes.map((candidate) => (
-              <button
-                aria-pressed={candidate === mode}
-                className="fb-slide-none"
-                key={candidate}
-                onClick={() => setMode?.(candidate)}
-                type="button"
-              >
-                {modeLabels?.[candidate] ?? LABELS[candidate]}
-              </button>
-            ))
-          : null}
-      </div>
+      <strong title={title}>{title}</strong>
+      {compact && modes.length > 1 ? (
+        <select
+          aria-label={labels?.mode ?? 'Mode'}
+          className="frog-calendar__mode-menu"
+          onChange={(change) => setMode?.(change.currentTarget.value as TMode)}
+          value={mode}
+        >
+          {modes.map((candidate) => (
+            <option key={candidate} value={candidate}>
+              {modeLabels?.[candidate] ?? LABELS[candidate]}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <div className="frog-calendar__modes" role="group">
+          {modes.length > 1
+            ? modes.map((candidate) => (
+                <button
+                  aria-pressed={candidate === mode}
+                  className="fb-slide-none"
+                  key={candidate}
+                  onClick={() => setMode?.(candidate)}
+                  type="button"
+                >
+                  {modeLabels?.[candidate] ?? LABELS[candidate]}
+                </button>
+              ))
+            : null}
+        </div>
+      )}
     </header>
   );
 }

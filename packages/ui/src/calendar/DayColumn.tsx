@@ -2,27 +2,36 @@
 
 import { TZDate } from '@date-fns/tz';
 import { useDroppable } from '@dnd-kit/core';
-import { addDays, addMinutes, differenceInCalendarDays, format, set, startOfDay } from 'date-fns';
+import { addDays, format, startOfDay } from 'date-fns';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 
 import { CalendarMore } from './CalendarMore.js';
-import type { CalendarCellEvent, CalendarEvent } from './core/index.js';
+import { formatDuration } from './core/gesture.js';
+import {
+  type CalendarCellEvent,
+  type CalendarEvent,
+  segmentMinutes,
+  wallTimeToInstant,
+} from './core/index.js';
 import { chipMetrics } from './core/layout/chipMetrics.js';
 import type { WorkHours } from './core/layout/scroll.js';
 import { layoutTimed, type TimedBox } from './core/layout/timed.js';
+import { formatEventTime } from './core/locale.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
+import type { CalendarPlacement, CalendarResizeEdge } from './useCalendar.js';
 import {
-  type CalendarChange,
-  type CalendarPlacement,
-  type CalendarResizeEdge,
-  resizeCalendarEvent,
-} from './useCalendar.js';
+  type CalendarDraft,
+  type ColumnAutoScroll,
+  useColumnGestures,
+} from './useColumnGestures.js';
 
 const MINUTES_PER_DAY = 1_440;
 const NARROW_CHIP_PX = 90;
 const SELECTED_LAYER = 40;
 const LINE: CalendarEventLayout = { variant: 'line' };
+const DURATION_LINE_PX = 36;
+const DRAFT_ID = '__draft';
 
 /** The free strip at the right of a day column, in px: 12, or 10 under 80 px wide. */
 export function createGapFor(columnPx: number): number {
@@ -44,15 +53,21 @@ function clearHeight(box: TimedBox, top: number, height: number, others: Placed[
 
 export function DayColumn<T extends CalendarEvent>({
   activeId,
+  autoScroll,
   canCreate,
   canEdit,
   columnPx,
   create,
   date,
+  defaultDuration,
   hourHeight,
   isPast,
+  locale,
   now,
   nowTimeZone,
+  overlayOpen,
+  pending,
+  pendingLabel,
   placement,
   renderEvent,
   resizable,
@@ -65,23 +80,35 @@ export function DayColumn<T extends CalendarEvent>({
   workHours,
 }: {
   activeId: string | null;
+  /** Scrolls the grid while a create or resize rests near its top or bottom edge (115). */
+  autoScroll?: ColumnAutoScroll;
   canCreate: boolean;
   canEdit: (event: T) => boolean;
   /** The column's measured width in px, borders included. */
   columnPx: number;
-  create: (start: string, end: string) => void;
+  /** Creates a record over a range, already snapped. */
+  create: (range: CalendarDraft) => void;
   date: Date;
+  /** Minutes a click creates (113). */
+  defaultDuration: number;
   hourHeight: number;
   /** Whether the event is over: its chip is dimmed. */
   isPast: (event: T) => boolean;
+  locale: string;
   /** The current time in ms, for the now line; `null` before the first tick. */
   now: number | null;
   /** The display zone, which says which day is today even when the grid floats on UTC days. */
   nowTimeZone: string;
+  /** Whether a panel or popover is open: a click on empty grid then only closes it (§7 test 6). */
+  overlayOpen: boolean;
+  /** The range being created while its panel is open, drawn as a dashed chip. */
+  pending: CalendarDraft | null;
+  /** The dashed chip's title, such as "New task". */
+  pendingLabel: string;
   placement: CalendarPlacement | null;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   resizable: boolean;
-  resize: (event: T, edge: CalendarResizeEdge, instant: string) => void;
+  resize: (event: T, edge: CalendarResizeEdge, instant: string, snap: number) => void;
   segments: CalendarCellEvent<T>[];
   selectedId?: string | null;
   snap: number;
@@ -91,7 +118,6 @@ export function DayColumn<T extends CalendarEvent>({
   workHours?: WorkHours;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [preview, setPreview] = useState<CalendarChange<T> | null>(null);
   const [hoverTop, setHoverTop] = useState<number | null>(null);
   const gap = createGapFor(columnPx);
   const usablePx = Math.max(1, columnPx - 1 - gap);
@@ -101,23 +127,7 @@ export function DayColumn<T extends CalendarEvent>({
   const zonedNow = now === null ? null : new TZDate(now, nowTimeZone);
   const isToday = zonedNow !== null && format(zonedNow, 'yyyy-MM-dd') === key;
   const nowMinute = zonedNow === null ? null : zonedNow.getHours() * 60 + zonedNow.getMinutes();
-  const minuteOf = (instant: number) => {
-    const zoned = new TZDate(instant, timeZone);
-    if (differenceInCalendarDays(zoned, dayStart) > 0) return MINUTES_PER_DAY;
-
-    return Math.max(0, zoned.getHours() * 60 + zoned.getMinutes());
-  };
-
-  const minutesOf = (start: number, end: number) => {
-    const from = Math.max(start, dayStart.getTime());
-    const to = Math.min(end, dayEnd.getTime());
-    const top = minuteOf(from);
-    const wallBottom = minuteOf(to);
-    const bottom =
-      wallBottom > top ? wallBottom : Math.min(MINUTES_PER_DAY, top + (to - from) / 60_000);
-
-    return { bottom, top };
-  };
+  const minutesOf = (start: number, end: number) => segmentMinutes(start, end, key, timeZone);
 
   const box = (start: number, end: number) => {
     const { bottom, top } = minutesOf(start, end);
@@ -137,13 +147,8 @@ export function DayColumn<T extends CalendarEvent>({
     const rect = ref.current?.getBoundingClientRect();
     const ratio = rect?.height ? (clientY - rect.top) / rect.height : 0;
     const minutes = Math.max(0, Math.min(MINUTES_PER_DAY, ratio * MINUTES_PER_DAY));
-    const snapped = Math.round(minutes / snap) * snap;
-    const instant =
-      snapped >= MINUTES_PER_DAY
-        ? dayEnd
-        : set(dayStart, { hours: Math.floor(snapped / 60), minutes: snapped % 60 });
 
-    return new Date(instant.getTime()).toISOString();
+    return wallTimeToInstant(key, minutes, timeZone);
   };
 
   const drop = useDroppable({
@@ -151,7 +156,12 @@ export function DayColumn<T extends CalendarEvent>({
       slotAt: (_clientX: number, clientY: number): CalendarPlacement => {
         const start = instantAt(clientY);
 
-        return { end: addMinutes(start, snap).toISOString(), key, kind: 'time', start };
+        return {
+          end: new Date(start + snap * 60_000).toISOString(),
+          key,
+          kind: 'time',
+          start: new Date(start).toISOString(),
+        };
       },
     },
     id: `time-${key}`,
@@ -162,67 +172,41 @@ export function DayColumn<T extends CalendarEvent>({
     drop.setNodeRef(node);
   };
 
-  const beginCreate = (pointer: PointerEvent) => {
-    const target = pointer.target as HTMLElement;
-
-    if (
-      pointer.button !== 0 ||
-      !pointer.currentTarget.contains(target) ||
-      target.closest('.frog-calendar__event, .frog-calendar__more-chip')
-    ) {
-      return;
-    }
-
-    const column = pointer.currentTarget;
-    const pointerId = pointer.pointerId;
-    column.setPointerCapture(pointerId);
-    const start = instantAt(pointer.clientY);
-    const finish = (event: globalThis.PointerEvent) => {
-      column.releasePointerCapture(pointerId);
-      create(start, instantAt(event.clientY));
-      window.removeEventListener('pointerup', finish);
-    };
-
-    window.addEventListener('pointerup', finish);
-  };
-
-  const beginResize = (event: T, edge: CalendarResizeEdge) => {
-    const at = (clientY: number) =>
-      resizeCalendarEvent({ edge, event, instant: instantAt(clientY), snap, timeZone });
-
-    const stop = () => {
-      setPreview(null);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', finish);
-      window.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', cancel);
-    };
-
-    const move = (moved: globalThis.PointerEvent) => setPreview(at(moved.clientY));
-    const finish = (released: globalThis.PointerEvent) => {
-      stop();
-      resize(event, edge, instantAt(released.clientY));
-    };
-
-    const cancel = (keyboard: KeyboardEvent) => {
-      if (keyboard.key === 'Escape') stop();
-    };
-
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', stop);
-    window.addEventListener('keydown', cancel);
-  };
+  const { beginCreate, beginResize, draft, edge, preview } = useColumnGestures<T>({
+    autoScroll,
+    canCreate,
+    create,
+    day: key,
+    defaultDuration,
+    instantAt,
+    overlayOpen,
+    resize,
+    snap,
+    timeZone,
+  });
 
   const shown = segments.map((segment) =>
     preview?.event.id === segment.event.id
       ? {
           ...segment,
           end: new Date(Math.min(Date.parse(preview.end), dayEnd.getTime())).toISOString(),
+          event: { ...segment.event, end: preview.end, start: preview.start },
           start: new Date(Math.max(Date.parse(preview.start), dayStart.getTime())).toISOString(),
         }
       : segment,
   );
+
+  const moving =
+    placement?.key === key && placement.kind === 'time'
+      ? { end: Date.parse(placement.end), start: Date.parse(placement.start) }
+      : null;
+
+  const pendingHere =
+    pending && pending.start < dayEnd.getTime() && pending.end > dayStart.getTime()
+      ? pending
+      : null;
+
+  const ghost = draft ?? moving ?? pendingHere;
 
   const items = shown.map(({ end, event, start }) => {
     const { bottom, top } = minutesOf(Date.parse(start), Date.parse(end));
@@ -230,11 +214,24 @@ export function DayColumn<T extends CalendarEvent>({
     return { end: bottom, id: event.id, start: top };
   });
 
-  const layout = layoutTimed(items, {
+  const ghostItem = ghost
+    ? (() => {
+        const { bottom, top } = minutesOf(ghost.start, ghost.end);
+
+        return { end: bottom, id: DRAFT_ID, start: top };
+      })()
+    : null;
+
+  const layout = layoutTimed(ghostItem ? [...items, ghostItem] : items, {
     columnPx: usablePx,
     hourPx: hourHeight,
-    pinned: [preview?.event.id, selectedId].filter((id): id is string => Boolean(id)),
+    pinned: [ghostItem?.id, preview?.event.id, selectedId].filter((id): id is string =>
+      Boolean(id),
+    ),
   });
+
+  const ghostBox = ghostItem ? layout.boxes.get(DRAFT_ID) : undefined;
+  const range = (start: number, end: number) => formatEventTime(start, end, { locale, timeZone });
 
   const placed = items.flatMap(({ id, start }) => {
     const found = layout.boxes.get(id);
@@ -332,7 +329,7 @@ export function DayColumn<T extends CalendarEvent>({
               variant: 'grid',
             }}
             past={isPast(event)}
-            onResizeStart={resizable ? (edge) => beginResize(event, edge) : undefined}
+            onResizeStart={resizable ? (edge, press) => beginResize(event, edge, press) : undefined}
             renderEvent={renderEvent}
             resizeEdges={edges}
             style={{
@@ -365,11 +362,45 @@ export function DayColumn<T extends CalendarEvent>({
           +{run.ids.length}
         </CalendarMore>
       ))}
-      {placement?.key === key && placement.kind === 'time' ? (
+      {ghost && ghostBox ? (
         <div
-          className="frog-calendar__preview"
-          style={box(Date.parse(placement.start), Date.parse(placement.end))}
-        />
+          aria-hidden={pendingHere === ghost ? undefined : true}
+          className={[
+            'frog-calendar__draft',
+            ghost === moving && 'frog-calendar__draft--move',
+            ghost === pendingHere && 'frog-calendar__draft--pending',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={{ ...box(ghost.start, ghost.end), ...across(ghostBox) }}
+        >
+          {ghost === pendingHere ? (
+            <strong className="frog-calendar__draft-title">{pendingLabel}</strong>
+          ) : null}
+          <span className="frog-calendar__draft-time">{range(ghost.start, ghost.end)}</span>
+          {ghost !== pendingHere &&
+          ((ghost.end - ghost.start) / 3_600_000) * hourHeight >= DURATION_LINE_PX ? (
+            <span className="frog-calendar__draft-duration">
+              {formatDuration(ghost.end - ghost.start)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {preview && edge ? (
+        <span
+          aria-hidden
+          className={`frog-calendar__edge-time frog-calendar__edge-time--${edge}`}
+          style={{
+            top:
+              box(Date.parse(preview.start), Date.parse(preview.end)).top +
+              (edge === 'end' ? box(Date.parse(preview.start), Date.parse(preview.end)).height : 0),
+          }}
+        >
+          {formatEventTime(Date.parse(edge === 'start' ? preview.start : preview.end), undefined, {
+            locale,
+            timeZone,
+          })}
+        </span>
       ) : null}
     </div>
   );
