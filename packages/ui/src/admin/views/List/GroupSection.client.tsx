@@ -16,11 +16,14 @@ import {
 } from '@payloadcms/ui';
 import type { OptionColor } from 'frogbot';
 import type { PaginatedDocs, ViewTypes, Where } from 'payload';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useState, useTransition } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import { toggleCollapsed } from '../groups/layout.js';
+import { useDelayedFlag } from '../records/useViewRecords.js';
+import { PROGRESS_DELAY } from '../states/useViewStates.js';
+import { ListSkeleton } from './ListSkeleton.js';
 
 const baseClass = 'fb-list-group';
 
@@ -67,6 +70,8 @@ export function GroupSection({
   where,
 }: GroupSectionProps) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [opening, startOpening] = useTransition();
+  const skeleton = useDelayedFlag(opening, PROGRESS_DELAY);
   const { setPreference } = usePreferences();
   const { getEntityConfig } = useConfig();
   const router = useRouter();
@@ -84,7 +89,7 @@ export function GroupSection({
       collapsed: toggleCollapsed(current?.collapsed, groupKey, next),
     }));
 
-    if (!next && !children && count > 0) router.refresh();
+    if (!next && !children && count > 0) startOpening(() => router.refresh());
   };
 
   const docs = data?.docs ?? [];
@@ -146,6 +151,12 @@ export function GroupSection({
         {!collapsed && children ? (
           <TableSection.Content>
             <div id={contentId}>{children}</div>
+          </TableSection.Content>
+        ) : !collapsed && skeleton ? (
+          <TableSection.Content>
+            <div id={contentId}>
+              <ListSkeleton header={false} rows={Math.min(3, count)} />
+            </div>
           </TableSection.Content>
         ) : (
           <div hidden id={contentId} />

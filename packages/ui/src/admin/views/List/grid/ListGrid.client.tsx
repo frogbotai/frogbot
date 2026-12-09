@@ -5,17 +5,18 @@ import './ListGrid.css';
 import { useServerFunctions } from '@payloadcms/ui';
 import {
   createContext,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
   use,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { rowRecordId } from '../../panel/recordSteps.js';
 import { patchPreference } from '../../preferences.js';
 import {
   clampWidth,
@@ -23,23 +24,29 @@ import {
   type ColumnWidths,
   columnWidthsCss,
   CONTROL_COLUMNS,
+  fitTitleWidth,
   type GridSettings,
-  GROUP_COLUMN_MAX,
   headerAccessor,
-  type RowHeight,
+  rowHeightPx,
+  type RowHeightValue,
 } from './grid.js';
 
 const baseClass = 'fb-list-grid';
 
 /** The grid setup the server read for the list, and the view preference it is saved in. */
-export type ListGridSettings = GridSettings & { preferenceKey: string };
+export type ListGridSettings = GridSettings & {
+  preferenceKey: string;
+  /** The fingerprint of the view's `rowHeight`, saved with a choice so a config change resets it. */
+  rowHeightBase?: string;
+};
 
 type ListGridContext = {
   getWidth: (accessor: string) => number | undefined;
   resize: (accessor: string, width: number) => void;
-  rowHeight: RowHeight;
+  rowHeight: RowHeightValue;
   save: () => void;
-  setRowHeight: (rowHeight: RowHeight) => void;
+  setRowHeight: (rowHeight: RowHeightValue) => void;
+  settings: ListGridSettings;
   widths: ColumnWidths;
 };
 
@@ -56,6 +63,8 @@ export function useListGrid(): ListGridContext {
 /**
  * Holds the list's column widths and row height. Widths change live while a column is resized
  * and are saved when the drag or key press ends; both are saved per user in the view preference.
+ * A height equal to the view's starting height is saved as no choice, so the view's own
+ * `rowHeight` reaches the person again.
  */
 export function ListGridProvider({
   children,
@@ -65,14 +74,14 @@ export function ListGridProvider({
   settings: ListGridSettings;
 }) {
   const { serverFunction } = useServerFunctions();
-  const { preferenceKey } = settings;
+  const { preferenceKey, startHeight } = settings;
   const savedKey = JSON.stringify([settings.widths, settings.rowHeight]);
   const [widths, setWidths] = useState(settings.widths);
   const [rowHeight, setRowHeightState] = useState(settings.rowHeight);
   const latest = useRef(widths);
 
   useEffect(() => {
-    const [saved, height] = JSON.parse(savedKey) as [ColumnWidths, RowHeight];
+    const [saved, height] = JSON.parse(savedKey) as [ColumnWidths, RowHeightValue];
 
     latest.current = saved;
     setWidths(saved);
@@ -93,9 +102,18 @@ export function ListGridProvider({
     rowHeight,
     save: () => patch({ widths: latest.current }),
     setRowHeight: (next) => {
+      const chosen = next !== startHeight;
+
       setRowHeightState(next);
-      patch({ rowHeight: next === 'default' ? undefined : next });
+
+      patch({
+        rowHeight: chosen ? next : undefined,
+        ...(settings.rowHeightBase
+          ? { base: { rowHeight: chosen ? settings.rowHeightBase : null } }
+          : {}),
+      });
     },
+    settings,
     widths,
   };
 
@@ -104,45 +122,120 @@ export function ListGridProvider({
 
 const headerSelector = '.table:not(.table--drag-preview) thead th';
 
-function useHeaderCells(ref: RefObject<HTMLElement | null>): HTMLTableCellElement[] {
-  const [cells, setCells] = useState<HTMLTableCellElement[]>([]);
+const scrollerSelector = '.table:not(.table--drag-preview)';
+
+function markScrollEdges(scroller: HTMLElement) {
+  scroller.toggleAttribute('data-scrolled', scroller.scrollLeft !== 0);
+
+  scroller.toggleAttribute(
+    'data-scroll-end',
+    Math.abs(scroller.scrollLeft) + scroller.clientWidth >= scroller.scrollWidth - 1,
+  );
+}
+
+type GridMeasure = { available: number; cells: HTMLTableCellElement[]; controls: number };
+
+function useGridMeasure(ref: RefObject<HTMLElement | null>): GridMeasure {
+  const [measure, setMeasure] = useState<GridMeasure>({ available: 0, cells: [], controls: 0 });
 
   useEffect(() => {
     const container = ref.current;
 
     if (!container) return;
 
-    const update = () =>
-      setCells((current) => {
-        const next = Array.from(
-          container.querySelectorAll<HTMLTableCellElement>(headerSelector),
-        ).filter((cell) => !CONTROL_COLUMNS.includes(headerAccessor(cell)));
+    const update = () => {
+      const headers = Array.from(container.querySelectorAll<HTMLTableCellElement>(headerSelector));
+      const cells = headers.filter((cell) => !CONTROL_COLUMNS.includes(headerAccessor(cell)));
+      const firstRow = headers[0]?.parentElement;
+      const controls = headers
+        .filter((cell) => cell.parentElement === firstRow)
+        .filter((cell) => CONTROL_COLUMNS.includes(headerAccessor(cell)))
+        .reduce((sum, cell) => sum + cell.offsetWidth, 0);
 
-        return next.length === current.length && next.every((cell, i) => cell === current[i])
+      const available = container.querySelector<HTMLElement>(scrollerSelector)?.clientWidth ?? 0;
+
+      container.querySelectorAll<HTMLElement>(scrollerSelector).forEach(markScrollEdges);
+
+      setMeasure((current) =>
+        current.available === available &&
+        current.controls === controls &&
+        current.cells.length === cells.length &&
+        current.cells.every((cell, i) => cell === cells[i])
           ? current
-          : next;
-      });
+          : { available, cells, controls },
+      );
+    };
 
-    const markScrolled = (event: Event) => {
-      if (event.target instanceof HTMLElement && event.target.classList.contains('table')) {
-        event.target.toggleAttribute('data-scrolled', event.target.scrollLeft !== 0);
+    const onScroll = (event: Event) => {
+      if (event.target instanceof HTMLElement && event.target.matches(scrollerSelector)) {
+        markScrollEdges(event.target);
       }
     };
 
     update();
 
-    const observer = new MutationObserver(update);
+    const mutations = new MutationObserver((records) => {
+      if (records.some((record) => !(record.target instanceof HTMLStyleElement))) update();
+    });
 
-    observer.observe(container, { childList: true, subtree: true });
-    container.addEventListener('scroll', markScrolled, true);
+    const resizes = new ResizeObserver(update);
+
+    mutations.observe(container, { childList: true, subtree: true });
+    resizes.observe(container);
+    container.addEventListener('scroll', onScroll, true);
 
     return () => {
-      observer.disconnect();
-      container.removeEventListener('scroll', markScrolled, true);
+      mutations.disconnect();
+      resizes.disconnect();
+      container.removeEventListener('scroll', onScroll, true);
     };
   }, [ref]);
 
-  return cells;
+  return measure;
+}
+
+function useRowMarks(
+  ref: RefObject<HTMLElement | null>,
+  colors: Record<string, string> = {},
+  title?: string,
+) {
+  const key = JSON.stringify(colors);
+  const titleClass = title ? `cell-${title.replace(/\./g, '__')}` : undefined;
+
+  useEffect(() => {
+    const container = ref.current;
+
+    if (!container) return;
+
+    const byId = JSON.parse(key) as Record<string, string>;
+
+    const mark = () =>
+      container
+        .querySelectorAll<HTMLTableRowElement>(`${scrollerSelector} tbody > tr`)
+        .forEach((row) => {
+          const id = rowRecordId(row);
+          const color = id === undefined ? undefined : byId[id];
+
+          for (const cell of Array.from(row.cells)) {
+            cell.toggleAttribute(
+              'data-title-cell',
+              titleClass !== undefined && cell.classList.contains(titleClass),
+            );
+          }
+
+          if (row.dataset.rowColor === color) return;
+          if (color) row.dataset.rowColor = color;
+          else delete row.dataset.rowColor;
+        });
+
+    mark();
+
+    const observer = new MutationObserver(mark);
+
+    observer.observe(container, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  }, [key, ref, titleClass]);
 }
 
 function tabToHandle(event: KeyboardEvent<HTMLDivElement>) {
@@ -161,137 +254,62 @@ function tabToHandle(event: KeyboardEvent<HTMLDivElement>) {
   handle.focus();
 }
 
-const groupTableSelector = '.table-wrap--group-by .table:not(.table--drag-preview) table';
+/**
+ * Payload's list table with FrogBot's grid on top: every column at its type's width or the width
+ * someone resized it to, in grouped and plain lists alike, with the title taking the spare room up
+ * to 480 px and a filler cell the rest; a resize handle in each header cell; the row height; a
+ * fade at the right edge while more columns sit off screen; each row's `rowColors` pill; and
+ * dimmed rows while `pending`.
+ */
+export function ListGrid({
+  children,
+  pending,
+  rowColors,
+}: {
+  children: ReactNode;
+  pending?: boolean;
+  /** Each row's option color by record id, for the pill at its left edge. */
+  rowColors?: Record<string, string>;
+}) {
+  const { rowHeight, settings, widths } = useListGrid();
+  const ref = useRef<HTMLDivElement>(null);
+  const { available, cells, controls } = useGridMeasure(ref);
+  const resolved: ColumnWidths = { ...settings.defaultWidths, ...widths };
+  const columns = [...new Set(cells.map(headerAccessor))];
+  const title = settings.titleColumn;
 
-function measureGroupWidths(
-  container: HTMLElement,
-  style: HTMLStyleElement | null,
-  resized: ColumnWidths,
-): ColumnWidths {
-  const tables = Array.from(container.querySelectorAll<HTMLTableElement>(groupTableSelector));
+  useRowMarks(ref, rowColors, title);
 
-  if (tables.length < 2) return {};
-
-  const widths: ColumnWidths = {};
-
-  const saved = tables.map((table) => table.getAttribute('style'));
-
-  if (style) style.media = 'not all';
-
-  tables.forEach((table) => {
-    table.style.setProperty('table-layout', 'auto', 'important');
-    table.style.setProperty('width', 'max-content', 'important');
-    table.style.setProperty('min-width', '0', 'important');
-  });
-
-  for (const table of tables) {
-    for (const cell of Array.from(table.tHead?.rows[0]?.cells ?? [])) {
-      const accessor = headerAccessor(cell);
-
-      if (!accessor || CONTROL_COLUMNS.includes(accessor) || resized[accessor]) continue;
-
-      widths[accessor] = Math.min(
-        GROUP_COLUMN_MAX,
-        Math.max(widths[accessor] ?? 0, Math.ceil(cell.offsetWidth)),
-      );
-    }
+  if (title && columns.includes(title) && available > 0) {
+    resolved[title] = fitTitleWidth({
+      available,
+      locked: widths[title] !== undefined,
+      title: resolved[title] ?? 0,
+      used: columns.reduce((sum, accessor) => sum + (resolved[accessor] ?? 0), controls),
+    });
   }
 
-  tables.forEach((table, index) => {
-    const value = saved[index];
-
-    if (value === null || value === undefined) table.removeAttribute('style');
-    else table.setAttribute('style', value);
-  });
-
-  if (style) style.media = '';
-
-  return widths;
-}
-
-function sameWidths(a: ColumnWidths, b: ColumnWidths): boolean {
-  const keys = Object.keys(a);
-
-  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
-}
-
-function useGroupWidths(
-  ref: RefObject<HTMLElement | null>,
-  style: RefObject<HTMLStyleElement | null>,
-  resized: ColumnWidths,
-): ColumnWidths {
-  const [widths, setWidths] = useState<ColumnWidths>({});
-  const resizedRef = useRef(resized);
-
-  useLayoutEffect(() => {
-    resizedRef.current = resized;
-  });
-
-  useLayoutEffect(() => {
-    const container = ref.current;
-
-    if (!container) return;
-
-    const update = () => {
-      const next = measureGroupWidths(container, style.current, resizedRef.current);
-
-      setWidths((current) => (sameWidths(current, next) ? current : next));
-    };
-
-    const onMutation = (records: MutationRecord[]) => {
-      if (records.some((record) => !(record.target instanceof HTMLStyleElement))) update();
-    };
-
-    const onLoad = () => update();
-
-    const observer = new MutationObserver(onMutation);
-
-    observer.observe(container, { characterData: true, childList: true, subtree: true });
-    void document.fonts?.ready.then(update);
-    window.addEventListener('load', onLoad);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('load', onLoad);
-    };
-  }, [ref, style]);
-
-  useLayoutEffect(() => {
-    const container = ref.current;
-
-    if (!container) return;
-
-    const next = measureGroupWidths(container, style.current, resized);
-
-    setWidths((current) => (sameWidths(current, next) ? current : next));
-  }, [ref, resized, style]);
-
-  return widths;
-}
-
-/**
- * Payload's list table with FrogBot's grid on top: resized column widths, the frozen title
- * column, the row height, and a resize handle in each header cell. Group tables and the summary
- * row inside it take the same widths, whether resized or not.
- */
-export function ListGrid({ children }: { children: ReactNode }) {
-  const { rowHeight, widths } = useListGrid();
-  const ref = useRef<HTMLDivElement>(null);
-  const groupStyle = useRef<HTMLStyleElement>(null);
-  const cells = useHeaderCells(ref);
-  const groupWidths = useGroupWidths(ref, groupStyle, widths);
-  const grouped = Object.keys(groupWidths).length > 0;
-  const css = columnWidthsCss(widths);
+  const sticky = controls + (columns[0] ? (resolved[columns[0]] ?? 0) : 0);
+  const css = columnWidthsCss(resolved);
+  const custom = typeof rowHeight === 'number';
+  const lines = Math.max(1, Math.floor((rowHeightPx(rowHeight) - 28) / 28) + 1);
 
   return (
     <div
       className={baseClass}
-      data-group-widths={grouped ? '' : undefined}
-      data-row-height={rowHeight}
+      data-pending={pending ? '' : undefined}
+      data-row-height={custom ? 'custom' : rowHeight}
+      data-row-lines={custom && lines > 2 ? Math.min(lines, 4) : undefined}
+      data-row-wrap={lines > 1 ? '' : undefined}
       onKeyDownCapture={tabToHandle}
       ref={ref}
+      style={
+        {
+          '--fb-list-grid-sticky': `${sticky}px`,
+          ...(custom ? { '--fb-row-height': `${rowHeight}px` } : {}),
+        } as CSSProperties
+      }
     >
-      {grouped ? <style ref={groupStyle}>{columnWidthsCss(groupWidths)}</style> : null}
       {css ? <style>{css}</style> : null}
       {children}
       {cells.map((cell) =>
