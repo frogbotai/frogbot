@@ -35,6 +35,7 @@ import {
   useState,
 } from 'react';
 
+import { useRecordDateField } from '../../../fields/RecordDate/useRecordDateField.client.js';
 import { describeError, useNotify } from '../../notify.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { SaveRecordError } from '../../records/saveRecordError.js';
@@ -129,6 +130,7 @@ function CellEditorFields({
   setError: (error: CellEditorError | undefined) => void;
 }) {
   const { getFields, setSubmitted, submit, validateForm } = useForm();
+  const shown = useRecordDateField(field, paths[0] ?? '');
   const [cell, setCell] = useState<HTMLTableCellElement | null>(null);
   const modified = useFormModified();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -351,7 +353,7 @@ function CellEditorFields({
         />
       ) : (
         <RenderFields
-          fields={[field]}
+          fields={[shown]}
           forceRender
           parentIndexPath=""
           parentPath={parentPath}
