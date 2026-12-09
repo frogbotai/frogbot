@@ -1,6 +1,6 @@
 'use client';
 
-import type { PointerEvent, ReactNode, RefObject } from 'react';
+import type { CSSProperties, PointerEvent, ReactNode, RefObject } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import ChevronRightIcon from '../icons/icons/ChevronRightIcon.js';
@@ -33,13 +33,13 @@ export function TimelineBandLabel({
   label: ReactNode;
   name: string;
   onToggle?: () => void;
-  /** The grid row the band sits on. */
+  /** The first of the band's two grid rows: the label and track share both, and on a phone the label takes the first as a header. */
   row: number;
 }) {
   return (
     <div
       className={`frog-timeline__band-label${folded ? ' frog-timeline__band-label--collapsed' : ''}`}
-      style={{ gridRow: row }}
+      style={{ '--frog-timeline-band-row': row } as CSSProperties}
     >
       <div className="frog-timeline__band-head">
         {onToggle ? (
@@ -118,7 +118,7 @@ export function TimelineBandResizer({
         onChange(undefined);
       }}
       onPointerDown={press}
-      style={{ gridRow: `1 / ${bands + 2}` }}
+      style={{ gridRow: `1 / ${bands * 2 + 2}` }}
     />
   );
 }

@@ -194,6 +194,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         Bar={Bar}
         bandWidth={bandState.bandWidth}
         collapsed={bandState.collapsed}
+        canCreate={Boolean(permissions?.create)}
         canUpdate={canUpdate}
         collectionSlug={collectionSlug}
         color={timeline.color}
@@ -202,6 +203,7 @@ export async function TimelineView(input: AdminViewServerProps) {
         end={timeline.end}
         filter={timeline.filter}
         groupBy={groupField ? groupBy : undefined}
+        groupMany={Boolean(groupField && 'hasMany' in groupField && groupField.hasMany)}
         groups={groups}
         noValueLabel={req.i18n.t('general:noValue')}
         optionColors={colorField ? getOptionColors(colorField) : undefined}

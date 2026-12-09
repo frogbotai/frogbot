@@ -36,18 +36,19 @@ export function useNow(): number {
 
 /** The now line across every band, and today's faint column at day and week. */
 export function CurrentTimeIndicator({
-  bands,
   column,
   days,
   offset,
+  rows,
 }: {
-  bands: number;
   /** Today's column index, tinted at day and week; undefined at wider modes. */
   column?: number;
   days: number;
   offset: number;
+  /** The grid rows the bands take, two each, below the header. */
+  rows: number;
 }) {
-  const gridRow = `2 / ${bands + 2}`;
+  const gridRow = `2 / ${rows + 2}`;
 
   return (
     <>

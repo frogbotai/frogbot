@@ -12,10 +12,11 @@ import {
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
-import { type ComponentType, useMemo, useState } from 'react';
+import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
+import { useIsMobile } from '../../../hooks/use-mobile.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import {
   formatTimelineRange,
@@ -25,6 +26,7 @@ import {
   type TimelineMode,
   todayKey,
 } from '../../../timeline/core.js';
+import type { TimelineCreateRange } from '../../../timeline/create.js';
 import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
@@ -81,6 +83,7 @@ function TimelineBarBody({ done, title }: { done: boolean; title: string }) {
 export function TimelineViewClient({
   Bar,
   bandWidth: initialBandWidth,
+  canCreate,
   canUpdate,
   collapsed: initialCollapsed,
   collectionSlug,
@@ -90,10 +93,11 @@ export function TimelineViewClient({
   end,
   filter,
   groupBy,
+  groupMany,
   groups,
   noValueLabel,
   optionColors,
-  mode,
+  mode: chosenMode,
   modes,
   searchIndex,
   sort,
@@ -103,6 +107,8 @@ export function TimelineViewClient({
   Bar?: ComponentType<{ row: TimelineRow }>;
   /** The band column width the user last chose, in px. */
   bandWidth?: number;
+  /** Whether the user can create records, which turns on click-and-drag create on the tracks. */
+  canCreate: boolean;
   canUpdate: boolean;
   /** Band keys folded for this user: their own choice, else the view's `collapsed`. */
   collapsed: string[];
@@ -113,6 +119,8 @@ export function TimelineViewClient({
   end?: string;
   filter?: Record<string, unknown>;
   groupBy?: string;
+  /** The group field holds a list, so a new record's band value is saved as a one-item list. */
+  groupMany?: boolean;
   groups?: ResolvedGroup[];
   noValueLabel: string;
   optionColors?: Record<string, OptionColor>;
@@ -130,6 +138,10 @@ export function TimelineViewClient({
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const phone = useIsMobile();
+  const mode: TimelineMode =
+    phone && !searchParams.has('mode') && modes.includes('day') ? 'day' : chosenMode;
+
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);
   const panel = useRecordPanel();
@@ -141,6 +153,13 @@ export function TimelineViewClient({
   const { serverFunction } = useServerFunctions();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [bandWidth, setBandWidth] = useState(initialBandWidth);
+  const [pending, setPending] = useState<{ band: string; range: TimelineCreateRange }>();
+  const creating = panel.state.mode === 'create';
+
+  useEffect(() => {
+    if (!creating) setPending(undefined);
+  }, [creating]);
+
   const remember = (patch: Record<string, unknown>) =>
     void patchPreference({
       key: getViewPreferenceKey(collectionSlug, viewSlug),
@@ -174,11 +193,11 @@ export function TimelineViewClient({
   });
 
   const toRange = (value: string, zone: string): RecordRange => {
-    const visible = getTimelineRange({ date: value, mode, timeZone: zone });
+    const visible = getTimelineRange({ compact: phone, date: value, mode, timeZone: zone });
 
     return {
       end: new Date(Date.parse(visible.end) + DAY).toISOString(),
-      key: `${mode}:${visible.start}`,
+      key: `${mode}:${visible.days.length}:${visible.start}`,
       start: new Date(Date.parse(visible.start) - DAY).toISOString(),
       visible: { end: visible.end, start: visible.start },
     };
@@ -219,7 +238,7 @@ export function TimelineViewClient({
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     rangeLabel: timeZone
-      ? `in ${formatTimelineRange(getTimelineRange({ date, mode, timeZone }), i18n.language)}`
+      ? `in ${formatTimelineRange(getTimelineRange({ compact: phone, date, mode, timeZone }), i18n.language)}`
       : undefined,
     ranged: records.data?.hasAny,
     records,
@@ -280,6 +299,27 @@ export function TimelineViewClient({
   };
 
   const bands = getBands();
+
+  const bandData = (band: string) => {
+    const value = groups?.find((group) => group.key === band)?.value;
+
+    if (!groupBy || value === undefined || value === null) return {};
+
+    return setPath(groupBy, groupMany ? [value] : value);
+  };
+
+  const createAt = (range: TimelineCreateRange, band: string) => {
+    if (panel.state.mode !== 'closed') return panel.close();
+    setPending({ band, range });
+
+    panel.create(
+      mergePaths(
+        setPath(start, range.start),
+        ...(end ? [setPath(end, range.end)] : []),
+        bandData(band),
+      ),
+    );
+  };
 
   useProvideBandControls(
     getBandControlsKey(collectionSlug, viewSlug),
@@ -394,6 +434,7 @@ export function TimelineViewClient({
             bandWidth={bandWidth}
             bands={bands}
             collapsed={collapsed}
+            compact={phone}
             barClassName={(row) =>
               recordClassName({
                 done: isRecordDone(row, useAsDone),
@@ -411,6 +452,7 @@ export function TimelineViewClient({
             items={rows}
             loading={states.loading}
             locale={i18n.language}
+            onCreate={canCreate ? createAt : undefined}
             onFit={() => void fit()}
             onBandWidth={(width) => {
               setBandWidth(width);
@@ -430,6 +472,7 @@ export function TimelineViewClient({
             onToggleBand={(key, next) => fold(toggleBand(collapsed, key, next))}
             ordered={Boolean(sort)}
             overlay={states.overlay}
+            placeholder={creating ? pending : undefined}
             refreshing={states.refreshing}
             renderAside={
               fields[0]

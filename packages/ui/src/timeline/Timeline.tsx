@@ -6,7 +6,6 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
-  type ReactNode,
   useEffect,
   useRef,
 } from 'react';
@@ -25,11 +24,9 @@ import {
   MODE_SPEC,
   stepTimelineDate,
   TIMELINE_MODES,
-  type TimelineDateOnly,
   type TimelineEdge,
   type TimelineItem,
   type TimelineMode,
-  type TimelineRange,
   todayKey,
 } from './core.js';
 import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
@@ -41,140 +38,37 @@ import {
   TimelineBandLabel,
   TimelineBandResizer,
 } from './TimelineBandLabel.js';
+import { TimelineBandGhosts } from './TimelineGhost.js';
 import { TimelineHoverCard, useBarHoverCard } from './TimelineHoverCard.js';
+import type { TimelineBand, TimelineProps } from './timelineProps.js';
 import { TimelineScale } from './TimelineScale.js';
-import { useTimeline, type UseTimelineProps } from './useTimeline.js';
+import {
+  bandHeight,
+  BAR_HEIGHT,
+  getSkeletonBars,
+  HEADER_HEIGHT,
+  percent,
+  ROW_HEIGHT,
+  TRACK_PADDING,
+  weekendStripe,
+} from './trackGeometry.js';
+import { useTimeline } from './useTimeline.js';
+import { useTimelineCreate } from './useTimelineCreate.js';
 import {
   measureBar,
   type TimelineBarLayout,
   useTimelineLayout,
   useTrackMetrics,
 } from './useTimelineLayout.js';
-import { useTimelineViewport } from './useTimelineViewport.js';
+import { useFillHeight, useTimelineViewport } from './useTimelineViewport.js';
 import { isInWindow, type TimelineWindow, visibleWindow } from './window.js';
 
 export { BAND_WIDTH, clampBandWidth } from './TimelineBandLabel.js';
-
-/** One horizontal band of the timeline: a group, or the whole timeline when there is no grouping. */
-export type TimelineBand = {
-  key: string;
-  label?: ReactNode;
-  /** The band's name as text, for its collapse button. @default the label when it is text, else the key */
-  name?: string;
-};
-
-export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
-  /** Bands from top to bottom. Leave it out for one unlabeled band. */
-  bands?: TimelineBand[];
-  /** The band column's width in px, 160 to 480. @default 200 */
-  bandWidth?: number;
-  /** Keys of the bands folded to a 32px strip of their bars' days. */
-  collapsed?: string[];
-  /** Extra class names for a bar, such as a done or selected state. */
-  barClassName?: (item: T) => string | undefined;
-  /** Whether a bar's record is the one open, for screen readers (`aria-current`). */
-  isCurrent?: (item: T) => boolean;
-  /** Whether bars can be resized. Turn it off when there is no end date to save. */
-  canResize?: boolean;
-  /** The first visible day, as a `yyyy-MM-dd` key or an ISO string; the mode decides how far the track runs. */
-  date: string;
-  /** Which of the items' dates are date-only values, read on their UTC day. */
-  dateOnly?: TimelineDateOnly;
-  /** The band an item belongs to, by key. Items in no listed band are not shown. */
-  getBand?: (item: T) => string;
-  /**
-   * A bar's title as text, measured to decide whether it fits inside the bar or goes beside it
-   * with room kept in its row. Without it, titles stay inside and truncate.
-   */
-  getLabel?: (item: T) => string;
-  /** Whether an item is done: a short chip shows a check instead of its title. */
-  isDone?: (item: T) => boolean;
-  /** Draws skeleton bars in every band while the first records load. */
-  loading?: boolean;
-  /** The locale for the header's dates. @default 'en-US' */
-  locale?: string;
-  /** Called with the new first visible day when the header's arrows or Today move the range. */
-  onNavigate?: (date: string) => void;
-  /** Shows a Fit button beside Today, which should fit the zoom and range to the work. */
-  onFit?: () => void;
-  /**
-   * Called with the band column's new width when a drag on its right edge ends, or with
-   * `undefined` on a double-click, which resets it. Without it, the column can't be resized.
-   */
-  onBandWidth?: (width: number | undefined) => void;
-  /** Called when a band's chevron is pressed. Without it, bands can't be folded. */
-  onToggleBand?: (key: string, collapsed: boolean) => void;
-  /** Called when a bar is clicked, or focused and Enter pressed, without a drag. */
-  onOpen?: (item: T, event: MouseEvent | KeyboardEvent) => void;
-  /** Called with the mode a header button picks, and the first visible day that keeps the middle day in view. */
-  onSetMode?: (mode: TimelineMode, date: string) => void;
-  /** Stacks each band's bars in the order of `items`, such as a configured sort, not by start. */
-  ordered?: boolean;
-  /** Drawn at the right end inside a bar when the title leaves 64px or more, such as an assignee. */
-  renderAside?: (item: T) => ReactNode;
-  renderBar: (item: T) => ReactNode;
-  /** The card shown on hover or keyboard focus, such as the full title, dates and fields. */
-  renderHover?: (item: T) => ReactNode;
-  /** Over the tracks, which stay usable around it, such as an empty-range card. */
-  overlay?: ReactNode;
-  /** Dims the bars on screen while newer ones load. */
-  refreshing?: boolean;
-  /** The zoom level shown. */
-  mode: TimelineMode;
-  /** Translated labels for the header's buttons. @default 'Day', 'Week', 'Month', 'Quarter', 'Fit to tasks' */
-  modeLabels?: Partial<Record<TimelineMode | 'fit', string>>;
-  /** The mode buttons, in order. @default ['day', 'week', 'month'] */
-  modes?: TimelineMode[];
-  /** Between the header and the tracks, such as a progress bar or an error banner. */
-  status?: ReactNode;
-  /** The first day of the week, 0 for Sunday: where week ranges start and which days are the weekend. @default 0 */
-  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
-};
-
-const ROW_HEIGHT = 32;
-const TRACK_PADDING = 6;
-const BAR_HEIGHT = 26;
-const HEADER_HEIGHT = 44;
-const COLLAPSED_HEIGHT = 32;
-
-/** A band's height in px: a 32px strip when folded, else its rows with padding. */
-export function bandHeight(rows: number, collapsed: boolean): number {
-  return collapsed ? COLLAPSED_HEIGHT : Math.max(1, rows) * ROW_HEIGHT + TRACK_PADDING * 2;
-}
+export type { TimelineBand, TimelineProps } from './timelineProps.js';
+export { bandHeight, getSkeletonBars } from './trackGeometry.js';
 
 const WEEKEND_MIN_DAY = 6;
 const SINGLE_BAND: TimelineBand[] = [{ key: '' }];
-
-/** Three skeleton bars for a band, at offsets and lengths (2 to 6 days) fixed by its key. */
-export function getSkeletonBars(key: string, days: number): { first: number; length: number }[] {
-  let seed = [...key].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
-  const next = () => {
-    seed = (seed * 1_103_515_245 + 12_345) >>> 0;
-
-    return seed / 2 ** 32;
-  };
-
-  return [0, 1, 2].map((row) => {
-    const length = Math.min(days, 2 + Math.floor(next() * 5));
-    const first = Math.floor(((row + next()) / 3) * Math.max(1, days - length));
-
-    return { first, length };
-  });
-}
-
-const percent = (value: number, days: number) => `${(value / days) * 100}%`;
-
-function weekendStripe(range: TimelineRange, weekend: [number, number]): CSSProperties {
-  const firstWeekday = new Date(`${range.days[0]}T12:00:00Z`).getUTCDay();
-  const offset = (weekend[0] - firstWeekday + 7) % 7;
-  const [a, b, c] = offset === 6 ? [1, 6, 7] : [0, offset, offset + 2];
-
-  return {
-    '--frog-timeline-weekend-a': a,
-    '--frog-timeline-weekend-b': b,
-    '--frog-timeline-weekend-c': c,
-  } as CSSProperties;
-}
 
 /**
  * Records as bars across time, in bands. A sideways drag moves a bar by whole days, its edges
@@ -191,6 +85,7 @@ export function Timeline<T extends TimelineItem>({
   isCurrent,
   canEdit = () => true,
   canResize = true,
+  compact = false,
   date,
   dateOnly = {},
   getBand = () => bands[0]?.key ?? '',
@@ -200,6 +95,7 @@ export function Timeline<T extends TimelineItem>({
   loading = false,
   locale = 'en-US',
   onBandWidth,
+  onCreate,
   onFit,
   onMove,
   onNavigate,
@@ -209,6 +105,7 @@ export function Timeline<T extends TimelineItem>({
   onToggleBand,
   ordered = false,
   overlay,
+  placeholder,
   refreshing = false,
   renderAside,
   renderBar,
@@ -224,7 +121,7 @@ export function Timeline<T extends TimelineItem>({
   const root = useRef<HTMLElement | null>(null);
   const tracks = useRef<HTMLDivElement | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);
-  const range = getTimelineRange({ date, mode, timeZone });
+  const range = getTimelineRange({ compact, date, mode, timeZone });
   const days = range.days.length;
   const now = useNow();
   const weekend = getWeekendDays(weekStartsOn);
@@ -258,6 +155,8 @@ export function Timeline<T extends TimelineItem>({
     hasCard: Boolean(renderHover),
   });
 
+  useFillHeight(scroller);
+  const create = useTimelineCreate({ dateOnly, dayWidth, mode, onCreate, range, scroller });
   const viewport = useTimelineViewport(scroller, labelled ? width : 0, card.close);
 
   const hovered = card.hover
@@ -270,7 +169,7 @@ export function Timeline<T extends TimelineItem>({
 
   const navigate = (direction: 'next' | 'previous' | 'today') => {
     if (direction === 'today') {
-      return onNavigate?.(centerTimelineDate(todayKey(timeZone), mode));
+      return onNavigate?.(centerTimelineDate(todayKey(timeZone), mode, compact));
     }
 
     onNavigate?.(
@@ -382,6 +281,20 @@ export function Timeline<T extends TimelineItem>({
   };
 
   const shaded = dayWidth >= WEEKEND_MIN_DAY;
+  const draggedBar = timeline.drag
+    ? [...layout.values()]
+        .flatMap((band) => band.bars)
+        .find((bar) => bar.item.id === timeline.drag?.id)
+    : undefined;
+
+  const dragged = draggedBar && timeline.drag?.days ? preview(draggedBar) : undefined;
+  const placed = placeholder
+    ? layoutTimelineBars([{ id: '', ...placeholder.range }], range, { dateOnly }).bars[0]
+    : undefined;
+
+  const drawn = create.draft?.drawing ? create.draft : undefined;
+  const marked = dragged ?? drawn ?? hoveredBar;
+
   const area = visibleWindow(viewport);
   const reach = (bar: TimelineBarLayout<T>) =>
     bar.left + bar.width + (bar.outside && bar.labelRoom > 0 ? LABEL_GAP + bar.labelRoom : 0);
@@ -421,7 +334,8 @@ export function Timeline<T extends TimelineItem>({
         navigate={navigate}
         onFit={onFit}
         setMode={
-          onSetMode && ((next) => onSetMode(next, centerTimelineDate(getRangeCenter(range), next)))
+          onSetMode &&
+          ((next) => onSetMode(next, centerTimelineDate(getRangeCenter(range), next, compact)))
         }
         timeZone={timeZone}
         todayOutside={nowOffset === undefined}
@@ -438,6 +352,7 @@ export function Timeline<T extends TimelineItem>({
                 '--frog-timeline-day-width': `${MODE_SPEC[mode].minDayWidth}px`,
                 '--frog-timeline-minor-offset': ticks.minor?.offset,
                 '--frog-timeline-minor-period': ticks.minor?.period,
+                '--frog-timeline-view-width': viewport.width ? `${viewport.width}px` : undefined,
                 ...weekendStripe(range, weekend),
               } as CSSProperties
             }
@@ -445,7 +360,8 @@ export function Timeline<T extends TimelineItem>({
             <div className="frog-timeline__corner" />
             <TimelineScale
               days={days}
-              hovered={hoveredBar}
+              active={Boolean(dragged ?? drawn)}
+              hovered={marked}
               now={
                 nowOffset === undefined
                   ? undefined
@@ -482,14 +398,27 @@ export function Timeline<T extends TimelineItem>({
                     label={band.label}
                     name={name}
                     onToggle={labelled ? toggle : undefined}
-                    row={index + 2}
+                    row={index * 2 + 2}
                   />
                   {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the band's chevron button is the keyboard path */}
                   <div
-                    className={`frog-timeline__track${folded ? ' frog-timeline__track--collapsed' : ''}`}
+                    className={`frog-timeline__track${folded ? ' frog-timeline__track--collapsed' : ''}${onCreate && !loading ? ' frog-timeline__track--create' : ''}`}
                     data-band={band.key}
-                    onClick={folded && toggle ? toggle : undefined}
-                    style={{ gridRow: index + 2, height }}
+                    onClick={folded && toggle && !onCreate ? toggle : undefined}
+                    onPointerDown={
+                      loading
+                        ? undefined
+                        : (pointer) => create.press(band.key, pointer, folded ? toggle : undefined)
+                    }
+                    onPointerLeave={create.leave}
+                    onPointerMove={folded || loading ? undefined : create.hover(band.key)}
+                    style={
+                      {
+                        '--frog-timeline-band-row': index * 2 + 2,
+                        '--frog-timeline-track-row': index * 2 + 3,
+                        height,
+                      } as CSSProperties
+                    }
                   >
                     {ticks.lines.map((line) => (
                       <span
@@ -538,6 +467,25 @@ export function Timeline<T extends TimelineItem>({
                                 />
                               ))
                           : shownBars(laid.bars, top, area).map(renderTimelineBar)}
+                    {measured && !folded && !loading ? (
+                      <TimelineBandGhosts
+                        band={band.key}
+                        dayWidth={dayWidth}
+                        drag={
+                          draggedBar && dragged && getBand(draggedBar.item) === band.key
+                            ? { from: draggedBar, kind: timeline.drag?.kind ?? 'move', to: dragged }
+                            : undefined
+                        }
+                        draft={create.draft}
+                        locale={locale}
+                        placeholder={
+                          placed && placeholder?.band === band.key
+                            ? { row: create.placeholderRow(), span: placed }
+                            : undefined
+                        }
+                        range={range}
+                      />
+                    ) : null}
                   </div>
                 </Fragment>
               );
@@ -552,7 +500,7 @@ export function Timeline<T extends TimelineItem>({
             ) : null}
             {nowOffset === undefined ? null : (
               <CurrentTimeIndicator
-                bands={bands.length}
+                rows={bands.length * 2}
                 column={mode === 'day' || mode === 'week' ? Math.floor(nowOffset) : undefined}
                 days={days}
                 offset={nowOffset}

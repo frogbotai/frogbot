@@ -75,3 +75,26 @@ export function useTimelineViewport(
 
   return viewport;
 }
+
+/**
+ * Keeps `--frog-timeline-top` on the scroll box at its distance from the top of the page, so a
+ * phone's timeline can fill the screen below it and the page itself doesn't scroll (314).
+ */
+export function useFillHeight(scroller: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const element = scroller.current;
+
+    if (!element) return;
+
+    const measure = () => {
+      const top = element.getBoundingClientRect().top + window.scrollY;
+
+      element.style.setProperty('--frog-timeline-top', `${Math.round(top)}px`);
+    };
+
+    measure();
+    window.addEventListener('resize', measure);
+
+    return () => window.removeEventListener('resize', measure);
+  }, [scroller]);
+}

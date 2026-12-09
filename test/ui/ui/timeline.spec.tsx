@@ -124,7 +124,7 @@ describe('timeline UI', () => {
     const line = container.querySelector<HTMLElement>('.frog-timeline__now');
 
     expect(line?.style.left).toBe(`${(3.5 / 21) * 100}%`);
-    expect(line?.style.gridRow).toBe('2 / 5');
+    expect(line?.style.gridRow).toBe('2 / 8');
     expect(container.querySelectorAll('.frog-timeline__today')).toHaveLength(1);
 
     unmount();

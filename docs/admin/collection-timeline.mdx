@@ -167,10 +167,46 @@ Each visible range loads only the records that overlap it, with the view's filte
 - **Move.** Drag a bar sideways to move it by whole days. Both dates move and keep their time of day, even across a daylight-saving change.
 - **Resize.** Drag a bar's left edge to change its start date, and its right edge to change its end date. An edge stops where the bar is one day long, so the end never moves before the start.
 
-On a touch screen:
+While you drag:
 
-- A sideways drag on a bar moves it, a vertical swipe scrolls the page, and a drag on the empty track scrolls the timeline.
-- Edge handles are 44px wide and reach up to 23px into the bar.
+| Cue | What it shows |
+| --- | --- |
+| Date chip | The new range above the bar, such as **Dec 9 – Dec 13**. A resize shows the moved edge's day and the length, such as **Dec 13 · 5 days**. |
+| Outline | A dashed outline stays where the bar started until you let go. |
+| Header | The day row is tinted over the days the bar would cover. |
+
+Every mode snaps to whole days, so a move at Quarter can still land on any day. Other bars stay put until you drop.
+
+On a tablet or other touch screen wider than 768px, a drag starts after 8px of movement, and edge handles are 44px wide, reaching up to 23px into the bar.
+
+## Creating records
+
+Users with create access can add records straight on the track:
+
+| Action | Result |
+| --- | --- |
+| Hover empty track at Day or Week | A faint outline shows what a click would create. |
+| Click | Opens the create form for the mode's default length, starting on the clicked day. |
+| Drag | Draws whole days, with a date chip; letting go opens the create form for that range. Press Escape to cancel. |
+
+| Mode | Default length |
+| --- | --- |
+| Day | 1 day |
+| Week | 5 days |
+| Month | 5 days |
+| Quarter | 15 days |
+
+The form opens with the start and end dates filled in, at noon, and with the band's value when the timeline is grouped. A dashed placeholder holds the days until you save or cancel; nothing is saved before you save. Clicking a folded band opens it and starts a create there. When the record panel is already open, a click on the track only closes it.
+
+## Phones
+
+Below 768px the timeline changes layout. There's no option to turn this off.
+
+- Band names become full-width headers above their tracks, and stay pinned below the date header while you scroll.
+- Day mode shows 7 days, and a phone opens at Day unless the URL names a mode.
+- The timeline fills the screen below its top, so only the timeline scrolls.
+- A swipe always scrolls: bars can't be dragged on a phone. Tap a bar to open it.
+- Titles beside short bars stop at 160px.
 
 On a narrow bar, each handle covers at most a quarter of the bar, so the middle always opens or moves the bar.
 

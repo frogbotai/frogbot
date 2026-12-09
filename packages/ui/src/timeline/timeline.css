@@ -141,6 +141,7 @@
     font-size: 13px;
     font-weight: 500;
     grid-column: 1;
+    grid-row: var(--frog-timeline-band-row) / span 2;
     left: 0;
     min-width: 0;
     overflow-x: clip;
@@ -215,6 +216,7 @@
     border-bottom: 1px solid var(--color-border);
     box-sizing: border-box;
     grid-column: 2;
+    grid-row: var(--frog-timeline-band-row) / span 2;
     position: relative;
   }
   .frog-timeline__track--collapsed {
@@ -499,13 +501,40 @@
     }
   }
 
+  /* Phones: no side column; each band's name is a full-width header above its track, the
+     timeline fills the screen below its top, and the page doesn't scroll behind it (314). */
   @media (max-width: 768px) {
     .frog-timeline {
-      --frog-timeline-label-width: 112px;
+      --frog-timeline-label-width: 0px;
+    }
+    .frog-timeline__scroll {
+      height: calc(100dvh - var(--frog-timeline-top, 0px));
+      max-height: none;
+    }
+    .frog-timeline__corner {
+      display: none;
     }
     .frog-timeline__band-label {
+      align-items: center;
+      border-right: 0;
+      display: flex;
       font-size: 12px;
-      padding-inline: 12px 4px;
+      grid-column: 1 / -1;
+      grid-row: var(--frog-timeline-band-row);
+      height: 28px;
+      justify-self: start;
+      padding: 0 12px;
+      top: 44px;
+      width: var(--frog-timeline-view-width, 100%);
+      z-index: 3;
+    }
+    .frog-timeline__band-head {
+      flex: 1;
+      min-width: 0;
+      position: static;
+    }
+    .frog-timeline__track {
+      grid-row: var(--frog-timeline-track-row);
     }
     .frog-timeline__band-toggle {
       margin-left: 0;
@@ -519,6 +548,10 @@
     .frog-timeline__band-resizer {
       display: none;
     }
+    /* Outside titles stop at 160px on a phone (314). */
+    .frog-timeline__bar[data-label-outside] > .frog-timeline__bar-content {
+      max-width: min(var(--frog-timeline-label-room), 160px);
+    }
   }
 
   .frog-timeline__skeleton {
@@ -526,6 +559,54 @@
     height: 26px;
     margin-left: 2px;
     pointer-events: none;
+  }
+
+  .frog-timeline__track--create {
+    cursor: crosshair;
+  }
+  /* What a click would create, a range being drawn, a create's open form, a drag's start (309, 310). */
+  .frog-timeline__ghost {
+    align-items: center;
+    border: 1px dashed var(--color-border-strong);
+    border-radius: 5px;
+    box-sizing: border-box;
+    color: var(--color-text-secondary);
+    display: flex;
+    height: 26px;
+    left: 0;
+    padding-left: 4px;
+    pointer-events: none;
+    position: absolute;
+  }
+  .frog-timeline__ghost[data-kind="hover"] {
+    background: color-mix(in srgb, var(--color-bg-brand) 6%, transparent);
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--color-bg-brand) 30%, transparent);
+  }
+  .frog-timeline__ghost[data-kind="draw"],
+  .frog-timeline__ghost[data-kind="placeholder"] {
+    background: color-mix(in srgb, var(--color-bg-brand) 12%, transparent);
+    border-color: var(--color-bg-brand);
+    z-index: 2;
+  }
+  .frog-timeline__drag-chip {
+    background: var(--color-text);
+    border-radius: 6px;
+    color: var(--color-bg);
+    font-size: 12px;
+    left: var(--frog-timeline-chip-x);
+    line-height: 20px;
+    padding: 0 8px;
+    pointer-events: none;
+    position: absolute;
+    transform: translate(-50%, -100%);
+    white-space: nowrap;
+    z-index: 6;
+  }
+  /* While dragging, only the day row is tinted, over the days the drop would cover (309). */
+  .frog-timeline__scale-hover[data-active] {
+    background: color-mix(in srgb, var(--color-bg-brand) 12%, transparent);
+    top: 22px;
   }
 
   .frog-timeline--refreshing .frog-timeline__bar {
