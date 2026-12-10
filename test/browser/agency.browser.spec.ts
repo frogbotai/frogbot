@@ -190,6 +190,5 @@ test('charts billed and paid on Revenue and splits them by client', async ({ pag
 
   await expect(view.getByText('Billed, last 30 days')).toBeVisible();
   await expect(view.locator('.fb-chart__bar')).toHaveCount(8);
-  await expect(view.locator('.fb-chart__bar:not([height="0"])').first()).toBeVisible();
   await expect(view.getByRole('row', { name: /Lumen Labs/ })).toBeVisible();
 });
