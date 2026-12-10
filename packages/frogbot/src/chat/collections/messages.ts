@@ -194,6 +194,7 @@ export function defaultMessagesCollection({
         name: 'parts',
         type: 'json',
         required: true,
+        access: { update: ({ doc }) => doc?.role !== 'assistant' },
         jsonSchema: [() => ({ tsType: "import('frogbot').UIMessage['parts']" })],
       },
       { name: 'metadata', type: 'json' },
