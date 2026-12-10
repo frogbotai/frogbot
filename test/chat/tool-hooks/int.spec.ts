@@ -36,6 +36,16 @@ type StoredMessage = {
   }>;
 };
 
+const questionInput = {
+  questions: [
+    {
+      header: 'Color',
+      question: 'Which color should I use?',
+      options: [{ label: 'Red' }, { label: 'Blue' }],
+    },
+  ],
+};
+
 const call = (name: string, ticket = 't-1', id = `call-${name}`) => ({
   id,
   name,
@@ -367,6 +377,56 @@ describe('tool and turn hooks', () => {
       expect.objectContaining({ hook: 'afterTurn', turnId: first.turnId, outcome: 'completed' }),
     ]);
     expect(turnLog[3].parts).toBeGreaterThan(0);
+  });
+
+  it('runs beforeTurn once when a turn pauses for a question and resumes with the answer', async () => {
+    control.context = 'Plan before acting.';
+    model.respond({ toolCalls: [{ id: 'call-question', name: 'question', input: questionInput }] });
+
+    const paused = await start();
+
+    expect(paused.body).toMatchObject({ status: 'awaiting-input' });
+
+    model.respond({ text: 'Blue it is.' });
+
+    await expect(
+      post(`/agents/${hookedAgentSlug}/chats/${paused.body.chatId}/settle`, {
+        toolCallId: 'call-question',
+        output: { answers: [{ header: 'Color', selected: ['Blue'] }] },
+      }),
+    ).resolves.toMatchObject({ status: 200 });
+
+    expect(lastRequest()).toContain('Plan before acting.');
+
+    await vi.waitFor(() =>
+      expect(turnLog.at(-1)).toMatchObject({ hook: 'afterTurn', outcome: 'completed' }),
+    );
+
+    expect(turnLog.filter(({ hook }) => hook === 'beforeTurn')).toHaveLength(1);
+    expect(new Set(turnLog.map(({ turnId }) => turnId)).size).toBe(1);
+  });
+
+  it('runs beforeTurn and afterTurn once across a multi-step tool loop', async () => {
+    model.respond(
+      { toolCalls: [call('note', 't-1', 'call-1')] },
+      { toolCalls: [call('note', 't-2', 'call-2')] },
+      { text: 'Noted both.' },
+    );
+
+    await expect(start()).resolves.toMatchObject({ body: { status: 'completed' } });
+
+    expect(toolRuns).toHaveLength(2);
+
+    await vi.waitFor(() => expect(turnLog).toHaveLength(2));
+
+    expect(turnLog).toEqual([
+      { hook: 'beforeTurn', turnId: turnLog[0].turnId },
+      expect.objectContaining({
+        hook: 'afterTurn',
+        turnId: turnLog[0].turnId,
+        outcome: 'completed',
+      }),
+    ]);
   });
 
   it('reports a turn that fails, and one that is stopped', async () => {
