@@ -135,7 +135,7 @@ const message: UIMessage = {
   parts: [{ type: 'text', text: 'Hello' }],
 };
 
-async function sendTransportMessage() {
+async function sendTransportMessage(messages: UIMessage[] = [message]) {
   state.fetch.mockResolvedValue(
     new Response(new ReadableStream({ start: (controller) => controller.close() })),
   );
@@ -145,12 +145,12 @@ async function sendTransportMessage() {
   await transport?.sendMessages({
     trigger: 'submit-message',
     chatId: 'chat',
-    messageId: message.id,
-    messages: [message],
+    messageId: messages.at(-1)!.id,
+    messages,
     abortSignal: undefined,
   });
 
-  return JSON.parse(state.fetch.mock.calls[0][1].body as string);
+  return JSON.parse(state.fetch.mock.calls.at(-1)![1].body as string);
 }
 
 describe('Chat', () => {
@@ -1515,6 +1515,67 @@ describe('Chat tool approval', () => {
     expect(String(url)).toContain('/agents/support/chats/chat-1/settle');
     expect(JSON.parse(init.body as string)).toEqual({ toolCallId: 'call-1', approved: false });
     expect(state.addToolApprovalResponse).not.toHaveBeenCalled();
+  });
+
+  const answered = (approval: Record<string, unknown>) => {
+    const reply = approvalMessage({ ...approval, approved: true });
+
+    Object.assign(reply.parts[1], { state: 'approval-responded' });
+
+    return reply;
+  };
+
+  it('allows a call for the chat and sends its scope with the approval', async () => {
+    state.messages = [
+      message,
+      approvalMessage({ descriptor: { grant: { tool: 'close_ticket' } } }),
+    ];
+
+    render(<Chat agent="support" defaultChatId="chat-1" />);
+
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow for this chat' }));
+
+    await waitFor(() =>
+      expect(state.addToolApprovalResponse).toHaveBeenCalledWith({
+        id: 'approval-1',
+        approved: true,
+        reason: undefined,
+      }),
+    );
+
+    expect(await sendTransportMessage([message, answered({})])).toMatchObject({
+      chatId: 'chat-1',
+      approvalScopes: { 'call-1': 'chat' },
+    });
+  });
+
+  it('sends no scope when a call is allowed once', async () => {
+    state.messages = [
+      message,
+      approvalMessage({ descriptor: { grant: { tool: 'close_ticket' } } }),
+    ];
+
+    render(<Chat agent="support" defaultChatId="chat-1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+
+    await waitFor(() => expect(state.addToolApprovalResponse).toHaveBeenCalled());
+
+    const body = await sendTransportMessage([message, answered({})]);
+
+    expect(body.approvalScopes).toBeUndefined();
+  });
+
+  it('keeps a plain Approve when the call offers no chat grant', () => {
+    state.messages = [message, approvalMessage({})];
+
+    render(<Chat agent="support" defaultChatId="chat-1" />);
+
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Allow for this chat' })).toBeNull();
   });
 
   it('shows the Auto-approve switch only for an agent with approval tools', () => {

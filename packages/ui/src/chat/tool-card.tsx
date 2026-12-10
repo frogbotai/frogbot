@@ -108,6 +108,15 @@ export function toolCardStatus(part: ToolPartValue, aborted = false): ToolCardSt
   return aborted ? 'stopped' : 'running';
 }
 
+/** Whether an approval request's `descriptor` offers to allow the tool for the whole chat. */
+export function offersChatGrant(descriptor: unknown): boolean {
+  if (typeof descriptor !== 'object' || descriptor === null) return false;
+
+  const { grant } = descriptor as { grant?: unknown };
+
+  return typeof grant === 'object' && grant !== null;
+}
+
 /** The approve-or-deny footer for a call waiting on a person, or `undefined` when none is due. */
 export function useToolApprovalFooter(part: ToolPartValue): ReactNode {
   const actions = useToolActions();
@@ -126,6 +135,7 @@ export function useToolApprovalFooter(part: ToolPartValue): ReactNode {
     <ToolApproval
       reason={part.approval.requestReason}
       reasonRequired={!actions.denyWithoutReason}
+      allowForChat={offersChatGrant(part.approval.descriptor)}
       onAnswer={(answer) => answerApproval(part.toolCallId, answer)}
     />
   );

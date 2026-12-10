@@ -346,6 +346,28 @@ describe('createRestChatAdapter', () => {
     ]);
   });
 
+  it("sends an approval answer's chat scope, and no scope for once", async () => {
+    const { adapter, calls } = adapterFor({
+      'POST /agents/support/chats/chat-1/settle': () =>
+        Response.json({ settlement: { status: 'settled', allSettled: true, part: {} } }),
+    });
+
+    await adapter.answerApproval?.('support', 'chat-1', 'call-1', {
+      approved: true,
+      scope: 'chat',
+    });
+
+    await adapter.answerApproval?.('support', 'chat-1', 'call-2', {
+      approved: true,
+      scope: 'once',
+    });
+
+    expect(calls.filter(({ method }) => method === 'POST').map(({ body }) => body)).toEqual([
+      { toolCallId: 'call-1', approved: true, scope: 'chat' },
+      { toolCallId: 'call-2', approved: true },
+    ]);
+  });
+
   it('throws a conflict for a 409 without a settlement', async () => {
     const { adapter } = adapterFor({
       'POST /agents/support/chats/chat-1/settle': sdkError(

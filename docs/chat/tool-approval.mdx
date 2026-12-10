@@ -19,15 +19,16 @@ export const closeTicket: Tool<typeof ticketInput, string> = {
 
 ## In the chat
 
-The admin chat docks the waiting call above the composer, which stays hidden until every waiting call is answered. The card shows the tool, its input, the rule's `reason` when there is one, and **Approve** and **Deny**. Deny opens an optional reason for the agent.
+The admin chat docks the waiting call above the composer, which stays hidden until every waiting call is answered. The card shows the tool, the input it will run with, the rule's `reason` when there is one, and **Approve** and **Deny**. Deny opens an optional reason for the agent. A call the person may [allow for the chat](#allow-for-this-chat) shows **Allow once** and **Allow for this chat** in place of Approve.
 
 | Answer | Result |
 | --- | --- |
-| Approve | Runs the model's input; the reply continues |
+| Approve, or Allow once | Runs the call; the reply continues |
+| Allow for this chat | Runs the call, and later calls of the same tool in this chat run without asking |
 | Deny with a reason | The model reads the reason and goes on |
 | Deny, no reason | The reply stops, as Dismiss does |
 
-An approved call runs the input the model sent, as stored with the chat. An answer can't change it.
+An approved call runs the input saved with the request: the model's input, or what `beforeToolCall` returned. An answer can't change it.
 
 ## Auto-approve
 

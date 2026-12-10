@@ -2,13 +2,12 @@
 
 import { createContext, use } from 'react';
 
+import type { ApprovalAnswer } from './adapter.js';
+
 export type ToolActions = {
   addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
   dismissToolCall?: (toolCallId: string) => Promise<void>;
-  answerApproval?: (
-    toolCallId: string,
-    answer: { approved: boolean; reason?: string },
-  ) => Promise<void>;
+  answerApproval?: (toolCallId: string, answer: ApprovalAnswer) => Promise<void>;
   /** Deny can end the turn without a reason; otherwise a denial needs one. */
   denyWithoutReason?: boolean;
   pendingToolCallIds: ReadonlySet<string>;

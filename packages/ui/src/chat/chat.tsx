@@ -21,11 +21,14 @@ import { Button } from '../components/button.js';
 import { Switch } from '../components/switch.js';
 import { useControlledState } from '../hooks/use-controlled-state.js';
 import {
+  type ApprovalAnswer,
+  type ApprovalScope,
   ChatAdapterError,
   type ChatDocument,
   type ChatId,
   type ChatMessages,
   type ChatPlatformAdapter,
+  type ChatRequestState,
 } from './adapter.js';
 import { useArtifacts } from './artifacts/context.js';
 import type { ComposerAttachment, ComposerModelInput } from './attachments.js';
@@ -355,8 +358,17 @@ function ChatInner({
       ? autoApproveChoice.value
       : activeChat.chat?.autoApprove === true;
 
-  const request = useRef({ chatId: activeChatId, model, reasoning, autoApprove });
-  request.current = { chatId: activeChatId, model, reasoning, autoApprove };
+  const approvalScopes = useRef<Record<string, ApprovalScope>>({});
+  const request = useRef<ChatRequestState>({ chatId: activeChatId });
+
+  request.current = {
+    chatId: activeChatId,
+    model,
+    reasoning,
+    autoApprove,
+    approvalScopes: approvalScopes.current,
+  };
+
   const transport = useMemo(
     () =>
       adapter.createTransport({
@@ -1052,7 +1064,7 @@ function ChatInner({
 
   const answerPendingApproval = async (
     toolCallId: string,
-    { approved, reason }: { approved: boolean; reason?: string },
+    { approved, reason, scope }: ApprovalAnswer,
   ) => {
     const part = lastMessage?.parts
       .filter(isToolUIPart)
@@ -1063,6 +1075,8 @@ function ChatInner({
     setActionError(undefined);
 
     if (approved || reason) {
+      if (approved && scope === 'chat') approvalScopes.current[toolCallId] = 'chat';
+
       toolOutputAdded.current = true;
 
       await chat.addToolApprovalResponse({ id: part.approval.id, approved, reason });
