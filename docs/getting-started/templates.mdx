@@ -32,9 +32,9 @@ The agency template runs a small studio that does client work. Every collection 
 | Work    | Meetings   | A week calendar with work hours, plus a list                                                     |
 | Clients | Clients    | A list, plus a logo gallery and a board by lifecycle                                             |
 | Clients | Contacts   | A list                                                                                           |
-| Clients | Deals      | A board by stage with each column's total, plus a list                                           |
+| Clients | Deals      | A board by stage with each column's total and a card that leads with the amount, plus a list     |
 | Billing | Time       | A list grouped by project with hours totals, which people edit in place                           |
-| Billing | Invoices   | A list grouped by status, plus a board with totals. References such as `INV-0007` and totals fill in themselves |
+| Billing | Invoices   | A list grouped by status, plus a board with totals and a Revenue tab that charts billed and paid. References such as `INV-0007` and totals fill in themselves |
 | Team    | Updates    | Project status posts, newest first, with drafts                                                  |
 | Team    | Playbooks  | How-to pages with drafts and search over the text                                                |
 
@@ -45,6 +45,16 @@ The agency template runs a small studio that does client work. Every collection 
 | `member`  | Read and edit the work. Can't see deals or invoices, and adds and edits only their own time.                  |
 
 The rules live in `src/roles.ts`. Comments, notifications, an audit log, a Drive and CSV import and export come with it.
+
+Home shows each person their open tasks and hours this week, their tasks, the projects with a bar of tasks done and today's meetings. Admins and managers also see unpaid invoices, the open pipeline and the invoices to chase.
+
+Three rules run in code, as hooks in `src/hooks/rules.ts` and a job in `src/jobs/markOverdue.ts`:
+
+| When | What happens |
+| ---- | ------------ |
+| A task gets a new assignee | The assignee is notified, unless they assigned it to themselves. |
+| An update is published | Its health becomes the project's health, and the project's lead and members are notified. |
+| Every day at 6 AM | Sent invoices past their due date become Overdue, and each client's owner is notified. |
 
 ## The gateway template
 

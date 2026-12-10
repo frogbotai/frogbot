@@ -52,9 +52,9 @@ sample records** on Home.
 | Work    | Meetings   | A week calendar with work hours; also a list                                                 |
 | Clients | Clients    | A list; also a logo gallery and a board by lifecycle                                         |
 | Clients | Contacts   | A list                                                                                       |
-| Clients | Deals      | A board by stage with each column's total; also a list                                       |
+| Clients | Deals      | A board by stage with each column's total and its own card; also a list                      |
 | Billing | Time       | A list grouped by project with hours totals, edited in place                                 |
-| Billing | Invoices   | A list grouped by status; also a board with totals                                           |
+| Billing | Invoices   | A list grouped by status; also a board with totals and a Revenue tab                         |
 | Team    | Updates    | Project status posts, newest first, with drafts                                              |
 | Team    | Playbooks  | How-to pages with drafts and search over their text                                          |
 
@@ -63,6 +63,19 @@ A few fields fill in themselves:
 - An invoice's reference, such as `INV-0007`, and its total, from its lines' hours and rates.
 - A time entry's person: whoever logs it.
 - A subtask's project: its parent's. Moving a task moves its subtasks.
+
+Home (`src/components/home/`) shows each person their open tasks and hours this week, their tasks,
+the projects and today's meetings. Admins and managers also see unpaid invoices, the open pipeline
+and the invoices to chase. The Revenue tab on Invoices (`src/components/revenue/`) charts what was
+billed and paid, and splits it by client.
+
+Three rules run by themselves. Change them in `src/hooks/rules.ts` and `src/jobs/markOverdue.ts`:
+
+- Assigning a task notifies the new assignee, unless you assigned it to yourself.
+- Publishing an update sets the project's health to the update's, and notifies the project's lead
+  and members.
+- Every day at 6 AM, sent invoices past their due date become Overdue, and each client's owner is
+  notified.
 
 Click a task to open it in the side panel, with **Mark complete**, subtasks, attachments, and
 **Comments** and **Activity** tabs.
