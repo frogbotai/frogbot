@@ -398,7 +398,6 @@ async function addSample({
   });
 }
 
-/** A day offset moved back off a weekend, so time is logged Monday to Friday. */
 /**
  * The calendar offset of the `count`th working day after `today`, or before it when negative, so
  * tomorrow's meetings land on the next working day whatever day `today` is. 0 stays today.
@@ -421,6 +420,7 @@ function workday(today: Date, count: number): number {
   return offset;
 }
 
+/** A day offset moved back off a weekend, so time is logged Monday to Friday. */
 function weekday(today: Date, offset: number): number {
   const date = new Date(
     today.getFullYear(),
