@@ -1100,6 +1100,19 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/pieces/piece-gitlab:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/pieces/piece-gmail:
     dependencies:
       '@frogbotai/piece-google':
@@ -3011,6 +3024,9 @@ importers:
       '@frogbotai/piece-github':
         specifier: workspace:*
         version: link:../packages/pieces/piece-github
+      '@frogbotai/piece-gitlab':
+        specifier: workspace:*
+        version: link:../packages/pieces/piece-gitlab
       '@frogbotai/piece-gmail':
         specifier: workspace:*
         version: link:../packages/pieces/piece-gmail

@@ -226,6 +226,12 @@ const PROBES: Probe[] = [
   { name: 'neon', keys: ['NEON_DATABASE_URL'] },
   { name: 'atlas', keys: ['ATLAS_URI'] },
   {
+    name: 'gitlab',
+    keys: ['GITLAB_TOKEN', 'GITLAB_TEST_PROJECT'],
+    check: (env) =>
+      get(`${env.GITLAB_BASE_URL || 'https://gitlab.com'}/api/v4/user`, bearer(env.GITLAB_TOKEN)),
+  },
+  {
     name: 'telegram',
     keys: ['TELEGRAM_BOT_TOKEN'],
     check: (env) => get(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`),

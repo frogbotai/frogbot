@@ -1270,6 +1270,16 @@
     "type": "Parameters<typeof import('@frogbotai/piece-github').createGithub>[0]"
   },
   {
+    "page": "pieces/gitlab",
+    "heading": "Connect GitLab",
+    "type": "Parameters<typeof import('@frogbotai/piece-gitlab').createGitlab>[0]"
+  },
+  {
+    "page": "pieces/gitlab",
+    "heading": "Self-managed GitLab",
+    "type": "import('@frogbotai/piece-gitlab').GitlabSettings"
+  },
+  {
     "page": "pieces/index",
     "heading": "Google factory options",
     "type": "Parameters<typeof import('@frogbotai/piece-google-sheets').createGoogleSheets>[0]"

@@ -1,0 +1,9 @@
+{
+  "id": 1,
+  "username": "raymond_smith",
+  "name": "Raymond Smith",
+  "state": "active",
+  "avatar_url": "https://gitlab.example.com/uploads/-/system/user/avatar/1/avatar.png",
+  "web_url": "https://gitlab.example.com/raymond_smith",
+  "email": "raymond@example.com"
+}
