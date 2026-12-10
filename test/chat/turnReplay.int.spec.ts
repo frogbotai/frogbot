@@ -16,6 +16,7 @@ import {
   builderAgentSlug,
   buildGate,
   buildSignals,
+  chatsSlug,
   messagesSlug,
   modelPort,
   turnEventsSlug,
@@ -337,6 +338,29 @@ describe('chat turns: replay and retry safety', () => {
 
       build.gate.resolve();
       await build.readUntil(() => false);
+    });
+
+    it('is deleted with its chat', async () => {
+      model.respond({
+        toolCalls: [{ id: 'call-close', name: 'close_ticket', input: { ticket: 'T-1' } }],
+      });
+
+      const paused = await post(
+        `/agents/${approverAgentSlug}`,
+        { prompt: 'Close T-1.' },
+        'text/event-stream',
+      );
+
+      const chatId = paused.headers.get('x-frogbot-chat-id')!;
+
+      await paused.text();
+      await vi.waitFor(async () => expect(await turnState(chatId)).toBe('awaiting'));
+
+      expect(await logCount(chatId)).toBeGreaterThan(0);
+
+      await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+      expect(await logCount(chatId)).toBe(0);
     });
 
     it('is swept when a reconnect sees the expired lease', async () => {
