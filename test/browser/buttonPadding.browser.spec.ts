@@ -68,19 +68,50 @@ test('list buttons keep their labels clear of the rounded ends', async ({ page }
   expectClearOfCurve(await measure(page, '.list-controls .btn:not(.btn--icon-only)'));
 });
 
-test('breadcrumbs stay aligned with the page title', async ({ page }) => {
+function textLeft(page: Page, selector: string) {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+
+      return range.getBoundingClientRect().left;
+    });
+}
+
+test('the header title lines up with the view below it', async ({ page }) => {
   await page.goto('/collections/posts');
-  const crumb = page.locator('.step-nav .btn').first();
-  const crumbText = await crumb.evaluate((node) => {
-    const range = document.createRange();
-    range.selectNodeContents(node);
+  await page.getByRole('button', { name: 'Filters' }).first().waitFor();
 
-    return range.getBoundingClientRect().left;
-  });
+  const title = await textLeft(page, '.app-header .fb-view-title');
+  const search = await page.getByRole('textbox', { name: 'Search' }).first().boundingBox();
 
+  expect(Math.abs(title - search!.x)).toBeLessThanOrEqual(2);
+});
+
+test('a single view with nothing to show leaves no empty band under the header', async ({
+  page,
+}) => {
+  await page.goto('/collections/posts');
+  await page.getByRole('button', { name: 'Filters' }).first().waitFor();
+
+  await expect(page.locator('.collection-view > .list-header')).toBeHidden();
+
+  const header = await page.locator('.app-header').boundingBox();
+  const controls = await page.locator('.collection-view .list-controls').boundingBox();
+
+  expect(controls!.y).toBeLessThanOrEqual(header!.y + header!.height + 1);
+});
+
+test('breadcrumbs stay aligned with the page title', async ({ page }) => {
+  await page.goto('/collections/posts/create');
+  await page.locator('.step-nav .btn').first().waitFor();
+
+  const crumb = await textLeft(page, '.step-nav .btn');
   const title = await page.locator('h1').first().boundingBox();
 
-  expect(Math.abs(crumbText - title!.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(crumb - title!.x)).toBeLessThanOrEqual(2);
 });
 
 test('FrogBot UI buttons keep their labels clear of the rounded ends', async ({ page }) => {

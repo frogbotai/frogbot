@@ -338,7 +338,7 @@ test.describe('the task panel', () => {
     await expect(title(page)).toHaveValue('Design the pricing page');
     expect(Number(new URL(page.url()).searchParams.get('record'))).toBe(parent.id);
     await expect(page.locator('.collection-list')).toContainText(`of ${totalDocs + 1} items`);
-    await expect(page.locator('.app-header__step-nav')).toContainText('Design the pricing page');
+    await expect(page.locator('.app-header__step-nav')).toHaveText('Tasks');
 
     await draft.press('Escape');
     await expect(draft).toHaveCount(0);

@@ -30,7 +30,7 @@ jobs:
             projects: --project question
             browsers: chromium
           - group: admin
-            projects: --project custom-field --project blank --project chat-assets
+            projects: --project custom-field --project blank --project chat-assets --project header-slots
             browsers: chromium
           - group: apps
             projects: --project crm --project dojo --project asana --project forms --project deep-research

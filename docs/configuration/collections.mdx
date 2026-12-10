@@ -243,8 +243,8 @@ The following options are available:
 
 Every view renders in one frame:
 
-- The collection title.
-- A row of view tabs under the title.
+- The collection title, in the top bar where other pages show their breadcrumb, with the view's `actions` at the right of the same row.
+- A row of view tabs under it, with Bulk upload and the row selection at its right end.
 - One toolbar row on every view: search, the view's `toolbar` components, **Filters**, **Group**, **Sort** where the view sorts, **Display** (the list's row height, and the columns a view shows, each turned on or off and dragged by its handle to reorder), and the create button named for the record (**New task** from `labels.singular`). The create button opens the record panel, or the create page when the collection has no panel. In the panel on a calendar, the new record starts on the selected day at the next round hour; the create page starts blank.
 - An active filter, grouping or sort shows on its button, as `Filters · 2`, `Group by Assignee` or `Sort · Due date`, with a clear button that removes the filters, or returns the grouping and sort to the view's `groupBy` and `defaultSort`. A board's manual order is no sort.
 - Below 900px of toolbar width the buttons keep only their icons, with a dot on an active one and the label in the tooltip; search shrinks to an icon that widens when focused. An open record panel counts, because the toolbar measures itself, not the window.
@@ -254,6 +254,8 @@ Every view renders in one frame:
 The array order sets the tab order. The first view, of any type, is the collection's default: it opens at `/collections/<slug>`, and every other view opens at `/collections/<slug>/<viewSlug>`. A collection can have at most one list view, in any position, so a collection can open on a board and still have a List tab. Relationship drawers always show the list.
 
 Omit `views` to use one default list view. The tab row shows only when there are two tabs or more, so a collection with no `views` has none, unless Trash or the hierarchy view adds a tab: with Trash on it shows List and Trash.
+
+Trash keeps the `Dashboard / <Collection> / Trash` breadcrumb and its own title row. A custom view that renders `SetStepNav` shows its own breadcrumb in place of the title.
 
 Each tab shows its view's `icon` and `label` and links to the view's own route, so a view's URL can be shared and keeps its `access` rule. Trash and the hierarchy tab, when the collection has them, sit apart at the right end of the row in a quieter style. Tabs that don't fit go into an **N more** menu, and the open view always stays in the row. The open view's tab has a menu (its chevron shows on hover) with the view's `menuItems` and **Reset to default**; with only one tab, those stay in the toolbar's menu. Below the small breakpoint (768px) the tabs become one menu, with the view's actions under the views. Opening the collection again returns to the view the user last picked with the tabs.
 

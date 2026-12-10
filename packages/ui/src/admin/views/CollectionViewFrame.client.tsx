@@ -55,7 +55,7 @@ export type CollectionViewFrameProps = {
   hasCreateButton: boolean;
   hasCreatePermission: boolean;
   hasDeletePermission: boolean;
-  /** In the header's action area, such as the list's selection. */
+  /** At the end of the tabs row (the title row in Trash), such as the list's selection. */
   HeaderActions?: ReactNode[];
   /** The view's own `Loading` component, for client views to show in place of their skeleton. */
   CustomLoading?: ReactNode;
@@ -69,7 +69,7 @@ export type CollectionViewFrameProps = {
   NoResults: ReactNode;
   tabs: ViewTab[];
   title?: string;
-  /** Beside the title, such as the list's Bulk upload. */
+  /** At the end of the tabs row (beside the title in Trash), such as the list's Bulk upload. */
   TitleActions?: ReactNode[];
   Toolbar?: ReactNode[];
   type: string;
@@ -81,8 +81,9 @@ export type CollectionViewFrameProps = {
 };
 
 /**
- * The one frame every collection view renders in: Payload's list header with the view tabs under
- * the title, Payload's list controls with the view's toolbar, the view's slots and its empty state.
+ * The one frame every collection view renders in: the title in Payload's app header row (Trash keeps
+ * its breadcrumb and title row), the view tabs right under it, Payload's list controls with the
+ * view's toolbar, the view's slots and its empty state.
  * It uses Payload's list markup, so each view's header and toolbar match the list's. Records open
  * in the record side panel beside it.
  */
@@ -117,6 +118,49 @@ function useLoadingTab(pathname: string) {
   return { skeleton: skeleton && Boolean(tab?.columns), start: setTab, tab };
 }
 
+type FrameStepNavProps = {
+  isTrash: boolean;
+  listHref?: string;
+  panelOpen: boolean;
+  pluralLabel: string;
+  title: string;
+};
+
+function FrameStepNav({ isTrash, listHref, panelOpen, pluralLabel, title }: FrameStepNavProps) {
+  const { i18n } = useTranslation();
+  const { setStepNav, stepNav } = useStepNav();
+  const pathname = usePathname();
+  const trashLabel = i18n.t('general:trash');
+  const ownNav = useRef<typeof stepNav>(null);
+  const closedNav = useRef<typeof stepNav>(null);
+
+  useEffect(() => {
+    const nav = isTrash
+      ? [{ label: pluralLabel, url: listHref }, { label: trashLabel }]
+      : [{ label: <h1 className="list-header__title fb-view-title">{title}</h1> }];
+
+    ownNav.current = nav;
+    closedNav.current = null;
+    setStepNav(nav);
+  }, [isTrash, listHref, pathname, pluralLabel, setStepNav, title, trashLabel]);
+
+  useEffect(() => {
+    if (!panelOpen) {
+      closedNav.current = stepNav;
+
+      return;
+    }
+
+    const kept = closedNav.current?.length ? closedNav.current : ownNav.current;
+
+    if (kept && stepNav !== kept) setStepNav(kept);
+  }, [panelOpen, setStepNav, stepNav]);
+
+  if (isTrash || !ownNav.current || stepNav === ownNav.current) return null;
+
+  return <h1 className="collection-view__title">{title}</h1>;
+}
+
 function Frame(props: CollectionViewFrameProps) {
   const { i18n } = useTranslation();
   const { enabled, openId, state } = useRecordPanel();
@@ -133,22 +177,14 @@ function Frame(props: CollectionViewFrameProps) {
 
   const panelOpen = state.mode !== 'closed';
   const { getEntityConfig } = useConfig();
-  const { setStepNav } = useStepNav();
   const pathname = usePathname();
 
   const collectionConfig = getEntityConfig({ collectionSlug: props.collectionSlug });
   const pluralLabel = getTranslation(collectionConfig.labels.plural, i18n);
   const isTrash = props.viewType === 'trash';
   const listHref = props.tabs[0]?.href;
-  const trashLabel = i18n.t('general:trash');
 
-  useEffect(() => {
-    setStepNav(
-      isTrash
-        ? [{ label: pluralLabel, url: listHref }, { label: trashLabel }]
-        : [{ label: pluralLabel }],
-    );
-  }, [isTrash, listHref, panelOpen, pathname, pluralLabel, setStepNav, trashLabel]);
+  const title = props.title ?? pluralLabel;
 
   useRecordLinks({ collectionSlug: props.collectionSlug, disabled: isTrash, viewRef });
 
@@ -158,6 +194,15 @@ function Frame(props: CollectionViewFrameProps) {
     : props.tabs;
 
   const showView = !props.isEmpty || loading.skeleton;
+  const hasTabs = props.tabs.length > 1;
+  const titleActions = props.TitleActions?.length ? (
+    <div className="list-header__title-actions">{props.TitleActions}</div>
+  ) : null;
+
+  const headerActions = props.HeaderActions?.length ? (
+    <div className="list-header__actions">{props.HeaderActions}</div>
+  ) : null;
+
   const menu = [
     ...(props.tabs.length > 1 ? [] : (props.viewMenuItems ?? [])),
     ...(props.listMenuItems ?? []),
@@ -179,31 +224,46 @@ function Frame(props: CollectionViewFrameProps) {
           `${baseClass}--${props.type}`,
         ].join(' ')}
       >
+        <FrameStepNav
+          isTrash={isTrash}
+          listHref={listHref}
+          panelOpen={panelOpen}
+          pluralLabel={pluralLabel}
+          title={title}
+        />
         {props.BeforeList}
         <header className="list-header">
-          <div className="list-header__content">
-            <div className="list-header__title-and-actions">
-              <h1 className="list-header__title">{props.title ?? pluralLabel}</h1>
-              {props.TitleActions?.length ? (
-                <div className="list-header__title-actions">{props.TitleActions}</div>
-              ) : null}
+          {isTrash ? (
+            <div className="list-header__content">
+              <div className="list-header__title-and-actions">
+                <h1 className="list-header__title">{title}</h1>
+                {titleActions}
+              </div>
+              {headerActions}
             </div>
-            {props.HeaderActions?.length ? (
-              <div className="list-header__actions">{props.HeaderActions}</div>
-            ) : null}
-          </div>
-          {props.Description || props.tabs.length > 1 ? (
+          ) : null}
+          {props.Description || hasTabs || (!isTrash && (titleActions || headerActions)) ? (
             <div className="list-header__after-header-content">
               {props.Description ? (
                 <div className="collection-list__sub-header">{props.Description}</div>
               ) : null}
-              <ViewLoadingContext value={loading.start}>
-                <ViewTabs
-                  collectionSlug={props.collectionSlug}
-                  menuItems={props.viewMenuItems}
-                  tabs={tabs}
-                />
-              </ViewLoadingContext>
+              <div className={`${baseClass}__tabs-row`}>
+                {hasTabs ? (
+                  <ViewLoadingContext value={loading.start}>
+                    <ViewTabs
+                      collectionSlug={props.collectionSlug}
+                      menuItems={props.viewMenuItems}
+                      tabs={tabs}
+                    />
+                  </ViewLoadingContext>
+                ) : null}
+                {!isTrash && (titleActions || headerActions) ? (
+                  <div className={`${baseClass}__tabs-actions`}>
+                    {titleActions}
+                    {headerActions}
+                  </div>
+                ) : null}
+              </div>
             </div>
           ) : null}
         </header>

@@ -116,6 +116,11 @@ const fixtures = {
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-roles-synced-secret' },
   },
+  'header-slots': {
+    dir: path.join(dirname, 'fixtures', 'header-slots'),
+    cli: 'frogbot',
+    env: { FROGBOT_SECRET: 'browser-header-slots-secret' },
+  },
   forms: {
     dir: path.join(dirname, 'fixtures', 'forms'),
     cli: 'frogbot',
@@ -254,6 +259,11 @@ const servers: Record<string, Server> = {
     fixture: 'sign-in',
     port: testPort(3146),
     database: 'frogbot.linked-accounts.db',
+  },
+  'header-slots': {
+    fixture: 'header-slots',
+    port: testPort(3150),
+    database: 'frogbot.header-slots.db',
   },
   forms: { fixture: 'forms', port: testPort(3143), database: 'frogbot.forms.db' },
   'roles-synced': {
@@ -490,6 +500,7 @@ const testProjects = [
   project({ name: 'sign-in-two-factor', testMatch: 'twoFactor.browser.spec.ts', signedOut: true }),
   project({ name: 'linked-accounts', testMatch: 'linkedAccounts.browser.spec.ts' }),
   project({ name: 'roles-synced', testMatch: 'rolesSynced.browser.spec.ts' }),
+  project({ name: 'header-slots', testMatch: 'headerSlots.browser.spec.ts' }),
   project({
     name: 'forms',
     testMatch: [

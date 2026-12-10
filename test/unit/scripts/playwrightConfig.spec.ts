@@ -22,6 +22,7 @@ const allProjects = [
   'plugin-import-export',
   'forms',
   'roles-synced',
+  'header-slots',
   'crm',
   'dojo',
   'first-user-blank',

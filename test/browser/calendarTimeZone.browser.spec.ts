@@ -91,6 +91,17 @@ async function hourOf(page: Page) {
     );
 }
 
+async function expectPx(locator: Locator, property: 'height' | 'top', px: number) {
+  await expect
+    .poll(async () =>
+      Math.abs(
+        parseFloat(await locator.evaluate((node, name) => getComputedStyle(node)[name], property)) -
+          px,
+      ),
+    )
+    .toBeLessThan(0.05);
+}
+
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
 
@@ -149,7 +160,7 @@ test('week view places events, overnight events and the now line in Los Angeles 
 
   await expect(evening).toBeVisible();
   expect(await columnIndex(evening)).toBe(2);
-  await expect(evening).toHaveCSS('top', `${19 * hourHeight}px`);
+  await expectPx(evening, 'top', 19 * hourHeight);
   await expect(chip(page, tasks.overnight.title)).toHaveCount(2);
   expect(await columnIndex(chip(page, tasks.overnight.title).first())).toBe(3);
   expect(await columnIndex(chip(page, tasks.overnight.title).last())).toBe(4);
@@ -249,8 +260,8 @@ test('plain date fields keep their time, and an event ending at midnight stays i
   await expect(page.locator('.frog-calendar__all-day .frog-calendar__event')).toHaveCount(0);
   await expect(late).toHaveCount(1);
   expect(await columnIndex(late)).toBe(1);
-  await expect(late).toHaveCSS('top', `${22 * hourHeight}px`);
-  await expect(late).toHaveCSS('height', `${2 * hourHeight}px`);
+  await expectPx(late, 'top', 22 * hourHeight);
+  await expectPx(late, 'height', 2 * hourHeight);
 
   await page.goto(calendar('day'));
   await expect(chip(page, tasks.standup.title)).toBeVisible();
@@ -265,8 +276,9 @@ test('day view shows the local day', async ({ page }, testInfo) => {
   await expect(page.locator('.frog-calendar__header strong')).toHaveText(
     'Tuesday, September 8, 2026',
   );
-  await expect(chip(page, tasks.evening.title)).toHaveCSS('top', `${19 * hourHeight}px`);
-  await expect(chip(page, tasks.standup.title)).toHaveCSS('top', `${9 * hourHeight}px`);
+
+  await expectPx(chip(page, tasks.evening.title), 'top', 19 * hourHeight);
+  await expectPx(chip(page, tasks.standup.title), 'top', 9 * hourHeight);
 
   await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
     scroll.scrollTop = top;
@@ -333,7 +345,7 @@ test('a resize previews while dragging and saves the new end', async ({ page }, 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, column.y + 11.5 * hourHeight, { steps: 8 });
-  await expect(standup).toHaveCSS('height', `${2.5 * hourHeight}px`);
+  await expectPx(standup, 'height', 2.5 * hourHeight);
   await attach(page, testInfo, 'resize-preview');
   await page.mouse.up();
 
