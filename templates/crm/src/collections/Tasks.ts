@@ -22,6 +22,7 @@ export const Tasks: CollectionConfig = {
     views: [
       {
         type: 'list',
+        color: 'priority',
         defaultFields: [
           'title',
           'status',
@@ -31,7 +32,14 @@ export const Tasks: CollectionConfig = {
           'assignee',
           'deal',
         ],
-        editable: ['status', 'priority', 'completed', 'dueDate', 'assignee'],
+        editable: [
+          'title',
+          'status',
+          'priority',
+          'completed',
+          'dueDate',
+          'assignee',
+        ],
       },
       {
         type: 'board',

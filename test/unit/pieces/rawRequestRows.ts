@@ -8,6 +8,7 @@ import { createBraveSearch } from '../../../packages/pieces/piece-brave-search/s
 import { createDiscord } from '../../../packages/pieces/piece-discord/src/index.js';
 import { createDropbox } from '../../../packages/pieces/piece-dropbox/src/index.js';
 import { createGithub } from '../../../packages/pieces/piece-github/src/index.js';
+import { createGitlab } from '../../../packages/pieces/piece-gitlab/src/index.js';
 import { createGmail } from '../../../packages/pieces/piece-gmail/src/index.js';
 import { createGoogleCalendar } from '../../../packages/pieces/piece-google-calendar/src/index.js';
 import { createGoogleDrive } from '../../../packages/pieces/piece-google-drive/src/index.js';
@@ -88,6 +89,12 @@ export const rawRequestRows: RawRequestRow[] = [
     auth: { accessToken: 'github-token' },
     safe: '/user',
     origins: ['https://api.github.com'],
+  },
+  {
+    factory: createGitlab,
+    auth: { accessToken: 'gitlab-token' },
+    safe: '/user',
+    origins: ['https://gitlab.com'],
   },
   {
     factory: createGmail,

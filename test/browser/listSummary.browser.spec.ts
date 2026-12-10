@@ -7,7 +7,11 @@ test.use({ timezoneId });
 
 type Deal = { amount?: null | number; name: string; stage?: null | string };
 
-const preferenceKeys = ['collection-deals', 'collection-deals-view-list'];
+const preferenceKeys = [
+  'collection-deals',
+  'collection-deals-view-list',
+  'collection-deals-view-list:groups',
+];
 
 const usd = (value: number) =>
   new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(value);
@@ -124,7 +128,72 @@ test('keeps a chosen Average after reload, and Reset to default brings back the 
   await page.reload();
   await expect(amountSummary(page)).toHaveText(`Average${usd(average)}`);
 
-  await page.locator('#list-menu button, #list-menu').first().click();
+  await page
+    .getByRole('navigation', { name: 'Collection views' })
+    .getByRole('button', { name: 'View menu' })
+    .click();
+
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
   await expect(amountSummary(page)).toHaveText(/^Sum/);
+});
+
+const stages = ['lead', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
+
+const subtotal = (page: Page, label: string) =>
+  page
+    .locator('main.collection-view .fb-list-group')
+    .filter({ has: page.locator('.fb-list-group__heading', { hasText: label }) })
+    .locator('tfoot.fb-list-subtotal td[data-column="amount"]');
+
+test('each group totals its own rows, the totals add up to the footer, and Average follows', async ({
+  page,
+}) => {
+  const sums = Object.fromEntries(
+    await Promise.all(
+      stages.map(async (stage) => [stage, await sumAmounts(page, (deal) => deal.stage === stage)]),
+    ),
+  ) as Record<string, number>;
+
+  await page.goto('/collections/deals?groupBy=stage&limit=100');
+
+  for (const [stage, label] of [
+    ['lead', 'Lead'],
+    ['proposal', 'Proposal'],
+    ['won', 'Won'],
+  ] as const) {
+    await expect(subtotal(page, label)).toHaveText(`Sum${usd(sums[stage] ?? 0)}`);
+  }
+
+  const total = Object.values(sums).reduce((sum, value) => sum + value, 0);
+
+  expect(total).toBe(await sumAmounts(page, (deal) => stages.includes(deal.stage ?? '')));
+  await expect(amountSummary(page)).toHaveText(`Sum${usd(await sumAmounts(page))}`);
+
+  await amountSummary(page).click();
+  await page.getByRole('menuitem', { name: 'Average', exact: true }).click();
+
+  const response = await page.request.get(
+    '/api/deals?pagination=false&depth=0&draft=true&where[stage][equals]=won',
+  );
+
+  const won = ((await response.json()) as { docs: Deal[] }).docs.flatMap((deal) =>
+    typeof deal.amount === 'number' ? [deal.amount] : [],
+  );
+
+  await expect(subtotal(page, 'Won')).toHaveText(
+    `Average${usd(won.reduce((sum, amount) => sum + amount, 0) / won.length)}`,
+  );
+});
+
+test('a collapsed group shows its total beside its count', async ({ page }) => {
+  const lead = await sumAmounts(page, (deal) => deal.stage === 'lead');
+
+  await page.goto('/collections/deals?groupBy=stage&limit=100');
+
+  const group = page
+    .locator('main.collection-view .fb-list-group')
+    .filter({ has: page.locator('.fb-list-group__heading', { hasText: 'Lead' }) });
+
+  await group.getByRole('button', { name: 'Collapse Lead' }).click();
+  await expect(group.locator('.fb-list-group__total')).toHaveText(usd(lead));
 });

@@ -23,6 +23,7 @@
     "browser/fixtures/dojo",
     "browser/fixtures/forms",
     "browser/fixtures/roles-synced",
+    "browser/fixtures/header-slots",
     "browser/fixtures/live-preview",
     "browser/fixtures/question",
     "browser/fixtures/sign-in",

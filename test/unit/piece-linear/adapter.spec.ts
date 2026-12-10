@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Message } from '../../../packages/frogbot/node_modules/chat/dist/index.js';
+import { Message, ThreadImpl } from '../../../packages/frogbot/node_modules/chat/dist/index.js';
 import { LinearChannelAdapter } from '../../../packages/pieces/piece-linear/src/adapter.js';
 import {
   type LinearApi,
@@ -128,6 +128,50 @@ describe('Linear channel adapter', () => {
     await adapter.startTyping('linear:issue-1:s:session-1', 'is thinking…');
     await adapter.startTyping('linear:issue-1:s:session-1', '');
 
+    expect(api.thoughts).toEqual([
+      {
+        agentSessionId: 'session-1',
+        content: { type: 'thought', body: 'is thinking…' },
+        ephemeral: true,
+      },
+    ]);
+  });
+
+  it('keeps the thought when a thread passes typing options for its current message', async () => {
+    const adapter = new LinearChannelAdapter({
+      accessToken: 'linear-access-token',
+      webhookSecret,
+      mode: 'agent-sessions',
+      apiUrl: api.graphqlUrl,
+      logger: silentLinearLogger,
+    });
+
+    await adapter.initialize({ processMessage: vi.fn() } as never);
+
+    const startTyping = vi.spyOn(adapter, 'startTyping');
+    const thread = new ThreadImpl({
+      id: 'linear:issue-1:s:session-1',
+      channelId: 'linear:issue-1',
+      adapter,
+      stateAdapter: {} as never,
+      currentMessage: new Message({
+        id: 'prompt-1',
+        threadId: 'linear:issue-1:s:session-1',
+        text: 'Blue',
+        formatted: { type: 'root', children: [] },
+        raw: {},
+        author: { userId: 'user-2', userName: 'Toad', fullName: 'Toad', isBot: false, isMe: false },
+        metadata: { dateSent: new Date(), edited: false },
+        attachments: [],
+      }),
+    });
+
+    await thread.startTyping('is thinking…');
+
+    expect(startTyping).toHaveBeenCalledWith('linear:issue-1:s:session-1', 'is thinking…', {
+      initiatorUserId: 'user-2',
+      messageId: 'prompt-1',
+    });
     expect(api.thoughts).toEqual([
       {
         agentSessionId: 'session-1',

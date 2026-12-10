@@ -400,6 +400,50 @@ describe('chat turns: detached turns, Stop and timeouts', () => {
       expect(model.requests).toHaveLength(1);
     });
 
+    it('runs a message sent after Stop when the stopped turn ends, before the ones it held', async () => {
+      const build = await startBuild();
+
+      model.respond({ text: 'Queued reply.' });
+
+      await post(`/agents/${builderAgentSlug}`, { prompt: 'And then this.', chatId: build.chatId });
+
+      await booted.frogbot.update({
+        collection: turnsSlug,
+        where: { and: [{ id: { equals: build.chatId } }, { attempt: { equals: build.turnId } }] },
+        data: { stopRequestedAt: new Date().toISOString() },
+        overrideAccess: true,
+      });
+
+      const sent = await post(`/agents/${builderAgentSlug}`, {
+        prompt: 'Do this instead.',
+        chatId: build.chatId,
+      });
+
+      expect(sent.status).toBe(202);
+
+      model.respond({ text: 'Held reply.' });
+      build.gate.resolve();
+      await build.readUntil(() => false);
+
+      const prompts = () =>
+        model.requests
+          .map(({ messages }) =>
+            JSON.stringify(messages)
+              .match(/(Do this instead|And then this)\./g)
+              ?.at(-1),
+          )
+          .filter(Boolean);
+
+      await vi.waitFor(
+        async () => {
+          expect(prompts()).toEqual(['Do this instead.', 'And then this.']);
+          expect(await queuedCount(build.chatId)).toBe(0);
+          expect(await turnState(build.chatId)).toBe('idle');
+        },
+        { timeout: 5_000 },
+      );
+    });
+
     it('refuses with 409 a turn whose lease expired', async () => {
       const build = await startBuild();
 

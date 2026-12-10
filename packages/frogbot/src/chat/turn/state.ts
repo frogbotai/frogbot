@@ -248,17 +248,17 @@ export async function requestStop({
   };
 }
 
-/** Whether a Stop was accepted for `claim`'s turn, even one this instance hasn't polled yet. */
-export async function isStopRequested({
+/** When someone stopped `claim`'s turn with `requestStop`, or `undefined` if nobody did. */
+export async function findStopRequestedAt({
   req,
   claim,
 }: {
   req: FrogBotRequest;
   claim: TurnClaim;
-}): Promise<boolean> {
+}): Promise<string | undefined> {
   const turn = await findTurn({ req, chatId: claim.chatId });
 
-  return turn?.attempt === claim.attempt && Boolean(turn.stopRequestedAt);
+  return (turn?.attempt === claim.attempt && turn.stopRequestedAt) || undefined;
 }
 
 export async function releaseTurn({

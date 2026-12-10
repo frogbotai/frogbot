@@ -44,35 +44,44 @@ export function registerTurnRunner(frogbot: FrogBot, runner: TurnRunner): () => 
   };
 }
 
+/**
+ * Runs the chat's oldest queued message as the next turn. With `after`, runs the oldest one sent
+ * after that time and leaves earlier ones queued, as a stopped turn does; only web chats can be
+ * stopped, so that path skips the channel runner's schedule.
+ */
 export async function promoteQueuedMessage({
   req,
   chatId,
+  after,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
+  after?: string;
 }): Promise<void> {
   const log = (error: unknown) => {
     req.frogbot.logger.error({ err: error, chatId }, '[frogbot] Failed to run a queued message.');
   };
 
   try {
-    if (await runners.get(req.frogbot)?.schedule?.({ chatId })) return;
+    if (!after && (await runners.get(req.frogbot)?.schedule?.({ chatId }))) return;
   } catch (error) {
     log(error);
   }
 
-  void runQueuedTurn({ frogbot: req.frogbot, chatId }).catch(log);
+  void runQueuedTurn({ frogbot: req.frogbot, chatId, after }).catch(log);
 }
 
 export async function runQueuedTurn({
   frogbot,
   chatId,
+  after,
 }: {
   frogbot: FrogBot;
   chatId: DocID;
+  after?: string;
 }): Promise<void> {
   const baseReq = await frogbot.createRequest({});
-  const message = await findQueuedMessages({ req: baseReq, chatId }).then((docs) => docs[0]);
+  const message = await findQueuedMessages({ req: baseReq, chatId, after }).then((docs) => docs[0]);
 
   if (!message) return;
 
@@ -240,10 +249,12 @@ async function findQueuedMessages({
   req,
   chatId,
   delivery,
+  after,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   delivery?: MessageDelivery;
+  after?: string;
 }): Promise<TurnMessageDocument[]> {
   const result = await req.frogbot.find({
     collection: messagesConfig(req).messagesSlug,
@@ -252,6 +263,7 @@ async function findQueuedMessages({
         { chat: { equals: chatId } },
         { status: { equals: 'queued' } },
         ...(delivery ? [{ delivery: { equals: delivery } }] : []),
+        ...(after ? [{ createdAt: { greater_than: after } }] : []),
       ],
     },
     sort: ['createdAt', 'id'],

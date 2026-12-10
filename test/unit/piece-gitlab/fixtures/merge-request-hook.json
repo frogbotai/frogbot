@@ -1,0 +1,28 @@
+{
+  "object_kind": "merge_request",
+  "event_type": "merge_request",
+  "user": {
+    "id": 1,
+    "name": "Administrator",
+    "username": "root",
+    "email": "admin@example.com"
+  },
+  "project": {
+    "id": 3,
+    "name": "Diaspora Client",
+    "path_with_namespace": "diaspora/diaspora-client",
+    "web_url": "https://gitlab.example.com/diaspora/diaspora-client"
+  },
+  "object_attributes": {
+    "id": 99,
+    "iid": 7,
+    "target_branch": "main",
+    "source_branch": "release-notes",
+    "title": "Add the release notes",
+    "state": "opened",
+    "action": "open",
+    "url": "https://gitlab.example.com/diaspora/diaspora-client/-/merge_requests/7"
+  },
+  "labels": [],
+  "changes": {}
+}

@@ -6,6 +6,11 @@ import { Avatar, AvatarFallback, AvatarImage } from './avatar.js';
 
 export type UserAvatarProps = {
   className?: string;
+  /**
+   * Gives the initials a background from the option palette, picked by this value (such as the
+   * user's id), so the same person has the same color everywhere and different people differ.
+   */
+  colorSeed?: number | string;
   /** The user's email, for Gravatar and for initials when there's no name. */
   email?: string;
   /** Looks the email up on Gravatar, falling back to initials when it has no picture. */
@@ -32,6 +37,17 @@ export function userInitials(name: string | undefined, email?: string): string {
   return (email?.trim()[0] ?? '?').toUpperCase();
 }
 
+const AVATAR_COLORS = ['blue', 'green', 'yellow', 'red', 'pink', 'purple', 'gray'] as const;
+
+/** The option color initials take for a seed: a stable hash, so a user keeps their color. */
+export function avatarColor(seed: number | string): (typeof AVATAR_COLORS)[number] {
+  let hash = 0;
+
+  for (const char of String(seed)) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
 async function gravatarURL(email: string, size: number): Promise<string | undefined> {
   if (!globalThis.crypto?.subtle) return undefined;
 
@@ -47,6 +63,7 @@ async function gravatarURL(email: string, size: number): Promise<string | undefi
 /** A round user picture: Gravatar when asked for and found, otherwise initials. */
 export function UserAvatar({
   className,
+  colorSeed,
   email,
   gravatar,
   name,
@@ -72,7 +89,15 @@ export function UserAvatar({
 
   return (
     <Avatar
-      className={['fb-user-avatar', className].filter(Boolean).join(' ')}
+      className={[
+        'fb-user-avatar',
+        colorSeed === undefined
+          ? undefined
+          : `fb-user-avatar--colored fb-user-avatar--${avatarColor(colorSeed)}`,
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={{ fontSize: Math.max(9, Math.round(size * 0.42)), height: size, width: size }}
     >
       {src ? <AvatarImage alt={name ?? email ?? ''} src={src} /> : null}

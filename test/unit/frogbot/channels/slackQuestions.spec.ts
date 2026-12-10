@@ -74,7 +74,7 @@ function mention() {
       type: 'event_callback',
       event_id: 'Ev1',
       team_id: 'T1',
-      event: { type: 'app_mention', channel: 'C1', ts: '1.000001', text: 'Hi', user: 'U1' },
+      event: { type: 'app_mention', channel: 'C1', ts: '1.000001', text: '<@UBOT> Hi', user: 'U1' },
     }),
     'application/json',
   );

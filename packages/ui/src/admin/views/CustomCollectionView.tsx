@@ -25,6 +25,7 @@ export async function CustomCollectionView(input: AdminViewServerProps) {
   if (view.shell === false) {
     redirectRecordParam({
       collectionConfig: props.collectionConfig!,
+      collections: props.initPageResult.req.payload.config.collections,
       record: props.initPageResult.req.query?.record,
       redirect: (path) =>
         props.server.redirect(

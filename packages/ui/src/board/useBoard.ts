@@ -4,7 +4,17 @@ import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core'
 import type { OptionColor } from '@frogbotai/protocol';
 import { useEffect, useRef, useState } from 'react';
 
-export type BoardColumn = { color?: OptionColor; key: string; label: string; value?: unknown };
+import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
+import type { BoardColumnInfo } from './ColumnHeader.js';
+
+export type BoardColumn = {
+  color?: OptionColor;
+  key: string;
+  kind?: BoardColumnInfo['kind'];
+  label: string;
+  user?: BoardColumnInfo['user'];
+  value?: unknown;
+};
 
 export type BoardMove<T> = {
   after?: T;
@@ -14,9 +24,55 @@ export type BoardMove<T> = {
   to: string | null;
 };
 
-export type BoardPlacement = { height: number; index: number; key: string };
+/**
+ * Where a dragged card would land: `index` in column `key`, or `-1` for anywhere in the column
+ * (a sorted board, where the sort decides). `header` marks a drop on the column's header.
+ */
+export type BoardPlacement = { header?: boolean; height: number; index: number; key: string };
 
-export type BoardDropData = { indexAt?: (clientY: number) => number };
+export type BoardDropData = { header?: boolean; indexAt?: (clientY: number) => number };
+
+const HEADER_SUFFIX = ':header';
+
+/** The droppable id of a column's header: a drop there puts the card at the top. */
+export const boardHeaderId = (key: string) => `${key}${HEADER_SUFFIX}`;
+
+/** How long the pointer rests in a sorted card's own column before the "switch to Manual" hint. */
+export const BOARD_SORTED_HINT_DELAY = 600;
+
+/**
+ * Where a card dragged over column `key` would land, or `null` for nowhere. A sorted board
+ * (`allowReorder` false) takes the whole column (`index: -1`) and refuses its own column.
+ */
+export function resolveBoardPlacement({
+  allowReorder,
+  blocked,
+  columnLength,
+  header,
+  height,
+  index,
+  key,
+  sameColumn,
+  sourceIndex,
+}: {
+  allowReorder: boolean;
+  blocked: boolean;
+  columnLength: number;
+  header?: boolean;
+  height: number;
+  /** The pointer's index in the column, when the column can tell. */
+  index?: number;
+  key: string;
+  sameColumn: boolean;
+  sourceIndex: number;
+}): BoardPlacement | null {
+  if (!sameColumn && blocked) return null;
+  if (!allowReorder) return sameColumn ? null : { height, index: -1, key };
+  const at = header ? 0 : (index ?? columnLength);
+  if (sameColumn && isBoardNoopDrop({ index: at, sourceIndex })) return null;
+
+  return header ? { header, height, index: at, key } : { height, index: at, key };
+}
 
 export function resolveBoardDrop<T>({
   activeId,
@@ -53,6 +109,8 @@ export function isBoardNoopDrop({
 }
 
 export type UseBoardProps<T> = {
+  /** Columns a dragged card can't go to, with the reason shown while dragging: `{ '': 'Status is required' }`. */
+  blocked?: Record<string, string>;
   columns: BoardColumn[];
   getId: (row: T) => string;
   groupBy: (row: T) => string | null | undefined;
@@ -114,7 +172,10 @@ export function resolveBoardTarget<T>({
 }): string | null {
   if (overId === null) return null;
   const overRow = rows.find((candidate) => getId(candidate) === overId);
-  if (!overRow) return overId;
+  if (!overRow) {
+    return overId.endsWith(HEADER_SUFFIX) ? overId.slice(0, -HEADER_SUFFIX.length) : overId;
+  }
+
   const id = getId(overRow);
   const group = Object.prototype.hasOwnProperty.call(groupOverrides, id)
     ? groupOverrides[id]
@@ -123,15 +184,34 @@ export function resolveBoardTarget<T>({
   return group ?? '';
 }
 
-function pointerY({ activatorEvent, delta }: Pick<DragMoveEvent, 'activatorEvent' | 'delta'>) {
-  const event = activatorEvent as { clientY?: number; touches?: { clientY: number }[] } | null;
-  const start = event?.clientY ?? event?.touches?.[0]?.clientY;
+type Point = { clientX: number; clientY: number };
 
-  return start === undefined ? undefined : start + delta.y;
+/** Where the pointer is now: where the drag started plus how far it moved. */
+export function boardPointer({
+  activatorEvent,
+  delta,
+}: Pick<DragMoveEvent, 'activatorEvent' | 'delta'>): { x: number; y: number } | undefined {
+  const event = activatorEvent as (Partial<Point> & { touches?: Point[] }) | null;
+  const start = event?.touches?.[0] ?? event;
+  if (start?.clientX === undefined || start.clientY === undefined) return undefined;
+
+  return { x: start.clientX + delta.x, y: start.clientY + delta.y };
+}
+
+/** Where the sorted-board hint goes: under the lifted card, or under the pointer when the card's rect isn't known. */
+export function hintSpot(
+  active: Pick<DragMoveEvent['active'], 'rect'>,
+  pointer: { x: number; y: number } | undefined,
+): { x: number; y: number } | undefined {
+  const card = active.rect?.current?.translated;
+  if (card) return { x: card.left, y: card.bottom + 8 };
+
+  return pointer && { x: pointer.x + 14, y: pointer.y + 18 };
 }
 
 export function useBoard<T>({
   allowReorder = false,
+  blocked = {},
   columns,
   getId,
   groupBy,
@@ -139,19 +219,20 @@ export function useBoard<T>({
   rows,
   uncategorizedLabel = 'Uncategorized',
 }: UseBoardProps<T>) {
-  const [currentRows, setCurrentRows] = useState(rows);
-  const [groupOverrides, setGroupOverrides] = useState<Record<string, string | null>>({});
   const [orderOverrides, setOrderOverrides] = useState<Record<string, string[]>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeHeight, setActiveHeight] = useState(0);
   const [placement, setPlacement] = useState<BoardPlacement | null>(null);
   const placementRef = useRef<BoardPlacement | null>(null);
-
-  useEffect(() => {
-    setCurrentRows(rows);
-    setGroupOverrides({});
-    setOrderOverrides({});
-  }, [rows]);
+  const [hint, setHint] = useState<{ x: number; y: number } | null>(null);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hintPoint = useRef<{ x: number; y: number } | null>(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const { overrides: groupOverrides, run } = usePendingOverrides<T, string | null>({
+    getId,
+    items: rows,
+    matches: (row, group) => (groupBy(row) ?? null) === group,
+  });
 
   const grouped = groupBoardRows({
     columns,
@@ -159,22 +240,50 @@ export function useBoard<T>({
     groupBy,
     groupOverrides,
     orderOverrides,
-    rows: currentRows,
+    rows,
     uncategorizedLabel,
   });
 
   const resolveTarget = (overId: string | null) =>
-    resolveBoardTarget({ getId, groupBy, groupOverrides, overId, rows: currentRows });
+    resolveBoardTarget({ getId, groupBy, groupOverrides, overId, rows });
 
   const place = (next: BoardPlacement | null) => {
     placementRef.current = next;
     setPlacement(next);
   };
 
+  const clearHint = () => {
+    clearTimeout(hintTimer.current);
+    hintTimer.current = undefined;
+    hintPoint.current = null;
+    setHint(null);
+  };
+
+  const showHintAt = (point: { x: number; y: number } | undefined) => {
+    if (!point) return;
+    if (hintPoint.current && !hintTimer.current) setHint(point);
+    hintPoint.current = point;
+
+    hintTimer.current ??= setTimeout(() => {
+      hintTimer.current = undefined;
+      setHint(hintPoint.current);
+    }, BOARD_SORTED_HINT_DELAY);
+  };
+
+  useEffect(() => () => clearTimeout(hintTimer.current), []);
+
+  useEffect(() => {
+    if (flashId === null) return;
+    const timer = setTimeout(() => setFlashId(null), 1200);
+
+    return () => clearTimeout(timer);
+  }, [flashId]);
+
   const reset = () => {
     setActiveId(null);
     setActiveHeight(0);
     place(null);
+    clearHint();
   };
 
   const onDragStart = ({ active }: DragStartEvent) => {
@@ -185,19 +294,29 @@ export function useBoard<T>({
 
   const onDragMove = ({ activatorEvent, active, delta, over }: DragMoveEvent) => {
     const key = over ? resolveTarget(String(over.id)) : null;
-    if (key === null) return place(null);
     const id = String(active.id);
-    const sameColumn = key === resolveTarget(id);
-    if (sameColumn && !allowReorder) return place(null);
-    const column = grouped.find((candidate) => candidate.key === key);
-    const columnRows = column?.rows ?? [];
-    const y = pointerY({ activatorEvent, delta });
-    const indexAt = (over?.data.current as BoardDropData | undefined)?.indexAt;
-    const index = !allowReorder || y === undefined || !indexAt ? columnRows.length : indexAt(y);
-    const sourceIndex = columnRows.findIndex((row) => getId(row) === id);
-    if (sameColumn && isBoardNoopDrop({ index, sourceIndex })) return place(null);
+    const sameColumn = key !== null && key === resolveTarget(id);
+    const point = boardPointer({ activatorEvent, delta });
+    if (sameColumn && !allowReorder) showHintAt(hintSpot(active, point));
+    else if (hintPoint.current) clearHint();
+    if (key === null) return place(null);
+    const columnRows = grouped.find((candidate) => candidate.key === key)?.rows ?? [];
+    const data = over?.data.current as BoardDropData | undefined;
     const rect = active.rect.current.initial ?? active.rect.current.translated;
-    place({ height: rect?.height ?? 140, index, key });
+
+    place(
+      resolveBoardPlacement({
+        allowReorder,
+        blocked: blocked[key] !== undefined,
+        columnLength: columnRows.length,
+        header: data?.header,
+        height: rect?.height ?? 140,
+        index: point && data?.indexAt ? data.indexAt(point.y) : undefined,
+        key,
+        sameColumn,
+        sourceIndex: columnRows.findIndex((row) => getId(row) === id),
+      }),
+    );
   };
 
   const onDragCancel = reset;
@@ -205,10 +324,11 @@ export function useBoard<T>({
     const dropped = placementRef.current;
     reset();
     if (!over) return;
-    const row = currentRows.find((candidate) => getId(candidate) === String(active.id));
+    const row = rows.find((candidate) => getId(candidate) === String(active.id));
     if (!row) return;
-    const from = groupBy(row) ?? null;
+    const from = resolveTarget(getId(row)) || null;
     const to = resolveTarget(String(over.id)) || null;
+    if (from !== to && blocked[to ?? ''] !== undefined) return;
     if (from === to && (!allowReorder || !dropped)) return;
     const id = getId(row);
     const targetColumn = grouped.find(({ key }) => key === (to ?? ''));
@@ -216,38 +336,23 @@ export function useBoard<T>({
     const { after, before, order } = resolveBoardDrop({
       activeId: id,
       getId,
-      index: dropped?.key === (to ?? '') ? dropped.index : targetRows.length,
+      index: dropped?.key === (to ?? '') && dropped.index >= 0 ? dropped.index : targetRows.length,
       rows: targetRows,
     });
 
-    setGroupOverrides((value) => ({ ...value, [id]: to }));
     setOrderOverrides((value) => ({ ...value, [to ?? '']: order }));
-    try {
-      await onMove?.({ after, before, from, row, to });
-    } catch (error) {
-      setGroupOverrides((value) => {
-        const next = { ...value };
-        delete next[id];
-
-        return next;
-      });
-
-      setOrderOverrides((value) => {
-        const next = { ...value };
-        delete next[to ?? ''];
-
-        return next;
-      });
-
-      throw error;
-    }
+    const saved = await run(id, to, () => onMove?.({ after, before, from, row, to }));
+    setOrderOverrides(({ [to ?? '']: _settled, ...rest }) => rest);
+    if (saved && !allowReorder) setFlashId(id);
   };
 
   return {
     activeHeight,
     activeId,
     columns: grouped,
-    handlers: { onDragCancel, onDragEnd, onDragMove, onDragStart },
+    flashId,
+    handlers: { onDragCancel, onDragEnd, onDragMove, onDragOver: onDragMove, onDragStart },
+    hint,
     placement,
   };
 }

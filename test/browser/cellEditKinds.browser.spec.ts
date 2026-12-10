@@ -122,7 +122,9 @@ test('read-only, denied, generated and hasMany cells stay plain', async ({ page 
 
   await expect(cell(page, title, 'budget')).toHaveAttribute('data-cell-edit', 'budget');
 
-  for (const column of ['title', 'number', 'locked', 'secret', 'tags']) {
+  await expect(cell(page, title, 'title')).toHaveAttribute('data-cell-edit-click', 'false');
+
+  for (const column of ['number', 'locked', 'secret', 'tags']) {
     await expect(cell(page, title, column)).not.toHaveAttribute('data-cell-edit');
   }
 
@@ -239,4 +241,38 @@ test('a field whose update access denies this record stays plain', async ({ page
   const archived = page.locator('tbody tr', { hasText: title }).filter({ hasNotText: 'live' });
 
   await expect(archived.locator('td.cell-note')).not.toHaveAttribute('data-cell-edit');
+});
+
+test('inlineAdd: false hides the add rows, which another list keeps', async ({ page }) => {
+  const title = `No add ${stamp()}`;
+
+  await create(page, cellKindsSlug, { title });
+  await open(page, cellKindsSlug, title);
+  await expect(cell(page, title, 'budget')).toBeVisible();
+  await expect(page.locator('.fb-list-add')).toHaveCount(0);
+
+  await create(page, cellDraftsSlug, { title });
+  await open(page, cellDraftsSlug, title);
+  await expect(page.getByRole('button', { name: /^Add / })).toBeVisible();
+});
+
+test("a new row takes the value the view's config filter fixes", async ({ page }) => {
+  const title = `Starred ${stamp()}`;
+
+  await page.goto(`/collections/${cellDraftsSlug}`);
+  await page.getByRole('button', { name: /^Add / }).click();
+  await page.keyboard.type(title);
+  await page.keyboard.press('Enter');
+
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        `/api/${cellDraftsSlug}?draft=true&where[title][equals]=${encodeURIComponent(title)}`,
+      );
+
+      const { docs } = (await response.json()) as { docs: { note?: string }[] };
+
+      return docs[0]?.note;
+    })
+    .toBe('starred');
 });

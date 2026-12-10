@@ -170,7 +170,7 @@ The response names its turn in the `X-FrogBot-Turn-Id` header, and its first par
 
 It needs the same access as sending a message to the chat. It answers `202` with `{ "status": "stopping", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`, and the turn stops within about a second. Its reply keeps every saved step, and the call it cut off is marked stopped. When that turn has already ended, or another turn replaced it, the endpoint answers `409` with `code: "turn.not-running"` and `data.currentTurnId`, the turn running now or `null`, so a late Stop never ends the next turn.
 
-A stopped turn doesn't start the chat's queued messages. They wait until the person sends a new message or removes them. The chat UI's Stop button calls this endpoint, then stops reading.
+A stopped turn doesn't start the messages queued before the Stop. They wait until the person sends a new message or removes them. A message sent after the Stop, while the stopped turn is still finishing, runs as soon as it ends, and the held messages follow it. The chat UI's Stop button calls this endpoint, then stops reading.
 
 ## Pick up a reply in another tab
 
@@ -237,7 +237,7 @@ A running turn holds a lease that is renewed while the agent works. If the proce
 ## Limitations
 
 - FrogBot does not guarantee exactly-once side effects. If a process stops between a tool's execution and the next checkpoint, that step is not saved, and the tool can run again if a later turn repeats the call.
-- Queued messages are promoted when a turn ends, unless it was stopped. A message queued behind a turn that was interrupted by a crash runs after the next turn in that chat ends.
+- Queued messages are promoted when a turn ends. A stopped turn promotes only a message sent after the Stop. A message queued behind a turn that was interrupted by a crash runs after the next turn in that chat ends.
 - The chat UI shows a promoted turn when it has been saved. It does not stream a promoted turn live into an open chat, and a tab only notices a turn started elsewhere when it reloads. A tab that reopens a chat whose turn is still running [replays it](#pick-up-a-reply-in-another-tab) and follows it live.
 - A reply that continues a paused message after its process stopped can't be replayed, because the earlier part of its log is gone. Reconnecting gets `204`, and the reply appears when it is saved.
 - A `clientNonce` protects a retry sent after the first send reached the server. Two sends with the same nonce that arrive at the same moment can both run.

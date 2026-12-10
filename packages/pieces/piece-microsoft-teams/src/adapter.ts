@@ -14,7 +14,23 @@ type QuestionAction = { actionId: string; value: string };
 
 type ResponderProfile = { email?: string; fullName?: string };
 
+type ThreadIdParts = Parameters<TeamsAdapter['encodeThreadId']>[0];
+
 export class FrogBotTeamsAdapter extends TeamsAdapter {
+  /**
+   * Keeps the thread id rule of `@chat-adapter/teams` 4.40, which stored subscriptions,
+   * conversations and question cards are keyed on: the type suffix is added only when the
+   * DM flag disagrees with the `19:` prefix. 4.45 also suffixes `@thread.skype` channels.
+   */
+  override encodeThreadId({ conversationId, conversationType, serviceUrl }: ThreadIdParts): string {
+    const id = `teams:${base64url(conversationId)}:${base64url(serviceUrl)}`;
+    const needsType =
+      conversationType !== undefined &&
+      (conversationType === 'personal') === conversationId.startsWith('19:');
+
+    return needsType ? `${id}:${conversationType}` : id;
+  }
+
   async sendAdaptiveCard({
     card,
     threadId,
@@ -64,7 +80,7 @@ export class FrogBotTeamsAdapter extends TeamsAdapter {
 
     void this.chat.processAction(
       { ...action, user, messageId, threadId, adapter: this, raw: activity },
-      this.bridgeAdapter.getWebhookOptions(activity.id),
+      this.bridgeAdapter.getWebhookOptions(),
     );
   }
 
@@ -104,6 +120,10 @@ export class FrogBotTeamsAdapter extends TeamsAdapter {
       return null;
     }
   }
+}
+
+function base64url(value: string): string {
+  return Buffer.from(value).toString('base64url');
 }
 
 function questionAction(value: unknown): QuestionAction | null {

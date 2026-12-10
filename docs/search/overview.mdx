@@ -60,6 +60,7 @@ export const Articles: CollectionConfig = {
 - **An index with both `lexical` and `vector` supports hybrid search.** A query that supplies both text and a vector runs in hybrid mode, which combines the two rankings with the configured reciprocal rank fusion (`rrf`).
 - **Your application supplies query vectors.** Stored vectors come from your application too, or from [`embedFrom`](/fields/vector#embed-on-save), which fills a vector field from the record's text on save.
 - **The adapter creates the native indexes** as part of the database schema.
+- **The first `lexical` index also drives the admin's search boxes.** The list, board, calendar, timeline, gallery and Cmd+K match its fields and `useAsTitle`, and add its ranked matches. Views have no search option of their own. See [Search](/configuration/collections#search).
 
 ### Index options
 
