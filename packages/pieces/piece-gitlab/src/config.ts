@@ -25,6 +25,16 @@ export const gitlabOptions = z.object({
       description: 'The whsec_ signing token generated on a GitLab webhook.',
       secret: true,
     }),
+  botUsername: z.string().min(1).optional().meta({
+    label: 'Bot username',
+    description:
+      'The GitLab username people mention to talk to the agent. Read from the token when unset.',
+  }),
+  botUserId: z.coerce.number().int().positive().optional().meta({
+    label: 'Bot user ID',
+    description:
+      "The bot user's numeric ID, so the channel ignores its own comments. Read from the token when unset.",
+  }),
 });
 
 export type GitlabOptions = z.output<typeof gitlabOptions>;
