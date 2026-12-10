@@ -38,7 +38,7 @@ const turn = vi.hoisted(() => ({
 vi.mock('../../../../packages/frogbot/src/chat/turn/state.js', () => ({
   claimTurn: turn.claimTurn,
   holdTurn: turn.holdTurn,
-  isStopRequested: () => Promise.resolve(false),
+  findStopRequestedAt: () => Promise.resolve(undefined),
   releaseTurn: turn.releaseTurn,
 }));
 
