@@ -2599,15 +2599,24 @@ importers:
       '@frogbotai/next':
         specifier: workspace:*
         version: link:../../packages/next
+      '@frogbotai/piece-brave-search':
+        specifier: workspace:*
+        version: link:../../packages/pieces/piece-brave-search
       '@frogbotai/plugin-ai-policy':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-ai-policy
+      '@frogbotai/plugin-api-keys':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-api-keys
       '@frogbotai/plugin-audit-log':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-audit-log
       '@frogbotai/plugin-comments':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-comments
+      '@frogbotai/plugin-deep-research':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-deep-research
       '@frogbotai/plugin-dojo':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-dojo
@@ -2617,6 +2626,9 @@ importers:
       '@frogbotai/plugin-import-export':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-import-export
+      '@frogbotai/plugin-mcp':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-mcp
       '@frogbotai/plugin-notifications':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-notifications

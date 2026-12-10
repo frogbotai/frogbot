@@ -139,19 +139,20 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_1D91C94D".
+ * via the `definition` "LexicalNodes_A15D9294".
  */
-export type LexicalNodes_1D91C94D =
+export type LexicalNodes_A15D9294 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_1D91C94D>
+  | SerializedParagraphNode<LexicalNodes_A15D9294>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
-  | SerializedQuoteNode<LexicalNodes_1D91C94D>
+  | SerializedUploadNode<'frogbot-chat-assets'>
+  | SerializedQuoteNode<LexicalNodes_A15D9294>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -171,16 +172,21 @@ export type LexicalNodes_1D91C94D =
       | 'folders'
       | 'drive-pending'
       | 'drive-marks'
+      | 'chats'
+      | 'messages'
+      | 'frogbot-chat-turns'
+      | 'frogbot-chat-artifacts'
       | 'usage-logs'
       | 'frogbot-waitpoints'
+      | 'frogbot-memories'
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_1D91C94D, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_1D91C94D, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_1D91C94D>
-  | SerializedListItemNode<LexicalNodes_1D91C94D>
-  | SerializedHeadingNode<LexicalNodes_1D91C94D>;
+  | SerializedAutoLinkNode<LexicalNodes_A15D9294, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A15D9294, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A15D9294>
+  | SerializedListItemNode<LexicalNodes_A15D9294>
+  | SerializedHeadingNode<LexicalNodes_A15D9294>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -222,8 +228,14 @@ export interface Config {
     folders: Folder;
     'drive-pending': DrivePending;
     'drive-marks': DriveMark;
+    chats: Chat;
+    messages: Message;
+    'frogbot-chat-assets': FrogBotChatAsset;
+    'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
+    'frogbot-memories': FrogBotMemory;
     'frogbot-autonumbers': FrogBotAutonumber;
     'frogbot-autonumber-keys': FrogBotAutonumberKey;
   };
@@ -268,8 +280,14 @@ export interface Config {
     folders: FoldersSelect;
     'drive-pending': DrivePendingSelect;
     'drive-marks': DriveMarksSelect;
+    chats: ChatsSelect;
+    messages: MessagesSelect;
+    'frogbot-chat-assets': FrogBotChatAssetsSelect;
+    'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
+    'frogbot-memories': FrogBotMemoriesSelect;
     'frogbot-autonumbers': FrogBotAutonumbersSelect;
     'frogbot-autonumber-keys': FrogBotAutonumberKeysSelect;
   };
@@ -420,6 +438,10 @@ export interface Client {
   country?: string | null;
   taxId?: string | null;
   paymentTerms?: ('on-receipt' | 'net-15' | 'net-30' | 'net-60') | null;
+  /**
+   * What the studio bills per hour. The assistant drafts invoices at this rate. (decimal amount in USD, in whole units, not minor units such as cents)
+   */
+  hourlyRate?: number | null;
   notes?: string | null;
   contacts?: {
     docs?: (number | Contact)[];
@@ -891,7 +913,7 @@ export interface Update {
   project: number | Project;
   health?: ('on-track' | 'at-risk' | 'off-track') | null;
   author?: (number | null) | User;
-  body?: LexicalRichText<LexicalNodes_1D91C94D> | null;
+  body?: LexicalRichText<LexicalNodes_A15D9294> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -940,7 +962,7 @@ export interface Playbook {
   id: number;
   title: string;
   category?: ('sales' | 'delivery' | 'design' | 'operations' | 'people') | null;
-  body?: LexicalRichText<LexicalNodes_1D91C94D> | null;
+  body?: LexicalRichText<LexicalNodes_A15D9294> | null;
   bodyText?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -1151,7 +1173,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_1D91C94D> | null;
+  body_0?: LexicalRichText<LexicalNodes_A15D9294> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -1217,11 +1239,149 @@ export interface DriveMark {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chats".
+ */
+export interface Chat {
+  id: number;
+  title?: string | null;
+  user?: (number | null) | User;
+  agent?: string | null;
+  parentChat?: (number | null) | Chat;
+  kind?: 'consult' | null;
+  channel?: string | null;
+  externalId?: string | null;
+  channelKey?: string | null;
+  channelThread?: import('frogbot').ChannelThreadReference;
+  channelLabel?: string | null;
+  lastMessageAt?: string | null;
+  autoApprove?: boolean | null;
+  instructions?: import('frogbot').ChatBaseline;
+  todos?: import('frogbot/tools').TodoItem[];
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages".
+ */
+export interface Message {
+  id: string;
+  chat: number | Chat;
+  role: 'user' | 'assistant' | 'system';
+  parts: import('frogbot').UIMessage['parts'];
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  text?: string | null;
+  summaries?: Record<string, string>;
+  status?: ('active' | 'queued') | null;
+  delivery?: ('queue' | 'steer') | null;
+  model?: string | null;
+  reasoning?: string | null;
+  author?: import('frogbot').TurnActor;
+  settlements?: Record<string, import('frogbot').ClientToolSettlement>;
+  context?: import('frogbot').TurnContext;
+  version?: number | null;
+  usage?: {
+    inputTokens?: number | null;
+    outputTokens?: number | null;
+    totalTokens?: number | null;
+    reasoningTokens?: number | null;
+    cachedInputTokens?: number | null;
+    lastStepInputTokens?: number | null;
+    model?: string | null;
+    provider?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-assets".
+ */
+export interface FrogBotChatAsset {
+  id: number;
+  owner?: (number | null) | User;
+  chat?: (number | null) | Chat;
+  sha256?: string | null;
+  text?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turns".
+ */
+export interface FrogBotChatTurn {
+  id: string;
+  state: 'idle' | 'running' | 'awaiting';
+  attempt?: string | null;
+  leaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts".
+ */
+export interface FrogBotChatArtifact {
+  id: number;
+  kind: string;
+  title?: string | null;
+  content?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  chat: number | Chat;
+  revision?: number | null;
+  updatedBy?: ('agent' | 'person') | null;
+  assets?: (number | FrogBotChatAsset)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs".
  */
 export interface UsageLog {
   id: number;
   user?: (number | null) | User;
+  chat?: (number | null) | Chat;
   requestId: string;
   runId?: string | null;
   model: string;
@@ -1278,6 +1438,22 @@ export interface FrogBotWaitpoint {
   dispatched: boolean;
   dispatchOwner?: string | null;
   dispatchLeaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-memories".
+ */
+export interface FrogBotMemory {
+  id: number;
+  bucket: string;
+  scope: string;
+  key?: string | null;
+  slot: string;
+  text: string;
+  fingerprint: string;
+  pinned: boolean;
   updatedAt: string;
   createdAt: string;
 }
@@ -1405,6 +1581,7 @@ export interface ClientsSelect {
   country?: boolean;
   taxId?: boolean;
   paymentTerms?: boolean;
+  hourlyRate?: boolean;
   notes?: boolean;
   contacts?: boolean;
   deals?: boolean;
@@ -1874,10 +2051,133 @@ export interface DriveMarksSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chats_select".
+ */
+export interface ChatsSelect {
+  title?: boolean;
+  user?: boolean;
+  agent?: boolean;
+  parentChat?: boolean;
+  kind?: boolean;
+  channel?: boolean;
+  externalId?: boolean;
+  channelKey?: boolean;
+  channelThread?: boolean;
+  channelLabel?: boolean;
+  lastMessageAt?: boolean;
+  autoApprove?: boolean;
+  instructions?: boolean;
+  todos?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  deletedAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages_select".
+ */
+export interface MessagesSelect {
+  id?: boolean;
+  chat?: boolean;
+  role?: boolean;
+  parts?: boolean;
+  metadata?: boolean;
+  text?: boolean;
+  summaries?: boolean;
+  status?: boolean;
+  delivery?: boolean;
+  model?: boolean;
+  reasoning?: boolean;
+  author?: boolean;
+  settlements?: boolean;
+  context?: boolean;
+  version?: boolean;
+  usage?:
+    | boolean
+    | {
+        inputTokens?: boolean;
+        outputTokens?: boolean;
+        totalTokens?: boolean;
+        reasoningTokens?: boolean;
+        cachedInputTokens?: boolean;
+        lastStepInputTokens?: boolean;
+        model?: boolean;
+        provider?: boolean;
+      };
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  deletedAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-assets_select".
+ */
+export interface FrogBotChatAssetsSelect {
+  owner?: boolean;
+  chat?: boolean;
+  sha256?: boolean;
+  text?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  url?: boolean;
+  thumbnailURL?: boolean;
+  filename?: boolean;
+  mimeType?: boolean;
+  filesize?: boolean;
+  width?: boolean;
+  height?: boolean;
+  _stored?: boolean;
+  _transforms?: boolean;
+  original?:
+    | boolean
+    | {
+        filename?: boolean;
+        url?: boolean;
+        mimeType?: boolean;
+        filesize?: boolean;
+        width?: boolean;
+        height?: boolean;
+        prefix?: boolean;
+        _objectKey?: boolean;
+        _stored?: boolean;
+      };
+  focalX?: boolean;
+  focalY?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turns_select".
+ */
+export interface FrogBotChatTurnsSelect {
+  id?: boolean;
+  state?: boolean;
+  attempt?: boolean;
+  leaseUntil?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts_select".
+ */
+export interface FrogBotChatArtifactsSelect {
+  kind?: boolean;
+  title?: boolean;
+  content?: boolean;
+  chat?: boolean;
+  revision?: boolean;
+  updatedBy?: boolean;
+  assets?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs_select".
  */
 export interface UsageLogsSelect {
   user?: boolean;
+  chat?: boolean;
   requestId?: boolean;
   runId?: boolean;
   model?: boolean;
@@ -1912,6 +2212,21 @@ export interface FrogBotWaitpointsSelect {
   dispatched?: boolean;
   dispatchOwner?: boolean;
   dispatchLeaseUntil?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-memories_select".
+ */
+export interface FrogBotMemoriesSelect {
+  bucket?: boolean;
+  scope?: boolean;
+  key?: boolean;
+  slot?: boolean;
+  text?: boolean;
+  fingerprint?: boolean;
+  pinned?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -1983,6 +2298,7 @@ export interface CollectionQueryWidget {
       | 'audit-logs'
       | 'comments'
       | 'folders'
+      | 'chats'
       | 'usage-logs';
     where?:
       | {
@@ -2026,6 +2342,7 @@ export interface ActivityWidget {
           | 'audit-logs'
           | 'comments'
           | 'folders'
+          | 'chats'
           | 'usage-logs'
         )[]
       | null;
@@ -2352,7 +2669,10 @@ export interface LexicalRichText<TNode> {
 
 declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
-    agents: {};
+    agents: {
+      assistant: unknown;
+      general: unknown;
+    };
     models:
       | 'openai/gpt-4o-mini-transcribe'
       | 'openai/gpt-4o-transcribe'

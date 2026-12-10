@@ -1,8 +1,16 @@
 import type { CollectionConfig } from 'frogbot';
-import { colorField, phoneField, ratingField, urlField } from 'frogbot';
+import {
+  colorField,
+  moneyField,
+  phoneField,
+  ratingField,
+  urlField,
+} from 'frogbot';
 
-import { dayOnly } from '../options';
-import { teamAccess } from '../roles';
+import { moneyFieldAccess, teamAccess } from '../roles';
+import { dayOnly } from './options';
+
+const hourlyRate = moneyField({ name: 'hourlyRate', currency: 'USD', min: 0 });
 
 /** A company the studio works for, with everything that hangs off it on its page. */
 export const Clients: CollectionConfig = {
@@ -101,6 +109,15 @@ export const Clients: CollectionConfig = {
         { label: 'Net 30', value: 'net-30' },
         { label: 'Net 60', value: 'net-60' },
       ],
+    },
+    {
+      ...hourlyRate,
+      access: moneyFieldAccess,
+      admin: {
+        ...hourlyRate.admin,
+        description:
+          'What the studio bills per hour. The assistant drafts invoices at this rate.',
+      },
     },
     { name: 'notes', type: 'textarea' },
     { name: 'contacts', type: 'join', collection: 'contacts', on: 'client' },

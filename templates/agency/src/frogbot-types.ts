@@ -139,20 +139,20 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_97AFC74E".
+ * via the `definition` "LexicalNodes_7C319824".
  */
-export type LexicalNodes_97AFC74E =
+export type LexicalNodes_7C319824 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_97AFC74E>
+  | SerializedParagraphNode<LexicalNodes_7C319824>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
   | SerializedUploadNode<'frogbot-chat-assets'>
-  | SerializedQuoteNode<LexicalNodes_97AFC74E>
+  | SerializedQuoteNode<LexicalNodes_7C319824>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -165,6 +165,9 @@ export type LexicalNodes_97AFC74E =
       | 'updates'
       | 'playbooks'
       | 'users'
+      | 'api-keys'
+      | 'usage-logs'
+      | 'deep-research-runs'
       | 'plugin-ai-policy-spend'
       | 'audit-logs'
       | 'notifications'
@@ -176,16 +179,16 @@ export type LexicalNodes_97AFC74E =
       | 'messages'
       | 'frogbot-chat-turns'
       | 'frogbot-chat-artifacts'
-      | 'usage-logs'
       | 'frogbot-waitpoints'
+      | 'frogbot-memories'
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_97AFC74E, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_97AFC74E, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_97AFC74E>
-  | SerializedListItemNode<LexicalNodes_97AFC74E>
-  | SerializedHeadingNode<LexicalNodes_97AFC74E>;
+  | SerializedAutoLinkNode<LexicalNodes_7C319824, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_7C319824, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_7C319824>
+  | SerializedListItemNode<LexicalNodes_7C319824>
+  | SerializedHeadingNode<LexicalNodes_7C319824>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -220,6 +223,9 @@ export interface Config {
     media: Media;
     exports: Export;
     imports: Import;
+    'api-keys': ApiKey;
+    'usage-logs': UsageLog;
+    'deep-research-runs': DeepResearchRun;
     'plugin-ai-policy-spend': PluginAiPolicySpend;
     'audit-logs': AuditLog;
     notifications: Notification;
@@ -232,8 +238,8 @@ export interface Config {
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
     'frogbot-chat-artifacts': FrogBotChatArtifact;
-    'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
+    'frogbot-memories': FrogBotMemory;
     'frogbot-autonumbers': FrogBotAutonumber;
     'frogbot-autonumber-keys': FrogBotAutonumberKey;
   };
@@ -271,6 +277,9 @@ export interface Config {
     media: MediaSelect;
     exports: ExportsSelect;
     imports: ImportsSelect;
+    'api-keys': ApiKeysSelect;
+    'usage-logs': UsageLogsSelect;
+    'deep-research-runs': DeepResearchRunsSelect;
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
     'audit-logs': AuditLogsSelect;
     notifications: NotificationsSelect;
@@ -283,8 +292,8 @@ export interface Config {
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
     'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
-    'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
+    'frogbot-memories': FrogBotMemoriesSelect;
     'frogbot-autonumbers': FrogBotAutonumbersSelect;
     'frogbot-autonumber-keys': FrogBotAutonumberKeysSelect;
   };
@@ -307,6 +316,7 @@ export interface Config {
     tasks: {
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
+      'deep-research': TaskDeepResearch;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'drive-recompute': TaskDriveRecompute;
       'drive-backfill': TaskDriveBackfill;
@@ -435,6 +445,10 @@ export interface Client {
   country?: string | null;
   taxId?: string | null;
   paymentTerms?: ('on-receipt' | 'net-15' | 'net-30' | 'net-60') | null;
+  /**
+   * What the studio bills per hour. The assistant drafts invoices at this rate. (decimal amount in USD, in whole units, not minor units such as cents)
+   */
+  hourlyRate?: number | null;
   notes?: string | null;
   contacts?: {
     docs?: (number | Contact)[];
@@ -617,6 +631,79 @@ export interface PluginAiPolicySpend {
   period: string;
   amount: number;
   user?: (number | null) | User;
+  apiKey?: (number | null) | ApiKey;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "api-keys".
+ */
+export interface ApiKey {
+  id: number;
+  name: string;
+  owner: number | User;
+  prefix: string;
+  tokenHash: string;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+  /**
+   * The key stops working at this time. Empty when it never expires.
+   */
+  expiresAt?: string | null;
+  /**
+   * Requests made with this key can mint and rotate keys no broader than it.
+   */
+  canMint?: boolean | null;
+  /**
+   * The key that minted this one. Empty when a signed-in session did.
+   */
+  mintedBy?: (number | null) | ApiKey;
+  /**
+   * Decimal amount in USD, in whole units, not minor units such as cents
+   */
+  totalCostUSD?: number | null;
+  models?:
+    | (
+        | 'openai/gpt-4o-mini-transcribe'
+        | 'openai/gpt-4o-transcribe'
+        | 'openai/gpt-5.2'
+        | 'openai/gpt-5.2-pro'
+        | 'openai/gpt-5.4'
+        | 'openai/gpt-5.4-mini'
+        | 'openai/gpt-5.4-pro'
+        | 'openai/gpt-5.5'
+        | 'openai/gpt-5.5-pro'
+        | 'openai/gpt-5.6'
+        | 'openai/gpt-5.6-luna'
+        | 'openai/gpt-5.6-sol'
+        | 'openai/gpt-5.6-terra'
+        | 'openai/gpt-6-astra'
+        | 'openai/gpt-6-astra-healthcare'
+        | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-sol'
+        | 'openai/gpt-6.1-sol'
+        | 'openai/gpt-6.1-sol-healthcare'
+        | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.2-astra'
+        | 'openai/gpt-6.2-astra-healthcare'
+        | 'openai/gpt-6.2-sol'
+        | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/text-embedding-3-large'
+        | 'openai/text-embedding-3-small'
+        | 'openai/text-embedding-ada-002'
+        | 'openai/whisper-1'
+      )[]
+    | null;
+  /**
+   * Decimal amount in USD, in whole units, not minor units such as cents
+   */
+  monthlyBudget?: number | null;
+  spendCounter?: (number | null) | PluginAiPolicySpend;
+  /**
+   * Decimal amount in USD, in whole units, not minor units such as cents
+   */
+  spendThisPeriodUSD?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -906,7 +993,7 @@ export interface Update {
   project: number | Project;
   health?: ('on-track' | 'at-risk' | 'off-track') | null;
   author?: (number | null) | User;
-  body?: LexicalRichText<LexicalNodes_97AFC74E> | null;
+  body?: LexicalRichText<LexicalNodes_7C319824> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -955,7 +1042,7 @@ export interface Playbook {
   id: number;
   title: string;
   category?: ('sales' | 'delivery' | 'design' | 'operations' | 'people') | null;
-  body?: LexicalRichText<LexicalNodes_97AFC74E> | null;
+  body?: LexicalRichText<LexicalNodes_7C319824> | null;
   bodyText?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -1098,6 +1185,127 @@ export interface Import {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "usage-logs".
+ */
+export interface UsageLog {
+  id: number;
+  apiKey?: (number | null) | ApiKey;
+  user?: (number | null) | User;
+  chat?: (number | null) | Chat;
+  requestId: string;
+  runId?: string | null;
+  model: string;
+  operation:
+    | 'chat.completions'
+    | 'messages'
+    | 'responses'
+    | 'embeddings'
+    | 'images'
+    | 'speech'
+    | 'transcriptions'
+    | 'videos'
+    | 'rerank'
+    | 'evaluate';
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens?: number | null;
+  cacheWriteTokens?: number | null;
+  reasoningTokens?: number | null;
+  totalTokens: number;
+  /**
+   * Decimal amount in USD, in whole units, not minor units such as cents
+   */
+  costUSD: number;
+  finishReason?: string | null;
+  requestedAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chats".
+ */
+export interface Chat {
+  id: number;
+  title?: string | null;
+  user?: (number | null) | User;
+  agent?: string | null;
+  parentChat?: (number | null) | Chat;
+  kind?: 'consult' | null;
+  channel?: string | null;
+  externalId?: string | null;
+  channelKey?: string | null;
+  channelThread?: import('frogbot').ChannelThreadReference;
+  channelLabel?: string | null;
+  lastMessageAt?: string | null;
+  autoApprove?: boolean | null;
+  instructions?: import('frogbot').ChatBaseline;
+  todos?: import('frogbot/tools').TodoItem[];
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "deep-research-runs".
+ */
+export interface DeepResearchRun {
+  id: number;
+  title: string;
+  question: string;
+  folder?: string | null;
+  user: number | User;
+  chat?: string | null;
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  phase?: ('searching' | 'writing') | null;
+  topics?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  recent?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  finishNow?: boolean | null;
+  attempt?: number | null;
+  sources?: number | null;
+  failedSearches?: number | null;
+  cited?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  file?: string | null;
+  report?: (number | null) | File;
+  markdown?: string | null;
+  error?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-logs".
  */
 export interface AuditLog {
@@ -1166,7 +1374,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_97AFC74E> | null;
+  body_0?: LexicalRichText<LexicalNodes_7C319824> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -1229,30 +1437,6 @@ export interface DriveMark {
   } | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "chats".
- */
-export interface Chat {
-  id: number;
-  title?: string | null;
-  user?: (number | null) | User;
-  agent?: string | null;
-  parentChat?: (number | null) | Chat;
-  kind?: 'consult' | null;
-  channel?: string | null;
-  externalId?: string | null;
-  channelKey?: string | null;
-  channelThread?: import('frogbot').ChannelThreadReference;
-  channelLabel?: string | null;
-  lastMessageAt?: string | null;
-  autoApprove?: boolean | null;
-  instructions?: import('frogbot').ChatBaseline;
-  todos?: import('frogbot/tools').TodoItem[];
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1369,43 +1553,6 @@ export interface FrogBotChatArtifact {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "usage-logs".
- */
-export interface UsageLog {
-  id: number;
-  user?: (number | null) | User;
-  chat?: (number | null) | Chat;
-  requestId: string;
-  runId?: string | null;
-  model: string;
-  operation:
-    | 'chat.completions'
-    | 'messages'
-    | 'responses'
-    | 'embeddings'
-    | 'images'
-    | 'speech'
-    | 'transcriptions'
-    | 'videos'
-    | 'rerank'
-    | 'evaluate';
-  inputTokens: number;
-  outputTokens: number;
-  cachedInputTokens?: number | null;
-  cacheWriteTokens?: number | null;
-  reasoningTokens?: number | null;
-  totalTokens: number;
-  /**
-   * Decimal amount in USD, in whole units, not minor units such as cents
-   */
-  costUSD: number;
-  finishReason?: string | null;
-  requestedAt: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-waitpoints".
  */
 export interface FrogBotWaitpoint {
@@ -1431,6 +1578,22 @@ export interface FrogBotWaitpoint {
   dispatched: boolean;
   dispatchOwner?: string | null;
   dispatchLeaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-memories".
+ */
+export interface FrogBotMemory {
+  id: number;
+  bucket: string;
+  scope: string;
+  key?: string | null;
+  slot: string;
+  text: string;
+  fingerprint: string;
+  pinned: boolean;
   updatedAt: string;
   createdAt: string;
 }
@@ -1558,6 +1721,7 @@ export interface ClientsSelect {
   country?: boolean;
   taxId?: boolean;
   paymentTerms?: boolean;
+  hourlyRate?: boolean;
   notes?: boolean;
   contacts?: boolean;
   deals?: boolean;
@@ -1906,6 +2070,80 @@ export interface ImportsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "api-keys_select".
+ */
+export interface ApiKeysSelect {
+  name?: boolean;
+  owner?: boolean;
+  prefix?: boolean;
+  tokenHash?: boolean;
+  lastUsedAt?: boolean;
+  revokedAt?: boolean;
+  expiresAt?: boolean;
+  canMint?: boolean;
+  mintedBy?: boolean;
+  totalCostUSD?: boolean;
+  models?: boolean;
+  monthlyBudget?: boolean;
+  spendCounter?: boolean;
+  spendThisPeriodUSD?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "usage-logs_select".
+ */
+export interface UsageLogsSelect {
+  apiKey?: boolean;
+  user?: boolean;
+  chat?: boolean;
+  requestId?: boolean;
+  runId?: boolean;
+  model?: boolean;
+  operation?: boolean;
+  inputTokens?: boolean;
+  outputTokens?: boolean;
+  cachedInputTokens?: boolean;
+  cacheWriteTokens?: boolean;
+  reasoningTokens?: boolean;
+  totalTokens?: boolean;
+  costUSD?: boolean;
+  finishReason?: boolean;
+  requestedAt?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "deep-research-runs_select".
+ */
+export interface DeepResearchRunsSelect {
+  title?: boolean;
+  question?: boolean;
+  folder?: boolean;
+  user?: boolean;
+  chat?: boolean;
+  status?: boolean;
+  phase?: boolean;
+  topics?: boolean;
+  recent?: boolean;
+  finishNow?: boolean;
+  attempt?: boolean;
+  sources?: boolean;
+  failedSearches?: boolean;
+  cited?: boolean;
+  file?: boolean;
+  report?: boolean;
+  markdown?: boolean;
+  error?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "plugin-ai-policy-spend_select".
  */
 export interface PluginAiPolicySpendSelect {
@@ -1913,6 +2151,7 @@ export interface PluginAiPolicySpendSelect {
   period?: boolean;
   amount?: boolean;
   user?: boolean;
+  apiKey?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -2149,29 +2388,6 @@ export interface FrogBotChatArtifactsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "usage-logs_select".
- */
-export interface UsageLogsSelect {
-  user?: boolean;
-  chat?: boolean;
-  requestId?: boolean;
-  runId?: boolean;
-  model?: boolean;
-  operation?: boolean;
-  inputTokens?: boolean;
-  outputTokens?: boolean;
-  cachedInputTokens?: boolean;
-  cacheWriteTokens?: boolean;
-  reasoningTokens?: boolean;
-  totalTokens?: boolean;
-  costUSD?: boolean;
-  finishReason?: boolean;
-  requestedAt?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-waitpoints_select".
  */
 export interface FrogBotWaitpointsSelect {
@@ -2188,6 +2404,21 @@ export interface FrogBotWaitpointsSelect {
   dispatched?: boolean;
   dispatchOwner?: boolean;
   dispatchLeaseUntil?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-memories_select".
+ */
+export interface FrogBotMemoriesSelect {
+  bucket?: boolean;
+  scope?: boolean;
+  key?: boolean;
+  slot?: boolean;
+  text?: boolean;
+  fingerprint?: boolean;
+  pinned?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -2256,11 +2487,12 @@ export interface CollectionQueryWidget {
       | 'media'
       | 'exports'
       | 'imports'
+      | 'api-keys'
+      | 'usage-logs'
       | 'audit-logs'
       | 'comments'
       | 'folders'
-      | 'chats'
-      | 'usage-logs';
+      | 'chats';
     where?:
       | {
           [k: string]: unknown;
@@ -2300,11 +2532,12 @@ export interface ActivityWidget {
           | 'media'
           | 'exports'
           | 'imports'
+          | 'api-keys'
+          | 'usage-logs'
           | 'audit-logs'
           | 'comments'
           | 'folders'
           | 'chats'
-          | 'usage-logs'
         )[]
       | null;
   };
@@ -2382,6 +2615,17 @@ export interface TaskCreateCollectionImport {
     debug?: boolean | null;
     defaultVersionStatus?: ('draft' | 'published') | null;
     maxLimit?: number | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDeep-research".
+ */
+export interface TaskDeepResearch {
+  input: {
+    run: string;
+    attempt?: number | null;
   };
   output?: unknown;
 }
@@ -2632,6 +2876,7 @@ declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
       general: unknown;
+      assistant: unknown;
     };
     models:
       | 'openai/gpt-4o-mini-transcribe'

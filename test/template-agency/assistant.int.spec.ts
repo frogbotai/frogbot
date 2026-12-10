@@ -1,0 +1,451 @@
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { FrogBotInstance, Tool, ToolCtx } from 'frogbot';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { createTask } from '../../templates/agency/src/agents/tools/createTask.js';
+import { draftInvoice } from '../../templates/agency/src/agents/tools/draftInvoice.js';
+import { logTime } from '../../templates/agency/src/agents/tools/logTime.js';
+import { myWeek } from '../../templates/agency/src/agents/tools/myWeek.js';
+import { projectSummary } from '../../templates/agency/src/agents/tools/projectSummary.js';
+import { dayOf } from '../../templates/agency/src/agents/tools/time.js';
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { filesDir, importsDir, mediaDir } from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+type ID = number | string;
+
+type User = { id: ID; collection: 'users'; roles: string[]; email: string };
+
+const DAY = 24 * 60 * 60 * 1000;
+
+describe('agency template assistant', () => {
+  let booted: BootedFrogBot;
+  let frogbot: FrogBotInstance;
+  let people: { admin: User; manager: User; member: User };
+  let records: {
+    kestrel: ID;
+    unrated: ID;
+    freight: ID;
+    other: ID;
+    overdue: ID;
+    later: ID;
+    otherTask: ID;
+    meeting: ID;
+  };
+
+  beforeAll(async () => {
+    booted = await bootFrogBot(dirname, 'template-agency-assistant');
+    frogbot = booted.frogbot;
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+    await rm(filesDir, { recursive: true, force: true });
+    await rm(importsDir, { recursive: true, force: true });
+    await rm(mediaDir, { recursive: true, force: true });
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(frogbot, 'empty');
+
+    const add = async (email: string, roles: string[]) =>
+      ({
+        ...(await frogbot.create({
+          collection: 'users',
+          data: { email, name: email.split('@')[0], password: 'frogbot-test', roles },
+          overrideAccess: true,
+        } as never)),
+        collection: 'users',
+      }) as User;
+
+    people = {
+      admin: await add('admin@example.com', ['admin']),
+      manager: await add('manager@example.com', ['manager']),
+      member: await add('member@example.com', ['member']),
+    };
+
+    const create = async (collection: string, data: Record<string, unknown>) =>
+      (
+        await (frogbot.create as (args: object) => Promise<{ id: ID }>)({
+          collection,
+          data,
+          overrideAccess: true,
+          depth: 0,
+        })
+      ).id;
+
+    const kestrel = await create('clients', {
+      name: 'Kestrel Freight',
+      lifecycle: 'active',
+      hourlyRate: 150,
+    });
+
+    const unrated = await create('clients', { name: 'Cedar Row Goods', lifecycle: 'lead' });
+    const freight = await create('projects', {
+      name: 'Freight portal',
+      key: 'KES',
+      client: kestrel,
+      budget: 20000,
+    });
+
+    const other = await create('projects', { name: 'Shop refresh', key: 'CED', client: unrated });
+    const now = Date.now();
+    const member = people.member.id;
+
+    const overdue = await create('tasks', {
+      title: 'Fix the tracking map',
+      project: freight,
+      assignee: member,
+      dueDate: new Date(now - DAY).toISOString(),
+    });
+
+    const later = await create('tasks', {
+      title: 'Plan phase two',
+      project: freight,
+      assignee: member,
+      dueDate: new Date(now + 30 * DAY).toISOString(),
+    });
+
+    await create('tasks', { title: 'Write the brief', project: freight, assignee: member });
+
+    await create('tasks', {
+      title: 'Ship the login page',
+      project: freight,
+      assignee: member,
+      completed: true,
+      dueDate: new Date(now).toISOString(),
+    });
+
+    const otherTask = await create('tasks', { title: 'Pick a palette', project: other });
+    const meeting = await create('meetings', {
+      title: 'Kestrel weekly',
+      type: 'client-call',
+      start: new Date(now).toISOString(),
+      end: new Date(now + 30 * 60 * 1000).toISOString(),
+      attendees: [member],
+    });
+
+    const today = dayOf(new Date());
+
+    await create('time-entries', {
+      description: 'Map fixes',
+      date: today,
+      person: member,
+      project: freight,
+      duration: 7200,
+    });
+
+    await create('time-entries', {
+      description: 'Review',
+      date: today,
+      person: people.manager.id,
+      project: freight,
+      duration: 5400,
+    });
+
+    await create('time-entries', {
+      description: 'Internal sync',
+      date: today,
+      person: member,
+      project: freight,
+      duration: 1800,
+      billable: false,
+    });
+
+    records = { kestrel, unrated, freight, other, overdue, later, otherTask, meeting };
+  });
+
+  async function ctxOf(user: User): Promise<ToolCtx> {
+    return {
+      req: await frogbot.createRequest({ user: user as never }),
+      agent: { slug: 'assistant', runId: 'test' },
+      overrideAccess: false,
+    };
+  }
+
+  type AnyTool = {
+    inputSchema: { parse: (input: unknown) => unknown };
+    execute: (input: never, ctx: ToolCtx) => unknown;
+  };
+
+  async function run<T>(tool: AnyTool, user: User, input: unknown): Promise<T> {
+    return (await tool.execute(tool.inputSchema.parse(input) as never, await ctxOf(user))) as T;
+  }
+
+  function boundTool(slug: string): Tool {
+    const agent = frogbot.config.agents?.find((entry) => entry.slug === 'assistant');
+    const tool = agent?.tools?.find(
+      (entry) => typeof entry === 'object' && 'slug' in entry && entry.slug === slug,
+    );
+
+    return tool as Tool;
+  }
+
+  describe('my_week', () => {
+    it("lists the member's overdue and due-this-week tasks, meetings and hours, and no one else's", async () => {
+      const week = await run<{
+        tasks: { id: ID }[];
+        undated: number;
+        meetings: { id: ID }[];
+        hours: { total: string; billable: string };
+      }>(myWeek, people.member, {});
+
+      expect(week.tasks.map((task) => task.id)).toEqual([records.overdue]);
+      expect(week.undated).toBe(1);
+      expect(week.meetings.map((meeting) => meeting.id)).toEqual([records.meeting]);
+      expect(week.hours).toEqual({ total: '2:30', billable: '2:00' });
+    });
+
+    it("gives a manager their own week, not the member's", async () => {
+      const week = await run<{ tasks: unknown[]; hours: { total: string } }>(
+        myWeek,
+        people.manager,
+        {},
+      );
+
+      expect(week.tasks).toEqual([]);
+      expect(week.hours.total).toBe('1:30');
+    });
+  });
+
+  describe('project_summary', () => {
+    it('shows a member the work but no invoice money', async () => {
+      const summary = await run<Record<string, unknown>>(projectSummary, people.member, {
+        project: 'KES',
+      });
+
+      expect(summary).toMatchObject({
+        openTasks: { todo: 3 },
+        done: 1,
+        hours: { logged: '4:00', billable: '3:30', unbilled: '3:30' },
+      });
+      expect(summary.overdue).toEqual([expect.objectContaining({ id: records.overdue })]);
+      expect(summary).not.toHaveProperty('invoiced');
+    });
+
+    it('adds invoiced totals for a manager', async () => {
+      const summary = await run<Record<string, unknown>>(projectSummary, people.manager, {
+        project: 'freight',
+      });
+
+      expect(summary.invoiced).toEqual({ total: 0, paid: 0, count: 0 });
+    });
+
+    it('asks which project when a name matches several', async () => {
+      await (frogbot.create as (args: object) => Promise<unknown>)({
+        collection: 'projects',
+        data: { name: 'Freight app', key: 'KFA', client: records.kestrel },
+        overrideAccess: true,
+      });
+
+      const result = await run<{ error: string }>(projectSummary, people.member, {
+        project: 'freight',
+      });
+
+      expect(result.error).toMatch(/matches several projects: .*Freight portal.*Freight app/);
+    });
+  });
+
+  describe('create_task', () => {
+    it("creates a task for the member with the project's key", async () => {
+      const task = await run<{ id: ID; key: string; title: string }>(createTask, people.member, {
+        title: 'Draft the launch email',
+        project: 'Freight portal',
+        assignee: 'me',
+        priority: 'high',
+      });
+
+      expect(task.key).toMatch(/^KES-\d+$/);
+
+      const saved = await frogbot.findByID({
+        collection: 'tasks',
+        id: task.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(saved).toMatchObject({
+        assignee: people.member.id,
+        priority: 'high',
+        project: records.freight,
+      });
+    });
+
+    it('refuses a start date after the due date without writing', async () => {
+      const result = await run<{ error: string }>(createTask, people.member, {
+        title: 'Backwards',
+        project: 'KES',
+        startDate: '2026-12-20',
+        dueDate: '2026-12-10',
+      });
+
+      expect(result.error).toMatch(/start date is after the due date/);
+    });
+  });
+
+  describe('log_time', () => {
+    it('logs for the signed-in person today, as billable seconds', async () => {
+      const entry = await run<{ id: ID; duration: string; date: string }>(logTime, people.member, {
+        description: 'Map tiles',
+        project: 'KES',
+        task: 'tracking map',
+        hours: 1.5,
+      });
+
+      expect(entry).toMatchObject({ duration: '1:30', date: dayOf(new Date()) });
+
+      const saved = await frogbot.findByID({
+        collection: 'time-entries',
+        id: entry.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(saved).toMatchObject({
+        person: people.member.id,
+        project: records.freight,
+        task: records.overdue,
+        duration: 5400,
+        billable: true,
+      });
+    });
+
+    it('refuses a task from another project', async () => {
+      const result = await run<{ error: string }>(logTime, people.member, {
+        description: 'Palette',
+        project: 'KES',
+        task: 'Pick a palette',
+        hours: 1,
+      });
+
+      expect(result.error).toMatch(/No tasks record matches/);
+    });
+  });
+
+  describe('draft_invoice', () => {
+    it('is offered to managers and not to members', async () => {
+      const tool = boundTool('draft_invoice');
+      const offered = async (user: User) => {
+        const { req, agent } = await ctxOf(user);
+
+        return tool.access?.({ req, agent, tool });
+      };
+
+      expect(await offered(people.manager)).toBe(true);
+      expect(await offered(people.admin)).toBe(true);
+      expect(await offered(people.member)).toBe(false);
+    });
+
+    it('always asks first, with the hours and the total', async () => {
+      const ctx = await ctxOf(people.manager);
+      const approval = draftInvoice.approval as (args: object) => Promise<unknown>;
+
+      expect(
+        await approval({
+          input: { client: 'Kestrel' },
+          req: ctx.req,
+          agent: ctx.agent,
+          tool: draftInvoice,
+        }),
+      ).toEqual({
+        mode: 'required',
+        reason: 'Draft an invoice for Kestrel Freight: 3:30 hours on 1 project, $525.00.',
+      });
+      expect(
+        await approval({
+          input: { client: 'Cedar Row' },
+          req: ctx.req,
+          agent: ctx.agent,
+          tool: draftInvoice,
+        }),
+      ).toBe(false);
+    });
+
+    it('drafts one line per project from unbilled billable time, and links that time', async () => {
+      const result = await run<{ id: ID; total: number; lines: unknown[]; entries: number }>(
+        draftInvoice,
+        people.manager,
+        {
+          client: 'Kestrel Freight',
+        },
+      );
+
+      expect(result).toMatchObject({
+        total: 525,
+        entries: 2,
+        lines: [{ description: 'Freight portal', hours: 3.5, rate: 150 }],
+      });
+
+      const invoice = await frogbot.findByID({
+        collection: 'invoices',
+        id: result.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(invoice).toMatchObject({
+        status: 'draft',
+        client: records.kestrel,
+        project: records.freight,
+        total: 525,
+      });
+
+      const { totalDocs } = await frogbot.count({
+        collection: 'time-entries',
+        where: { invoice: { equals: result.id } },
+        overrideAccess: true,
+      });
+
+      expect(totalDocs).toBe(2);
+
+      const again = await run<{ error: string }>(draftInvoice, people.manager, {
+        client: 'Kestrel Freight',
+      });
+
+      expect(again.error).toMatch(/no billable time that isn't on an invoice/);
+    });
+
+    it('asks for a rate when the client has none', async () => {
+      const result = await run<{ error: string }>(draftInvoice, people.manager, {
+        client: 'Cedar Row Goods',
+      });
+
+      expect(result.error).toMatch(/has no hourly rate/);
+    });
+
+    it("can't write for a member even when called directly", async () => {
+      await expect(
+        run(draftInvoice, people.member, { client: 'Kestrel Freight', rate: 100 }),
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('team memories', () => {
+    it('lets everyone signed in read them and only admins and managers save them', async () => {
+      const save = (user: User) =>
+        frogbot.memory.save({
+          scope: 'team',
+          user: user as never,
+          text: `Fact from ${user.email}`,
+          overrideAccess: false,
+        });
+
+      await expect(save(people.member)).rejects.toThrow();
+      await expect(save(people.manager)).resolves.toMatchObject({ scope: 'team' });
+
+      const { docs } = await frogbot.memory.list({
+        scope: 'team',
+        user: people.member as never,
+        overrideAccess: false,
+      });
+
+      expect(docs.map((memory) => memory.text)).toEqual(['Fact from manager@example.com']);
+    });
+  });
+});

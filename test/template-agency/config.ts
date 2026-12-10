@@ -5,7 +5,11 @@ import { drivePlugin } from '@frogbotai/plugin-drive';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 import { notificationsPlugin } from '@frogbotai/plugin-notifications';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
+import { general } from 'frogbot/agents';
+import { databaseMemory } from 'frogbot/memory';
 
+import { assistant } from '../../templates/agency/src/agents/assistant.js';
+import { memoryAccess } from '../../templates/agency/src/agents/memory.js';
 import { Clients } from '../../templates/agency/src/collections/Clients.js';
 import { Contacts } from '../../templates/agency/src/collections/Contacts.js';
 import { Deals } from '../../templates/agency/src/collections/Deals.js';
@@ -53,6 +57,8 @@ export default await buildTestConfig({
     },
   ],
   ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: true } },
+  agents: [assistant, general()],
+  memory: databaseMemory({ access: memoryAccess }),
   plugins: [
     aiPolicyPlugin(),
     roles,

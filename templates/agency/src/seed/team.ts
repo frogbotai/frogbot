@@ -151,3 +151,10 @@ export const PLAYBOOKS: SamplePlaybook[] = [
     ],
   },
 ];
+
+/** Studio-wide facts the assistant always knows, saved as pinned `team` memories. */
+export const MEMORIES: string[] = [
+  "Pondside Studio bills each client at the client's hourly rate, in USD. Invoices follow the client's payment terms, net 30 unless they say otherwise.",
+  'Writing for clients is plain and warm: short sentences, no jargon, and every message ends with the next step and who owns it.',
+  'Project updates go out every Friday. A project that turns at risk or off track gets a call with the client the same week, not only an update.',
+];
