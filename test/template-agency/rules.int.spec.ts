@@ -103,11 +103,11 @@ describe('agency template rules', () => {
       })
     ).docs;
 
-  const healthOf = async (project: Doc) =>
+  const healthOf = async (id: Doc['id']) =>
     (
       await frogbot.findByID({
         collection: 'projects',
-        id: project.id,
+        id,
         depth: 0,
         overrideAccess: true,
       })
@@ -356,12 +356,12 @@ describe('agency template rules', () => {
         _status: 'published',
       });
 
-      expect(await healthOf(project)).toBe('off-track');
+      expect(await healthOf(project.id)).toBe('off-track');
 
       await as(theo).update('updates', older.id, { title: 'Week 1, typo fixed' }, true);
       await as(theo).update('updates', older.id, { _status: 'published' });
 
-      expect(await healthOf(project)).toBe('off-track');
+      expect(await healthOf(project.id)).toBe('off-track');
     });
   });
 
