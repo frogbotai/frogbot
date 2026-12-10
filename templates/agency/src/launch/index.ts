@@ -6,7 +6,7 @@ import { definePlugin } from 'frogbot';
 
 import { emailNotification, emailSentInvoice, sendEmailTask } from './email';
 import type { LaunchKeys } from './keys';
-import { payLink, stripeCheckoutHandler } from './stripe';
+import { dropPayLink, payLink, stripeCheckoutHandler } from './stripe';
 
 type Hooks = NonNullable<CollectionConfig['hooks']>;
 
@@ -47,10 +47,23 @@ const launchKitPlugin = definePlugin<LaunchKeys>({
       }
 
       if (collection.slug === 'invoices') {
-        return withAfterChange(collection, [
+        const invoices = withAfterChange(collection, [
           ...(stripe ? [payLink(stripe)] : []),
           ...(email ? [emailSentInvoice({ sender })] : []),
         ]);
+
+        return stripe
+          ? {
+              ...invoices,
+              hooks: {
+                ...invoices.hooks,
+                afterDelete: [
+                  ...(invoices.hooks?.afterDelete ?? []),
+                  dropPayLink(stripe),
+                ],
+              },
+            }
+          : invoices;
       }
 
       if (collection.slug === 'notifications' && email) {

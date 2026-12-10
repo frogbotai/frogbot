@@ -210,7 +210,7 @@ export function invoiceEmail({
 
 /**
  * Emails the client's billing address when an invoice is sent. A client with no billing email
- * gets nothing. It runs after the pay link hook, so the email carries the link.
+ * gets nothing, and an overdue invoice moved back to sent isn't sent again. It runs after the pay link hook, so the email carries the link.
  */
 export function emailSentInvoice({
   sender,
@@ -223,6 +223,7 @@ export function emailSentInvoice({
     if (
       doc.status !== 'sent' ||
       previousDoc?.status === 'sent' ||
+      previousDoc?.status === 'overdue' ||
       fromSamples(req, context) ||
       clientId === undefined
     ) {

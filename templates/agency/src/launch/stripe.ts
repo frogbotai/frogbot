@@ -1,5 +1,6 @@
 import type {
   CollectionAfterChangeHook,
+  CollectionAfterDeleteHook,
   CollectionBeforeChangeHook,
   FrogBotRequest,
 } from 'frogbot';
@@ -81,11 +82,43 @@ export async function stripeRequest<T>({
   return body as T;
 }
 
-/** An invoice can be paid online while it is sent or overdue and has something to pay. */
-const payable = (doc: { status?: unknown; total?: unknown }) =>
+/** An invoice can be paid online while it is sent or overdue, out of the trash, with something to pay. */
+const payable = (doc: {
+  deletedAt?: unknown;
+  status?: unknown;
+  total?: unknown;
+}) =>
   (doc.status === 'sent' || doc.status === 'overdue') &&
+  !doc.deletedAt &&
   typeof doc.total === 'number' &&
   doc.total > 0;
+
+/**
+ * Switches a pay link off at Stripe. A refusal is logged and doesn't stop the save: an invoice
+ * that is paid, void or deleted must save even while Stripe is unreachable or the key has changed.
+ */
+async function switchOff({
+  linkId,
+  req,
+  secretKey,
+}: {
+  linkId: string;
+  req: FrogBotRequest;
+  secretKey: string;
+}) {
+  try {
+    await stripeRequest({
+      secretKey,
+      path: `payment_links/${encodeURIComponent(linkId)}`,
+      params: { active: false },
+    });
+  } catch (err) {
+    req.frogbot.logger.error(
+      { err, linkId },
+      'Switching a Stripe pay link off failed',
+    );
+  }
+}
 
 /**
  * Keeps an invoice's pay link as it is on every save, so only Stripe's hook below sets it. With
@@ -107,9 +140,9 @@ export const keepPayLink: CollectionBeforeChangeHook = ({
 
 /**
  * Gives a sent invoice a Stripe pay link for its total, and takes the link away when the invoice
- * no longer needs paying (paid, void, back to draft). A changed total gets a new link and the old
- * one stops working. Each link takes one payment. A refusal from Stripe refuses the save, so a
- * client is never sent an invoice with a link that doesn't work.
+ * no longer needs paying (paid, void, back to draft, in the trash). A changed total gets a new link
+ * and the old one stops working. Each link takes one payment. Stripe refusing a new link refuses
+ * the save, so a client is never sent an invoice with a link that doesn't work.
  */
 export function payLink({
   secretKey,
@@ -129,13 +162,7 @@ export function payLink({
     if (wanted && linkId && previousDoc?.total === doc.total) return doc;
     if (!wanted && !linkId) return doc;
 
-    if (linkId) {
-      await stripeRequest({
-        secretKey,
-        path: `payment_links/${encodeURIComponent(linkId)}`,
-        params: { active: false },
-      });
-    }
+    if (linkId) await switchOff({ linkId, req, secretKey });
 
     let link: { id: null | string; url: null | string } = {
       id: null,
@@ -173,6 +200,7 @@ export function payLink({
         depth: 0,
         overrideAccess: true,
         req,
+        trash: true,
       });
     } finally {
       delete req.context[PAY_LINK];
@@ -182,14 +210,29 @@ export function payLink({
   };
 }
 
+/** Switches a deleted invoice's pay link off, so nobody can pay an invoice that is gone. */
+export function dropPayLink({
+  secretKey,
+}: {
+  secretKey: string;
+}): CollectionAfterDeleteHook {
+  return async ({ doc, req }) => {
+    if (typeof doc.stripePaymentLinkId === 'string') {
+      await switchOff({ linkId: doc.stripePaymentLinkId, req, secretKey });
+    }
+
+    return doc;
+  };
+}
+
 type CheckoutSession = {
   payment_link?: null | string;
   payment_status?: string;
 };
 
 /**
- * Marks the invoice behind a paid Stripe checkout as paid today. A payment that is still on its
- * way, a link no invoice has, or an invoice already paid changes nothing, so Stripe can send the
+ * Marks the invoice behind a paid Stripe checkout as paid today, even one moved to the trash while
+ * the client paid. A payment that is still on its way, a link no invoice has, or an invoice already paid changes nothing, so Stripe can send the
  * same event again safely.
  */
 export async function markInvoicePaid({
@@ -211,6 +254,7 @@ export async function markInvoicePaid({
     limit: 1,
     overrideAccess: true,
     req,
+    trash: true,
     where: { stripePaymentLinkId: { equals: session.payment_link } },
   });
 
@@ -223,6 +267,7 @@ export async function markInvoicePaid({
     depth: 0,
     overrideAccess: true,
     req,
+    trash: true,
   });
 
   return invoice.id;
