@@ -45,6 +45,7 @@ export async function markOverdueInvoices({
 
     const client =
       typeof invoice.client === 'object' ? invoice.client : undefined;
+
     const owner = relationId(client?.owner);
 
     if (owner === undefined) continue;

@@ -305,6 +305,7 @@ describe('agency template rules', () => {
         input: {},
         overrideAccess: true,
       } as never);
+
       await frogbot.jobs.run({ queue: FROGBOT_QUEUE, overrideAccess: true });
 
       const saved = await frogbot.findByID({

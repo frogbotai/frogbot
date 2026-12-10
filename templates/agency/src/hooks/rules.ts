@@ -59,6 +59,7 @@ export const publishUpdate: CollectionAfterChangeHook = async ({
 }) => {
   const published =
     doc._status === 'published' && previousDoc?._status !== 'published';
+
   const projectId = relationId(doc.project);
 
   if (loadingSamples(req) || !published || projectId === undefined) return doc;

@@ -26,6 +26,7 @@ import { Tasks } from './collections/Tasks';
 import { TimeEntries } from './collections/TimeEntries';
 import { Updates } from './collections/Updates';
 import { Users } from './collections/Users';
+import { homeLayout, homeWidgets } from './components/home/layout';
 import { importExport } from './importExport';
 import { markOverdueTask } from './jobs/markOverdue';
 import { auditLogAccess, roles } from './roles';
@@ -67,30 +68,7 @@ const config: FrogBotConfig = {
         '@frogbotai/ui/admin/rsc#RecentsSection',
       ],
     },
-    dashboard: {
-      widgets: [],
-      defaultLayout: ({ req }) => [
-        { widgetSlug: 'welcome', width: 'full' },
-        {
-          widgetSlug: 'collection-query',
-          width: 'full',
-          data: {
-            title: 'My tasks',
-            relatedCollection: 'tasks',
-            where: {
-              and: [
-                { completed: { not_equals: true } },
-                ...(req.user ? [{ assignee: { equals: req.user.id } }] : []),
-              ],
-            },
-            sortField: 'dueDate',
-            sortDirection: 'asc',
-            limit: 8,
-            fields: ['project', 'status', 'dueDate'],
-          },
-        },
-      ],
-    },
+    dashboard: { widgets: homeWidgets, defaultLayout: homeLayout },
   },
   agents: [general()],
   plugins: [
