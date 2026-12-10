@@ -13,6 +13,7 @@ const blank = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../templates/blank',
 );
+
 const roots: string[] = [];
 
 afterEach(() => {
