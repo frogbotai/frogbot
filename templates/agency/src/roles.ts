@@ -78,6 +78,12 @@ export const moneyFieldAccess = {
   update: allow('admin', 'manager'),
 };
 
+/** Field access for a time entry's `invoice`: only admins and managers see or set it. */
+export const invoiceFieldAccess = {
+  ...managerFieldAccess,
+  read: allow('admin', 'manager'),
+};
+
 /** Only admins and managers read the audit log. Nobody edits it. */
 export const auditLogAccess: CollectionConfig['access'] = {
   read: allow('admin', 'manager'),

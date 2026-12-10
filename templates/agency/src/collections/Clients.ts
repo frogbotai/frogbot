@@ -7,8 +7,8 @@ import {
   urlField,
 } from 'frogbot';
 
+import { dayOnly } from '../options';
 import { moneyFieldAccess, teamAccess } from '../roles';
-import { dayOnly } from './options';
 
 const hourlyRate = moneyField({ name: 'hourlyRate', currency: 'USD', min: 0 });
 

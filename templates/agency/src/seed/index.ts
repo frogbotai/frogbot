@@ -20,7 +20,7 @@ import { MEETINGS } from './meetings';
 import { type Person, TEAMMATES } from './people';
 import { PROJECTS } from './projects';
 import { richText } from './richText';
-import { TASKS } from './tasks';
+import { OVERDUE_TASK, TASKS } from './tasks';
 import { MEMORIES, PLAYBOOKS, UPDATES } from './team';
 
 /** The collections the sample records fill. Loading only runs while all of them are empty. */
