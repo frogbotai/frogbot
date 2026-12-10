@@ -4,7 +4,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-const APP = 'asana';
+const APP = 'agency';
 const PAGES = ['/', '/collections/tasks'];
 const DEADLINE_MS = 120_000;
 

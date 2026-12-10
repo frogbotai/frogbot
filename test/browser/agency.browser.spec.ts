@@ -1,0 +1,125 @@
+import { expect, type Page, test } from '@playwright/test';
+
+import { prepareView } from './__helpers/viewShots';
+import { timezoneId, todayDate } from './fixtures/crm/shared';
+
+const views = [
+  { name: 'home', path: '/', shows: 'text=My tasks' },
+  { name: 'projects gallery', path: '/collections/projects', shows: '.collection-gallery' },
+  { name: 'projects list', path: '/collections/projects/list', shows: 'table' },
+  { name: 'projects board', path: '/collections/projects/board', shows: '.collection-board' },
+  {
+    name: 'projects timeline',
+    path: `/collections/projects/timeline?date=${todayDate}`,
+    shows: '.frog-timeline',
+  },
+  { name: 'tasks list', path: '/collections/tasks', shows: 'table' },
+  { name: 'tasks board', path: '/collections/tasks/board', shows: '.collection-board' },
+  { name: 'tasks by person', path: '/collections/tasks/people', shows: '.collection-board' },
+  {
+    name: 'tasks timeline',
+    path: `/collections/tasks/timeline?date=${todayDate}`,
+    shows: '.frog-timeline',
+  },
+  {
+    name: 'tasks calendar',
+    path: `/collections/tasks/calendar?date=${todayDate}`,
+    shows: '.frog-calendar',
+  },
+  {
+    name: 'meetings calendar',
+    path: `/collections/meetings?date=${todayDate}`,
+    shows: '.frog-calendar',
+  },
+  { name: 'meetings list', path: '/collections/meetings/list', shows: 'table' },
+  { name: 'clients list', path: '/collections/clients', shows: 'table' },
+  { name: 'clients logos', path: '/collections/clients/gallery', shows: '.collection-gallery' },
+  { name: 'clients board', path: '/collections/clients/board', shows: '.collection-board' },
+  { name: 'contacts list', path: '/collections/contacts', shows: 'table' },
+  { name: 'deals board', path: '/collections/deals', shows: '.collection-board' },
+  { name: 'deals list', path: '/collections/deals/list', shows: 'table' },
+  { name: 'time list', path: '/collections/time-entries', shows: 'table' },
+  { name: 'invoices list', path: '/collections/invoices', shows: 'table' },
+  { name: 'invoices board', path: '/collections/invoices/board', shows: '.collection-board' },
+  { name: 'updates list', path: '/collections/updates', shows: 'table' },
+  { name: 'playbooks list', path: '/collections/playbooks', shows: 'table' },
+  { name: 'drive', path: '/drive', shows: 'text=Proposals' },
+];
+
+const widths = [1280, 390];
+
+test.use({ timezoneId });
+
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+  });
+
+  page.on('pageerror', (error) => errors.push(`page: ${error.message}`));
+
+  page.on('requestfailed', (request) => {
+    if (request.failure()?.errorText !== 'net::ERR_ABORTED') {
+      errors.push(`request: ${request.method()} ${request.url()} ${request.failure()?.errorText}`);
+    }
+  });
+
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`response: ${response.status()} ${response.url()}`);
+  });
+
+  return errors;
+}
+
+async function open(page: Page, path: string) {
+  await page.goto(path);
+  await page.locator('.fb-nav-shell[data-nav-hydrated=true]').waitFor({ state: 'attached' });
+}
+
+for (const view of views) {
+  test(`opens the ${view.name} at 1280 and 390 wide with no errors`, async ({ page }) => {
+    test.setTimeout(90_000);
+
+    const errors = watchErrors(page);
+
+    await prepareView(page);
+
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width < 600 ? 844 : 800 });
+      await open(page, view.path);
+      await expect(page.locator(view.shows).first()).toBeVisible();
+    }
+
+    expect(errors).toEqual([]);
+  });
+}
+
+test('hides Load sample records once the sample is in', async ({ page }) => {
+  await prepareView(page);
+  await open(page, '/');
+
+  await expect(page.getByText('My tasks').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load sample records' })).toHaveCount(0);
+});
+
+test("totals each deal stage's amount in its column header", async ({ page }) => {
+  await prepareView(page);
+  await open(page, '/collections/deals');
+
+  await expect(page.getByText('$1,358,000.00')).toBeVisible();
+});
+
+test('numbers invoices and reads time totals as hours and minutes', async ({ page }) => {
+  await prepareView(page);
+  await open(page, '/collections/invoices');
+
+  await expect(page.getByText(/^INV-\d{4}$/).first()).toBeVisible();
+
+  await open(page, '/collections/time-entries');
+
+  const sums = page.locator('.fb-list-subtotal__value').filter({ hasText: 'Sum' });
+
+  await expect(sums.first()).toHaveText(/Sum\s*\d+:\d{2}$/);
+  await expect(sums.filter({ hasText: /\d,\d{3}/ })).toHaveCount(0);
+});
