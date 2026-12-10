@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'frogbot';
 
+import { healthOptions } from '../options';
 import { teamAccess } from '../roles';
-import { healthOptions } from './options';
 
 /** A weekly status post on a project, saved as a draft, then published. */
 export const Updates: CollectionConfig = {

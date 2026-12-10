@@ -284,7 +284,7 @@ const servers: Record<string, Server> = {
   },
   agency: {
     fixture: 'agency',
-    port: testPort(3154),
+    port: testPort(3151),
     database: 'frogbot.agency.browser.db',
     seed: path.join(dirname, 'fixtures', 'agency', 'seed.ts'),
   },

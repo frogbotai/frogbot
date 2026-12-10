@@ -2,8 +2,8 @@ import type { CollectionConfig } from 'frogbot';
 import { durationField } from 'frogbot';
 
 import { relationId } from '../hooks/tasks';
+import { dayOnly } from '../options';
 import { managerFieldAccess, timeAccess } from '../roles';
-import { dayOnly } from './options';
 
 /**
  * One block of logged time. It has no money field: every column here can be totalled, and a rate

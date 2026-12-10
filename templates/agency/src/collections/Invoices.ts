@@ -2,8 +2,8 @@ import type { CollectionConfig } from 'frogbot';
 import { autonumberField, moneyField } from 'frogbot';
 
 import { invoiceReference, invoiceTotal } from '../hooks/invoices';
+import { dayOnly } from '../options';
 import { moneyAccess } from '../roles';
-import { dayOnly } from './options';
 
 /** A bill to a client. Only admins and managers see invoices. */
 export const Invoices: CollectionConfig = {

@@ -31,6 +31,7 @@ const allProjects = [
   'first-user-fields',
   'sign-in-two-factor',
   'linked-accounts',
+  'agency',
   'asana',
 ];
 

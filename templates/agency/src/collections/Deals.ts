@@ -3,8 +3,8 @@ import { commentsField } from '@frogbotai/plugin-comments';
 import type { CollectionConfig } from 'frogbot';
 import { moneyField, percentField } from 'frogbot';
 
+import { dayOnly } from '../options';
 import { moneyAccess } from '../roles';
-import { dayOnly } from './options';
 
 /** A sale in progress. Only admins and managers see deals. */
 export const Deals: CollectionConfig = {

@@ -1,8 +1,8 @@
 import type { CollectionConfig } from 'frogbot';
 import { colorField, phoneField, ratingField, urlField } from 'frogbot';
 
+import { dayOnly } from '../options';
 import { teamAccess } from '../roles';
-import { dayOnly } from './options';
 
 /** A company the studio works for, with everything that hangs off it on its page. */
 export const Clients: CollectionConfig = {

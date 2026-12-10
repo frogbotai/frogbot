@@ -1,6 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { prepareView } from './__helpers/viewShots';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
 const views = [
@@ -70,6 +69,18 @@ function watchErrors(page: Page) {
   });
 
   return errors;
+}
+
+const transparentPixel = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+async function prepareView(page: Page) {
+  await page.route(
+    (url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1',
+    (route) => route.fulfill({ body: transparentPixel, contentType: 'image/png' }),
+  );
 }
 
 async function open(page: Page, path: string) {

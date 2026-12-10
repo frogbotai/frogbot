@@ -4,8 +4,8 @@ import type { CollectionConfig, Where } from 'frogbot';
 import { autonumberField, autonumberKeyField, durationField } from 'frogbot';
 
 import { followParent, moveSubtasks, relationId } from '../hooks/tasks';
+import { dayOnly } from '../options';
 import { teamAccess } from '../roles';
-import { dayOnly } from './options';
 
 /** A piece of work on a project, with subtasks, attachments, comments and activity. */
 export const Tasks: CollectionConfig = {

@@ -1,8 +1,8 @@
 import type { CollectionConfig } from 'frogbot';
 import { moneyField } from 'frogbot';
 
+import { dayOnly, healthOptions } from '../options';
 import { teamAccess } from '../roles';
-import { dayOnly, healthOptions } from './options';
 
 /** A client engagement. Its key prefixes every task's key, such as WEB in WEB-12. */
 export const Projects: CollectionConfig = {

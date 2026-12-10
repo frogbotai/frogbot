@@ -1,8 +1,8 @@
 import type { CollectionConfig } from 'frogbot';
 import { urlField } from 'frogbot';
 
+import { dayAndTime } from '../options';
 import { teamAccess } from '../roles';
-import { dayAndTime } from './options';
 
 /** A client call, internal meeting, workshop or review. No trash: deleting asks, then is final. */
 export const Meetings: CollectionConfig = {
