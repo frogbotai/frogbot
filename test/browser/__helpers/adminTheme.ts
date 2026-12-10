@@ -3,7 +3,10 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export type AdminTheme = 'dark' | 'light';
 
 export const optionPillTokens: Record<string, { background: string; text: string }> = {
-  gray: { background: '--color-bg-secondary', text: '--color-text' },
+  gray: {
+    background: 'color-mix(in srgb, var(--color-text) 8%, transparent)',
+    text: '--color-text',
+  },
   blue: {
     background: 'color-mix(in srgb, var(--special-multiplayer-blue) 18%, var(--color-bg))',
     text: '--color-text',

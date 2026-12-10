@@ -1,10 +1,16 @@
 import type { I18nClient } from '@payloadcms/translations';
-import { formatDate } from '@payloadcms/ui/shared';
 import type { SummaryOperation } from 'frogbot';
 import { formatMoney, formatPercent } from 'frogbot/fields';
 import type { ClientField, Where } from 'payload';
 
+import {
+  formatRecordDate,
+  type RecordDateContext,
+  type RecordDateField,
+} from '../../../fields/formatRecordDate.js';
 import { getFieldKind } from '../../../fields/kind.js';
+import { getPath } from '../../cells.js';
+import { getGroupKey, getGroupValueKey } from '../../groups/keys.js';
 
 /** A column the footer can total: number columns take every operation, dates their extremes. */
 export type SummaryColumn = {
@@ -68,6 +74,8 @@ export function resolveSummary({
 
 export type SummaryRequest = {
   draft: true;
+  groupBy?: string;
+  limit?: number;
   locale?: string;
   values: Record<string, { count: true } | Partial<Record<SummaryOperation, string>>>;
   where?: Where;
@@ -123,15 +131,15 @@ export function getSummaryLabel(operation: SummaryOperation, kind: SummaryColumn
 
 /** A total as its column's cells show values; empty for no value, so `0` stays distinct from none. */
 export function formatSummary({
-  dateFormat,
+  dates,
   field,
   i18n,
   kind,
   operation,
   value,
 }: {
-  /** The admin's `dateFormat`, used when the field sets no `displayFormat`. */
-  dateFormat: string;
+  /** The viewer's date context, for date extremes, written as the column's cells write them. */
+  dates: RecordDateContext;
   field?: ClientField;
   i18n: I18nClient;
   kind: SummaryColumn['kind'];
@@ -147,12 +155,10 @@ export function formatSummary({
   }
 
   if (kind === 'date') {
-    const pattern =
-      (field?.type === 'date'
-        ? (field.admin?.date as undefined | { displayFormat?: string })?.displayFormat
-        : undefined) ?? dateFormat;
+    const dateField: RecordDateField =
+      field?.type === 'date' ? (field as RecordDateField) : { type: 'date' };
 
-    return typeof value === 'string' ? formatDate({ date: value, i18n, pattern }) : '';
+    return formatRecordDate(value, { ...dates, field: dateField })?.text ?? '';
   }
 
   if (typeof value !== 'number' || !Number.isFinite(value)) return '';
@@ -173,4 +179,52 @@ export function formatSummary({
   }
 
   return new Intl.NumberFormat(locale).format(value);
+}
+
+/** Groups past this many show "—" instead of a subtotal. */
+export const SUBTOTAL_GROUP_CAP = 50;
+
+const SUBTOTAL_PREFIX = 'v:';
+
+/**
+ * The footer's body grouped by the list's group field, one row more than the cap. Values are
+ * renamed `v:<path>`, because the aggregate refuses a value named like a groupBy path and a
+ * column can total the field the list groups by; `readSubtotals` maps them back.
+ */
+export function buildSubtotalRequest(body: SummaryRequest, groupBy: string): SummaryRequest {
+  return {
+    ...body,
+    groupBy,
+    limit: SUBTOTAL_GROUP_CAP + 1,
+    values: Object.fromEntries(
+      Object.entries(body.values).map(([path, value]) => [`${SUBTOTAL_PREFIX}${path}`, value]),
+    ),
+  };
+}
+
+/**
+ * Each group's totals from `buildSubtotalRequest`, keyed like the list's groups (`getGroupKey`)
+ * and by column path, or `tooMany` when the request found more groups than the cap.
+ */
+export function readSubtotals(
+  rows: { group?: Record<string, unknown>; values?: Record<string, unknown> }[] | undefined,
+  groupBy: string,
+): { byGroup: Map<string, Record<string, unknown>>; tooMany: boolean } | undefined {
+  if (!rows) return undefined;
+
+  const byGroup = new Map<string, Record<string, unknown>>();
+
+  for (const { group = {}, values = {} } of rows) {
+    const value = Object.hasOwn(group, groupBy) ? group[groupBy] : getPath(group, groupBy);
+    const key = getGroupValueKey(value) || getGroupKey(null);
+    const totals: Record<string, unknown> = {};
+
+    for (const [name, total] of Object.entries(values)) {
+      if (name.startsWith(SUBTOTAL_PREFIX)) totals[name.slice(SUBTOTAL_PREFIX.length)] = total;
+    }
+
+    byGroup.set(key, totals);
+  }
+
+  return { byGroup, tooMany: rows.length > SUBTOTAL_GROUP_CAP };
 }

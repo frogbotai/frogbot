@@ -1,6 +1,8 @@
 import { isId } from 'frogbot/internal';
-import type { PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
+import type { Field, PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
+import { flattenTopLevelFields } from 'payload/shared';
 
+import { getPath } from '../../cells.js';
 import { type AnyField, readField, resolveFieldAtPath } from './fieldPath.js';
 
 type Row = Record<string, unknown>;
@@ -96,4 +98,65 @@ export async function findEditableCells({
   );
 
   return cells;
+}
+
+function cellValue(value: unknown): unknown {
+  if (value && typeof value === 'object' && !Array.isArray(value) && 'id' in value) {
+    return value.id;
+  }
+
+  return value ?? null;
+}
+
+/**
+ * Each row's own values for the editable columns, by row id and path, so a cell editor opens on
+ * the value the row shows without fetching the record. A populated relationship is its id, and a
+ * date with a time zone brings its `_tz` value.
+ */
+export function readCellValues({
+  columns,
+  docs,
+}: {
+  columns: string[];
+  docs: Row[];
+}): Record<string, Record<string, unknown>> | undefined {
+  if (!columns.length || !docs.length) return undefined;
+
+  return Object.fromEntries(
+    docs.flatMap((doc) => {
+      if (!isId(doc.id)) return [];
+
+      const values: Record<string, unknown> = {};
+
+      for (const path of columns) {
+        values[path] = cellValue(getPath(doc, path));
+
+        const zone = getPath(doc, `${path}_tz`);
+
+        if (typeof zone === 'string') values[`${path}_tz`] = zone;
+      }
+
+      return [[String(doc.id), values]];
+    }),
+  );
+}
+
+/**
+ * Whether a cell's field and every field above it render without an `admin.condition`. A
+ * condition reads sibling values the row doesn't hold, so such a cell keeps loading its record.
+ */
+export function isUnconditional(fields: Field[], path: string): boolean {
+  let level: Field[] = fields;
+
+  for (const part of path.split('.')) {
+    const field = (flattenTopLevelFields(level) as Field[]).find(
+      (item) => 'name' in item && item.name === part,
+    );
+
+    if (!field || field.admin?.condition) return false;
+
+    level = 'fields' in field ? field.fields : [];
+  }
+
+  return true;
 }

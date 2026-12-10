@@ -16,6 +16,7 @@ const shipped = {
   status: 'done',
   labels,
   dueAt: '2026-01-15T12:00:00.000Z',
+  endsAt: '2026-01-15T15:00:00.000Z',
 };
 
 const queued = { title: 'Queued', status: 'backlog' };
@@ -65,7 +66,7 @@ test.afterEach(async ({ page }) => {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 });
 
-test('the List link around a coloured status keeps its classes and opens the record', async ({
+test('the List link around a coloured status keeps its classes, and the title opens the record', async ({
   page,
 }) => {
   await page.goto(listPath);
@@ -81,7 +82,11 @@ test('the List link around a coloured status keeps its classes and opens the rec
     new RegExp(`/collections/${tasksSlug}/${shippedId}$`),
   );
 
-  await link.click();
+  await page
+    .getByRole('row')
+    .filter({ hasText: /Shipped/ })
+    .locator('td.cell-title')
+    .click();
 
   await expect(page).toHaveURL(new RegExp(`[?&]record=${shippedId}(&|$)`));
   await expect(page.locator('.fb-record-panel #field-title')).toHaveValue('Shipped');
@@ -116,7 +121,9 @@ test('Board column headers and cards show the option colours', async ({ page }) 
   await expect(header('Done').locator('.fb-option-pill--green')).toHaveText('Done');
   await expect(header('Done').locator('.frog-board__column-count')).toHaveText('1');
   await expect(header('Backlog').locator('.fb-option-pill--gray')).toHaveText('Backlog');
-  await expect(header('Uncategorized').locator('strong')).toHaveText('Uncategorized');
+  await expect(header('Uncategorized').locator('.frog-board__column-label--none')).toHaveText(
+    'Uncategorized',
+  );
   await expect(header('Uncategorized').locator('.fb-option-pill')).toHaveCount(0);
 
   const card = page.locator('.frog-board__card', { hasText: shipped.title });
@@ -125,7 +132,7 @@ test('Board column headers and cards show the option colours', async ({ page }) 
 });
 
 test('a Calendar event shows the coloured status', async ({ page }) => {
-  await page.goto(`/collections/${tasksSlug}/calendar?mode=month&date=2026-01-15T00:00:00.000Z`);
+  await page.goto(`/collections/${tasksSlug}/calendar?mode=day&date=2026-01-15T00:00:00.000Z`);
 
   const event = page.locator('.frog-calendar__event', { hasText: shipped.title });
 
@@ -165,6 +172,14 @@ for (const theme of ['light', 'dark'] satisfies AdminTheme[]) {
         await readAdminColor(page, tokens.text),
       );
     }
+
+    await expect(
+      labelsCell.locator('.fb-option-pill--gray'),
+      `gray keeps its hairline ring in ${theme}`,
+    ).toHaveCSS(
+      'box-shadow',
+      `${await readAdminColor(page, '--color-border')} 0px 0px 0px 1px inset`,
+    );
 
     const byColor = Object.fromEntries(labels.map((color, index) => [color, pills[index]]));
 

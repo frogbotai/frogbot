@@ -3264,6 +3264,9 @@ importers:
       '@payloadcms/sdk':
         specifier: 'catalog:'
         version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      '@payloadcms/translations':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.12
       '@payloadcms/ui':
         specifier: 'catalog:'
         version: 4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
@@ -3339,6 +3342,9 @@ importers:
       pino:
         specifier: ^9.14.0
         version: 9.14.0
+      qs-esm:
+        specifier: 8.0.1
+        version: 8.0.1
       react:
         specifier: 'catalog:'
         version: 19.3.1

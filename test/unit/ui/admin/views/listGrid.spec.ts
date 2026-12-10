@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  dateValue,
+  parseDateInput,
+  readDay,
+} from '../../../../../packages/ui/src/admin/views/List/cellEdit/dateInput.js';
+import {
   clampWidth,
   columnWidthsCss,
+  defaultColumnWidth,
+  fitTitleWidth,
   readGridSettings,
 } from '../../../../../packages/ui/src/admin/views/List/grid/grid.js';
 import {
@@ -36,15 +43,59 @@ describe('list grid settings', () => {
   });
 
   it('reads no widths from a missing or malformed preference', () => {
-    expect(readGridSettings(undefined)).toEqual({ rowHeight: 'default', widths: {} });
-    expect(readGridSettings({ widths: [200] })).toEqual({ rowHeight: 'default', widths: {} });
+    const empty = {
+      defaultWidths: {},
+      phoneLayout: 'rows',
+      rowHeight: 'default',
+      startHeight: 'default',
+      widths: {},
+    };
+
+    expect(readGridSettings(undefined)).toEqual(empty);
+    expect(readGridSettings({ widths: [200] })).toEqual(empty);
   });
 
-  it('reads the saved row height, and an unknown one as default', () => {
+  it('reads phones as two-line rows unless the person saved the table', () => {
+    expect(readGridSettings(undefined).phoneLayout).toBe('rows');
+    expect(readGridSettings({ phoneLayout: 'table' }).phoneLayout).toBe('table');
+    expect(readGridSettings({ phoneLayout: 'cards' }).phoneLayout).toBe('rows');
+  });
+
+  it('reads the saved row height, and an unknown one as the view starting height', () => {
     expect(readGridSettings({ rowHeight: 'compact' }).rowHeight).toBe('compact');
     expect(readGridSettings({ rowHeight: 'tall' }).rowHeight).toBe('tall');
     expect(readGridSettings({ rowHeight: 'extra-tall' }).rowHeight).toBe('default');
     expect(readGridSettings({ rowHeight: 3 }).rowHeight).toBe('default');
+    expect(readGridSettings({ rowHeight: 3 }, { rowHeight: 'tall' }).rowHeight).toBe('tall');
+    expect(readGridSettings({ rowHeight: 'compact' }, { rowHeight: 44 }).rowHeight).toBe('compact');
+  });
+
+  it('starts at the view rowHeight: each name, and pixels rounded and clamped to 28 to 128', () => {
+    const start = (rowHeight: unknown) => readGridSettings(undefined, { rowHeight }).startHeight;
+
+    expect(start(undefined)).toBe('default');
+    expect(start('compact')).toBe('compact');
+    expect(start('default')).toBe('default');
+    expect(start('tall')).toBe('tall');
+    expect(start(44)).toBe(44);
+    expect(start(44.6)).toBe(45);
+    expect(start(10)).toBe(28);
+    expect(start(500)).toBe(128);
+    expect(start('huge')).toBe('default');
+    expect(readGridSettings(undefined, { rowHeight: 44 }).rowHeight).toBe(44);
+  });
+
+  it('keeps type default widths apart from resized ones', () => {
+    expect(
+      readGridSettings(
+        { widths: { title: 400 } },
+        { defaultWidths: { status: 140, title: 320 }, titleColumn: 'title' },
+      ),
+    ).toMatchObject({
+      defaultWidths: { status: 140, title: 320 },
+      titleColumn: 'title',
+      widths: { title: 400 },
+    });
   });
 
   it('sizes each resized column in one rule for every table kind, in the frogbot layer', () => {
@@ -66,6 +117,82 @@ describe('list grid settings', () => {
 
     expect(css).not.toContain('</style>');
     expect(css).toContain('[data-column="a\\"]{}\\3c /style\\3e \\3c b"]');
+  });
+});
+
+describe('column widths by field type', () => {
+  it('gives each field type its default width', () => {
+    expect(defaultColumnWidth({ type: 'text' }, { isTitle: true })).toBe(320);
+    expect(defaultColumnWidth({ type: 'text' })).toBe(200);
+    expect(defaultColumnWidth({ maxLength: 12, type: 'text' })).toBe(96);
+    expect(defaultColumnWidth({ name: 'id', type: 'number' })).toBe(96);
+    expect(defaultColumnWidth({ type: 'textarea' })).toBe(240);
+    expect(defaultColumnWidth({ type: 'select' })).toBe(140);
+    expect(defaultColumnWidth({ type: 'radio' })).toBe(140);
+    expect(defaultColumnWidth({ relationTo: 'deals', type: 'relationship' })).toBe(180);
+    expect(defaultColumnWidth({ relationTo: 'users', type: 'relationship' })).toBe(160);
+    expect(defaultColumnWidth({ hasMany: true, relationTo: 'tags', type: 'relationship' })).toBe(
+      200,
+    );
+    expect(defaultColumnWidth({ type: 'date' })).toBe(120);
+    expect(
+      defaultColumnWidth({ admin: { date: { pickerAppearance: 'dayAndTime' } }, type: 'date' }),
+    ).toBe(160);
+    expect(defaultColumnWidth({ type: 'number' })).toBe(110);
+    expect(defaultColumnWidth({ type: 'checkbox' })).toBe(72);
+    expect(defaultColumnWidth({ type: 'email' })).toBe(200);
+    expect(defaultColumnWidth({ type: 'json' })).toBe(160);
+    expect(defaultColumnWidth(undefined)).toBe(160);
+  });
+
+  it('gives the title the spare room up to 480 pixels, unless someone resized it', () => {
+    expect(fitTitleWidth({ available: 1600, locked: false, title: 320, used: 1136 })).toBe(480);
+    expect(fitTitleWidth({ available: 1200, locked: false, title: 320, used: 1136 })).toBe(384);
+    expect(fitTitleWidth({ available: 1000, locked: false, title: 320, used: 1136 })).toBe(320);
+    expect(fitTitleWidth({ available: 1600, locked: true, title: 300, used: 1116 })).toBe(300);
+    expect(fitTitleWidth({ available: 1600, locked: false, title: 520, used: 1136 })).toBe(520);
+  });
+});
+
+describe('typed dates', () => {
+  const now = new Date(2026, 11, 8, 15, 30);
+  const day = (text: string) => {
+    const date = parseDateInput(text, now);
+
+    return date && [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  };
+
+  it('reads words, offsets, month and day in either order, and ISO days', () => {
+    expect(day('today')).toEqual([2026, 12, 8]);
+    expect(day('Tomorrow')).toEqual([2026, 12, 9]);
+    expect(day('yesterday')).toEqual([2026, 12, 7]);
+    expect(day('+3')).toEqual([2026, 12, 11]);
+    expect(day('-10')).toEqual([2026, 11, 28]);
+    expect(day('dec 12')).toEqual([2026, 12, 12]);
+    expect(day('12 December')).toEqual([2026, 12, 12]);
+    expect(day('jan 5 2027')).toEqual([2027, 1, 5]);
+    expect(day('2027-02-28')).toEqual([2027, 2, 28]);
+  });
+
+  it('reads nonsense and impossible days as nothing', () => {
+    expect(day('soon')).toBeUndefined();
+    expect(day('feb 30')).toBeUndefined();
+    expect(day('2027-13-01')).toBeUndefined();
+    expect(day('')).toBeUndefined();
+  });
+
+  it('reads words that only start like a month as nothing', () => {
+    for (const text of ['junk 5', 'decide 9', 'marshmallow 3', 'mayday 1', '5 octopus']) {
+      expect(day(text), text).toBeUndefined();
+    }
+
+    expect(day('sept 3')).toEqual([2026, 9, 3]);
+  });
+
+  it('stores day-only dates at noon UTC and reads them back by their date', () => {
+    expect(dateValue(new Date(2026, 11, 12))).toBe('2026-12-12T12:00:00.000Z');
+    expect(readDay('2026-12-12T12:00:00.000Z', { dayOnly: true })?.getDate()).toBe(12);
+    expect(readDay(null, { dayOnly: true })).toBeUndefined();
   });
 });
 

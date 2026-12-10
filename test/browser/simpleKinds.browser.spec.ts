@@ -13,9 +13,14 @@ const full = {
   phone: '5551234567',
   sku: '0123456789012',
   dueAt: `${day}T12:00:00.000Z`,
+  endsAt: `${day}T15:00:00.000Z`,
 };
 
-const empty = { title: 'Empty', dueAt: `${day}T15:00:00.000Z` };
+const empty = {
+  title: 'Empty',
+  dueAt: `${day}T15:00:00.000Z`,
+  endsAt: `${day}T18:00:00.000Z`,
+};
 
 const zero = { title: 'Zero', progress: 0, timeSpent: 0 };
 
@@ -30,7 +35,10 @@ const listPath = (columns: string[]) =>
 
 const boardPath = `/collections/${tasksSlug}/board`;
 
-const calendarPath = `/collections/${tasksSlug}/calendar?mode=month&date=${day}T00:00:00.000Z`;
+const boardWith = (columns: string[]) =>
+  `${boardPath}?columns=${encodeURIComponent(JSON.stringify(['title', ...columns]))}`;
+
+const calendarPath = `/collections/${tasksSlug}/calendar?mode=day&date=${day}T00:00:00.000Z`;
 
 const taskPath = (id: number | string) => `/collections/${tasksSlug}/${id}`;
 
@@ -116,6 +124,7 @@ test.beforeEach(async ({ context, page }) => {
 
 test.afterEach(async ({ page }) => {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
+  await page.request.delete(`/api/payload-preferences/collection-${tasksSlug}-view-board`);
 });
 
 test('the List shows each kind formatted', async ({ page }) => {
@@ -177,7 +186,7 @@ for (const [name, text] of [
 }
 
 test('a Board card URL opens the site in a new tab without opening the card', async ({ page }) => {
-  await page.goto(boardPath);
+  await page.goto(boardWith(['website']));
 
   const popup = page.waitForEvent('popup');
 
@@ -206,7 +215,6 @@ test('Board cards and Calendar events show kind values and leave empty ones blan
   const card = boardCard(page, full.title);
 
   await expect(boardValue(card, 'progress')).toHaveText('42.5%');
-  await expectStars(boardValue(card, 'score'), 3);
   await expect(boardValue(card, 'timeSpent')).toHaveText('1:30');
   await expect(boardValue(card, 'website').locator('a')).toHaveAttribute(
     'href',
@@ -214,6 +222,9 @@ test('Board cards and Calendar events show kind values and leave empty ones blan
   );
   await expect(boardValue(card, 'phone').locator('a')).toHaveAttribute('href', 'tel:5551234567');
   await expect(boardValue(card, 'sku')).toHaveText(full.sku);
+
+  await page.goto(boardWith(['score']));
+  await expectStars(boardValue(boardCard(page, full.title), 'score'), 3);
 
   const emptyCard = boardCard(page, empty.title);
 
@@ -247,7 +258,7 @@ test('a long URL is cut with an ellipsis in the List and stays inside its Board 
   await expect(cell).toHaveCSS('text-overflow', 'ellipsis');
   expect(await cell.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 
-  await page.goto(boardPath);
+  await page.goto(boardWith(['website']));
 
   const card = boardCard(page, full.title);
   const url = boardValue(card, 'website').locator('.url-cell');

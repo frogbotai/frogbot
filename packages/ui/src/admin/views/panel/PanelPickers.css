@@ -1,0 +1,111 @@
+@layer frogbot {
+  /* People: a 20 px avatar and the name at rest and in each 32 px picker row. */
+  .fb-panel-person__option {
+    align-items: center;
+    display: flex;
+    gap: var(--spacer-2);
+    min-width: 0;
+  }
+
+  .fb-panel-person__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-panel-person__option .fb-panel-person__name {
+    flex-shrink: 0;
+    max-width: 60%;
+  }
+
+  .fb-panel-person__you {
+    color: var(--color-text-secondary);
+    flex: none;
+  }
+
+  .fb-panel-person__email {
+    color: var(--color-text-tertiary);
+    flex-shrink: 1000;
+    font-size: 13px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-panel-person__menu .rs__option {
+    background: none;
+    color: var(--color-text);
+    min-height: 32px;
+    padding: var(--spacer-1) var(--spacer-2);
+  }
+
+  .fb-panel-person__menu .rs__option--is-focused {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-panel-person__wrap {
+    align-items: center;
+    display: flex;
+    gap: var(--spacer-2);
+  }
+
+  .fb-panel-person__input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* An empty person shows a dashed circle where the avatar goes. */
+  .fb-panel-person .rs__placeholder {
+    align-items: center;
+    color: var(--color-text-tertiary);
+    display: flex;
+    gap: var(--spacer-2);
+  }
+
+  .fb-panel-person .rs__placeholder::before {
+    border: 1px dashed var(--color-border-strong, var(--color-border));
+    border-radius: 50%;
+    box-sizing: border-box;
+    content: "";
+    flex: none;
+    height: 20px;
+    width: 20px;
+  }
+
+  .fb-panel-person__me {
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    flex: none;
+    font: inherit;
+    font-size: 13px;
+    min-height: 32px;
+    padding: 0 var(--spacer-2);
+  }
+
+  .fb-panel-person__me:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  .fb-panel-person__me:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: var(--accessibility-outline-offset);
+  }
+
+  .fb-panel-person .rs__placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (pointer: coarse) {
+    .fb-panel-person__me {
+      min-height: 44px;
+    }
+  }
+}

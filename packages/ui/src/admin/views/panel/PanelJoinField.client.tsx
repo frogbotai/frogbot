@@ -3,14 +3,7 @@
 import '../records/records.css';
 
 import { getTranslation } from '@payloadcms/translations';
-import {
-  toast,
-  useAuth,
-  useConfig,
-  useDocumentInfo,
-  useTranslation,
-  withCondition,
-} from '@payloadcms/ui';
+import { useAuth, useConfig, useDocumentInfo, useTranslation, withCondition } from '@payloadcms/ui';
 import type { ClientField, JoinFieldClient, Where } from 'payload';
 import { flattenTopLevelFields, formatAdminURL } from 'payload/shared';
 import * as qs from 'qs-esm';
@@ -18,8 +11,9 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 're
 
 import { PanelSection } from '../../elements/PanelSection/index.client.js';
 import { getPath, setPath } from '../cells.js';
+import { useNotify } from '../notify.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
-import { getUseAsDone, isRecordDone } from '../records/state.js';
+import { getUseAsDone } from '../records/state.js';
 import { useToggleDone } from '../records/useRecordState.js';
 import { findPanelField } from './config.js';
 import { usePanelLayout } from './PanelConfig.client.js';
@@ -71,6 +65,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
   const { config, getEntityConfig } = useConfig();
   const { permissions } = useAuth();
   const { i18n } = useTranslation();
+  const report = useNotify();
   const collectionConfig =
     usePanelLayout()?.collectionConfig ?? getEntityConfig({ collectionSlug });
 
@@ -142,10 +137,10 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
   }, [drafting]);
 
   useEffect(() => {
-    void load(1).catch(() => toast.error('Could not load the related records'));
-  }, [load]);
+    void load(1).catch((error: unknown) => report.error(error));
+  }, [load, report]);
 
-  const { saving, toggle } = useToggleDone<Row>({
+  const { isDone, toggle } = useToggleDone<Row>({
     collectionSlug,
     onSaved: (doc) => {
       setRows((current) => current.map((row) => (row.id === doc.id ? doc : row)));
@@ -187,7 +182,12 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
 
       if (!response?.ok || !result?.doc) {
         setDraft(undefined);
-        toast.error(result?.errors?.[0]?.message ?? `Could not add the ${singular.toLowerCase()}`);
+
+        report.error(
+          result?.errors?.[0]?.message ??
+            report.t('frogbot:toastCouldNotAdd', { object: singular.toLowerCase() }),
+        );
+
         create(data, { from: 'panel' });
 
         return;
@@ -238,7 +238,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
       {rows.length || draft !== undefined ? (
         <ul className="fb-panel-join__rows">
           {rows.map((row) => {
-            const done = isRecordDone(row, useAsDone);
+            const done = isDone(row);
 
             return (
               <li
@@ -247,7 +247,7 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
               >
                 {useAsDone ? (
                   <DoneCheck
-                    disabled={!canUpdate || saving}
+                    disabled={!canUpdate}
                     done={done}
                     onToggle={(next) => void toggle(row, next)}
                   />

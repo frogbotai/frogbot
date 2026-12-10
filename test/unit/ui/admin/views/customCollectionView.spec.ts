@@ -67,9 +67,13 @@ beforeEach(() => {
 
 describe('CustomCollectionView', () => {
   it('fills in page props when Payload renders it as the default list view', async () => {
-    const req = { user: { id: 1 } };
+    const payload = {
+      config: { collections: [], routes: {} },
+      importMap: { './View#View': () => null },
+    };
+
+    const req = { payload, user: { id: 1 } };
     mocks.createPayloadRequest.mockResolvedValue(req);
-    const payload = { config: { routes: {} }, importMap: { './View#View': () => null } };
     const i18n = { language: 'en' };
     const user = { id: 1 };
 
@@ -120,7 +124,7 @@ describe('CustomCollectionView', () => {
   });
 
   it('keeps the page props Payload already passed', async () => {
-    const initPageResult = { req: { user: null } };
+    const initPageResult = { req: { payload: { config: { collections: [] } }, user: null } };
     const importMap = {};
 
     await CustomCollectionView({

@@ -1933,5 +1933,15 @@
     "page": "plugins/drive",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-drive').DrivePluginOptions"
+  },
+  {
+    "page": "admin/collection-list",
+    "heading": "Columns and rows",
+    "type": "Pick<import('frogbot').ListView, 'rowHeight' | 'color'>"
+  },
+  {
+    "page": "admin/collection-list",
+    "heading": "Adding rows",
+    "type": "Pick<import('frogbot').ListView, 'inlineAdd'>"
   }
 ]
