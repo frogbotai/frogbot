@@ -421,25 +421,27 @@ describe('chat turns: detached turns, Stop and timeouts', () => {
 
       expect(sent.status).toBe(202);
 
+      model.respond({ text: 'Held reply.' });
       build.gate.resolve();
       await build.readUntil(() => false);
 
-      const lastPrompt = (messages: unknown) =>
-        JSON.stringify(messages)
-          .match(/(Do this instead|And then this)\./g)
-          ?.at(-1);
+      const prompts = () =>
+        model.requests
+          .map(({ messages }) =>
+            JSON.stringify(messages)
+              .match(/(Do this instead|And then this)\./g)
+              ?.at(-1),
+          )
+          .filter(Boolean);
 
       await vi.waitFor(
-        () =>
-          expect(model.requests.map(({ messages }) => lastPrompt(messages))).toContain(
-            'Do this instead.',
-          ),
+        async () => {
+          expect(prompts()).toEqual(['Do this instead.', 'And then this.']);
+          expect(await queuedCount(build.chatId)).toBe(0);
+          expect(await turnState(build.chatId)).toBe('idle');
+        },
         { timeout: 5_000 },
       );
-
-      const prompts = model.requests.map(({ messages }) => lastPrompt(messages)).filter(Boolean);
-
-      expect(prompts[0]).toBe('Do this instead.');
     });
 
     it('refuses with 409 a turn whose lease expired', async () => {
