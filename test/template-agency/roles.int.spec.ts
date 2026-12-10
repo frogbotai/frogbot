@@ -174,6 +174,16 @@ describe('agency template roles', () => {
     expect(edited.person).toBe(member.id);
     expect(edited.invoice ?? null).toBeNull();
 
+    const created = await as(member).create('time-entries', {
+      description: 'Sneaky',
+      project: project.id,
+      duration: 600,
+      invoice: invoice.id,
+    });
+
+    expect(created.invoice ?? null).toBeNull();
+    expect(created.person).toBe(member.id);
+
     const billed = await as(manager).update('time-entries', entry.id, { invoice: invoice.id });
 
     expect(billed.invoice).toBe(invoice.id);

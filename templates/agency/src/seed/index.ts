@@ -264,12 +264,7 @@ async function addSample({
     project,
     ...meeting
   } of MEETINGS) {
-    const start = at(
-      today,
-      days === 0 ? 0 : weekday(today, days),
-      hour,
-      minute,
-    );
+    const start = at(today, workday(today, days), hour, minute);
 
     await create('meetings', {
       ...meeting,
@@ -404,6 +399,28 @@ async function addSample({
 }
 
 /** A day offset moved back off a weekend, so time is logged Monday to Friday. */
+/**
+ * The calendar offset of the `count`th working day after `today`, or before it when negative, so
+ * tomorrow's meetings land on the next working day whatever day `today` is. 0 stays today.
+ */
+function workday(today: Date, count: number): number {
+  let offset = 0;
+
+  for (let left = Math.abs(count); left > 0;) {
+    offset += Math.sign(count);
+
+    const weekdayOf = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() + offset,
+    ).getDay();
+
+    if (weekdayOf !== 0 && weekdayOf !== 6) left -= 1;
+  }
+
+  return offset;
+}
+
 function weekday(today: Date, offset: number): number {
   const date = new Date(
     today.getFullYear(),

@@ -182,6 +182,60 @@ describe('agency template sample records', () => {
     });
   });
 
+  it.each([
+    ['a Monday', '2026-06-15T12:00:00Z', '2026-06-16'],
+    ['a Friday', '2026-06-19T12:00:00Z', '2026-06-22'],
+    ['a Sunday', '2026-06-21T12:00:00Z', '2026-06-22'],
+  ])(
+    'puts three meetings on today and the overlap on the next working day, from %s',
+    async (_, iso, nextWorkingDay) => {
+      await signUp();
+
+      const day = new Date(iso);
+
+      await seed({ req: await booted.frogbot.createRequest(), today: day });
+
+      const meetingsOn = async (date: Date) => {
+        const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const { docs } = await booted.frogbot.find({
+          collection: 'meetings',
+          where: {
+            and: [
+              { start: { greater_than_equal: start.toISOString() } },
+              { start: { less_than: new Date(start.getTime() + DAY).toISOString() } },
+            ],
+          },
+          depth: 0,
+          limit: 0,
+          overrideAccess: true,
+        });
+
+        return docs;
+      };
+
+      expect(await meetingsOn(day)).toHaveLength(3);
+
+      const next = await meetingsOn(new Date(`${nextWorkingDay}T12:00:00`));
+
+      expect(next.length).toBeGreaterThanOrEqual(4);
+      expect(next.filter(({ title }) => title === 'Studio stand-up')).toHaveLength(1);
+
+      const { totalDocs: dueToday } = await booted.frogbot.count({
+        collection: 'invoices',
+        where: {
+          dueDate: {
+            equals: new Date(
+              Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 12),
+            ).toISOString(),
+          },
+        },
+        overrideAccess: true,
+      });
+
+      expect(dueToday).toBe(1);
+    },
+  );
+
   it('gives the teammates passwords nobody knows', async () => {
     await signUp();
     await seed({ req: await booted.frogbot.createRequest(), today });

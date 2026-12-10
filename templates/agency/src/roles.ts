@@ -52,8 +52,11 @@ export const mediaAccess: CollectionConfig['access'] = {
   delete: allow('admin', 'manager'),
 };
 
-/** Field access for a time entry's `person` and `invoice`: only admins and managers change them. */
-export const managerFieldAccess = { update: allow('admin', 'manager') };
+/** Field access for a time entry's `person` and `invoice`: only admins and managers set them. */
+export const managerFieldAccess = {
+  create: allow('admin', 'manager'),
+  update: allow('admin', 'manager'),
+};
 
 /** Only admins and managers read the audit log. Nobody edits it. */
 export const auditLogAccess: CollectionConfig['access'] = {

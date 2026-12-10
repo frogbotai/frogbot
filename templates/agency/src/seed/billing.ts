@@ -227,8 +227,8 @@ export const INVOICES: SampleInvoice[] = [
     project: 'PTL',
     status: 'paid',
     issued: -60,
-    due: 0,
-    paid: -12,
+    due: -30,
+    paid: -32,
     lines: [
       { description: 'Research and booking flow design', hours: 90, rate: 150 },
     ],
