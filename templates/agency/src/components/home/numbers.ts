@@ -1,18 +1,17 @@
 import type { FrogBotRequest, Where } from 'frogbot';
 
+import { calendarDay, storedDay } from '../../days';
+
 const DAY = 86_400_000;
 
 /** How many days of hours the trend line on Home covers. */
 export const TREND_DAYS = 14;
 
-export const startOfDay = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-/** Monday 00:00 of the week `date` falls in. */
+/** The Monday of the week `date` falls in, as a calendar day. */
 export const startOfWeek = (date: Date) => {
-  const day = startOfDay(date);
+  const day = calendarDay(date);
 
-  return new Date(day.getTime() - ((day.getDay() + 6) % 7) * DAY);
+  return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY);
 };
 
 /** Seconds as `6h 30m`, or `6h` on the hour. */
@@ -64,7 +63,7 @@ export async function homeNumbers({
   today?: Date;
 }): Promise<HomeNumbers> {
   const user = req.user?.id;
-  const midnight = startOfDay(today);
+  const midnight = calendarDay(today);
   const week = startOfWeek(today);
   const lastWeek = new Date(week.getTime() - 7 * DAY);
   const trendFrom = new Date(midnight.getTime() - (TREND_DAYS - 1) * DAY);
@@ -110,7 +109,7 @@ export async function homeNumbers({
   let lastWeekToDateSeconds = 0;
 
   for (const entry of time.docs) {
-    const at = startOfDay(new Date(String(entry.date))).getTime();
+    const at = storedDay(entry.date);
     const seconds = numberOr0(entry.duration);
     const index = Math.round((at - trendFrom.getTime()) / DAY);
 

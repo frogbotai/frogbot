@@ -95,7 +95,7 @@ export async function RevenueView({ initPageResult }: AdminViewServerProps) {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>By client</CardTitle>
+          <CardTitle>By client, all time</CardTitle>
         </CardHeader>
         <CardContent>
           <table className="agency-revenue__table">

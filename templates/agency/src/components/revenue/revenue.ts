@@ -1,5 +1,6 @@
 import type { FrogBotRequest } from 'frogbot';
 
+import { calendarDay } from '../../days';
 import { relationId } from '../../hooks/tasks';
 
 const DAY = 86_400_000;
@@ -48,11 +49,7 @@ export async function revenue({
   req: FrogBotRequest;
   today?: Date;
 }): Promise<Revenue> {
-  const end = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() + 1,
-  ).getTime();
+  const end = calendarDay(today).getTime() + DAY;
 
   const span = PERIOD_DAYS * DAY;
   const first = end - PERIODS * span;
@@ -130,6 +127,7 @@ export async function revenue({
       new Date(first + (index + 1) * span - DAY).toLocaleDateString('en-US', {
         day: 'numeric',
         month: 'short',
+        timeZone: 'UTC',
       }),
     ),
     billed,

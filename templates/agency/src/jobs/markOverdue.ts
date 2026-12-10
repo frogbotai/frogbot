@@ -2,10 +2,8 @@ import { notify } from '@frogbotai/plugin-notifications';
 import type { FrogBotRequest, TaskConfig } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
 
+import { calendarDay } from '../days';
 import { relationId } from '../hooks/tasks';
-
-const startOfDay = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
 /**
  * Marks every sent invoice whose due date has passed as overdue, and tells its client's owner.
@@ -28,7 +26,7 @@ export async function markOverdueInvoices({
     where: {
       and: [
         { status: { equals: 'sent' } },
-        { dueDate: { less_than: startOfDay(today).toISOString() } },
+        { dueDate: { less_than: calendarDay(today).toISOString() } },
       ],
     },
   });

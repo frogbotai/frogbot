@@ -4,11 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 import type { FrogBotInstance, FrogBotRequest } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { homeLayout } from '../../templates/agency/src/components/home/layout.js';
 import { homeNumbers } from '../../templates/agency/src/components/home/numbers.js';
 import { revenue } from '../../templates/agency/src/components/revenue/revenue.js';
+import { day as seedDay } from '../../templates/agency/src/seed/dates.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
@@ -130,6 +131,50 @@ describe('agency template Home and Revenue', () => {
 
     return { maya, theo };
   }
+
+  describe('in a time zone far ahead of UTC', () => {
+    const zone = process.env.TZ;
+
+    beforeEach(() => {
+      process.env.TZ = 'Pacific/Auckland';
+    });
+
+    afterEach(() => {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    });
+
+    it('goes by the calendar day', async () => {
+      const morning = new Date('2026-12-10T20:00:00.000Z');
+      const theo = await person('Theo', ['member']);
+      const client = await create('clients', { name: 'Lumen Labs' });
+      const project = await create('projects', { name: 'Website', key: 'WEB', client: client.id });
+      const task = (dueDate: string) =>
+        create('tasks', { title: 'A task', project: project.id, assignee: theo.id, dueDate });
+
+      expect(morning.getDate()).toBe(11);
+
+      await task(seedDay(morning, -1));
+      await task(seedDay(morning, 0));
+
+      await create('time-entries', {
+        description: 'Work',
+        date: seedDay(morning, 0),
+        person: theo.id,
+        project: project.id,
+        duration: 2 * HOUR,
+      });
+
+      const numbers = await homeNumbers({
+        money: { deals: false, invoices: false },
+        req: await as(theo),
+        today: morning,
+      });
+
+      expect(numbers).toMatchObject({ openTasks: 2, overdueTasks: 1, weekSeconds: 2 * HOUR });
+      expect(numbers.dailyHours.at(-1)).toBe(2);
+    });
+  });
 
   it("counts a member's own tasks and hours, and leaves the money out", async () => {
     const { theo } = await studio();

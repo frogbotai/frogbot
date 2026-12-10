@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url';
 import type { CollectionSlug, FrogBotInstance } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   markOverdueInvoices,
   markOverdueTask,
 } from '../../templates/agency/src/jobs/markOverdue.js';
+import { day as seedDay } from '../../templates/agency/src/seed/dates.js';
 import { seed } from '../../templates/agency/src/seed/index.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -205,6 +206,69 @@ describe('agency template rules', () => {
       }
     });
 
+    it('names the author and skips them when someone else publishes their draft', async () => {
+      const { ines, maya, project, theo } = await studio();
+
+      const draft = await as(theo).create(
+        'updates',
+        { title: 'Week 4', project: project.id, health: 'at-risk' },
+        true,
+      );
+
+      await as(maya).update('updates', draft.id, { _status: 'published' });
+
+      expect(await inbox(theo)).toHaveLength(0);
+      expect(await inbox(maya)).toHaveLength(0);
+      expect(await inbox(ines)).toEqual([
+        expect.objectContaining({
+          title: 'Theo posted an update on Website relaunch: Week 4',
+        }),
+      ]);
+    });
+
+    it("leaves the project's health alone when the update has none", async () => {
+      const { maya, project, theo } = await studio();
+
+      await as(theo).create('updates', {
+        title: 'Notes from the call',
+        project: project.id,
+        health: null,
+        _status: 'published',
+      });
+
+      const saved = await frogbot.findByID({
+        collection: 'projects',
+        id: project.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(saved.health).toBe('on-track');
+      expect(await inbox(maya)).toHaveLength(1);
+    });
+
+    it('still publishes on a project in the trash, and tells nobody', async () => {
+      const { maya, project, theo } = await studio();
+
+      const draft = await as(theo).create(
+        'updates',
+        { title: 'Late note', project: project.id, health: 'at-risk' },
+        true,
+      );
+
+      await frogbot.update({
+        collection: 'projects',
+        id: project.id,
+        data: { deletedAt: new Date().toISOString() },
+        overrideAccess: true,
+      } as never);
+
+      const saved = await as(theo).update('updates', draft.id, { _status: 'published' });
+
+      expect(saved._status).toBe('published');
+      expect(await inbox(maya)).toHaveLength(0);
+    });
+
     it('does nothing for a draft, then acts once when the draft is published', async () => {
       const { maya, project, theo } = await studio();
 
@@ -283,6 +347,40 @@ describe('agency template rules', () => {
           kind: 'overdue',
         }),
       ]);
+    });
+
+    describe('in a time zone far ahead of UTC', () => {
+      const zone = process.env.TZ;
+
+      beforeEach(() => {
+        process.env.TZ = 'Pacific/Auckland';
+      });
+
+      afterEach(() => {
+        if (zone === undefined) delete process.env.TZ;
+        else process.env.TZ = zone;
+      });
+
+      it('goes by the calendar day', async () => {
+        const { client } = await studio();
+        const morning = new Date('2026-12-10T20:00:00.000Z');
+        const invoice = (data: Record<string, unknown>) =>
+          frogbot.create({
+            collection: 'invoices',
+            data: { client: client.id, status: 'sent', ...data },
+            overrideAccess: true,
+          } as never) as Promise<Doc>;
+
+        expect(morning.getDate()).toBe(11);
+
+        const yesterday = await invoice({ dueDate: seedDay(morning, -1) });
+
+        await invoice({ dueDate: seedDay(morning, 0) });
+
+        const req = await frogbot.createRequest({});
+
+        expect(await markOverdueInvoices({ req, today: morning })).toEqual([yesterday.id]);
+      });
     });
 
     it('runs as a task scheduled daily on the frogbot queue', async () => {
