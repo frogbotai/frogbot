@@ -122,7 +122,7 @@ Keep it short enough to read on a phone. Detail belongs in the linked files.
 
 ## Review before the PR
 
-Every implement run ends with one review by a fresh subagent that didn't write the code. It sees the diff against `main`, the issue, the spec's Brief and requirements and the rulings they cite, never the implementer's notes. It reviews the code first, then tries to break the change against the ticket's intent. The run picks the review by risk:
+Every implement run ends with one review by a fresh subagent that didn't write the code. It sees the diff against `main`, the issue, the spec's Brief and requirements and the rulings they cite, never the implementer's notes. It reviews the code first, checks each new public piece against [API shape](../../CONTRIBUTING.md#api-shape) and the rulings, then tries to break the change against the ticket's intent. The run picks the review by risk:
 
 | The change                                                                                    | Review                                    | Subagent       | Model  |
 | --------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------- | ------ |
