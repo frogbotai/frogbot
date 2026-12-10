@@ -62,7 +62,6 @@ export async function findOne<T extends CollectionSlug>(
           ...fields.map((field) => ({ [field]: { like: text } })),
         ],
       }),
-      { limit: 50 },
     )
   ).filter(
     (doc) =>

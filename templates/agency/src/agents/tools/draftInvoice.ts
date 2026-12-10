@@ -196,7 +196,15 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
 
     if ('error' in client) return client;
 
-    return withClientLock(ctx, client.doc.id, () => bill(args, ctx));
+    return withClientLock(ctx, client.doc.id, () => bill(args, ctx)).catch(
+      (error: unknown) => {
+        if (!isFrogBotError(error, 'kv.lock-held')) throw error;
+
+        return {
+          error: `Another invoice for ${client.doc.name} is being drafted. Try again in a moment.`,
+        };
+      },
+    );
   },
   sources: (result) =>
     'error' in result
