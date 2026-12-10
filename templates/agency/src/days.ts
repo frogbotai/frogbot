@@ -11,3 +11,8 @@ export const calendarDay = (date: Date) =>
 /** The calendar day of a stored day-only date, as midnight UTC in milliseconds. */
 export const storedDay = (value: unknown) =>
   Math.floor(new Date(String(value)).getTime() / DAY) * DAY;
+
+/** Whether a stored day-only date's day is before `today`'s day. A date due today is not past. */
+export const isPastDue = (value: unknown, today: Date) =>
+  Boolean(value) &&
+  new Date(String(value)).getTime() < calendarDay(today).getTime();

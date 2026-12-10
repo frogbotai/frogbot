@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { homeLayout } from '../../templates/agency/src/components/home/layout.js';
 import { homeNumbers } from '../../templates/agency/src/components/home/numbers.js';
 import { revenue } from '../../templates/agency/src/components/revenue/revenue.js';
+import { isPastDue } from '../../templates/agency/src/days.js';
 import { day as seedDay } from '../../templates/agency/src/seed/dates.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -173,6 +174,9 @@ describe('agency template Home and Revenue', () => {
 
       expect(numbers).toMatchObject({ openTasks: 2, overdueTasks: 1, weekSeconds: 2 * HOUR });
       expect(numbers.dailyHours.at(-1)).toBe(2);
+      expect(isPastDue(seedDay(morning, -1), morning)).toBe(true);
+      expect(isPastDue(seedDay(morning, 0), morning)).toBe(false);
+      expect(isPastDue(undefined, morning)).toBe(false);
     });
   });
 

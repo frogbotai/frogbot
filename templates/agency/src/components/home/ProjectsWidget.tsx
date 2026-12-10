@@ -13,6 +13,8 @@ import {
 import { PlusSignIcon } from '@frogbotai/ui/icons';
 import type { WidgetServerProps } from 'frogbot';
 
+import { isPastDue } from '../../days';
+
 const healthColor = {
   'on-track': 'green',
   'at-risk': 'yellow',
@@ -30,12 +32,6 @@ type Health = keyof typeof healthColor;
 const SHOWN = 6;
 
 type Counts = { open: number; overdue: number };
-
-function startOfToday(): number {
-  const now = new Date();
-
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-}
 
 type Project = {
   id: number | string;
@@ -88,7 +84,7 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
     where: { and: [{ project: { exists: true } }, isOpen] },
   });
 
-  const today = startOfToday();
+  const today = new Date();
   const counts = new Map<number | string, Counts>();
 
   for (const task of tasks) {
@@ -99,7 +95,7 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
     const count = counts.get(project) ?? { open: 0, overdue: 0 };
 
     count.open += 1;
-    if (task.dueDate && new Date(String(task.dueDate)).getTime() < today) {
+    if (isPastDue(task.dueDate, today)) {
       count.overdue += 1;
     }
 
