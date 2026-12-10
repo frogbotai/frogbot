@@ -103,6 +103,16 @@ describe('agency template rules', () => {
       })
     ).docs;
 
+  const healthOf = async (project: Doc) =>
+    (
+      await frogbot.findByID({
+        collection: 'projects',
+        id: project.id,
+        depth: 0,
+        overrideAccess: true,
+      })
+    ).health;
+
   async function studio() {
     const maya = await person('Maya', ['manager']);
     const theo = await person('Theo', ['member']);
@@ -308,11 +318,131 @@ describe('agency template rules', () => {
       expect(saved.health).toBe('off-track');
       expect(await inbox(maya)).toHaveLength(1);
     });
+
+    it('tells the team once when a published update is edited as a draft and published again', async () => {
+      const { ines, maya, project, theo } = await studio();
+      const draft = await as(theo).create(
+        'updates',
+        { title: 'Week 2', project: project.id, health: 'on-track' },
+        true,
+      );
+
+      await as(theo).update('updates', draft.id, { _status: 'published' });
+
+      expect(await inbox(maya)).toHaveLength(1);
+
+      await as(theo).update('updates', draft.id, { title: 'Week 2, typo fixed' }, true);
+      await as(theo).update('updates', draft.id, { _status: 'published' });
+
+      expect(await inbox(maya)).toHaveLength(1);
+      expect(await inbox(ines)).toHaveLength(1);
+    });
+
+    it("keeps the newer update's health when an older update is edited and published again", async () => {
+      const { project, theo } = await studio();
+      const older = await make('updates', {
+        title: 'Week 1',
+        project: project.id,
+        author: theo.id,
+        health: 'at-risk',
+        _status: 'published',
+      });
+
+      await make('updates', {
+        title: 'Week 2',
+        project: project.id,
+        author: theo.id,
+        health: 'off-track',
+        _status: 'published',
+      });
+
+      expect(await healthOf(project)).toBe('off-track');
+
+      await as(theo).update('updates', older.id, { title: 'Week 1, typo fixed' }, true);
+      await as(theo).update('updates', older.id, { _status: 'published' });
+
+      expect(await healthOf(project)).toBe('off-track');
+    });
   });
 
   describe('the overdue job', () => {
     const today = new Date(2026, 11, 10, 9, 0);
     const day = (offset: number) => new Date(today.getTime() + offset * DAY).toISOString();
+
+    const statusOf = async (doc: Doc) =>
+      (
+        await frogbot.findByID({
+          collection: 'invoices',
+          id: doc.id,
+          depth: 0,
+          overrideAccess: true,
+          trash: true,
+        })
+      ).status;
+
+    it('marks every late invoice even when one points at a project in the trash', async () => {
+      const { client, maya } = await studio();
+      const old = await make('projects', { name: 'Old site', key: 'OLD', client: client.id });
+      const stale = await make('invoices', {
+        client: client.id,
+        project: old.id,
+        status: 'sent',
+        dueDate: day(-5),
+      });
+
+      const late = await make('invoices', { client: client.id, status: 'sent', dueDate: day(-3) });
+
+      await frogbot.update({
+        collection: 'projects',
+        id: old.id,
+        data: { deletedAt: new Date().toISOString() },
+        overrideAccess: true,
+      } as never);
+
+      await markOverdueInvoices({ req: await frogbot.createRequest(), today });
+
+      expect(await statusOf(stale)).toBe('overdue');
+      expect(await statusOf(late)).toBe('overdue');
+      expect(await inbox(maya)).toHaveLength(2);
+    });
+
+    it('marks a late invoice whose project now belongs to another client', async () => {
+      const { client } = await studio();
+      const orbit = await make('clients', { name: 'Orbit' });
+      const moved = await make('projects', { name: 'App', key: 'APP', client: client.id });
+      const invoice = await make('invoices', {
+        client: client.id,
+        project: moved.id,
+        status: 'sent',
+        dueDate: day(-2),
+      });
+
+      await frogbot.update({
+        collection: 'projects',
+        id: moved.id,
+        data: { client: orbit.id },
+        overrideAccess: true,
+      } as never);
+
+      await markOverdueInvoices({ req: await frogbot.createRequest(), today });
+
+      expect(await statusOf(invoice)).toBe('overdue');
+    });
+
+    it('tells no member about an invoice, even one who owns the client', async () => {
+      const theo = await person('Theo', ['member']);
+      const client = await make('clients', { name: 'Lumen Labs', owner: theo.id });
+      const invoice = await make('invoices', {
+        client: client.id,
+        status: 'sent',
+        dueDate: day(-3),
+      });
+
+      await markOverdueInvoices({ req: await frogbot.createRequest(), today });
+
+      expect(await statusOf(invoice)).toBe('overdue');
+      expect(await inbox(theo)).toEqual([]);
+    });
 
     it("marks sent invoices past due as overdue and tells the client's owner, once", async () => {
       const { client, maya } = await studio();
@@ -329,20 +459,10 @@ describe('agency template rules', () => {
       expect(await markOverdueInvoices({ req, today })).toEqual([late.id]);
       expect(await markOverdueInvoices({ req, today })).toEqual([]);
 
-      const status = async (doc: Doc) =>
-        (
-          await frogbot.findByID({
-            collection: 'invoices',
-            id: doc.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).status;
-
-      expect(await status(late)).toBe('overdue');
-      expect(await status(dueToday)).toBe('sent');
-      expect(await status(paid)).toBe('paid');
-      expect(await status(draft)).toBe('draft');
+      expect(await statusOf(late)).toBe('overdue');
+      expect(await statusOf(dueToday)).toBe('sent');
+      expect(await statusOf(paid)).toBe('paid');
+      expect(await statusOf(draft)).toBe('draft');
       expect(await inbox(maya)).toEqual([
         expect.objectContaining({
           title: `${late.reference} to Lumen Labs is overdue`,
