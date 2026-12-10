@@ -36,6 +36,30 @@ Cases about the private hosting platform live in `.idea/_process/design-cases-do
 | [24](#24-what-a-sign-in-or-an-agent-may-change)          | What a sign-in or an agent may change            | A credential acts as the person and can only narrow from there.                                                            |
 | [25](#25-a-second-deploy-command)                        | A second deploy command                          | One command per job, and product-specific verbs under their product's name.                                                |
 | [26](#26-keeping-the-old-shape-for-compatibility)        | Keeping the old shape for compatibility          | With zero users, choose the best design every time.                                                                        |
+| [27](#27-tools-a-plugin-adds-without-being-asked)        | Tools a plugin adds without being asked          | Composability over configurability: ship a piece the developer imports and places.                                         |
+| [28](#28-false-to-remove-a-slot)                         | False to remove a slot                           | Don't add a special value for what the normal value already says.                                                          |
+| [29](#29-a-slot-placed-after-an-optional-element)        | A slot placed after an optional element          | Replace a leaf, add items to a container, and never anchor a slot to something that may be absent.                         |
+| [30](#30-a-template-string-with-placeholders)            | A template string with placeholders              | When a value sometimes needs logic, take a string or a function, as the precedent's labels do.                             |
+| [31](#31-a-config-flag-for-a-different-look)             | A config flag for a different look               | A different look is a component override, not a new config option.                                                         |
+| [32](#32-where-a-per-person-setting-lives)               | Where a per-person setting lives                 | The default sits on the thing it describes, and a person's choice follows the person.                                      |
+| [33](#33-limits-and-guards-nobody-asked-for)             | Limits and guards nobody asked for               | Don't add a cap, timeout or guard that no app asked for and the precedent doesn't have.                                    |
+| [34](#34-a-new-api-for-events)                           | A new API for events                             | Before a new primitive, look for the lowest existing one that does the job.                                                |
+| [35](#35-automatic-behavior-reaching-the-apps-own-jobs)  | Automatic behavior reaching the app's own jobs   | Automatic behavior stops at FrogBot's own things.                                                                          |
+| [36](#36-payload-showing-through-in-app-code)            | Payload showing through in app code              | Payload is the engine and the precedent, not the surface a developer writes against.                                       |
+| [37](#37-an-inherited-option-nobody-should-use)          | An inherited option nobody should use            | An option FrogBot doesn't use is removed from the types and docs, and fails loudly if set.                                 |
+| [38](#38-payloads-token-names-as-the-theme-api)          | Payload's token names as the theme API           | Names a developer writes are FrogBot's own; the newer ruling replaced "reuse Payload's tokens".                            |
+| [39](#39-a-setting-for-the-default-view)                 | A setting for the default view                   | Let order or presence carry the meaning before adding an option.                                                           |
+| [40](#40-marking-a-record-done-by-matching-a-value)      | Marking a record done by matching a value        | Name the primitive, and model the option on the precedent's (`useAsTitle`).                                                |
+| [41](#41-a-new-name-where-the-precedent-has-one)         | A new name where the precedent has one           | Before naming a key, look for the precedent's name for it, and reopen a ruling when a clearer name turns up.               |
+| [42](#42-a-view-switcher-that-only-changes-the-layout)   | A view switcher that only changes the layout     | A view is a named, saved setup in plain data, not a layout mode.                                                           |
+| [43](#43-the-same-thing-shown-twice)                     | The same thing shown twice                       | Show a thing once, and delete the repeat instead of moving it.                                                             |
+| [44](#44-a-screen-designed-from-the-data)                | A screen designed from the data                  | Start from who opens the screen and what they do there.                                                                    |
+| [45](#45-a-number-or-rule-nobody-checked)                | A number or rule nobody checked                  | Check the product people already use, or the saved research, before asserting or asking.                                   |
+| [46](#46-the-skill-questioning-the-person)               | The skill questioning the person                 | An agent answers what it can and asks at most one optional, easy question.                                                 |
+| [47](#47-temporary-code-to-remove-later)                 | Temporary code to remove later                   | Leave a gap rather than write code someone has to remember to remove.                                                      |
+| [48](#48-an-error-that-stops-at-the-error)               | An error that stops at the error                 | Every error points to the docs page and heading that fixes it, and a check keeps the links alive.                          |
+| [49](#49-asking-for-a-ruling-on-a-summary)               | Asking for a ruling on a summary                 | Show the exact thing a developer will write, complete, before asking for a ruling or a merge.                              |
+| [50](#50-thirty-new-options-for-one-feature)             | Thirty new options for one feature               | Ask of each option: is it covered, would a real app change it, or does it only need a good default?                        |
 
 ## 1. Two places asked a person to approve a tool call
 
@@ -244,6 +268,198 @@ Cases about the private hosting platform live in `.idea/_process/design-cases-do
 - **Why not.** FrogBot is in beta with no users to break. Compatibility code keeps the worse design alive and adds paths nobody uses.
 - **Chosen.** Make the most proper design and break the old one. Mark the commit with `!`. Listing breaking changes in release notes is fine; engineering around them is not.
 - **Lesson.** With zero users, choose the best design every time. Don't ask about breaking changes and don't build shims.
+
+## 27. Tools a plugin adds without being asked
+
+- **Situation.** The MCP plugin needed tools that edit one block of a page at a time.
+- **Proposed.** The plugin adds the block tools itself whenever a collection has a blocks field, with options to adjust which ones.
+- **Why not.** Tools that appear by themselves are magic. A developer reading the config can't see where they came from, and each adjustment needs one more option to tune the magic.
+- **Chosen.** `blockTools({ collections })` is a factory the developer imports and lists in `mcpPlugin({ tools })`, or in an agent's `tools`. Nothing is added unless it is listed.
+- **Lesson.** Composability over configurability. Ship a piece the developer imports and places, not a behavior they switch on and then tune.
+
+## 28. False to remove a slot
+
+- **Situation.** The chat composer got component slots. An app may want to remove a control, such as the mic button.
+- **Proposed.** Let a slot take `false` to remove the control.
+- **Why not.** It gives a slot's value a second meaning that Payload's component slots don't have, and a component that returns `null` already removes the control.
+- **Chosen.** A slot takes a component and nothing else. To remove a control, pass a component that returns `null`.
+- **Lesson.** Don't add a special value for something the normal value already says.
+
+## 29. A slot placed after an optional element
+
+- **Situation.** The chat header needed a place for apps to add their own controls, such as a folder menu or a breadcrumb.
+- **Proposed.** An `afterAgentPicker` slot, as Payload names its `before…` and `after…` slots.
+- **Why not.** The agent picker isn't always there, so the slot's anchor can vanish. An app that wants its own breadcrumb or menu needs to replace the title anyway, and one replaceable slot leaves room to change the design later.
+- **Chosen.** One replaceable `ChatTitle` slot, with the agent picker inside it. The same rule covers the whole composer: a leaf control such as a button is replaced, a container such as a menu takes added items, and a container also gets one full replacement as the way out.
+- **Lesson.** Replace a leaf, add items to a container, and never anchor a slot to something that may be absent.
+
+## 30. A template string with placeholders
+
+- **Situation.** A tool call shows a one-line summary in chat, such as "Read 3 files".
+- **Proposed.** `summary: { one, other }`, two strings with a `{count}` placeholder that core fills in.
+- **Why not.** It is a small template language to learn and for core to parse. Payload's `label` already solves this with a string or a function.
+- **Chosen.** `summary` is a string, a string per language, or a function that gets the calls, the same shape as Payload's `label`. A tool with no summary gets a sensible default line with no code.
+- **Lesson.** When a value sometimes needs logic, take a string or a function, as the precedent's labels do. Don't invent a template syntax.
+
+## 31. A config flag for a different look
+
+- **Situation.** The admin sidebar was being tightened for apps with many collections.
+- **Proposed.** A `rail` option that keeps every collection as an icon when the sidebar is collapsed, plus a search row that needed its own new option.
+- **Why not.** It adds knobs to the config for one look, and nobody had seen a mockup of it. An app that wants a different sidebar can override the component. A collapsed sidebar that lists every collection gets long; the collapsed state is meant to show only the top items.
+- **Chosen.** No new options. The sidebar got tighter rows and a proper phone drawer, and the collapsed sidebar still shows only the top items.
+- **Lesson.** A different look is a component override, not a new config option. Check what the collapsed, empty or small state is for before filling it.
+
+## 32. Where a per-person setting lives
+
+- **Situation.** People can choose how much detail the chat shows for tool calls.
+- **Proposed.** The default in the root config, the person's choice in the browser's local storage, and the picker in the composer.
+- **Why not.** The right default differs per agent, so the root is the wrong level. A choice kept in the browser is lost on the next device. The composer is already crowded and this is not a per-message choice.
+- **Chosen.** The default is an option on the agent, the person's choice is saved on their user record, and the picker is on the account page.
+- **Lesson.** The default sits on the thing it describes, a person's choice follows the person (the user record or Payload preferences), and a rarely changed setting goes on a settings page.
+
+## 33. Limits and guards nobody asked for
+
+- **Situation.** Several agent features came with protective extras: a timeout on one agent consulting another, a cap on how many memories a cleanup job may delete, and a scheduled agent that skipped real actions unless confirmed.
+- **Proposed.** Ship them as safe defaults.
+- **Why not.** No app asked for them and the precedent has none. An arbitrary number becomes a bug the first time real work crosses it, and an agent that was set up to do a job should do that job.
+- **Chosen.** None of them shipped. A limit is added when the precedent has it or a real app hits the problem, and then it is the app's to set.
+- **Lesson.** Don't add a cap, timeout or guard that no app asked for and the precedent doesn't have. This is case 22 applied to agents: what the developer set up runs as set up.
+
+## 34. A new API for events
+
+- **Situation.** Plugins such as mentions and notifications need to react when something happens in another part of the app.
+- **Proposed.** A `frogbot.emit()` event API with listeners.
+- **Why not.** Jobs already do this: something happens, a job is dispatched, and whoever cares handles it. A second mechanism is one more thing to learn, retry and debug.
+- **Chosen.** Dispatch a job. What triggers a mention or a notification is configured in code.
+- **Lesson.** Before a new primitive, look for the lowest existing one that does the job.
+
+## 35. Automatic behavior reaching the app's own jobs
+
+- **Situation.** FrogBot runs its own background jobs with no setup, so chat and automations work out of the box.
+- **Proposed.** The same runner also picks up every queue, including the jobs the app defines.
+- **Why not.** That is too much magic. A developer who knows Payload expects their own jobs to run the way Payload says, and would not guess that something else is already running them.
+- **Chosen.** FrogBot's runner runs only FrogBot's own queue. The app's jobs run as they do in Payload.
+- **Lesson.** Automatic behavior stops at FrogBot's own things. What the developer defines works the way the precedent documents.
+
+## 36. Payload showing through in app code
+
+- **Situation.** FrogBot is built on Payload, and some arguments handed to app code still carried Payload's own objects, such as `req.payload` and the argument of a migration.
+- **Proposed.** Leave them, because they work and Payload developers know them.
+- **Why not.** If apps are written against Payload's objects, FrogBot can never change what is underneath, and there are two names for one thing. A person building on FrogBot should not have to know Payload is there.
+- **Chosen.** App code reaches the app through `req.frogbot` only, and migrations get FrogBot's own arguments. Using Payload inside FrogBot is fine as long as it stays inside.
+- **Lesson.** Payload is the engine and the precedent, not the surface. Everything a developer writes against carries FrogBot's name.
+
+## 37. An inherited option nobody should use
+
+- **Situation.** Payload has options FrogBot replaces or doesn't use, such as per-collection `useAPIKey` when FrogBot has its own API keys.
+- **Proposed.** Leave them in the types and tell people in the docs not to use them.
+- **Why not.** Coding agents find options through the types, not the docs. An option that is visible gets used, and then there are two ways to do one thing.
+- **Chosen.** Options FrogBot doesn't use leave the types and the docs. Setting `useAPIKey` stops the app at startup with a message that points to the API keys page.
+- **Lesson.** An option FrogBot doesn't use is removed from the types and docs, and fails loudly with a pointer if someone sets it anyway.
+
+## 38. Payload's token names as the theme API
+
+- **Situation.** Apps need to restyle the admin: brand color, radius, dark mode.
+- **Proposed.** Reuse Payload's color tokens as the restyle API with no layer on top. This was the owner's own earlier ruling.
+- **Why not.** A restyle should be one plain CSS file anyone can read. Payload's token names are internal to Payload, and the design system is drawn in roles and color ramps, not in those names.
+- **Chosen.** FrogBot has its own role variables (background, foreground, primary and so on, in the shadcn style) and color ramps, and maps them to Payload's tokens inside. Core carries the full FrogBot look. When the design system doesn't give a value, an agent asks the designer and doesn't invent one. This replaces the earlier "reuse Payload's tokens" ruling.
+- **Lesson.** Names a developer writes are FrogBot's own, even where the engine has names for the same thing. The owner's newer ruling wins over his older one.
+
+## 39. A setting for the default view
+
+- **Situation.** A collection can have several views (list, board, calendar, gallery), and one opens first.
+- **Proposed.** A `defaultView` option, with the board opening first where a collection has one.
+- **Why not.** The order of the views already says which comes first, so a separate option can only disagree with it.
+- **Chosen.** The first entry in `admin.views` is the default. A collection with no views config has the list only. The tab a person last used is remembered for that person.
+- **Lesson.** Let order or presence carry the meaning before adding an option.
+
+## 40. Marking a record done by matching a value
+
+- **Situation.** Views need to know when a record is done, to dim a card and to show a Complete button.
+- **Proposed.** `done: { field: 'stage', equals: 'won' }`: a field and the value that means done, so it works for checkboxes, selects and radios.
+- **Why not.** Value matching is magic. In Asana and Airtable, done is a checkbox and the stage is a different thing; the Complete button flips a boolean.
+- **Chosen.** `admin.useAsDone: '<checkbox field>'`, named like Payload's `useAsTitle`. Stage belongs to `groupBy`. "Moving to this stage marks it done" is an automation the app writes.
+- **Lesson.** Find the primitive (here a boolean) and name the option the way the precedent names the same kind of option. Leave the combinations to the app.
+
+## 41. A new name where the precedent has one
+
+- **Situation.** Board and gallery cards show an image.
+- **Proposed.** A `cover` key: `cover: true` on upload collections and `cover: 'field'` on a view. An earlier ruling had even chosen `cover` and removed Payload's `useAsThumbnail`.
+- **Why not.** It wasn't clear what `cover: true` did, and Payload had already solved this with a name developers know.
+- **Chosen.** `cover` was dropped. The collection's `admin.useAsThumbnail` is Payload's, a view can override it with its own `useAsThumbnail`, and `thumbnailFit` picks crop or fit. Unset, it keeps Payload's behavior.
+- **Lesson.** Before naming a key, look for the precedent's name for the same thing. If you have to explain what a key does, it is the wrong key. A ruling can be reopened when a clearer name turns up.
+
+## 42. A view switcher that only changes the layout
+
+- **Situation.** A collection with several views needs a way to switch between them.
+- **Proposed.** Payload's segmented toggle, extended with an icon per layout.
+- **Why not.** A view is not a layout. Its filters, sort and columns belong to it, and people expect each view to keep its own, as Asana's tabs do.
+- **Chosen.** Named tabs with an optional icon. The config sets each view's defaults, and a person's changes are saved for that person and that view in Payload preferences. A view's config stays plain data so that a later "add view" can store the same object. Building that screen waits until users ask.
+- **Lesson.** A view is a named, saved setup. Keep what the config declares as plain data, so the UI can later create the same thing.
+
+## 43. The same thing shown twice
+
+- **Situation.** Three screens repeated what was already visible: a breadcrumb in the top bar beside the sidebar that shows the same collection, a record title in both the side panel's bar and its body, and an agent name bubble on every chat message.
+- **Proposed.** Keep them, or move the repeated label somewhere else on the screen.
+- **Why not.** The person can already see it. A second copy is noise, and moving it keeps the noise.
+- **Chosen.** The top bar shows only the page title, with no breadcrumb, even when a record is open in the side panel. The side panel shows a title once. The per-message agent bubble was removed and not added anywhere else.
+- **Lesson.** Show a thing once. When a label repeats what the screen already says, delete it; don't find it a new home.
+
+## 44. A screen designed from the data
+
+- **Situation.** The first-app skill builds admin screens: a dashboard, record pages, lists.
+- **Proposed.** A dashboard that is a grid of every collection, read-only values drawn as disabled inputs, and whichever view the config happened to list first.
+- **Why not.** That is the data model drawn on a screen, and nobody uses an app that way. Without starting from how the person uses it, the rest is guessing.
+- **Chosen.** Start from who opens the screen and what they do there, then pick the pieces. Read-only data is shown as text, never as a greyed-out input. Tasks get check circles through `useAsDone`. The skill lists the UI pieces by name so an agent picks from them.
+- **Lesson.** Start from who opens the screen and what they do there. The data model is not a layout.
+
+## 45. A number or rule nobody checked
+
+- **Situation.** Designs arrived with defaults and limits that were guesses: a character cap another AI had picked, how a collapsed sidebar "usually" behaves, how a known product stores a date, which content type an error response should carry.
+- **Proposed.** Ship the guess, or ask the owner to choose between options he has no way to judge.
+- **Why not.** A guess reads the same as a fact once it is in a spec. These are solved problems, and the products people already use have answered them.
+- **Chosen.** Look at the reference product or the saved research first, and for an agent or API question check Payload, OpenCode and TanStack Start. If the answer is there, use it and don't ask. If it isn't, say what is unknown and go find out. A number picked by another AI, or by an "expert" reviewer, is not evidence.
+- **Lesson.** Check the product people already use, or the saved research, before asserting or asking. A solved problem is not an owner decision.
+
+## 46. The skill questioning the person
+
+- **Situation.** The first-app skill needs to know what to build.
+- **Proposed.** A list of setup and design questions, and "if you can't tell, ask the user".
+- **Why not.** Many similar questions are tedious and stiff, and the person came for an app, not a form.
+- **Chosen.** The agent answers the design questions itself. The flow has one optional question, asked warmly, about how people will use the app day to day, with one-click answers and "Skip, you decide". When skipped, the agent states its assumption in one line and goes on.
+- **Lesson.** An agent answers what it can and asks at most one optional, easy question. Each question has to earn the better result it buys.
+
+## 47. Temporary code to remove later
+
+- **Situation.** A feature depended on another one that hadn't merged yet.
+- **Proposed.** A temporary screen and a docs note to bridge the gap, to be removed when the other feature landed.
+- **Why not.** Nothing is released until the set is done, so a gap costs nothing. Temporary code is a debt someone has to remember to pay.
+- **Chosen.** Leave the feature incomplete, note the gap in the PR, and build the real thing when its dependency lands.
+- **Lesson.** Leave a gap rather than write code someone has to remember to remove.
+
+## 48. An error that stops at the error
+
+- **Situation.** Error responses were being redone so that coding agents can recover by themselves.
+- **Proposed.** Stable error codes with clearer messages.
+- **Why not.** A clear message still leaves an agent searching for the fix. TanStack Start's errors link to the place that explains them, and that link is the part that makes them useful.
+- **Chosen.** Every error code links to the docs page and heading that fixes it. The most common ones also list causes and fix steps. `pnpm check errors` fails on a missing or dead link.
+- **Lesson.** Every error points to the docs page and heading that fixes it, and a check keeps the links alive.
+
+## 49. Asking for a ruling on a summary
+
+- **Situation.** Agents asked the owner to pick options for a new config, and to merge a feature, from one-line descriptions.
+- **Proposed.** "D4: A or B", with a sentence for each option.
+- **Why not.** The shape of an API can't be judged from a sentence about it. Guessing now and hoping for the best later is how a wrong shape ships.
+- **Chosen.** A config proposal shows the exact code a developer would write for each option, next to what exists today, with every property, its type, its allowed values and its default. A feature is reviewed through its real docs and examples before it merges, and docs state what is true now.
+- **Lesson.** Show the exact thing a developer will write, complete, before asking for a ruling or a merge.
+
+## 50. Thirty new options for one feature
+
+- **Situation.** A plan for the SaaS-style views proposed about thirty new config options.
+- **Proposed.** Add them all, since each one had a use.
+- **Why not.** Most were covered by something that exists, or would never be changed by a real app, or only needed a good default. Every option is something a developer and an agent must read past.
+- **Chosen.** Three questions for each option: does something existing cover it, would a real app change it, and does it only need a good default? What survived was small: a `Card` slot, a search API and Payload preferences for per-person state.
+- **Lesson.** Run every proposed option through those three questions and keep only what survives. This is the working form of "leave it out until an app needs it".
 
 ## Template
 
