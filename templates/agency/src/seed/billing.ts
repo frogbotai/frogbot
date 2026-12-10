@@ -299,7 +299,8 @@ export const INVOICES: SampleInvoice[] = [
 /** How many time entries each project gets: 150 in all, and more than 60 on WEB. */
 export const TIME_PER_PROJECT: Record<string, number> = {
   WEB: 65,
-  APP: 18,
+  APP: 12,
+  TRK: 6,
   BRD: 14,
   PTL: 20,
   DOC: 14,

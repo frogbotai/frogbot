@@ -38,7 +38,11 @@ export async function findOne<T extends CollectionSlug>(
   fields: [title: string, ...exact: string[]],
   scope?: Where,
 ): Promise<Found<T>> {
-  const text = ref.trim();
+  const text = ref
+    .trim()
+    .replace(/^the\s+/i, '')
+    .replace(/\s+(project|client|task)$/i, '');
+
   const [title] = fields;
   const within = (where: Where): Where =>
     scope ? { and: [scope, where] } : where;

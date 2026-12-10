@@ -28,7 +28,7 @@ export type SampleClient = {
 export const CLIENTS: SampleClient[] = [
   {
     name: 'Lumen Labs',
-    hourlyRate: 165,
+    hourlyRate: 150,
     logo: 'lumen-labs.webp',
     lifecycle: 'active',
     industry: 'Software',
@@ -63,7 +63,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Harbor & Pine',
-    hourlyRate: 140,
+    hourlyRate: 135,
     logo: 'harbor-and-pine.webp',
     lifecycle: 'active',
     industry: 'Retail',
@@ -88,7 +88,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Quillstone Health',
-    hourlyRate: 180,
+    hourlyRate: 150,
     logo: 'quillstone-health.webp',
     lifecycle: 'active',
     industry: 'Healthcare',
@@ -113,7 +113,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Brightfield Schools',
-    hourlyRate: 120,
+    hourlyRate: 140,
     logo: 'brightfield-schools.webp',
     lifecycle: 'paused',
     industry: 'Education',
@@ -158,7 +158,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Orbit Finance',
-    hourlyRate: 175,
+    hourlyRate: 150,
     logo: 'orbit-finance.webp',
     lifecycle: 'past',
     industry: 'Finance',
@@ -198,7 +198,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Tidewater Robotics',
-    hourlyRate: 160,
+    hourlyRate: 145,
     logo: 'tidewater-robotics.webp',
     lifecycle: 'active',
     industry: 'Robotics',

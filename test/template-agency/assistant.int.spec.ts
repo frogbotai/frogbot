@@ -293,7 +293,7 @@ describe('agency template assistant', () => {
     it('logs for the signed-in person today, as billable seconds', async () => {
       const entry = await run<{ id: ID; duration: string; date: string }>(logTime, people.member, {
         description: 'Map tiles',
-        project: 'KES',
+        project: 'the freight project',
         task: 'tracking map',
         hours: 1.5,
       });
@@ -314,6 +314,16 @@ describe('agency template assistant', () => {
         duration: 5400,
         billable: true,
       });
+    });
+
+    it("names the entry after its task when the person didn't say what it was", async () => {
+      const entry = await run<{ description: string }>(logTime, people.member, {
+        project: 'KES',
+        task: 'tracking map',
+        hours: 1,
+      });
+
+      expect(entry.description).toBe('Fix the tracking map');
     });
 
     it('refuses a task from another project', async () => {
@@ -355,7 +365,7 @@ describe('agency template assistant', () => {
         }),
       ).toEqual({
         mode: 'required',
-        reason: 'Draft an invoice for Kestrel Freight: 3:30 hours on 1 project, $525.00.',
+        reason: 'Draft an invoice for Kestrel Freight: 3.5 hours on 1 project, $525.00.',
       });
       expect(
         await approval({

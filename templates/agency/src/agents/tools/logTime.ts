@@ -9,7 +9,10 @@ const input = z.object({
     .string()
     .min(1)
     .max(300)
-    .describe('What the time was spent on.'),
+    .optional()
+    .describe(
+      "What the time was spent on. Leave out to use the task's title, or the project's.",
+    ),
   project: z
     .string()
     .min(1)
@@ -57,7 +60,7 @@ export const logTime: Tool<typeof input, Logged | { error: string }> = {
       hours,
       date,
       billable = true,
-      description,
+      description: said,
     },
     ctx,
   ) => {
@@ -78,6 +81,9 @@ export const logTime: Tool<typeof input, Logged | { error: string }> = {
       : undefined;
 
     if (task && 'error' in task) return task;
+
+    const description =
+      said ?? (task ? task.doc.title : `Work on ${project.doc.name}`);
 
     const day = date ?? dayOf(new Date());
     const duration = Math.round(hours * 3600);

@@ -107,16 +107,9 @@ export const myWeek: Tool<typeof input, MyWeek | { error: string }> = {
   sources: (result) =>
     'error' in result
       ? []
-      : [
-          ...result.tasks.map((task) => ({
-            collection: 'tasks' as const,
-            id: task.id,
-            title: [task.key, task.title].filter(Boolean).join(' '),
-          })),
-          ...result.meetings.map((meeting) => ({
-            collection: 'meetings' as const,
-            id: meeting.id,
-            title: meeting.title,
-          })),
-        ],
+      : result.tasks.map((task) => ({
+          collection: 'tasks' as const,
+          id: task.id,
+          title: [task.key, task.title].filter(Boolean).join(' '),
+        })),
 };

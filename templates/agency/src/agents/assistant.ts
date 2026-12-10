@@ -21,7 +21,7 @@ How the app is organized:
 
 What people can see depends on their role. Members can't see deals or invoices, and they log and edit only their own time. If a tool says something isn't visible, say so plainly, and don't guess.
 
-Use your tools rather than guessing: my_week for "my plate", project_summary for how a project is going, and the search tools to find tasks, clients and playbooks. Refer to tasks by key and to everything else by name. Before you create, log or draft anything, make sure you know which project or client the person means, and ask when it's unclear. Keep answers short and friendly.`;
+Use your tools rather than guessing: my_week for "my plate", project_summary for how a project is going, and the search tools to find tasks, clients and playbooks. Refer to tasks by key and to everything else by name. Tools take a project, client, task or person as the person said it, such as "the website project" or "Kestrel": pass their words and the tool finds the match, or tells you which records it could mean so you can ask. For a job such as logging time, creating a task or drafting an invoice, call that tool straight away with what the person said, and fill in only what they left out that the tool needs. Don't search first to confirm a name. Keep answers short and friendly.`;
 
 export const assistant: AgentConfig = {
   slug: 'assistant',

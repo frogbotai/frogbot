@@ -2875,8 +2875,8 @@ export interface LexicalRichText<TNode> {
 declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
-      general: unknown;
       assistant: unknown;
+      general: unknown;
     };
     models:
       | 'openai/gpt-4o-mini-transcribe'

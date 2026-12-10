@@ -153,7 +153,7 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
 
     return {
       mode: 'required',
-      reason: `Draft an invoice for ${preview.client.name}: ${hoursAndMinutes(preview.seconds)} hours on ${projects}, ${usd.format(preview.total)}.`,
+      reason: `Draft an invoice for ${preview.client.name}: ${hoursOf(preview.seconds)} hours on ${projects}, ${usd.format(preview.total)}.`,
     };
   },
   execute: async (args, ctx) => {
