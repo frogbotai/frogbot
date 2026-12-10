@@ -12,7 +12,7 @@ You are given a ticket key, an issue URL and a commit SHA. Read only:
 - the issue body and the owner's comments (comments by `cgilly2fast` that don't start with `<!-- frogbot-agent -->`);
 - the issue's images, and the spec's `## Design cases` when it has them;
 - the ticket's `step2_spec.md` Brief and requirements in `.idea/_process/tickets/<key>_*/`, and the rulings they cite.
-- [API shape](../../CONTRIBUTING.md#api-shape) in `CONTRIBUTING.md`, and every ruling in `.idea/_process/decisions.md` under a heading the diff touches. Read these yourself: the spec may have missed one.
+- [API shape](../../CONTRIBUTING.md#api-shape) in `CONTRIBUTING.md`, the [design cases](../../.github/feature-process/design-cases.md), and every ruling in `.idea/_process/decisions.md` under a heading the diff touches. Read these yourself: the spec may have missed one.
 
 Never read `step4_implementation.md` or the implementer's commit messages.
 

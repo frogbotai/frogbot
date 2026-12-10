@@ -32,7 +32,7 @@ Only the owner adds labels. A run never adds a stage label, because runs act as 
 
 The plan and the build are separate runs, so the build starts with fresh context and only the files. The `ticket:go` run plans, and starts the build only when the plan needs nothing from the owner:
 
-1. Record the owner's answers with `pnpm ticket decisions`, then approve the spec. With no answer comment, take the recommended option on every card the owner has seen, and list them in the comment.
+1. Record the owner's answers with `pnpm ticket decisions`, then approve the spec. With no answer comment, take the recommended option on every card the owner has seen, and list them in the comment. An option taken this way is recorded on its card only: it is never written to `decisions.md` or to the [design cases](design-cases.md), because the owner didn't decide it.
 2. Write `step3_plan.md` as [Step 3](step3_plan.md) says. A new decision found while planning becomes a card in the spec. Step 3 says what counts as one.
 3. The gate: if the spec has a card with no answer, stop. The comment's call line names the new cards, and the plan stays `Status: Draft`. The owner answers and adds `ticket:go` again.
 4. Otherwise set the plan to `Status: Go (<date>)`, commit and push the ticket folder, and post the issue comment.
