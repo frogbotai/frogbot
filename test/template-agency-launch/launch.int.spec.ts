@@ -22,7 +22,7 @@ type Call = { body: string; method: string; url: string };
 
 const calls: Call[] = [];
 
-let stripeRefusal: { message: string; status: number } | undefined;
+let stripeRefusal: { message: string; onlySwitchOff?: boolean; status: number } | undefined;
 
 let links = 0;
 
@@ -41,7 +41,7 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
     return Response.json({ id: `email_${calls.length}` });
   }
 
-  if (stripeRefusal) {
+  if (stripeRefusal && !(stripeRefusal.onlySwitchOff && url.endsWith('/v1/payment_links'))) {
     const { message, status } = stripeRefusal;
 
     return Response.json({ error: { message } }, { status });
@@ -228,7 +228,34 @@ describe('agency template launch kit, with every key set', () => {
       await patch(headers, draft.id, { status: 'void' });
 
       expect(stripeCalls().at(-1)?.url).toBe('https://api.stripe.com/v1/payment_links/plink_2');
-      expect(await saved(draft.id)).toMatchObject({ payUrl: null, stripePaymentLinkId: null });
+      expect(await saved(draft.id)).toMatchObject({
+        payUrl: null,
+        stripePaymentLinkId: 'plink_2',
+      });
+    });
+
+    it('refuses a new total while Stripe refuses to switch the old link off', async () => {
+      const { headers } = await manager();
+      const draft = await invoice();
+
+      await patch(headers, draft.id, { status: 'sent' });
+
+      stripeRefusal = {
+        status: 500,
+        message: 'Something went wrong on our end',
+        onlySwitchOff: true,
+      };
+
+      const { status } = await patch(headers, draft.id, {
+        lines: [{ description: 'Design sprint', hours: 20, rate: 150 }],
+      });
+
+      expect(status).toBe(502);
+      expect(await saved(draft.id)).toMatchObject({
+        total: 1500,
+        payUrl: 'https://buy.stripe.com/test_1',
+        stripePaymentLinkId: 'plink_1',
+      });
     });
 
     it('refuses to send the invoice when Stripe refuses the link', async () => {
@@ -268,7 +295,7 @@ describe('agency template launch kit, with every key set', () => {
       expect(await saved(draft.id)).toMatchObject({
         status: 'paid',
         payUrl: null,
-        stripePaymentLinkId: null,
+        stripePaymentLinkId: 'plink_1',
       });
     });
 
@@ -370,36 +397,33 @@ describe('agency template launch kit, with every key set', () => {
       await expect.poll(async () => (await saved(draft.id)).status).toBe('paid');
     });
 
-    it('records a payment on an invoice that went to the trash while the client paid', async () => {
+    it('records a payment that lands after the invoice went to the trash or void', async () => {
       const { headers } = await manager();
-      const draft = await invoice();
+      const trashed = await invoice();
+      const voided = await invoice();
 
-      await patch(headers, draft.id, { status: 'sent' });
-
-      await frogbot.update({
-        collection: 'invoices',
-        id: draft.id,
-        data: { deletedAt: new Date().toISOString() },
-        context: { payLink: true },
-        overrideAccess: true,
-      } as never);
-
+      await patch(headers, trashed.id, { status: 'sent' });
+      await patch(headers, voided.id, { status: 'sent' });
+      stripeRefusal = { status: 500, message: 'Something went wrong on our end' };
+      await patch(headers, trashed.id, { deletedAt: new Date().toISOString() });
+      await patch(headers, voided.id, { status: 'void' });
+      stripeRefusal = undefined;
       await deliver(signed(checkout('plink_1')));
+      await deliver(signed(checkout('plink_2')));
 
-      await expect
-        .poll(
-          async () =>
-            (
-              await frogbot.findByID({
-                collection: 'invoices',
-                id: draft.id,
-                depth: 0,
-                overrideAccess: true,
-                trash: true,
-              })
-            ).status,
-        )
-        .toBe('paid');
+      const status = async (id: Doc['id']) =>
+        (
+          await frogbot.findByID({
+            collection: 'invoices',
+            id,
+            depth: 0,
+            overrideAccess: true,
+            trash: true,
+          })
+        ).status;
+
+      await expect.poll(() => status(trashed.id)).toBe('paid');
+      await expect.poll(() => status(voided.id)).toBe('paid');
     });
 
     it('answers 400 to an event with a wrong signature', async () => {
