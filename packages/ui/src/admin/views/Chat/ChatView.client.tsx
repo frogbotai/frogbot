@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  toast,
   useConfig,
   usePathname,
   usePreferences,
@@ -33,6 +32,7 @@ import type { ToolRenderer } from '../../../chat/tool-registry.js';
 import { emitChatMutation } from '../../../chat/use-chats.js';
 import { SidePanelProvider } from '../../../components/side-panel-host.js';
 import { shallowRouteState } from '../../utilities/shallowRoute.js';
+import { useNotify } from '../notify.js';
 import { ChatRecordPanel } from './ChatRecordPanel.client.js';
 import { ChatStepNav } from './ChatStepNav.client.js';
 import { ChatWithPanelContext, recordFromAdminHref } from './panelContext.client.js';
@@ -292,6 +292,7 @@ function ChatViewInner({
 }) {
   const provider = useChatProvider();
   const { getPreference, setPreference } = usePreferences();
+  const notify = useNotify();
   const manifest = provider?.manifest;
   const pickable = manifest?.agents.filter(({ hidden }) => !hidden) ?? [];
   const offered = (chatId === undefined ? pickable : manifest?.agents)?.find(
@@ -392,7 +393,7 @@ function ChatViewInner({
       try {
         await adapter.updateChatAgent(chatId, nextAgent);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Could not switch the agent.');
+        notify.error(error, { fallback: notify.t('frogbot:toastCouldNotSwitchAgent') });
 
         return;
       }
@@ -436,7 +437,7 @@ function ChatViewInner({
     icon,
     logo,
     errorContent: false,
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => notify.error(error),
     onChatIdChange,
     userMessageActions: UserActions,
     userName,

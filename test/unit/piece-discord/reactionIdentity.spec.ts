@@ -57,14 +57,14 @@ describe('Installed Discord Gateway reaction identity constraints', () => {
       }),
     );
 
+    let replay: ((packet: unknown) => void) | undefined;
+
     vi.spyOn(Client.prototype, 'login').mockImplementation(function (this: {
       emit(event: string, packet: unknown): void;
     }) {
+      replay = (packet) => this.emit('raw', packet);
       this.emit('raw', { op: 0, s: 101, t: 'MESSAGE_REACTION_ADD', d: reaction });
       this.emit('raw', { op: 0, s: 102, t: 'MESSAGE_REACTION_REMOVE', d: reaction });
-      this.emit('raw', { op: 0, s: 103, t: 'MESSAGE_REACTION_ADD', d: reaction });
-
-      now.mockReturnValue(receivedAt + 10);
       this.emit('raw', { op: 0, s: 103, t: 'MESSAGE_REACTION_ADD', d: reaction });
 
       return Promise.resolve('bot-token');
@@ -95,6 +95,11 @@ describe('Installed Discord Gateway reaction identity constraints', () => {
       controller.signal,
       'https://frogbot.example/api/webhooks/discord',
     );
+
+    await vi.waitFor(() => expect(forwarded).toHaveLength(3));
+
+    now.mockReturnValue(receivedAt + 10);
+    replay!({ op: 0, s: 103, t: 'MESSAGE_REACTION_ADD', d: reaction });
 
     await vi.waitFor(() => expect(forwarded).toHaveLength(4));
 

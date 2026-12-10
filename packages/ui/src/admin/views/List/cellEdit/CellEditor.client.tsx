@@ -13,12 +13,11 @@ import {
   useFormInitializing,
   useFormModified,
   useLocale,
-  useServerFunctions,
+  useTranslation,
 } from '@payloadcms/ui';
 import type {
   ClientField,
   Data,
-  FormState,
   SanitizedCollectionPermission,
   SanitizedFieldPermissions,
 } from 'payload';
@@ -35,8 +34,35 @@ import {
   useState,
 } from 'react';
 
+import { useRecordDateField } from '../../../fields/RecordDate/useRecordDateField.client.js';
+import { describeError, useNotify } from '../../notify.js';
+import { useRecordLabels } from '../../records/recordLabels.js';
+import { SaveRecordError } from '../../records/saveRecordError.js';
+import {
+  cellPaths,
+  fieldError,
+  fieldPermissionsAt,
+  isInstantField,
+  menuKind,
+  patchCell,
+  pickPaths,
+  rowFormState,
+  typeInto,
+  valuesAt,
+} from './cellEditorState.js';
+import { CellPopover } from './CellPopover.client.js';
+import { DateMenu } from './DateMenu.client.js';
+import { OptionMenu } from './OptionMenu.client.js';
+import { useCellRecord } from './useCellRecord.js';
+
 /** How an edit ended: cancelled, saved, or saved and moving to the next or previous cell. */
 export type CellEditorDone = 'cancel' | 'next' | 'prev' | 'saved';
+
+/** A saved cell: the record's values at the cell's paths before and after the save. */
+export type CellEditorSaved = { after: Data; before: Data; id: string; path: string };
+
+/** Why the open cell didn't save, shown under it; `retry` offers to send it again. */
+export type CellEditorError = { message: string; retry?: boolean };
 
 /** Lets the list save the open cell before something else takes over, such as another click. */
 export type CellEditorHandle = { commit: () => Promise<boolean> };
@@ -53,9 +79,16 @@ export type CellEditorProps = {
   pendingDone?: Exclude<CellEditorDone, 'cancel'>;
   /** Select-all pressed before the editor was ready: the text input opens with its value selected. */
   selectAll?: boolean;
+  /** Saved and waiting for the refreshed rows: shown read-only so the cell keeps its new value. */
+  settling?: boolean;
+  /**
+   * The row's own values for the cell's paths, from the server-rendered list. With them, a field
+   * the row holds faithfully opens on the first frame, without fetching the record.
+   */
+  values?: Data;
   onDone: (done: CellEditorDone) => void;
   /** Called after a save, before `onDone`. */
-  onSaved: () => void;
+  onSaved: (saved: CellEditorSaved) => void;
   parentPath: string;
   path: string;
   permissions: SanitizedCollectionPermission | undefined;
@@ -73,71 +106,47 @@ const OPEN_MENUS = '.rs__menu, .react-datepicker-popper, .popup__content';
 const TEXT_INPUT =
   'input:is([type="text"], [type="search"], [type="tel"], [type="url"], [type="email"], [type="number"]), input:not([type]), textarea';
 
-function cellPaths(field: ClientField, path: string): string[] {
-  return field.type === 'date' && field.timezone ? [path, `${path}_tz`] : [path];
-}
-
-function pickPaths(state: FormState, paths: string[]): FormState {
-  return Object.fromEntries(
-    Object.entries(state).filter(([key]) =>
-      paths.some((path) => key === path || key.startsWith(`${path}.`)),
-    ),
-  );
-}
-
-function fieldPermissionsAt(
-  permissions: SanitizedCollectionPermission | undefined,
-  parentPath: string,
-): SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions> {
-  let fields: SanitizedCollectionPermission['fields'] | true | undefined = permissions?.fields;
-
-  for (const name of parentPath ? parentPath.split('.') : []) {
-    if (fields === true || fields === undefined) break;
-    const step = fields[name];
-
-    fields = step === true ? true : step?.fields;
-  }
-
-  return fields ?? true;
-}
-
-function typeInto(input: HTMLInputElement | HTMLTextAreaElement, text: string) {
-  const prototype =
-    input instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype;
-
-  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, text);
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
 function CellEditorFields({
   action,
   drafts,
+  error,
   field,
   handleRef,
   initialText,
   onDone,
+  onResponse,
   parentPath,
   paths,
   pendingDone,
   permissions,
+  refusedRef,
   savedRef,
   selectAll,
+  setError,
+  settling,
 }: Pick<
   CellEditorProps,
   'field' | 'handleRef' | 'initialText' | 'onDone' | 'parentPath' | 'pendingDone' | 'selectAll'
 > & {
   action: string;
   drafts: boolean;
+  error?: CellEditorError;
+  onResponse: (response: Response) => Promise<void>;
   paths: string[];
+  settling: boolean;
   permissions: SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions>;
+  refusedRef: RefObject<boolean>;
   savedRef: RefObject<boolean>;
+  setError: (error: CellEditorError | undefined) => void;
 }) {
-  const { getFields, submit } = useForm();
+  const { getFields, setModified, setSubmitted, validateForm } = useForm();
+  const { i18n } = useTranslation();
+  const shown = useRecordDateField(field, paths[0] ?? '');
+  const [cell, setCell] = useState<HTMLTableCellElement | null>(null);
   const modified = useFormModified();
   const rootRef = useRef<HTMLDivElement>(null);
   const selectAllRef = useRef(selectAll);
+  const menu = menuKind(field);
   const pendingRef = useRef<Promise<boolean> | null>(null);
   const modifiedRef = useRef(modified);
 
@@ -152,25 +161,66 @@ function CellEditorFields({
 
     savedRef.current = false;
 
-    const fields = getFields();
-    const others = Object.keys(getDataFromFormState(fields, true)).map((key) => [key, undefined]);
+    const send = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setError({ message: 'Not saved — offline.', retry: true });
 
-    pendingRef.current = submit({
-      action,
-      method: 'PATCH',
-      overrides: {
-        ...Object.fromEntries(others),
-        ...getDataFromFormState(pickPaths(fields, paths), true),
+        return false;
+      }
+
+      if (!(await validateForm())) {
+        setSubmitted(true);
+        setError({ message: fieldError(getFields(), paths) ?? 'Check this value.' });
+
+        return false;
+      }
+
+      refusedRef.current = false;
+
+      const response = await patchCell(action, i18n.language, {
+        ...getDataFromFormState(pickPaths(getFields(), paths), true),
         ...(drafts ? { _status: 'draft' } : {}),
-      },
-    })
-      .then(() => savedRef.current)
-      .finally(() => {
-        pendingRef.current = null;
       });
 
+      if (response?.ok) setModified(false);
+      if (response) await onResponse(response);
+
+      if (!savedRef.current && !refusedRef.current) {
+        setError({ message: "Not saved — couldn't reach the server.", retry: true });
+      }
+
+      return savedRef.current;
+    };
+
+    pendingRef.current = send().finally(() => {
+      pendingRef.current = null;
+    });
+
     return pendingRef.current;
-  }, [action, drafts, getFields, paths, savedRef, submit]);
+  }, [
+    action,
+    drafts,
+    getFields,
+    i18n.language,
+    onResponse,
+    paths,
+    refusedRef,
+    savedRef,
+    setError,
+    setModified,
+    setSubmitted,
+    validateForm,
+  ]);
+
+  useEffect(() => {
+    if (!modified && !error) return;
+
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+
+    window.addEventListener('beforeunload', warn);
+
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [error, modified]);
 
   useEffect(() => {
     handleRef.current = { commit };
@@ -186,8 +236,11 @@ function CellEditorFields({
 
     if (!root || !cell) return;
     cell.toggleAttribute('data-cell-editing', true);
+    setCell(cell);
 
     const focusField = () => {
+      if (menu) return true;
+
       const target = root.querySelector<HTMLElement>(FOCUSABLE);
 
       if (!target) return false;
@@ -215,8 +268,13 @@ function CellEditorFields({
     return () => {
       observer.disconnect();
       cell.removeAttribute('data-cell-editing');
+      cell.removeAttribute('data-cell-error');
     };
-  }, [initialText]);
+  }, [initialText, menu]);
+
+  useEffect(() => {
+    cell?.toggleAttribute('data-cell-error', Boolean(error));
+  }, [cell, error]);
 
   const finish = useCallback(
     (done: CellEditorDone) => {
@@ -228,6 +286,9 @@ function CellEditorFields({
   );
 
   const queuedRef = useRef(pendingDone);
+  const pickedRef = useRef(false);
+  const [picks, setPicks] = useState(0);
+  const Menu = menu === 'date' ? DateMenu : OptionMenu;
 
   useEffect(() => {
     if (pendingDone) queuedRef.current = pendingDone;
@@ -236,15 +297,15 @@ function CellEditorFields({
   useEffect(() => {
     const done = queuedRef.current;
 
-    if (!done || (initialText && !modified)) return;
+    if (!done || (initialText && !modified && !pickedRef.current)) return;
     queuedRef.current = undefined;
     finish(done);
-  }, [finish, initialText, modified, pendingDone]);
+  }, [finish, initialText, modified, pendingDone, picks]);
 
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     const inPicker = (event.target as HTMLElement).closest(DATE_PICKER);
 
-    if (event.key === 'Tab') {
+    if (event.key === 'Tab' && !menu) {
       event.preventDefault();
       event.stopPropagation();
       finish(event.shiftKey ? 'prev' : 'next');
@@ -285,14 +346,43 @@ function CellEditorFields({
       ref={rootRef}
       role="group"
     >
-      <RenderFields
-        fields={[field]}
-        forceRender
-        parentIndexPath=""
-        parentPath={parentPath}
-        parentSchemaPath={parentPath}
-        permissions={permissions}
-      />
+      {menu ? (
+        <Menu
+          cell={cell}
+          field={field}
+          initialQuery={initialText}
+          onPick={(done) => {
+            pickedRef.current = true;
+            queuedRef.current = done;
+            setPicks((count) => count + 1);
+          }}
+          path={paths[0]}
+          settling={settling}
+        />
+      ) : (
+        <RenderFields
+          fields={[shown]}
+          forceRender
+          parentIndexPath=""
+          parentPath={parentPath}
+          parentSchemaPath={parentPath}
+          permissions={permissions}
+        />
+      )}
+      {error && cell ? (
+        <CellPopover cell={cell} className="fb-cell-popover--error" role="alert">
+          <span>{error.message}</span>
+          {error.retry ? (
+            <button
+              className="fb-cell-popover__retry fb-slide-up-1"
+              onClick={() => finish('saved')}
+              type="button"
+            >
+              Retry
+            </button>
+          ) : null}
+        </CellPopover>
+      ) : null}
     </div>
   );
 }
@@ -346,13 +436,23 @@ export function CellEditor({
   path,
   permissions,
   selectAll,
+  settling = false,
+  values,
 }: CellEditorProps) {
   const { config, getEntityConfig } = useConfig();
   const { user } = useAuth();
   const locale = useLocale();
-  const { getFormState } = useServerFunctions();
-  const [loaded, setLoaded] = useState<{ data: Data; state: FormState }>();
+  const [instant] = useState(() =>
+    values && Object.hasOwn(values, path) && isInstantField(field)
+      ? rowFormState(values, cellPaths(field, path))
+      : undefined,
+  );
+
   const savedRef = useRef(false);
+  const [error, setError] = useState<CellEditorError>();
+  const refusedRef = useRef(false);
+  const notify = useNotify();
+  const labels = useRecordLabels();
   const [fields] = useState(pendingHandle);
   const drafts = Boolean(getEntityConfig({ collectionSlug })?.versions?.drafts);
   const pathsKey = cellPaths(field, path).join('\n');
@@ -368,37 +468,15 @@ export function CellEditor({
     path: `/${collectionSlug}/${encodeURIComponent(id)}${query}`,
   });
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void (async () => {
-      try {
-        const response = await fetch(action, { credentials: 'include', signal: controller.signal });
-        if (!response.ok) throw new Error(response.statusText);
-
-        const data = (await response.json()) as Data;
-
-        const { state } = await getFormState({
-          collectionSlug,
-          data,
-          docPermissions: permissions,
-          docPreferences: { fields: {} },
-          id,
-          operation: 'update',
-          renderAllFields: true,
-          schemaPath: collectionSlug,
-          signal: controller.signal,
-          skipValidation: true,
-        });
-
-        if (!controller.signal.aborted && state) setLoaded({ data, state });
-      } catch {
-        if (!controller.signal.aborted) onDone('cancel');
-      }
-    })();
-
-    return () => controller.abort();
-  }, [action, collectionSlug, getFormState, id, onDone, permissions]);
+  const loaded = useCellRecord({
+    action,
+    apiRoute,
+    collectionSlug,
+    id,
+    instant,
+    onDone,
+    permissions,
+  });
 
   const paths = useMemo(() => pathsKey.split('\n'), [pathsKey]);
 
@@ -420,10 +498,34 @@ export function CellEditor({
     };
   }, [fields, handleRef]);
 
-  const onSuccess = useCallback(() => {
-    savedRef.current = true;
-    onSaved();
-  }, [onSaved]);
+  const before = loaded?.data;
+
+  const handleResponse = useCallback(
+    async (res: Response) => {
+      const body: unknown = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        const doc = (body as { doc?: Data } | undefined)?.doc;
+
+        savedRef.current = true;
+        setError(undefined);
+        onSaved({ after: valuesAt(doc, paths), before: valuesAt(before, paths), id, path });
+
+        return;
+      }
+
+      refusedRef.current = true;
+
+      setError({
+        message: describeError(new SaveRecordError(res.statusText, res.status, body), {
+          object: labels(collectionSlug).singular,
+          online: true,
+          t: notify.t,
+        }),
+      });
+    },
+    [before, collectionSlug, id, labels, notify.t, onSaved, path, paths],
+  );
 
   if (!loaded) return null;
 
@@ -443,25 +545,36 @@ export function CellEditor({
     >
       <OperationProvider operation="update">
         <Form
-          className={baseClass}
+          className={[
+            baseClass,
+            menuKind(field) ? `${baseClass}--menu` : '',
+            settling ? `${baseClass}--settling` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           disableSuccessStatus
           initialState={loaded.state}
-          onSuccess={onSuccess}
           schemaPath={collectionSlug}
         >
+          {settling ? <span aria-hidden className={`${baseClass}__spinner`} /> : null}
           <ReadyCellEditorFields
             action={action}
             drafts={drafts}
+            error={error}
             field={field}
             handleRef={fields.ref}
             initialText={initialText}
             pendingDone={pendingDone}
             onDone={onDone}
+            onResponse={handleResponse}
             parentPath={parentPath}
             paths={paths}
             permissions={fieldPermissionsAt(permissions, parentPath)}
+            refusedRef={refusedRef}
             savedRef={savedRef}
             selectAll={selectAll}
+            setError={setError}
+            settling={settling}
           />
         </Form>
       </OperationProvider>

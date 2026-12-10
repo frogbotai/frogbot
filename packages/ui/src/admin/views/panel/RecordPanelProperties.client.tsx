@@ -1,15 +1,35 @@
 'use client';
 
-import { RenderFields, useDocumentInfo, useFormFields } from '@payloadcms/ui';
+import {
+  RenderFields,
+  useConfig,
+  useDocumentInfo,
+  useFormFields,
+  useOperation,
+  usePreferences,
+  useTranslation,
+  withCondition,
+} from '@payloadcms/ui';
 import type {
   ClientField,
-  DateFieldClient,
+  RadioFieldClient,
+  RelationshipFieldClient,
   SanitizedFieldPermissions,
   SanitizedFieldsPermissions,
+  SelectFieldClient,
 } from 'payload';
+import { getFieldPermissions } from 'payload/shared';
+import { type ComponentType, useEffect, useRef, useState } from 'react';
 
-import { isShortDate, shortDateDisplayFormat } from '../../fields/shortDate.js';
-import { usePanelLayout } from './PanelConfig.client.js';
+import { hasOptionColors } from '../../fields/optionColor.js';
+import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
+import { type Translate } from '../notify.js';
+import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
+import { type PanelRow, usePanelLayout } from './PanelConfig.client.js';
+import { isPanelMenuField, PanelMenuProperty } from './PanelMenuProperty.client.js';
+import { isPersonField, PanelPersonField } from './PanelPersonField.client.js';
+import { PanelRangeGuard } from './PanelRangeGuard.client.js';
+import { PanelSelectField } from './PanelSelectField.client.js';
 
 function permissionsAt(
   fields: SanitizedFieldsPermissions | undefined,
@@ -25,18 +45,38 @@ function permissionsAt(
   }, fields);
 }
 
-function useShortDate(field: ClientField, path: string): ClientField {
-  const value = useFormFields(([fields]) => (field.type === 'date' ? fields[path]?.value : null));
+type RowProps = { field: ClientField; path: string; readOnly: boolean };
 
-  if (field.type !== 'date' || !isShortDate(field)) return field;
+const SelectRow = withCondition(({ field, path, readOnly }: RowProps) => (
+  <PanelSelectField
+    field={field as RadioFieldClient | SelectFieldClient}
+    path={path}
+    readOnly={readOnly}
+  />
+));
 
-  const date: object = field.admin?.date ?? {};
+const PersonRow = withCondition(({ field, path, readOnly }: RowProps) => (
+  <PanelPersonField field={field as RelationshipFieldClient} path={path} readOnly={readOnly} />
+));
 
-  return {
-    ...field,
-    admin: { ...field.admin, date: { ...date, displayFormat: shortDateDisplayFormat(value) } },
-  } as DateFieldClient;
+function rowComponent(
+  field: ClientField,
+  isAuth: (slug: string) => boolean,
+): ComponentType<RowProps> | undefined {
+  if (field.type === 'select' && hasOptionColors(field)) {
+    return SelectRow;
+  }
+
+  if (field.type === 'relationship' && isPersonField(field, isAuth)) return PersonRow;
+
+  return undefined;
 }
+
+type PanelPropertyProps = PanelRow & {
+  permissions: SanitizedFieldsPermissions;
+  readOnly: boolean;
+  slug: string;
+};
 
 function PanelProperty({
   field,
@@ -45,51 +85,166 @@ function PanelProperty({
   permissions,
   readOnly,
   slug,
-}: {
-  field: ClientField;
-  parentPath: string;
-  path: string;
-  permissions: SanitizedFieldsPermissions;
-  readOnly: boolean;
-  slug: string;
-}) {
-  const shown = useShortDate(field, path);
+}: PanelPropertyProps) {
+  const shown = useRecordDateField(field, path);
+  const operation = useOperation();
+  const { getEntityConfig } = useConfig();
+  const custom = useFormFields(([fields]) => fields?.[path]?.customComponents?.Field);
+  const menu = custom === undefined && isPanelMenuField(field);
+  const isAuth = (collectionSlug: string) => Boolean(getEntityConfig({ collectionSlug })?.auth);
+  const Row = custom === undefined && !menu ? rowComponent(shown, isAuth) : undefined;
+
+  if (menu) {
+    const access = getFieldPermissions({
+      field,
+      operation: operation ?? 'update',
+      parentName: parentPath.split('.').at(-1) ?? '',
+      permissions,
+    });
+
+    if (!access.read) return null;
+
+    const locked = (readOnly || field.admin?.readOnly) && field.admin?.readOnly !== false;
+
+    return (
+      <PanelMenuProperty
+        field={field}
+        path={path}
+        readOnly={Boolean(locked) || !access.operation}
+      />
+    );
+  }
+
+  if (!Row) {
+    return (
+      <RenderFields
+        className="fb-record-panel-properties__row"
+        fields={[shown]}
+        forceRender
+        parentIndexPath=""
+        parentPath={parentPath}
+        parentSchemaPath={[slug, parentPath].filter(Boolean).join('.')}
+        permissions={permissions}
+        readOnly={readOnly}
+      />
+    );
+  }
+
+  const access = getFieldPermissions({
+    field: shown,
+    operation: operation ?? 'update',
+    parentName: parentPath.split('.').at(-1) ?? '',
+    permissions,
+  });
+
+  if (!access.read) return null;
 
   return (
-    <RenderFields
-      className="fb-record-panel-properties__row"
-      fields={[shown]}
-      forceRender
-      parentIndexPath=""
-      parentPath={parentPath}
-      parentSchemaPath={[slug, parentPath].filter(Boolean).join('.')}
-      permissions={permissions}
-      readOnly={readOnly}
-    />
+    <div className="fb-record-panel-properties__row">
+      <Row
+        field={shown}
+        path={path}
+        readOnly={
+          !access.operation ||
+          (shown.admin?.readOnly === false ? false : readOnly || Boolean(shown.admin?.readOnly))
+        }
+      />
+    </div>
   );
 }
 
-/** The panel's property list: the `properties` fields as label and value rows, in order. */
+/**
+ * The panel's property rows, one grid with one label column: the pinned `properties` first, then
+ * every other short field in config order. Past eight of those, the rest wait behind "Show N more
+ * fields", which each user's preferences remember per collection, and which opens by itself, without
+ * saving, when one of them has an error, and stays open after it's fixed. Labels cut off with an
+ * ellipsis show in full as their tooltip.
+ */
 export function RecordPanelProperties() {
   const layout = usePanelLayout();
+  const { i18n } = useTranslation();
+  const t = i18n.t as Translate;
   const { docPermissions, hasSavePermission, isTrashed } = useDocumentInfo();
+  const { getPreference, setPreference } = usePreferences();
+  const slug = layout?.collectionConfig.slug ?? '';
+  const key = getPanelRowsPreferenceKey(slug);
+  const [open, setOpen] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const autoRows = layout?.autoRows ?? [];
+  const more = autoRows.slice(AUTO_ROWS_SHOWN);
+  const failing = useFormFields(([fields]) =>
+    more.some(({ path }) => fields?.[path]?.valid === false),
+  );
 
-  if (!layout?.properties.length) return null;
-  const slug = layout.collectionConfig.slug;
+  useEffect(() => {
+    if (!slug) return;
+    let current = true;
+
+    void getPreference<{ open?: boolean } | undefined>(key).then((value) => {
+      if (current && value?.open) setOpen(true);
+    });
+
+    return () => {
+      current = false;
+    };
+  }, [getPreference, key, slug]);
+
+  useEffect(() => {
+    if (failing) setOpen(true);
+  }, [failing]);
+
+  useEffect(() => {
+    for (const label of list.current?.querySelectorAll<HTMLElement>(
+      '.field-type > .field-label, .field-type > label, .checkbox-input__wrap > .field-label',
+    ) ?? []) {
+      label.title = [...label.childNodes]
+        .filter((node) => !(node instanceof Element && node.classList.contains('required')))
+        .map((node) => node.textContent)
+        .join('')
+        .trim();
+    }
+  });
+
+  if (!layout) return null;
+  const rows = [...layout.properties, ...autoRows.slice(0, AUTO_ROWS_SHOWN)];
+  if (open || failing) rows.push(...more);
+  if (!rows.length) return null;
+  const range = Object.entries(layout.ranges).find(([, value]) => value.role === 'start');
+
+  const readOnly = !hasSavePermission || Boolean(isTrashed);
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    void setPreference(key, { open: next });
+  };
 
   return (
-    <div className="fb-record-panel-properties">
-      {layout.properties.map(({ field, parentPath, path }) => (
+    <div className="fb-record-panel-properties" ref={list}>
+      {range ? <PanelRangeGuard end={range[1].other} start={range[0]} /> : null}
+      {rows.map((row) => (
         <PanelProperty
-          field={field}
-          key={path}
-          parentPath={parentPath}
-          path={path}
-          permissions={permissionsAt(docPermissions?.fields, parentPath) ?? {}}
-          readOnly={!hasSavePermission || Boolean(isTrashed)}
+          {...row}
+          key={row.path}
+          permissions={permissionsAt(docPermissions?.fields, row.parentPath) ?? {}}
+          readOnly={readOnly}
           slug={slug}
         />
       ))}
+      {more.length && !failing ? (
+        <button
+          aria-expanded={open}
+          className="fb-record-panel-properties__more fb-slide-right-1"
+          onClick={toggle}
+          type="button"
+        >
+          {open
+            ? t('frogbot:panelFewerFields')
+            : more.length === 1
+              ? t('frogbot:panelMoreField')
+              : t('frogbot:panelMoreFields', { count: more.length })}
+        </button>
+      ) : null}
     </div>
   );
 }

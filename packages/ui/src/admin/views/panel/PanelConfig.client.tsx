@@ -9,13 +9,22 @@ import {
   findPanelField,
   getPanelSettings,
   omitPanelFields,
+  resolveAutoRowPaths,
   resolvePropertyPaths,
   resolveTitlePath,
 } from './config.js';
 
+/** A field the panel renders as a label and value row. */
+export type PanelRow = { field: ClientField; parentPath: string; path: string };
+
+/** The other end of a calendar or timeline range, for a field that is one end of it. */
+export type PanelRange = { other: string; role: 'end' | 'start' };
+
 type PanelLayout = {
+  autoRows: PanelRow[];
   collectionConfig: ClientCollectionConfig;
-  properties: Array<{ field: ClientField; parentPath: string; path: string }>;
+  properties: PanelRow[];
+  ranges: Record<string, PanelRange>;
   titlePath?: string;
 };
 
@@ -27,10 +36,10 @@ export function usePanelLayout(): PanelLayout | undefined {
 }
 
 /**
- * Gives the panel's edit form a client config without the title, property and `useAsDone`
- * fields, so Payload's form renders every other field in config order and none twice. The title
- * and the property list render them from the original configs, and the header's Mark complete
- * edits the done field.
+ * Gives the panel's edit form a client config without the title, row, hidden and `useAsDone`
+ * fields, so Payload's form renders the long fields in config order and none twice. The title and
+ * the property rows render theirs from the original configs, and the header's Mark complete edits
+ * the done field.
  */
 export function PanelConfig({
   children,
@@ -53,11 +62,22 @@ export function PanelConfig({
     });
 
     const useAsDone = getUseAsDone(collectionConfig);
-    const omitted = new Set([
+    const excluded = new Set([
+      ...(settings ? settings.hidden : []),
       ...properties.map(({ path }) => path),
       ...(titlePath ? [titlePath] : []),
       ...(useAsDone ? [useAsDone] : []),
     ]);
+
+    const autoRows = settings
+      ? resolveAutoRowPaths(collectionConfig, excluded).flatMap((path) => {
+          const found = findPanelField(collectionConfig.fields, path);
+
+          return found ? [{ ...found, path }] : [];
+        })
+      : [];
+
+    const omitted = new Set([...excluded, ...autoRows.map(({ path }) => path)]);
 
     const next: ClientConfig = {
       ...config,
@@ -68,7 +88,25 @@ export function PanelConfig({
       ),
     };
 
-    return { layout: { collectionConfig, properties, titlePath }, panelConfig: next };
+    const views = (collectionConfig.admin?.custom?.frogbot as { views?: unknown[] } | undefined)
+      ?.views as Array<{ end?: unknown; start?: unknown }> | undefined;
+
+    const range = views?.find(
+      (view) => typeof view.start === 'string' && typeof view.end === 'string',
+    );
+
+    const ranges: Record<string, PanelRange> =
+      range && range.start !== range.end
+        ? {
+            [range.end as string]: { other: range.start as string, role: 'end' },
+            [range.start as string]: { other: range.end as string, role: 'start' },
+          }
+        : {};
+
+    return {
+      layout: { autoRows, collectionConfig, properties, ranges, titlePath },
+      panelConfig: next,
+    };
   }, [collectionConfig, collectionSlug, config]);
 
   return (

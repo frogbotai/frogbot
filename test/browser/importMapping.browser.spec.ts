@@ -2,10 +2,14 @@ import { expect, test } from '@playwright/test';
 
 let pageErrors: string[];
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
   pageErrors = [];
 
   page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  for (const slug of ['imports', 'posts', 'companies']) {
+    expect((await page.request.delete(`/api/${slug}?where[id][exists]=true`)).ok()).toBe(true);
+  }
 });
 
 test('maps a CSV column, previews the linked company, and imports the link', async ({ page }) => {

@@ -443,6 +443,7 @@
     --color-icon-danger: var(--destructive); /* was #dc3412 | #ffafa3 */
     --color-text-danger: var(--destructive); /* was #dc3412 | #ffafa3 */
     --color-text-danger-secondary: var(--destructive); /* was #dc3412 */
+    --frog-calendar-now: var(--color-text-danger); /* the calendar's and timeline's now line */
 
     /* --success */
     --color-bg-success-tertiary: color-mix(

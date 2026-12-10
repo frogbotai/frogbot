@@ -19,10 +19,14 @@
     min-height: 0;
   }
 
-  .collection-board .frog-board__overlay .frog-board__card {
-    border-color: var(--color-border-success-strong);
-    box-shadow:
-      0 0 0 1px var(--color-border-success-strong),
-      0 8px 24px color-mix(in srgb, var(--color-text) 25%, transparent);
+  @media (max-width: 639px) {
+    .collection-board .frog-board {
+      margin-inline: calc(-1 * var(--gutter-h));
+      width: auto;
+    }
+
+    .collection-board .frog-board-chips {
+      padding-inline: 0;
+    }
   }
 }

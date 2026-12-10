@@ -8,6 +8,7 @@ import {
   navSections,
   sanitizeSettings,
   SETTINGS_VIEW,
+  validateWeekStartsOn,
   wrapDashboard,
 } from '../admin/config/sanitize.js';
 import type { RootAdminMetaConfig } from '../admin/types.js';
@@ -34,6 +35,7 @@ import type { SearchCollection } from '../search/types.js';
 import { withLocalizedRowRepair } from '../versions/repairLocalizedRows.js';
 import type { AutonumberEntry, AutonumberKeyDeclaration } from './sanitized.js';
 import { resolveSourceDir } from './sourceDir.js';
+import { frogbotTranslations } from './translations.js';
 import type { FrogBotConfig } from './types.js';
 import { wrapGraphQLExtension } from './wrapGraphQLExtension.js';
 import {
@@ -59,24 +61,6 @@ const noopEmailAdapter: PayloadEmailAdapter<void> = ({ payload }) => ({
     return Promise.resolve();
   },
 });
-
-const FROGBOT_TRANSLATIONS = {
-  back: 'Back',
-  chatDetail: 'Chat detail',
-  chatDetailDescription:
-    'How much of the assistant’s work your chats show. Normal folds each run of steps into one line you can open; Focus shows only the answers.',
-  chatDetail_default: 'Agent default',
-  chatDetail_focus: 'Focus',
-  chatDetail_normal: 'Normal',
-  chatDetail_verbose: 'Verbose',
-  continueWith: 'Continue with {{label}}',
-  or: 'or',
-  signInAccessDenied: "Your account isn't allowed to use this app. Ask an admin.",
-  signInSignUpClosed: "This app doesn't let new people sign up. Ask an admin to add you.",
-  signInUnverifiedEmail: 'Verify your email with the provider, then try again.',
-  signInExpired: 'That sign-in took too long. Try again.',
-  signInFailed: 'Sign-in failed. Try again, or ask an admin.',
-};
 
 export function buildPayloadConfig({
   config,
@@ -300,7 +284,9 @@ export function buildPayloadConfig({
 
   const { admin } = config;
   const settings = sanitizeSettings(config.settings);
-  const { dashboard, livePreview, ...adminRest } = admin ?? {};
+  const { dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
+
+  validateWeekStartsOn(weekStartsOn);
   const adaptedDashboard = dashboard ? wrapDashboard(dashboard, attachFrogBot) : undefined;
   const hasAdminSignIn = config.collections.some(
     ({ slug, auth }) =>
@@ -389,7 +375,11 @@ export function buildPayloadConfig({
         : {}),
       Nav: admin?.components?.Nav ?? '@frogbotai/ui/admin/rsc#FrogBotNav',
       ...navSections(admin?.components?.navSections),
-      providers: [...(admin?.components?.providers ?? []), '@frogbotai/ui/admin#StepNavReset'],
+      providers: [
+        '@frogbotai/ui/admin/rsc#ViewerTimeProvider',
+        ...(admin?.components?.providers ?? []),
+        '@frogbotai/ui/admin#StepNavReset',
+      ],
       graphics: {
         Icon: '@frogbotai/ui/admin/rsc#FrogBotIcon',
         Logo: '@frogbotai/ui/admin/rsc#FrogBotLogo',
@@ -419,6 +409,9 @@ export function buildPayloadConfig({
       ),
     },
     meta: adminMeta,
+    custom: {
+      frogbot: { dateFormatSet: admin?.dateFormat !== undefined, weekStartsOn },
+    },
     importMap: {
       baseDir: resolveSourceDir(process.cwd()),
       ...admin?.importMap,
@@ -450,7 +443,7 @@ export function buildPayloadConfig({
         language,
         {
           ...own,
-          frogbot: { ...FROGBOT_TRANSLATIONS, ...own?.frogbot },
+          frogbot: frogbotTranslations(language, own?.frogbot),
           ...(language === 'en'
             ? {
                 general: { payloadSettings: 'FrogBot Settings', ...own?.general },
