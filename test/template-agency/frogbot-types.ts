@@ -312,6 +312,7 @@ export interface Config {
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
+      'send-email': TaskSendEmail;
       'drive-recompute': TaskDriveRecompute;
       'drive-backfill': TaskDriveBackfill;
       'drive-text': TaskDriveText;
@@ -720,6 +721,11 @@ export interface Invoice {
    * The sum of the lines, hours times rate. (decimal amount in USD, in whole units, not minor units such as cents)
    */
   total?: number | null;
+  /**
+   * The Stripe link the client pays with, made when the invoice is sent. (web address, for example https://example.com or example.com)
+   */
+  payUrl?: string | null;
+  stripePaymentLinkId?: string | null;
   paidAt?: string | null;
   notes?: string | null;
   createdBy?: {
@@ -1671,6 +1677,8 @@ export interface InvoicesSelect {
         id?: boolean;
       };
   total?: boolean;
+  payUrl?: boolean;
+  stripePaymentLinkId?: boolean;
   paidAt?: boolean;
   notes?: boolean;
   createdBy?: boolean;
@@ -2441,6 +2449,19 @@ export interface TaskCreateCollectionImport {
  */
 export interface TaskPluginAiPolicyResetSpend {
   input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSend-email".
+ */
+export interface TaskSendEmail {
+  input: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+  };
   output?: unknown;
 }
 /**
