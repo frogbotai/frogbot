@@ -90,7 +90,7 @@ The fields, in this order. Card IDs are `D1`, `D2`… within the ticket.
 
 ### When a choice is a card
 
-A choice is a card only when the options change what a developer writes or what an end user does. Internal choices (how packages share code, a helper's name, where a file lives) are decided by the drafter and listed under Requirements or `Following …`, where the owner can veto them.
+A choice is a card only when the options change what a developer writes or what an end user does. Even then it is not a card when [API shape](../../CONTRIBUTING.md#api-shape), a ruling in `decisions.md` or the precedent already answers it: decide it that way and list it under `Following …` with the rule or ruling that settled it. Ask only what the owner hasn't already answered in kind. Internal choices (how packages share code, a helper's name, where a file lives) are decided by the drafter and listed under Requirements or `Following …`, where the owner can veto them.
 
 ### Choosing the recommendation
 
