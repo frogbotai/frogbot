@@ -14,7 +14,6 @@ export type {
   ToolApproval,
   ToolApprovalDescriptor,
   ToolApprovalMode,
-  ToolApprovalOffer,
   ToolApprovalOption,
   ToolApprovalResult,
   ToolGrant,

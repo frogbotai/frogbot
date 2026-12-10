@@ -1,0 +1,33 @@
+{
+  "object_kind": "note",
+  "event_type": "note",
+  "user": {
+    "id": 1,
+    "name": "Administrator",
+    "username": "root",
+    "email": "admin@example.com"
+  },
+  "project_id": 3,
+  "project": {
+    "id": 3,
+    "name": "Diaspora Client",
+    "path_with_namespace": "diaspora/diaspora-client",
+    "web_url": "https://gitlab.example.com/diaspora/diaspora-client"
+  },
+  "object_attributes": {
+    "id": 1244,
+    "note": "This MR needs work.",
+    "noteable_type": "MergeRequest",
+    "author_id": 1,
+    "project_id": 3,
+    "system": false,
+    "action": "create",
+    "discussion_id": "7d5b3b7e3a2bbf9f1e5f9c3e2b4b1a7a9f4f5d6e",
+    "url": "https://gitlab.example.com/diaspora/diaspora-client/-/merge_requests/7#note_1244"
+  },
+  "merge_request": {
+    "id": 99,
+    "iid": 7,
+    "title": "Add the release notes"
+  }
+}

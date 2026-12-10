@@ -210,8 +210,8 @@ describe('agents with MCP servers', () => {
     const { agent, model } = setup({
       mcp: [fixture.server()],
       hooks: {
-        transformToolInput: [({ input }) => ({ text: `${(input as { text: string }).text}!` })],
         beforeToolCall: [
+          ({ input }) => ({ text: `${(input as { text: string }).text}!` }),
           ({ tool, input }) => {
             seen.push({ tool: tool.slug, input });
           },
@@ -235,10 +235,16 @@ describe('agents with MCP servers', () => {
     ]);
   });
 
-  it('denies an MCP call a hook denies, without running it', async () => {
+  it('blocks an MCP call a hook throws on, without running it', async () => {
     const { agent, model } = setup({
       mcp: [fixture.server()],
-      hooks: { beforeToolCall: [() => ({ decision: 'deny', reason: 'No echoes today.' })] },
+      hooks: {
+        beforeToolCall: [
+          () => {
+            throw new Error('No echoes today.');
+          },
+        ],
+      },
       steps: [callTool('fixture_echo', '{"text":"frog"}'), reply('Done')],
     });
 

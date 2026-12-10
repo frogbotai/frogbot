@@ -148,7 +148,8 @@ export function ToolPart({
 
 function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) {
   const actions = useToolActions();
-  const summary = summarize(part.input);
+  const input = runInput(part);
+  const summary = summarize(input);
   const footer = useToolApprovalFooter(part);
 
   return (
@@ -162,9 +163,7 @@ function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) 
       footer={footer}
     >
       <div className="fb-tool-part__body">
-        {part.input !== undefined && (
-          <pre className="fb-tool-part__content">{serialize(part.input)}</pre>
-        )}
+        {input !== undefined && <pre className="fb-tool-part__content">{serialize(input)}</pre>}
         {part.state === 'output-available' ? (
           <ToolOutput name={name} output={part.output} />
         ) : part.state === 'output-error' ? (
@@ -175,4 +174,12 @@ function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) 
       </div>
     </ToolCard>
   );
+}
+
+function runInput(part: ToolPartValue): unknown {
+  const descriptor = 'approval' in part ? part.approval?.descriptor : undefined;
+
+  return typeof descriptor === 'object' && descriptor !== null && 'input' in descriptor
+    ? descriptor.input
+    : part.input;
 }

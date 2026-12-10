@@ -1,4 +1,4 @@
-import type { AfterToolCallHook, BeforeToolCallHook, TransformToolInputHook } from 'frogbot';
+import type { AfterToolCallHook, BeforeToolCallHook } from 'frogbot';
 
 export const hookedAgentSlug = 'hooked';
 
@@ -17,19 +17,13 @@ export const turnLog: Array<{
   mode?: string;
 }> = [];
 
-/** What the `lookup` tool's `access` and `approval` saw. */
+/** What `access` and `approval` saw on the lookup tool. */
 export const modeLog: Array<{ at: string; mode?: string; chat?: unknown }> = [];
 
 /** What the agent's hooks do in the current test. */
 export const control: {
   trace?: boolean;
-  upperCase?: boolean;
-  /** Upper-case only in this mode. */
-  upperCaseIn?: string;
-  transformThrows?: boolean;
-  transform?: TransformToolInputHook;
-  decide?: BeforeToolCallHook;
-  decideLater?: BeforeToolCallHook;
+  before?: BeforeToolCallHook;
   after?: AfterToolCallHook;
   context?: string;
 } = {};

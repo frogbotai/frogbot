@@ -1,15 +1,13 @@
-import { isDeepStrictEqual } from 'node:util';
-
 import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage } from 'ai';
-import { asSchema, getToolName, isToolUIPart } from 'ai';
+import { getToolName, isToolUIPart } from 'ai';
 
 import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
-import { chatToolRefiners, type toolRefiners } from '../../agents/toolHooks.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { readApprovalMode, readGrantOffer, readSwitchMode } from '../../tools/approval.js';
+import { readGrantOffer } from '../../tools/approval.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { isRecord } from '../../utilities/isRecord.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
@@ -58,7 +56,7 @@ export function getPendingCalls({
   return message.parts.filter(isPendingPart(message)).map((part) => ({
     toolCallId: part.toolCallId,
     toolName: getToolName(part),
-    input: part.input,
+    input: preparedInput(part),
     ...(part.state === 'approval-requested' ? { approval: pendingApproval(part.approval) } : {}),
     messageId: message.id,
     chatId,
@@ -75,13 +73,18 @@ function pendingApproval({
   descriptor?: unknown;
 }): NonNullable<PendingCall['approval']> {
   const grant = readGrantOffer(descriptor);
-  const switchMode = readSwitchMode(descriptor);
 
   return {
     ...(requestReason ? { reason: requestReason } : {}),
     ...(grant ? { grant } : {}),
-    ...(switchMode ? { switchMode } : {}),
   };
+}
+
+/** The input a call runs with: what `beforeToolCall` left, saved with its approval, if any. */
+export function preparedInput(part: ToolPart): unknown {
+  const descriptor = part.approval?.descriptor;
+
+  return isRecord(descriptor) && Object.hasOwn(descriptor, 'input') ? descriptor.input : part.input;
 }
 
 export function hasPendingCalls(message: TurnMessageDocument): boolean {
@@ -166,26 +169,12 @@ export async function loadChatHistory({
   req,
   chatId,
   tools,
-  agent,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   tools: unknown;
-  /** The chat's agent: its `transformToolInput` hooks rebuild each approved call's input. */
-  agent?: string;
 }): Promise<UIMessage[]> {
   const chat = messagesConfig(req);
-  const set = toolSet(tools);
-  const refinersByMode = new Map<string | undefined, Refiners>();
-  const refinersFor = (mode: string | undefined): Refiners => {
-    if (!agent) return undefined;
-
-    if (!refinersByMode.has(mode)) {
-      refinersByMode.set(mode, chatToolRefiners({ req, agent, chatId, tools: set, mode }));
-    }
-
-    return refinersByMode.get(mode);
-  };
 
   const history = await req.frogbot.find({
     collection: chat.messagesSlug,
@@ -197,134 +186,10 @@ export async function loadChatHistory({
     overrideAccess: true,
   });
 
-  const messages = messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage));
-  const rebuilt: Rebuilt[] = [];
-  const checked = await Promise.all(
-    messages.map((message) => withRebuildableInputs({ message, tools: set, refinersFor, rebuilt })),
-  );
-
   return validateChatMessages(
-    checked,
-    set,
-    rebuiltRefiners({ refiners: refinersFor(undefined), rebuilt }),
+    messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage)),
+    toolSet(tools),
   );
-}
-
-type Refiners = ReturnType<typeof toolRefiners>;
-
-type Rebuilt = { tool: string; parsed: unknown; input: unknown };
-
-function rebuiltRefiners({
-  refiners,
-  rebuilt,
-}: {
-  refiners: Refiners;
-  rebuilt: readonly Rebuilt[];
-}): Refiners {
-  if (!refiners) return undefined;
-
-  return Object.fromEntries(
-    Object.entries(refiners).map(([tool, refine]) => [
-      tool,
-      async (input: unknown) => {
-        const match = rebuilt.find(
-          (entry) => entry.tool === tool && isDeepStrictEqual(entry.parsed, input),
-        );
-
-        return match ? structuredClone(match.input) : await refine(input);
-      },
-    ]),
-  );
-}
-
-async function withRebuildableInputs({
-  message,
-  tools,
-  refinersFor,
-  rebuilt,
-}: {
-  message: UIMessage;
-  tools: ToolSet | undefined;
-  refinersFor: (mode: string | undefined) => Refiners;
-  rebuilt: Rebuilt[];
-}): Promise<UIMessage> {
-  const parts = await Promise.all(
-    message.parts.map(async (part): Promise<UIMessage['parts'][number]> => {
-      if (!isToolUIPart(part) || part.type === 'dynamic-tool') return part;
-
-      const name = getToolName(part);
-      const tool = tools && Object.hasOwn(tools, name) ? tools[name] : undefined;
-
-      if (!tool) return part;
-
-      const raw = part.approval && 'inputSchemaInput' in part.approval;
-
-      if (raw) {
-        const refine = refinersFor(readApprovalMode(part.approval?.descriptor))?.[name];
-        const parsed = await rebuilds({ part, tool, refine });
-
-        if (parsed.ok) {
-          rebuilt.push({ tool: name, parsed: parsed.value, input: part.input });
-
-          return part;
-        }
-      }
-
-      const plain = raw ? withoutSchemaInput(part) : part;
-
-      if (!isFinished(plain) || (await accepts(tool, plain.input))) return plain;
-
-      const { type: _type, ...rest } = plain;
-
-      return { ...rest, type: 'dynamic-tool', toolName: name };
-    }),
-  );
-
-  return { ...message, parts };
-}
-
-function withoutSchemaInput(part: ToolUIPart): ToolUIPart {
-  const { inputSchemaInput: _raw, ...approval } = part.approval!;
-
-  return { ...part, approval } as ToolUIPart;
-}
-
-async function accepts(tool: ToolSet[string], input: unknown): Promise<boolean> {
-  const schema = asSchema(tool.inputSchema);
-
-  if (!schema.validate) return true;
-
-  try {
-    return (await schema.validate(structuredClone(input))).success;
-  } catch {
-    return false;
-  }
-}
-
-async function rebuilds({
-  part,
-  tool,
-  refine,
-}: {
-  part: ToolUIPart | DynamicToolUIPart;
-  tool: ToolSet[string];
-  refine: ((input: unknown) => Promise<unknown>) | undefined;
-}): Promise<{ ok: true; value: unknown } | { ok: false }> {
-  const schema = asSchema(tool.inputSchema);
-
-  if (!schema.validate) return { ok: true, value: part.approval?.inputSchemaInput };
-
-  try {
-    const parsed = await schema.validate(structuredClone(part.approval?.inputSchemaInput));
-
-    if (!parsed.success) return { ok: false };
-
-    const input = refine ? await refine(structuredClone(parsed.value)) : parsed.value;
-
-    return isDeepStrictEqual(input, part.input) ? { ok: true, value: parsed.value } : { ok: false };
-  } catch {
-    return { ok: false };
-  }
 }
 
 function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {

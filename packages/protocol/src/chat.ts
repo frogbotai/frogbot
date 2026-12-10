@@ -46,8 +46,6 @@ export type ChatManifest<TModel extends string = string> = {
   detail?: ChatDetail;
   /** The app has a file store: the adapter's `saveFile` may be called. */
   files?: boolean;
-  /** The modes people pick in the composer, from `ai.chat.modes`. Absent: no mode menu. */
-  modes?: ChatMode[];
 };
 
 /**

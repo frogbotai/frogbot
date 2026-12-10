@@ -1,0 +1,20 @@
+{
+  "name": "release-notes",
+  "merged": false,
+  "protected": false,
+  "default": false,
+  "developers_can_push": false,
+  "developers_can_merge": false,
+  "can_push": true,
+  "web_url": "https://gitlab.example.com/diaspora/diaspora-client/-/tree/release-notes",
+  "commit": {
+    "id": "ed899a2f4b50b4370feeea94676502b42383c746",
+    "short_id": "ed899a2f4b5",
+    "title": "Replace sanitize with escape once",
+    "message": "Replace sanitize with escape once\n",
+    "author_name": "Example User",
+    "author_email": "user@example.com",
+    "created_at": "2026-12-01T10:00:00.000Z",
+    "web_url": "https://gitlab.example.com/thedude/gitlab-foss/-/commit/ed899a2f4b50b4370feeea94676502b42383c746"
+  }
+}

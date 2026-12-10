@@ -494,11 +494,11 @@ export interface Chat {
   channelLabel?: string | null;
   lastMessageAt?: string | null;
   autoApprove?: boolean | null;
-  toolGrants?: import('frogbot').ToolGrant[];
   instructions?: import('frogbot').ChatBaseline;
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
   createdAt: string;
+  toolGrants?: import('frogbot').ToolGrant[];
   deletedAt?: string | null;
 }
 /**
@@ -525,11 +525,11 @@ export interface Message {
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
-  mode?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
   context?: import('frogbot').TurnContext;
   version?: number | null;
+  mode?: string | null;
   usage?: {
     inputTokens?: number | null;
     outputTokens?: number | null;
@@ -855,7 +855,6 @@ export interface ChatsSelect {
   channelLabel?: boolean;
   lastMessageAt?: boolean;
   autoApprove?: boolean;
-  toolGrants?: boolean;
   instructions?: boolean;
   todos?: boolean;
   updatedAt?: boolean;
@@ -863,6 +862,7 @@ export interface ChatsSelect {
   deletedAt?: boolean;
 }
 /**
+  toolGrants?: boolean;
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "messages_select".
  */
@@ -878,7 +878,6 @@ export interface MessagesSelect {
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
-  mode?: boolean;
   author?: boolean;
   settlements?: boolean;
   context?: boolean;
@@ -886,6 +885,7 @@ export interface MessagesSelect {
   usage?:
     | boolean
     | {
+  mode?: boolean;
         inputTokens?: boolean;
         outputTokens?: boolean;
         totalTokens?: boolean;
@@ -1046,6 +1046,7 @@ export interface CollectionQueryWidget {
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
+    fields?: string[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

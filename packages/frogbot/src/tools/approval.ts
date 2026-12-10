@@ -1,7 +1,5 @@
 import type { ToolApprovalStatus } from 'ai';
 
-import type { ToolCallVerdict } from '../agents/toolHooks.js';
-import { HOOK_DENIED } from '../agents/toolHooks.js';
 import type { Logger } from '../frogbot.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { isRecord } from '../utilities/isRecord.js';
@@ -24,23 +22,17 @@ export type ToolApproval = (
 ) => ToolApprovalResult | Promise<ToolApprovalResult>;
 
 /**
- * A person's "allow for this chat": later calls of `tool` whose deciding `ask` has this `key`
- * (none for a tool's own `ask`) run unasked in that chat. Stored on the chat; never settles
- * `required` or a `deny`.
+ * A person's "allow for this chat": later calls of `tool` that would ask run unasked in that
+ * chat. Stored on the chat; never settles `required`.
  */
-export type ToolGrant = { tool: string; key?: string };
+export type ToolGrant = { tool: string };
 
 /**
- * What a run offers the person answering one call: the grant they may allow for the whole chat,
- * and the mode approving switches the chat to.
+ * What a call's approval request carries as its `descriptor`: the input `beforeToolCall` left,
+ * which runs when the person approves, and the grant a person may allow for the whole chat. The
+ * AI SDK stores it with the part and never sends it to the model.
  */
-export type ToolApprovalOffer = { grant?: ToolGrant; switchMode?: string };
-
-/**
- * What a call's approval request carries as its `descriptor`: its offer, and the mode the call
- * was made in.
- */
-export type ToolApprovalDescriptor = ToolApprovalOffer & { mode?: string };
+export type ToolApprovalDescriptor = { input?: unknown; grant?: ToolGrant };
 
 export type ToolApprovalOption = false | ToolApprovalMode | ToolApproval;
 
@@ -118,82 +110,39 @@ export async function resolveToolApproval({
   return { mode: 'required' };
 }
 
-/** The grant a person's "allow for this chat" would store for this call. */
-export function toolGrant({
-  tool,
-  verdict,
-}: {
-  tool: string;
-  verdict?: ToolCallVerdict;
-}): ToolGrant {
-  const key = verdict?.decision === 'ask' ? verdict.grantKey : undefined;
-
-  return { tool, ...(key === undefined ? {} : { key }) };
-}
-
 /** The grant an approval request's `descriptor` offers, when a person may allow it for the chat. */
 export function readGrantOffer(descriptor: unknown): ToolGrant | undefined {
   const grant = isRecord(descriptor) ? descriptor.grant : undefined;
 
-  if (!isRecord(grant) || typeof grant.tool !== 'string') return undefined;
-
-  return typeof grant.key === 'string'
-    ? { tool: grant.tool, key: grant.key }
-    : { tool: grant.tool };
-}
-
-/** The mode approving the call switches the chat to, from its approval request's `descriptor`. */
-export function readSwitchMode(descriptor: unknown): string | undefined {
-  return isRecord(descriptor) && typeof descriptor.switchMode === 'string'
-    ? descriptor.switchMode
-    : undefined;
-}
-
-/** The mode an approval request's `descriptor` says its call was made in. */
-export function readApprovalMode(descriptor: unknown): string | undefined {
-  return isRecord(descriptor) && typeof descriptor.mode === 'string' ? descriptor.mode : undefined;
+  return isRecord(grant) && typeof grant.tool === 'string' ? { tool: grant.tool } : undefined;
 }
 
 /** Whether `grants` holds `grant`. */
 export function hasToolGrant(grants: readonly ToolGrant[], grant: ToolGrant): boolean {
-  return grants.some(({ tool, key }) => tool === grant.tool && key === grant.key);
+  return grants.some(({ tool }) => tool === grant.tool);
 }
 
 /**
- * Turns a resolved mode and the hooks' verdict into the AI SDK status for this run. A hook's
- * `deny` wins; its `ask` prompts even without a tool approval, and neither auto approve nor
- * `allow` settles it; its `allow` settles a tool's `ask`, never `required`. A chat grant settles
- * any `ask`, never `required`.
+ * Turns a resolved mode into the AI SDK status for this run. Auto approve and a chat grant settle
+ * `ask`, never `required`.
  */
 export function toApprovalStatus({
   mode,
   reason,
-  verdict = {},
   autoApprove,
   granted = false,
   canAsk,
 }: ResolvedToolApproval & {
-  verdict?: ToolCallVerdict;
   autoApprove: boolean;
-  /** A person allowed this call's grant for the chat. Never set for a call offering a mode switch. */
+  /** A person allowed this tool for the chat. */
   granted?: boolean;
   canAsk: boolean;
 }): Exclude<ToolApprovalStatus, string | undefined> {
-  if (verdict.decision === 'deny') return { type: 'denied', reason: verdict.reason ?? HOOK_DENIED };
+  if (mode === false) return { type: 'not-applicable' };
 
-  const hookAsks = verdict.decision === 'ask';
-
-  if (mode === false && !hookAsks) return { type: 'not-applicable' };
-
-  if (mode === 'ask' && !hookAsks && (autoApprove || verdict.decision === 'allow')) {
-    return { type: 'approved' };
-  }
-
-  if (mode !== 'required' && granted) return { type: 'approved' };
+  if (mode === 'ask' && (autoApprove || granted)) return { type: 'approved' };
 
   if (!canAsk) return { type: 'denied', reason: NOT_APPROVABLE };
 
-  const shown = hookAsks ? (verdict.reason ?? reason) : reason;
-
-  return { type: 'user-approval', ...(shown ? { reason: shown } : {}) };
+  return { type: 'user-approval', ...(reason ? { reason } : {}) };
 }

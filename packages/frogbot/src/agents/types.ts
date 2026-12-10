@@ -32,7 +32,7 @@ import type {
   PieceTriggerReference,
 } from '../pieces/types.js';
 import type { SkillConfig } from '../skills/types.js';
-import type { ToolApprovalOffer } from '../tools/approval.js';
+import type { ToolGrant } from '../tools/approval.js';
 import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -145,7 +145,7 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   artifacts?: readonly AnyArtifactKind[];
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
   access?: AgentAccess;
-  /** Hooks around this agent's tool calls and turns. They run after the root `hooks`. */
+  /** Hooks around this agent's tool calls and turns. */
   hooks?: AgentHooks;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
 };
@@ -173,7 +173,7 @@ export type AgentManifest = {
   agents: AgentManifestEntry[];
   /** `false` when `ai.chat.pickers` turns the chat's agent and model pickers off. */
   pickers?: false;
-  /** `ai.chat.modes`: the modes the composer offers. Absent when the app lists none. */
+  /** `ai.chat.modes`: the modes a chat accepts. Absent when the app lists none. */
   modes?: readonly AIChatMode[];
 };
 
@@ -236,20 +236,17 @@ export type AgentCallOptions = {
   selection?: AgentSelection;
   clientTools?: ClientToolsOption;
   autoApprove?: boolean;
-  /**
-   * Set by chat turns: collects what each call waiting for a person offers them (a chat grant, a
-   * mode switch), by tool call id.
-   */
-  approvalOffers?: Map<string, ToolApprovalOffer>;
-  /**
-   * Set by a chat turn that resumes after approvals: the mode those calls were made in. Their
-   * `transformToolInput` reruns in it when the run checks the approved input.
-   */
-  resumed?: { mode?: string };
+  /** Set by chat turns: collects each call a person may allow for the chat, by tool call id. */
+  grantOffers?: Map<string, ToolGrant>;
   /** Set by chat turns: compacts the chat's history when it nears the model's window. */
   compaction?: CompactionOptions;
   /** Set by chat turns: what the turn's `beforeTurn` hooks added for the model. */
   hookContext?: string[];
+  /**
+   * Each call's input after `beforeToolCall`, by tool call ID. A chat turn fills it from the saved
+   * approvals it resumes, and reads it to save each asked call's input with its approval.
+   */
+  toolInputs?: Map<string, unknown>;
   /** Set by chat turns a person paces, so `promptCache.ttl: 'auto'` keeps the cache for an hour. */
   humanPaced?: boolean;
   /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */

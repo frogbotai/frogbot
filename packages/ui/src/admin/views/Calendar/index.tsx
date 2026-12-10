@@ -3,19 +3,24 @@ import { type AdminViewServerProps, getFieldByPath } from 'payload';
 import { getFromImportMap, transformColumnsToSearchParams } from 'payload/shared';
 import type { ComponentType } from 'react';
 
+import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
+import { resolveWeekStart } from '../weekStart.js';
+import type { CalendarEventProps } from './CalendarEvent.client.js';
 import { CalendarPreference } from './CalendarPreference.client.js';
 import { CalendarViewClient } from './CalendarView.client.js';
 import {
+  CALENDAR_MODES,
   type CalendarPreferenceValue,
   isDateOnly,
-  resolveCalendarDate,
+  pickModes,
   resolveCalendarMode,
+  sanitizeCalendarHours,
 } from './data.js';
 
 export async function CalendarView(input: AdminViewServerProps) {
@@ -48,17 +53,22 @@ export async function CalendarView(input: AdminViewServerProps) {
       : undefined;
 
   const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
+  const modes = pickModes(calendar.modes, CALENDAR_MODES);
   const mode = resolveCalendarMode({
-    configuredModes: calendar.modes,
+    configuredModes: modes,
+    defaultMode: calendar.defaultMode,
     preferenceMode: preferenceValue?.mode,
     queryMode,
   });
 
-  const date = resolveCalendarDate({
-    preferenceDate: preferenceValue?.date,
-    queryDate,
-    today: new Date().toISOString(),
-  });
+  const date = queryDate || new Date().toISOString();
+  const hours = sanitizeCalendarHours(
+    `[frogbot] Collection "${collectionSlug}" calendar view "${calendar.slug}"`,
+    calendar,
+  );
+
+  const savedZoom =
+    preferenceValue?.zoom?.hourHeight === hours.hourHeight ? preferenceValue.zoom.steps : 0;
 
   const columnPreferences = resolveViewColumnPreferences({
     defaultFields: calendar.defaultFields,
@@ -100,6 +110,11 @@ export async function CalendarView(input: AdminViewServerProps) {
     mode,
   };
 
+  const startField = getFieldByPath({
+    fields: collectionConfig.flattenedFields,
+    path: calendar.start,
+  })?.field;
+
   const canUpdate = Boolean(
     permissions?.update &&
     canUpdateField(permissions.fields, calendar.start) &&
@@ -107,7 +122,7 @@ export async function CalendarView(input: AdminViewServerProps) {
   );
 
   const Event = calendar.components?.Event
-    ? getFromImportMap<ComponentType<{ row: { end?: string; id: string; start: string } }>>({
+    ? getFromImportMap<ComponentType<CalendarEventProps>>({
         importMap,
         PayloadComponent: calendar.components.Event,
         schemaPath: '',
@@ -126,7 +141,7 @@ export async function CalendarView(input: AdminViewServerProps) {
       columnState={columnState}
       enableSort={false}
       query={initialQuery}
-      keepViewWhenEmpty
+      showEmptyState={false}
       preference={setup.preference}
       preferenceKey={setup.preferenceKey}
       view={calendar}
@@ -134,20 +149,18 @@ export async function CalendarView(input: AdminViewServerProps) {
     >
       <CalendarPreference
         collectionSlug={collectionSlug}
-        date={queryDate === undefined ? undefined : date}
         mode={queryMode === undefined ? undefined : mode}
         viewSlug={calendar.slug}
       />
       <CalendarViewClient
         Event={Event}
+        allDayExpanded={preferenceValue?.allDayExpanded}
         canCreate={Boolean(permissions?.create)}
         canUpdate={canUpdate}
         collectionSlug={collectionSlug}
         color={calendar.color}
         date={date}
-        dateOnly={isDateOnly(
-          getFieldByPath({ fields: collectionConfig.flattenedFields, path: calendar.start })?.field,
-        )}
+        dateOnly={isDateOnly(startField)}
         endDateOnly={
           calendar.end
             ? isDateOnly(
@@ -157,12 +170,20 @@ export async function CalendarView(input: AdminViewServerProps) {
             : false
         }
         filter={calendar.filter}
+        hourHeight={hours.hourHeight}
         mode={mode}
-        modes={calendar.modes}
+        modes={modes}
         optionColors={optionColors}
+        searchIndex={pickLexicalIndex(collectionConfig)}
+        defaultDuration={calendar.defaultDuration}
         snap={calendar.snap}
         start={calendar.start}
+        startRequired={Boolean(startField && 'required' in startField && startField.required)}
         end={calendar.end}
+        viewSlug={calendar.slug}
+        weekStartsOn={resolveWeekStart(initPageResult.req)}
+        workHours={hours.workHours}
+        zoom={savedZoom}
       />
     </CollectionViewShell>
   );

@@ -226,8 +226,8 @@ describe('FrogBot admin views', () => {
       initPageResult: {
         permissions: { collections: { posts: { create: true, delete: true } } },
         req: {
-          i18n: { t: (key: string) => key },
-          payload: { count },
+          i18n: { language: 'en', t: (key: string) => key },
+          payload: { config: { collections: [] }, count },
           query: { sort: '-createdAt', where: { status: { equals: 'draft' } } },
         },
       },
@@ -236,7 +236,7 @@ describe('FrogBot admin views', () => {
       views: [{ label: 'Stub', path: '', slug: 'stub', type: 'custom' }],
     } as never);
 
-    const [toolbar, create] = element?.props.Toolbar as ReactNode[];
+    const [toolbar] = element?.props.Toolbar as ReactNode[];
 
     expect(element?.props).toMatchObject({
       AfterList: 'slot:AfterView',
@@ -248,9 +248,9 @@ describe('FrogBot admin views', () => {
       query: { sort: '-createdAt', where: { status: { equals: 'draft' } } },
       type: 'custom',
     });
-    expect(element?.props.listMenuItems[0]).toBe('slot:Menu');
+    expect(element?.props.viewMenuItems[0]).toBe('slot:Menu');
     expect(toolbar).toBe('slot:Toolbar');
-    expect(renderToStaticMarkup(create as never)).toBe(
+    expect(renderToStaticMarkup(element?.props.CreateButton as never)).toBe(
       '<div class="fb-create-button">slot:Create</div>',
     );
     expect(count).toHaveBeenCalledWith(

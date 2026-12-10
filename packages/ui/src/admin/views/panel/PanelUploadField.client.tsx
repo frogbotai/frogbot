@@ -2,7 +2,6 @@
 
 import { getTranslation } from '@payloadcms/translations';
 import {
-  toast,
   useAuth,
   useConfig,
   useDocumentInfo,
@@ -20,6 +19,7 @@ import FileIcon from '../../../icons/icons/FileIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
 import { PanelIconButton } from '../../elements/PanelIconButton/index.client.js';
 import { PanelSection } from '../../elements/PanelSection/index.client.js';
+import { useNotify } from '../notify.js';
 import { findPanelField } from './config.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 
@@ -67,6 +67,7 @@ function PanelUploadFieldComponent({ path }: { path: string }) {
   const { config, getEntityConfig } = useConfig();
   const { permissions } = useAuth();
   const { i18n } = useTranslation();
+  const notify = useNotify();
   const { docPermissions, hasSavePermission, id, isTrashed } = useDocumentInfo();
   const { submit } = useForm();
   const layout = usePanelLayout();
@@ -186,8 +187,8 @@ function PanelUploadFieldComponent({ path }: { path: string }) {
       }));
 
       save(hasMany ? [...latestIds.current, ...added.map((doc) => doc.id)] : [added[0].id]);
-    } catch (error) {
-      toast.error(`Could not upload ${error instanceof Error ? error.message : 'the file'}`);
+    } catch {
+      notify.error(notify.t('frogbot:toastCouldNotUpload'));
     } finally {
       setUploading(false);
     }

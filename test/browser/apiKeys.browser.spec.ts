@@ -61,13 +61,16 @@ test('puts Create API key in the toolbar where Create New sits', async ({ page }
   expect(order.slice(-2)).toEqual(['create', 'menu']);
 });
 
-test('shows Create API key in the empty state', async ({ page }) => {
+test('a filter with no API keys offers Clear filters, and Create API key stays in the toolbar', async ({
+  page,
+}) => {
   await page.goto(`/collections/${apiKeysSlug}?where[name][equals]=no-such-key-${Date.now()}`);
   await page.request.delete(`/api/payload-preferences/collection-${apiKeysSlug}-view-list`);
 
-  const empty = page.locator('.no-results');
+  const empty = page.locator('.fb-view-state__empty');
 
-  await expect(empty.getByRole('button', { name: 'Create API key' })).toBeVisible();
+  await expect(empty).toContainText('match these filters');
+  await expect(empty.getByRole('button', { name: 'Clear filters' })).toBeVisible();
   await expect(empty.getByRole('link', { name: /Create New/ })).toHaveCount(0);
   await expect(createButton(page)).toHaveCount(1);
 });

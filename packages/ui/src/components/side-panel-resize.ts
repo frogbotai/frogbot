@@ -19,7 +19,7 @@ export function clampSidePanelWidth(
 /**
  * The handlers for a panel's resize handle on its left edge: drag with the pointer, or press
  * ← and → (with Shift for bigger steps). `onResize` gets every width; `onCommit` the final one,
- * to save it.
+ * to save it, and only when a drag changed it, so a click on the edge leaves a saved width alone.
  */
 export function useResizeHandle({
   clamp,
@@ -41,7 +41,7 @@ export function useResizeHandle({
 
     const handle = event.currentTarget;
     const right = panelRef.current?.getBoundingClientRect().right ?? window.innerWidth;
-    let next = width;
+    let next: number | undefined;
 
     handle.setPointerCapture(event.pointerId);
 
@@ -54,7 +54,7 @@ export function useResizeHandle({
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', end);
       handle.removeEventListener('pointercancel', end);
-      onCommit(next);
+      if (next !== undefined && next !== width) onCommit(next);
     };
 
     handle.addEventListener('pointermove', move);

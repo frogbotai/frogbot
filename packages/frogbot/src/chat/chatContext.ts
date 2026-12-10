@@ -148,12 +148,7 @@ export async function resolveChatContext({
       via,
     });
 
-    const uiMessages = await loadChatHistory({
-      req,
-      chatId: resolvedChatId,
-      tools,
-      agent: agentSlug,
-    });
+    const uiMessages = await loadChatHistory({ req, chatId: resolvedChatId, tools });
 
     if (chat && !chat.title?.trim()) {
       await savePlaceholderTitle({ req, chatId: resolvedChatId, history: uiMessages });
@@ -470,7 +465,7 @@ async function resumeChat({
   if (!claim) throw frogbotError('turn.in-progress', 'This turn is already continuing.');
 
   try {
-    const uiMessages = await loadChatHistory({ req, chatId: chat.id, tools, agent: agentSlug });
+    const uiMessages = await loadChatHistory({ req, chatId: chat.id, tools });
     const selection = await findGoverningSelection({ req, chatId: chat.id });
 
     return { status: 'ready', chatId: chat.id, uiMessages, claim, selection };

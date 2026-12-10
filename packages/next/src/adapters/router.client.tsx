@@ -1,6 +1,6 @@
 'use client';
 
-import { shallowRouteState } from '@frogbotai/ui/admin';
+import { shallowPopEvent, shallowRouteState } from '@frogbotai/ui/admin';
 import { useRouter } from 'next/navigation.js';
 import { useEffect } from 'react';
 
@@ -13,6 +13,7 @@ if (typeof window !== 'undefined') {
     if (state?.[shallowRouteState] !== true || !shallowRouteRouter) return;
 
     event.stopImmediatePropagation();
+    window.dispatchEvent(new Event(shallowPopEvent));
 
     shallowRouteRouter.replace(`${window.location.pathname}${window.location.search}`, {
       scroll: false,
@@ -22,7 +23,7 @@ if (typeof window !== 'undefined') {
 
 /**
  * Makes Back or Forward to an entry the admin moved to another page with `history.replaceState`
- * a client navigation to that page. Next 16 keeps the router tree of the page the entry was
+ * a client navigation to that page, and tells the admin with `shallowPopEvent`. Next 16 keeps the router tree of the page the entry was
  * rewritten from, refetches the entry with it, and falls back to a full reload. The listener is
  * added when this module loads, before Next's own, so it can take over.
  */

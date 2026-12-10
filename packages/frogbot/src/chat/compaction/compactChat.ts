@@ -62,12 +62,7 @@ export async function compactChat({
       config,
       tools: agent.aiAgent.tools,
       options: {
-        history: await loadChatHistory({
-          req,
-          chatId: chat.id,
-          tools: agent.aiAgent.tools,
-          agent: agent.slug,
-        }),
+        history: await loadChatHistory({ req, chatId: chat.id, tools: agent.aiAgent.tools }),
         emit: (event) => {
           part = event.part;
         },

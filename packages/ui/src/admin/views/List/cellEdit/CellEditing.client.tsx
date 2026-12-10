@@ -1,13 +1,23 @@
 'use client';
 
-import { useAuth, useConfig, useRouter } from '@payloadcms/ui';
+import { getTranslation } from '@payloadcms/translations';
+import { EditIcon, useAuth, useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 
+import { type Translate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
-import { CellEditor, type CellEditorDone, type CellEditorHandle } from './CellEditor.client.js';
+import { useRecordLabels } from '../../records/recordLabels.js';
+import { useUndoableChange } from '../../undo/useUndoableChange.js';
+import { cellChangeLabel } from './cellChangeLabel.js';
+import {
+  CellEditor,
+  type CellEditorDone,
+  type CellEditorHandle,
+  type CellEditorSaved,
+} from './CellEditor.client.js';
 import { resolveFieldAtPath } from './fieldPath.js';
 
 type ActiveCell = {
@@ -22,7 +32,7 @@ type ActiveCell = {
 const ROWS = '.table:not(.table--drag-preview) tbody > tr';
 
 const EDITOR_LAYERS =
-  '.fb-cell-editor, .rs__menu, .rs__menu-portal, .react-datepicker, .react-datepicker-popper, #date-time-picker-portal, .popup__content, [role="dialog"], [data-sonner-toaster], .payload__modal-item';
+  '.fb-cell-editor, .fb-cell-popover, .rs__menu, .rs__menu-portal, .react-datepicker, .react-datepicker-popper, #date-time-picker-portal, .popup__content, [role="dialog"], [data-sonner-toaster], .payload__modal-item';
 
 function editableCells(container: HTMLElement): HTMLTableCellElement[] {
   return Array.from(
@@ -35,6 +45,10 @@ function toActive(td: HTMLTableCellElement, initialText?: string): ActiveCell | 
   const column = td.dataset.cellEdit;
 
   return id && column ? { cell: td, column, initialText, rowId: id } : undefined;
+}
+
+function cellKey(cell: Pick<ActiveCell, 'column' | 'rowId'>): string {
+  return `${cell.rowId}:${cell.column}`;
 }
 
 function isPrintable(event: KeyboardEvent): boolean {
@@ -71,30 +85,46 @@ function focusCell(td: HTMLTableCellElement | undefined) {
  * Turns a list's editable columns into cells that edit in place. Checkbox cells toggle themselves
  * through `CellToggleProvider`, so they are left out here. Rows stay Payload's
  * server-rendered cells; only the cell being edited mounts a `CellEditor`. Click, Enter, F2 or
- * typing on a focused cell starts an edit; Tab saves and moves on, wrapping to the next row.
+ * typing on a focused cell starts an edit; Tab saves and moves on, wrapping to the next row. A
+ * saved cell keeps its editor, read-only, until the refreshed rows arrive, so the new value never
+ * flashes back to the old one. Each save offers Undo, which puts the cell's old value back.
  */
 export function CellEditing({
   cells,
   collectionSlug,
   columns,
   containerRef,
+  values,
 }: {
   /** The columns each row can edit, by row id, when that depends on the record. */
   cells?: Record<string, string[]>;
   collectionSlug: string;
   columns: string[];
   containerRef: RefObject<HTMLDivElement | null>;
+  /** Each row's own values for the editable columns, by row id and path. */
+  values?: Record<string, Record<string, unknown>>;
 }) {
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
   const router = useRouter();
   const panel = useRecordPanel();
+  const locale = useLocale();
+  const { i18n } = useTranslation();
+  const t = i18n.t as Translate;
+  const undo = useUndoableChange();
+  const labels = useRecordLabels();
   const [active, setActive] = useState<ActiveCell>();
-  const [, startTransition] = useTransition();
+  const [settling, setSettling] = useState<ActiveCell[]>([]);
+  const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
+  const [refreshing, startTransition] = useTransition();
+  const refreshSeen = useRef(false);
   const handleRef = useRef<CellEditorHandle | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
-  const fields = getEntityConfig({ collectionSlug })?.fields ?? [];
+  const collection = getEntityConfig({ collectionSlug });
+  const fields = collection?.fields ?? [];
+  const drafts = Boolean(collection?.versions?.drafts);
+  const title = collection?.admin?.useAsTitle;
   const columnsKey = columns
     .filter((path) => resolveFieldAtPath<ClientField>(fields, path)?.field.type !== 'checkbox')
     .join('\n');
@@ -126,15 +156,30 @@ export function CellEditing({
         const allowed =
           id &&
           column &&
-          !td.classList.contains('cell--linked') &&
+          (column === title || !td.classList.contains('cell--linked')) &&
           (!byRow || byRow[id]?.includes(column));
 
         const path = allowed ? column : undefined;
+
+        if (path && path === title) td.dataset.cellEditClick = 'false';
+        else delete td.dataset.cellEditClick;
 
         if (td.dataset.cellEdit === path) return;
         if (path) td.dataset.cellEdit = path;
         else delete td.dataset.cellEdit;
       });
+
+      const titled = Array.from(
+        container.querySelectorAll<HTMLTableCellElement>(
+          `${ROWS} > td[data-cell-edit-click="false"]`,
+        ),
+      );
+
+      setTitleCells((current) =>
+        current.length === titled.length && current.every((td, i) => td === titled[i])
+          ? current
+          : titled,
+      );
 
       const current = activeRef.current;
       if (!current || current.cell.isConnected) return;
@@ -154,7 +199,7 @@ export function CellEditing({
     observer.observe(container, { childList: true, subtree: true });
 
     return () => observer.disconnect();
-  }, [cellsKey, columnsKey, containerRef]);
+  }, [cellsKey, columnsKey, containerRef, title]);
 
   const queueKey = useCallback((event: KeyboardEvent) => {
     const { key, shiftKey } = event;
@@ -201,6 +246,7 @@ export function CellEditing({
       const td = target?.closest<HTMLTableCellElement>('td[data-cell-edit]');
 
       if (!td || !container.contains(td) || event.button !== 0) return;
+      if (td.dataset.cellEditClick === 'false') return;
       if (target?.closest('.fb-cell-editor, a, button, input, label, [role="checkbox"]')) return;
 
       const next = toActive(td);
@@ -217,6 +263,15 @@ export function CellEditing({
       if (activeRef.current?.cell === td) {
         event.preventDefault();
         queueKey(event);
+
+        return;
+      }
+
+      const rowId = td.parentElement ? rowRecordId(td.parentElement) : undefined;
+
+      if (event.key === ' ' && rowId && td.closest('tbody')) {
+        event.preventDefault();
+        panelRef.current.open(rowId);
 
         return;
       }
@@ -260,15 +315,75 @@ export function CellEditing({
     };
   }, [commit, containerRef, queueKey, start]);
 
-  const onSaved = useCallback(() => {
-    const id = activeRef.current?.rowId;
+  useEffect(() => {
+    if (refreshing) {
+      refreshSeen.current = true;
 
-    if (id) panelRef.current.reload(id);
+      return;
+    }
 
-    const { pathname, search } = window.location;
+    if (!refreshSeen.current) return;
+    refreshSeen.current = false;
+    setSettling([]);
+  }, [refreshing]);
 
-    startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
-  }, [router]);
+  const refresh = useCallback(
+    (id: string | undefined) => {
+      if (id) panelRef.current.reload(id);
+
+      const { pathname, search } = window.location;
+
+      startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+    },
+    [router],
+  );
+
+  const onSaved = useCallback(
+    ({ after, before, id, path }: CellEditorSaved) => {
+      const saved = activeRef.current;
+
+      if (saved) {
+        setSettling((current) => [
+          ...current.filter((cell) => cellKey(cell) !== cellKey(saved)),
+          saved,
+        ]);
+      }
+
+      refresh(id);
+
+      const field = resolveFieldAtPath<ClientField>(
+        getEntityConfig({ collectionSlug })?.fields ?? [],
+        path,
+      )?.field;
+
+      if (!field) return;
+
+      undo.offer({
+        changes: [
+          undo.record({
+            before: { ...before, ...(drafts ? { _status: 'draft' } : {}) },
+            collectionSlug,
+            id,
+            onReverted: () => refresh(id),
+            save: { extraQuery: { locale: locale?.code, ...(drafts ? { draft: true } : {}) } },
+          }),
+        ],
+        kind: 'edited',
+        label: (count) =>
+          count > 1
+            ? t('frogbot:toastChangedMany', { count, objects: labels(collectionSlug).plural })
+            : cellChangeLabel({
+                after,
+                field,
+                label: (value) => getTranslation(value, i18n),
+                path,
+                t,
+              }),
+        view: `list:${collectionSlug}`,
+      });
+    },
+    [collectionSlug, drafts, getEntityConfig, i18n, labels, locale?.code, refresh, t, undo],
+  );
 
   const onDone = useCallback(
     (done: CellEditorDone) => {
@@ -291,28 +406,64 @@ export function CellEditing({
     [containerRef],
   );
 
-  const found = active ? resolveFieldAtPath<ClientField>(fields, active.column) : undefined;
+  const editors = [
+    ...settling
+      .filter((cell) => !active || cellKey(cell) !== cellKey(active))
+      .map((cell) => ({ cell, settled: true })),
+    ...(active ? [{ cell: active, settled: false }] : []),
+  ];
 
-  if (!active || !found) return null;
+  const pencils = titleCells.map((td) =>
+    createPortal(
+      <button
+        aria-label="Rename"
+        className="fb-cell-pencil fb-slide-none"
+        onClick={(event) => {
+          event.stopPropagation();
 
-  const parentPath = found.parents.flatMap(({ name }) => (name ? [name] : [])).join('.');
+          const next = toActive(td);
 
-  return createPortal(
-    <CellEditor
-      collectionSlug={collectionSlug}
-      field={found.field}
-      handleRef={handleRef}
-      id={active.rowId}
-      initialText={active.initialText}
-      pendingDone={active.pendingDone}
-      selectAll={active.selectAll}
-      key={`${active.rowId}:${active.column}`}
-      onDone={onDone}
-      onSaved={onSaved}
-      parentPath={parentPath}
-      path={active.column}
-      permissions={permissions?.collections?.[collectionSlug]}
-    />,
-    active.cell,
+          if (next) void start(next);
+        }}
+        type="button"
+      >
+        <EditIcon />
+      </button>,
+      td,
+      `pencil:${td.parentElement ? rowRecordId(td.parentElement) : ''}`,
+    ),
   );
+
+  return [
+    ...pencils,
+    ...editors.map(({ cell, settled }) => {
+      const found = resolveFieldAtPath<ClientField>(fields, cell.column);
+
+      if (!found) return null;
+
+      const parentPath = found.parents.flatMap(({ name }) => (name ? [name] : [])).join('.');
+      const key = cellKey(cell);
+
+      return createPortal(
+        <CellEditor
+          collectionSlug={collectionSlug}
+          field={found.field}
+          handleRef={handleRef}
+          id={cell.rowId}
+          initialText={cell.initialText}
+          pendingDone={cell.pendingDone}
+          selectAll={cell.selectAll}
+          settling={settled}
+          values={values?.[cell.rowId]}
+          onDone={onDone}
+          onSaved={onSaved}
+          parentPath={parentPath}
+          path={cell.column}
+          permissions={permissions?.collections?.[collectionSlug]}
+        />,
+        cell.cell,
+        key,
+      );
+    }),
+  ];
 }

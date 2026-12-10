@@ -102,7 +102,7 @@ function mention({
         channel: 'C1',
         ts,
         ...(ts === thread ? {} : { thread_ts: thread }),
-        text: message,
+        text: `<@UBOT> ${message}`,
         user,
       },
     }),
@@ -207,7 +207,7 @@ function createSlackPiece() {
 
         return result.docs[0] ? { ...result.docs[0], collection: 'users' } : null;
       },
-      questions: slackQuestions as never,
+      questions: slackQuestions,
     },
   });
 }

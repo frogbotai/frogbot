@@ -57,7 +57,6 @@ export const Media: CollectionConfig = {
 | `defaultFields` | `string[]` | No | Dot paths to the fields shown under each card's title, in display order. |
 | `filter` | `Where` | No | Invisible base filter applied to the gallery, as plain data. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial card order. Prefix a field with `-` for descending order. |
-| `searchableFields` | `string[]` | No | Not read by the gallery. Its search uses the list view's `searchableFields`, plus `useAsTitle`. |
 | `pagination` | `ViewPagination` | No; `defaultLimit: 25` | `defaultLimit` sets the cards per page, and `limits` the page-size choices. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the gallery without replacing collection operation access. |
 | `components` | `ViewComponents & GalleryComponents` | No | Configures shared view slots and gallery components. |

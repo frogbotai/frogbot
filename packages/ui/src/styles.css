@@ -7,6 +7,7 @@
 @import "./utilities.css";
 @import "./board/board.css";
 @import "./calendar/calendar.css";
+@import "./calendar/calendar-days.css";
 @import "./timeline/timeline.css";
 @import "./components/accordion.css";
 @import "./components/activity-feed.css";
