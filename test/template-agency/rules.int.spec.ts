@@ -1,0 +1,334 @@
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { CollectionSlug, FrogBotInstance } from 'frogbot';
+import { FROGBOT_QUEUE } from 'frogbot';
+import { ensureAutonumbers } from 'frogbot/test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  markOverdueInvoices,
+  markOverdueTask,
+} from '../../templates/agency/src/jobs/markOverdue.js';
+import { seed } from '../../templates/agency/src/seed/index.js';
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { filesDir, importsDir, mediaDir } from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+type Doc = { id: number | string; [key: string]: unknown };
+
+type User = Doc & { collection: 'users' };
+
+const DAY = 86_400_000;
+
+describe('agency template rules', () => {
+  let booted: BootedFrogBot;
+  let frogbot: FrogBotInstance;
+
+  beforeAll(async () => {
+    booted = await bootFrogBot(dirname, 'template-agency-rules');
+    frogbot = booted.frogbot;
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+    await rm(filesDir, { recursive: true, force: true });
+    await rm(importsDir, { recursive: true, force: true });
+    await rm(mediaDir, { recursive: true, force: true });
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(frogbot, 'empty');
+    await ensureAutonumbers(frogbot);
+  });
+
+  const person = async (name: string, roles: string[]) =>
+    ({
+      ...(await frogbot.create({
+        collection: 'users',
+        data: { email: `${name.toLowerCase()}@example.com`, name, password: 'frogbot-test', roles },
+        overrideAccess: true,
+      } as never)),
+      collection: 'users',
+    }) as unknown as User;
+
+  const as = (user: User) => ({
+    create: (collection: CollectionSlug, data: Record<string, unknown>, draft = false) =>
+      (frogbot.create as (args: object) => Promise<Doc>)({
+        collection,
+        data,
+        draft,
+        user,
+        overrideAccess: false,
+        depth: 0,
+      }),
+    update: (
+      collection: CollectionSlug,
+      id: Doc['id'],
+      data: Record<string, unknown>,
+      draft = false,
+    ) =>
+      (frogbot.update as (args: object) => Promise<Doc>)({
+        collection,
+        id,
+        data,
+        draft,
+        user,
+        overrideAccess: false,
+        depth: 0,
+      }),
+  });
+
+  const inbox = async (user: User) =>
+    (
+      await frogbot.find({
+        collection: 'notifications',
+        where: { user: { equals: user.id } },
+        sort: 'createdAt',
+        depth: 0,
+        overrideAccess: true,
+        pagination: false,
+      })
+    ).docs as Doc[];
+
+  async function studio() {
+    const maya = await person('Maya', ['manager']);
+    const theo = await person('Theo', ['member']);
+    const ines = await person('Ines', ['member']);
+    const client = await frogbot.create({
+      collection: 'clients',
+      data: { name: 'Lumen Labs', owner: maya.id },
+      overrideAccess: true,
+    } as never);
+
+    const project = await frogbot.create({
+      collection: 'projects',
+      data: {
+        name: 'Website relaunch',
+        key: 'WEB',
+        client: client.id,
+        health: 'on-track',
+        lead: maya.id,
+        members: [theo.id, ines.id],
+      },
+      overrideAccess: true,
+    } as never);
+
+    return { client, ines, maya, project, theo };
+  }
+
+  describe('assigning a task', () => {
+    it('tells the new assignee who assigned what, with a link to the task', async () => {
+      const { maya, project, theo } = await studio();
+
+      const task = await as(maya).create('tasks', {
+        title: 'Write the launch post',
+        project: project.id,
+        assignee: theo.id,
+      });
+
+      const [note, ...rest] = await inbox(theo);
+
+      expect(rest).toHaveLength(0);
+      expect(note).toMatchObject({
+        title: 'Maya assigned you “Write the launch post”',
+        link: `/collections/tasks/${task.id}`,
+        kind: 'assigned',
+        actor: maya.id,
+      });
+    });
+
+    it('tells nobody when you assign a task to yourself', async () => {
+      const { project, theo } = await studio();
+
+      await as(theo).create('tasks', {
+        title: 'My own job',
+        project: project.id,
+        assignee: theo.id,
+      });
+
+      expect(await inbox(theo)).toHaveLength(0);
+    });
+
+    it('tells only the new assignee on a reassign, and nobody on an edit that keeps the assignee', async () => {
+      const { ines, maya, project, theo } = await studio();
+      const task = await as(maya).create('tasks', {
+        title: 'Review copy',
+        project: project.id,
+        assignee: theo.id,
+      });
+
+      await as(maya).update('tasks', task.id, { status: 'in-progress' });
+
+      expect(await inbox(theo)).toHaveLength(1);
+
+      await as(maya).update('tasks', task.id, { assignee: ines.id });
+
+      expect(await inbox(theo)).toHaveLength(1);
+      expect(await inbox(ines)).toHaveLength(1);
+    });
+  });
+
+  describe('publishing an update', () => {
+    it("sets the project's health and tells the lead and members, but not the author", async () => {
+      const { ines, maya, project, theo } = await studio();
+
+      const update = await as(theo).create('updates', {
+        title: 'Launch slips a week',
+        project: project.id,
+        health: 'at-risk',
+        _status: 'published',
+      });
+
+      const saved = await frogbot.findByID({
+        collection: 'projects',
+        id: project.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(saved.health).toBe('at-risk');
+      expect(await inbox(theo)).toHaveLength(0);
+
+      for (const user of [maya, ines]) {
+        expect(await inbox(user)).toEqual([
+          expect.objectContaining({
+            title: 'Theo posted an update on Website relaunch: Launch slips a week',
+            link: `/collections/updates/${update.id}`,
+            kind: 'update',
+          }),
+        ]);
+      }
+    });
+
+    it('does nothing for a draft, then acts once when the draft is published', async () => {
+      const { maya, project, theo } = await studio();
+
+      const draft = await as(theo).create(
+        'updates',
+        { title: 'Week 3', project: project.id, health: 'off-track' },
+        true,
+      );
+
+      let saved = await frogbot.findByID({
+        collection: 'projects',
+        id: project.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(saved.health).toBe('on-track');
+      expect(await inbox(maya)).toHaveLength(0);
+
+      await as(theo).update('updates', draft.id, { _status: 'published' });
+      await as(theo).update('updates', draft.id, { title: 'Week 3, fixed typo' });
+
+      saved = await frogbot.findByID({
+        collection: 'projects',
+        id: project.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(saved.health).toBe('off-track');
+      expect(await inbox(maya)).toHaveLength(1);
+    });
+  });
+
+  describe('the overdue job', () => {
+    const today = new Date(2026, 11, 10, 9, 0);
+    const day = (offset: number) => new Date(today.getTime() + offset * DAY).toISOString();
+
+    it("marks sent invoices past due as overdue and tells the client's owner, once", async () => {
+      const { client, maya } = await studio();
+      const invoice = (status: string, due: number) =>
+        frogbot.create({
+          collection: 'invoices',
+          data: { client: client.id, status, dueDate: day(due) },
+          overrideAccess: true,
+        } as never) as Promise<Doc>;
+
+      const late = await invoice('sent', -3);
+      const dueToday = await invoice('sent', 0);
+      const paid = await invoice('paid', -3);
+      const draft = await invoice('draft', -3);
+
+      const req = await frogbot.createRequest();
+
+      expect(await markOverdueInvoices({ req, today })).toEqual([late.id]);
+      expect(await markOverdueInvoices({ req, today })).toEqual([]);
+
+      const status = async (doc: Doc) =>
+        (
+          await frogbot.findByID({
+            collection: 'invoices',
+            id: doc.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).status;
+
+      expect(await status(late)).toBe('overdue');
+      expect(await status(dueToday)).toBe('sent');
+      expect(await status(paid)).toBe('paid');
+      expect(await status(draft)).toBe('draft');
+      expect(await inbox(maya)).toEqual([
+        expect.objectContaining({
+          title: `${late.reference} to Lumen Labs is overdue`,
+          link: `/collections/invoices/${late.id}`,
+          kind: 'overdue',
+        }),
+      ]);
+    });
+
+    it('runs as a task scheduled daily on the frogbot queue', async () => {
+      const { client } = await studio();
+      const late = (await frogbot.create({
+        collection: 'invoices',
+        data: {
+          client: client.id,
+          status: 'sent',
+          dueDate: new Date(Date.now() - 3 * DAY).toISOString(),
+        },
+        overrideAccess: true,
+      } as never)) as Doc;
+
+      expect(markOverdueTask.schedule).toEqual([{ cron: '0 6 * * *', queue: FROGBOT_QUEUE }]);
+
+      await frogbot.jobs.queue({
+        task: 'mark-overdue-invoices',
+        queue: FROGBOT_QUEUE,
+        input: {},
+        overrideAccess: true,
+      } as never);
+      await frogbot.jobs.run({ queue: FROGBOT_QUEUE, overrideAccess: true });
+
+      const saved = await frogbot.findByID({
+        collection: 'invoices',
+        id: late.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(saved.status).toBe('overdue');
+    });
+  });
+
+  it('fires none of the rules while sample records load', async () => {
+    const me = await person('Maya', ['admin']);
+    const req = await frogbot.createRequest({ user: me });
+
+    await seed({ req, today: new Date() });
+
+    const { totalDocs } = await frogbot.count({
+      collection: 'notifications',
+      overrideAccess: true,
+    });
+
+    expect(totalDocs).toBe(3);
+  });
+});
