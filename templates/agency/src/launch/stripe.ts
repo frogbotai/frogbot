@@ -141,8 +141,10 @@ export const keepPayLink: CollectionBeforeChangeHook = ({
 /**
  * Gives a sent invoice a Stripe pay link for its total, and takes the link away when the invoice
  * no longer needs paying (paid, void, back to draft, in the trash). A changed total gets a new link
- * and the old one stops working. Each link takes one payment. Stripe refusing a new link refuses
- * the save, so a client is never sent an invoice with a link that doesn't work.
+ * and the old one stops working; if Stripe can't stop it, the save is refused, so a client can't
+ * pay the old total. Each link takes one payment. A link that was taken away keeps its id, so a
+ * payment already under way still finds its invoice. Stripe refusing a new link refuses the save,
+ * so a client is never sent an invoice with a link that doesn't work.
  */
 export function payLink({
   secretKey,
@@ -157,15 +159,24 @@ export function payLink({
         ? doc.stripePaymentLinkId
         : null;
 
+    const live = Boolean(doc.payUrl) && linkId !== null;
     const wanted = payable(doc);
 
-    if (wanted && linkId && previousDoc?.total === doc.total) return doc;
-    if (!wanted && !linkId) return doc;
+    if (wanted && live && previousDoc?.total === doc.total) return doc;
+    if (!wanted && !live) return doc;
 
-    if (linkId) await switchOff({ linkId, req, secretKey });
+    if (live && wanted) {
+      await stripeRequest({
+        secretKey,
+        path: `payment_links/${encodeURIComponent(linkId)}`,
+        params: { active: false },
+      });
+    } else if (live) {
+      await switchOff({ linkId, req, secretKey });
+    }
 
     let link: { id: null | string; url: null | string } = {
-      id: null,
+      id: linkId,
       url: null,
     };
 
@@ -217,7 +228,7 @@ export function dropPayLink({
   secretKey: string;
 }): CollectionAfterDeleteHook {
   return async ({ doc, req }) => {
-    if (typeof doc.stripePaymentLinkId === 'string') {
+    if (doc.payUrl && typeof doc.stripePaymentLinkId === 'string') {
       await switchOff({ linkId: doc.stripePaymentLinkId, req, secretKey });
     }
 
