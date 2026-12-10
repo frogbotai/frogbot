@@ -8,7 +8,7 @@ import {
 } from 'frogbot';
 
 import { dayOnly } from '../options';
-import { moneyFieldAccess, teamAccess } from '../roles';
+import { billingFieldAccess, teamAccess } from '../roles';
 
 const hourlyRate = moneyField({ name: 'hourlyRate', currency: 'USD', min: 0 });
 
@@ -112,7 +112,7 @@ export const Clients: CollectionConfig = {
     },
     {
       ...hourlyRate,
-      access: moneyFieldAccess,
+      access: billingFieldAccess,
       admin: {
         ...hourlyRate.admin,
         description:

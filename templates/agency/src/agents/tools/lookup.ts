@@ -28,8 +28,8 @@ export type Found<T extends CollectionSlug> =
   { doc: Awaited<ReturnType<typeof findAll<T>>>[number] } | { error: string };
 
 /**
- * Finds one record by its id, an exact value of one of `fields`, or a title that contains `ref`.
- * Several partial matches return an error that lists them, so the model asks which one.
+ * Finds one record by its id, a value of one of `fields` in any case, or a title that contains
+ * `ref`. Several partial matches return an error that lists them, so the model asks which one.
  */
 export async function findOne<T extends CollectionSlug>(
   ctx: ToolCtx,
@@ -43,27 +43,37 @@ export async function findOne<T extends CollectionSlug>(
     .replace(/^the\s+/i, '')
     .replace(/\s+(project|client|task)$/i, '');
 
+  if (!text) {
+    return { error: `Say which ${collection} record you mean.` };
+  }
+
   const [title] = fields;
   const within = (where: Where): Where =>
     scope ? { and: [scope, where] } : where;
 
-  const exact = await findAll(
-    ctx,
-    collection,
-    within({
-      or: [
-        ...(idPattern.test(text) ? [{ id: { equals: text } }] : []),
-        ...fields.map((field) => ({ [field]: { equals: text } })),
-      ],
-    }),
-    { limit: 2 },
+  const lower = text.toLowerCase();
+  const exact = (
+    await findAll(
+      ctx,
+      collection,
+      within({
+        or: [
+          ...(idPattern.test(text) ? [{ id: { equals: text } }] : []),
+          ...fields.map((field) => ({ [field]: { like: text } })),
+        ],
+      }),
+      { limit: 50 },
+    )
+  ).filter(
+    (doc) =>
+      String(doc.id) === text ||
+      fields.some(
+        (field) =>
+          String(Reflect.get(doc, field) ?? '').toLowerCase() === lower,
+      ),
   );
 
   if (exact.length === 1) return { doc: exact[0] };
-
-  if (!text) {
-    return { error: `Say which ${collection} record you mean.` };
-  }
 
   const partial = await findAll(
     ctx,
@@ -73,13 +83,6 @@ export async function findOne<T extends CollectionSlug>(
       limit: 6,
     },
   );
-
-  const named = partial.filter(
-    (doc) =>
-      String(Reflect.get(doc, title)).toLowerCase() === text.toLowerCase(),
-  );
-
-  if (named.length === 1) return { doc: named[0] };
 
   if (partial.length === 1) return { doc: partial[0] };
 

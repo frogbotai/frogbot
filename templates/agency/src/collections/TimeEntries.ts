@@ -3,7 +3,7 @@ import { durationField } from 'frogbot';
 
 import { relationId } from '../hooks/tasks';
 import { dayOnly } from '../options';
-import { invoiceFieldAccess, managerFieldAccess, timeAccess } from '../roles';
+import { billingFieldAccess, managerFieldAccess, timeAccess } from '../roles';
 
 /**
  * One block of logged time. It has no money field: every column here can be totalled, and a rate
@@ -78,7 +78,7 @@ export const TimeEntries: CollectionConfig = {
       name: 'invoice',
       type: 'relationship',
       relationTo: 'invoices',
-      access: invoiceFieldAccess,
+      access: billingFieldAccess,
       admin: { placeholder: 'Not billed' },
     },
   ],

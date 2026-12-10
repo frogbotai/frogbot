@@ -24,10 +24,21 @@ const input = z.object({
       'A task in that project: its key such as WEB-12, its title, or its id.',
     ),
   hours: z
-    .number()
-    .positive()
-    .max(24)
-    .describe('Hours spent, such as 1.5 for an hour and a half.'),
+    .union([
+      z.number(),
+      z
+        .string()
+        .regex(/^\d{1,2}:[0-5]\d$/)
+        .transform((value) => {
+          const [hours, minutes] = value.split(':').map(Number);
+
+          return hours + minutes / 60;
+        }),
+    ])
+    .pipe(z.number().positive().max(24))
+    .describe(
+      'Hours spent, as a decimal such as 1.5 or as h:mm such as "1:30".',
+    ),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)

@@ -34,7 +34,7 @@ type Summary = {
     dueDate?: string | null;
   }[];
   done: number;
-  hours: { logged: string; billable: string; unbilled: string };
+  hours: { logged: string; billable: string; unbilled?: string };
   invoiced?: { total: number; paid: number; count: number };
 };
 
@@ -43,7 +43,7 @@ export const projectSummary: Tool<typeof input, Summary | { error: string }> = {
   label: 'Project summary',
   summary: 'summarized a project',
   description:
-    "One project's state: status, health, client, lead and dates, its open tasks by status, overdue tasks, done tasks, hours logged, its budget, and how much has been invoiced when the person can see invoices.",
+    "One project's state: status, health, client, lead and dates, its open tasks by status, overdue tasks, done tasks, hours logged and its budget, and its unbilled hours and how much has been invoiced when the person can see invoices.",
   inputSchema: input,
   execute: async ({ project: ref }, ctx) => {
     const found = await findOne(ctx, 'projects', ref, ['name', 'key']);
@@ -68,6 +68,17 @@ export const projectSummary: Tool<typeof input, Summary | { error: string }> = {
 
     const billable = entries.filter((entry) => entry.billable !== false);
 
+    const invoices = await findAll(ctx, 'invoices', {
+      and: [
+        { project: { equals: doc.id } },
+        { status: { not_in: ['draft', 'void'] } },
+      ],
+    }).catch((error: unknown) => {
+      if ((error as { status?: number }).status === 403) return undefined;
+
+      throw error;
+    });
+
     const summary: Summary = {
       project: {
         id: doc.id,
@@ -89,24 +100,14 @@ export const projectSummary: Tool<typeof input, Summary | { error: string }> = {
       hours: {
         logged: hoursAndMinutes(totalSeconds(entries)),
         billable: hoursAndMinutes(totalSeconds(billable)),
-        unbilled: hoursAndMinutes(
-          totalSeconds(billable.filter((entry) => !entry.invoice)),
-        ),
       },
     };
 
-    const invoices = await findAll(ctx, 'invoices', {
-      and: [
-        { project: { equals: doc.id } },
-        { status: { not_in: ['draft', 'void'] } },
-      ],
-    }).catch((error: unknown) => {
-      if ((error as { status?: number }).status === 403) return undefined;
-
-      throw error;
-    });
-
     if (invoices) {
+      summary.hours.unbilled = hoursAndMinutes(
+        totalSeconds(billable.filter((entry) => !entry.invoice)),
+      );
+
       const total = (rows: typeof invoices) =>
         rows.reduce((sum, row) => sum + (row.total ?? 0), 0);
 

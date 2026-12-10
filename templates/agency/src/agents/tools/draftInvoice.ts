@@ -1,5 +1,7 @@
+import { setTimeout } from 'node:timers/promises';
+
 import { allow } from '@frogbotai/plugin-roles';
-import type { Tool, ToolCtx } from 'frogbot';
+import { isFrogBotError, type Tool, type ToolCtx } from 'frogbot';
 import { z } from 'zod';
 
 import type { Client, Project, TimeEntry } from '../../frogbot-types';
@@ -48,6 +50,34 @@ const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
 });
+
+/**
+ * Runs `fn` while holding the client's drafting lock, waiting up to 10 seconds for another draft
+ * to finish, so two drafts never both bill the same time.
+ */
+async function withClientLock<T>(
+  ctx: ToolCtx,
+  client: Client['id'],
+  fn: () => Promise<T>,
+): Promise<T> {
+  const deadline = Date.now() + 10_000;
+
+  for (;;) {
+    try {
+      return await ctx.req.frogbot.kv.lock(
+        `agency:draft-invoice:${client}`,
+        30_000,
+        fn,
+      );
+    } catch (error) {
+      if (!isFrogBotError(error, 'kv.lock-held') || Date.now() >= deadline) {
+        throw error;
+      }
+
+      await setTimeout(50);
+    }
+  }
+}
 
 /** What the invoice would hold: the client's billable time with no invoice, one line per project. */
 async function draft(
@@ -162,64 +192,11 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
     };
   },
   execute: async (args, ctx) => {
-    const preview = await draft(args, ctx);
+    const client = await findOne(ctx, 'clients', args.client, ['name']);
 
-    if ('error' in preview) return preview;
+    if ('error' in client) return client;
 
-    const invoice = await ctx.req.frogbot.create({
-      collection: 'invoices',
-      data: {
-        client: preview.client.id,
-        ...(preview.project === undefined ? {} : { project: preview.project }),
-        status: 'draft',
-        issueDate: dayOf(new Date()),
-        lines: preview.lines,
-      },
-      req: ctx.req,
-      overrideAccess: ctx.overrideAccess,
-    });
-
-    const linked = await ctx.req.frogbot.update({
-      collection: 'time-entries',
-      where: {
-        and: [{ id: { in: preview.entries } }, { invoice: { exists: false } }],
-      },
-      data: { invoice: invoice.id },
-      depth: 0,
-      req: ctx.req,
-      overrideAccess: ctx.overrideAccess,
-    });
-
-    if (linked.docs.length !== preview.entries.length) {
-      await ctx.req.frogbot.update({
-        collection: 'time-entries',
-        where: { invoice: { equals: invoice.id } },
-        data: { invoice: null },
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-      });
-
-      await ctx.req.frogbot.delete({
-        collection: 'invoices',
-        id: invoice.id,
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-      });
-
-      return {
-        error: `Some of ${preview.client.name}'s time went on another invoice while this one was drafted, so nothing was drafted. Try again.`,
-      };
-    }
-
-    return {
-      id: invoice.id,
-      reference: invoice.reference,
-      client: preview.client.name,
-      lines: preview.lines,
-      hours: hoursAndMinutes(preview.seconds),
-      total: invoice.total ?? preview.total,
-      entries: preview.entries.length,
-    };
+    return withClientLock(ctx, client.doc.id, () => bill(args, ctx));
   },
   sources: (result) =>
     'error' in result
@@ -232,3 +209,68 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
           },
         ],
 };
+
+/** Creates the draft invoice and links its time. Runs under the client's drafting lock. */
+async function bill(
+  args: Input,
+  ctx: ToolCtx,
+): Promise<Drafted | { error: string }> {
+  const preview = await draft(args, ctx);
+
+  if ('error' in preview) return preview;
+
+  const invoice = await ctx.req.frogbot.create({
+    collection: 'invoices',
+    data: {
+      client: preview.client.id,
+      ...(preview.project === undefined ? {} : { project: preview.project }),
+      status: 'draft',
+      issueDate: dayOf(new Date()),
+      lines: preview.lines,
+    },
+    req: ctx.req,
+    overrideAccess: ctx.overrideAccess,
+  });
+
+  const linked = await ctx.req.frogbot.update({
+    collection: 'time-entries',
+    where: {
+      and: [{ id: { in: preview.entries } }, { invoice: { exists: false } }],
+    },
+    data: { invoice: invoice.id },
+    depth: 0,
+    req: ctx.req,
+    overrideAccess: ctx.overrideAccess,
+  });
+
+  if (linked.docs.length !== preview.entries.length) {
+    await ctx.req.frogbot.update({
+      collection: 'time-entries',
+      where: { invoice: { equals: invoice.id } },
+      data: { invoice: null },
+      req: ctx.req,
+      overrideAccess: ctx.overrideAccess,
+    });
+
+    await ctx.req.frogbot.delete({
+      collection: 'invoices',
+      id: invoice.id,
+      req: ctx.req,
+      overrideAccess: ctx.overrideAccess,
+    });
+
+    return {
+      error: `Some of ${preview.client.name}'s time went on another invoice while this one was drafted, so nothing was drafted. Try again.`,
+    };
+  }
+
+  return {
+    id: invoice.id,
+    reference: invoice.reference,
+    client: preview.client.name,
+    lines: preview.lines,
+    hours: hoursAndMinutes(preview.seconds),
+    total: invoice.total ?? preview.total,
+    entries: preview.entries.length,
+  };
+}
