@@ -111,10 +111,8 @@ export async function resolveToolApproval({
 }
 
 /** The grant an approval request's `descriptor` offers, when a person may allow it for the chat. */
-export function readGrantOffer(descriptor: unknown): ToolGrant | undefined {
-  const grant = isRecord(descriptor) ? descriptor.grant : undefined;
-
-  return isRecord(grant) && typeof grant.tool === 'string' ? { tool: grant.tool } : undefined;
+export function readGrantOffer(descriptor: unknown, tool: string): ToolGrant | undefined {
+  return isRecord(descriptor) && isRecord(descriptor.grant) ? { tool } : undefined;
 }
 
 /** Whether `grants` holds `grant`. */

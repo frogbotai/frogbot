@@ -147,6 +147,23 @@ describe('chat mode and chat grants', () => {
     expect((await messages(body.chatId)).find(({ role }) => role === 'user')?.mode).toBe('plan');
   });
 
+  it('passes the mode to afterTurn when a denial ends the turn', async () => {
+    model.respond({
+      toolCalls: [{ id: 'call-1', name: 'close_ticket', input: { ticket: 't-1' } }],
+    });
+
+    const paused = await start({ mode: 'plan' });
+
+    await settle(paused.body.chatId, { toolCallId: 'call-1', approved: false });
+
+    await vi.waitFor(() => expect(turnLog).toHaveLength(2));
+
+    expect(turnLog).toEqual([
+      expect.objectContaining({ hook: 'beforeTurn', mode: 'plan' }),
+      expect.objectContaining({ hook: 'afterTurn', outcome: 'stopped', mode: 'plan' }),
+    ]);
+  });
+
   it('lists ai.chat.modes in the agent manifest', async () => {
     const response = await fetch(`${booted.baseUrl}/api/agents`);
 

@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai';
+import { getToolName, type UIMessage } from 'ai';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
 import { TURN_CONTEXT_FIELD } from '../agents/context/store.js';
@@ -485,6 +485,6 @@ function offersGrant(message: UIMessage, toolCallId: string): boolean {
     part !== undefined &&
     isToolPart(part) &&
     part.state === 'approval-requested' &&
-    readGrantOffer(part.approval.descriptor) !== undefined
+    readGrantOffer(part.approval.descriptor, getToolName(part)) !== undefined
   );
 }

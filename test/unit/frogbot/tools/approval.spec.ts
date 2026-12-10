@@ -123,10 +123,11 @@ describe('chat grants', () => {
     expect(hasToolGrant([{ tool: 'note' }], { tool: 'refund' })).toBe(false);
   });
 
-  it('reads only a well-formed grant from an approval descriptor', () => {
-    expect(readGrantOffer({ grant: { tool: 'note' } })).toEqual({ tool: 'note' });
-    expect(readGrantOffer({ grant: { key: 'k' } })).toBeUndefined();
-    expect(readGrantOffer(undefined)).toBeUndefined();
+  it("grants the call's own tool when the descriptor offers a grant", () => {
+    expect(readGrantOffer({ grant: { tool: 'note' } }, 'note')).toEqual({ tool: 'note' });
+    expect(readGrantOffer({ grant: { tool: 'count' } }, 'note')).toEqual({ tool: 'note' });
+    expect(readGrantOffer({ input: {} }, 'note')).toBeUndefined();
+    expect(readGrantOffer(undefined, 'note')).toBeUndefined();
   });
 });
 
