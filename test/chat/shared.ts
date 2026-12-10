@@ -32,4 +32,10 @@ export const turnsSlug = 'frogbot-chat-turns';
 export const modelPort = testPort(3988);
 /** Runs `run_build`, which streams two lines of output and then waits on `buildGate.hold`. */
 export const builderAgentSlug = 'builder';
-export const buildGate: { hold?: Promise<void> } = {};
+export const buildGate: { hold?: Promise<void>; started?: () => void } = {};
+/** Whether `run_build`'s `ctx.req.signal` had aborted once its gate opened, one entry per call. */
+export const buildSignals: boolean[] = [];
+/** Like `builder`, but `stopOnDisconnect: true`. */
+export const attachedBuilderAgentSlug = 'attached-builder';
+/** Runs `wait` and the approval-gated `approved_wait`, with both `turn` idle timeouts at 1 s. */
+export const waiterAgentSlug = 'waiter';

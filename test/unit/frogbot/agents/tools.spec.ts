@@ -246,11 +246,13 @@ describe('toAISDKTools live output', () => {
       (entry) => activity.push(entry),
     );
 
-    expect(seenBeforeReturn).toBe(3);
+    expect(seenBeforeReturn).toBe(4);
     expect(activity).toEqual([
+      { toolCallId: 'call-1', state: 'start' },
       { toolCallId: 'call-1', offset: 0, delta: 'line 1\n' },
       { toolCallId: 'call-1' },
       { toolCallId: 'call-1', offset: 7, delta: 'line 2\n' },
+      { toolCallId: 'call-1', state: 'end' },
     ]);
     expect(seen).toEqual({ type: 'text', value: 'Build passed.' });
   });
@@ -271,7 +273,9 @@ describe('toAISDKTools live output', () => {
       (entry) => activity.push(entry),
     );
 
-    expect(activity).toEqual([{ toolCallId: 'call-1', offset: 0, delta: log }]);
+    expect(activity.filter(({ delta }) => delta !== undefined)).toEqual([
+      { toolCallId: 'call-1', offset: 0, delta: log },
+    ]);
     expect(seen).toEqual({
       type: 'text',
       value: 'line 1\nline 2\n[showing lines 1-2 of 5; output truncated]',
@@ -293,7 +297,10 @@ describe('toAISDKTools live output', () => {
 
     late?.('too late');
 
-    expect(activity).toEqual([]);
+    expect(activity).toEqual([
+      { toolCallId: 'call-1', state: 'start' },
+      { toolCallId: 'call-1', state: 'end' },
+    ]);
   });
 
   it('maps an error thrown after output to a tool failure', async () => {
@@ -308,7 +315,11 @@ describe('toAISDKTools live output', () => {
       (entry) => activity.push(entry),
     );
 
-    expect(activity).toEqual([{ toolCallId: 'call-1', offset: 0, delta: 'compiling\n' }]);
+    expect(activity).toEqual([
+      { toolCallId: 'call-1', state: 'start' },
+      { toolCallId: 'call-1', offset: 0, delta: 'compiling\n' },
+      { toolCallId: 'call-1', state: 'end' },
+    ]);
     expect(seen).toEqual({ type: 'error-text', value: 'internal: Build failed.' });
   });
 

@@ -295,6 +295,11 @@
     "type": "import('@frogbotai/plugin-ai-capture').ReadTrainingDataOptions"
   },
   {
+    "page": "chat/turns",
+    "heading": "Timeouts",
+    "type": "NonNullable<import('frogbot').AgentConfig['turn']>"
+  },
+  {
     "page": "chat/ui-chat",
     "heading": "Channel conversations",
     "type": "import('@frogbotai/ui/chat').UseChatDocumentOptions"

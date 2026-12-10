@@ -1104,6 +1104,16 @@ This message is no longer queued.
 
 **Read more:** [Turns and queued messages › Edit or remove a queued message](/chat/turns#edit-or-remove-a-queued-message)
 
+### <code id="turn.not-running">turn.not-running</code>
+
+`409` · Not retryable
+
+That turn is no longer running.
+
+**What to do:** It already ended, or another turn replaced it. `data.currentTurnId` names the turn running now, if any.
+
+**Read more:** [Turns and queued messages › Stop a turn](/chat/turns#stop-a-turn)
+
 ### <code id="turn.nothing-to-compact">turn.nothing-to-compact</code>
 
 `409` · Not retryable
@@ -1133,6 +1143,16 @@ The chosen model or reasoning option is unavailable.
 **What to do:** Pick a model or reasoning option from the agent's manifest at `GET /api/agents`.
 
 **Read more:** [Agents › Run options](/agents/overview#run-options)
+
+### <code id="turn.timed-out">turn.timed-out</code>
+
+`504` · Not retryable
+
+The turn stopped after a period of silence.
+
+**What to do:** Raise the agent's `turn.idleTimeoutMs` or `turn.toolIdleTimeoutMs`, or have a slow tool call `ctx.heartbeat()`.
+
+**Read more:** [Turns and queued messages › Timeouts](/chat/turns#timeouts)
 
 ### <code id="turn.write-conflict">turn.write-conflict</code>
 

@@ -144,6 +144,53 @@ While a tool runs, each [`ctx.output(delta)`](/agents/overview#show-output-while
 
 `offset` is where `delta` starts in the call's output, counted in UTF-16 characters, so a client can drop a delta it already has. The part is never saved and never sent in a JSON response. A client that doesn't know it ignores it and still gets the call's result in its `tool-output-available` part.
 
+## When the tab closes
+
+A turn streamed to a chat (`Accept: text/event-stream`) keeps running after the client disconnects, until it ends, someone [stops it](#stop-a-turn), or a [timeout](#timeouts) fires. Tools see a `ctx.req.signal` that aborts only with the turn, so a piece call or a token refresh isn't cut off by a closed tab. A `settle` continuation runs the same way.
+
+A disconnect still stops the turn when:
+
+- the request asked for JSON, which answers only when the turn ends, or
+- the agent sets `stopOnDisconnect: true`, or
+- the client left before the response started, so it never learned which turn to follow or stop.
+
+The response names its turn in the `X-FrogBot-Turn-Id` header, and its first part is a transient `data-turn` part with the same id:
+
+```json
+{ "type": "data-turn", "transient": true, "data": { "turnId": "TURN_ID" } }
+```
+
+## Stop a turn
+
+`POST /api/agents/<slug>/chats/<chatId>/stop` stops the turn its body names, from any device and on whichever server instance runs it:
+
+```json
+{ "turnId": "TURN_ID" }
+```
+
+It needs the same access as sending a message to the chat. It answers `202` with `{ "status": "stopping", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`, and the turn stops within about a second. Its reply keeps every saved step, and the call it cut off is marked stopped. When that turn has already ended, or another turn replaced it, the endpoint answers `409` with `code: "turn.not-running"` and `data.currentTurnId`, the turn running now or `null`, so a late Stop never ends the next turn.
+
+A stopped turn doesn't start the messages queued before the Stop. They wait until the person sends a new message or removes them. A message sent after the Stop, while the stopped turn is still finishing, runs as soon as it ends, and the held messages follow it. The chat UI's Stop button calls this endpoint, then stops reading.
+
+## Timeouts
+
+A turn that outlives its request stops on its own when it goes quiet. Its stream ends with an `error` part that carries `code: "turn.timed-out"` beside `errorText`. Set the limits per agent under `turn`, in milliseconds, or `false` for none:
+
+```ts
+defineAgent({
+  slug: 'builder',
+  turn: { idleTimeoutMs: 5 * 60_000, toolIdleTimeoutMs: 10 * 60_000, maxDurationMs: false },
+})
+```
+
+| Option | Default | Stops the turn when |
+| --- | --- | --- |
+| `idleTimeoutMs` | 5 minutes | the model sends nothing for this long while no tool runs |
+| `toolIdleTimeoutMs` | 10 minutes | a running tool calls neither [`ctx.output`](/agents/overview#show-output-while-a-tool-runs) nor `ctx.heartbeat()` for this long |
+| `maxDurationMs` | `false` | the turn has run this long, however busy it is |
+
+A tool that works quietly for longer than `toolIdleTimeoutMs`, such as a long download, calls `ctx.heartbeat()` now and then. A JSON request to the agent endpoint, and any turn of an agent with `stopOnDisconnect: true`, ends with its request, so these timeouts don't apply to it. A `settle` continuation outlives its request, so they do.
+
 ## Crash recovery
 
 FrogBot saves the assistant message after every model step, so a reply keeps every step that finished before a failure. When a stream is aborted or fails, FrogBot also saves the partial step and marks its unfinished tool calls as errors.
@@ -153,7 +200,8 @@ A running turn holds a lease that is renewed while the agent works. If the proce
 ## Limitations
 
 - FrogBot does not guarantee exactly-once side effects. If a process stops between a tool's execution and the next checkpoint, that step is not saved, and the tool can run again if a later turn repeats the call.
-- Queued messages are promoted when a turn ends. A message queued behind a turn that was interrupted by a crash runs after the next turn in that chat ends.
-- The chat UI shows a promoted turn when it has been saved. It does not stream a promoted turn live into an open chat, and a tab only notices a turn started elsewhere when it reloads.
+- Queued messages are promoted when a turn ends. A stopped turn promotes only a message sent after the Stop. A message queued behind a turn that was interrupted by a crash runs after the next turn in that chat ends.
+- The chat UI shows a promoted turn when it has been saved. It does not stream a promoted turn live into an open chat, and a tab only notices a turn started elsewhere when it reloads. A tab that reopens a chat whose turn is still running shows the reply once it is saved.
+- A turn runs in the server process that started it. If that process stops, the turn stops with it, as in [Crash recovery](#crash-recovery).
 - Chats without an owner are shared by every anonymous caller who knows the chat ID. Any of them can answer or dismiss its questions, steer its turns, and edit its queued messages.
 - Turn coordination requires the SQLite, PostgreSQL, or MongoDB adapter.

@@ -908,6 +908,7 @@ export interface FrogBotChatTurn {
   state: 'idle' | 'running' | 'awaiting';
   attempt?: string | null;
   leaseUntil?: string | null;
+  stopRequestedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1454,6 +1455,7 @@ export interface FrogBotChatTurnsSelect {
   state?: boolean;
   attempt?: boolean;
   leaseUntil?: boolean;
+  stopRequestedAt?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }

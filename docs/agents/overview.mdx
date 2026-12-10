@@ -47,6 +47,8 @@ export const supportAgent: AgentConfig = {
 | `inheritTools` | `false` | Inherits root `tools` | Set `false` to skip the root `tools` list. |
 | `chat` | `{ detail?: 'verbose' \| 'normal' \| 'focus' }` | `{ detail: 'normal' }` | How much of a turn's work the agent's chats show until a person picks a level on their account page. See [Detail levels](/chat/overview#detail-levels). |
 | `stopWhen` | `StopCondition<ToolSet> \| StopCondition<ToolSet>[]` | `isStepCount(20)` | When to stop the tool loop. An array must be non-empty. |
+| `stopOnDisconnect` | `boolean` | `false` | Stops a chat turn when the client streaming it disconnects. By default a turn keeps running after its tab closes. See [When the tab closes](/chat/turns#when-the-tab-closes). |
+| `turn` | `{ idleTimeoutMs?, toolIdleTimeoutMs?, maxDurationMs? }` | 5 min, 10 min, `false` | When a chat turn that outlives its request stops on its own, in milliseconds or `false`. See [Timeouts](/chat/turns#timeouts). |
 | `access` | `({ req, agent }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Who may run the agent. See [Control access](#control-access). |
 | `triggers` | `(AgentScheduleTrigger \| AgentPieceTrigger)[]` | — | [Schedule triggers](#schedule-runs) and [piece triggers](/pieces/triggers#mount-a-trigger). |
 
@@ -378,12 +380,12 @@ Client tools replace `execute` with `outputSchema` and `client`; see [Build a cl
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `req` | `FrogBotRequest` | The request for the run. Reach the app through `req.frogbot`. |
+| `req` | `FrogBotRequest` | The request for the run. Reach the app through `req.frogbot`. In a chat turn, `req.signal` aborts with the turn, not when the person's tab closes. |
 | `agent` | `{ slug: string; runId: string; chatId?: number \| string }` | The running agent, the run ID shared with [hooks](#follow-hooks), and the chat ID when the run belongs to a persisted chat. Direct `generateText` and `streamText` calls use the slug `'direct'`, and [MCP](/plugins/mcp#tools) calls `'mcp'`, with no `chatId`. |
 | `overrideAccess` | `boolean` | Whether the run is trusted. `false` when a person chats, over MCP, and on local calls by default; `true` on [prompt schedules](#schedule-runs) and local calls that pass it. |
 | `abortSignal` | `AbortSignal \| undefined` | Aborts when the run stops, such as when a person stops the turn. Pass it to long work, such as a `fetch`, so that stops too. Over MCP, it aborts when the client cancels the call. Absent when nothing runs the tool as a model's call. |
 | `output` | `((delta: string) => void) \| undefined` | Shows `delta` in the chat while the call runs, such as a line of build output. See [Show output while a tool runs](#show-output-while-a-tool-runs). Absent when nothing runs the tool as a model's call. |
-| `heartbeat` | `(() => void) \| undefined` | Marks the call as still working without showing anything, for long silent work. `output` marks it too. Absent when nothing runs the tool as a model's call. |
+| `heartbeat` | `(() => void) \| undefined` | Marks the call as still working without showing anything, for long silent work, so the turn's [`toolIdleTimeoutMs`](/chat/turns#timeouts) doesn't stop it. `output` marks it too. Absent when nothing runs the tool as a model's call. |
 
 Forward `ctx.overrideAccess` to Local API calls, so one tool acts as the user in chat and stays trusted on a schedule, where there is no user:
 

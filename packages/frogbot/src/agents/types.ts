@@ -104,6 +104,28 @@ export type AgentChatOptions = {
   detail?: ChatDetail;
 };
 
+/**
+ * When a chat turn that outlives its request stops on its own. Each is in milliseconds, or `false`
+ * for no limit.
+ */
+export type AgentTurnOptions = {
+  /**
+   * Stops the turn when the model sends nothing for this long while no tool runs.
+   * @default 300000 (5 min)
+   */
+  idleTimeoutMs?: number | false;
+  /**
+   * Stops the turn when a running tool calls neither `ctx.output` nor `ctx.heartbeat()` for this long.
+   * @default 600000 (10 min)
+   */
+  toolIdleTimeoutMs?: number | false;
+  /**
+   * Stops the turn this long after it started, however busy it is.
+   * @default false
+   */
+  maxDurationMs?: number | false;
+};
+
 /** Builds an agent's instructions once per run from that run's request. */
 export type AgentInstructions = ({ req }: { req: FrogBotRequest }) => string | Promise<string>;
 
@@ -143,6 +165,14 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   /** Kinds of artifacts the agent creates and edits with the person in the chat's side panel. */
   artifacts?: readonly AnyArtifactKind[];
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
+  /**
+   * Stops a chat turn when the client streaming it disconnects, as JSON requests always do. By
+   * default a turn streamed to a chat keeps running after its tab closes, until it ends, a person
+   * stops it, or a `turn` timeout fires.
+   */
+  stopOnDisconnect?: boolean;
+  /** Timeouts for chat turns that keep running after their request. */
+  turn?: AgentTurnOptions;
   access?: AgentAccess;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
 };

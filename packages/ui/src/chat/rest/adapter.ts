@@ -263,6 +263,15 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
       return state;
     },
+    stopTurn: async (agent, chatId, turnId) => {
+      await chatRequest(sdk, `/agents/${encodeURIComponent(agent)}/chats/${segment(chatId)}/stop`, {
+        method: 'POST',
+        body: JSON.stringify({ turnId }),
+        headers: JSON_HEADERS,
+      }).catch((error: unknown) => {
+        if (!(error instanceof FrogBotSDKError) || error.status !== 409) throw error;
+      });
+    },
     dismissToolCall: (agent, chatId, toolCallId) =>
       settle(agent, chatId, { toolCallId, dismissed: true }),
     answerApproval: (agent, chatId, toolCallId, { approved, reason }) =>

@@ -26,9 +26,10 @@ import { generateMessage } from '../chat/generateMessage.js';
 import { persistAssistantMessage } from '../chat/messagePersistence.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
-import { promoteQueuedMessage, promoteSteerMessages } from '../chat/turn/queue.js';
+import { promoteSteerMessages } from '../chat/turn/queue.js';
+import { releaseIdleTurn } from '../chat/turn/releaseIdleTurn.js';
 import { assertStoredSelection } from '../chat/turn/selection.js';
-import { holdTurn, releaseTurn } from '../chat/turn/state.js';
+import { holdTurn } from '../chat/turn/state.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
@@ -919,9 +920,7 @@ export function createAgentInstance(
     } finally {
       lease.stop();
 
-      if (await releaseTurn({ req, claim, state: 'idle' })) {
-        await promoteQueuedMessage({ req, chatId: context.chatId });
-      }
+      await releaseIdleTurn({ req, claim, lease });
     }
   };
 

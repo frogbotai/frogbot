@@ -221,6 +221,16 @@ function sanitizeAgentList({
       );
     }
 
+    for (const option of ['idleTimeoutMs', 'toolIdleTimeoutMs', 'maxDurationMs'] as const) {
+      const value: unknown = agent.turn?.[option];
+
+      if (value !== undefined && value !== false && !(typeof value === 'number' && value > 0)) {
+        throw new Error(
+          `[frogbot] Agent '${agent.slug}' turn.${option} must be a positive number of milliseconds or false.`,
+        );
+      }
+    }
+
     if (agent.access !== undefined && typeof agent.access !== 'function') {
       throw new Error(`[frogbot] Agent '${agent.slug}' access must be a function.`);
     }
