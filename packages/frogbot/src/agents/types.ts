@@ -144,7 +144,7 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   artifacts?: readonly AnyArtifactKind[];
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
   access?: AgentAccess;
-  /** Hooks around this agent's tool calls and turns. They run after the root `hooks`. */
+  /** Hooks around this agent's tool calls and turns. */
   hooks?: AgentHooks;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
 };
@@ -235,6 +235,11 @@ export type AgentCallOptions = {
   compaction?: CompactionOptions;
   /** Set by chat turns: what the turn's `beforeTurn` hooks added for the model. */
   hookContext?: string[];
+  /**
+   * Each call's input after `beforeToolCall`, by tool call ID. A chat turn fills it from the saved
+   * approvals it resumes, and reads it to save each asked call's input with its approval.
+   */
+  toolInputs?: Map<string, unknown>;
   /** Set by chat turns a person paces, so `promptCache.ttl: 'auto'` keeps the cache for an hour. */
   humanPaced?: boolean;
   /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */

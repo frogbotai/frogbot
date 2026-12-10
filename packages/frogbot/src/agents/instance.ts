@@ -76,7 +76,13 @@ import {
   userDefaultModel,
   withAgentAccessChecked,
 } from './service.js';
-import { decideToolCall, hookBase, withToolHooks } from './toolHooks.js';
+import {
+  bindToolInputs,
+  hookBase,
+  prepareToolCall,
+  storedToolInputs,
+  withToolHooks,
+} from './toolHooks.js';
 import { toAISDKTools, toAISDKToolsContext } from './tools.js';
 import type {
   AgentCallOptions,
@@ -107,6 +113,7 @@ type AgentRun = {
   hashes: AttachmentHashes;
   mcpTools: ToolSet;
   mcpApprovals: ReadonlyMap<string, ToolApprovalOption>;
+  toolInputs: Map<string, unknown>;
   askTool?: ToolSet[string];
   autoApprove: boolean;
   denied: ReadonlySet<string>;
@@ -205,11 +212,13 @@ export function createAgentInstance(
       };
 
       const base = hookBase(ctx);
+      const run = runs.get(options)!;
+
+      bindToolInputs(ctx, run.toolInputs);
 
       const kinds = new Set(options.clientTools?.kinds ?? []);
       const req = options.req!;
       const chatId = options.chatId;
-      const run = runs.get(options)!;
 
       const mcpToolNames = Object.keys(run.mcpTools);
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
@@ -310,37 +319,41 @@ export function createAgentInstance(
           const approval =
             approvals.get(toolCall.toolName) ?? run.mcpApprovals.get(toolCall.toolName);
 
-          const decides =
+          const prepares =
             !!hooks?.beforeToolCall?.length && !clientToolSlugs.has(toolCall.toolName);
 
-          if (approval === undefined && !decides) return { type: 'not-applicable' };
+          if (approval === undefined && !prepares) return { type: 'not-applicable' };
 
-          const verdict =
-            decides && hooks
-              ? await decideToolCall({
-                  hooks,
-                  base,
-                  tool: toolCall.toolName,
-                  input: toolCall.input,
-                  logger: frogbot.logger,
-                })
-              : undefined;
+          let input = toolCall.input;
 
-          const resolved =
-            verdict?.decision === 'deny'
-              ? { mode: false as const }
-              : await resolveToolApproval({
-                  approval,
-                  input: toolCall.input,
-                  req,
-                  agent: ctx.agent,
-                  tool: { slug: toolCall.toolName },
-                  logger: frogbot.logger,
-                });
+          if (run.toolInputs.has(toolCall.toolCallId)) {
+            input = run.toolInputs.get(toolCall.toolCallId);
+          } else if (prepares && hooks) {
+            const prepared = await prepareToolCall({
+              hooks,
+              base,
+              tool: toolCall.toolName,
+              input,
+              logger: frogbot.logger,
+            });
+
+            if (prepared.blocked !== undefined) return { type: 'denied', reason: prepared.blocked };
+
+            input = prepared.input;
+            run.toolInputs.set(toolCall.toolCallId, input);
+          }
+
+          const resolved = await resolveToolApproval({
+            approval,
+            input,
+            req,
+            agent: ctx.agent,
+            tool: { slug: toolCall.toolName },
+            logger: frogbot.logger,
+          });
 
           return toApprovalStatus({
             ...resolved,
-            ...(verdict ? { verdict } : {}),
             autoApprove: run.autoApprove,
             canAsk: options.clientTools?.approval === true,
           });
@@ -526,6 +539,12 @@ export function createAgentInstance(
       ...(opts.autoApprove === undefined ? {} : { autoApprove: opts.autoApprove }),
     };
 
+    const uiMessages = (opts.messages ?? []).filter(
+      (message): message is UIMessage => 'parts' in message,
+    );
+
+    if (uiMessages.length > 0) options.toolInputs = storedToolInputs(uiMessages);
+
     return {
       ...(await buildPrompt({ ...opts, req })),
       options: accessChecked ? withAgentAccessChecked(options) : options,
@@ -600,6 +619,7 @@ export function createAgentInstance(
       ...(askTool ? { askTool } : {}),
       autoApprove,
       denied,
+      toolInputs: options.toolInputs ?? new Map(),
       cacheTtl,
       ...(options.chatId !== undefined && options.compaction
         ? {

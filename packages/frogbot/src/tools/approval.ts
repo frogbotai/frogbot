@@ -1,7 +1,5 @@
 import type { ToolApprovalStatus } from 'ai';
 
-import type { ToolCallVerdict } from '../agents/toolHooks.js';
-import { HOOK_DENIED } from '../agents/toolHooks.js';
 import type { Logger } from '../frogbot.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { isRecord } from '../utilities/isRecord.js';
@@ -20,6 +18,13 @@ export type ToolApproval = (args: {
   agent: ToolCtx['agent'];
   tool: { slug: string };
 }) => ToolApprovalResult | Promise<ToolApprovalResult>;
+
+/**
+ * What a call's approval request carries as its `descriptor`: the input `beforeToolCall` left,
+ * which runs when the person approves. The AI SDK stores it with the part and never sends it to
+ * the model.
+ */
+export type ToolApprovalDescriptor = { input?: unknown };
 
 export type ToolApprovalOption = false | ToolApprovalMode | ToolApproval;
 
@@ -88,35 +93,21 @@ export async function resolveToolApproval({
   return { mode: 'required' };
 }
 
-/**
- * Turns a resolved mode and the hooks' verdict into the AI SDK status for this run. A hook's
- * `deny` wins; its `ask` prompts even without a tool approval, and neither auto approve nor
- * `allow` settles it; its `allow` settles a tool's `ask`, never `required`.
- */
+/** Turns a resolved mode into the AI SDK status for this run. */
 export function toApprovalStatus({
   mode,
   reason,
-  verdict = {},
   autoApprove,
   canAsk,
-}: ResolvedToolApproval & {
-  verdict?: ToolCallVerdict;
-  autoApprove: boolean;
-  canAsk: boolean;
-}): Exclude<ToolApprovalStatus, string | undefined> {
-  if (verdict.decision === 'deny') return { type: 'denied', reason: verdict.reason ?? HOOK_DENIED };
+}: ResolvedToolApproval & { autoApprove: boolean; canAsk: boolean }): Exclude<
+  ToolApprovalStatus,
+  string | undefined
+> {
+  if (mode === false) return { type: 'not-applicable' };
 
-  const hookAsks = verdict.decision === 'ask';
-
-  if (mode === false && !hookAsks) return { type: 'not-applicable' };
-
-  if (mode === 'ask' && !hookAsks && (autoApprove || verdict.decision === 'allow')) {
-    return { type: 'approved' };
-  }
+  if (mode === 'ask' && autoApprove) return { type: 'approved' };
 
   if (!canAsk) return { type: 'denied', reason: NOT_APPROVABLE };
 
-  const shown = hookAsks ? (verdict.reason ?? reason) : reason;
-
-  return { type: 'user-approval', ...(shown ? { reason: shown } : {}) };
+  return { type: 'user-approval', ...(reason ? { reason } : {}) };
 }

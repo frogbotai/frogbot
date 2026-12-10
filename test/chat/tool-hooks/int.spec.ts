@@ -14,9 +14,6 @@ import { control, hookedAgentSlug, hookLog, resetHooks, toolRuns, turnLog } from
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const NOT_APPROVABLE =
-  "Not run: this tool needs a person's approval, and nobody can approve it in this run.";
-
 type AgentJSON = {
   status: string;
   chatId: number | string;
@@ -117,21 +114,48 @@ describe('tool and turn hooks', () => {
 
   const lastRequest = () => JSON.stringify(model.requests.at(-1)!.messages);
 
-  it('runs config hooks, then plugin hooks, then agent hooks', async () => {
+  it("runs the agent's own hooks, then the ones a plugin added", async () => {
     control.trace = true;
     model.respond({ toolCalls: [call('note')] }, { text: 'Noted.' });
 
     await start();
 
-    expect(hookLog).toEqual(
-      ['transformToolInput', 'beforeToolCall', 'afterToolCall'].flatMap((hook) =>
-        ['config', 'plugin', 'agent'].map((source) => `${hook}:${source}`),
-      ),
-    );
+    expect(hookLog).toEqual([
+      'beforeToolCall:agent',
+      'beforeToolCall:plugin',
+      'afterToolCall:agent',
+      'afterToolCall:plugin',
+    ]);
   });
 
-  it('shows the rewritten input for approval, runs it, and keeps it across reload', async () => {
-    control.upperCase = true;
+  it('runs a call with the input beforeToolCall returned, and afterToolCall sees it', async () => {
+    control.before = ({ input }) => ({
+      ticket: (input as { ticket: string }).ticket.toUpperCase(),
+    });
+
+    const seen: unknown[] = [];
+
+    control.after = ({ input }) => {
+      seen.push(input);
+    };
+
+    model.respond({ toolCalls: [call('note')] }, { text: 'Noted.' });
+
+    const { body } = await start();
+
+    expect(toolRuns).toEqual([expect.objectContaining({ tool: 'note', input: { ticket: 'T-1' } })]);
+    expect(seen).toEqual([{ ticket: 'T-1' }]);
+    await expect(assistantPart(body.chatId, 'call-note')).resolves.toMatchObject({
+      input: { ticket: 't-1' },
+    });
+  });
+
+  it('shows the rewritten input for approval and runs it on approve without running the hook again', async () => {
+    const before = vi.fn(({ input }: { input: unknown }) => ({
+      ticket: (input as { ticket: string }).ticket.toUpperCase(),
+    }));
+
+    control.before = before;
     model.respond({ toolCalls: [call('close_ticket')] });
 
     const paused = await start();
@@ -139,19 +163,21 @@ describe('tool and turn hooks', () => {
     expect(paused.body.pending).toEqual([
       expect.objectContaining({ toolName: 'close_ticket', input: { ticket: 'T-1' } }),
     ]);
+    await expect(assistantPart(paused.body.chatId, 'call-close_ticket')).resolves.toMatchObject({
+      input: { ticket: 't-1' },
+      approval: { descriptor: { input: { ticket: 'T-1' } } },
+    });
 
+    control.before = () => ({ ticket: 'CHANGED' });
     model.respond({ text: 'Closed.' });
 
     await expect(settle(paused.body.chatId, 'call-close_ticket')).resolves.toMatchObject({
       body: { status: 'completed' },
     });
+    expect(before).toHaveBeenCalledOnce();
     expect(toolRuns).toEqual([
       expect.objectContaining({ tool: 'close_ticket', input: { ticket: 'T-1' } }),
     ]);
-    await expect(assistantPart(paused.body.chatId, 'call-close_ticket')).resolves.toMatchObject({
-      state: 'output-available',
-      input: { ticket: 'T-1' },
-    });
 
     model.respond({ text: 'Anything else?' });
 
@@ -161,20 +187,132 @@ describe('tool and turn hooks', () => {
     });
   });
 
-  it('keeps a chat loading after a transform hook changes', async () => {
-    control.upperCase = true;
+  it('gives the tool approval rule the rewritten input', async () => {
+    control.before = () => ({ ticket: 'VIP-1' });
+    model.respond({ toolCalls: [call('refund_ticket')] }, { text: 'Refunded.' });
+
+    const { body } = await start();
+
+    expect(body.status).toBe('awaiting-input');
+    expect(body.pending).toEqual([
+      expect.objectContaining({ toolName: 'refund_ticket', input: { ticket: 'VIP-1' } }),
+    ]);
+  });
+
+  it('blocks a call whose hook throws, and the model reads the message', async () => {
+    control.before = () => {
+      throw new Error('Notes are frozen today.');
+    };
+
+    model.respond({ toolCalls: [call('note')] }, { text: 'Blocked.' });
+
+    const { body } = await start();
+
+    expect(body.status).toBe('completed');
+    expect(toolRuns).toEqual([]);
+    expect(lastRequest()).toContain('Notes are frozen today.');
+  });
+
+  it('blocks a call before asking a person', async () => {
+    control.before = () => {
+      throw new Error('Closing is off.');
+    };
+
+    model.respond({ toolCalls: [call('close_ticket')] }, { text: 'Could not.' });
+
+    const { body } = await start();
+
+    expect(body.status).toBe('completed');
+    expect(toolRuns).toEqual([]);
+    expect(lastRequest()).toContain('Closing is off.');
+  });
+
+  it('runs the saved input when the chat UI resubmits an approval with a changed one', async () => {
+    control.before = ({ input }) => ({
+      ticket: (input as { ticket: string }).ticket.toUpperCase(),
+    });
+
     model.respond({ toolCalls: [call('close_ticket')] });
 
     const paused = await start();
+    const assistant = (await stored(paused.body.chatId)).find(({ role }) => role === 'assistant')!;
 
     model.respond({ text: 'Closed.' });
 
-    await settle(paused.body.chatId, 'call-close_ticket');
+    const resumed = await post(`/agents/${hookedAgentSlug}`, {
+      chatId: paused.body.chatId,
+      messages: [
+        {
+          id: assistant.id,
+          role: 'assistant',
+          parts: assistant.parts.map((part) =>
+            part.toolCallId === 'call-close_ticket'
+              ? {
+                  ...part,
+                  state: 'approval-responded',
+                  approval: {
+                    ...part.approval,
+                    approved: true,
+                    descriptor: { input: { ticket: 'HACKED' } },
+                  },
+                }
+              : part,
+          ),
+        },
+      ],
+    });
 
-    control.upperCase = false;
+    expect(resumed.status).toBe(200);
+    expect(toolRuns).toEqual([
+      expect.objectContaining({ tool: 'close_ticket', input: { ticket: 'T-1' } }),
+    ]);
+  });
+
+  it('runs a hook input on a tool whose schema transforms input, and loads the chat after', async () => {
+    control.before = ({ tool, input }) =>
+      tool.slug === 'count' ? { n: Math.min((input as { n: number }).n, 3) } : undefined;
+
+    model.respond({ toolCalls: [{ id: 'call-count', name: 'count', input: { n: '5' } }] });
+
+    const paused = await start();
+
+    expect(paused.body.pending).toEqual([
+      expect.objectContaining({ toolName: 'count', input: { n: 3 } }),
+    ]);
+
+    delete control.before;
+    model.respond({ text: 'Counted.' });
+
+    await expect(settle(paused.body.chatId, 'call-count')).resolves.toMatchObject({
+      status: 200,
+      body: { status: 'completed' },
+    });
+    expect(toolRuns).toEqual([expect.objectContaining({ tool: 'count', input: { n: 3 } })]);
+
     model.respond({ text: 'Anything else?' });
 
     await expect(start({ chatId: paused.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
+      status: 200,
+      body: { status: 'completed' },
+    });
+  });
+
+  it('keeps a chat loading after a hook returns input outside the tool schema', async () => {
+    control.before = ({ tool, input }) =>
+      tool.slug === 'search' ? { ...(input as object), limit: 10 } : undefined;
+
+    model.respond(
+      { toolCalls: [{ id: 'call-search', name: 'search', input: { limit: 2 } }] },
+      { text: 'Found.' },
+    );
+
+    const first = await start();
+
+    expect(toolRuns).toEqual([expect.objectContaining({ tool: 'search', input: { limit: 10 } })]);
+
+    model.respond({ text: 'Anything else?' });
+
+    await expect(start({ chatId: first.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
       status: 200,
       body: { status: 'completed' },
     });
@@ -200,120 +338,14 @@ describe('tool and turn hooks', () => {
     });
   });
 
-  it('does not run a waiting call when a transform changes before approval', async () => {
-    model.respond({ toolCalls: [call('close_ticket')] });
-
-    const paused = await start();
-
-    control.upperCase = true;
-    model.respond({ text: 'Could not.' });
-
-    await expect(settle(paused.body.chatId, 'call-close_ticket')).resolves.toMatchObject({
-      status: 200,
-    });
-    expect(toolRuns).toEqual([]);
-  });
-
-  it('does not run a call whose transform throws, and hides the error', async () => {
-    control.transformThrows = true;
-    model.respond({ toolCalls: [call('note')] }, { text: 'Could not.' });
-
-    await start();
-
-    expect(toolRuns).toEqual([]);
-    expect(lastRequest()).toContain('Not run: a hook failed while preparing this call.');
-    expect(lastRequest()).not.toContain('transform-secret-boom');
-  });
-
-  it('denies on resume when a later hook denies after an earlier ask', async () => {
-    control.decide = () => ({ decision: 'ask' });
-    model.respond({ toolCalls: [call('note')] });
-
-    const paused = await start();
-
-    control.decideLater = () => ({ decision: 'deny', reason: 'Frozen now.' });
-    model.respond({ text: 'Done.' });
-
-    await settle(paused.body.chatId, 'call-note');
-
-    expect(toolRuns).toEqual([]);
-  });
-
   it('passes the chat to tools', async () => {
     model.respond({ toolCalls: [call('note')] }, { text: 'Noted.' });
 
     const { body } = await start();
 
     expect(toolRuns).toEqual([
-      expect.objectContaining({ tool: 'note', chat: { id: body.chatId }, mode: undefined }),
+      expect.objectContaining({ tool: 'note', chat: { id: body.chatId } }),
     ]);
-  });
-
-  it('denies when a later hook denies after an earlier ask, without running the tool', async () => {
-    control.decide = () => ({ decision: 'ask' });
-    control.decideLater = () => ({ decision: 'deny', reason: 'Frozen.' });
-    model.respond({ toolCalls: [call('note')] }, { text: 'It is frozen.' });
-
-    const { body } = await start();
-
-    expect(body.status).toBe('completed');
-    expect(toolRuns).toEqual([]);
-    expect(lastRequest()).toContain('Frozen.');
-  });
-
-  it('denies a call whose hook throws, with a generic reason', async () => {
-    control.decide = () => {
-      throw new Error('policy service down');
-    };
-
-    model.respond({ toolCalls: [call('note')] }, { text: 'Blocked.' });
-
-    await start();
-
-    expect(toolRuns).toEqual([]);
-    expect(lastRequest()).toContain('Not run: a hook blocked this call.');
-    expect(lastRequest()).not.toContain('policy service down');
-  });
-
-  it("asks on a tool with no approval, and auto approve doesn't settle it", async () => {
-    control.decide = () => ({ decision: 'ask', reason: 'Notes need a look.' });
-    model.respond({ toolCalls: [call('note')] });
-
-    const paused = await start({ autoApprove: true });
-
-    expect(paused.body.status).toBe('awaiting-input');
-    expect(paused.body.pending).toEqual([
-      expect.objectContaining({ toolName: 'note', approval: { reason: 'Notes need a look.' } }),
-    ]);
-    expect(toolRuns).toEqual([]);
-
-    model.respond({ text: 'Noted.' });
-
-    await settle(paused.body.chatId, 'call-note');
-
-    expect(toolRuns).toEqual([expect.objectContaining({ tool: 'note' })]);
-  });
-
-  it("lets allow settle a tool's ask but not a required approval", async () => {
-    control.decide = () => ({ decision: 'allow' });
-    model.respond({ toolCalls: [call('close_ticket'), call('delete_ticket')] });
-
-    const paused = await start();
-
-    expect(paused.body.pending?.map(({ toolName }) => toolName)).toEqual(['delete_ticket']);
-  });
-
-  it('gives a hook ask the not-approvable result when nobody can answer', async () => {
-    control.decide = () => ({ decision: 'ask' });
-    model.respond({ toolCalls: [call('note')] }, { text: 'Could not.' });
-
-    await hooked().generate({
-      prompt: 'Handle t-1.',
-      overrideAccess: true,
-    });
-
-    expect(toolRuns).toEqual([]);
-    expect(lastRequest()).toContain(NOT_APPROVABLE);
   });
 
   it('lets afterToolCall replace the result, and a throwing one hides it', async () => {
@@ -342,7 +374,7 @@ describe('tool and turn hooks', () => {
     });
   });
 
-  it('runs beforeTurn once across two approvals and afterTurn after each save', async () => {
+  it('runs beforeTurn and afterTurn once across two approvals', async () => {
     control.context = 'Plan before acting.';
     model.respond({ toolCalls: [call('close_ticket', 't-1', 'call-1')] });
 
@@ -366,17 +398,15 @@ describe('tool and turn hooks', () => {
         .every(({ messages }) => JSON.stringify(messages).includes('Plan before acting.')),
     ).toBe(true);
 
-    await vi.waitFor(() => expect(turnLog).toHaveLength(4));
+    await vi.waitFor(() => expect(turnLog).toHaveLength(2));
 
     const [first] = turnLog;
 
     expect(turnLog).toEqual([
       { hook: 'beforeTurn', turnId: first.turnId },
-      expect.objectContaining({ hook: 'afterTurn', turnId: first.turnId, outcome: 'awaiting' }),
-      expect.objectContaining({ hook: 'afterTurn', turnId: first.turnId, outcome: 'awaiting' }),
       expect.objectContaining({ hook: 'afterTurn', turnId: first.turnId, outcome: 'completed' }),
     ]);
-    expect(turnLog[3].parts).toBeGreaterThan(0);
+    expect(turnLog[1].parts).toBeGreaterThan(0);
   });
 
   it('runs beforeTurn once when a turn pauses for a question and resumes with the answer', async () => {
@@ -466,126 +496,12 @@ describe('tool and turn hooks', () => {
     );
   });
 
-  it('approves a transformed call through the chat request, as the chat UI does', async () => {
-    control.upperCase = true;
-    model.respond({ toolCalls: [call('close_ticket')] });
-
-    const paused = await start();
-    const assistant = (await stored(paused.body.chatId)).find(({ role }) => role === 'assistant')!;
-
-    model.respond({ text: 'Closed.' });
-
-    const resumed = await post(`/agents/${hookedAgentSlug}`, {
-      chatId: paused.body.chatId,
-      messages: [
-        {
-          id: assistant.id,
-          role: 'assistant',
-          parts: assistant.parts.map((part) =>
-            part.toolCallId === 'call-close_ticket'
-              ? {
-                  ...part,
-                  state: 'approval-responded',
-                  approval: { ...part.approval, approved: true },
-                }
-              : part,
-          ),
-        },
-      ],
-    });
-
-    expect(resumed.status).toBe(200);
-    expect(toolRuns).toEqual([
-      expect.objectContaining({ tool: 'close_ticket', input: { ticket: 'T-1' } }),
-    ]);
-  });
-
-  it('keeps a chat loading after a transform changes, on a tool whose schema transforms input', async () => {
-    control.transform = ({ tool, input }) =>
-      tool.slug === 'count' ? { n: Math.min((input as { n: number }).n, 3) } : undefined;
-
-    model.respond({ toolCalls: [{ id: 'call-count', name: 'count', input: { n: '5' } }] });
-
-    const paused = await start();
-
-    expect(paused.body.pending).toEqual([
-      expect.objectContaining({ toolName: 'count', input: { n: 3 } }),
-    ]);
-
-    model.respond({ text: 'Counted.' });
-
-    await expect(settle(paused.body.chatId, 'call-count')).resolves.toMatchObject({
-      status: 200,
-      body: { status: 'completed' },
-    });
-
-    delete control.transform;
-    model.respond({ text: 'Anything else?' });
-
-    await expect(start({ chatId: paused.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
-      status: 200,
-    });
-  });
-
-  it('blocks a waiting call whose transform changed before approval, on a tool whose schema transforms input', async () => {
-    control.transform = ({ tool, input }) =>
-      tool.slug === 'count' ? { n: Math.min((input as { n: number }).n, 3) } : undefined;
-
-    model.respond({ toolCalls: [{ id: 'call-count', name: 'count', input: { n: '5' } }] });
-
-    const paused = await start();
-
-    expect(paused.body.pending).toEqual([
-      expect.objectContaining({ toolName: 'count', input: { n: 3 } }),
-    ]);
-
-    delete control.transform;
-    model.respond({ text: 'Could not count.' });
-
-    await expect(settle(paused.body.chatId, 'call-count')).resolves.toMatchObject({
-      status: 200,
-      body: { status: 'completed' },
-    });
-    expect(toolRuns).toEqual([]);
-    expect(await assistantPart(paused.body.chatId, 'call-count')).toMatchObject({
-      state: 'output-denied',
-      approval: { approved: false },
-    });
-
-    model.respond({ text: 'Anything else?' });
-
-    await expect(start({ chatId: paused.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
-      status: 200,
-      body: { status: 'completed' },
-    });
-  });
-
-  it('keeps a chat loading after a transform returns input outside the tool schema', async () => {
-    control.transform = ({ tool, input }) =>
-      tool.slug === 'search' ? { ...(input as object), limit: 10 } : undefined;
-
-    model.respond(
-      { toolCalls: [{ id: 'call-search', name: 'search', input: { limit: 2 } }] },
-      { text: 'Found.' },
-    );
-
-    const first = await start();
-
-    expect(toolRuns).toEqual([expect.objectContaining({ tool: 'search', input: { limit: 10 } })]);
-
-    model.respond({ text: 'Anything else?' });
-
-    await expect(start({ chatId: first.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
-      status: 200,
-    });
-  });
-
   it('runs afterTurn with a final outcome when a denial without a reason ends the turn', async () => {
     model.respond({ toolCalls: [call('close_ticket')] });
 
     const paused = await start();
 
-    await vi.waitFor(() => expect(turnLog.at(-1)).toMatchObject({ outcome: 'awaiting' }));
+    expect(turnLog.map(({ hook }) => hook)).toEqual(['beforeTurn']);
 
     await expect(settle(paused.body.chatId, 'call-close_ticket', false)).resolves.toMatchObject({
       status: 200,

@@ -22,7 +22,7 @@ function ticketTool(slug: string, approval?: Tool['approval']): Tool<typeof tick
     inputSchema: ticketInput,
     ...(approval ? { approval } : {}),
     execute: (input, ctx) => {
-      toolRuns.push({ tool: slug, input, mode: ctx.mode, chat: ctx.chat });
+      toolRuns.push({ tool: slug, input, chat: ctx.chat });
 
       return `${slug} ${input.ticket}: secret-123`;
     },
@@ -35,11 +35,6 @@ function traced(source: string): AgentHooks {
   };
 
   return {
-    transformToolInput: [
-      () => {
-        trace('transformToolInput');
-      },
-    ],
     beforeToolCall: [
       () => {
         trace('beforeToolCall');
@@ -58,15 +53,14 @@ const hooksPlugin: Plugin = (config) => {
 
   return {
     ...config,
-    hooks: {
-      ...config.hooks,
-      transformToolInput: [
-        ...(config.hooks?.transformToolInput ?? []),
-        ...(own.transformToolInput ?? []),
-      ],
-      beforeToolCall: [...(config.hooks?.beforeToolCall ?? []), ...(own.beforeToolCall ?? [])],
-      afterToolCall: [...(config.hooks?.afterToolCall ?? []), ...(own.afterToolCall ?? [])],
-    },
+    agents: config.agents?.map((agent) => ({
+      ...agent,
+      hooks: {
+        ...agent.hooks,
+        beforeToolCall: [...(agent.hooks?.beforeToolCall ?? []), ...(own.beforeToolCall ?? [])],
+        afterToolCall: [...(agent.hooks?.afterToolCall ?? []), ...(own.afterToolCall ?? [])],
+      },
+    })),
   };
 };
 
@@ -101,7 +95,6 @@ const agentTrace = traced('agent');
 
 export default await buildTestConfig({
   collections: [Users, { slug: chatsSlug, chat: true, fields: [] }],
-  hooks: traced('config'),
   ai: {
     providers: {
       test: {
@@ -122,29 +115,15 @@ export default await buildTestConfig({
         ticketTool('note'),
         ticketTool('close_ticket', 'ask'),
         ticketTool('delete_ticket', 'required'),
+        ticketTool('refund_ticket', ({ input }) =>
+          (input as { ticket: string }).ticket.startsWith('VIP') ? 'required' : false,
+        ),
         count,
         search,
         question,
       ],
       hooks: {
-        transformToolInput: [
-          ...(agentTrace.transformToolInput ?? []),
-          ({ input }) => {
-            if (control.transformThrows) throw new Error('transform-secret-boom');
-
-            if (!control.upperCase) return undefined;
-
-            const { ticket } = input as { ticket: string };
-
-            return { ticket: ticket.toUpperCase() };
-          },
-          (args) => control.transform?.(args),
-        ],
-        beforeToolCall: [
-          ...(agentTrace.beforeToolCall ?? []),
-          (args) => control.decide?.(args),
-          (args) => control.decideLater?.(args),
-        ],
+        beforeToolCall: [...(agentTrace.beforeToolCall ?? []), (args) => control.before?.(args)],
         afterToolCall: [...(agentTrace.afterToolCall ?? []), (args) => control.after?.(args)],
         beforeTurn: [
           ({ turnId }) => {

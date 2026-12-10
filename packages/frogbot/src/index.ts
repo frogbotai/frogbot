@@ -105,7 +105,6 @@ export type {
   AgentHooks,
   BeforeToolCallHook,
   HookBase,
-  ToolCallDecision,
   ToolHookArgs,
 } from './agents/toolHooks.js';
 export type {
@@ -565,6 +564,7 @@ export type {
 } from './skills/types.js';
 export type {
   ToolApproval,
+  ToolApprovalDescriptor,
   ToolApprovalMode,
   ToolApprovalOption,
   ToolApprovalResult,

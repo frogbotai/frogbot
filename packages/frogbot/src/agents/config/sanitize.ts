@@ -17,8 +17,7 @@ import { isRecord } from '../../utilities/isRecord.js';
 import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
-import type { AgentHooks } from '../toolHooks.js';
-import { mergeAgentHooks } from '../toolHooks.js';
+import { assertAgentHooks } from '../toolHooks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
 const CHAT_DETAILS: readonly unknown[] = ['verbose', 'normal', 'focus'];
@@ -26,7 +25,6 @@ const CHAT_DETAILS: readonly unknown[] = ['verbose', 'normal', 'focus'];
 type SanitizeAgentsArgs = {
   agents?: AgentConfig[];
   ai: SanitizedAIBase | undefined;
-  hooks?: AgentHooks;
   memory?: MemoryAdapter;
   mode: ValidationMode;
   rootTools: AnyTool[];
@@ -111,7 +109,6 @@ function withAskTools(
 function sanitizeAgentList({
   agents,
   ai,
-  hooks: rootHooks,
   memory,
   mode,
   rootTools,
@@ -447,11 +444,10 @@ function sanitizeAgentList({
       }
     }
 
-    const hooks = mergeAgentHooks(rootHooks, agent.hooks, `Agent '${agent.slug}'`);
+    assertAgentHooks(agent.hooks, `Agent '${agent.slug}'`);
 
     return {
       ...agent,
-      ...(hooks ? { hooks } : {}),
       model: {
         default: modelId,
         options: [...new Set([modelId, ...modelOptions])] as AgentModelId[],

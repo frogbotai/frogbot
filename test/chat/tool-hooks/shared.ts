@@ -1,4 +1,4 @@
-import type { AfterToolCallHook, BeforeToolCallHook, TransformToolInputHook } from 'frogbot';
+import type { AfterToolCallHook, BeforeToolCallHook } from 'frogbot';
 
 export const hookedAgentSlug = 'hooked';
 
@@ -6,7 +6,7 @@ export const hookedAgentSlug = 'hooked';
 export const hookLog: string[] = [];
 
 /** Each `execute` of the test tools. */
-export const toolRuns: Array<{ tool: string; input: unknown; mode?: string; chat?: unknown }> = [];
+export const toolRuns: Array<{ tool: string; input: unknown; chat?: unknown }> = [];
 
 /** Each turn hook call. */
 export const turnLog: Array<{ hook: string; turnId: string; outcome?: string; parts?: number }> =
@@ -15,11 +15,7 @@ export const turnLog: Array<{ hook: string; turnId: string; outcome?: string; pa
 /** What the agent's hooks do in the current test. */
 export const control: {
   trace?: boolean;
-  upperCase?: boolean;
-  transformThrows?: boolean;
-  transform?: TransformToolInputHook;
-  decide?: BeforeToolCallHook;
-  decideLater?: BeforeToolCallHook;
+  before?: BeforeToolCallHook;
   after?: AfterToolCallHook;
   context?: string;
 } = {};

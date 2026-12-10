@@ -2,9 +2,11 @@ import type { UIMessage, UIMessageChunk } from 'ai';
 import { consumeStream, createUIMessageStream, generateId, toUIMessageStream } from 'ai';
 
 import { withAgentAccessChecked } from '../../agents/service.js';
+import { storedToolInputs } from '../../agents/toolHooks.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
+import type { ToolApprovalDescriptor } from '../../tools/approval.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { toCompactedModelMessages } from '../compaction/history.js';
@@ -61,6 +63,22 @@ export function allClientTools(agent: AgentInstance): ClientToolsOption {
   };
 }
 
+function describeApprovals(toolInputs: ReadonlyMap<string, unknown>) {
+  return new TransformStream<UIMessageChunk, UIMessageChunk>({
+    transform: (chunk, controller) => {
+      if (chunk.type !== 'tool-approval-request' || !toolInputs.has(chunk.toolCallId)) {
+        controller.enqueue(chunk);
+
+        return;
+      }
+
+      const descriptor: ToolApprovalDescriptor = { input: toolInputs.get(chunk.toolCallId) };
+
+      controller.enqueue({ ...chunk, approvalDescriptor: descriptor });
+    },
+  });
+}
+
 export async function streamTurn({
   req,
   agent,
@@ -104,6 +122,7 @@ export async function streamTurn({
       logger: req.frogbot.logger,
     });
 
+  const toolInputs = storedToolInputs(uiMessages);
   let failed = false;
   let result: AgentStreamResult;
   let mainModel: string;
@@ -143,6 +162,7 @@ export async function streamTurn({
         clientTools,
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
+        toolInputs,
         ...(hookContext.length > 0 ? { hookContext } : {}),
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
@@ -227,6 +247,7 @@ export async function streamTurn({
                   : undefined,
             }),
           )
+          .pipeThrough(describeApprovals(toolInputs))
           .pipeThrough(
             runSummaries({
               req,
@@ -278,9 +299,10 @@ export async function streamTurn({
         }
       }
 
-      const ended: TurnOutcome = awaiting
-        ? 'awaiting'
-        : failed || outcome.status === 'failed' || checkpointFailure.signal.aborted
+      if (awaiting) return;
+
+      const ended: TurnOutcome =
+        failed || outcome.status === 'failed' || checkpointFailure.signal.aborted
           ? 'failed'
           : isAborted || outcome.status === 'aborted' || signals.some(({ aborted }) => aborted)
             ? 'stopped'

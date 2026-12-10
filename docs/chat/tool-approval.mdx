@@ -47,13 +47,7 @@ await frogbot.agents.support.generate({ prompt: 'Close SUP-42', chatId, req, aut
 
 ## Hooks
 
-A [`beforeToolCall` hook](/hooks/tools#beforetoolcall) can join the decision for every tool, including tools without `approval`:
-
-- `deny` blocks the call, whatever `approval` says.
-- `ask` pauses the call even without `approval`, and Auto-approve doesn't settle it.
-- `allow` settles `approval: 'ask'`, never `'required'`.
-
-A [`transformToolInput` hook](/hooks/tools#transformtoolinput) rewrites the input before the card shows it, so the person approves what runs.
+[Tool hooks](/hooks/tools) never ask a person: `approval` is the only place that does. A `beforeToolCall` hook runs before `approval`, so the rule and the card see the input the hook returned, and that input is what runs when the person approves. A hook that throws blocks the call before anyone is asked.
 
 ## Nobody to ask
 

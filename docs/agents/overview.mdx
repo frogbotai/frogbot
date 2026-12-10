@@ -48,7 +48,7 @@ export const supportAgent: AgentConfig = {
 | `chat` | `{ detail?: 'verbose' \| 'normal' \| 'focus' }` | `{ detail: 'normal' }` | How much of a turn's work the agent's chats show until a person picks a level on their account page. See [Detail levels](/chat/overview#detail-levels). |
 | `stopWhen` | `StopCondition<ToolSet> \| StopCondition<ToolSet>[]` | `isStepCount(20)` | When to stop the tool loop. An array must be non-empty. |
 | `access` | `({ req, agent }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Who may run the agent. See [Control access](#control-access). |
-| `hooks` | `AgentHooks` | — | [Tool hooks](/hooks/tools) and [turn hooks](/hooks/turns) for this agent: `transformToolInput`, `beforeToolCall`, `afterToolCall`, `beforeTurn` and `afterTurn`. They run after the [root hooks](/hooks/overview#root-hooks). |
+| `hooks` | `AgentHooks` | — | [Tool hooks](/hooks/tools) and [turn hooks](/hooks/turns) for this agent: `beforeToolCall`, `afterToolCall`, `beforeTurn` and `afterTurn`. |
 | `triggers` | `(AgentScheduleTrigger \| AgentPieceTrigger)[]` | — | [Schedule triggers](#schedule-runs) and [piece triggers](/pieces/triggers#mount-a-trigger). |
 
 ### Model options
