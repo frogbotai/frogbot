@@ -1,4 +1,5 @@
 import type { AgentHooks, CollectionConfig, Plugin, Tool } from 'frogbot';
+import { question } from 'frogbot/tools';
 import { z } from 'zod';
 
 import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
@@ -151,6 +152,7 @@ export default await buildTestConfig({
         count,
         search,
         lookup,
+        question,
       ],
       hooks: {
         transformToolInput: [

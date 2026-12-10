@@ -1,10 +1,20 @@
 'use client';
 
-import { useDocumentInfo, useDocumentTitle, useFormModified } from '@payloadcms/ui';
-import { cloneElement, createContext, isValidElement, type ReactNode, use, useEffect } from 'react';
+import { useConfig, useDocumentInfo, useDocumentTitle, useFormModified } from '@payloadcms/ui';
+import {
+  cloneElement,
+  createContext,
+  isValidElement,
+  type ReactNode,
+  use,
+  useEffect,
+  useLayoutEffect,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useFlushDraft } from './saveDraft.js';
+import { panelSaveMode } from './status.js';
 
 /** Hands a client panel component `close` and `expand`, which can't cross from the server. */
 export function PanelClientSlot({ children }: { children: ReactNode }) {
@@ -18,18 +28,45 @@ export function PanelClientSlot({ children }: { children: ReactNode }) {
 
 /**
  * Tells the panel whether its form has unsaved edits, so switching and closing can ask first, and
- * the record's title, for the back link of a record opened from it.
+ * the record's title, for the back link of a record opened from it. On an autosave collection it
+ * hands over `flush` instead, so leaving saves the pending edit rather than asking, and it saves
+ * a pending edit again when the browser comes back online. It loads the record's preferences up
+ * front: Payload reads them after every save, and a read that fails offline never settles, which
+ * would stall every later save of the form.
  */
 export function PanelBridge() {
   const { setForm } = useRecordPanel();
+  const { getEntityConfig } = useConfig();
+  const { collectionSlug, getDocPreferences, id } = useDocumentInfo();
   const modified = useFormModified();
   const { title } = useDocumentTitle();
+  const flush = useFlushDraft();
+  const editing = id !== undefined && id !== null && id !== '';
+  const { autosave } = panelSaveMode(getEntityConfig({ collectionSlug: collectionSlug ?? '' }));
 
-  useEffect(() => {
-    setForm({ modified, title });
-  }, [modified, setForm, title]);
+  useLayoutEffect(() => {
+    setForm({
+      ...(autosave && editing ? { autosave: true, flush } : {}),
+      modified,
+      title,
+    });
+  }, [autosave, editing, flush, modified, setForm, title]);
 
   useEffect(() => () => setForm(undefined), [setForm]);
+
+  useEffect(() => {
+    if (editing) void getDocPreferences();
+  }, [editing, getDocPreferences]);
+
+  useEffect(() => {
+    if (!autosave || !editing || !modified) return;
+
+    const onOnline = () => void flush();
+
+    window.addEventListener('online', onOnline);
+
+    return () => window.removeEventListener('online', onOnline);
+  }, [autosave, editing, flush, modified]);
 
   return null;
 }

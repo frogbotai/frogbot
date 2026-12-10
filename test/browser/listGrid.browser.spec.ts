@@ -147,7 +147,7 @@ test('drags a column edge, steps it with the arrow keys, and keeps it after relo
 test('clamps a drag to 60 pixels and keeps the sort and filters it was saved beside', async ({
   page,
 }) => {
-  await page.goto('/collections/deals?limit=10&sort=name&where[stage][equals]=lead');
+  await page.goto('/collections/deals?limit=50&sort=name&where[stage][equals]=lead');
   await expect(page.locator('.fb-list-grid tbody tr').first()).toBeVisible();
 
   await drag(page, 'stage', -400);
@@ -198,7 +198,7 @@ test('another user keeps their own widths', async ({ browser, page }) => {
   await otherPage.request.post('/api/users/login', { data: other });
   await otherPage.goto(plainList);
   await expect(otherPage.locator('.fb-list-grid tbody tr').first()).toBeVisible();
-  await expect(otherPage.locator('.fb-list-grid style')).toHaveCount(0);
+  await expect(otherPage.locator('.fb-list-grid style', { hasText: '400px' })).toHaveCount(0);
   expect(await width(header(otherPage, 'company'))).not.toBe(400);
 
   await page.goto(plainList);
@@ -311,7 +311,7 @@ test('freezes the selection and title columns while the grid scrolls sideways', 
   expect(selected).not.toBe(resting);
 });
 
-test('on a phone the title scrolls, the header swipes, and Row height is reachable', async ({
+test('on a phone set to Table, the title scrolls, the header swipes, and Row height is in View options', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -326,6 +326,7 @@ test('on a phone the title scrolls, the header swipes, and Row height is reachab
 
   const page = await context.newPage();
 
+  await savePreference(page, { phoneLayout: 'table' });
   await page.goto(plainList);
 
   const scroller = page.locator('.fb-list-grid .table').first();
@@ -342,7 +343,7 @@ test('on a phone the title scrolls, the header swipes, and Row height is reachab
   await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(50);
   expect(Math.round((await title.boundingBox())?.x ?? 0)).toBeLessThan(startTitle);
 
-  await page.locator('.list-controls__actions #toggle-row-height').click();
+  await page.locator('#view-options').click();
 
   await expect(page.getByRole('menuitemradio', { name: 'Default' })).toHaveAttribute(
     'aria-checked',
@@ -350,37 +351,26 @@ test('on a phone the title scrolls, the header swipes, and Row height is reachab
   );
 });
 
-test('on a phone Row height sits with the other controls and search fills the row', async ({
-  page,
-}) => {
+test('on a phone the toolbar is one short row, and search opens across it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(plainList);
 
-  const controls = page.locator('.list-controls');
-  const rowHeightButton = page.locator(
-    '.list-controls__actions > .view-controls__toolbar #toggle-row-height',
-  );
+  const tools = page.locator('.fb-phone-tools');
 
-  const filters = page.locator('#toggle-list-filters');
+  await expect(tools).toBeVisible();
+  expect((await page.locator('.view-controls').boundingBox())!.height).toBeLessThanOrEqual(45);
+  await expect(page.locator('#toggle-row-height, #toggle-display')).toHaveCount(0);
 
-  await expect(rowHeightButton).toBeVisible();
-  await expect(page.locator('#toggle-row-height')).toHaveCount(1);
+  await tools.getByRole('button', { name: 'Search' }).click();
 
-  const box = async (locator: Locator) => (await locator.boundingBox())!;
-  const rowHeightBox = await box(rowHeightButton);
-  const filtersBox = await box(filters);
-  const controlsBox = await box(controls);
+  const search = page.locator('.fb-phone-tools__search input');
 
-  expect(Math.round(rowHeightBox.y)).toBe(Math.round(filtersBox.y));
-  expect(rowHeightBox.x).toBeLessThan(filtersBox.x);
-  expect(rowHeightBox.y + rowHeightBox.height).toBeLessThanOrEqual(
-    controlsBox.y + controlsBox.height,
-  );
+  await expect(search).toBeFocused();
+  expect((await page.locator('.fb-phone-tools__search').boundingBox())!.width).toBeGreaterThan(300);
 
-  const search = await box(page.locator('.list-controls .search-input'));
-  const left = await box(page.locator('.list-controls__left'));
-
-  expect(Math.round(search.width)).toBe(Math.round(left.width));
+  await search.blur();
+  await expect(tools.getByRole('button', { name: 'Search' })).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'View options' })).toBeVisible();
 });
 
 test('switches row height, keeps it after reload, and Reset to default clears it with widths', async ({
@@ -390,23 +380,27 @@ test('switches row height, keeps it after reload, and Reset to default clears it
   await page.goto(plainList);
   await expect(page.locator('.fb-list-grid tbody tr')).toHaveCount(10);
 
-  const initial = await rowHeight(page);
+  const initial = 36;
+
+  expect(await rowHeight(page)).toBe(initial);
 
   for (const [option, height] of [
-    ['Compact', initial - 16],
-    ['Tall', initial + 16],
+    ['Compact', 32],
+    ['Tall', 56],
     ['Default', initial],
   ] as const) {
-    await page.locator('#toggle-row-height').click();
+    await page.locator('#toggle-display').click();
     await page.getByRole('menuitemradio', { name: option }).click();
+    await page.keyboard.press('Escape');
 
     await expect
       .poll(async () => Math.abs((await rowHeight(page)) - height))
       .toBeLessThanOrEqual(1);
   }
 
-  await page.locator('#toggle-row-height').click();
+  await page.locator('#toggle-display').click();
   await page.getByRole('menuitemradio', { name: 'Tall' }).click();
+  await page.keyboard.press('Escape');
   await drag(page, 'company', 80);
   await expect.poll(async () => (await storedPreference(page)).rowHeight).toBe('tall');
   await expect
@@ -416,10 +410,14 @@ test('switches row height, keeps it after reload, and Reset to default clears it
   const resized = await width(header(page, 'company'));
 
   await page.reload();
-  expect(Math.abs((await rowHeight(page)) - initial - 16)).toBeLessThanOrEqual(1);
+  expect(await rowHeight(page)).toBe(56);
   expect(await width(header(page, 'company'))).toBe(resized);
 
-  await page.locator('#list-menu button, #list-menu').first().click();
+  await page
+    .getByRole('navigation', { name: 'Collection views' })
+    .getByRole('button', { name: 'View menu' })
+    .click();
+
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
   await expect(page.locator('.fb-list-grid')).toHaveAttribute('data-row-height', 'default');
   await expect.poll(async () => Math.abs((await rowHeight(page)) - initial)).toBeLessThanOrEqual(1);
@@ -561,4 +559,137 @@ test('a failed preference save never erases the saved sort, filters and summary'
     .poll(async () => Object.keys((await storedPreference(page)).widths ?? {}))
     .toEqual(['company']);
   expect(await storedPreference(page)).toMatchObject(saved);
+});
+
+test.describe('tasks columns', () => {
+  const tasksKeys = ['collection-tasks', 'collection-tasks-view-list'];
+  const long = `Fit ${'a very long task title that keeps going '.repeat(8)}`.slice(0, 300);
+  const priorityWidths = (page: Page) =>
+    page
+      .locator('.fb-list-grid .table thead th[id="heading-priority"]')
+      .evaluateAll((headers) => headers.map((th) => Math.round(th.getBoundingClientRect().width)));
+
+  test.beforeEach(async ({ page }) => {
+    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
+
+    const response = await page.request.post('/api/tasks', {
+      data: { priority: 'high', title: long },
+    });
+
+    const { doc } = (await response.json()) as { doc: { id: number } };
+
+    cleanups.push(() => page.request.delete(`/api/tasks/${doc.id}`));
+  });
+
+  test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {
+    await page.request.post('/api/payload-preferences/collection-tasks-view-list', {
+      data: { value: { phoneLayout: 'table' } },
+    });
+
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks?limit=10');
+
+    const scroller = page.locator('.fb-list-grid .table').first();
+
+    await expect(page.locator('.fb-list-grid tbody tr').first()).toBeVisible();
+    expect(await scroller.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+    await expect(scroller).toHaveAttribute('data-scroll-end', '');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(scroller).not.toHaveAttribute('data-scroll-end', '');
+    expect(await scroller.evaluate((element) => getComputedStyle(element).maskImage)).not.toBe(
+      'none',
+    );
+
+    await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+    await expect(scroller).toHaveAttribute('data-scroll-end', '');
+  });
+
+  test('a 300 character title stays on one line and ends in an ellipsis', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/tasks?search=${encodeURIComponent(long.slice(0, 40))}`);
+
+    const row = page.locator('.fb-list-grid tbody tr', { hasText: long.slice(0, 40) });
+    const link = row.locator('td.cell-title a');
+
+    await expect(row).toHaveCount(1);
+    expect(Math.round((await row.boundingBox())?.height ?? 0)).toBe(36);
+    expect(await link.evaluate((element) => getComputedStyle(element).textOverflow)).toBe(
+      'ellipsis',
+    );
+    expect(await link.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    expect(
+      await width(page.locator('.fb-list-grid thead th[id="heading-title"]')),
+    ).toBeLessThanOrEqual(480);
+  });
+
+  test('marks rows with the priority color, and grouping keeps the column widths', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/collections/tasks?search=${encodeURIComponent(long.slice(0, 40))}`);
+
+    const row = page.locator('.fb-list-grid tbody tr', { hasText: long.slice(0, 40) });
+
+    await expect(row).toHaveAttribute('data-row-color', 'red');
+
+    const pill = await row
+      .locator('td')
+      .first()
+      .evaluate((element) => {
+        const style = getComputedStyle(element, '::before');
+
+        return { background: style.backgroundColor, content: style.content };
+      });
+
+    expect(pill.content).not.toBe('none');
+    expect(opaque(pill.background)).toBe(true);
+
+    const flat = await priorityWidths(page);
+
+    await page.goto('/collections/tasks?groupBy=status');
+    await expect(page.locator('.fb-list-group').first()).toBeVisible();
+
+    const grouped = await priorityWidths(page);
+
+    expect(grouped.length).toBeGreaterThan(1);
+    expect(new Set(grouped)).toEqual(new Set(flat));
+  });
+});
+
+test('a date near midnight reads the viewer’s day, with no hydration error', async ({ page }) => {
+  const name = 'Late-evening renewal';
+  const created = await page.request.post('/api/deals', {
+    data: { closeDate: '2027-03-10T02:30:00.000Z', name },
+  });
+
+  const id = ((await created.json()) as { doc: { id: number } }).doc.id;
+
+  cleanups.push(() => page.request.delete(`/api/deals/${id}`));
+  await page.context().clearCookies({ name: 'frogbot-tz' });
+
+  const hydration: string[] = [];
+
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /hydrat|#418|#425/i.test(message.text())) {
+      hydration.push(message.text());
+    }
+  });
+
+  page.on('pageerror', (error) => {
+    if (/hydrat|#418|#425/i.test(error.message)) hydration.push(error.message);
+  });
+
+  const path = `/collections/deals?where[name][equals]=${encodeURIComponent(name)}`;
+
+  await page.goto(path);
+  await expect(page.locator('td.cell-closeDate time').first()).toHaveText('Mar 9, 2027');
+
+  await expect
+    .poll(async () => (await page.context().cookies()).find((c) => c.name === 'frogbot-tz')?.value)
+    .toBe(timezoneId);
+
+  expect(hydration).toEqual([]);
 });

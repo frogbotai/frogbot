@@ -103,7 +103,7 @@ test('the collapsed rail opens from the keyboard and labels its icons on hover',
   await page.getByRole('button', { name: 'Close sidebar' }).click();
   await page.mouse.move(800, 400);
 
-  await page.getByRole('button', { name: 'Providers' }).hover();
+  await page.getByRole('link', { name: 'Providers' }).hover();
   await expect(page.getByRole('tooltip')).toHaveText('Providers');
   await page.mouse.move(800, 400);
   await expect(page.getByRole('tooltip')).toHaveCount(0);

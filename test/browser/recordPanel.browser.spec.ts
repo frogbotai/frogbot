@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, type Route, test } from '@playwright/test';
 
 import { prepareView } from './__helpers/viewShots';
 import { la, timezoneId, todayDate } from './fixtures/crm/shared';
@@ -12,6 +12,7 @@ const filter = `where[title][like]=${encodeURIComponent(prefix)}`;
 const board = `/collections/tasks/board?${filter}`;
 const list = `/collections/tasks?${filter}`;
 const created: number[] = [];
+const createdDeals: number[] = [];
 
 async function createTask(page: Page, title: string, data: Record<string, unknown> = {}) {
   const response = await page.request.post('/api/tasks', {
@@ -26,7 +27,9 @@ async function createTask(page: Page, title: string, data: Record<string, unknow
 }
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
-const panelTitle = (page: Page) => page.locator('.fb-record-panel-title__input');
+const panelTitle = (page: Page) =>
+  page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
+
 const card = (page: Page, task: Task) => page.locator('.frog-board__card', { hasText: task.title });
 const recordParam = (page: Page) => new URL(page.url()).searchParams.get('record');
 
@@ -37,12 +40,14 @@ async function openOnBoard(page: Page, task: Task) {
 
 test.beforeEach(async ({ page }) => {
   await prepareView(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1680, height: 900 });
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
 
 test.afterEach(async ({ page }) => {
   for (const id of created.splice(0)) await page.request.delete(`/api/tasks/${id}`);
+
+  for (const id of createdDeals.splice(0)) await page.request.delete(`/api/deals/${id}`);
 
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
@@ -63,7 +68,7 @@ test('opens a board card beside the view, switches records and closes', async ({
   await expect(card(page, a)).not.toHaveClass(/fb-record--selected/);
   await expect(panel(page)).toHaveCount(1);
 
-  await page.locator('main.collection-view .list-header__title').click();
+  await page.locator('main.collection-view .list-header').click({ position: { x: 4, y: 4 } });
   await expect(panel(page)).toHaveCount(0);
   expect(recordParam(page)).toBeNull();
 
@@ -71,6 +76,33 @@ test('opens a board card beside the view, switches records and closes', async ({
   await page.keyboard.press('Escape');
   await expect(panel(page)).toHaveCount(0);
   await expect.poll(() => recordParam(page)).toBeNull();
+});
+
+test('keeps the done check, drag handle and title on one line beside the open panel', async ({
+  page,
+}) => {
+  const a = await createTask(page, 'one line A with a title long enough to need truncating');
+
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await page.goto(list);
+  await page.locator('tbody tr', { hasText: a.title }).getByRole('link').first().click();
+  await expect(panelTitle(page)).toHaveValue(a.title);
+
+  const row = page.locator('tbody tr', { hasText: a.title });
+  const middle = async (part: Locator) => {
+    const box = (await part.boundingBox())!;
+
+    return box.y + box.height / 2;
+  };
+
+  const middles = [
+    await middle(row.locator('.fb-done-check')),
+    await middle(row.locator('td.cell-_dragHandle > *').first()),
+    await middle(row.locator('td.cell-title').getByRole('link')),
+  ];
+
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
+  expect((await row.boundingBox())!.height).toBeLessThan(56);
 });
 
 test('opens list rows and calendar events in the panel, and Cmd-click opens a tab', async ({
@@ -329,6 +361,10 @@ test('resizes between 400 and 960 px and remembers the width', async ({ page }) 
   await openOnBoard(page, a);
   await expect(panel(page)).toHaveCSS('width', '560px');
 
+  await panel(page).evaluate((node) =>
+    Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+
   const handle = page.locator('.fb-record-panel__resize');
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
@@ -342,22 +378,16 @@ test('resizes between 400 and 960 px and remembers the width', async ({ page }) 
   await expect(panel(page)).toHaveCSS('width', '960px');
 });
 
-test('covers the view below 768 px with no sideways scroll', async ({ page }) => {
+test('opens as a full-width sheet on a phone with no sideways scroll', async ({ page }) => {
   const a = await createTask(page, 'narrow A');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${board}&record=${a.id}`);
   await expect(panelTitle(page)).toHaveValue(a.title);
+  await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
 
-  const box = (await panel(page).boundingBox())!;
-  expect(box).toMatchObject({ width: 390, x: 0, y: 0 });
+  await expect.poll(async () => (await panel(page).boundingBox())?.y).toBe(12);
+  expect(await panel(page).boundingBox()).toMatchObject({ height: 832, width: 390, x: 0 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-});
-
-test('drops a record that does not exist with a not-found toast', async ({ page }) => {
-  await page.goto(`${board}&record=999999`);
-  await expect(page.locator('.payload-toast-container')).toContainText('999999');
-  await expect(panel(page)).toHaveCount(0);
-  await expect.poll(() => recordParam(page)).toBeNull();
 });
 
 test('the panel create form switches to the record it saved', async ({ page }) => {
@@ -376,4 +406,175 @@ test('the panel create form switches to the record it saved', async ({ page }) =
   const docs = ((await found.json()) as { docs: Task[] }).docs;
   created.push(...docs.filter((doc) => doc.title === `${prefix} created`).map((doc) => doc.id));
   await expect.poll(() => recordParam(page), { timeout: 10_000 }).not.toBeNull();
+});
+
+test('opens a related deal as a stacked panel and goes back to the task', async ({ page }) => {
+  const response = await page.request.post('/api/deals', {
+    data: { name: `${prefix} stacked deal`, stage: 'lead' },
+  });
+
+  expect(response.ok()).toBe(true);
+  const deal = ((await response.json()) as { doc: { id: number } }).doc;
+  createdDeals.push(deal.id);
+  const task = await createTask(page, 'stacked task', { deal: deal.id });
+
+  await page.goto(board);
+  await openOnBoard(page, task);
+
+  const open = panel(page).getByRole('button', { name: `Open ${prefix} stacked deal` });
+  await expect(open).toHaveClass(/fb-panel-open/);
+  await open.click();
+
+  await expect(panelTitle(page)).toHaveValue(`${prefix} stacked deal`);
+  await expect.poll(() => recordParam(page)).toBe(`deals:${deal.id}`);
+  await expect(card(page, task)).not.toHaveClass(/fb-record--selected/);
+
+  await panel(page)
+    .getByRole('button', { name: `Back to ${task.title}` })
+    .click();
+
+  await expect(panelTitle(page)).toHaveValue(task.title);
+  await expect.poll(() => recordParam(page)).toBe(String(task.id));
+  await expect(card(page, task)).toHaveClass(/fb-record--selected/);
+
+  await page.goto(`${board}&record=deals:${deal.id}`);
+  await expect(panelTitle(page)).toHaveValue(`${prefix} stacked deal`);
+  await expect(panel(page).getByRole('button', { name: /^Back to/ })).toHaveCount(0);
+});
+
+async function routePanelRender(page: Page, handle: (route: Route) => Promise<void>) {
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+
+    if (
+      request.method() === 'POST' &&
+      request.postData()?.includes('frogbot-render-record-panel')
+    ) {
+      await handle(route);
+
+      return;
+    }
+
+    await route.fallback();
+  });
+}
+
+test('a slow first open shows the frame at once, then the skeleton with the card title', async ({
+  page,
+}) => {
+  const a = await createTask(page, 'slow open');
+  let release = () => {};
+
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await page.goto(board);
+
+  await routePanelRender(page, async (route) => {
+    await gate;
+    await route.fallback();
+  });
+
+  await card(page, a).click();
+  const close = panel(page).getByRole('button', { name: 'Close' });
+  await expect(close).toBeVisible({ timeout: 100 });
+  await expect(panel(page).locator('.fb-record-panel-skeleton__title')).toHaveText(a.title);
+  await expect(panel(page).locator('.fb-skeleton').first()).toBeVisible({ timeout: 400 });
+  await expect(panel(page).getByText(/loading/i)).toHaveCount(0);
+  release();
+  await expect(panelTitle(page)).toHaveValue(a.title);
+  await expect(panel(page).locator('.fb-record-panel-skeleton')).toHaveCount(0);
+});
+
+test('switching keeps the current record readable under a progress bar', async ({ page }) => {
+  const a = await createTask(page, 'keep A');
+  const b = await createTask(page, 'keep B');
+  await page.goto(board);
+  await openOnBoard(page, a);
+
+  let release = () => {};
+
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await routePanelRender(page, async (route) => {
+    await gate;
+    await route.fallback();
+  });
+
+  await card(page, b).click();
+  await expect(panel(page).locator('.fb-record-panel__progress')).toBeVisible();
+  await expect(panelTitle(page)).toHaveValue(a.title);
+  await expect(panel(page).locator('.fb-record-panel-skeleton')).toHaveCount(0);
+  release();
+  await expect(panelTitle(page)).toHaveValue(b.title);
+  await expect(panel(page).locator('.fb-record-panel__progress')).toHaveCount(0);
+});
+
+test('a load error stays in the panel with Retry and keeps ?record=', async ({ page }) => {
+  const a = await createTask(page, 'load error');
+  let fail = true;
+  await page.goto(board);
+
+  await routePanelRender(page, async (route) => {
+    if (fail) await route.fulfill({ body: 'boom', status: 500 });
+    else await route.fallback();
+  });
+
+  await card(page, a).click();
+  await expect(panel(page).getByText("Couldn't load this task")).toBeVisible();
+  expect(recordParam(page)).toBe(String(a.id));
+
+  fail = false;
+  await panel(page).getByRole('button', { name: 'Retry' }).click();
+  await expect(panelTitle(page)).toHaveValue(a.title);
+});
+
+test('a missing record says so in the panel, and Close closes it', async ({ page }) => {
+  await page.goto(`${list}&record=999999`);
+
+  await expect(
+    panel(page).getByText("This task was deleted or you don't have access."),
+  ).toBeVisible();
+  expect(recordParam(page)).toBe('999999');
+
+  await panel(page)
+    .locator('.fb-record-panel-message')
+    .getByRole('button', { name: 'Close' })
+    .click();
+
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test('offline, the panel shows a banner and its fields can’t be edited', async ({
+  page,
+  context,
+}) => {
+  const a = await createTask(page, 'offline');
+  await page.goto(board);
+  await openOnBoard(page, a);
+
+  await context.setOffline(true);
+  await expect(panel(page).getByText("You're offline. Changes can't be saved.")).toBeVisible();
+  await expect(panel(page).locator('.fb-record-panel__layer')).toHaveAttribute('inert', '');
+
+  await context.setOffline(false);
+  await expect(panel(page).getByText("You're offline.")).toHaveCount(0);
+  await expect(panel(page).locator('.fb-record-panel__layer')).not.toHaveAttribute('inert', '');
+});
+
+test('opening the panel requests nothing that 404s', async ({ page }) => {
+  const a = await createTask(page, 'no 404');
+  const missing: string[] = [];
+
+  page.on('response', (response) => {
+    if (response.status() === 404) missing.push(response.url());
+  });
+
+  await page.goto(board);
+  await openOnBoard(page, a);
+
+  expect(missing).toEqual([]);
 });

@@ -15,6 +15,17 @@
 @import "./widgets/Welcome/index.css";
 
 @layer frogbot {
+  /*
+   * One look for the open record and for keyboard focus in every view and in the shell: the open
+   * record gets a 2px ring and a 6% tint of the selected color; focus is Payload's outline.
+   */
+  :root {
+    --fb-selected-ring: var(--color-border-selected-strong);
+    --fb-selected-bg: color-mix(in srgb, var(--color-border-selected-strong) 6%, transparent);
+    --fb-focus-ring: var(--accessibility-outline);
+    --fb-focus-ring-offset: 2px;
+  }
+
   /* Payload hovers this row on a plain fill but colors it for a brand fill; FrogBot's brand ink is dark. */
   :where(.popup__content:has(.user-menu__submenu-header-row)) {
     --popup-item-color-hover: var(--color-text);
@@ -82,6 +93,14 @@
   body:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"])
     .step-nav:has(.dashboard-breadcrumb-select, .dashboard-breadcrumb-dropdown__editing) {
     overflow: visible;
+  }
+
+  /* The dashboard's content, greeting included, stops at 1200px and centres on wide screens. */
+  .dashboard {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(75rem + 2 * var(--gutter-h));
+    margin-inline: auto;
   }
 
   /* Payload stacks beforeDashboard and afterDashboard against the widgets with no gap. */

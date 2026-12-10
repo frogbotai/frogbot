@@ -1,0 +1,207 @@
+@layer frogbot {
+  .fb-row-height__phone {
+    display: none;
+  }
+
+  @media (max-width: 767px) {
+    .fb-row-height__phone {
+      display: contents;
+    }
+
+    .fb-list-grid[data-phone-rows] .table {
+      overflow: visible;
+      border: 0;
+    }
+
+    .fb-list-grid[data-phone-rows] .table table,
+    .fb-list-grid[data-phone-rows] .table tbody,
+    .fb-list-grid[data-phone-rows] .table tfoot {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .fb-list-grid[data-phone-rows] .table thead {
+      display: none;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, max-content)) minmax(0, 1fr);
+      align-content: center;
+      align-items: center;
+      gap: 2px var(--spacer-1-5);
+      min-height: 56px;
+      padding: var(--spacer-2) var(--spacer-4) var(--spacer-2) var(--spacer-5);
+      border-bottom: 1px solid var(--color-border);
+      background: transparent;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td {
+      display: none;
+      width: auto;
+      min-width: 0;
+      max-width: 100%;
+      height: auto;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--color-text-secondary);
+      font-size: var(--text-body-small-font-size);
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] {
+      display: flex;
+      grid-row: 1;
+      grid-column: 1 / -1;
+      align-items: center;
+      gap: var(--spacer-1-5);
+      overflow: hidden;
+      color: var(--color-text);
+      font-size: var(--text-body-medium-font-size);
+      font-weight: 600;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] > a {
+      display: block;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      overflow: hidden;
+      text-decoration: none;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] a::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] .fb-cell-rename,
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] [aria-label="Rename"] {
+      display: none;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-meta] {
+      display: block;
+      grid-row: 2;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .fb-list-grid[data-phone-rows]
+      .table
+      tbody
+      > tr
+      > td[data-phone-meta]:not([data-phone-meta="1"])::before {
+      content: "·";
+      margin-inline-end: var(--spacer-1-5);
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr:has(> td[data-phone-action]) {
+      padding-inline-end: calc(var(--spacer-4) + 6rem);
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-action] {
+      position: absolute;
+      inset-inline-end: var(--spacer-4);
+      top: 50%;
+      z-index: 1;
+      display: inline-flex;
+      max-width: 6rem;
+      transform: translateY(-50%);
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] .fb-list-done {
+      position: relative;
+      z-index: 1;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr[data-row-color] > :first-child::before {
+      content: none;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tbody > tr[data-row-color]::before {
+      content: "";
+      position: absolute;
+      inset-block: var(--spacer-2);
+      inset-inline-start: var(--spacer-2);
+      width: var(--spacer-1);
+      border-radius: 2px;
+      background: var(--fb-row-color);
+    }
+
+    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked)
+      .table
+      tbody
+      > tr
+      > td.cell-_select {
+      display: inline-flex;
+      grid-row: 1;
+      grid-column: 1;
+      position: relative;
+      z-index: 1;
+    }
+
+    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked)
+      .table
+      tbody
+      > tr
+      > td[data-phone-title] {
+      grid-column: 2 / -1;
+    }
+
+    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked) td[data-phone-title] a::after {
+      content: none;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tfoot > tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--spacer-1-5);
+      padding-inline: var(--spacer-4);
+    }
+
+    .fb-list-grid[data-phone-rows] .table tfoot > tr > :is(td, th) {
+      display: block;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      padding-inline: 0;
+      border: 0;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tfoot > tr > :is(td, th):empty,
+    .fb-list-grid[data-phone-rows] .table tfoot > tr > .fb-list-add__lead {
+      display: none;
+    }
+
+    .fb-list-grid[data-phone-rows] .table tfoot > tr > td[colspan] {
+      flex: 1 1 100%;
+    }
+
+    .fb-list-group__header .table-section__header-inner {
+      flex-wrap: wrap;
+    }
+
+    .fb-list-group__header .list-selection {
+      position: static;
+      flex-basis: 100%;
+      order: 1;
+    }
+
+    .fb-list-group__header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--color-bg);
+    }
+  }
+}
