@@ -638,12 +638,74 @@ describe('createRestChatAdapter', () => {
       window.removeEventListener(CHAT_MUTATION_EVENT, mutated);
     });
 
-    it('treats a 499 as an empty stream and never reconnects', async () => {
-      const { send, transport } = transportFor(() => new Response(null, { status: 499 }));
+    it('treats a 499 as an empty stream', async () => {
+      const { send } = transportFor(() => new Response(null, { status: 499 }));
       const stream = await send();
 
       expect((await stream.getReader().read()).done).toBe(true);
-      expect(await transport.reconnectToStream({ chatId: 'chat', metadata: undefined })).toBeNull();
+    });
+
+    describe('reconnect', () => {
+      function reconnectFor(response: () => Response, chatId?: string) {
+        const backend = adapterFor({ 'GET /agents/support/chats/chat-1/stream': response });
+        const onNoReply = vi.fn();
+        const transport = backend.adapter.createTransport({
+          agent: 'support',
+          request: () => (chatId ? { chatId } : {}),
+          onChatId: vi.fn(),
+          onNoReply,
+        });
+
+        const reconnect = (id = 'chat-1') =>
+          transport.reconnectToStream({ chatId: id, metadata: undefined });
+
+        return { ...backend, onNoReply, reconnect };
+      }
+
+      it("replays the chat's reply in progress from its stream endpoint", async () => {
+        const { calls, reconnect, onNoReply } = reconnectFor(
+          () =>
+            new Response('data: {"type":"start","messageId":"reply-1"}\n\n', {
+              headers: { 'Content-Type': 'text/event-stream' },
+            }),
+        );
+
+        const stream = await reconnect();
+        const first = await stream!.getReader().read();
+
+        expect(first.value).toEqual({ type: 'start', messageId: 'reply-1' });
+        expect(calls[0]).toMatchObject({
+          method: 'GET',
+          path: '/agents/support/chats/chat-1/stream',
+        });
+        expect(calls[0]?.headers.get('Accept')).toBe('text/event-stream');
+        expect(onNoReply).not.toHaveBeenCalled();
+      });
+
+      it('reconnects to the saved chat the request names, not a new chat id', async () => {
+        const { calls, reconnect } = reconnectFor(
+          () => new Response(null, { status: 204 }),
+          'chat-1',
+        );
+
+        await reconnect('new:support');
+
+        expect(calls.map(({ path }) => path)).toEqual(['/agents/support/chats/chat-1/stream']);
+      });
+
+      it('answers null and reports no reply on 204', async () => {
+        const { reconnect, onNoReply } = reconnectFor(() => new Response(null, { status: 204 }));
+
+        expect(await reconnect()).toBeNull();
+        expect(onNoReply).toHaveBeenCalledOnce();
+      });
+
+      it('does not reconnect a chat that is not saved yet', async () => {
+        const { calls, reconnect } = reconnectFor(() => new Response(null, { status: 204 }));
+
+        expect(await reconnect('new:support')).toBeNull();
+        expect(calls).toHaveLength(0);
+      });
     });
 
     it('refuses inline file data', async () => {

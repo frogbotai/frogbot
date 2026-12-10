@@ -45,6 +45,11 @@ export type ChatTransportOptions = {
   agent: string;
   request: () => ChatRequestState;
   onChatId: (chatId: ChatId) => void;
+  /**
+   * Called when a reconnect (`ChatTransport.reconnectToStream`) finds no reply in progress, so
+   * the UI reloads the messages a dropped stream may have missed.
+   */
+  onNoReply?: () => void;
 };
 
 export type ToolCallSettlement = {

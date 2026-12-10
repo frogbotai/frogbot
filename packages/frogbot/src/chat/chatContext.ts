@@ -6,6 +6,7 @@ import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { relationID } from '../utilities/relationID.js';
 import type { ChannelChatAccess } from './channelAccess.js';
 import type { ChatKind } from './collections/chats.js';
 import type { ChatDocument } from './findChat.js';
@@ -18,7 +19,9 @@ import {
   isToolPart,
   loadChatHistory,
   messagesConfig,
+  type TurnMessageDocument,
 } from './turn/messages.js';
+import { isSameActor } from './turn/queue.js';
 import { findGoverningSelection, selectionData } from './turn/selection.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
@@ -52,6 +55,8 @@ export type ResolveChatContextProps = {
   parentChat?: DocID;
   /** Stored on a chat this call creates: why server code started it. */
   kind?: ChatKind;
+  /** Stored on the sent message, so `findSentMessage` finds a retry of this send. */
+  clientNonce?: string;
 };
 
 export async function resolveChatContext({
@@ -68,6 +73,7 @@ export async function resolveChatContext({
   autoApprove,
   parentChat,
   kind,
+  clientNonce,
 }: ResolveChatContextProps): Promise<ChatContext> {
   const newMessages = chatId !== undefined ? incoming.slice(-1) : incoming;
   const last = newMessages.at(-1);
@@ -113,13 +119,21 @@ export async function resolveChatContext({
       selection,
       delivery,
       via,
+      clientNonce,
     });
 
     return { status: 'queued', chatId: resolvedChatId, messageId: last.id, delivery };
   }
 
   try {
-    await persistIncoming({ req, chatId: resolvedChatId, messages: newMessages, selection, via });
+    await persistIncoming({
+      req,
+      chatId: resolvedChatId,
+      messages: newMessages,
+      selection,
+      via,
+      clientNonce,
+    });
 
     const uiMessages = await loadChatHistory({ req, chatId: resolvedChatId, tools });
 
@@ -133,6 +147,44 @@ export async function resolveChatContext({
 
     throw error;
   }
+}
+
+/**
+ * The message this caller already sent with `clientNonce`, the sender's id for one send that stays
+ * the same on every retry of it. A retry answers with that message's turn instead of editing it.
+ */
+export async function findSentMessage({
+  req,
+  agentSlug,
+  chatId,
+  clientNonce,
+}: Pick<ResolveChatContextProps, 'req' | 'agentSlug' | 'chatId'> & {
+  clientNonce: string;
+}): Promise<TurnMessageDocument | undefined> {
+  const { docs } = await req.frogbot.find({
+    collection: messagesConfig(req).messagesSlug,
+    where: {
+      and: [
+        { clientNonce: { equals: clientNonce } },
+        { role: { equals: 'user' } },
+        { 'chat.agent': { equals: agentSlug } },
+        ...(chatId === undefined ? [] : [{ chat: { equals: chatId } }]),
+      ],
+    },
+    limit: 10,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+
+  const actor = actorFromRequest(req);
+  const sent = (docs as TurnMessageDocument[]).find((doc) => isSameActor(doc.author, actor));
+
+  if (!sent) return undefined;
+
+  await findWritableChat({ req, agentSlug, chatId: relationID(sent.chat)! });
+
+  return sent;
 }
 
 function assertSameKind({ chat, kind }: { chat: ChatDocument; kind?: ChatKind }): void {
@@ -214,6 +266,7 @@ async function persistIncoming({
   selection,
   delivery,
   via,
+  clientNonce,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
@@ -221,6 +274,7 @@ async function persistIncoming({
   selection: AgentSelection;
   delivery?: MessageDelivery;
   via?: TurnActor['via'];
+  clientNonce?: string;
 }): Promise<void> {
   const { chatsSlug, messagesSlug } = messagesConfig(req);
   const overrideAccess = true;
@@ -258,7 +312,12 @@ async function persistIncoming({
         await req.frogbot.update({
           collection: messagesSlug,
           id: existing.id,
-          data: { parts: message.parts, metadata: message.metadata, ...selectionData(selection) },
+          data: {
+            parts: message.parts,
+            metadata: message.metadata,
+            ...selectionData(selection),
+            ...(clientNonce ? { clientNonce } : {}),
+          },
           req,
           overrideAccess,
         });
@@ -289,6 +348,7 @@ async function persistIncoming({
           metadata: message.metadata,
           ...selectionData(selection),
           author,
+          ...(clientNonce && message === messages.at(-1) ? { clientNonce } : {}),
           ...(delivery ? { status: 'queued', delivery } : {}),
         },
         req,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CHAT_ASSETS_SLUG } from '../../../../packages/frogbot/src/chat/collections/assets.js';
 import { PERSON_CHATS } from '../../../../packages/frogbot/src/chat/collections/chats.js';
+import { CHAT_TURN_EVENTS_SLUG } from '../../../../packages/frogbot/src/chat/collections/turnEvents.js';
 import { CHAT_TURNS_SLUG } from '../../../../packages/frogbot/src/chat/collections/turns.js';
 import { resolveChatCollections } from '../../../../packages/frogbot/src/chat/resolveChatCollections.js';
 import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
@@ -42,6 +43,7 @@ describe('resolveChatCollections', () => {
       'messages',
       CHAT_ASSETS_SLUG,
       CHAT_TURNS_SLUG,
+      CHAT_TURN_EVENTS_SLUG,
     ]);
     expect(result.chat).toEqual({
       enabled: true,
@@ -60,6 +62,7 @@ describe('resolveChatCollections', () => {
       'messages',
       CHAT_ASSETS_SLUG,
       CHAT_TURNS_SLUG,
+      CHAT_TURN_EVENTS_SLUG,
     ]);
   });
 
@@ -79,6 +82,7 @@ describe('resolveChatCollections', () => {
       'messages',
       CHAT_ASSETS_SLUG,
       CHAT_TURNS_SLUG,
+      CHAT_TURN_EVENTS_SLUG,
     ]);
   });
 

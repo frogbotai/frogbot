@@ -164,6 +164,7 @@ describe('Chat', () => {
     state.stop.mockReset();
     state.setMessages.mockReset();
     state.addToolOutput.mockReset();
+    state.clearError.mockReset();
     state.refresh.mockReset();
     state.executeClientTool.mockReset();
     state.fetch.mockReset();
@@ -179,6 +180,54 @@ describe('Chat', () => {
 
     expect(state.options).toMatchObject({ id: 'chat-1', messages: [message] });
   });
+
+  it("reconnects to the open chat's reply in progress", async () => {
+    render(<Chat {...props} chatId="chat-1" />);
+
+    state.fetch.mockResolvedValue(new Response(null, { status: 204 }));
+
+    expect(state.options).toMatchObject({ resume: true });
+    expect(
+      await state.options?.transport?.reconnectToStream({ chatId: 'chat-1', metadata: undefined }),
+    ).toBeNull();
+    expect(String(state.fetch.mock.calls[0][0])).toContain('/agents/support/chats/chat-1/stream');
+  });
+
+  it('leaves messages that are still loading alone when no reply is in progress', async () => {
+    state.history = { ...state.history, loading: true };
+    render(<Chat {...props} chatId="chat-1" />);
+
+    state.fetch.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await state.options?.transport?.reconnectToStream({ chatId: 'chat-1', metadata: undefined });
+
+    expect(state.fetch).toHaveBeenCalledOnce();
+    expect(state.setMessages).not.toHaveBeenCalled();
+  });
+
+  it.each(['ready', 'error'])(
+    'reloads the messages of a %s chat whose reply already ended',
+    async (status) => {
+      state.status = status;
+      render(<Chat {...props} chatId="chat-1" />);
+
+      state.fetch.mockImplementation((input: RequestInfo | URL) =>
+        Promise.resolve(
+          String(input).includes('/stream')
+            ? new Response(null, { status: 204 })
+            : Response.json({ docs: [{ ...message, chat: 'chat-1', status: 'active' }] }),
+        ),
+      );
+
+      await state.options?.transport?.reconnectToStream({ chatId: 'chat-1', metadata: undefined });
+
+      await waitFor(() =>
+        expect(state.setMessages).toHaveBeenCalledWith([expect.objectContaining({ id: 'user-1' })]),
+      );
+
+      expect(state.clearError).toHaveBeenCalledTimes(status === 'error' ? 1 : 0);
+    },
+  );
 
   it('renders no sidebar by default', () => {
     const { container } = render(<Chat agent="support" />);

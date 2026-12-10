@@ -70,6 +70,7 @@ describe('defaultMessagesCollection', () => {
       'summaries',
       'status',
       'delivery',
+      'clientNonce',
       'model',
       'reasoning',
       'author',

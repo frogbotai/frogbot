@@ -18,7 +18,7 @@ FrogBot injects both collections when agents are configured and no collection cl
 | Collection | Stored fields |
 | --- | --- |
 | `chats` | `title`, `user`, `agent`, `lastMessageAt`, [`autoApprove`](/chat/tool-approval#auto-approve), for a [consult](/agents/overview#consult-other-agents) another chat's run started, `parentChat` and `kind: 'consult'`, and for a chat started in a channel, `channel`, `externalId`, `channelKey`, and `channelThread` |
-| `messages` | Text `id`, `chat`, `role`, `parts`, `metadata`, `usage`, `status`, `delivery`, `model`, `reasoning`, `author`, `settlements`, `version` |
+| `messages` | Text `id`, `chat`, `role`, `parts`, `metadata`, `usage`, `status`, `delivery`, `model`, `reasoning`, `author`, `settlements`, `version`, `clientNonce` |
 
 - **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages and [assets](#chat-assets), and also moves the consult chats its run started to the trash; restoring it restores them. Deleting a chat permanently also deletes all of its messages and the consult chats it started, with their messages, trashed ones included, whatever the collections' `delete` access says, and its assets with their stored files. An asset that another chat of the same person still uses, such as a branch that copied it or a chat that sent it again, moves to that chat instead.
 - **Admin.** Chats appear under **Collections** in the admin panel. Every chats view leaves out consult chats, including the views of a collection you mark `chat: true`. Messages is hidden from the admin by default (see [show messages in the admin](#show-messages-in-the-admin)).
@@ -34,8 +34,9 @@ FrogBot manages the remaining message fields, and they are read-only through the
 | `model`, `reasoning` | The model and reasoning option that a user message was sent with. |
 | `author` | Who sent the message. |
 | `settlements` | Who answered each [question](/chat/questions) or [approval](/chat/tool-approval). |
+| `clientNonce` | The [`clientNonce`](/chat/turns#retry-a-send) a user message was sent with. |
 
-A hidden `frogbot-chat-turns` collection tracks each chat's current [turn](/chat/turns).
+A hidden `frogbot-chat-turns` collection tracks each chat's current [turn](/chat/turns), and a hidden `frogbot-chat-turn-events` collection keeps the [reply in progress](/chat/turns#pick-up-a-reply-in-another-tab) for replay.
 
 ## Who can write a chat
 
@@ -620,7 +621,7 @@ Your field definitions win when they are compatible with the base schema. FrogBo
 - `messages.id`
 - `messages.chat`
 - `messages.parts`
-- `messages.status`, `messages.delivery`, `messages.model`, `messages.reasoning`, `messages.author`, `messages.settlements`, and `messages.version`
+- `messages.status`, `messages.delivery`, `messages.model`, `messages.reasoning`, `messages.author`, `messages.settlements`, `messages.version`, and `messages.clientNonce`
 
 Mark at most one collection for each role. If an unmarked collection already uses the default `chats` or `messages` slug, sanitization asks you to mark or rename it rather than adopting it implicitly.
 

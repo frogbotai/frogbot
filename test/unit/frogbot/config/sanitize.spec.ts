@@ -5074,6 +5074,7 @@ describe('frogbot sanitize', () => {
         'head /frogbot/app-manifest',
         'post /agents/:slug',
         'get /agents/:slug/chats/:chatId/pending',
+        'get /agents/:slug/chats/:chatId/stream',
         'post /agents/:slug/chats/:chatId/settle',
         'post /agents/:slug/chats/:chatId/stop',
         'patch /agents/:slug/chats/:chatId/messages/:messageId',
@@ -5893,6 +5894,7 @@ describe('frogbot sanitize', () => {
         'messages',
         'frogbot-chat-assets',
         'frogbot-chat-turns',
+        'frogbot-chat-turn-events',
         'usage-logs',
         'frogbot-waitpoints',
       ]);
@@ -5906,6 +5908,7 @@ describe('frogbot sanitize', () => {
         'messages',
         'frogbot-chat-assets',
         'frogbot-chat-turns',
+        'frogbot-chat-turn-events',
         'usage-logs',
         'frogbot-waitpoints',
       ]);

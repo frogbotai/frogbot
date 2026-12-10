@@ -139,19 +139,19 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_46170F9D".
+ * via the `definition` "LexicalNodes_E26FBCD5".
  */
-export type LexicalNodes_46170F9D =
+export type LexicalNodes_E26FBCD5 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_46170F9D>
+  | SerializedParagraphNode<LexicalNodes_E26FBCD5>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
   | SerializedUploadNode<'frogbot-chat-assets'>
-  | SerializedQuoteNode<LexicalNodes_46170F9D>
+  | SerializedQuoteNode<LexicalNodes_E26FBCD5>
   | SerializedRelationshipNode<
       | 'companies'
       | 'contacts'
@@ -166,16 +166,17 @@ export type LexicalNodes_46170F9D =
       | 'chats'
       | 'messages'
       | 'frogbot-chat-turns'
+      | 'frogbot-chat-turn-events'
       | 'frogbot-chat-artifacts'
       | 'usage-logs'
       | 'frogbot-waitpoints'
       | 'folders'
     >
-  | SerializedAutoLinkNode<LexicalNodes_46170F9D, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_46170F9D, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_46170F9D>
-  | SerializedListItemNode<LexicalNodes_46170F9D>
-  | SerializedHeadingNode<LexicalNodes_46170F9D>;
+  | SerializedAutoLinkNode<LexicalNodes_E26FBCD5, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_E26FBCD5, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_E26FBCD5>
+  | SerializedListItemNode<LexicalNodes_E26FBCD5>
+  | SerializedHeadingNode<LexicalNodes_E26FBCD5>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -212,6 +213,7 @@ export interface Config {
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-turn-events': FrogBotChatTurnEvent;
     'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
@@ -236,6 +238,7 @@ export interface Config {
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-turn-events': FrogBotChatTurnEventsSelect;
     'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
@@ -316,7 +319,7 @@ export interface Company {
   website?: string | null;
   employees?: number | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_46170F9D> | null;
+  notes?: LexicalRichText<LexicalNodes_E26FBCD5> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -542,7 +545,7 @@ export interface Deal {
   amount?: number | null;
   closeDate?: string | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_46170F9D> | null;
+  notes?: LexicalRichText<LexicalNodes_E26FBCD5> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -568,7 +571,7 @@ export interface Activity {
   deal?: (number | null) | Deal;
   contacts?: (number | Contact)[] | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_46170F9D> | null;
+  notes?: LexicalRichText<LexicalNodes_E26FBCD5> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -803,7 +806,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_46170F9D> | null;
+  body_0?: LexicalRichText<LexicalNodes_E26FBCD5> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -870,6 +873,7 @@ export interface Message {
   summaries?: Record<string, string>;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
+  clientNonce?: string | null;
   model?: string | null;
   reasoning?: string | null;
   author?: import('frogbot').TurnActor;
@@ -935,6 +939,20 @@ export interface FrogBotChatTurn {
   attempt?: string | null;
   leaseUntil?: string | null;
   stopRequestedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turn-events".
+ */
+export interface FrogBotChatTurnEvent {
+  id: number;
+  chat: string;
+  messageId: string;
+  turnId: string;
+  seq: number;
+  chunks: import('frogbot').UIMessageChunk[];
   updatedAt: string;
   createdAt: string;
 }
@@ -1391,6 +1409,7 @@ export interface MessagesSelect {
   summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
+  clientNonce?: boolean;
   model?: boolean;
   reasoning?: boolean;
   author?: boolean;
@@ -1459,6 +1478,19 @@ export interface FrogBotChatTurnsSelect {
   attempt?: boolean;
   leaseUntil?: boolean;
   stopRequestedAt?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turn-events_select".
+ */
+export interface FrogBotChatTurnEventsSelect {
+  chat?: boolean;
+  messageId?: boolean;
+  turnId?: boolean;
+  seq?: boolean;
+  chunks?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }

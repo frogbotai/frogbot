@@ -384,6 +384,8 @@ describe('QuestionToolRender in Chat', () => {
 
       if (url.pathname === '/api/messages') return Response.json({ docs: server.documents });
 
+      if (url.pathname.endsWith('/stream')) return new Response(null, { status: 204 });
+
       return new Response(null, { status: 404 });
     });
   });

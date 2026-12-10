@@ -618,7 +618,7 @@ export type {
   ProblemField,
   TurnErrorCode,
 } from '@frogbotai/protocol';
-export type { StopCondition, UIMessage } from 'ai';
+export type { StopCondition, UIMessage, UIMessageChunk } from 'ai';
 export { isStepCount, Output, stepCountIs } from 'ai';
 export type {
   CollectionAdminOptions as AdminConfig,

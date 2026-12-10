@@ -202,9 +202,13 @@ describe('FrogBotChatTransport', () => {
     expect((await stream.getReader().read()).done).toBe(true);
   });
 
-  it('does not reconnect', async () => {
+  it("does not reconnect a new chat's id", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const transport = new FrogBotChatTransport({ agentSlug: 'agent', sdk: sdk(fetch) });
+
     expect(
-      await new FrogBotChatTransport({ agentSlug: 'agent', sdk: sdk() }).reconnectToStream(),
+      await transport.reconnectToStream({ chatId: 'new:agent', metadata: undefined }),
     ).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -172,6 +172,43 @@ It needs the same access as sending a message to the chat. It answers `202` with
 
 A stopped turn doesn't start the messages queued before the Stop. They wait until the person sends a new message or removes them. A message sent after the Stop, while the stopped turn is still finishing, runs as soon as it ends, and the held messages follow it. The chat UI's Stop button calls this endpoint, then stops reading.
 
+## Pick up a reply in another tab
+
+`GET /api/agents/<slug>/chats/<chatId>/stream` follows the reply in progress from another tab or device. It needs the same access as reading the chat, checked on every call. The response is the same event stream the sending tab gets: every part of the reply from its first, then each new part as the turn produces it, until the turn ends. Live tool output and the `data-turn` part are included, so the second tab can show the output so far and [stop the turn](#stop-a-turn). It answers `204 No Content` when no reply is in progress, for example when the turn has ended or is waiting at a question; read the messages then.
+
+A reply that continues after a question or an approval is replayed whole: the steps before the pause, the answer, then the continuation. The `@frogbotai/ui` chat reconnects this way when it opens a chat, and when a tab that lost its connection becomes visible again; after a `204` it reloads the messages.
+
+This works with the AI SDK's `DefaultChatTransport`, whose `resumeStreamIsReplay` default rebuilds the message from the first part:
+
+```ts
+new DefaultChatTransport({
+  api: '/api/agents/support',
+  prepareReconnectToStreamRequest: ({ id }) => ({
+    api: `/api/agents/support/chats/${id}/stream`,
+  }),
+})
+```
+
+While a turn runs, FrogBot keeps its reply's parts in the hidden `frogbot-chat-turn-events` collection, written in batches every quarter second, at most 16 KiB, and at each tool call, step and end. Only the instance that holds the turn writes, so a turn whose lease another instance took over writes nothing more. The log is kept while the reply is `running` or `awaiting`, deleted 30 seconds after the turn goes `idle`, and deleted with its chat.
+
+## Retry a send
+
+A client that resends a message after a dropped connection can't tell whether the first send arrived. Resending the same message `id` to a chat that is idle edits that message, which deletes the messages after it and runs the turn again. Send a `clientNonce` instead: any string, up to 200 characters, the same on every retry of one send and new for each new send.
+
+```json
+{ "prompt": "Run the build.", "chatId": "CHAT_ID", "clientNonce": "4f6c2a5e-send-1" }
+```
+
+When this caller already sent a message with that nonce to that agent, FrogBot answers with that send's turn and changes nothing. A retried first send, without `chatId`, gets the chat the first send created.
+
+| The first send's turn | Event-stream response | JSON response |
+| --- | --- | --- |
+| still running | the [replay](#pick-up-a-reply-in-another-tab) of the reply in progress | `202` with `{ "status": "running", "chatId": "CHAT_ID" }` |
+| queued | a `data-queued` part | `202` with `status: "queued"` |
+| ended | an empty stream | `status` `completed` or `awaiting-input`, the reply's `text`, `chatId`, and `pending` |
+
+A send whose turn failed before saving a reply has no reply of its own, so once a later send has run, a retry gets `completed` with empty `text`, never the later send's reply.
+
 ## Timeouts
 
 A turn that outlives its request stops on its own when it goes quiet. Its stream ends with an `error` part that carries `code: "turn.timed-out"` beside `errorText`. Set the limits per agent under `turn`, in milliseconds, or `false` for none:
@@ -195,13 +232,15 @@ A tool that works quietly for longer than `toolIdleTimeoutMs`, such as a long do
 
 FrogBot saves the assistant message after every model step, so a reply keeps every step that finished before a failure. When a stream is aborted or fails, FrogBot also saves the partial step and marks its unfinished tool calls as errors.
 
-A running turn holds a lease that is renewed while the agent works. If the process stops, the step in progress is lost and the lease expires after about a minute. The next message then starts a new turn, unless the last saved step asked a question: that question is still waiting after a restart, can be answered normally, and new messages queue behind it.
+A running turn holds a lease that is renewed while the agent works. If the process stops, the step in progress is lost and the lease expires after about a minute, and its replay log is deleted. The next message then starts a new turn, unless the last saved step asked a question: that question is still waiting after a restart, can be answered normally, and new messages queue behind it.
 
 ## Limitations
 
 - FrogBot does not guarantee exactly-once side effects. If a process stops between a tool's execution and the next checkpoint, that step is not saved, and the tool can run again if a later turn repeats the call.
 - Queued messages are promoted when a turn ends. A stopped turn promotes only a message sent after the Stop. A message queued behind a turn that was interrupted by a crash runs after the next turn in that chat ends.
-- The chat UI shows a promoted turn when it has been saved. It does not stream a promoted turn live into an open chat, and a tab only notices a turn started elsewhere when it reloads. A tab that reopens a chat whose turn is still running shows the reply once it is saved.
+- The chat UI shows a promoted turn when it has been saved. It does not stream a promoted turn live into an open chat, and a tab only notices a turn started elsewhere when it reloads. A tab that reopens a chat whose turn is still running [replays it](#pick-up-a-reply-in-another-tab) and follows it live.
+- A reply that continues a paused message after its process stopped can't be replayed, because the earlier part of its log is gone. Reconnecting gets `204`, and the reply appears when it is saved.
+- A `clientNonce` protects a retry sent after the first send reached the server. Two sends with the same nonce that arrive at the same moment can both run.
 - A turn runs in the server process that started it. If that process stops, the turn stops with it, as in [Crash recovery](#crash-recovery).
 - Chats without an owner are shared by every anonymous caller who knows the chat ID. Any of them can answer or dismiss its questions, steer its turns, and edit its queued messages.
 - Turn coordination requires the SQLite, PostgreSQL, or MongoDB adapter.

@@ -344,6 +344,7 @@ function ChatInner({
   const queuedRequest = useRef(false);
   const toolOutputAdded = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
+  const noReply = useRef<(() => void) | undefined>(undefined);
   const liveOutput = useLiveToolOutput();
   const detail = useChatDetail({
     saved: savedDetail,
@@ -369,6 +370,7 @@ function ChatInner({
           createdChatId.current = nextChatId;
           emitChatMutation();
         },
+        onNoReply: () => noReply.current?.(),
       }),
     [adapter, agent],
   );
@@ -377,6 +379,7 @@ function ChatInner({
     id: runtimeChatId,
     messages: initialMessages,
     transport,
+    resume: true,
     experimental_throttle: throttle,
     sendAutomaticallyWhen: ({ messages }) => {
       if (
@@ -456,6 +459,19 @@ function ChatInner({
       if (!isSilentTurnError(error)) onError?.(toChatError(error));
     },
   });
+
+  noReply.current = () => {
+    if (history.loading) return;
+
+    const failed = chat.status === 'error';
+
+    void reloadMessages().then(
+      () => {
+        if (failed) chat.clearError();
+      },
+      (error: unknown) => failAction(error, 'Failed to reload chat'),
+    );
+  };
 
   async function addToolOutput(options: Parameters<ToolActions['addToolOutput']>[0]) {
     toolOutputAdded.current = true;

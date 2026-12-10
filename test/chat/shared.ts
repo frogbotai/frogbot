@@ -39,3 +39,4 @@ export const buildSignals: boolean[] = [];
 export const attachedBuilderAgentSlug = 'attached-builder';
 /** Runs `wait` and the approval-gated `approved_wait`, with both `turn` idle timeouts at 1 s. */
 export const waiterAgentSlug = 'waiter';
+export const turnEventsSlug = 'frogbot-chat-turn-events';

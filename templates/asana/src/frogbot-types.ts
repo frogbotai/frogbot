@@ -139,19 +139,19 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_5EF7B880".
+ * via the `definition` "LexicalNodes_71FD201F".
  */
-export type LexicalNodes_5EF7B880 =
+export type LexicalNodes_71FD201F =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_5EF7B880>
+  | SerializedParagraphNode<LexicalNodes_71FD201F>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
   | SerializedUploadNode<'frogbot-chat-assets'>
-  | SerializedQuoteNode<LexicalNodes_5EF7B880>
+  | SerializedQuoteNode<LexicalNodes_71FD201F>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -165,17 +165,18 @@ export type LexicalNodes_5EF7B880 =
       | 'chats'
       | 'messages'
       | 'frogbot-chat-turns'
+      | 'frogbot-chat-turn-events'
       | 'frogbot-chat-artifacts'
       | 'usage-logs'
       | 'frogbot-waitpoints'
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_5EF7B880, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_5EF7B880, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_5EF7B880>
-  | SerializedListItemNode<LexicalNodes_5EF7B880>
-  | SerializedHeadingNode<LexicalNodes_5EF7B880>;
+  | SerializedAutoLinkNode<LexicalNodes_71FD201F, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_71FD201F, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_71FD201F>
+  | SerializedListItemNode<LexicalNodes_71FD201F>
+  | SerializedHeadingNode<LexicalNodes_71FD201F>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -211,6 +212,7 @@ export interface Config {
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-turn-events': FrogBotChatTurnEvent;
     'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
@@ -239,6 +241,7 @@ export interface Config {
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-turn-events': FrogBotChatTurnEventsSelect;
     'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
@@ -734,7 +737,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_5EF7B880> | null;
+  body_0?: LexicalRichText<LexicalNodes_71FD201F> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -844,6 +847,7 @@ export interface Message {
   summaries?: Record<string, string>;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
+  clientNonce?: string | null;
   model?: string | null;
   reasoning?: string | null;
   author?: import('frogbot').TurnActor;
@@ -909,6 +913,20 @@ export interface FrogBotChatTurn {
   attempt?: string | null;
   leaseUntil?: string | null;
   stopRequestedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turn-events".
+ */
+export interface FrogBotChatTurnEvent {
+  id: number;
+  chat: string;
+  messageId: string;
+  turnId: string;
+  seq: number;
+  chunks: import('frogbot').UIMessageChunk[];
   updatedAt: string;
   createdAt: string;
 }
@@ -1388,6 +1406,7 @@ export interface MessagesSelect {
   summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
+  clientNonce?: boolean;
   model?: boolean;
   reasoning?: boolean;
   author?: boolean;
@@ -1456,6 +1475,19 @@ export interface FrogBotChatTurnsSelect {
   attempt?: boolean;
   leaseUntil?: boolean;
   stopRequestedAt?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turn-events_select".
+ */
+export interface FrogBotChatTurnEventsSelect {
+  chat?: boolean;
+  messageId?: boolean;
+  turnId?: boolean;
+  seq?: boolean;
+  chunks?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
