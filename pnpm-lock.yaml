@@ -2618,6 +2618,12 @@ importers:
       '@frogbotai/piece-brave-search':
         specifier: workspace:*
         version: link:../../packages/pieces/piece-brave-search
+      '@frogbotai/piece-google':
+        specifier: workspace:*
+        version: link:../../packages/pieces/piece-google
+      '@frogbotai/piece-resend':
+        specifier: workspace:*
+        version: link:../../packages/pieces/piece-resend
       '@frogbotai/plugin-ai-policy':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-ai-policy
@@ -2651,6 +2657,9 @@ importers:
       '@frogbotai/plugin-roles':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-roles
+      '@frogbotai/plugin-stripe':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-stripe
       '@frogbotai/richtext-lexical':
         specifier: workspace:*
         version: link:../../packages/richtext-lexical

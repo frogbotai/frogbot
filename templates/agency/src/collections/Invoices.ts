@@ -1,7 +1,8 @@
 import type { CollectionConfig } from 'frogbot';
-import { autonumberField, moneyField } from 'frogbot';
+import { autonumberField, moneyField, urlField } from 'frogbot';
 
 import { invoiceReference, invoiceTotal } from '../hooks/invoices';
+import { keepPayLink } from '../launch/stripe';
 import { dayOnly } from '../options';
 import { moneyAccess } from '../roles';
 
@@ -11,6 +12,7 @@ export const Invoices: CollectionConfig = {
   defaultSort: '-issueDate',
   access: moneyAccess,
   trash: true,
+  hooks: { beforeChange: [keepPayLink] },
   admin: {
     group: 'Billing',
     icon: 'receipt',
@@ -23,6 +25,7 @@ export const Invoices: CollectionConfig = {
         'issueDate',
         'dueDate',
         'total',
+        'payUrl',
         'paidAt',
       ],
     },
@@ -115,6 +118,17 @@ export const Invoices: CollectionConfig = {
       },
       hooks: { beforeChange: [invoiceTotal] },
     }),
+    urlField({
+      name: 'payUrl',
+      label: 'Pay link',
+      admin: {
+        readOnly: true,
+        description:
+          'The Stripe link the client pays with, made when the invoice is sent.',
+        condition: (data) => Boolean(data?.payUrl),
+      },
+    }),
+    { name: 'stripePaymentLinkId', type: 'text', admin: { hidden: true } },
     { name: 'paidAt', type: 'date', label: 'Paid on', admin: dayOnly },
     { name: 'notes', type: 'textarea' },
   ],

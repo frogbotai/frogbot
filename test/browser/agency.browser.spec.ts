@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { signedOut } from './__helpers/signIn';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
 const views = [
@@ -191,4 +192,34 @@ test('charts billed and paid on Revenue and splits them by client', async ({ pag
   await expect(view.getByText('Billed, last 30 days')).toBeVisible();
   await expect(view.locator('.fb-chart__bar')).toHaveCount(8);
   await expect(view.getByRole('row', { name: /Lumen Labs/ })).toBeVisible();
+});
+
+test.describe('with no launch kit keys', () => {
+  test.describe('signed out', () => {
+    test.use({ storageState: signedOut });
+
+    test('offers no Google sign-in', async ({ page }) => {
+      await page.goto('/login');
+
+      await expect(page.locator('input[name="password"]')).toBeVisible();
+      await expect(page.getByText(/Continue with Google/)).toHaveCount(0);
+    });
+  });
+
+  test('shows a sent invoice with no pay link', async ({ page }) => {
+    await prepareView(page);
+
+    const response = await page.request.get(
+      '/api/invoices?where[status][equals]=sent&limit=1&depth=0',
+    );
+
+    const {
+      docs: [invoice],
+    } = (await response.json()) as { docs: { id: number | string; reference: string }[] };
+
+    await open(page, `/collections/invoices/${invoice.id}`);
+
+    await expect(page.getByText(invoice.reference).first()).toBeVisible();
+    await expect(page.getByText('Pay link')).toHaveCount(0);
+  });
 });

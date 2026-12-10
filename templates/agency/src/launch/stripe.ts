@@ -1,0 +1,253 @@
+import type {
+  CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
+  FrogBotRequest,
+} from 'frogbot';
+import { APIError } from 'frogbot';
+
+import { day } from '../seed/dates';
+import { fromSamples } from './context';
+
+/** On `context` only while the pay link hook writes the link, so nothing else can change it. */
+const PAY_LINK = 'payLink';
+
+/** The Stripe API version these calls are written against: it has ad-hoc prices on Payment Links. */
+const STRIPE_VERSION = '2025-07-30.basil';
+
+type Params = {
+  [key: string]: Params | Params[] | boolean | number | string | undefined;
+};
+
+/** Flattens `params` into Stripe's form encoding, such as `line_items[0][quantity]=1`. */
+export function stripeForm(params: Params, prefix = ''): URLSearchParams {
+  const form = new URLSearchParams();
+
+  const add = (key: string, value: Params[string]) => {
+    if (value === undefined) return;
+
+    if (typeof value !== 'object') {
+      form.append(key, String(value));
+
+      return;
+    }
+
+    const entries = Array.isArray(value)
+      ? value.map((item, index) => [String(index), item] as const)
+      : Object.entries(value);
+
+    for (const [name, item] of entries) add(`${key}[${name}]`, item);
+  };
+
+  for (const [name, value] of Object.entries(params)) {
+    add(prefix ? `${prefix}[${name}]` : name, value);
+  }
+
+  return form;
+}
+
+/** Posts to the Stripe API and returns the object it answers with. Throws Stripe's message on a refusal. */
+export async function stripeRequest<T>({
+  params,
+  path,
+  secretKey,
+}: {
+  params: Params;
+  path: string;
+  secretKey: string;
+}): Promise<T> {
+  const response = await fetch(`https://api.stripe.com/v1/${path}`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${secretKey}`,
+      'content-type': 'application/x-www-form-urlencoded',
+      'stripe-version': STRIPE_VERSION,
+    },
+    body: stripeForm(params),
+  });
+
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: { message?: string };
+  };
+
+  if (!response.ok) {
+    throw new APIError(
+      `Stripe refused the pay link: ${body.error?.message ?? response.statusText}`,
+      502,
+      undefined,
+      true,
+    );
+  }
+
+  return body as T;
+}
+
+/** An invoice can be paid online while it is sent or overdue and has something to pay. */
+const payable = (doc: { status?: unknown; total?: unknown }) =>
+  (doc.status === 'sent' || doc.status === 'overdue') &&
+  typeof doc.total === 'number' &&
+  doc.total > 0;
+
+/**
+ * Keeps an invoice's pay link as it is on every save, so only Stripe's hook below sets it. With
+ * no Stripe key it stays empty.
+ */
+export const keepPayLink: CollectionBeforeChangeHook = ({
+  context,
+  data,
+  originalDoc,
+}) => {
+  if (context?.[PAY_LINK]) return data;
+
+  return {
+    ...data,
+    payUrl: originalDoc?.payUrl ?? null,
+    stripePaymentLinkId: originalDoc?.stripePaymentLinkId ?? null,
+  };
+};
+
+/**
+ * Gives a sent invoice a Stripe pay link for its total, and takes the link away when the invoice
+ * no longer needs paying (paid, void, back to draft). A changed total gets a new link and the old
+ * one stops working. Each link takes one payment. A refusal from Stripe refuses the save, so a
+ * client is never sent an invoice with a link that doesn't work.
+ */
+export function payLink({
+  secretKey,
+}: {
+  secretKey: string;
+}): CollectionAfterChangeHook {
+  return async ({ context, doc, previousDoc, req }) => {
+    if (context?.[PAY_LINK] || fromSamples(req, context)) return doc;
+
+    const linkId =
+      typeof doc.stripePaymentLinkId === 'string'
+        ? doc.stripePaymentLinkId
+        : null;
+
+    const wanted = payable(doc);
+
+    if (wanted && linkId && previousDoc?.total === doc.total) return doc;
+    if (!wanted && !linkId) return doc;
+
+    if (linkId) {
+      await stripeRequest({
+        secretKey,
+        path: `payment_links/${encodeURIComponent(linkId)}`,
+        params: { active: false },
+      });
+    }
+
+    let link: { id: null | string; url: null | string } = {
+      id: null,
+      url: null,
+    };
+
+    if (wanted) {
+      link = await stripeRequest<{ id: string; url: string }>({
+        secretKey,
+        path: 'payment_links',
+        params: {
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                currency: 'usd',
+                unit_amount: Math.round((doc.total as number) * 100),
+                product_data: { name: `Invoice ${doc.reference ?? doc.id}` },
+              },
+            },
+          ],
+          restrictions: { completed_sessions: { limit: 1 } },
+          metadata: { invoice: String(doc.id) },
+          payment_intent_data: { metadata: { invoice: String(doc.id) } },
+        },
+      });
+    }
+
+    try {
+      await req.frogbot.update({
+        collection: 'invoices',
+        id: doc.id,
+        data: { payUrl: link.url, stripePaymentLinkId: link.id },
+        context: { [PAY_LINK]: true },
+        depth: 0,
+        overrideAccess: true,
+        req,
+      });
+    } finally {
+      delete req.context[PAY_LINK];
+    }
+
+    return { ...doc, payUrl: link.url, stripePaymentLinkId: link.id };
+  };
+}
+
+type CheckoutSession = {
+  payment_link?: null | string;
+  payment_status?: string;
+};
+
+/**
+ * Marks the invoice behind a paid Stripe checkout as paid today. A payment that is still on its
+ * way, a link no invoice has, or an invoice already paid changes nothing, so Stripe can send the
+ * same event again safely.
+ */
+export async function markInvoicePaid({
+  req,
+  session,
+  today = new Date(),
+}: {
+  req: FrogBotRequest;
+  session: CheckoutSession;
+  today?: Date;
+}): Promise<null | number | string> {
+  if (session.payment_status !== 'paid' || !session.payment_link) return null;
+
+  const {
+    docs: [invoice],
+  } = await req.frogbot.find({
+    collection: 'invoices',
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    req,
+    where: { stripePaymentLinkId: { equals: session.payment_link } },
+  });
+
+  if (!invoice || invoice.status === 'paid') return null;
+
+  await req.frogbot.update({
+    collection: 'invoices',
+    id: invoice.id,
+    data: { status: 'paid', paidAt: day(today, 0) },
+    depth: 0,
+    overrideAccess: true,
+    req,
+  });
+
+  return invoice.id;
+}
+
+/**
+ * The Stripe webhook handler for a finished checkout, and for a bank payment that clears later.
+ * Stripe isn't a signed-in user, so it writes with `overrideAccess`. It runs after the endpoint
+ * has answered Stripe, so it logs its own failures.
+ */
+export async function stripeCheckoutHandler(args: {
+  event: { data: { object: unknown } };
+  req: object;
+}) {
+  const req = args.req as FrogBotRequest;
+
+  try {
+    await markInvoicePaid({
+      req,
+      session: args.event.data.object as CheckoutSession,
+    });
+  } catch (err) {
+    req.frogbot.logger.error(
+      { err },
+      'Marking an invoice paid from Stripe failed',
+    );
+  }
+}
