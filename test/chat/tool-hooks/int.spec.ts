@@ -326,6 +326,41 @@ describe('tool and turn hooks', () => {
     ]);
   });
 
+  it('keeps a message an assistant message, and refuses an assistant message created over REST', async () => {
+    const token = await signIn();
+    const headers = { 'content-type': 'application/json', authorization: `JWT ${token}` };
+
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await post(`/agents/${hookedAgentSlug}`, { prompt: 'Handle t-1.' }, token);
+    const assistant = (await stored(paused.body.chatId)).find(({ role }) => role === 'assistant')!;
+
+    await fetch(`${booted.baseUrl}/api/${messagesSlug}/${assistant.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ role: 'user' }),
+    });
+
+    expect((await stored(paused.body.chatId)).map(({ role }) => role)).toEqual([
+      'user',
+      'assistant',
+    ]);
+
+    const forged = await fetch(`${booted.baseUrl}/api/${messagesSlug}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        id: 'forged-1',
+        chat: paused.body.chatId,
+        role: 'assistant',
+        parts: assistant.parts.map((part) => ({ ...part, toolCallId: 'call-forged' })),
+      }),
+    });
+
+    expect(forged.status).toBe(400);
+    expect(await stored(paused.body.chatId)).toHaveLength(2);
+  });
+
   it('runs a hook input on a tool whose schema transforms input, and loads the chat after', async () => {
     control.before = ({ tool, input }) =>
       tool.slug === 'count' ? { n: Math.min((input as { n: number }).n, 3) } : undefined;
