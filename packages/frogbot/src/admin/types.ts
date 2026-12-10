@@ -174,6 +174,25 @@ export interface RootAdminConfig {
     faviconUrl?: string | false;
   };
   dashboard?: DashboardConfig;
+  /**
+   * Dates: the date-fns pattern every view writes a date field in when the field sets no
+   * `admin.date.displayFormat`, such as `'dd/MM/yyyy'`. Unset, views write FrogBot's short form:
+   * "Today" and "Tomorrow" for near days, "Dec 11" otherwise. The calendar's own labels don't use it.
+   */
+  dateFormat?: string;
+  /**
+   * Dates: the time zones a date field with `timezone: true` offers, and the zone admin pages
+   * render dates in before the browser has reported the viewer's own.
+   */
+  timezones?: NonNullable<PayloadConfig['admin']>['timezones'];
+  /**
+   * Dates: the first day of the week, `0` for Sunday to `6` for Saturday, for every calendar,
+   * timeline and date picker FrogBot renders. A field's `admin.date.overrides.calendarStartDay`
+   * still wins for that field's picker.
+   *
+   * @default the admin language's first day of the week
+   */
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   importMap?: {
     /** Regenerate the admin import map on boot. */
     autoGenerate?: boolean;

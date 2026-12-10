@@ -84,7 +84,7 @@ vi.mock('@payloadcms/ui', async () => {
         () => mocks.stepNav.value,
       ),
     }),
-    useTranslation: () => ({ i18n: { language: 'en' } }),
+    useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   };
 });
 
@@ -515,7 +515,10 @@ describe('ChatViewClient', () => {
     props.onError(new Error('The AI provider rejected the API key.'));
 
     expect(props.errorContent).toBe(false);
-    expect(mocks.toastError).toHaveBeenCalledWith('The AI provider rejected the API key.');
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      'The AI provider rejected the API key.',
+      expect.anything(),
+    );
   });
 
   it('shows the model selector for a single-model agent with reasoning levels', async () => {

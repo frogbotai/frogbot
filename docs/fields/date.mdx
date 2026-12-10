@@ -54,7 +54,7 @@ Date fields support the standard [field admin options](/fields/overview#admin-op
 | --- | --- | --- | --- |
 | `placeholder` | `string \| Record<string, string>` | — | Placeholder text. Use an object keyed by language code for translations. |
 | `date.pickerAppearance` | `'default' \| 'dayAndTime' \| 'dayOnly' \| 'timeOnly' \| 'monthOnly'` | `'default'` | Picker style. `default` and `dayOnly` pick a day, `dayAndTime` adds a time list, `timeOnly` shows only the time list, and `monthOnly` picks a month. |
-| `date.displayFormat` | `string` | Depends on `pickerAppearance` | Unicode date format for the picker input and list cells. Defaults to `MM/dd/yyyy` (`default`), `MMM d, yyy h:mm a` (`dayAndTime`), `h:mm a` (`timeOnly`), `MMM dd` (`dayOnly`), or `MMMM` (`monthOnly`). |
+| `date.displayFormat` | `string` | The root `admin.dateFormat`, else FrogBot's short form | Unicode date format for the picker input and every view. See [Display format and picker appearance](#display-format-and-picker-appearance). |
 | `date.monthsToShow` | `1 \| 2` | `1` | Number of months shown side by side. Day pickers only. |
 | `date.minDate` | `Date` | — | Earliest selectable date. Day and month pickers only. |
 | `date.maxDate` | `Date` | — | Latest selectable date. Day and month pickers only. |
@@ -62,13 +62,13 @@ Date fields support the standard [field admin options](/fields/overview#admin-op
 | `date.maxTime` | `Date` | — | Latest selectable time. Time pickers only. |
 | `date.timeIntervals` | `number` | `30` | Minutes between entries in the time list. Time pickers only. |
 | `date.timeFormat` | `string` | `'h:mm aa'` | Format of entries in the time list. Time pickers only. |
-| `date.overrides` | `DatePickerProps` | — | Extra `react-datepicker` props merged over the generated ones. |
+| `date.overrides` | `DatePickerProps` | — | Extra `react-datepicker` props merged over the generated ones. `calendarStartDay` here wins over the root `admin.weekStartsOn` for this field's picker. |
 
 Picker appearance and display format affect only the admin UI. The complete value is stored as an ISO date string.
 
 ### Display format and picker appearance
 
-`displayFormat` accepts a Unicode date format and controls the value shown in the picker input and admin cells. `pickerAppearance` controls whether the picker displays a day and time, day, time, or month. If only `pickerAppearance` is set, the admin panel uses a matching display format.
+`displayFormat` accepts a Unicode date format and controls the value shown in the picker input and in every view: list cells, board cards, dashboard rows and the record panel. Without it, views use the root `admin.dateFormat` when the app sets one, then FrogBot's short form ("Today", "Dec 11", "Dec 11, 2 PM"); see [Dates](/admin/overview#dates). `pickerAppearance` controls whether the picker displays a day and time, day, time, or month, and whether FrogBot's short form adds the time.
 
 ## Example
 

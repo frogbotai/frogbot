@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { setPath } from '../../views/cells.js';
 import { DoneCheck } from '../../views/records/DoneCheck.client.js';
 import { isRecordDone } from '../../views/records/state.js';
 import { useToggleDone } from '../../views/records/useRecordState.js';
@@ -21,7 +22,7 @@ export function RowDoneCheck({
   useAsDone: string;
 }) {
   const [done, setDone] = useState(initial);
-  const { saving, toggle } = useToggleDone<Record<string, unknown> & { id: number | string }>({
+  const { isDone, toggle } = useToggleDone<Record<string, unknown> & { id: number | string }>({
     collectionSlug,
     onSaved: (doc) => setDone(isRecordDone(doc, useAsDone)),
     useAsDone,
@@ -29,8 +30,8 @@ export function RowDoneCheck({
 
   return (
     <DoneCheck
-      disabled={disabled || saving}
-      done={done}
+      disabled={disabled}
+      done={isDone({ id, ...setPath(useAsDone, done) })}
       onToggle={(next) => void toggle({ id }, next)}
     />
   );

@@ -11,6 +11,7 @@ type SampleProject = {
     title: string;
     description?: string;
     status: TaskStatus;
+    priority?: 'low' | 'medium' | 'high';
     startInDays?: number;
     dueInDays?: number;
     subtasks?: Array<{
@@ -39,6 +40,7 @@ const PROJECTS: SampleProject[] = [
       },
       {
         title: 'Design the pricing page',
+        priority: 'medium',
         description:
           'Lay out the three plans side by side, with a short FAQ under them.',
         status: 'in-review',
@@ -63,12 +65,14 @@ const PROJECTS: SampleProject[] = [
       },
       {
         title: 'Move the blog to the new layout',
+        priority: 'low',
         status: 'in-progress',
         startInDays: -1,
         dueInDays: 6,
       },
       {
         title: 'Set up redirects from the old URLs',
+        priority: 'high',
         status: 'todo',
         startInDays: 7,
         dueInDays: 10,
@@ -90,18 +94,21 @@ const PROJECTS: SampleProject[] = [
       },
       {
         title: 'Add push notifications',
+        priority: 'high',
         status: 'in-progress',
         startInDays: -3,
         dueInDays: 4,
       },
       {
         title: 'Invite the first beta testers',
+        priority: 'medium',
         status: 'todo',
         startInDays: 8,
         dueInDays: 12,
       },
       {
         title: 'Fix the offline sync crash',
+        priority: 'high',
         status: 'in-review',
         startInDays: -2,
         dueInDays: 1,
@@ -123,6 +130,7 @@ const PROJECTS: SampleProject[] = [
       },
       {
         title: 'Write the escalation guide',
+        priority: 'low',
         status: 'todo',
         startInDays: 9,
         dueInDays: 21,
@@ -162,9 +170,16 @@ function paragraph(text: string) {
 }
 
 function daysFrom(today: Date, days: number | undefined): string | undefined {
-  return days === undefined
-    ? undefined
-    : new Date(today.getTime() + days * DAY).toISOString();
+  if (days === undefined) return undefined;
+
+  const noon = Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate(),
+    12,
+  );
+
+  return new Date(noon + days * DAY).toISOString();
 }
 
 /** Whether the app already has the starter's records; Seed only fills an empty app. */

@@ -26,6 +26,8 @@ export type RangeRecords<T> = {
   /** When the range is empty with no search or filters: when the next record starts. */
   next?: string;
   rows: T[];
+  /** When the limit cut the rows: how many records match the range in all. */
+  total?: number;
   truncated: boolean;
 };
 
@@ -44,6 +46,8 @@ export type UseRangeRecordsProps<T extends Dated> = {
   rangeWhere: (range: RecordRange) => Record<string, unknown>;
   /** The collection's lexical search index, ORed into search as ranked matches. */
   searchIndex?: string;
+  /** The order rows load in, as fields joined by commas with `-` for descending; ties go by `start`. */
+  sort?: string;
   /** The start date's path, used to find the next record after an empty range. */
   start: string;
 };
@@ -76,6 +80,7 @@ export function useRangeRecords<T extends Dated>({
   range,
   rangeWhere,
   searchIndex,
+  sort,
   start,
 }: UseRangeRecordsProps<T>): RangeRecordsResult<T> {
   const { config, getEntityConfig } = useConfig();
@@ -87,6 +92,7 @@ export function useRangeRecords<T extends Dated>({
     filter ?? null,
     query.where ?? null,
     query.search ?? '',
+    sort ?? null,
   ]);
 
   const fetchDocs = (query: Record<string, unknown>, signal: AbortSignal) =>
@@ -120,6 +126,11 @@ export function useRangeRecords<T extends Dated>({
     return { hasAny: any, next: undefined };
   };
 
+  const countRange = (where: Record<string, unknown>, signal: AbortSignal) =>
+    fetchDocs({ depth: 0, limit: 1, select: { id: true }, where }, signal)
+      .then((found) => found.totalDocs)
+      .catch(() => undefined);
+
   const loadRange =
     (target: RecordRange, prefetching = false) =>
     async (signal: AbortSignal): Promise<RangeRecords<T>> => {
@@ -131,12 +142,17 @@ export function useRangeRecords<T extends Dated>({
         signal,
       });
 
+      const where = { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) };
       const result = await fetchDocs(
         {
           depth: 1,
           limit,
           pagination: false,
-          where: { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) },
+          sort:
+            sort && !sort.split(',').some((key) => key.replace(/^-/, '') === start)
+              ? `${sort},${start}`
+              : sort,
+          where,
         },
         signal,
       );
@@ -146,12 +162,15 @@ export function useRangeRecords<T extends Dated>({
       const quiet = !searchWhere && !hasActiveFilters;
       const empty = !rows.some((row) => overlaps(row, shown));
 
+      const truncated =
+        (result.totalDocs ?? result.docs.length) > result.docs.length ||
+        result.docs.length >= limit;
+
       return {
         ...(empty && quiet && !prefetching ? await findNext(shown.end, signal) : {}),
         rows,
-        truncated:
-          (result.totalDocs ?? result.docs.length) > result.docs.length ||
-          result.docs.length >= limit,
+        ...(truncated && !prefetching ? { total: await countRange(where, signal) } : {}),
+        truncated,
       };
     };
 

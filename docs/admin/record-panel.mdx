@@ -3,7 +3,7 @@ title: Record panel
 description: Open a record beside any collection view, with its edit form.
 ---
 
-Clicking a row in the list, a card on a board, an event on a calendar or a record link in a custom view opens the record in a panel beside the view. The panel is the edit page's own form, so every field type, hook, validation rule and access rule works as it does on the edit page. Clicking another record switches the panel to it.
+Clicking a row in the list, a card on a board, an event on a calendar or a record link in a custom view opens the record in a panel beside the view. The panel is the edit page's own form, so every field type, hook, validation rule and access rule works as it does on the edit page. Clicking another record switches the panel to it. Clicking the open card, event or bar again closes the panel; in an editable list a second click on a row edits the cell instead. The open record is marked the same way in every view, with a ring and a light tint, and screen readers hear it as the current one (`aria-current`).
 
 The panel is on for every collection. Set `admin.panel: false` to open records on their edit page instead.
 
@@ -27,15 +27,27 @@ export const Tasks: CollectionConfig = {
 
 From the top, the panel shows:
 
-1. The header, one bar pinned to the top, the same bar every side panel uses. On the right, always in this order: a status slot, a ••• menu, open full page and close (✕). The status slot shows one thing: **Unsaved** and **Save** while a collection without autosave has unsaved edits (and **Save** on a new record), otherwise **Saved** for drafts autosave. A saved record of a collection with [`useAsDone`](/configuration/collections#admin-options) leads the bar on the left with **Mark complete**, as in Asana. It saves at once, with no toast, and reads **Completed** in green. It shrinks to a check circle once the body's title scrolls under the header, and below 480 px wide. The menu holds copy link, duplicate, create new, your `actions`, the last saved time and delete in red. On the left the header never repeats what you can see: nothing at rest, since the view behind the panel already names the collection (also after a reload or a shared link), and a back link (`‹ Budget feature`) when the record was opened from inside the panel, or, opened from the view, when it sits under another record through a [join to the collection itself](#related-records), such as a subtask under its task. The back link shows the parent's whole title when there is room. The title joins it once the body's title scrolls under the header, and then the back link takes at most about half the space. At narrow widths the back link and title truncate; the buttons never wrap.
+1. The header, one bar pinned to the top, the same bar every side panel uses. On the right, always in this order: a status slot, a ••• menu, open full page and close (✕). The status slot holds the save buttons the collection's [save mode](#saving) gives, with an **Unsaved**, **Saving…** or **Saved** marker. A saved record of a collection with [`useAsDone`](/configuration/collections#admin-options) leads the bar on the left with **Mark complete**, as in Asana. It saves at once and reads **Completed** in green; marking a record complete shows **Task completed · Undo**. It shrinks to a check circle once the body's title scrolls under the header, and below 480 px wide. The menu holds copy link, duplicate, create new, your `actions`, the last saved time and delete in red. On the left the header never repeats what you can see: nothing at rest, since the view behind the panel already names the collection (also after a reload or a shared link), and a back link (`‹ Budget feature`) when the record was opened from inside the panel, or, opened from the view, when it sits under another record through a [join to the collection itself](#related-records), such as a subtask under its task. The back link shows the parent's whole title when there is room. The title joins it once the body's title scrolls under the header, and then the back link takes at most about half the space. At narrow widths the back link and title truncate; the buttons never wrap.
 2. The `useAsTitle` field as a large heading you edit in place, wrapping onto more lines rather than cutting off. It needs a text, textarea or email field. Without one, the header always shows the title.
 3. Your `beforeFields` components.
-4. The `properties` fields as label and value rows. Values read flat, with no input border: hovering or focusing one gives it a rounded fill, and selects and relationships show their chevron. A click opens the input or picker, and an invalid value keeps its red border, though no field is marked required. Labels stay beside their values at every width. A date shows as "Nov 24", with the year only when it isn't this year, unless the field sets its own `displayFormat` or picks a time. An empty value shows the field's `admin.placeholder`, such as "No due date", and `admin.allowEdit: false` on a relationship drops its edit pencil. The edit page and the fields below keep their usual inputs.
-5. Every other field, in config order. No field appears twice: the `useAsTitle` field, the `properties` and the `useAsDone` checkbox, which the header's Mark complete edits, are left out here. Fields with `admin.hidden` or a `condition` that fails don't show, as on the edit page. A textarea reads as flat text that becomes an input on click, and grows with its text. A join to the collection itself, such as subtasks, shows as a section: see [Related records](#related-records). An upload field shows as a section too: see [Attachments](#attachments).
+4. The property rows: the `properties` fields first, in order, then every other short field in config order. Short fields are selects, radios, relationships, dates, numbers, checkboxes, emails, one-line text, and uploads to more than one collection. These stay in the body instead: a field inside tabs, a field, row, collapsible or group with its own `Field` component (unless you pin the field in `properties`), the fields of a read-only row, collapsible or group, and system fields such as `_status`. Past eight of those other fields, the rest wait behind **Show N more fields**, which each user's choice keeps open per collection, and which opens by itself when one of them has an error and stays open after it's fixed.
+
+   Rows are 36 px tall (44 px on touch screens), with no gap between them. The labels share one column sized to the longest label, from 88 to 140 px, and a longer label ends in "…" and shows in full as its tooltip. In a panel narrower than 420 px the label column is 96 px. Values read flat, with no input border: hovering or focusing one gives it a rounded fill, and selects and relationships show their chevron, which takes no room at rest. A click opens the input or picker, and an invalid value keeps its red border, though no field is marked required. A single select, a radio and a date open the same menu as their list cell. Options with colors show as the same pill the board and list use, in the row and in the menu, with a check on the current one; typing filters, Enter picks, and an optional field lists **No value** last. A select with `hasMany` shows its values as pills too. A date shows short, "Nov 24" or "Nov 24, 2:30 PM" for a `dayAndTime` field, with the year only when it isn't this year, unless the field sets its own `displayFormat` or the app sets `admin.dateFormat` ([Dates](/admin/overview#dates)), and its picker starts the week on `admin.weekStartsOn`. An empty value shows the field's `admin.placeholder`, such as "No due date", and `admin.allowEdit: false` on a relationship drops its edit pencil. The edit page keeps its usual inputs.
+
+   People get a picker built for the panel:
+
+   | Row | At rest | Picker |
+   | --- | --- | --- |
+   | Person: a single relationship to an auth collection, or any single relationship with `admin: { custom: { frogbot: { person: true } } }` | Avatar and name | Search by name and email on the server, within the field's `filterOptions`, and by name alone when you can't read email; you come first, marked "(you)"; a check on the current person. An empty value offers **Assign to me** when `filterOptions` lets you in. |
+
+   When a view of the collection names a `start` and an `end` field, such as a calendar or timeline, the panel keeps the pair in order: moving the start past the end moves the end by as much, so the length stays, and setting the end before the start swaps them. A relationship to many people, or to several collections, keeps the standard relationship input.
+5. The long fields, in config order: textareas, rich text, JSON, code, arrays, blocks, joins and uploads. No field appears twice: the `useAsTitle` field, the rows and the `useAsDone` checkbox, which the header's Mark complete edits, are left out here, and so is a row, collapsible or group left with no fields. Fields with `admin.hidden` or a `condition` that fails don't show, as on the edit page. A textarea reads as flat text that becomes an input on click, and grows with its text. A join to the collection itself, such as subtasks, shows as a section: see [Related records](#related-records). An upload field to one collection shows as a section too: see [Attachments](#attachments).
 6. Your `afterFields` components.
 7. Your `footer` components, pinned under the scrolling body.
 
-The menu hides what the user can't do. Delete asks first, and moves the record to the trash when the collection has `trash`.
+The menu hides what the user can't do. Where the collection has `trash`, delete moves the record to the trash at once, with no dialog, and shows **Task deleted · Undo**; Undo puts it back where it was and reopens it. Without `trash`, delete is permanent, so it asks first and can't be undone. Duplicate shows **Task duplicated · Undo**, which removes the copy and returns to the original if the panel still shows the copy, asking first when it has unsaved edits.
+
+Undo toasts last 5 seconds and pause while the pointer is over them. Changes of one kind in one view merge into one toast, such as **3 tasks deleted · Undo**, which undoes all of them, including two changes to one record; different kinds stack. If some can't be undone, a record changed since says so, and the rest offer Retry. Esc never closes an undo toast. Moves, resizes and inline edits in the board, calendar, timeline and list offer the same toast.
 
 A replaced `Header` keeps the title in the body. Esc closes the panel unless a menu, picker or dialog inside it is open.
 
@@ -47,8 +59,9 @@ Settings go in `admin.panel`, React components in `admin.components.panel`, the 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `properties` | `string[]` | Sidebar fields | Fields in the property list under the title, in order. Names or dot paths of top-level, group or named tab fields. The default is the fields with `admin.position: 'sidebar'`, in config order. Startup fails when an entry names no field. |
-| `width` | `number` | `560` | Starting width in px, from 400 to 960. Users drag the panel's left edge between 400 and 960 px, and the width they pick is saved per user and collection in their preferences (`collection-<slug>-panel`). |
+| `properties` | `string[]` | Sidebar fields | Fields pinned first in the property rows under the title, in order. Names or dot paths of top-level, group or named tab fields. The default is the fields with `admin.position: 'sidebar'`, in config order. Startup fails when an entry names no field. |
+| `hidden` | `string[]` | `[]` | Fields left off the panel, rows and sections alike, such as internal fields people edit only on the full page, which still shows them. Top-level field names or dot paths. Startup fails in development when an entry names no field or is also in `properties`. For a different panel altogether, use `components.panel.Component`. |
+| `width` | `number` | `560` | Starting width in px, from 400 to 960. Users drag the panel's left edge between 400 and 960 px, and the width they pick is saved per user and collection in their preferences (`collection-<slug>-panel`). A double click on the edge goes back to this width, and a single click without a drag changes nothing. The panel always leaves the view 360 px: a saved width wider than that shows narrower, and the saved value is kept. |
 
 ## Components
 
@@ -123,7 +136,22 @@ export function SubtaskLink({ id, title }: { id: string; title: string }) {
 }
 ```
 
-The back link asks before throwing away unsaved edits, and skips records deleted meanwhile. The chain lives in memory only: opening a record from the view, closing, opening the full page or deleting clears it, and a reload or shared link starts without a back link. The browser's Back button leaves the view, as before.
+The back link asks before throwing away unsaved edits, and skips records deleted meanwhile. The chain lives in memory only: opening a record from the view, closing, opening the full page or deleting clears it, and a reload or shared link starts without a back link. The browser's Back button leaves the view, except on a phone, where it closes the sheet.
+
+Inside the panel, `useRecordPanel()` speaks for the record on top: `collectionSlug` is its collection, and `open` and `create` default to it. Pass `collection` to open a record of another collection:
+
+```tsx
+open(project.id, { collection: 'projects', from: 'panel' })
+```
+
+| Rule | Behavior |
+| --- | --- |
+| Depth | The back link steps through at most 5 records; the oldest drops off. |
+| Already in the chain | Opening a record you came from goes back to it instead of stacking it twice. |
+| Already on top | Opening the record on top does nothing. |
+| No panel | A collection with `panel: false` opens the record's edit page, after the unsaved-edits check. |
+| No read access | Relationship chips show no arrow. `open` goes to the edit page, which says the record can't be shown. |
+| Width | The panel keeps the width saved for the view's collection. Each record uses its own collection's title, properties and components. |
 
 ## Related records
 
@@ -149,6 +177,15 @@ export const Tasks: CollectionConfig = {
 - On a new record the section waits for the first save, like the join on the edit page.
 
 The edit page keeps the usual join table, and so do joins to other collections and joins that set their own `admin.components.Field`.
+
+### Relationship chips
+
+In the panel, the arrow on a [relationship](/fields/relationship) chip, such as a task's **Deal**, opens that record over the current one, with a back link to the task. It follows the rules in [Opening a record from inside the panel](#opening-a-record-from-inside-the-panel). A click on the chip's label still opens the picker; a read-only field opens the record from the whole chip.
+
+- `admin.allowEdit: false` on the field hides the arrow, as on the edit page.
+- A user who can't read the related collection sees no arrow.
+- Cmd, Ctrl or Shift-click, or a middle click, opens the edit page in a new tab.
+- Relationship fields inside arrays and blocks keep opening the record in a drawer.
 
 ## Attachments
 
@@ -199,9 +236,25 @@ admin: {
 
 ## Saving
 
-The panel saves the way the edit page does: the **Save** button or Cmd/Ctrl-S, or autosave when the collection has `versions.drafts.autosave`, which hides **Save**. A save updates the record's card, row or event; unsaved values never show on it. Switching records, `j` and `k`, closing, Esc and clicking outside ask before throwing away unsaved edits.
+The panel saves exactly like the collection's edit page. Its `versions` config decides, with no panel setting:
 
-Custom views hear about saves and deletes with `useRecordPanelEvents`:
+| Collection config | Header | Leaving with edits |
+| --- | --- | --- |
+| No drafts (default) | **Save**, with **Unsaved** while the form has edits | asks "Leave without saving?" |
+| `versions: { drafts: true }` | **Save draft** and **Publish**, with **Unsaved**, and **Draft** or **Changed** while the draft differs from the published record | asks "Leave without saving?" |
+| `versions: { drafts: { autosave: true } }` | **Publish** (plus **Save draft** with `autosave.showSaveDraftButton`), with **Saving…** then **Saved** as you type | saves the pending edit first, never asks |
+
+Each button presses the edit view's own button, so validation, hooks and Cmd/Ctrl-S work as on the edit page. **Mark complete** on a drafts collection saves a draft and never publishes. A save updates the record's card, row or event; unsaved values never show on it. Switching records, `j` and `k`, closing, Esc and clicking outside count as leaving.
+
+Custom views hear about the panel with `useRecordPanelEvents`. Each event has a `type`:
+
+| `type`    | When                                        | Carries                                       |
+| --------- | ------------------------------------------- | --------------------------------------------- |
+| `saved`   | a create or update saved                    | `doc`, and `operation` (`create` or `update`) |
+| `deleted` | the record was deleted                      | `id`                                          |
+| `closed`  | the panel closed without saving or deleting | `mode` (`create` or `edit`)                   |
+
+A view that drew something for the panel, such as a placeholder for a record being created, removes it on `closed`.
 
 ```tsx
 'use client'
@@ -215,7 +268,7 @@ export function TaskStrip({ initial }: { initial: Task[] }) {
   useRecordPanelEvents((event) => {
     if (event.type === 'deleted') {
       setTasks((current) => current.filter((task) => task.id !== event.id))
-    } else {
+    } else if (event.type === 'saved') {
       setTasks((current) => current.map((task) => (task.id === event.doc.id ? event.doc : task)))
     }
   })
@@ -226,11 +279,34 @@ export function TaskStrip({ initial }: { initial: Task[] }) {
 
 ## Behavior
 
-- The open record is `?record=<id>` on every view. Reload, Back and shared links reopen it. Opening or switching a record replaces the history entry, so Back doesn't step through each record.
+- The open record is `?record=<id>` on every view, or `?record=<collection>:<id>` for a related record of another collection, such as `?record=deals:42`. Reload, Back and shared links reopen it. Opening or switching a record replaces the history entry, so Back doesn't step through each record.
+- While a related record of another collection is on top, no record of the view is highlighted, `j` and `k` do nothing, and its saves and deletes don't change the view, since its ids can match the view's records.
 - Cmd, Ctrl or Shift-click, or a middle click, opens the record's edit page in a new tab.
+- Esc while typing in a field of the panel leaves the field and keeps its value; the next Esc closes the panel. Esc in a field of the view, such as a cell editor, stays with that field, and an open picker, menu or dialog takes Esc first.
 - Esc, the close button, or a click on the view outside a record closes the panel.
-- `j` opens the next record and `k` the previous one, in the order the view shows them: list rows top to bottom, board columns left to right and their cards top to bottom. Like Esc, they do nothing while you type in a field or a menu, picker or dialog is open, and they ask before throwing away unsaved edits. At the first or last record they do nothing. Each step replaces the history entry, like switching.
-- A record that is missing or the user can't read closes the panel with a not-found message.
-- Below 768 px the panel covers the view.
+- A new record opens with the cursor in its title, and keys typed while the form loads land there. Enter in the title saves a new record and leaves the field of a saved one.
+- A double click on a card, chip, bar or row opens the record with its title selected, and `r` or F2 with focus on the panel selects it too.
+- `j` opens the next record and `k` the previous one, in the order the view shows them: list rows top to bottom, board columns left to right and their cards top to bottom, calendar events by start time, timeline bars band by band. Like Esc, they do nothing while you type in a field or a menu, picker or dialog is open, and they ask before throwing away unsaved edits. At the first or last record they do nothing. Each step replaces the history entry, like switching, and scrolls the record into view.
+- A shared link to a calendar or timeline record dated outside the range on screen moves the view to the record's date.
+- The panel's frame (resize handle, close and open full page) shows at once. A first open that takes longer than 150 ms shows a skeleton in the shape of the panel, with the title the view shows for the record. Switching records keeps the current one on screen, dimmed under a thin progress bar, until the next one arrives.
+- A record that fails to load stays open with **Couldn't load this task**, **Retry** and **Open full page**. A missing record, or one the user can't read, says so with **Close**; one in the collection's trash offers **Restore** to whoever can update it. `?record=` stays in the URL, and `j` and `k` still move on: `j` to the view's first record, `k` to its last.
+- Offline, a banner reads "You're offline. Changes can't be saved." and the record can't be edited until the browser is back online, when a pending autosave saves.
+- The panel pushes the view narrower while the view keeps at least 720 px beside it. Otherwise it floats over the view's right side with a shadow, so the view keeps its full layout and nothing wraps. The switch waits until the room is 50 px past 720, so resizing at the edge doesn't flicker. Clicking the view outside a record still closes it.
+- Below 768 px the panel opens as a sheet that slides up over the dimmed view, 12 px from the top, with a grab handle, ✕ on the left and ••• on the right. Swiping its header down, or its body when nothing in it is scrolled, closes it once the swipe passes 120 px or is fast; a shorter one springs back, and a mostly sideways swipe does nothing. Property values wrap instead of truncating. Back closes it too, since opening a sheet adds a history entry, and like ✕ it saves an autosave edit first or asks before dropping unsaved edits. **Open full page** moves into the ••• menu, and the page behind doesn't scroll.
+- The panel slides in from the right and out again; the view takes back its width once the panel has gone. Opening a record from inside the panel slides it over the one you came from, and the back link slides it away again. Switching records from the view, or with `j` and `k`, fades the body without a slide. With the system's reduce-motion setting on, the panel fades instead of sliding.
+- The panel starts under the page header and keeps its top edge at the top of the window once the page scrolls the header away.
 - With `panel: false`, `?record=<id>` redirects to the record's edit page, so shared links keep working.
 - Create, from a board column or a calendar slot, opens the create form in the panel; the first save switches it to the new record.
+
+## Records in a custom view
+
+A custom view marks each record's element with `data-record-id`, so a click on it keeps the panel open and `j` and `k` reach it. When the DOM order isn't the order people read, as in a calendar grid, `data-record-order` gives each record its place:
+
+```tsx
+<div data-record-id={row.id} data-record-order={index}>
+  {row.title}
+</div>
+```
+
+`open(id, { focus: 'title' })` opens a record with its title selected, as a double click does.
+

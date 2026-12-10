@@ -1,0 +1,40 @@
+{
+  "commit": {
+    "id": "ed899a2f4b50b4370feeea94676502b42383c746",
+    "short_id": "ed899a2f4b5",
+    "title": "Replace sanitize with escape once",
+    "message": "Replace sanitize with escape once\n",
+    "author_name": "Example User",
+    "author_email": "user@example.com",
+    "created_at": "2026-12-01T10:00:00.000Z",
+    "web_url": "https://gitlab.example.com/thedude/gitlab-foss/-/commit/ed899a2f4b50b4370feeea94676502b42383c746"
+  },
+  "commits": [
+    {
+      "id": "ed899a2f4b50b4370feeea94676502b42383c746",
+      "short_id": "ed899a2f4b5",
+      "title": "Replace sanitize with escape once",
+      "message": "Replace sanitize with escape once\n",
+      "author_name": "Example User",
+      "author_email": "user@example.com",
+      "created_at": "2026-12-01T10:00:00.000Z",
+      "web_url": "https://gitlab.example.com/thedude/gitlab-foss/-/commit/ed899a2f4b50b4370feeea94676502b42383c746"
+    }
+  ],
+  "diffs": [
+    {
+      "old_path": "README.md",
+      "new_path": "README.md",
+      "a_mode": "100644",
+      "b_mode": "100644",
+      "diff": "@@ -1 +1 @@\n-Title\n+README\n",
+      "new_file": false,
+      "renamed_file": false,
+      "deleted_file": false,
+      "generated_file": false
+    }
+  ],
+  "compare_timeout": false,
+  "compare_same_ref": false,
+  "web_url": "https://gitlab.example.com/diaspora/diaspora-client/-/compare/main...release-notes"
+}

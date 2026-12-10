@@ -16,16 +16,21 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `label` | `string` | No; defaults to `'Calendar'` | Label on the view's tab. |
 | `icon` | `AdminIcon` | No; `'calendar'` | Icon on the view's tab. |
 | `start` | `string` | Yes | Dot path to the date field used as each event's start. |
-| `end` | `string` | No | Dot path to the date field used as each event's end. Without it, events use the start as their end and can't be resized. |
+| `end` | `string` | No | Dot path to the date field used as each event's end. Without it, events use the start as their end and can't be resized. A record with only an end shows on its end date. |
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
-| `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order. The first mode is the default. |
-| `snap` | `number` | No | Minute interval used when creating, moving, or resizing events. |
-| `defaultFields` | `string[]` | No | Dot paths to fields rendered on each event, in display order. |
+| `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in button order, labelled Day, Week and Month in the admin language. Same key as the [timeline's](/admin/collection-timeline). |
+| `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`; button order doesn't change it. |
+| `snap` | `number` | No; `15` | Minute interval used when creating, moving, or resizing events. Hold Alt (Option) for 5 minutes or Shift for 60 while dragging. |
+| `defaultDuration` | `number` | No; `30` | Minutes an event lasts when created with one click on the time grid: whole minutes, at least `snap`. |
+| `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160; values outside are clamped with a server warning). Hours still grow to fill a tall screen. Each person can zoom from here with ⇧⌘. and ⇧⌘, while the grid has focus (⇧⌘0 resets); the zoom is saved in their preferences and resets when `hourHeight` changes. |
+| `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day shade the hours outside them and open at `start` when today isn't shown. |
+| `defaultFields` | `string[]` | No | Dot paths to fields rendered on each week and day event as one row of values, in display order. Each value's label shows on hover. Month cells show only the time and title. |
 | `filter` | `Where` | No | Invisible base filter applied to every calendar query, as plain data. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial query sort. Prefix a field with `-` for descending order. |
-| `pagination` | `ViewPagination` | No | Accepted for consistency with other views, but calendar views ignore it. Each visible range loads at most 1000 events. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | No; collection access | Controls whether the current user can open the calendar without replacing collection operation access. |
 | `components` | `ViewComponents & CalendarComponents` | No | Configures shared view slots and calendar components. |
+
+Each visible range loads at most 1000 events, so a calendar takes no `pagination`.
 
 ## Calendar components
 
@@ -38,7 +43,8 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `afterView` | `FrogBotComponent[]` | No; `[]` | Renders inside the view frame after the calendar body. |
 | `beforeCalendar` | `FrogBotComponent[]` | No; `[]` | Renders before the calendar. |
 | `afterCalendar` | `FrogBotComponent[]` | No; `[]` | Renders after the calendar. |
-| `Event` | `FrogBotComponent` | No; built-in event | Replaces each event body and receives the document as its `row` prop. |
+| `Event` | `FrogBotComponent` | No; built-in event | Replaces each event body. It receives `CalendarEventProps` from `@frogbotai/ui/admin`: the document as `row`, its `timeLabel` (such as `9 – 9:30a`, or `11p ↦` on a piece that goes on past midnight) and the chip's `layout`: `variant: 'grid'` on timed events in week and day, with `density` (`compact` or `regular`), `lines`, `fieldRows` and `narrow` from the chip's drawn size; `bar` or `line` in the all-day row and month. The chip keeps its position, color, drag, resize and click. |
+| `Loading` | `FrogBotComponent` | No; skeleton events | Replaces the skeleton events while the range's first records load. |
 | `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the grid when the range, search or filters leave nothing to show. The grid stays usable around it. |
 
 ```ts
@@ -70,13 +76,57 @@ export const Pipelines: CollectionConfig = {
 
 The `start` and `end` paths must resolve to date fields. Nested date fields use dot paths such as `schedule.startsAt`.
 
+## Layout
+
+- **Opening:** week and day open with now a third of the way down when today is shown. Otherwise they open half an hour above the earlier of the first event and the start of `workHours` (8 AM without it). The grid moves only when the date or mode changes, never after a drag or a save, and keeps the same time at the top when the window, the zoom or the all-day row changes size.
+- **One scroll area:** the calendar fills the view, and only the hours scroll. Month rows share the height, at least 96 px each.
+- **Overlaps:** overlapping events sit side by side and widen into free space. A later event cascades over a long one only below its title and time. When columns would be narrower than 56 px, the rest fold into a **+N** chip that lists them. A 12 px strip on the right of each day stays free for creating.
+- **Short events** read as one line, `Standup · 9:30a`; taller ones add a time line and a row of field values.
+- **All-day row:** all-day and multi-day events are bars that span their days, at most 4 rows (3 on a calendar narrower than 600 px). A crowded day shows **+N**, which expands the row; **Show less** collapses it, and the choice is saved per user and view.
+- **Month:** each day fits as many one-line events as its height allows, then **+N more** for exactly the hidden ones. Clicking a date opens that day.
+- **Phones and narrow panes:** the layout follows the calendar's own width, so a record panel that narrows it counts too. Below 720 px, week shows 3 days starting at the focused date, the mode reads **3 days**, and ‹ › page by 3 days (the URL still says `mode=week`). Below 560 px the header is one row with the modes in a menu, and the Unscheduled button shows a tray icon with the count. Below 480 px, month shows each day's number with up to three colored dots (**+** for more), and tapping a day lists its events under the grid; day view uses a 44 px hour gutter. Nothing scrolls sideways.
+- **Touch:** hold a chip for 400 ms to move it, or hold empty grid for 400 ms to start creating; a quick swipe scrolls the grid and a quick tap opens the record.
+
+## Creating, moving and resizing
+
+- **Drag to create:** drag on empty time grid to draw a block that shows its time range and length (`9 – 10:30a`, `1 h 30 m`). On release the create panel opens, and a dashed **New task** block holds the place until the panel closes or saves.
+- **Click to create:** one click creates `defaultDuration` minutes (30) at the nearest `snap` step. A click on an empty month or all-day cell creates a whole-day item. When a record panel is open, a click on empty grid only closes it.
+- **Move and resize:** the block under the pointer shows the new range while you drag, and a resize shows the moving edge's time beside it. A chip stays where you grabbed it, so grabbing its middle keeps the pointer at its middle.
+- **Edges:** while you create, move or resize, the grid scrolls when the pointer nears its top or bottom, faster the closer it gets. Hold a moved chip at the left or right side of the days for a moment to page to the previous or next week (or month), and keep dragging there.
+- **Stretch multi-day items:** drag either end of a bar in month view or the all-day row to change its days. It snaps to whole days, keeps at least one, and shows the new range (`Dec 7 – 11 · 5 days`). Timed values keep their time of day; date-only values stay date-only. Bars have handles only when the view has an `end` field.
+- **Snap keys:** hold Alt (Option) for 5-minute steps or Shift for 1-hour steps while dragging.
+- **Cancel:** Esc, switching windows or tabs, or resizing the window drops the drag without saving. Dropping a chip on its own place saves nothing.
+- **Now:** a red line with the time marks now on today, and a faint line crosses the other days of the week.
+- **Colors:** events are tinted with their option color; events that have ended are dimmer, and the open record has an outline.
+
+## Unscheduled records
+
+Records with no start date and no end date can't be placed on the grid. When any match the view's filter, the current filters and the search, the header shows **Unscheduled (N)**, counted up to 99 and then shown as 99+. There's no option for it.
+
+| Action | Result |
+| --- | --- |
+| Click **Unscheduled (N)** | Opens a 280px tray on the right; the grid narrows to make room. |
+| Click a row, or focus it and press Enter | Opens the record in the record panel. |
+| Drag a row onto a week or day time slot | Starts it at the time under the pointer, snapped to `snap`, for `defaultDuration` minutes. A dashed block with its title shows where it lands. |
+| Drag a row onto an all-day or month cell | Gives it that whole day (noon UTC for a date-only field). |
+| **Undo** on the toast | Clears the dates, so the record returns to the tray. |
+
+- The tray shrinks to a strip while you drag. Press Escape to cancel.
+- A record with only an end date isn't unscheduled: it shows on its end date.
+- There is no button when the start field is required, since no record can be undated, or when the user can't change the date fields.
+- On a phone the tray covers the calendar, and rows open on tap; they can't be dragged.
+
 ## Loading, empty and error states
 
 While events load, the grid shows placeholder blocks. Paging to another range keeps the events that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note in the middle of the grid, which stays usable around it: **Nothing scheduled this week** with a **Next** button to the next event's date, **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**, or **New** when the collection has no records yet. A failed load shows over the grid with **Retry**; a failed refresh keeps the events and shows **Couldn't refresh** above the grid.
 
 ## Time zones and all-day dates
 
-The calendar shows events in the viewer's browser time zone: a meeting saved at `2026-09-06T02:00:00Z` shows at 7pm on September 5 for someone in Los Angeles. An event that crosses midnight shows in every day it touches. Dragging an event to another day in month view, or in the all-day row, keeps its time of day, even across a daylight-saving change.
+The first column of each week follows the root [`admin.weekStartsOn`](/admin/overview#dates), else the admin language. Date fields shown on an event follow the app's [date settings](/admin/overview#dates); the calendar's own time and date labels use fixed, locale-aware forms, and `components.Event` replaces them.
+
+The calendar shows events in the viewer's browser time zone: a meeting saved at `2026-09-06T02:00:00Z` shows at 7pm on September 5 for someone in Los Angeles. The corner above the hours names the zone (`PST`, `GMT+1`; hover for the full name), and on a week when the clocks change it shows both (`PDT → PST`). When the computer's zone changes while the calendar is open, it redraws in the new zone when the window gets focus and says **Times now shown in {zone}**. There is no time zone setting: a date field's own [`timezone`](https://payloadcms.com/docs/fields/date) option keeps the zone a value was saved in.
+
+Daylight saving follows the wall clock: a time that doesn't exist on a spring-forward day (2:30 AM in New York on March 8) moves forward to 3:30 AM, a repeated time on a fall-back day means its first occurrence, and an event that crosses the change keeps its real length (`1:30 EDT – 1:15 EST`). An event that crosses midnight shows in every day it touches. Dragging an event to another day in month view, or in the all-day row, keeps its time of day, even across a daylight-saving change.
 
 The `start` field's `pickerAppearance` decides how the calendar reads it:
 
@@ -93,6 +143,6 @@ Calendar queries are limited to the visible range and include the collection vie
 
 Dragging or resizing an event performs a normal collection update, including access checks, validation, and hooks. When a day has more events than fit in month view, **+N more** opens a list of all of them. Creating a range opens the document drawer with the configured date fields prefilled. Users without update access can view events but cannot move or resize them.
 
-The selected mode, date, event fields, filters and sort are saved per user and view. URL values take precedence over saved preferences, which take precedence over the configured defaults. **Reset to default** in the view menu clears the saved filters, sort and fields.
+The selected mode, event fields, filters, sort, zoom and the all-day row's expansion are saved per user and view. The calendar always opens on today unless the URL has a `date`. URL values take precedence over saved preferences, which take precedence over the configured defaults. On a phone, or in any view narrower than 560 px when the page loads, the calendar opens on Day when `modes` includes it and neither the URL nor an open record says otherwise. That automatic Day isn't saved, so a desktop keeps opening on your last mode; a Day you pick yourself is saved like any other mode. **Reset to default** in the view menu clears the saved filters, sort and fields.
 
-With the collection's [`admin.useAsDone`](/configuration/collections#done-records) set, done events show a green check and a muted title. The event open in the document drawer shows the shared selected style.
+With the collection's [`admin.useAsDone`](/configuration/collections#done-records) set, done events show a green check and a dimmed, struck-through title. The event open in the document drawer shows the shared selected style.

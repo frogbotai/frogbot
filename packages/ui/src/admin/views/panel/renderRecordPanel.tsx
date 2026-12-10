@@ -10,11 +10,12 @@ import {
   type SanitizedCollectionConfig,
   type ServerFunction,
 } from 'payload';
-import { isReactServerComponentOrFunction } from 'payload/shared';
+import { hasAutosaveEnabled, isReactServerComponentOrFunction } from 'payload/shared';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { getPanelComponents } from './config.js';
 import { PanelJoinField } from './PanelJoinField.client.js';
+import { PanelRelationshipLinks } from './PanelRelationshipLinks.client.js';
 import { PanelBridge, PanelClientSlot, PanelFooter, PanelHeader } from './PanelSlots.client.js';
 import { PanelUploadField } from './PanelUploadField.client.js';
 import { RecordPanelHeader } from './RecordPanelHeader.client.js';
@@ -33,7 +34,14 @@ export type RenderRecordPanelArgs = {
 };
 
 export type RenderRecordPanelResult =
-  { notFound: true } | { data: Data; notFound?: false; Panel: ReactNode };
+  | { notFound: true; trashed?: boolean }
+  | {
+      /** The draft Payload created on opening a new record of an autosave collection. */
+      created?: number | string;
+      data: Data;
+      notFound?: false;
+      Panel: ReactNode;
+    };
 
 type Slot = PayloadComponent | PayloadComponent[] | undefined;
 
@@ -150,8 +158,11 @@ function withSlots(
  * too, and is portalled under the scrolling body. Joins to the panel's own collection render as
  * `PanelJoinField`, and upload fields as `PanelUploadField`, through the form state's
  * `customComponents`, which Payload renders before its own field; the edit page and drawers never
- * pass through here, so they keep Payload's join table and upload box. A
- * missing or unreadable record comes back as `notFound`.
+ * pass through here, so they keep Payload's join table and upload box. A relationship chip's open
+ * button pushes the related record onto the panel's stack (`PanelRelationshipLinks`). A
+ * missing or unreadable record comes back as `notFound`, with `trashed` when the reader can still
+ * read it in the collection's trash. A new record of an autosave collection comes back as
+ * `created`, the id of the draft Payload creates on open.
  */
 export const renderRecordPanelHandler: ServerFunction<
   RenderRecordPanelArgs,
@@ -166,19 +177,31 @@ export const renderRecordPanelHandler: ServerFunction<
   await canAccessAdmin({ req });
 
   if (id !== undefined) {
-    const doc = await req.payload
-      .findByID({
-        id,
-        collection: collectionSlug,
-        depth: 0,
-        disableErrors: true,
-        overrideAccess: false,
-        req,
-        trash: false,
-      })
-      .catch(() => null);
+    const doc = await req.payload.findByID({
+      id,
+      collection: collectionSlug,
+      depth: 0,
+      disableErrors: true,
+      overrideAccess: false,
+      req,
+      trash: false,
+    });
 
-    if (!doc) return { notFound: true };
+    if (!doc) {
+      const trashed =
+        collection.trash &&
+        (await req.payload.findByID({
+          id,
+          collection: collectionSlug,
+          depth: 0,
+          disableErrors: true,
+          overrideAccess: false,
+          req,
+          trash: true,
+        }));
+
+      return trashed && trashed.deletedAt ? { notFound: true, trashed: true } : { notFound: true };
+    }
 
     id = (doc as Data).id as number | string;
   }
@@ -245,6 +268,7 @@ export const renderRecordPanelHandler: ServerFunction<
   const BeforeFields = (
     <>
       <PanelBridge />
+      <PanelRelationshipLinks />
       <PanelHeader>
         {components.Header ? (
           render(components.Header, 'header')
@@ -269,7 +293,13 @@ export const renderRecordPanelHandler: ServerFunction<
     </>
   );
 
+  const created =
+    id === undefined && hasAutosaveEnabled(collection) && data?.id !== undefined && data.id !== null
+      ? (data.id as number | string)
+      : undefined;
+
   return {
+    created,
     data,
     Panel: withSlots(
       Document,

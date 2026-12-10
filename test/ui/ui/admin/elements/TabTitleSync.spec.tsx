@@ -46,6 +46,10 @@ function Admin({ nav }: { nav: StepNavItem[] }) {
   );
 }
 
+function DashboardMenu() {
+  return <button type="button">Dashboard</button>;
+}
+
 function headChange(change: () => void): Promise<void> {
   return act(() => {
     change();
@@ -93,6 +97,12 @@ describe('TabTitleSync', () => {
     expect(document.title).toBe('Staging deploy - FrogBot');
   });
 
+  it('reads the text of an element label, such as a view title heading', () => {
+    render(<Admin nav={[{ label: <h1 className="list-header__title">Tasks</h1> }]} />);
+
+    expect(document.title).toBe('Tasks - FrogBot');
+  });
+
   it('translates the last label in the current language', () => {
     mocks.language = 'fr';
 
@@ -119,7 +129,7 @@ describe('TabTitleSync', () => {
   });
 
   it.each([
-    ['JSX', [{ label: <span>Reports</span> }]],
+    ['component', [{ label: <DashboardMenu /> }]],
     ['empty', [{ label: '' }]],
     ['whitespace', [{ label: ' \n\t ' }]],
     ['missing', []],
@@ -213,7 +223,7 @@ describe('TabTitleSync', () => {
     expect(document.title).toBe('Current Next title');
   });
 
-  it.each([<span key="jsx">Reports</span>, '', ' \n\t '])(
+  it.each([<DashboardMenu key="menu" />, '', ' \n\t '])(
     'removes an active title for the non-text or blank label %j',
     async (label) => {
       const { rerender } = render(<Admin nav={[{ label: 'Reports' }]} />);

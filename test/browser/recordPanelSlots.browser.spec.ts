@@ -41,16 +41,22 @@ test('panel: false opens rows on the edit page and redirects ?record there', asy
   await expect(panel(page)).toHaveCount(0);
 });
 
-test('a drafts-autosave collection saves without a Save button', async ({ page }) => {
+test('a drafts-autosave collection saves as you type, shows Publish and never asks to leave', async ({
+  page,
+}) => {
   const id = await create(page, 'journal', 'Autosaved entry');
+  const next = await create(page, 'journal', 'Next entry');
 
   await page.goto(`/collections/journal?record=${id}`);
   const title = page.locator('.fb-record-panel-title__input');
+  const marker = page.locator('.fb-record-panel-header__marker');
   await expect(title).toHaveValue('Autosaved entry');
-  await expect(page.locator('.fb-record-panel-header__save')).toHaveCount(0);
-  await expect(page.locator('.fb-record-panel-header__saved')).toHaveText('Saved');
+  await expect(page.locator('.fb-record-panel-header__save--save')).toHaveCount(0);
+  await expect(page.locator('.fb-record-panel-header__save--publish')).toBeVisible();
+  await expect(marker).toHaveText('Saved');
 
   await title.fill('Autosaved entry changed');
+  await expect(marker).toHaveText('Saved');
 
   await expect
     .poll(async () => {
@@ -59,6 +65,90 @@ test('a drafts-autosave collection saves without a Save button', async ({ page }
       return ((await response.json()) as { title?: string }).title;
     })
     .toBe('Autosaved entry changed');
+
+  await title.fill('Typed, then j at once');
+  await page.locator('tbody tr', { hasText: 'Next entry' }).getByRole('link').first().click();
+
+  await expect.poll(() => recordParam(page)).toBe(String(next));
+  await expect(page.locator('#modal-title-fb-record-panel-leave')).toBeHidden();
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/journal/${id}?draft=true`);
+
+      return ((await response.json()) as { title?: string }).title;
+    })
+    .toBe('Typed, then j at once');
+
+  await page.goto(`/collections/journal?record=${id}`);
+  await expect(title).toHaveValue('Typed, then j at once');
+  await page.locator('.fb-record-panel-header__save--publish').click();
+
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/journal/${id}`);
+
+      return ((await response.json()) as { _status?: string })._status;
+    })
+    .toBe('published');
+});
+
+test('a drafts collection shows Save draft and Publish, like the edit page', async ({ page }) => {
+  const id = await create(page, 'briefs', 'Published brief', { _status: 'published' });
+  const published = async () =>
+    ((await (await page.request.get(`/api/briefs/${id}`)).json()) as { title?: string }).title;
+
+  const draft = async () =>
+    (
+      (await (await page.request.get(`/api/briefs/${id}?draft=true`)).json()) as {
+        title?: string;
+      }
+    ).title;
+
+  await page.goto(`/collections/briefs?record=${id}`);
+  const header = page.locator('.fb-record-panel-header');
+  const title = page.locator('.fb-record-panel-title__input');
+  await expect(title).toHaveValue('Published brief');
+  await expect(header.locator('.fb-record-panel-header__save--saveDraft')).toBeDisabled();
+  await expect(header.locator('.fb-record-panel-header__save--publish')).toBeDisabled();
+
+  await title.fill('Draft brief');
+  await expect(header.locator('.fb-record-panel-header__marker')).toHaveText('Unsaved');
+  await header.locator('.fb-record-panel-header__save--saveDraft').click();
+  await expect.poll(draft).toBe('Draft brief');
+  expect(await published()).toBe('Published brief');
+  await expect(header.locator('.fb-record-panel-header__tag')).toBeVisible();
+
+  await header.locator('.fb-record-panel-header__save--publish').click();
+  await expect.poll(published).toBe('Draft brief');
+
+  await title.fill('Unsaved brief');
+  await header.getByRole('button', { exact: true, name: 'Close' }).click();
+  await expect(page.locator('#modal-title-fb-record-panel-leave')).toBeVisible();
+});
+
+test('Mark complete on a drafts collection saves a draft, never a published version', async ({
+  page,
+}) => {
+  const id = await create(page, 'briefs', 'Brief to finish', { _status: 'published' });
+
+  await page.goto(`/collections/briefs?record=${id}`);
+  await expect(page.locator('.fb-record-panel-title__input')).toHaveValue('Brief to finish');
+
+  await page
+    .locator('.fb-record-panel-header')
+    .getByRole('button', { name: 'Mark complete' })
+    .click();
+
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/briefs/${id}?draft=true`);
+
+      return ((await response.json()) as { done?: boolean }).done;
+    })
+    .toBe(true);
+
+  const live = (await (await page.request.get(`/api/briefs/${id}`)).json()) as { done?: boolean };
+  expect(live.done ?? false).toBe(false);
 });
 
 test('renders the actions, beforeFields and afterFields slots in place', async ({ page }) => {
@@ -149,7 +239,7 @@ test('the bar keeps status, more, expand and close in order; the title shows onc
       nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent),
     );
 
-  expect(end).toEqual(['Saved', 'More options', 'Open full page', 'Close']);
+  expect(end).toEqual(['SavedDraftPublish', 'More options', 'Open full page', 'Close']);
   await expect(header.getByRole('button', { name: 'Open full page' })).toHaveCSS('width', '32px');
 
   await page.keyboard.press('Escape');
@@ -262,7 +352,7 @@ test('at 375 px the bar stays one row and the title truncates in it', async ({ p
   expect(await title.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   expect((await header.boundingBox())!.height).toBeLessThan(64);
 
-  for (const name of ['More options', 'Open full page', 'Close']) {
+  for (const name of ['More options', 'Close']) {
     const box = (await header.getByRole('button', { name }).boundingBox())!;
     expect(box.width).toBe(32);
     expect(box.x + box.width).toBeLessThanOrEqual(375);
@@ -270,8 +360,7 @@ test('at 375 px the bar stays one row and the title truncates in it', async ({ p
 
   await page.locator('.fb-record-panel #field-summary').fill('edited');
   await expect(header.locator('.fb-record-panel-header__save')).toBeVisible();
-  await expect(header.locator('.fb-record-panel-header__unsaved')).toBeVisible();
-  await expect(header.locator('.fb-record-panel-header__unsaved-label')).toBeHidden();
+  await expect(header.locator('.fb-record-panel-header__marker')).toHaveText('Unsaved');
   expect((await title.boundingBox())!.width).toBeGreaterThan(30);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

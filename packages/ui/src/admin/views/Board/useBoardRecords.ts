@@ -17,6 +17,7 @@ import {
 } from '../records/useViewRecords.js';
 import { buildViewSearchWhere } from '../records/viewSearch.js';
 import type { BoardRow } from './BoardDocumentCard.js';
+import { mergeColumnPages } from './data.js';
 
 /** One column's paging: the last page loaded, whether more remain, and its load error. */
 export type BoardColumnPaging = { error?: Error; hasMore: boolean; page: number };
@@ -49,6 +50,11 @@ export type BoardRecordsResult = ViewRecords<BoardRecords> & {
   columnStatus: (skeleton: boolean) => Record<string, BoardColumnStatus>;
   /** Loads one column's page: page 1 replaces its cards, later pages append them. */
   fetchColumn: (key: string, page: number) => Promise<void>;
+  /**
+   * Refetches the first page of some columns in parallel after a move and applies them in one
+   * step, so a moved card never shows in two columns or none while they load.
+   */
+  refetchColumns: (keys: string[], movedId?: number | string) => Promise<void>;
   /** No cards loaded and no column failed. */
   isEmpty: boolean;
   rows: BoardRow[];
@@ -80,6 +86,7 @@ export function useBoardRecords({
   const api = config.routes.api;
   const [loadingMore, setLoadingMore] = useState<Record<string, boolean>>({});
   const loads = useRef(0);
+  const refetches = useRef({ columns: new Map<string, number>(), count: 0 });
   const keys = [...columns.map(({ key }) => key), ''];
   const groupKey = (row: BoardRow) => getGroupValueKey(getPath(row, groupBy));
 
@@ -230,6 +237,65 @@ export function useBoardRecords({
     }
   };
 
+  const refetchColumns = async (keys: string[], movedId?: number | string) => {
+    const current = latest.current;
+
+    if (!current) return;
+
+    const { loadId } = current;
+
+    if (loadId !== loads.current) {
+      retry();
+
+      return;
+    }
+
+    const unique = [...new Set(keys)];
+    const token = ++refetches.current.count;
+
+    unique.forEach((key) => refetches.current.columns.set(key, token));
+
+    const fetched = await Promise.all(
+      unique.map((key) =>
+        fetchPage(current.where, key, 1).then(
+          (result) => ({ key, result }),
+          (error: unknown) => ({
+            error: error instanceof Error ? error : new Error(String(error)),
+            key,
+          }),
+        ),
+      ),
+    );
+
+    const results = fetched.filter(({ key }) => refetches.current.columns.get(key) === token);
+
+    if (!results.length) return;
+
+    const pages = results.flatMap((item) =>
+      'result' in item ? [{ docs: item.result.docs, key: item.key }] : [],
+    );
+
+    setData((current) =>
+      current.loadId !== loadId
+        ? current
+        : {
+            ...current,
+            columns: {
+              ...current.columns,
+              ...Object.fromEntries(
+                results.map((item) => [
+                  item.key,
+                  'error' in item
+                    ? { error: item.error, hasMore: false, page: 1 }
+                    : { hasMore: item.result.hasNextPage, page: 1 },
+                ]),
+              ),
+            },
+            rows: mergeColumnPages({ groupKey, movedId, pages, rows: current.rows }),
+          },
+    );
+  };
+
   const fetchLatest = useRef(fetchColumn);
 
   fetchLatest.current = fetchColumn;
@@ -273,6 +339,7 @@ export function useBoardRecords({
     columnStatus,
     fetchColumn,
     isEmpty: rows.length === 0 && failed.length === 0,
+    refetchColumns,
     rows,
     setRows,
   };

@@ -110,4 +110,24 @@ describe('useRangeRecords', () => {
 
     expect(sent.length - beforeIdle).toBe(2);
   });
+
+  it('breaks sort ties by the start date', async () => {
+    collection = [];
+
+    renderHook(() =>
+      useRangeRecords<Row>({
+        collectionSlug: 'tasks',
+        limit: 100,
+        normalize: (doc) => ({ ...doc, id: String(doc.id), start: doc.dueAt }) as Row,
+        range: week('2026-08-23T00:00:00.000Z', '2026-08-30T00:00:00.000Z'),
+        rangeWhere: () => ({ id: { exists: true } }),
+        sort: '-priority',
+        start: 'dueAt',
+      }),
+    );
+
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+
+    expect(sent[0]?.get('sort')).toBe('-priority,dueAt');
+  });
 });

@@ -1,6 +1,12 @@
 import { expect, type Locator, type Page, type Request, test } from '@playwright/test';
 
-import { approvalsSlug, archivesSlug, photosSlug, storiesSlug } from './fixtures/question/shared';
+import {
+  approvalsSlug,
+  archivesSlug,
+  photosSlug,
+  storiesSlug,
+  tasksSlug,
+} from './fixtures/question/shared';
 
 type Story = { _order: string; id: number | string; status?: string | null; title: string };
 
@@ -49,7 +55,13 @@ async function stored(page: Page, slug = storiesSlug) {
   return ((await response.json()) as { docs: Story[] }).docs;
 }
 
-async function drag(page: Page, source: Locator, target: Locator, edge: 'top' | 'middle') {
+async function drag(
+  page: Page,
+  source: Locator,
+  target: Locator,
+  edge: 'top' | 'middle',
+  { settle = true } = {},
+) {
   const from = (await source.boundingBox())!;
   const to = (await target.boundingBox())!;
   const startX = from.x + from.width / 2;
@@ -63,7 +75,14 @@ async function drag(page: Page, source: Locator, target: Locator, edge: 'top' | 
     steps: 12,
   });
 
+  await expect(
+    target.locator(
+      'xpath=ancestor-or-self::*[contains(concat(" ", normalize-space(@class), " "), " frog-board__column ")]',
+    ),
+  ).toHaveClass(/frog-board__column--placing/);
+
   await page.mouse.up();
+  if (settle) await expect(page.locator('.frog-board__overlay')).toHaveCount(0);
 }
 
 const savedPreference = (page: Page) =>
@@ -174,21 +193,31 @@ test('keeps a failed card, rolls back the total and offers the form', async ({ p
   ]);
 });
 
-test('opens the prefilled form when the collection needs more than a title', async ({ page }) => {
+test('asks for a required field on the inline card, then adds the card with it', async ({
+  page,
+}) => {
   await page.goto(`/collections/${approvalsSlug}`);
   await page.getByRole('button', { name: 'Add a card to Doing' }).click();
+  await page.keyboard.type('Budget');
+  await page.keyboard.press('Enter');
 
-  await expect(column(page, 'Doing').locator('.frog-board__inline')).toHaveCount(0);
+  const draft = column(page, 'Doing').locator('.frog-board__inline');
 
-  const panel = page.locator('.fb-record-panel');
+  await expect(draft).toContainText('Add an approver');
+  await expect(count(page, 'Doing')).toHaveText('0');
 
-  await expect(panel.locator('#field-status')).toContainText('Doing');
-  await panel.locator('#field-title').fill('Budget');
-  await panel.locator('#field-approver').fill('Ana');
-  await panel.locator('.fb-record-panel-header__save').click();
+  await draft.getByRole('textbox', { name: 'Approver' }).fill('Ana');
+  await draft.getByRole('textbox', { name: 'Card title' }).press('Enter');
 
   await expect(titles(page, 'Doing')).toHaveText(['Budget']);
   await expect(count(page, 'Doing')).toHaveText('1');
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+
+  const docs = (await stored(page, approvalsSlug)) as (Story & { approver?: string })[];
+
+  expect(docs.map(({ approver, status, title }) => ({ approver, status, title }))).toEqual([
+    { approver: 'Ana', status: 'doing', title: 'Budget' },
+  ]);
 });
 
 const pixel = Buffer.from(
@@ -250,6 +279,23 @@ test('offers no Add without create access', async ({ page }) => {
 
   await expect(column(page, 'Todo')).toBeVisible();
   await expect(page.locator('.frog-board__add')).toHaveCount(0);
+});
+
+test("marks each card's left edge with its color field's option color", async ({ page }) => {
+  await create(page, { status: 'done', title: 'Shipped' }, tasksSlug);
+  await create(page, { status: 'backlog', title: 'Someday' }, tasksSlug);
+  await page.goto(`/collections/${tasksSlug}/board`);
+
+  const card = (title: string) => page.locator('.frog-board__card', { hasText: title });
+  const edge = (title: string) =>
+    card(title).evaluate((element) =>
+      getComputedStyle(element).getPropertyValue('--frog-board-card-edge').trim(),
+    );
+
+  await expect(card('Shipped')).toHaveClass(/frog-board__card--edged/);
+  await expect(card('Someday')).toHaveClass(/frog-board__card--edged/);
+  expect(await edge('Shipped')).not.toBe(await edge('Someday'));
+  await expect(card('Shipped')).toHaveCSS('box-shadow', /inset/);
 });
 
 test('saves a reorder inside a column across a reload', async ({ page }) => {
@@ -470,4 +516,667 @@ test('a slow reply for an earlier keystroke never replaces the current search re
   // eslint-disable-next-line playwright/no-wait-for-timeout -- a reply that must never render has no condition to wait for, so give it time to land
   await page.waitForTimeout(500);
   await expect(titles(page, 'Todo')).toHaveText(['Pricing one']);
+});
+
+function holdSaves(page: Page) {
+  let release = () => {};
+
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  const patches: { done: boolean; status?: unknown }[] = [];
+
+  const ready = page.route(`**/api/${storiesSlug}/*`, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+
+    const entry = {
+      done: false,
+      status: (route.request().postDataJSON() as { status?: unknown }).status,
+    };
+
+    patches.push(entry);
+    await gate;
+    await route.continue();
+    entry.done = true;
+  });
+
+  return { patches, ready, release };
+}
+
+async function watchCard(page: Page, title: string) {
+  await page.evaluate((name) => {
+    const frames: number[] = [];
+
+    (window as unknown as { cardFrames: number[] }).cardFrames = frames;
+
+    const sample = () => {
+      const shown = [...document.querySelectorAll('.frog-board__column')].filter((element) =>
+        [...element.querySelectorAll('.frog-board__card .fb-card__title')].some(
+          (card) => card.textContent === name,
+        ),
+      ).length;
+
+      frames.push(shown);
+      requestAnimationFrame(sample);
+    };
+
+    requestAnimationFrame(sample);
+  }, title);
+}
+
+const cardFrames = (page: Page) =>
+  page.evaluate(() => (window as unknown as { cardFrames: number[] }).cardFrames);
+
+test('a dropped card stays in its new column, never in two or none, while a slow save and refetch run', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Slow' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(titles(page, 'Todo')).toHaveText(['Slow']);
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+
+  await expect(titles(page, 'Done')).toHaveText(['Slow']);
+  await watchCard(page, 'Slow');
+  await expect(titles(page, 'Todo')).toHaveCount(0);
+  await expect(count(page, 'Done')).toHaveText('1');
+
+  const refetched = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/${storiesSlug}`) && response.request().method() === 'POST',
+  );
+
+  saves.release();
+  await refetched;
+  await expect.poll(() => saves.patches.every(({ done }) => done)).toBe(true);
+  await expect(titles(page, 'Done')).toHaveText(['Slow']);
+  expect((await cardFrames(page)).filter((shown) => shown !== 1)).toEqual([]);
+
+  await page.reload();
+  await expect(titles(page, 'Done')).toHaveText(['Slow']);
+});
+
+test('sends one save per card at a time, and the latest move after it', async ({ page }) => {
+  await create(page, { status: 'todo', title: 'Twice' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Doing'), 'middle');
+  await expect(titles(page, 'Doing')).toHaveText(['Twice']);
+  await drag(page, titles(page, 'Doing').first(), column(page, 'Done'), 'middle');
+  await expect(titles(page, 'Done')).toHaveText(['Twice']);
+
+  expect(saves.patches.map(({ status }) => status)).toEqual(['doing']);
+
+  saves.release();
+  await expect.poll(() => saves.patches.map(({ status }) => status)).toEqual(['doing', 'done']);
+  await expect.poll(() => saves.patches.every(({ done }) => done)).toBe(true);
+  await expect(titles(page, 'Done')).toHaveText(['Twice']);
+  await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
+test('a failed save returns the card to its column with the error and Retry', async ({ page }) => {
+  expectedErrors.push(/status of 500/);
+  await create(page, { status: 'todo', title: 'Refused' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  let fail = true;
+
+  await page.route(`**/api/${storiesSlug}/*`, (route) =>
+    route.request().method() === 'PATCH' && fail
+      ? route.fulfill({ json: { errors: [{ message: 'Not today' }] }, status: 500 })
+      : route.fallback(),
+  );
+
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+
+  const toast = page.locator('.payload-toast-item', { hasText: "Couldn't save" });
+
+  await expect(toast).toBeVisible();
+  await expect(titles(page, 'Todo')).toHaveText(['Refused']);
+  await expect(count(page, 'Todo')).toHaveText('1');
+
+  fail = false;
+  await toast.getByRole('button', { name: 'Retry' }).click();
+  await expect(titles(page, 'Done')).toHaveText(['Refused']);
+  await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
+const undoToast = (page: Page, text: string | RegExp) =>
+  page.locator('.payload-toast-item.fb-undo-toast', { hasText: text });
+
+test('a move offers Undo, and quick moves merge into one toast that puts every card back', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'First' });
+  await create(page, { status: 'todo', title: 'Second' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+  await expect(undoToast(page, 'Moved First to Done')).toBeVisible();
+
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+
+  const merged = undoToast(page, '2 stories moved');
+
+  await expect(merged).toBeVisible();
+  await expect(page.locator('.fb-undo-toast')).toHaveCount(1);
+
+  await merged.getByRole('button', { name: 'Undo' }).click();
+  await expect(titles(page, 'Todo')).toHaveText(['First', 'Second']);
+  await expect(titles(page, 'Done')).toHaveCount(0);
+  await expect(merged).toHaveCount(0);
+  await expect
+    .poll(async () => (await stored(page)).map(({ status }) => status))
+    .toEqual(['todo', 'todo']);
+});
+
+test('deleting from the panel in a trash collection skips the confirm, and Undo restores it', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Keep me' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await titles(page, 'Todo').first().click();
+
+  const panel = page.locator('.fb-record-panel');
+
+  await expect(panel.locator('#field-title')).toHaveValue('Keep me');
+  await panel.getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
+
+  await expect(page.locator(`#fb-record-panel-delete-${storiesSlug}`)).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  await expect(titles(page, 'Todo')).toHaveCount(0);
+  await expect.poll(async () => (await stored(page)).length).toBe(0);
+
+  const toast = undoToast(page, 'Story deleted');
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(titles(page, 'Todo')).toHaveText(['Keep me']);
+  await expect(panel.locator('#field-title')).toHaveValue('Keep me');
+  await expect
+    .poll(async () => (await stored(page)).map(({ title }) => title))
+    .toEqual(['Keep me']);
+});
+
+test('panel delete then Undo puts the card back in its old spot, before any reload', async ({
+  page,
+}) => {
+  for (const title of ['Alpha', 'Bravo', 'Charlie']) await create(page, { status: 'todo', title });
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(titles(page, 'Todo')).toHaveCount(3);
+
+  const order = await titles(page, 'Todo').allInnerTexts();
+
+  await titles(page, 'Todo').first().click();
+
+  const panel = page.locator('.fb-record-panel');
+
+  await expect(panel.locator('#field-title')).toHaveValue(order[0]);
+  await panel.getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
+  await expect(titles(page, 'Todo')).toHaveCount(2);
+  await undoToast(page, 'Story deleted').getByRole('button', { name: 'Undo' }).click();
+  await expect(titles(page, 'Todo')).toHaveCount(3);
+  await expect(titles(page, 'Todo')).toHaveText(order);
+});
+
+test('an undo toast stays while hovered, closes 5 s after leaving, and fits a phone', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setViewportSize({ height: 844, width: 390 });
+  await create(page, { status: 'todo', title: 'Phone' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await titles(page, 'Todo').first().click();
+  await page.locator('.fb-record-panel').getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
+
+  const toast = undoToast(page, 'Story deleted');
+
+  await toast.hover();
+  await page.clock.runFor(10_000);
+  await expect(toast).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(toast).toBeVisible();
+
+  const box = (await toast.boundingBox())!;
+  const undo = (await toast.getByRole('button', { name: 'Undo' }).boundingBox())!;
+
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(undo.height).toBeGreaterThanOrEqual(24);
+
+  await page.mouse.move(195, 100);
+  await page.clock.runFor(4_000);
+  await expect(toast).toBeVisible();
+  await page.clock.runFor(1_500);
+  await expect(toast).toHaveCount(0);
+});
+
+test('asks before closing the tab while a save is pending', async ({ page }) => {
+  await create(page, { status: 'todo', title: 'Leaving' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+  await expect(titles(page, 'Done')).toHaveText(['Leaving']);
+
+  const dialog = page.waitForEvent('dialog');
+
+  await page.close({ runBeforeUnload: true });
+
+  const asked = await dialog;
+
+  expect(asked.type()).toBe('beforeunload');
+  await asked.dismiss();
+  saves.release();
+});
+
+test('waits for a pending save before leaving through the sidebar', async ({ page }) => {
+  await create(page, { status: 'todo', title: 'Then go' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+  await expect(titles(page, 'Done')).toHaveText(['Then go']);
+
+  await page.locator(`a[href$="/collections/${tasksSlug}"]`).first().click();
+  await expect(page.locator('.fb-save-status__pill')).toHaveText('Saving…');
+  await expect(page).toHaveURL(new RegExp(`/collections/${storiesSlug}`));
+
+  saves.release();
+  await expect(page).toHaveURL(new RegExp(`/collections/${tasksSlug}`));
+  await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
+test('a card lifts on hover, rings on keyboard focus only, and names itself with its column', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Write the pricing FAQ' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const card = column(page, 'Todo').locator('.frog-board__card', {
+    hasText: 'Write the pricing FAQ',
+  });
+
+  await expect(card).toHaveAttribute('aria-label', 'Write the pricing FAQ, Todo');
+  await expect(card).toHaveAttribute('aria-roledescription', 'card');
+  await expect(card).toHaveCSS('cursor', 'pointer');
+
+  const idle = await card.screenshot();
+  const resting = await card.evaluate((element) => getComputedStyle(element).boxShadow);
+
+  await card.hover();
+
+  await expect
+    .poll(() => card.evaluate((element) => getComputedStyle(element).boxShadow))
+    .not.toBe(resting);
+  expect((await card.screenshot()).equals(idle)).toBe(false);
+
+  await page.mouse.move(0, 0);
+  await expect(card).not.toHaveCSS('outline-style', 'solid');
+  await card.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(card).toBeFocused();
+  await expect(card).toHaveCSS('outline-style', 'solid');
+});
+
+async function hold(page: Page, source: Locator) {
+  const from = (await source.boundingBox())!;
+  const x = from.x + from.width / 2;
+  const y = from.y + from.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 8, y + 8, { steps: 4 });
+}
+
+const sortedBy = (page: Page, sort: string) =>
+  page.goto(`/collections/${storiesSlug}?sort=${sort}`);
+
+test('a sorted board takes the whole column, says how it sorts, and flashes the card where it lands', async ({
+  page,
+}) => {
+  for (const title of ['Alpha', 'Charlie']) await create(page, { status: 'done', title });
+
+  await create(page, { status: 'todo', title: 'Bravo' });
+  await sortedBy(page, 'title');
+  await expect(titles(page, 'Done')).toHaveText(['Alpha', 'Charlie']);
+
+  await hold(page, titles(page, 'Todo').first());
+
+  const done = (await column(page, 'Done').boundingBox())!;
+
+  await page.mouse.move(done.x + done.width / 2, done.y + done.height / 2, { steps: 12 });
+
+  const target = column(page, 'Done').locator('.frog-board__drop-target');
+
+  await expect(target).toContainText('Drop to move to Done');
+  await expect(target).toContainText('Sorted by Title ↑');
+  await expect(column(page, 'Done').locator('.frog-board__placeholder')).toHaveCount(0);
+
+  await page.mouse.up();
+
+  await expect(titles(page, 'Done')).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+  await expect(column(page, 'Done').locator('.frog-board__virtual-row--flash')).toContainText(
+    'Bravo',
+  );
+  await expect(column(page, 'Done').locator('.frog-board__virtual-row--flash')).toHaveCount(0, {
+    timeout: 3000,
+  });
+});
+
+test('dragging inside a sorted column hints at Manual and leaves the card where it was', async ({
+  page,
+}) => {
+  for (const title of ['Alpha', 'Bravo', 'Charlie']) await create(page, { status: 'todo', title });
+
+  await sortedBy(page, 'title');
+  await expect(titles(page, 'Todo')).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+
+  const writes: string[] = [];
+
+  page.on('request', (request) => {
+    if (['PATCH', 'POST'].includes(request.method()) && request.url().includes('/api/')) {
+      writes.push(request.url());
+    }
+  });
+
+  await hold(page, titles(page, 'Todo').nth(2));
+
+  const first = (await titles(page, 'Todo').first().boundingBox())!;
+
+  await page.mouse.move(first.x + 20, first.y + 4, { steps: 8 });
+
+  const hint = page.locator('.frog-board__hint');
+
+  await expect(hint).toHaveText('Sorted by Title ↑: switch Sort to Manual to reorder');
+  await expect(column(page, 'Todo').locator('.frog-board__placeholder')).toHaveCount(0);
+
+  await page.mouse.up();
+
+  await expect(hint).toHaveCount(0);
+  await expect(titles(page, 'Todo')).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+  expect(writes.filter((url) => !url.includes('payload-preferences'))).toEqual([]);
+});
+
+test('on a manual board, a drop on a column header puts the card first', async ({ page }) => {
+  for (const title of ['Shipped A', 'Shipped B']) await create(page, { status: 'done', title });
+
+  await create(page, { status: 'todo', title: 'Mover' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await expect(titles(page, 'Done')).toHaveText(['Shipped A', 'Shipped B']);
+
+  await hold(page, titles(page, 'Todo').first());
+
+  const header = (await column(page, 'Done').locator('.frog-board__column-header').boundingBox())!;
+
+  await page.mouse.move(header.x + 40, header.y + header.height / 2, { steps: 12 });
+  await expect(column(page, 'Done').locator('.frog-board__column-header--over')).toBeVisible();
+  await expect(column(page, 'Done').getByText('Move to top')).toBeVisible();
+
+  const response = page.waitForResponse((res) => res.url().endsWith('/api/reorder'));
+
+  await page.mouse.up();
+  expect((await response).ok()).toBe(true);
+
+  await expect(titles(page, 'Done')).toHaveText(['Mover', 'Shipped A', 'Shipped B']);
+  await page.reload();
+  await expect(titles(page, 'Done')).toHaveText(['Mover', 'Shipped A', 'Shipped B']);
+});
+
+test('a drop on a collapsed strip puts the card first, keeps it folded, and Show opens it', async ({
+  page,
+}) => {
+  await create(page, { status: 'done', title: 'Shipped' });
+  await create(page, { status: 'todo', title: 'Folded in' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await columnMenu(page, 'Done', 'Collapse column');
+
+  const strip = column(page, 'Done');
+
+  await expect(strip.locator('.frog-board__column-count')).toHaveText('1');
+  await hold(page, titles(page, 'Todo').first());
+
+  const box = (await strip.boundingBox())!;
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  await expect(strip).toHaveClass(/frog-board__column--placing/);
+  await expect(strip.locator('.frog-board__column-count')).toHaveText('2');
+
+  await page.mouse.up();
+
+  await expect(strip.locator('.frog-board__column-count')).toHaveText('2');
+  await expect(page.getByRole('button', { name: 'Expand Done' })).toBeVisible();
+
+  const toast = undoToast(page, 'Moved Folded in to Done');
+
+  await toast.getByRole('button', { name: 'Show' }).click();
+  await expect(titles(page, 'Done')).toHaveText(['Folded in', 'Shipped']);
+});
+
+test('the lifted card tilts with a neutral shadow, and the column under it rings', async ({
+  page,
+}) => {
+  await create(page, { status: 'todo', title: 'Lifted' });
+  await page.goto(`/collections/${storiesSlug}`);
+  await hold(page, titles(page, 'Todo').first());
+
+  const done = (await column(page, 'Done').boundingBox())!;
+
+  await page.mouse.move(done.x + done.width / 2, done.y + 80, { steps: 8 });
+
+  const overlay = page.locator('.frog-board__overlay');
+
+  await expect(overlay).toHaveCSS('transform', /matrix/);
+  await expect(overlay.locator('.frog-board__card')).not.toHaveCSS('box-shadow', /0px 0px 0px 1px/);
+  await expect(column(page, 'Done')).toHaveCSS('box-shadow', /inset/);
+
+  await page.mouse.up();
+});
+
+test('a card can be picked up again while it is still settling from the last drop', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+
+    Element.prototype.animate = function (keyframes, options) {
+      return animate.call(
+        this,
+        keyframes,
+        typeof options === 'object'
+          ? { ...options, duration: Number(options.duration) * 10 }
+          : options,
+      );
+    };
+  });
+
+  await create(page, { status: 'todo', title: 'Again' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Doing'), 'middle', {
+    settle: false,
+  });
+
+  const card = titles(page, 'Doing').first();
+  const settling = page.locator('.frog-board__overlay');
+
+  await expect
+    .poll(async () => {
+      const [overlay, slot] = [await settling.boundingBox(), await card.boundingBox()];
+
+      return Boolean(
+        overlay &&
+        slot &&
+        Math.abs(overlay.x - slot.x) < slot.width / 4 &&
+        Math.abs(overlay.y - slot.y) < slot.height / 4,
+      );
+    })
+    .toBe(true);
+
+  await drag(page, card, column(page, 'Done'), 'middle');
+
+  await expect(titles(page, 'Done')).toHaveText(['Again']);
+  await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
+});
+
+test('Esc mid-drag puts the card back where it started', async ({ page }) => {
+  for (const title of ['A', 'B']) await create(page, { status: 'todo', title });
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await hold(page, titles(page, 'Todo').first());
+
+  const done = (await column(page, 'Done').boundingBox())!;
+
+  await page.mouse.move(done.x + done.width / 2, done.y + 80, { steps: 8 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+
+  await expect(titles(page, 'Todo')).toHaveText(['A', 'B']);
+  await expect(titles(page, 'Done')).toHaveCount(0);
+});
+
+test('holding a card near the bottom of a column scrolls it', async ({ page }) => {
+  await page.setViewportSize({ height: 900, width: 1280 });
+
+  for (let index = 0; index < 30; index += 1) {
+    await create(page, { status: 'done', title: `Done ${String(index).padStart(2, '0')}` });
+  }
+
+  await create(page, { status: 'todo', title: 'Scroller' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const scroller = column(page, 'Done').locator('.frog-board__column-scroll');
+
+  await expect(titles(page, 'Done').first()).toBeVisible();
+  await expect
+    .poll(() =>
+      scroller.evaluate((element) => {
+        element.scrollTo(0, element.scrollHeight);
+
+        return element.scrollHeight > element.clientHeight;
+      }),
+    )
+    .toBe(true);
+
+  await scroller.evaluate((element) => element.scrollTo(0, 0));
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
+
+  await hold(page, titles(page, 'Todo').first());
+
+  const box = (await scroller.boundingBox())!;
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20, { steps: 8 });
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
+
+  type Touch = 'touchEnd' | 'touchMove' | 'touchStart';
+
+  async function touchscreen(page: Page) {
+    const client = await page.context().newCDPSession(page);
+
+    return (type: Touch, x: number, y: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+        type,
+      });
+  }
+
+  test('shows one column per screen with a chip strip that follows and jumps', async ({ page }) => {
+    await create(page, { status: 'todo', title: 'Phone card' });
+    await page.goto(`/collections/${storiesSlug}`);
+
+    const chips = page.getByRole('toolbar', { name: 'Columns' });
+    const todo = (await column(page, 'Todo').boundingBox())!;
+
+    expect(Math.round(todo.width)).toBe(390 - 48);
+    await expect(chips.getByRole('button', { name: /Todo/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+
+    await chips.getByRole('button', { name: /Doing/ }).click();
+
+    await expect(chips.getByRole('button', { name: /Doing/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+
+    await expect
+      .poll(async () => {
+        const doing = (await column(page, 'Doing').boundingBox())!;
+
+        return Math.abs(doing.x + doing.width / 2 - 195);
+      })
+      .toBeLessThan(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
+
+  test('a long press lifts a card, the right edge flips to the next column, and the drop moves it', async ({
+    page,
+  }) => {
+    await create(page, { status: 'todo', title: 'Pressed' });
+    await page.goto(`/collections/${storiesSlug}`);
+
+    const touch = await touchscreen(page);
+    const card = (await titles(page, 'Todo').first().boundingBox())!;
+    const x = card.x + card.width / 2;
+    const y = card.y + card.height / 2;
+
+    await touch('touchStart', x, y);
+    await expect(page.locator('.frog-board__overlay')).toBeVisible();
+    await touch('touchMove', x + 4, y + 2);
+
+    for (let step = 1; step <= 6; step += 1) {
+      await touch('touchMove', x + ((380 - x) * step) / 6, y);
+    }
+
+    await expect
+      .poll(async () => {
+        const doing = (await column(page, 'Doing').boundingBox())!;
+
+        return Math.abs(doing.x + doing.width / 2 - 195);
+      })
+      .toBeLessThan(8);
+
+    await touch('touchMove', 200, y);
+    await touch('touchMove', 195, y + 40);
+    await touch('touchEnd', 195, y + 40);
+
+    await expect(titles(page, 'Doing')).toHaveText(['Pressed']);
+  });
+
+  test('a tap opens the record over the whole screen', async ({ page }) => {
+    await create(page, { status: 'todo', title: 'Tapped' });
+    await page.goto(`/collections/${storiesSlug}`);
+    await titles(page, 'Todo').first().tap();
+
+    const panel = page.locator('.fb-record-panel');
+
+    await expect(panel).toBeVisible();
+    expect((await panel.boundingBox())!.width).toBeGreaterThanOrEqual(388);
+  });
 });

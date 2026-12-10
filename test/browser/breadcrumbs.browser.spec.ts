@@ -98,6 +98,12 @@ async function expectChatLabel(page: Page, title?: string) {
   await expect(stepNav(page)).toHaveText(title ? `${chatAgent}/${title}` : chatAgent);
 }
 
+async function expectViewTitle(page: Page, title: string) {
+  await expect(stepNav(page)).toHaveText(title);
+  await expect(stepNav(page).locator('h1.fb-view-title')).toHaveText(title);
+  await expect(page.locator('h1')).toHaveCount(1);
+}
+
 async function expectTabTitle(page: Page, text: string) {
   await expect.soft(page).toHaveTitle(`${text} - FrogBot`);
 }
@@ -237,7 +243,7 @@ test('opening a chat from a collection list replaces the collection label with t
   const chatId = await createChat(page, threadTitle);
 
   await openFirstPage(page, `/collections/${usersSlug}`);
-  await expectLabel(page, 'Users');
+  await expectViewTitle(page, 'Users');
 
   await expectTabTitle(page, 'Users');
   await recordTitles(page);
@@ -261,7 +267,7 @@ test('moving through chat, Settings, and a board labels each page without a relo
   await createChat(page, threadTitle);
 
   await openFirstPage(page, `/collections/${usersSlug}`);
-  await expectLabel(page, 'Users');
+  await expectViewTitle(page, 'Users');
 
   await expectTabTitle(page, 'Users');
 
@@ -311,7 +317,7 @@ test('moving through chat, Settings, and a board labels each page without a relo
   await page.locator(`#card-${tasksSlug} .card__click`).click();
 
   await expect(page).toHaveURL(new RegExp(`/collections/${tasksSlug}(\\?|$)`));
-  await expectLabel(page, 'Tasks');
+  await expectViewTitle(page, 'Tasks');
 
   await expectTabTitle(page, 'Tasks');
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain('Collections - FrogBot');
@@ -319,22 +325,36 @@ test('moving through chat, Settings, and a board labels each page without a relo
   await viewSwitcher(page).getByRole('link', { name: 'Board', exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/collections/${tasksSlug}/board(\\?|$)`));
-  await expectLabel(page, 'Tasks');
+  await expectViewTitle(page, 'Tasks');
 
   await expectTabTitle(page, 'Tasks');
 
   await viewSwitcher(page).getByRole('link', { name: 'List', exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/collections/${tasksSlug}(\\?|$)`));
-  await expectLabel(page, 'Tasks');
+  await expectViewTitle(page, 'Tasks');
   await expectNoReload(page);
 
   await expectTabTitle(page, 'Tasks');
 });
 
+test('trash keeps its collection crumb and its own title row', async ({ page }) => {
+  await openFirstPage(page, `/collections/${tasksSlug}/trash`);
+  await expectLabel(page, 'Tasks', 'Trash');
+
+  await expect(stepNav(page).getByRole('link', { name: 'Tasks', exact: true })).toHaveAttribute(
+    'href',
+    new RegExp(`/collections/${tasksSlug}$`),
+  );
+  await expect(stepNav(page).locator('h1')).toHaveCount(0);
+  await expect(page.locator('main .list-header__title-and-actions h1')).toHaveText('Tasks');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expectTabTitle(page, 'Trash');
+});
+
 test('a custom view that sets no label shows only the Dashboard crumb', async ({ page }) => {
   await openFirstPage(page, `/collections/${usersSlug}`);
-  await expectLabel(page, 'Users');
+  await expectViewTitle(page, 'Users');
   await expectTabTitle(page, 'Users');
   await recordTitles(page);
 
@@ -352,7 +372,7 @@ test('a labelled custom view follows its label and clears it on an unlabelled vi
   page,
 }) => {
   await openFirstPage(page, `/collections/${usersSlug}`);
-  await expectLabel(page, 'Users');
+  await expectViewTitle(page, 'Users');
   await expectTabTitle(page, 'Users');
   await recordTitles(page);
 
@@ -395,10 +415,7 @@ test('moving between threads follows the new label despite identical server meta
 });
 
 test('saving a new task labels its edit page with the task title', async ({ page }) => {
-  await openFirstPage(page, `/collections/${tasksSlug}`);
-  await expectLabel(page, 'Tasks');
-
-  await page.locator('#create-new-doc').click();
+  await openFirstPage(page, `/collections/${tasksSlug}/create`);
 
   await expectTabTitle(page, 'Create New');
   await recordTitles(page);
@@ -500,7 +517,7 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
   await recordTitles(page);
   await collectionsNav(page).getByRole('link', { name: 'Users', exact: true }).click();
 
-  await expectLabel(page, 'Users');
+  await expectViewTitle(page, 'Users');
   await expectTabTitle(page, 'Users');
   expect.soft((await recordedTitles(page)).slice(1)).not.toContain(`${renamedTitle} - FrogBot`);
 
@@ -697,7 +714,7 @@ test('a navigation replaced before it finishes never shows its label', async ({ 
   const tasksPath = `/collections/${tasksSlug}`;
 
   await openFirstPage(page, `/collections/${usersSlug}`);
-  await expectLabel(page, 'Users');
+  await expectViewTitle(page, 'Users');
   await recordLabels(page);
   await recordTitles(page);
 
@@ -719,7 +736,7 @@ test('a navigation replaced before it finishes never shows its label', async ({ 
 
   const labels = await recordedLabels(page);
 
-  expect(labels[0]).toBe('Dashboard/Users');
+  expect(labels[0]).toBe('Users');
   expect(labels).not.toContainEqual(expect.stringContaining('Tasks'));
   await expectNoReload(page);
 

@@ -1,15 +1,26 @@
-import { fireEvent, render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { DndContext } from '@dnd-kit/core';
+import { act, fireEvent, render, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { BoardColumn } from '../../../packages/ui/src/board/BoardColumn';
 import { InlineAddCard } from '../../../packages/ui/src/board/InlineAddCard';
-import { Board, type BoardProps } from '../../../packages/ui/src/index';
+import { useBoard } from '../../../packages/ui/src/board/useBoard';
+import { Board, BoardCard, type BoardProps } from '../../../packages/ui/src/index';
 
 type Row = { id: string; status?: string };
 
 const columns = [
-  { color: 'green' as const, key: 'done', label: 'Done', value: 'done' },
-  { key: 'backlog', label: 'Backlog', value: 'backlog' },
+  { color: 'green' as const, key: 'done', kind: 'option' as const, label: 'Done', value: 'done' },
+  { key: 'backlog', kind: 'option' as const, label: 'Backlog', value: 'backlog' },
 ];
+
+const person = {
+  key: 'ada',
+  kind: 'user' as const,
+  label: 'Ada Lovelace',
+  user: { email: 'ada@example.com', id: 7, name: 'Ada Lovelace' },
+  value: 7,
+};
 
 const renderBoard = (renderColumnHeader?: BoardProps<Row>['renderColumnHeader']) =>
   render(
@@ -34,19 +45,50 @@ describe('Board column headers', () => {
     const pill = done.querySelector('.fb-option-pill.fb-option-pill--green');
 
     expect(pill?.textContent).toBe('Done');
-    expect(done.querySelector('strong')).toBeNull();
     expect(done.querySelector('.frog-board__column-count')?.textContent).toBe('0');
   });
 
-  it('draws uncoloured and Uncategorized labels as plain text', () => {
-    const { container } = renderBoard();
+  it('draws an uncoloured option as a gray pill, a person with an avatar, and no value plainly', () => {
+    const { container } = render(
+      <Board<Row>
+        columns={[...columns, person]}
+        getId={(row) => row.id}
+        groupBy={(row) => row.status}
+        renderCard={(row) => row.id}
+        rows={[{ id: 'unsorted' }]}
+      />,
+    );
 
-    const [, backlog, uncategorized] = getHeaders(container);
+    const [, backlog, ada, uncategorized] = getHeaders(container);
 
-    expect(backlog.querySelector('strong')?.textContent).toBe('Backlog');
-    expect(backlog.querySelector('.fb-option-pill')).toBeNull();
-    expect(uncategorized.querySelector('strong')?.textContent).toBe('Uncategorized');
+    expect(backlog.querySelector('.fb-option-pill--gray')?.textContent).toBe('Backlog');
+    expect(ada.querySelector('.fb-user-avatar')).not.toBeNull();
+    expect(ada.querySelector('.frog-board__column-label')?.textContent).toBe('Ada Lovelace');
+    expect(uncategorized.querySelector('.frog-board__column-label--none')?.textContent).toBe(
+      'Uncategorized',
+    );
     expect(uncategorized.querySelector('.fb-option-pill')).toBeNull();
+  });
+
+  it('adds a card at the top from the header "+"', () => {
+    const onAdd = vi.fn();
+    const { container, getByRole } = render(
+      <Board<Row>
+        columnState={{ collapsed: [], hidden: ['backlog', 'ada'] }}
+        columns={[...columns, person]}
+        getId={(row) => row.id}
+        groupBy={(row) => row.status}
+        onAdd={onAdd}
+        onColumnStateChange={() => undefined}
+        renderCard={(row) => row.id}
+        rows={[{ id: 'a', status: 'done' }]}
+      />,
+    );
+
+    fireEvent.click(getByRole('button', { name: 'Add to Done' }));
+
+    expect(onAdd).toHaveBeenCalledWith('done');
+    expect(container.querySelector('.frog-board__column-header')).not.toBeNull();
   });
 
   it('passes the column colour to renderColumnHeader', () => {
@@ -55,7 +97,7 @@ describe('Board column headers', () => {
     renderBoard(renderColumnHeader);
 
     expect(renderColumnHeader).toHaveBeenCalledWith(
-      { color: 'green', key: 'done', label: 'Done' },
+      { color: 'green', key: 'done', kind: 'option', label: 'Done' },
       0,
     );
     expect(renderColumnHeader).toHaveBeenCalledWith(
@@ -152,6 +194,39 @@ describe('InlineAddCard', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(onSubmit).toHaveBeenCalledWith(true);
+  });
+
+  it('discards on Backspace in an empty title, and marks missing pickers once a save was tried', () => {
+    const empty = renderCard('');
+
+    fireEvent.keyDown(empty.input, { key: 'Backspace' });
+
+    expect(empty.onCancel).toHaveBeenCalledTimes(1);
+
+    empty.view.unmount();
+
+    const picker = {
+      error: 'Choose a project',
+      input: <select aria-label="Project" />,
+      label: 'Project',
+      path: 'project',
+      set: false,
+    };
+
+    const untried = renderCard('Ship it', { pickers: [picker] });
+
+    expect(untried.view.queryByRole('alert')).toBeNull();
+    expect(untried.view.getByText('Enter to add another · Esc to cancel')).toBeTruthy();
+
+    untried.view.unmount();
+
+    const tried = renderCard('Ship it', { pickers: [picker], tried: true });
+
+    expect(tried.view.getByRole('alert').textContent).toBe('Choose a project');
+
+    fireEvent.blur(tried.input);
+
+    expect(tried.onSubmit).not.toHaveBeenCalled();
   });
 
   it('removes an empty card on Enter or blur and discards text on Escape', () => {
@@ -270,5 +345,346 @@ describe('Board column load states', () => {
     const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
 
     expect(done.querySelectorAll('.frog-board__skeleton')).toHaveLength(1);
+  });
+});
+
+describe('BoardCard edge', () => {
+  it('marks the left edge with the given color, and nothing without one', () => {
+    const { container } = render(
+      <DndContext>
+        <BoardCard edge="var(--color-red)" id="a">
+          a
+        </BoardCard>
+        <BoardCard id="b">b</BoardCard>
+      </DndContext>,
+    );
+
+    const card = (id: string) =>
+      container.querySelector<HTMLElement>(`.frog-board__card[data-record-id="${id}"]`);
+
+    expect(card('a')?.classList.contains('frog-board__card--edged')).toBe(true);
+    expect(card('a')?.style.getPropertyValue('--frog-board-card-edge')).toBe('var(--color-red)');
+    expect(card('b')?.classList.contains('frog-board__card--edged')).toBe(false);
+  });
+});
+
+describe('BoardCard name and drag state', () => {
+  it('names the card with its title and column, and marks one that cannot be dragged', () => {
+    const onClick = vi.fn();
+    const { container } = render(
+      <DndContext>
+        <BoardCard disabled id="a" label="Write the pricing FAQ, To do" onClick={onClick}>
+          a
+        </BoardCard>
+        <BoardCard id="b">b</BoardCard>
+      </DndContext>,
+    );
+
+    const card = (id: string) =>
+      container.querySelector<HTMLElement>(`.frog-board__card[data-record-id="${id}"]`)!;
+
+    expect(card('a').getAttribute('aria-label')).toBe('Write the pricing FAQ, To do');
+    expect(card('a').getAttribute('aria-roledescription')).toBe('card');
+    expect(card('a').hasAttribute('data-drag-disabled')).toBe(true);
+    expect(card('b').hasAttribute('data-drag-disabled')).toBe(false);
+    expect(card('a').hasAttribute('aria-disabled')).toBe(false);
+
+    fireEvent.keyDown(card('a'), { key: 'Enter' });
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useBoard blocked columns', () => {
+  it('ignores a drop on a column that cannot take the card, and never saves', async () => {
+    const onMove = vi.fn();
+    const { result } = renderHook(() =>
+      useBoard<Row>({
+        blocked: { '': 'Status is required' },
+        columns,
+        getId: (row) => row.id,
+        groupBy: (row) => row.status,
+        onMove,
+        rows: [{ id: 'a', status: 'done' }],
+      }),
+    );
+
+    const event = (over: string) =>
+      ({
+        active: { id: 'a', rect: { current: { initial: null, translated: null } } },
+        over: { data: { current: {} }, id: over },
+      }) as never;
+
+    await result.current.handlers.onDragEnd(event(''));
+
+    expect(onMove).not.toHaveBeenCalled();
+
+    await result.current.handlers.onDragEnd(event('backlog'));
+
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ from: 'done', to: 'backlog' }));
+  });
+});
+
+describe('sorted board drops', () => {
+  const rows: Row[] = [
+    { id: 'a', status: 'done' },
+    { id: 'b', status: 'backlog' },
+  ];
+
+  const sorted = (onMove = vi.fn()) =>
+    renderHook(() =>
+      useBoard<Row>({
+        columns,
+        getId: (row) => row.id,
+        groupBy: (row) => row.status,
+        onMove,
+        rows,
+      }),
+    );
+
+  const moveOver = (over: string, data: Record<string, unknown> = {}) =>
+    ({
+      activatorEvent: { clientX: 10, clientY: 10 },
+      active: { id: 'a', rect: { current: { initial: { height: 60 }, translated: null } } },
+      delta: { x: 0, y: 0 },
+      over: { data: { current: data }, id: over },
+    }) as never;
+
+  it('places index -1 over another column, so the whole column is the target', () => {
+    const { result } = sorted();
+
+    act(() => result.current.handlers.onDragMove(moveOver('backlog', { indexAt: () => 0 })));
+
+    expect(result.current.placement).toEqual({ height: 60, index: -1, key: 'backlog' });
+  });
+
+  it('follows the card into a column it entered, even when the last move event named the one before', () => {
+    const { result } = sorted();
+
+    act(() => result.current.handlers.onDragMove(moveOver('backlog')));
+    act(() => result.current.handlers.onDragOver(moveOver('')));
+
+    expect(result.current.placement?.key).toBe('');
+  });
+
+  it("refuses the card's own column, shows the hint after 600 ms, and never saves the drop", async () => {
+    vi.useFakeTimers();
+    const onMove = vi.fn();
+    const { result } = sorted(onMove);
+
+    act(() => result.current.handlers.onDragMove(moveOver('done')));
+
+    expect(result.current.placement).toBeNull();
+    expect(result.current.hint).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(599);
+    });
+
+    expect(result.current.hint).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    expect(result.current.hint).toEqual({ x: 24, y: 28 });
+
+    act(() => result.current.handlers.onDragMove(moveOver('backlog')));
+
+    expect(result.current.hint).toBeNull();
+
+    await act(() => result.current.handlers.onDragEnd(moveOver('done')));
+
+    expect(onMove).not.toHaveBeenCalled();
+
+    vi.useRealTimers();
+  });
+
+  it('flashes the card once its move saved, and not after a failed one', async () => {
+    const { result } = sorted(vi.fn().mockResolvedValue(undefined));
+
+    await act(() => result.current.handlers.onDragEnd(moveOver('backlog')));
+
+    expect(result.current.flashId).toBe('a');
+
+    const failing = sorted(vi.fn().mockRejectedValue(new Error('nope')));
+
+    await act(() => failing.result.current.handlers.onDragEnd(moveOver('backlog')));
+
+    expect(failing.result.current.flashId).toBeNull();
+  });
+});
+
+describe('board drop targets', () => {
+  const column = (props: Partial<Parameters<typeof BoardColumn<Row>>[0]>) =>
+    render(
+      <DndContext>
+        <BoardColumn<Row>
+          activeHeight={0}
+          activeId={null}
+          columnKey="review"
+          getId={(row) => row.id}
+          label="In review"
+          renderCard={(row) => row.id}
+          rows={[{ id: 'a' }]}
+          {...props}
+        />
+      </DndContext>,
+    );
+
+  it('covers a sorted column with "Drop to move to" and the sort, fading its cards', () => {
+    const { container } = column({
+      placement: { height: 60, index: -1, key: 'review' },
+      sortLabel: 'Sorted by Due date ↑',
+    });
+
+    expect(container.querySelector('.frog-board__drop-target')?.textContent).toBe(
+      'Drop to move to In reviewSorted by Due date ↑',
+    );
+    expect(container.querySelector('.frog-board__column--sorted-target')).not.toBeNull();
+    expect(container.querySelector('.frog-board__placeholder')).toBeNull();
+  });
+
+  it('marks a header drop with a line and "Move to top", over the slot at the top', () => {
+    const { container, getByText } = column({
+      placement: { header: true, height: 60, index: 0, key: 'review' },
+    });
+
+    expect(container.querySelector('.frog-board__column-header--over')).not.toBeNull();
+    expect(getByText('Move to top')).toBeTruthy();
+    expect(container.querySelector('.frog-board__placeholder')).not.toBeNull();
+  });
+
+  it('previews one more card on a collapsed strip a card hovers', () => {
+    const { container, rerender } = column({ collapsed: true, count: 4 });
+
+    expect(container.querySelector('.frog-board__column-count')?.textContent).toBe('4');
+
+    rerender(
+      <DndContext>
+        <BoardColumn<Row>
+          activeHeight={0}
+          activeId={null}
+          collapsed
+          columnKey="review"
+          count={4}
+          getId={(row) => row.id}
+          label="In review"
+          placement={{ height: 60, index: 0, key: 'review' }}
+          renderCard={(row) => row.id}
+          rows={[]}
+        />
+      </DndContext>,
+    );
+
+    expect(container.querySelector('.frog-board__column-count')?.textContent).toBe('5');
+    expect(container.querySelector('.frog-board__column--placing')).not.toBeNull();
+  });
+});
+
+describe('collapsed strip pulse', () => {
+  it('pulses the count when a card lands, however long it hovered first', () => {
+    vi.useFakeTimers();
+    const strip = (count: number, placed: boolean) => (
+      <DndContext>
+        <BoardColumn<Row>
+          activeHeight={0}
+          activeId={null}
+          collapsed
+          columnKey="review"
+          count={count}
+          getId={(row) => row.id}
+          label="In review"
+          placement={placed ? { height: 60, index: 0, key: 'review' } : undefined}
+          renderCard={(row) => row.id}
+          rows={[]}
+        />
+      </DndContext>
+    );
+
+    const { container, rerender } = render(strip(4, false));
+
+    rerender(strip(4, true));
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    rerender(strip(5, false));
+
+    expect(container.querySelector('.frog-board__column-count--pulse')).not.toBeNull();
+
+    vi.useRealTimers();
+  });
+});
+
+describe('phone board', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('lists every column as a chip, greys folded ones, and opens one on tap', () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      addEventListener: vi.fn(),
+      matches: media === '(max-width: 639px)',
+      media,
+      removeEventListener: vi.fn(),
+    }));
+
+    const onColumnStateChange = vi.fn();
+    const { getByRole } = render(
+      <Board<Row>
+        columnState={{ collapsed: ['backlog'], hidden: [] }}
+        columns={columns}
+        getId={(row) => row.id}
+        groupBy={(row) => row.status}
+        onColumnStateChange={onColumnStateChange}
+        renderCard={(row) => row.id}
+        rows={[{ id: 'a', status: 'done' }]}
+      />,
+    );
+
+    const strip = getByRole('toolbar', { name: 'Columns' });
+    const chips = Array.from(strip.querySelectorAll('button'));
+
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Done1', 'Backlog0']);
+    expect(chips[1].className).toContain('frog-board-chips__chip--muted');
+
+    fireEvent.click(chips[1]);
+
+    expect(onColumnStateChange).toHaveBeenCalledWith({ collapsed: [], hidden: [] });
+  });
+
+  it('opens a column that is both hidden and collapsed in one change', () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      addEventListener: vi.fn(),
+      matches: media === '(max-width: 639px)',
+      media,
+      removeEventListener: vi.fn(),
+    }));
+
+    const onColumnStateChange = vi.fn();
+    const { getByRole } = render(
+      <Board<Row>
+        columnState={{ collapsed: ['backlog'], hidden: ['backlog'] }}
+        columns={columns}
+        getId={(row) => row.id}
+        groupBy={(row) => row.status}
+        onColumnStateChange={onColumnStateChange}
+        renderCard={(row) => row.id}
+        rows={[{ id: 'a', status: 'done' }]}
+      />,
+    );
+
+    fireEvent.click(getByRole('toolbar', { name: 'Columns' }).querySelectorAll('button')[1]);
+
+    expect(onColumnStateChange).toHaveBeenCalledTimes(1);
+    expect(onColumnStateChange).toHaveBeenCalledWith({ collapsed: [], hidden: [] });
+  });
+
+  it('shows no chips on a wide screen', () => {
+    const { queryByRole } = renderBoard();
+
+    expect(queryByRole('toolbar', { name: 'Columns' })).toBeNull();
   });
 });

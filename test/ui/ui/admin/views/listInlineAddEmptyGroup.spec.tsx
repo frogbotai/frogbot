@@ -1,0 +1,156 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  GroupSection,
+  type GroupSectionProps,
+} from '../../../../../packages/ui/src/admin/views/List/GroupSection.client.js';
+import { InlineAddRows } from '../../../../../packages/ui/src/admin/views/List/InlineAdd.client.js';
+
+vi.mock('@payloadcms/ui', () => {
+  const Section = Object.assign(
+    ({ children }: { children?: ReactNode }) => <section>{children}</section>,
+    {
+      Content: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+      Header: ({ children }: { children?: ReactNode }) => <header>{children}</header>,
+    },
+  );
+
+  return {
+    Button: ({ children, ...props }: { children?: ReactNode }) => (
+      <button type="button" {...props}>
+        {children}
+      </button>
+    ),
+    ChevronIcon: () => null,
+    Form: ({ children }: { children?: ReactNode }) => <>{children}</>,
+    GroupByPageControls: () => null,
+    ListSelection: () => null,
+    OperationProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
+    SelectionProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
+    TableSection: Section,
+    useConfig: () => ({
+      config: { routes: { api: '/api' } },
+      getEntityConfig: () => ({ fields: [], labels: { singular: 'Task' }, slug: 'tasks' }),
+    }),
+    useDocumentDrawer: () => [() => null, null, { closeDrawer: vi.fn(), openDrawer: vi.fn() }],
+    useForm: () => ({ getData: () => ({}) }),
+    useLocale: () => ({ code: 'en' }),
+    usePreferences: () => ({ setPreference: vi.fn() }),
+    useRouter: () => ({ refresh: vi.fn() }),
+    useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
+  };
+});
+
+vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+  useRecordPanel: () => ({ create: vi.fn() }),
+}));
+
+vi.mock('../../../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
+  useUndoableChange: () => ({ offer: vi.fn(), remove: vi.fn(() => ({})) }),
+}));
+
+vi.mock('../../../../../packages/ui/src/admin/views/records/recordLabels.js', () => ({
+  useRecordLabels: () => () => ({ plural: 'tasks', singular: 'task' }),
+}));
+
+const setup = { data: { status: 'todo' }, form: false, pickers: [], titlePath: 'title' };
+
+const props: Omit<GroupSectionProps, 'count'> = {
+  canCreate: true,
+  collapsed: false,
+  collectionSlug: 'tasks',
+  groupKey: 'todo',
+  inlineAdd: setup,
+  label: 'To do',
+  preferenceKey: 'k',
+  prefill: { status: 'todo' },
+  step: 50,
+  tableId: 't',
+  viewType: 'list',
+  where: {},
+};
+
+const table = (
+  <div className="table">
+    <table>
+      <thead>
+        <tr>
+          <th id="heading-title">Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>First</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+);
+
+describe('empty group add row', () => {
+  it('keeps the caret in the add row after the first record lands in the group', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ doc: { id: 1 } }), { status: 201 })),
+      ),
+    );
+
+    const view = render(<GroupSection {...props} count={0} />);
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'First' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Sec' } });
+
+    await act(async () => {
+      view.rerender(
+        <GroupSection {...props} count={1}>
+          {table}
+        </GroupSection>,
+      );
+
+      await Promise.resolve();
+    });
+
+    const next = screen.queryByRole<HTMLInputElement>('textbox');
+
+    expect(next).not.toBeNull();
+    expect(next?.value).toBe('Sec');
+  });
+});
+
+describe('Esc with a required picker still empty', () => {
+  it('keeps the typed title instead of dropping it', () => {
+    vi.stubGlobal('fetch', vi.fn());
+
+    const container = document.createElement('div');
+
+    container.innerHTML =
+      '<div class="table"><table><thead><tr><th id="heading-title">Title</th></tr></thead><tbody><tr><td>A</td></tr></tbody></table></div>';
+
+    document.body.append(container);
+
+    render(
+      <InlineAddRows
+        collectionSlug="activities"
+        containerRef={{ current: container }}
+        setup={{ data: {}, form: false, pickers: ['start'], titlePath: 'title' }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Add/ }));
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'Kickoff' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole<HTMLInputElement>('textbox')?.value).toBe('Kickoff');
+  });
+});
