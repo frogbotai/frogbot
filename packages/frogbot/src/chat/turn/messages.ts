@@ -57,7 +57,9 @@ export function getPendingCalls({
     toolCallId: part.toolCallId,
     toolName: getToolName(part),
     input: preparedInput(part),
-    ...(part.state === 'approval-requested' ? { approval: pendingApproval(part.approval) } : {}),
+    ...(part.state === 'approval-requested'
+      ? { approval: pendingApproval(part.approval, getToolName(part)) }
+      : {}),
     messageId: message.id,
     chatId,
     agentSlug,
@@ -65,14 +67,11 @@ export function getPendingCalls({
   }));
 }
 
-function pendingApproval({
-  requestReason,
-  descriptor,
-}: {
-  requestReason?: string;
-  descriptor?: unknown;
-}): NonNullable<PendingCall['approval']> {
-  const grant = readGrantOffer(descriptor);
+function pendingApproval(
+  { requestReason, descriptor }: { requestReason?: string; descriptor?: unknown },
+  tool: string,
+): NonNullable<PendingCall['approval']> {
+  const grant = readGrantOffer(descriptor, tool);
 
   return {
     ...(requestReason ? { reason: requestReason } : {}),

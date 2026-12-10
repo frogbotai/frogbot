@@ -149,7 +149,7 @@ export async function settleCall({
         message.settlements?.[toolCallId]?.scope === 'chat' &&
         part.state === 'approval-responded' &&
         part.approval.approved
-          ? readGrantOffer(part.approval.descriptor)
+          ? readGrantOffer(part.approval.descriptor, getToolName(part))
           : undefined;
 
       if (granted) await saveToolGrant({ req, chat, grant: granted });
@@ -170,7 +170,7 @@ export async function settleCall({
 
     const grant =
       outcome.scope === 'chat' && outcome.approved && part.state === 'approval-requested'
-        ? readGrantOffer(part.approval.descriptor)
+        ? readGrantOffer(part.approval.descriptor, getToolName(part))
         : undefined;
 
     if (outcome.scope === 'chat' && outcome.approved && !grant) {
@@ -243,12 +243,15 @@ export async function settleCall({
     const allSettled = pending.length === 1 || closes;
 
     if (closes && (await closeAwaitingTurn({ req, chatId }))) {
+      const { mode } = await findGoverningSelection({ req, chatId });
+
       await runAfterTurn({
         hooks: agent.config.hooks,
         args: {
           req,
           agent: { slug: agentSlug },
           chat: { id: chatId },
+          ...(mode ? { mode } : {}),
           turnId: message.id,
           outcome: 'stopped',
           message: { id: message.id, role: message.role, parts },
