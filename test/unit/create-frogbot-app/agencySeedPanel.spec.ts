@@ -4,7 +4,10 @@ const count = vi.fn();
 const frogbot = { count, createRequest: () => Promise.resolve(req) };
 const req = { frogbot };
 
-vi.mock('frogbot', () => ({ getCachedFrogBot: () => frogbot }));
+vi.mock('frogbot', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getCachedFrogBot: () => frogbot,
+}));
 
 vi.mock('@frogbotai/plugin-notifications', () => ({ notify: vi.fn() }));
 
