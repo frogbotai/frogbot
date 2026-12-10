@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { FrogBotInstance, Tool, ToolCtx } from 'frogbot';
+import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTask } from '../../templates/agency/src/agents/tools/createTask.js';
@@ -53,6 +54,7 @@ describe('agency template assistant', () => {
 
   beforeEach(async () => {
     await clearAndSeed(frogbot, 'empty');
+    await ensureAutonumbers(frogbot);
 
     const add = async (email: string, roles: string[]) =>
       ({
@@ -246,7 +248,7 @@ describe('agency template assistant', () => {
       expect(summary).toMatchObject({
         openTasks: { todo: 3 },
         done: 1,
-        hours: { logged: '4:00', billable: '3:30', unbilled: '3:30' },
+        hours: { logged: '4:00', billable: '3:30' },
       });
       expect(summary.overdue).toEqual([expect.objectContaining({ id: records.overdue })]);
       expect(summary).not.toHaveProperty('invoiced');
@@ -286,6 +288,35 @@ describe('agency template assistant', () => {
       });
 
       expect(summary.project.name).toBe('Freight portal');
+    });
+
+    it('picks the project whose key matches whatever its case, over a name that contains it', async () => {
+      await (frogbot.create as (args: object) => Promise<unknown>)({
+        collection: 'projects',
+        data: { name: 'Kestrel rebrand', key: 'KRB', client: records.kestrel },
+        overrideAccess: true,
+      });
+
+      const summary = await run<{ project: { name: string } }>(projectSummary, people.member, {
+        project: 'kes',
+      });
+
+      expect(summary.project.name).toBe('Freight portal');
+    });
+
+    it("doesn't tell a member that invoiced time is unbilled", async () => {
+      await run(draftInvoice, people.manager, { client: 'Kestrel Freight' });
+
+      const manager = await run<{ hours: Record<string, string> }>(projectSummary, people.manager, {
+        project: 'KES',
+      });
+
+      const member = await run<{ hours: Record<string, string> }>(projectSummary, people.member, {
+        project: 'KES',
+      });
+
+      expect(manager.hours.unbilled).toBe('0:00');
+      expect(member.hours).toEqual({ logged: '4:00', billable: '3:30' });
     });
   });
 
@@ -361,6 +392,17 @@ describe('agency template assistant', () => {
       });
 
       expect(entry.description).toBe('Fix the tracking map');
+    });
+
+    it('takes hours written as h:mm', async () => {
+      const entry = await run<{ duration: string }>(logTime, people.member, {
+        project: 'KES',
+        hours: '1:45',
+      });
+
+      expect(entry.duration).toBe('1:45');
+      expect(logTime.inputSchema.safeParse({ project: 'KES', hours: '1:75' }).success).toBe(false);
+      expect(logTime.inputSchema.safeParse({ project: 'KES', hours: '25:00' }).success).toBe(false);
     });
 
     it('refuses a task from another project', async () => {
@@ -473,6 +515,56 @@ describe('agency template assistant', () => {
       const { totalDocs } = await frogbot.count({ collection: 'invoices', overrideAccess: true });
 
       expect(totalDocs).toBe(1);
+    });
+
+    it('bills each hour exactly once when a project draft races whole-client drafts', async () => {
+      const rebrand = await (frogbot.create as (args: object) => Promise<{ id: ID }>)({
+        collection: 'projects',
+        data: { name: 'Kestrel rebrand', key: 'KRB', client: records.kestrel },
+        overrideAccess: true,
+      });
+
+      await frogbot.create({
+        collection: 'time-entries',
+        data: {
+          description: 'Logo',
+          date: dayOf(new Date()),
+          person: people.member.id,
+          project: rebrand.id,
+          duration: 3600,
+        },
+        overrideAccess: true,
+      } as never);
+
+      const results = await Promise.all([
+        run<{ id?: ID }>(draftInvoice, people.manager, {
+          client: 'Kestrel Freight',
+          project: 'Freight portal',
+        }),
+        ...[people.manager, people.admin, people.admin].map((user) =>
+          run<{ id?: ID }>(draftInvoice, user, { client: 'Kestrel Freight' }),
+        ),
+      ]);
+
+      const { docs: invoices } = (await frogbot.find({
+        collection: 'invoices',
+        depth: 0,
+        overrideAccess: true,
+      } as never)) as { docs: { id: ID; total: number }[] };
+
+      const { docs: entries } = (await frogbot.find({
+        collection: 'time-entries',
+        where: { billable: { equals: true } },
+        depth: 0,
+        pagination: false,
+        overrideAccess: true,
+      } as never)) as { docs: { invoice?: ID | null; duration: number }[] };
+
+      expect(
+        entries.every((entry) => invoices.some((invoice) => invoice.id === entry.invoice)),
+      ).toBe(true);
+      expect(invoices.reduce((sum, invoice) => sum + invoice.total, 0)).toBe(675);
+      expect(results.filter((result) => result.id !== undefined)).toHaveLength(invoices.length);
     });
 
     it('asks for a rate when the client has none', async () => {
