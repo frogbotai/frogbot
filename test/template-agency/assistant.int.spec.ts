@@ -304,6 +304,32 @@ describe('agency template assistant', () => {
       expect(summary.project.name).toBe('Freight portal');
     });
 
+    it('finds an exact name behind more than 50 longer names that contain it', async () => {
+      for (let index = 0; index < 55; index++) {
+        await (frogbot.create as (args: object) => Promise<unknown>)({
+          collection: 'projects',
+          data: {
+            name: `Website ${index}`,
+            key: `W${String.fromCharCode(65 + Math.floor(index / 26))}${String.fromCharCode(65 + (index % 26))}`,
+            client: records.kestrel,
+          },
+          overrideAccess: true,
+        });
+      }
+
+      await (frogbot.create as (args: object) => Promise<unknown>)({
+        collection: 'projects',
+        data: { name: 'Website', key: 'WEB', client: records.kestrel },
+        overrideAccess: true,
+      });
+
+      const summary = await run<{ project?: { key: string } }>(projectSummary, people.member, {
+        project: 'website',
+      });
+
+      expect(summary.project?.key).toBe('WEB');
+    });
+
     it("doesn't tell a member that invoiced time is unbilled", async () => {
       await run(draftInvoice, people.manager, { client: 'Kestrel Freight' });
 
