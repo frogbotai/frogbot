@@ -1481,10 +1481,10 @@ describe('ChatViewClient', () => {
       useManifest(reasoningAgent);
 
       function OwnModels({
-        models,
+        models = [],
         selectedModelId,
       }: {
-        models: { id: string }[];
+        models?: readonly { id: string }[];
         selectedModelId: string;
       }) {
         return (
