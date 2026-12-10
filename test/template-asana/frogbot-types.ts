@@ -412,6 +412,7 @@ export interface Task {
   completed?: boolean | null;
   project?: (number | null) | Project;
   status?: ('todo' | 'in-progress' | 'in-review' | 'done') | null;
+  priority?: ('low' | 'medium' | 'high') | null;
   assignee?: (number | null) | User;
   dueDate?: string | null;
   description?: string | null;
@@ -883,6 +884,7 @@ export interface TasksSelect {
   completed?: boolean;
   project?: boolean;
   status?: boolean;
+  priority?: boolean;
   assignee?: boolean;
   dueDate?: boolean;
   description?: boolean;
@@ -1297,6 +1299,7 @@ export interface CollectionQueryWidget {
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
+    fields?: string[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

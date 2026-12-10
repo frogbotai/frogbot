@@ -19,11 +19,13 @@ const mocks = vi.hoisted(() => ({
   } as Record<string, unknown>,
 }));
 
+const i18n = { language: 'en', t: (key: string) => key };
+
 vi.mock('@payloadcms/ui', () => ({
   Button: ({ 'aria-label': label, onClick }: { 'aria-label'?: string; onClick?: () => void }) => (
     <button aria-label={label} onClick={onClick} type="button" />
   ),
-  toast: { error: vi.fn() },
+  toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
   useAuth: () => ({ permissions: { collections: { todos: mocks.permissions } } }),
   useConfig: () => ({
     config: { routes: { api: '/api' } },
@@ -50,7 +52,7 @@ vi.mock('@payloadcms/ui', () => ({
     }),
   }),
   useDocumentInfo: () => ({ id: mocks.docId }),
-  useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
+  useTranslation: () => ({ i18n }),
   withCondition: (Component: unknown) => Component,
 }));
 

@@ -6,8 +6,8 @@ import {
   getFloatingRange,
   getRangeDays,
   getVisibleRange,
-  layoutLanes,
-  snapTo,
+  snapWall,
+  stepCalendarDate,
 } from '../../../packages/ui/src/calendar/core/index.js';
 import {
   createCalendarRange,
@@ -78,7 +78,9 @@ describe('calendar core', () => {
   });
 
   it('snaps on the local clock in half-hour zones', () => {
-    expect(snapTo('2026-09-07T05:40:00.000Z', 60, 'Asia/Kolkata')).toBe('2026-09-07T05:30:00.000Z');
+    expect(
+      new Date(snapWall(Date.parse('2026-09-07T05:40:00.000Z'), 'Asia/Kolkata', 60)).toISOString(),
+    ).toBe('2026-09-07T05:30:00.000Z');
   });
 
   it('expands and clips multi-day events into visible cells', () => {
@@ -101,25 +103,11 @@ describe('calendar core', () => {
     ]);
   });
 
-  it('assigns the minimum lanes to overlap groups', () => {
-    const lanes = layoutLanes([
-      { id: 'a', start: '2026-09-06T11:00:00Z', end: '2026-09-06T12:00:00Z' },
-      { id: 'b', start: '2026-09-06T11:15:00Z', end: '2026-09-06T12:15:00Z' },
-      { id: 'c', start: '2026-09-06T12:00:00Z', end: '2026-09-06T13:00:00Z' },
-      { id: 'd', start: '2026-09-06T14:00:00Z', end: '2026-09-06T15:00:00Z' },
-    ]);
-
-    expect(lanes.map(({ event, lane, laneCount }) => [event.id, lane, laneCount])).toEqual([
-      ['a', 0, 2],
-      ['b', 1, 2],
-      ['c', 0, 2],
-      ['d', 0, 1],
-    ]);
-  });
-
   it('snaps instants to the nearest interval', () => {
-    expect(snapTo('2026-03-08T06:53:00Z', 15)).toBe('2026-03-08T07:00:00.000Z');
-    expect(() => snapTo('2026-03-08T06:53:00Z', 0)).toThrow(RangeError);
+    expect(new Date(snapWall(Date.parse('2026-03-08T06:53:00Z'), 'UTC', 15)).toISOString()).toBe(
+      '2026-03-08T07:00:00.000Z',
+    );
+    expect(() => snapWall(Date.parse('2026-03-08T06:53:00Z'), 'UTC', 0)).toThrow(RangeError);
   });
 });
 
@@ -332,5 +320,22 @@ describe('useCalendar interactions', () => {
         timeZone: 'UTC',
       }),
     ).toEqual({ end: '2026-09-10T18:30:00.000Z', event, start: '2026-09-09T12:00:00.000Z' });
+  });
+});
+
+describe('stepCalendarDate', () => {
+  it('pages a day, a week or a month in the calendar time zone', () => {
+    const date = '2026-09-08T21:30:00.000Z';
+    const timeZone = 'America/Los_Angeles';
+
+    expect(stepCalendarDate({ date, direction: 1, mode: 'day', timeZone })).toBe(
+      '2026-09-09T21:30:00.000Z',
+    );
+    expect(stepCalendarDate({ date, direction: -1, mode: 'week', timeZone })).toBe(
+      '2026-09-01T21:30:00.000Z',
+    );
+    expect(stepCalendarDate({ date, direction: 1, mode: 'month', timeZone })).toBe(
+      '2026-10-08T21:30:00.000Z',
+    );
   });
 });

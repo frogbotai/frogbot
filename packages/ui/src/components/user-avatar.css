@@ -6,3 +6,38 @@
     line-height: 1;
   }
 }
+
+/* Colored initials (colorSeed), on the option pills' backgrounds so text keeps 4.5:1. */
+@layer frogbot {
+  .fb-user-avatar--colored .fb-avatar__fallback {
+    color: var(--color-text);
+  }
+
+  .fb-user-avatar--gray .fb-avatar__fallback {
+    background: color-mix(in srgb, var(--color-text) 12%, var(--color-bg));
+  }
+
+  .fb-user-avatar--blue .fb-avatar__fallback {
+    background: color-mix(in srgb, var(--special-multiplayer-blue) 24%, var(--color-bg));
+  }
+
+  .fb-user-avatar--green .fb-avatar__fallback {
+    background: var(--color-bg-success-tertiary);
+  }
+
+  .fb-user-avatar--yellow .fb-avatar__fallback {
+    background: var(--color-bg-warning-tertiary);
+  }
+
+  .fb-user-avatar--red .fb-avatar__fallback {
+    background: var(--color-bg-danger-tertiary);
+  }
+
+  .fb-user-avatar--pink .fb-avatar__fallback {
+    background: var(--color-bg-assistive-tertiary);
+  }
+
+  .fb-user-avatar--purple .fb-avatar__fallback {
+    background: var(--color-bg-component-tertiary);
+  }
+}

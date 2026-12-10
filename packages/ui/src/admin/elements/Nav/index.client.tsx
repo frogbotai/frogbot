@@ -10,15 +10,16 @@ import {
   useRouteTransition,
 } from '@payloadcms/ui';
 import { PREFERENCE_KEYS } from 'payload/shared';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 import { NavAdapterProvider, type NavLinkProps } from '../../../nav/adapter.js';
 import { NavShell, type NavShellProps } from '../../../nav/NavShell.js';
+import { pendingSaves, settleSaves } from '../../views/records/saveRecord.js';
 import { ChatDetailSetting } from '../ChatDetailSetting/index.client.js';
 import type { PaletteModel } from '../CommandPalette/buildPaletteModel.js';
 import { RecordPalette } from '../CommandPalette/index.client.js';
 import { SettingsNav, type SettingsNavProps } from '../SettingsNav/index.client.js';
-import { HeaderToggleIcon } from './HeaderToggleIcon.js';
+import { HeaderToggleIcon, headerToggleSelector } from './HeaderToggleIcon.js';
 
 export type FrogBotNavClientProps = Omit<
   NavShellProps,
@@ -40,8 +41,33 @@ export type FrogBotSettingsNavClientProps = SettingsNavProps & {
   palette: PaletteModel;
 };
 
-function PayloadLink(props: NavLinkProps) {
-  return <Link {...props} prefetch={false} />;
+function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    !event.currentTarget.target
+  );
+}
+
+function PayloadLink({ onClick, ...props }: NavLinkProps) {
+  const router = useRouter();
+  const { startRouteTransition } = useRouteTransition();
+
+  return (
+    <Link
+      {...props}
+      onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+        onClick?.(event);
+        if (event.defaultPrevented || !pendingSaves.pending() || !isPlainClick(event)) return;
+        event.preventDefault();
+        void settleSaves().then(() => startRouteTransition(() => router.push(props.href)));
+      }}
+      prefetch={false}
+    />
+  );
 }
 
 function PayloadNavAdapter({
@@ -60,10 +86,18 @@ function PayloadNavAdapter({
   return (
     <NavAdapterProvider
       Link={PayloadLink}
-      drawer={{ hydrated, open: navOpen, ref: navRef, setOpen: setNavOpen }}
+      drawer={{
+        hydrated,
+        open: navOpen,
+        ref: navRef,
+        setOpen: setNavOpen,
+        toggle: () => document.querySelector<HTMLElement>(headerToggleSelector),
+      }}
       navigate={(path) => {
-        if (/^https?:\/\//.test(path)) window.location.assign(path);
-        else void startRouteTransition(() => router.push(path));
+        void settleSaves().then(() => {
+          if (/^https?:\/\//.test(path)) window.location.assign(path);
+          else void startRouteTransition(() => router.push(path));
+        });
       }}
       pathname={pathname}
       preferences={{

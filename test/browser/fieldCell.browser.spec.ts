@@ -9,11 +9,17 @@ const marked = {
   status: 'backlog',
   channel: 'slack',
   dueAt: `${day}T12:00:00.000Z`,
+  endsAt: `${day}T15:00:00.000Z`,
 };
 
-const plain = { title: 'File the report', status: 'backlog', dueAt: `${day}T15:00:00.000Z` };
+const plain = {
+  title: 'File the report',
+  status: 'backlog',
+  dueAt: `${day}T15:00:00.000Z`,
+  endsAt: `${day}T18:00:00.000Z`,
+};
 
-const calendarPath = `/collections/${tasksSlug}/calendar?mode=month&date=${day}T00:00:00.000Z`;
+const calendarPath = `/collections/${tasksSlug}/calendar?mode=day&date=${day}T00:00:00.000Z`;
 
 async function expectBadge(scope: Locator) {
   const badge = scope.locator('.channel-cell');
@@ -45,7 +51,7 @@ test('a Board card grouped by a field in a row shows the channel badge', async (
 
   await expectBadge(card);
 
-  await expect(card.locator('.fb-card__meta')).toContainText('Backlog');
+  await expect(card.locator('[data-field="status"]')).toHaveCount(0);
 });
 
 test('a Board card without a channel shows no badge', async ({ page }) => {
@@ -54,7 +60,7 @@ test('a Board card without a channel shows no badge', async ({ page }) => {
   const card = page.locator('.frog-board__card', { hasText: plain.title });
 
   await expect(card.locator('.fb-card__title')).toHaveText(plain.title);
-  await expect(card.locator('.fb-card__meta')).toContainText('Backlog');
+  await expect(card.locator('[data-field="status"]')).toHaveCount(0);
   await expect(card.locator('.channel-cell')).toHaveCount(0);
 });
 
@@ -65,7 +71,7 @@ test('a Calendar event shows the channel badge', async ({ page }) => {
 
   await expectBadge(event);
 
-  await expect(event.locator('.collection-calendar__field', { hasText: /^Status/ })).toContainText(
+  await expect(event.locator('.collection-calendar__field-value[title="Status"]')).toContainText(
     'Backlog',
   );
 });

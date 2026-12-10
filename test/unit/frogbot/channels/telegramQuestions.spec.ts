@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PendingCall } from '../../../../packages/frogbot/src/chat/turn/types.js';
 import { question, type QuestionInput } from '../../../../packages/frogbot/src/tools/question.js';
-import { createFrogBotTelegramAdapter } from '../../../../packages/pieces/piece-telegram-bot/src/adapter.js';
+import { createTelegramAdapter } from '../../../../packages/pieces/piece-telegram-bot/node_modules/@chat-adapter/telegram/dist/index.js';
 import { createTelegramBotClient } from '../../../../packages/pieces/piece-telegram-bot/src/client.js';
 import { telegramQuestions } from '../../../../packages/pieces/piece-telegram-bot/src/questions/index.js';
 import { channelFixture } from './helpers.js';
@@ -83,7 +83,7 @@ async function asked({
 
   const fixture = channelFixture({
     slug: 'telegramBot',
-    adapter: createFrogBotTelegramAdapter({
+    adapter: createTelegramAdapter({
       botToken: TELEGRAM_BOT_TOKEN,
       secretToken: TELEGRAM_WEBHOOK_SECRET,
       userName: 'frogbot',

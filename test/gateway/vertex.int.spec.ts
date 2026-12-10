@@ -106,7 +106,7 @@ describe('Vertex AI provider — wire integration', () => {
     );
     expect(call?.headers.get('authorization')).toBe('Bearer adc-token');
     expect(call?.body.generationConfig).toMatchObject({
-      thinkingConfig: { thinkingBudget: 8000 },
+      thinkingConfig: { includeThoughts: true, thinkingLevel: 'high' },
     });
     expect(call?.body.cachedContent).toBe('cachedContents/abc');
   });

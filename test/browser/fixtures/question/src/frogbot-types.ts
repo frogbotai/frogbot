@@ -1601,6 +1601,7 @@ export interface Story {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1873,6 +1874,7 @@ export interface Timesheet {
    * Duration in whole seconds, for example 5400 for 1 hour 30 minutes
    */
   logged?: number | null;
+  day?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -2162,6 +2164,7 @@ export interface StoriesSelect {
   updatedBy?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2321,6 +2324,7 @@ export interface TimesheetsSelect {
   _order?: boolean;
   title?: boolean;
   logged?: boolean;
+  day?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -2563,6 +2567,7 @@ export interface CollectionQueryWidget {
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
+    fields?: string[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

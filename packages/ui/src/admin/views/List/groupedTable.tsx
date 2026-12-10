@@ -15,7 +15,7 @@ import { isValidElement, type ReactNode } from 'react';
 import { canCreateField } from '../Board/inlineAdd.js';
 import { setPath } from '../cells.js';
 import { buildGroupWhere } from '../groups/keys.js';
-import { type CountedGroup, getGroupPage, layoutGroups } from '../groups/layout.js';
+import { type CountedGroup, getGroupLimit, layoutGroups } from '../groups/layout.js';
 import {
   hasFixedGroups,
   resolveGroupField,
@@ -23,6 +23,7 @@ import {
   resolveStrayGroups,
 } from '../groups/resolve.js';
 import { GroupSection } from './GroupSection.client.js';
+import type { InlineAddSetup } from './inlineAddFields.js';
 import { withRowIds } from './rowIds.js';
 
 type Row = Record<string, unknown>;
@@ -44,17 +45,15 @@ function findTable(node: ReactNode): ReactNode {
   return undefined;
 }
 
-function toPrefill(
-  path: string,
-  value: unknown,
-  hasMany: boolean,
-): Record<string, unknown> | undefined {
-  if (value === null || value === undefined) return undefined;
+function toPrefill(path: string, value: unknown, hasMany: boolean): Record<string, unknown> {
+  if (value === null || value === undefined) return setPath(path, hasMany ? [] : null);
 
   return setPath(path, hasMany ? [value] : value);
 }
 
 export type GroupedTable = {
+  /** Each shown group's row count, keyed like the list's groups. */
+  counts: Record<string, number>;
   docs: Row[];
   /** False when every group shows on one page, so the list's page controls stay hidden. */
   pagedGroups: boolean;
@@ -79,6 +78,7 @@ export async function renderGroupedTable({
   enableRowSelections,
   fieldPermissions,
   groupBy,
+  inlineAdd,
   limit,
   navigationLabel,
   preferenceKey,
@@ -96,6 +96,8 @@ export async function renderGroupedTable({
   enableRowSelections: boolean;
   fieldPermissions?: SanitizedFieldsPermissions;
   groupBy: string;
+  /** Each group's add row from its create data; absent when the list adds no rows inline. */
+  inlineAdd?: (group?: Record<string, unknown>) => InlineAddSetup;
   limit: number;
   /** Turns on Payload's keyboard grid in each group's table. */
   navigationLabel?: string;
@@ -158,15 +160,17 @@ export async function renderGroupedTable({
   const hasMany = 'hasMany' in field && field.hasMany === true;
   const canPrefill = canCreate && canCreateField(fieldPermissions, path.split('.'));
 
+  const searching = typeof query.search === 'string' && query.search.trim() !== '';
+
   const counted = await Promise.all(
     layout.groups.map(async (group) => {
-      const isCollapsed = collapsed.includes(group.key);
+      const isCollapsed = !searching && collapsed.includes(group.key);
       const groupWhere = buildGroupWhere(where, path, group.value) as Where;
       const data: PaginatedDocs | undefined = isCollapsed
         ? undefined
         : await findRows(groupWhere, {
-            limit,
-            page: getGroupPage(query.queryByGroup, group.key),
+            limit: getGroupLimit(query.queryByGroup, group.key, limit),
+            page: 1,
           });
 
       const count = data ? data.totalDocs : await countRows(groupWhere);
@@ -181,8 +185,10 @@ export async function renderGroupedTable({
     .map(({ data, group, isCollapsed }) => {
       if (data) docs.push(...(data.docs as Row[]));
 
+      const groupCanCreate = group.value === null ? canCreate : canPrefill;
+
       return renderGroup({
-        canCreate: group.value === null ? canCreate : canPrefill,
+        canCreate: groupCanCreate,
         clientCollectionConfig,
         collapsed: isCollapsed,
         collectionConfig,
@@ -193,15 +199,19 @@ export async function renderGroupedTable({
         group,
         groupBy,
         hasMany,
+        inlineAdd: groupCanCreate ? inlineAdd : undefined,
         path,
+        step: limit,
         navigationLabel,
         preferenceKey,
         req,
+        searching,
         viewType,
       });
     });
 
   return {
+    counts: Object.fromEntries(counted.map(({ group }) => [group.key, group.count])),
     docs,
     pagedGroups: !fixed && layout.totalPages > 1,
     Table,
@@ -221,10 +231,13 @@ function renderGroup({
   group,
   groupBy,
   hasMany,
+  inlineAdd,
   path,
   navigationLabel,
   preferenceKey,
   req,
+  searching,
+  step,
   viewType,
 }: {
   canCreate: boolean;
@@ -238,10 +251,13 @@ function renderGroup({
   group: CountedGroup;
   groupBy: string;
   hasMany: boolean;
+  inlineAdd?: (group?: Record<string, unknown>) => InlineAddSetup;
   path: string;
   navigationLabel?: string;
   preferenceKey: string;
   req: PayloadRequest;
+  searching: boolean;
+  step: number;
   viewType?: ViewTypes;
 }): ReactNode {
   const collectionSlug = collectionConfig.slug;
@@ -270,19 +286,23 @@ function renderGroup({
       )
     : undefined;
 
+  const prefill = toPrefill(path, group.value, hasMany);
+
   return (
     <GroupSection
       canCreate={canCreate}
+      inlineAdd={inlineAdd?.(prefill)}
       collapsed={collapsed}
       collectionSlug={collectionSlug}
       color={group.color}
       count={group.count}
       data={data}
       groupKey={group.key}
-      key={group.key}
+      key={searching ? `${group.key}:search` : group.key}
       label={group.label}
-      prefill={toPrefill(path, group.value, hasMany)}
+      prefill={prefill}
       preferenceKey={preferenceKey}
+      step={step}
       tableId={tableId}
       viewType={viewType}
       where={JSON.parse(JSON.stringify(buildGroupWhere(undefined, path, group.value)))}

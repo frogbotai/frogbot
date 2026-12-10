@@ -158,6 +158,7 @@ export default buildConfig({
           {
             type: 'board',
             groupBy: 'status',
+            color: 'status',
             defaultFields: [
               'status',
               'channel',
@@ -201,7 +202,8 @@ export default buildConfig({
             end: 'endsAt',
             groupBy: 'status',
             color: 'status',
-            scales: ['day', 'week', 'month'],
+            defaultFields: ['title', 'status'],
+            modes: ['day', 'week', 'month'],
           },
         ],
       },
@@ -283,6 +285,7 @@ export default buildConfig({
     },
     {
       slug: storiesSlug,
+      trash: true,
       admin: {
         useAsTitle: 'title',
         views: [{ type: 'board', groupBy: 'status', pagination: { defaultLimit: 5 } }],
@@ -358,16 +361,21 @@ export default buildConfig({
     cellAccess,
     {
       slug: timesheetsSlug,
+      enableQueryPresets: true,
       admin: {
         useAsTitle: 'title',
         views: [
           { type: 'board', components: { actions: ['/components/BoardAction#TimesheetAction'] } },
+          { type: 'list' },
+          { type: 'calendar', start: 'day' },
+          { type: 'timeline', start: 'day' },
         ],
       },
       versions: { drafts: true },
       fields: [
         { name: 'title', type: 'text', required: true },
         durationField({ name: 'logged', format: 'h:mm' }),
+        { name: 'day', type: 'date' },
       ],
     },
   ],

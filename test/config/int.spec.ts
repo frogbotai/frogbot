@@ -56,4 +56,35 @@ describe('config — buildConfig validation', () => {
       expect(sanitized).toBeDefined();
     });
   });
+
+  describe('collection views', () => {
+    const withTasks = (views: unknown[]): FrogBotConfig => ({
+      ...validBase,
+      collections: [
+        ...validBase.collections,
+        {
+          slug: 'tasks',
+          fields: [
+            { name: 'title', type: 'text' },
+            { name: 'status', type: 'select', options: ['todo', 'done'] },
+          ],
+          admin: { views: views as never },
+        },
+      ],
+    });
+
+    it('opens the list at 50 records, over Payload’s own default of 10', async () => {
+      const sanitized = await buildConfig(withTasks([{ type: 'list' }]));
+      const payloadConfig = await sanitized._internal.payloadConfig;
+      const tasks = payloadConfig.collections.find(({ slug }) => slug === 'tasks');
+
+      expect(tasks?.admin.pagination?.defaultLimit).toBe(50);
+    });
+
+    it('rejects a misspelled view key in development, naming the closest one', async () => {
+      await expect(
+        buildConfig(withTasks([{ type: 'list' }, { type: 'board', gropBy: 'status' }])),
+      ).rejects.toThrow('has an unknown key "gropBy". Did you mean "groupBy"?');
+    });
+  });
 });

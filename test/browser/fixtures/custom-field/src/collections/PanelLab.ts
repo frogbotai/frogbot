@@ -31,6 +31,18 @@ export const Journal: CollectionConfig = {
   ],
 };
 
+/** Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. */
+export const Briefs: CollectionConfig = {
+  slug: 'briefs',
+  admin: { ...admin, useAsDone: 'done' },
+  versions: { drafts: true },
+  fields: [
+    { name: 'title', type: 'text' },
+    { name: 'done', type: 'checkbox' },
+    { name: 'owner', type: 'text', admin: { position: 'sidebar' } },
+  ],
+};
+
 /** The panel's header replaced. */
 export const Memos: CollectionConfig = {
   slug: 'memos',
@@ -84,7 +96,7 @@ export const Scraps: CollectionConfig = {
 };
 
 /**
- * `useAsDone`, flat property values, subtasks as a same-collection join opened in the panel, and
+ * `useAsDone`, flat property values, colored `stage` and `label` selects as auto rows, subtasks as a same-collection join opened in the panel, and
  * a long notes field to scroll.
  */
 export const Todos: CollectionConfig = {
@@ -102,11 +114,83 @@ export const Todos: CollectionConfig = {
       type: 'select',
       options: ['low', 'medium', 'high'],
     },
+    {
+      name: 'stage',
+      type: 'select',
+      required: true,
+      defaultValue: 'todo',
+      options: [
+        { label: 'To do', value: 'todo', color: 'gray' },
+        { label: 'In progress', value: 'in-progress', color: 'blue' },
+        { label: 'In review', value: 'in-review', color: 'purple' },
+        { label: 'Done', value: 'done', color: 'green' },
+      ],
+    },
+    {
+      name: 'label',
+      type: 'select',
+      options: [
+        { label: 'Bug', value: 'bug', color: 'red' },
+        { label: 'Feature', value: 'feature', color: 'blue' },
+      ],
+    },
     { name: 'due', type: 'date' },
     { name: 'owner', type: 'relationship', relationTo: 'users' },
     { name: 'estimate', type: 'number', min: 0 },
     { name: 'parent', type: 'relationship', relationTo: 'todos' },
     { name: 'subtasks', type: 'join', collection: 'todos', defaultSort: 'createdAt', on: 'parent' },
     { name: 'notes', type: 'textarea' },
+  ],
+};
+
+/**
+ * Thirteen short fields as auto rows (eight, then "Show 5 more fields"), a group's field among
+ * them, a calendar range of two date-and-time fields, long fields as sections, a field
+ * `panel.hidden` keeps to the edit page, and a field in tabs.
+ */
+export const Contacts: CollectionConfig = {
+  slug: 'contacts',
+  admin: {
+    ...admin,
+    panel: { hidden: ['internalNotes'] },
+    views: [{ type: 'list' }, { type: 'calendar', start: 'followUp', end: 'closeBy' }],
+  },
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'email', type: 'email' },
+    { name: 'company', type: 'text' },
+    { name: 'score', type: 'number' },
+    { name: 'active', type: 'checkbox' },
+    {
+      name: 'stage',
+      type: 'select',
+      options: [
+        { label: 'Lead', value: 'lead', color: 'yellow' },
+        { label: 'Customer', value: 'customer', color: 'green' },
+      ],
+    },
+    { name: 'source', type: 'radio', options: ['web', 'referral'] },
+    { name: 'owner', type: 'relationship', relationTo: 'users' },
+    {
+      name: 'followUp',
+      type: 'date',
+      admin: { date: { pickerAppearance: 'dayAndTime', timeIntervals: 30 } },
+    },
+    {
+      name: 'closeBy',
+      type: 'date',
+      admin: { date: { pickerAppearance: 'dayAndTime', timeIntervals: 30 } },
+    },
+    { name: 'city', type: 'text' },
+    { name: 'country', type: 'text' },
+    { name: 'address', type: 'group', fields: [{ name: 'street', type: 'text' }] },
+    {
+      name: 'aVeryLongLabelForThisFieldNameHere',
+      type: 'text',
+      label: 'A very long label for this field',
+    },
+    { name: 'bio', type: 'textarea' },
+    { name: 'internalNotes', type: 'text' },
+    { type: 'tabs', tabs: [{ label: 'More', fields: [{ name: 'nickname', type: 'text' }] }] },
   ],
 };

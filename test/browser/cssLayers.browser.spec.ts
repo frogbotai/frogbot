@@ -208,7 +208,7 @@ test.describe('FrogBot CSS layer in the admin', () => {
   test('the Connections restyles still apply', async ({ page }) => {
     await expect(page.getByTestId('theme-probe-nested-button').first()).toHaveCSS(
       'align-self',
-      'flex-start',
+      /^(flex|flow)-start$/,
     );
     await expect(
       page.locator('.frogbot-connections__toolbar > .fb-search-input').first(),

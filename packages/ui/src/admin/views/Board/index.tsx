@@ -1,14 +1,18 @@
 import './BoardView.css';
 
 import { getColumns, renderTable } from '@payloadcms/ui/rsc';
-import type { AdminViewServerProps, PayloadComponent } from 'payload';
+import { LIST_DEFAULT_LIMIT } from 'frogbot';
+import { type AdminViewServerProps, getFieldByPath, type PayloadComponent } from 'payload';
 import { getFromImportMap, transformColumnsToSearchParams } from 'payload/shared';
 import type { ComponentType } from 'react';
 
+import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
+import { getOptionColors } from '../../fields/optionColor.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
+import { getCollapsedKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { resolveViewSetup } from '../viewSetup.js';
@@ -146,6 +150,9 @@ export async function BoardView(input: AdminViewServerProps) {
   });
 
   const thumbnail = resolveCardThumbnail({ collectionConfig, view: board });
+  const colorField = board.color
+    ? getFieldByPath({ fields: collectionConfig.flattenedFields, path: board.color })?.field
+    : undefined;
 
   const resolve = <TProps extends object>(component: PayloadComponent | undefined) =>
     component
@@ -165,30 +172,41 @@ export async function BoardView(input: AdminViewServerProps) {
       manualSortField={orderField}
       preference={setup.preference}
       preferenceKey={setup.preferenceKey}
-      showEmptyState={Boolean(setup.query.where || setup.query.search)}
+      showEmptyState={false}
       view={board}
       views={views}
     >
       <BoardViewClient
         collectionSlug={collectionSlug}
-        columnState={getBoardColumnState(preferenceValue)}
+        color={board.color}
+        columnState={getBoardColumnState(
+          preferenceValue,
+          groupBy === board.groupBy
+            ? (board.collapsed ?? []).map((value) => getCollapsedKey(groupField, value))
+            : [],
+        )}
         columns={columns}
         filter={board.filter}
         groupBy={groupBy}
-        limit={board.pagination?.defaultLimit ?? 50}
+        limit={board.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT}
+        optionColors={colorField ? getOptionColors(colorField) : undefined}
         orderField={orderField}
         populate={getCardThumbnailPopulate({
           collectionConfig,
           collections: payload.config.collections,
           thumbnail,
         })}
+        searchIndex={pickLexicalIndex(collectionConfig)}
         thumbnail={thumbnail}
         viewSlug={board.slug}
         canCreate={Boolean(permissions?.create)}
         canToggleDone={Boolean(
           permissions?.update && useAsDone && canUpdateField(permissions.fields, useAsDone),
         )}
-        inlineAdd={getInlineAdd({ collectionConfig, groupBy, permissions })}
+        inlineAdd={{
+          ...getInlineAdd({ collectionConfig, groupBy, permissions }),
+          ...(board.inlineAdd === false ? { inline: false } : {}),
+        }}
         canUpdate={Boolean(permissions?.update && canUpdateField(permissions.fields, groupBy))}
         Card={resolve<
           NonNullable<BoardViewClientProps['Card']> extends ComponentType<infer P> ? P : never

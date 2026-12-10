@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { getGroupKey } from '../../../../../packages/ui/src/admin/views/groups/keys.js';
 import {
-  getGroupPage,
+  getCollapsedKey,
+  getGroupKey,
+} from '../../../../../packages/ui/src/admin/views/groups/keys.js';
+import {
+  getGroupLimit,
   layoutGroups,
   toggleCollapsed,
 } from '../../../../../packages/ui/src/admin/views/groups/layout.js';
@@ -42,9 +45,41 @@ describe('list groups', () => {
         req,
       }),
     ).resolves.toEqual([
-      { key: 'boolean:true', label: 'general:true', value: true },
-      { key: 'boolean:false', label: 'general:false', value: false },
+      { key: 'boolean:true', kind: 'option', label: 'general:true', value: true },
+      { key: 'boolean:false', kind: 'option', label: 'general:false', value: false },
     ]);
+  });
+
+  it('gives a users column the person for its avatar', async () => {
+    const findDistinct = vi.fn().mockResolvedValue({
+      values: [{ owner: { email: 'ada@example.com', id: 7, name: 'Ada Lovelace' } }],
+    });
+
+    await expect(
+      resolveGroups({
+        collectionSlug: 'deals',
+        field: { name: 'owner', type: 'relationship', relationTo: 'users' } as never,
+        path: 'owner',
+        req: {
+          payload: {
+            config: {
+              admin: { user: 'users' },
+              collections: [{ slug: 'users', admin: { useAsTitle: 'name' } }],
+            },
+            findDistinct,
+          },
+        } as never,
+      }),
+    ).resolves.toEqual([
+      {
+        key: 'number:7',
+        kind: 'user',
+        label: 'Ada Lovelace',
+        user: { email: 'ada@example.com', id: 7, name: 'Ada Lovelace' },
+        value: 7,
+      },
+    ]);
+    expect(findDistinct.mock.calls[0][0].populate).toEqual({ users: { email: true, name: true } });
   });
 
   it('lists relationship groups from the values present under the view filter', async () => {
@@ -61,13 +96,16 @@ describe('list groups', () => {
         path: 'company',
         req: {
           payload: {
-            config: { collections: [{ slug: 'companies', admin: { useAsTitle: 'name' } }] },
+            config: {
+              admin: { user: 'users' },
+              collections: [{ slug: 'companies', admin: { useAsTitle: 'name' } }],
+            },
             findDistinct,
           },
         } as never,
         where,
       }),
-    ).resolves.toEqual([{ key: 'number:3', label: 'Acme', value: 3 }]);
+    ).resolves.toEqual([{ key: 'number:3', kind: 'relation', label: 'Acme', value: 3 }]);
     expect(findDistinct).toHaveBeenCalledWith(
       expect.objectContaining({ overrideAccess: false, where }),
     );
@@ -154,11 +192,21 @@ describe('list groups', () => {
     expect(toggleCollapsed(undefined, 'c', true)).toEqual(['c']);
   });
 
-  it("reads a group's page from Payload's queryByGroup, as JSON or an object", () => {
-    expect(getGroupPage(JSON.stringify({ 'string:lead': { page: 3 } }), 'string:lead')).toBe(3);
-    expect(getGroupPage({ 'string:lead': { page: '2' } }, 'string:lead')).toBe(2);
-    expect(getGroupPage({ 'string:lead': { page: 2 } }, 'string:won')).toBe(1);
-    expect(getGroupPage('{not json', 'string:lead')).toBe(1);
-    expect(getGroupPage({ 'string:lead': { page: -1 } }, 'string:lead')).toBe(1);
+  it("reads a group's row limit from Payload's queryByGroup, as JSON or an object", () => {
+    expect(
+      getGroupLimit(JSON.stringify({ 'string:lead': { limit: 150 } }), 'string:lead', 50),
+    ).toBe(150);
+    expect(getGroupLimit({ 'string:lead': { limit: '100' } }, 'string:lead', 50)).toBe(100);
+    expect(getGroupLimit({ 'string:lead': { limit: 100 } }, 'string:won', 50)).toBe(50);
+    expect(getGroupLimit('{not json', 'string:lead', 50)).toBe(50);
+    expect(getGroupLimit({ 'string:lead': { limit: 10 } }, 'string:lead', 50)).toBe(50);
+  });
+
+  it('keys a configured collapsed value like the column it names', () => {
+    expect(getCollapsedKey({ name: 'flagged', type: 'checkbox' }, 'true')).toBe(getGroupKey(true));
+    expect(getCollapsedKey({ name: 'flagged', type: 'checkbox' }, 'false')).toBe(
+      getGroupKey(false),
+    );
+    expect(getCollapsedKey(stage, 'done')).toBe(getGroupKey('done'));
   });
 });
