@@ -14,6 +14,8 @@ export type HookBase = {
   agent: { slug: string };
   /** The chat the run belongs to. Absent on a run outside a chat. */
   chat?: { id: DocID };
+  /** The chat's mode, a free-form string the app chooses. FrogBot never reads it. */
+  mode?: string;
 };
 
 /** What the tool hooks get: one call of one server tool. */
@@ -73,6 +75,7 @@ export function hookBase(ctx: ToolCtx): HookBase {
     req: ctx.req,
     agent: { slug: ctx.agent.slug },
     ...(ctx.chat ? { chat: ctx.chat } : {}),
+    ...(ctx.mode === undefined ? {} : { mode: ctx.mode }),
   };
 }
 

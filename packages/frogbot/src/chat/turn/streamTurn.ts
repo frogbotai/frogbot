@@ -6,7 +6,7 @@ import { storedToolInputs } from '../../agents/toolHooks.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
-import type { ToolApprovalDescriptor } from '../../tools/approval.js';
+import type { ToolApprovalDescriptor, ToolGrant } from '../../tools/approval.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { toCompactedModelMessages } from '../compaction/history.js';
@@ -63,18 +63,30 @@ export function allClientTools(agent: AgentInstance): ClientToolsOption {
   };
 }
 
-function describeApprovals(toolInputs: ReadonlyMap<string, unknown>) {
+function describeApprovals({
+  toolInputs,
+  offers,
+}: {
+  toolInputs: ReadonlyMap<string, unknown>;
+  offers: ReadonlyMap<string, ToolGrant>;
+}) {
   return new TransformStream<UIMessageChunk, UIMessageChunk>({
     transform: (chunk, controller) => {
-      if (chunk.type !== 'tool-approval-request' || !toolInputs.has(chunk.toolCallId)) {
+      if (chunk.type !== 'tool-approval-request') {
         controller.enqueue(chunk);
 
         return;
       }
 
-      const descriptor: ToolApprovalDescriptor = { input: toolInputs.get(chunk.toolCallId) };
+      const grant = offers.get(chunk.toolCallId);
+      const descriptor: ToolApprovalDescriptor = {
+        ...(toolInputs.has(chunk.toolCallId) ? { input: toolInputs.get(chunk.toolCallId) } : {}),
+        ...(grant ? { grant } : {}),
+      };
 
-      controller.enqueue({ ...chunk, approvalDescriptor: descriptor });
+      controller.enqueue(
+        Object.keys(descriptor).length > 0 ? { ...chunk, approvalDescriptor: descriptor } : chunk,
+      );
     },
   });
 }
@@ -108,12 +120,16 @@ export async function streamTurn({
 
   const runId = generateId();
   const hooks = agent.config.hooks;
+  const mode = selection.mode === undefined ? {} : { mode: selection.mode };
   const turnArgs: TurnHookArgs = {
     req,
     agent: { slug: agent.slug },
     chat: { id: chatId },
     turnId: messageId,
+    ...mode,
   };
+
+  const grantOffers = new Map<string, ToolGrant>();
 
   const afterTurn = (outcome: TurnOutcome, message?: UIMessage) =>
     runAfterTurn({
@@ -163,6 +179,7 @@ export async function streamTurn({
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
         toolInputs,
+        grantOffers,
         ...(hookContext.length > 0 ? { hookContext } : {}),
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
@@ -207,6 +224,7 @@ export async function streamTurn({
           agent: { slug: agent.slug, runId, chatId },
           overrideAccess,
           chat: { id: chatId },
+          ...mode,
         },
         seen: messageSourceIds(last?.role === 'assistant' ? last : undefined),
       }),
@@ -247,7 +265,7 @@ export async function streamTurn({
                   : undefined,
             }),
           )
-          .pipeThrough(describeApprovals(toolInputs))
+          .pipeThrough(describeApprovals({ toolInputs, offers: grantOffers }))
           .pipeThrough(
             runSummaries({
               req,

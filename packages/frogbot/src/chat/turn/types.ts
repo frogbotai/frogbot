@@ -1,6 +1,7 @@
 import type { TurnState } from '@frogbotai/protocol';
 
 import type { DocID } from '../../collections/config/types.js';
+import type { ToolGrant } from '../../tools/approval.js';
 
 export type { TurnState };
 
@@ -24,6 +25,8 @@ export type TurnActor = {
 
 export type ClientToolSettlement = {
   outcome: 'answered' | 'dismissed' | 'cancelled' | 'approved' | 'denied';
+  /** `chat` when the person allowed the call for the whole chat. */
+  scope?: 'chat';
   actor: TurnActor;
   at: string;
 };
@@ -32,8 +35,11 @@ export type PendingCall = {
   toolCallId: string;
   toolName: string;
   input: unknown;
-  /** Set when the call waits for a person to approve it, with the tool's reason. */
-  approval?: { reason?: string };
+  /**
+   * Set when the call waits for a person to approve it, with the reason shown to them. `grant` is
+   * set when they may allow it for the whole chat (`scope: 'chat'`), not only once.
+   */
+  approval?: { reason?: string; grant?: ToolGrant };
   messageId: string;
   chatId: DocID;
   agentSlug: string;

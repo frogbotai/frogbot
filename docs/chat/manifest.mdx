@@ -76,6 +76,7 @@ When chat persistence is disabled, `chat` contains only `enabled`. This app also
 | --- | --- | --- |
 | `defaultAgent` | `string` | Slug of [`ai.chat.defaultAgent`](/ai/overview#chat-options) when it is listed for this caller, otherwise the first listed agent, or `''` when none is listed. |
 | `pickers` | `false` | Set when `ai.chat.pickers` is `false`: the chat shows no agent, model or reasoning picker and opens `defaultAgent` with its `defaultModel`. Omitted otherwise. |
+| `modes` | `{ value: string; label: string; icon?: string }[]` | [`ai.chat.modes`](/chat/modes#listing-modes), the modes people pick from. Omitted when the app lists none. |
 | `agents[].slug` | `string` | Agent slug. |
 | `agents[].label` | `string` | The profile `name`, or the slug. |
 | `agents[].source` | `'config' \| 'collection'` | Where the agent is defined. Agents from `buildConfig` report `'config'`. |

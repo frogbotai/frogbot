@@ -3,8 +3,11 @@ import { generateId, getToolName } from 'ai';
 
 import { assertAgentAccess, getAgent } from '../../agents/service.js';
 import type { DocID } from '../../collections/config/types.js';
+import { compareAndSet } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { canUseTool } from '../../tools/access.js';
+import type { ToolGrant } from '../../tools/approval.js';
+import { hasToolGrant, readGrantOffer } from '../../tools/approval.js';
 import type { ClientTool } from '../../tools/types.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -18,9 +21,11 @@ import {
   findTurnMessage,
   getPendingCalls,
   isToolPart,
+  messagesConfig,
   updateMessageIfVersion,
 } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
+import { findGoverningSelection } from './selection.js';
 import { closeAwaitingTurn, findTurnState } from './state.js';
 import { runAfterTurn } from './turnHooks.js';
 import type { ClientToolSettlement, PendingCall, TurnActor } from './types.js';
@@ -30,10 +35,21 @@ export const CANCELLED_TOOL_ERROR = 'Cancelled because the user dismissed a rela
 
 const MAX_SETTLE_ATTEMPTS = 5;
 
+const MAX_GRANT_ATTEMPTS = 20;
+
 export type SettleOutcome =
-  | { output: unknown; dismissed?: never; approved?: never }
-  | { dismissed: true; output?: never; approved?: never }
-  | { approved: boolean; reason?: string; output?: never; dismissed?: never };
+  | { output: unknown; dismissed?: never; approved?: never; scope?: never }
+  | { dismissed: true; output?: never; approved?: never; scope?: never }
+  | {
+      approved: boolean;
+      reason?: string;
+      /** `chat` also allows later calls with the same grant in this chat. Default: `once`. */
+      scope?: ApprovalScope;
+      output?: never;
+      dismissed?: never;
+    };
+
+export type ApprovalScope = 'once' | 'chat';
 
 export type SettleClientToolCallProps = {
   req: FrogBotRequest;
@@ -126,7 +142,20 @@ export async function settleCall({
     const pending = getPendingCalls({ message, chatId, agentSlug });
     const call = pending.find((candidate) => candidate.toolCallId === toolCallId);
 
-    if (!call) return { status: 'already-settled', part, allSettled: pending.length === 0 };
+    if (!call) {
+      const granted =
+        outcome.scope === 'chat' &&
+        outcome.approved &&
+        message.settlements?.[toolCallId]?.scope === 'chat' &&
+        part.state === 'approval-responded' &&
+        part.approval.approved
+          ? readGrantOffer(part.approval.descriptor, getToolName(part))
+          : undefined;
+
+      if (granted) await saveToolGrant({ req, chat, grant: granted });
+
+      return { status: 'already-settled', part, allSettled: pending.length === 0 };
+    }
 
     if (!awaiting) throw frogbotError('turn.not-awaiting', 'This chat is not awaiting input.');
 
@@ -137,6 +166,18 @@ export async function settleCall({
 
     if (tool?.client.access && !(await tool.client.access({ req, call }))) {
       throw frogbotError('turn.forbidden', 'You cannot settle this call.');
+    }
+
+    const grant =
+      outcome.scope === 'chat' && outcome.approved && part.state === 'approval-requested'
+        ? readGrantOffer(part.approval.descriptor, getToolName(part))
+        : undefined;
+
+    if (outcome.scope === 'chat' && outcome.approved && !grant) {
+      throw frogbotError(
+        'request.invalid',
+        `Tool call '${toolCallId}' can only be approved once, not for the whole chat.`,
+      );
     }
 
     if (part.state === 'approval-requested') {
@@ -150,6 +191,10 @@ export async function settleCall({
           tool: serverTool,
           req,
           agent: { slug: agentSlug, runId: generateId(), chatId },
+          chat: { id: chatId },
+          ...(serverTool.access
+            ? { mode: (await findGoverningSelection({ req, chatId })).mode }
+            : {}),
           logger: req.frogbot.logger,
         }))
       ) {
@@ -163,7 +208,12 @@ export async function settleCall({
     const at = new Date().toISOString();
     const settlements: Record<string, ClientToolSettlement> = {
       ...message.settlements,
-      [toolCallId]: { outcome: settlementOutcome(settledPart), actor, at },
+      [toolCallId]: {
+        outcome: settlementOutcome(settledPart),
+        actor,
+        at,
+        ...(grant ? { scope: 'chat' as const } : {}),
+      },
     };
 
     const parts = message.parts.map((candidate) => {
@@ -188,15 +238,20 @@ export async function settleCall({
 
     if (!written) continue;
 
+    if (grant) await saveToolGrant({ req, chat, grant });
+
     const allSettled = pending.length === 1 || closes;
 
     if (closes && (await closeAwaitingTurn({ req, chatId }))) {
+      const { mode } = await findGoverningSelection({ req, chatId });
+
       await runAfterTurn({
         hooks: agent.config.hooks,
         args: {
           req,
           agent: { slug: agentSlug },
           chat: { id: chatId },
+          ...(mode ? { mode } : {}),
           turnId: message.id,
           outcome: 'stopped',
           message: { id: message.id, role: message.role, parts },
@@ -213,6 +268,46 @@ export async function settleCall({
   throw frogbotError(
     'turn.write-conflict',
     `Tool call '${toolCallId}' changed during every attempt.`,
+  );
+}
+
+async function saveToolGrant({
+  req,
+  chat,
+  grant,
+}: {
+  req: FrogBotRequest;
+  chat: ChatDocument;
+  grant: ToolGrant;
+}): Promise<void> {
+  const { chatsSlug } = messagesConfig(req);
+
+  for (let attempt = 0; attempt < MAX_GRANT_ATTEMPTS; attempt++) {
+    const stored = (await req.frogbot.findByID({
+      collection: chatsSlug,
+      id: chat.id,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    })) as { toolGrants?: ToolGrant[] | null; updatedAt?: string };
+
+    const grants = stored.toolGrants ?? [];
+
+    if (hasToolGrant(grants, grant)) return;
+
+    const written = await compareAndSet({
+      req,
+      collection: chatsSlug,
+      where: { and: [{ id: { equals: chat.id } }, { updatedAt: { equals: stored.updatedAt } }] },
+      data: { toolGrants: [...grants, grant] },
+    });
+
+    if (written) return;
+  }
+
+  throw frogbotError(
+    'turn.write-conflict',
+    'The chat changed during every attempt to save the grant.',
   );
 }
 

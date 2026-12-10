@@ -164,6 +164,13 @@ export function defaultChatsCollection({
       { name: 'lastMessageAt', type: 'date', index: true },
       { name: 'autoApprove', type: 'checkbox', defaultValue: false },
       {
+        name: 'toolGrants',
+        type: 'json',
+        access: readOnly,
+        admin: { hidden: true },
+        jsonSchema: [() => ({ tsType: "import('frogbot').ToolGrant[]" })],
+      },
+      {
         name: 'instructions',
         type: 'json',
         access: { read: () => false, create: () => false, update: () => false },

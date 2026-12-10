@@ -12,19 +12,27 @@ export type ToolApprovalResult =
   false | ToolApprovalMode | { mode: false | ToolApprovalMode; reason?: string };
 
 /** Decides per call whether a person approves it, with an optional reason shown to them. */
-export type ToolApproval = (args: {
-  input: unknown;
-  req: FrogBotRequest;
-  agent: ToolCtx['agent'];
-  tool: { slug: string };
-}) => ToolApprovalResult | Promise<ToolApprovalResult>;
+export type ToolApproval = (
+  args: {
+    input: unknown;
+    req: FrogBotRequest;
+    agent: ToolCtx['agent'];
+    tool: { slug: string };
+  } & Pick<ToolCtx, 'chat' | 'mode'>,
+) => ToolApprovalResult | Promise<ToolApprovalResult>;
+
+/**
+ * A person's "allow for this chat": later calls of `tool` that would ask run unasked in that
+ * chat. Stored on the chat; never settles `required`.
+ */
+export type ToolGrant = { tool: string };
 
 /**
  * What a call's approval request carries as its `descriptor`: the input `beforeToolCall` left,
- * which runs when the person approves. The AI SDK stores it with the part and never sends it to
- * the model.
+ * which runs when the person approves, and the grant a person may allow for the whole chat. The
+ * AI SDK stores it with the part and never sends it to the model.
  */
-export type ToolApprovalDescriptor = { input?: unknown };
+export type ToolApprovalDescriptor = { input?: unknown; grant?: ToolGrant };
 
 export type ToolApprovalOption = false | ToolApprovalMode | ToolApproval;
 
@@ -52,6 +60,8 @@ export async function resolveToolApproval({
   req,
   agent,
   tool,
+  chat,
+  mode,
   logger,
 }: {
   approval: ToolApprovalOption | undefined;
@@ -60,11 +70,18 @@ export async function resolveToolApproval({
   agent: ToolCtx['agent'];
   tool: { slug: string };
   logger: Pick<Logger, 'error'>;
-}): Promise<ResolvedToolApproval> {
+} & Pick<ToolCtx, 'chat' | 'mode'>): Promise<ResolvedToolApproval> {
   if (typeof approval !== 'function') return { mode: approval ?? false };
 
   try {
-    const result = await approval({ input, req, agent, tool });
+    const result = await approval({
+      input,
+      req,
+      agent,
+      tool,
+      ...(chat ? { chat } : {}),
+      ...(mode === undefined ? {} : { mode }),
+    });
 
     if (modes.includes(result)) return { mode: result as false | ToolApprovalMode };
 
@@ -93,19 +110,35 @@ export async function resolveToolApproval({
   return { mode: 'required' };
 }
 
-/** Turns a resolved mode into the AI SDK status for this run. */
+/** The grant an approval request's `descriptor` offers, when a person may allow it for the chat. */
+export function readGrantOffer(descriptor: unknown, tool: string): ToolGrant | undefined {
+  return isRecord(descriptor) && isRecord(descriptor.grant) ? { tool } : undefined;
+}
+
+/** Whether `grants` holds `grant`. */
+export function hasToolGrant(grants: readonly ToolGrant[], grant: ToolGrant): boolean {
+  return grants.some(({ tool }) => tool === grant.tool);
+}
+
+/**
+ * Turns a resolved mode into the AI SDK status for this run. Auto approve and a chat grant settle
+ * `ask`, never `required`.
+ */
 export function toApprovalStatus({
   mode,
   reason,
   autoApprove,
+  granted = false,
   canAsk,
-}: ResolvedToolApproval & { autoApprove: boolean; canAsk: boolean }): Exclude<
-  ToolApprovalStatus,
-  string | undefined
-> {
+}: ResolvedToolApproval & {
+  autoApprove: boolean;
+  /** A person allowed this tool for the chat. */
+  granted?: boolean;
+  canAsk: boolean;
+}): Exclude<ToolApprovalStatus, string | undefined> {
   if (mode === false) return { type: 'not-applicable' };
 
-  if (mode === 'ask' && autoApprove) return { type: 'approved' };
+  if (mode === 'ask' && (autoApprove || granted)) return { type: 'approved' };
 
   if (!canAsk) return { type: 'denied', reason: NOT_APPROVABLE };
 

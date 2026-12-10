@@ -72,6 +72,7 @@ describe('defaultMessagesCollection', () => {
       'delivery',
       'model',
       'reasoning',
+      'mode',
       'author',
       'settlements',
       'context',
@@ -174,7 +175,7 @@ describe('defaultMessagesCollection', () => {
     expect(field('settlements')).toMatchObject({ type: 'json', admin: { hidden: true } });
   });
 
-  it.each(['status', 'delivery', 'model', 'reasoning', 'author', 'settlements', 'version'])(
+  it.each(['status', 'delivery', 'model', 'reasoning', 'mode', 'author', 'settlements', 'version'])(
     'blocks direct writes to the %s field',
     async (name) => {
       const access = (field(name) as { access?: { create?: FieldAccess; update?: FieldAccess } })

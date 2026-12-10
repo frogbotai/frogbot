@@ -437,7 +437,7 @@ describe('tool and turn hooks', () => {
     const { body } = await start();
 
     expect(toolRuns).toEqual([
-      expect.objectContaining({ tool: 'note', chat: { id: body.chatId } }),
+      expect.objectContaining({ tool: 'note', chat: { id: body.chatId }, mode: undefined }),
     ]);
   });
 

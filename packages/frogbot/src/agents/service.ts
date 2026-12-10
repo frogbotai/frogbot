@@ -239,6 +239,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     defaultAgent: (configured ?? pickable[0])?.slug ?? '',
     agents,
     ...(chat?.pickers === false ? { pickers: false as const } : {}),
+    ...(chat?.modes ? { modes: chat.modes } : {}),
   };
 }
 

@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
 import { chatsSlug, modelPort, usersSlug } from '../shared.js';
-import { control, hookedAgentSlug, hookLog, toolRuns, turnLog } from './shared.js';
+import { control, hookedAgentSlug, hookLog, modeLog, toolRuns, turnLog } from './shared.js';
 
 const Users: CollectionConfig = {
   slug: usersSlug,
@@ -22,7 +22,7 @@ function ticketTool(slug: string, approval?: Tool['approval']): Tool<typeof tick
     inputSchema: ticketInput,
     ...(approval ? { approval } : {}),
     execute: (input, ctx) => {
-      toolRuns.push({ tool: slug, input, chat: ctx.chat });
+      toolRuns.push({ tool: slug, input, mode: ctx.mode, chat: ctx.chat });
 
       return `${slug} ${input.ticket}: secret-123`;
     },
@@ -91,6 +91,27 @@ const search: Tool<typeof searchInput, string> = {
   },
 };
 
+const lookup: Tool<typeof ticketInput, string> = {
+  slug: 'lookup',
+  description: 'Look up a ticket.',
+  inputSchema: ticketInput,
+  access: ({ mode, chat }) => {
+    modeLog.push({ at: 'access', mode, chat });
+
+    return true;
+  },
+  approval: ({ mode, chat }) => {
+    modeLog.push({ at: 'approval', mode, chat });
+
+    return false;
+  },
+  execute: (input, ctx) => {
+    toolRuns.push({ tool: 'lookup', input, mode: ctx.mode, chat: ctx.chat });
+
+    return `Ticket ${input.ticket} is open.`;
+  },
+};
+
 const agentTrace = traced('agent');
 
 export default await buildTestConfig({
@@ -103,6 +124,12 @@ export default await buildTestConfig({
         apiKey: 'test-key',
         models: [{ id: 'gpt-4.1-mini', mode: 'chat' }],
       },
+    },
+    chat: {
+      modes: [
+        { value: 'plan', label: 'Plan' },
+        { value: 'build', label: 'Build', icon: 'bolt' },
+      ],
     },
   },
   agents: [
@@ -120,24 +147,26 @@ export default await buildTestConfig({
         ),
         count,
         search,
+        lookup,
         question,
       ],
       hooks: {
         beforeToolCall: [...(agentTrace.beforeToolCall ?? []), (args) => control.before?.(args)],
         afterToolCall: [...(agentTrace.afterToolCall ?? []), (args) => control.after?.(args)],
         beforeTurn: [
-          ({ turnId }) => {
-            turnLog.push({ hook: 'beforeTurn', turnId });
+          ({ turnId, mode }) => {
+            turnLog.push({ hook: 'beforeTurn', turnId, ...(mode ? { mode } : {}) });
 
             return control.context ? { context: control.context } : undefined;
           },
         ],
         afterTurn: [
-          ({ turnId, outcome, message }) => {
+          ({ turnId, outcome, message, mode }) => {
             turnLog.push({
               hook: 'afterTurn',
               turnId,
               outcome,
+              ...(mode ? { mode } : {}),
               ...(message ? { parts: message.parts.length } : {}),
             });
           },

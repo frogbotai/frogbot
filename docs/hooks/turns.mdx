@@ -34,6 +34,7 @@ Both get:
 | `turnId` | `string` | The reply message's ID. It stays the same when the turn resumes after an approval. |
 | `req` | `FrogBotRequest` | The turn's request. |
 | `agent` | `{ slug: string }` | The agent replying. |
+| `mode` | `string \| undefined` | The chat's [mode](/chat/modes). FrogBot passes it along and never reads it. |
 
 Turn hooks run on chat turns: the chat UI, the chat HTTP API and `agent.streamMessage()`. `agent.generate()` and runs outside a chat have none.
 

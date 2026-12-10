@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai';
+import { getToolName, type UIMessage } from 'ai';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
 import { TURN_CONTEXT_FIELD } from '../agents/context/store.js';
@@ -6,6 +6,7 @@ import type { AgentSelection } from '../agents/types.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
+import { readGrantOffer } from '../tools/approval.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { ChannelChatAccess } from './channelAccess.js';
 import type { ChatKind } from './collections/chats.js';
@@ -20,7 +21,8 @@ import {
   loadChatHistory,
   messagesConfig,
 } from './turn/messages.js';
-import { findGoverningSelection, selectionData } from './turn/selection.js';
+import { findGoverningSelection, saveGoverningMode, selectionData } from './turn/selection.js';
+import type { ApprovalScope } from './turn/settle.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './turn/types.js';
@@ -49,6 +51,8 @@ export type ResolveChatContextProps = {
   via?: TurnActor['via'];
   /** Stored on a chat this call creates. */
   autoApprove?: boolean;
+  /** How far each approval in the chat's last message reaches, by tool call id. Default: `once`. */
+  approvalScopes?: Record<string, ApprovalScope>;
   /** Stored on a chat this call creates: the chat whose run started it. */
   parentChat?: DocID;
   /** Stored on a chat this call creates: why server code started it. */
@@ -67,6 +71,7 @@ export async function resolveChatContext({
   queue = true,
   via,
   autoApprove,
+  approvalScopes,
   parentChat,
   kind,
 }: ResolveChatContextProps): Promise<ChatContext> {
@@ -82,7 +87,15 @@ export async function resolveChatContext({
 
     assertSameKind({ chat, kind });
 
-    return resumeChat({ req, agentSlug, chat, message: last, tools });
+    return resumeChat({
+      req,
+      agentSlug,
+      chat,
+      message: last,
+      tools,
+      mode: selection.mode,
+      approvalScopes,
+    });
   }
 
   if (newMessages.some((message) => message.role !== 'user')) {
@@ -100,6 +113,13 @@ export async function resolveChatContext({
     ? chat.id
     : await createChat({ req, agentSlug, messages: newMessages, autoApprove, parentChat, kind });
 
+  const inherited =
+    chat && via === 'code' && selection.mode === undefined
+      ? (await findGoverningSelection({ req, chatId: chat.id })).mode
+      : undefined;
+
+  const turnSelection = inherited === undefined ? selection : { ...selection, mode: inherited };
+
   const claim = await claimTurn({ req, chatId: resolvedChatId, from: 'idle' });
 
   if (!claim) {
@@ -111,7 +131,7 @@ export async function resolveChatContext({
       req,
       chatId: resolvedChatId,
       messages: [last],
-      selection,
+      selection: turnSelection,
       delivery,
       via,
     });
@@ -120,7 +140,13 @@ export async function resolveChatContext({
   }
 
   try {
-    await persistIncoming({ req, chatId: resolvedChatId, messages: newMessages, selection, via });
+    await persistIncoming({
+      req,
+      chatId: resolvedChatId,
+      messages: newMessages,
+      selection: turnSelection,
+      via,
+    });
 
     const uiMessages = await loadChatHistory({ req, chatId: resolvedChatId, tools });
 
@@ -128,7 +154,7 @@ export async function resolveChatContext({
       await savePlaceholderTitle({ req, chatId: resolvedChatId, history: uiMessages });
     }
 
-    return { status: 'ready', chatId: resolvedChatId, uiMessages, claim, selection };
+    return { status: 'ready', chatId: resolvedChatId, uiMessages, claim, selection: turnSelection };
   } catch (error) {
     await releaseTurn({ req, claim, state: 'idle' });
 
@@ -324,12 +350,16 @@ async function resumeChat({
   chat,
   message,
   tools,
+  mode,
+  approvalScopes = {},
 }: {
   req: FrogBotRequest;
   agentSlug: string;
   chat: ChatDocument;
   message: UIMessage;
   tools: unknown;
+  mode?: string;
+  approvalScopes?: Record<string, ApprovalScope>;
 }): Promise<ChatContext> {
   const turnMessage = await findTurnMessage({ req, chatId: chat.id });
 
@@ -374,14 +404,31 @@ async function resumeChat({
         hint: 'Add `approval.reason`, or deny through `POST /api/agents/<slug>/chats/<chatId>/settle`, which ends the turn.',
       });
     }
+
+    if (
+      part.state === 'approval-responded' &&
+      part.approval.approved &&
+      approvalScopes[part.toolCallId] === 'chat' &&
+      !offersGrant(turnMessage, part.toolCallId)
+    ) {
+      throw frogbotError(
+        'request.invalid',
+        `Tool call '${part.toolCallId}' can only be approved once, not for the whole chat.`,
+      );
+    }
   }
 
   for (const part of answers) {
     if (!isToolPart(part)) continue;
 
+    const scope = approvalScopes[part.toolCallId];
     const outcome =
       part.state === 'approval-responded'
-        ? { approved: part.approval.approved, reason: part.approval.reason }
+        ? {
+            approved: part.approval.approved,
+            reason: part.approval.reason,
+            ...(scope ? { scope } : {}),
+          }
         : part.state === 'output-available'
           ? { output: part.output }
           : undefined;
@@ -411,6 +458,8 @@ async function resumeChat({
     );
   }
 
+  if (mode !== undefined) await saveGoverningMode({ req, chatId: chat.id, mode });
+
   const claim = await claimTurn({ req, chatId: chat.id, from: 'awaiting' });
 
   if (!claim) throw frogbotError('turn.in-progress', 'This turn is already continuing.');
@@ -425,4 +474,17 @@ async function resumeChat({
 
     throw error;
   }
+}
+
+function offersGrant(message: UIMessage, toolCallId: string): boolean {
+  const part = message.parts.find(
+    (candidate) => isToolPart(candidate) && candidate.toolCallId === toolCallId,
+  );
+
+  return (
+    part !== undefined &&
+    isToolPart(part) &&
+    part.state === 'approval-requested' &&
+    readGrantOffer(part.approval.descriptor, getToolName(part)) !== undefined
+  );
 }

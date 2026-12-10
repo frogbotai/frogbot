@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ToolApprovalOption } from '../../../../packages/frogbot/src/tools/approval.js';
 import {
   assertToolApproval,
+  hasToolGrant,
   NOT_APPROVABLE,
+  readGrantOffer,
   resolveToolApproval,
   toApprovalStatus,
 } from '../../../../packages/frogbot/src/tools/approval.js';
@@ -104,6 +106,28 @@ describe('tool approval preview table', () => {
 
     expect(result).toEqual({ type: 'user-approval' });
     expect(logger.error).toHaveBeenCalledOnce();
+  });
+});
+
+describe('chat grants', () => {
+  it.each([
+    [false, { type: 'not-applicable' }],
+    ['ask', { type: 'approved' }],
+    ['required', { type: 'user-approval' }],
+  ] as const)('a granted %s gives %o', (mode, expected) => {
+    expect(toApprovalStatus({ mode, granted: true, ...chat })).toEqual(expected);
+  });
+
+  it('grants by tool', () => {
+    expect(hasToolGrant([{ tool: 'note' }], { tool: 'note' })).toBe(true);
+    expect(hasToolGrant([{ tool: 'note' }], { tool: 'refund' })).toBe(false);
+  });
+
+  it("grants the call's own tool when the descriptor offers a grant", () => {
+    expect(readGrantOffer({ grant: { tool: 'note' } }, 'note')).toEqual({ tool: 'note' });
+    expect(readGrantOffer({ grant: { tool: 'count' } }, 'note')).toEqual({ tool: 'note' });
+    expect(readGrantOffer({ input: {} }, 'note')).toBeUndefined();
+    expect(readGrantOffer(undefined, 'note')).toBeUndefined();
   });
 });
 

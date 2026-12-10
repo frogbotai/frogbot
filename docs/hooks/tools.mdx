@@ -49,6 +49,7 @@ Every tool hook gets:
 | `req` | `FrogBotRequest` | The run's request. |
 | `agent` | `{ slug: string }` | The agent that made the call. |
 | `chat` | `{ id: DocID } \| undefined` | The chat the run belongs to. Absent on a run outside a chat. |
+| `mode` | `string \| undefined` | The chat's [mode](/chat/modes). FrogBot passes it along and never reads it. |
 
 `afterToolCall` also gets `result` or `error`.
 

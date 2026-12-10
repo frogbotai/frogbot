@@ -170,6 +170,20 @@ exports[`defaultChatsCollection > produces the base config shape 1`] = `
     {
       "access": {
         "create": [Function],
+        "update": [Function],
+      },
+      "admin": {
+        "hidden": true,
+      },
+      "jsonSchema": [
+        [Function],
+      ],
+      "name": "toolGrants",
+      "type": "json",
+    },
+    {
+      "access": {
+        "create": [Function],
         "read": [Function],
         "update": [Function],
       },

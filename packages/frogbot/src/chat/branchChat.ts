@@ -42,6 +42,7 @@ type MessageDocument = {
   metadata?: unknown;
   model?: string | null;
   reasoning?: string | null;
+  mode?: string | null;
   usage?: unknown;
   createdAt: string;
 };
@@ -181,6 +182,7 @@ export async function branchChat({
           [TURN_CONTEXT_FIELD]: contexts.get(String(message.id)) ?? null,
           model: message.model ?? null,
           reasoning: message.reasoning ?? null,
+          mode: message.mode ?? null,
         },
         context: { [MESSAGE_USAGE_CONTEXT_KEY]: message.usage ?? null },
         depth: 0,

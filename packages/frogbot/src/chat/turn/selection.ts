@@ -10,16 +10,21 @@ import type { TurnMessageDocument } from './messages.js';
 import { messagesConfig } from './messages.js';
 
 export function readSelection(
-  message: Pick<TurnMessageDocument, 'model' | 'reasoning'>,
+  message: Pick<TurnMessageDocument, 'model' | 'reasoning' | 'mode'>,
 ): AgentSelection {
   return {
     ...(message.model ? { model: message.model as AgentModelId } : {}),
     ...(message.reasoning ? { reasoning: message.reasoning } : {}),
+    ...(message.mode ? { mode: message.mode } : {}),
   };
 }
 
 export function selectionData(selection: AgentSelection) {
-  return { model: selection.model ?? null, reasoning: selection.reasoning ?? null };
+  return {
+    model: selection.model ?? null,
+    reasoning: selection.reasoning ?? null,
+    mode: selection.mode ?? null,
+  };
 }
 
 export async function findGoverningSelection({
@@ -29,6 +34,18 @@ export async function findGoverningSelection({
   req: FrogBotRequest;
   chatId: DocID;
 }): Promise<AgentSelection> {
+  const message = await findGoverningMessage({ req, chatId });
+
+  return message ? readSelection(message) : {};
+}
+
+async function findGoverningMessage({
+  req,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+}): Promise<TurnMessageDocument | undefined> {
   const result = await req.frogbot.find({
     collection: messagesConfig(req).messagesSlug,
     where: {
@@ -45,9 +62,48 @@ export async function findGoverningSelection({
     overrideAccess: true,
   });
 
-  const message = result.docs[0] as TurnMessageDocument | undefined;
+  return result.docs[0] as TurnMessageDocument | undefined;
+}
 
-  return message ? readSelection(message) : {};
+/** Refuses a `mode` outside `ai.chat.modes` when the app lists modes. */
+export function assertChatMode({
+  config,
+  mode,
+}: {
+  config: SanitizedAIConfig | undefined;
+  mode: string | undefined;
+}): void {
+  const modes = config?.chat?.modes;
+
+  if (mode === undefined || !modes || modes.some(({ value }) => value === mode)) return;
+
+  throw frogbotError('request.invalid', {
+    detail: `Mode '${mode}' is not one of this app's modes: ${modes.map(({ value }) => `'${value}'`).join(', ')}.`,
+    fields: [{ path: 'mode', message: 'must be one of `ai.chat.modes`' }],
+  });
+}
+
+/** Sets the mode of the chat's governing message, the newest one not queued, so later runs use it. */
+export async function saveGoverningMode({
+  req,
+  chatId,
+  mode,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  mode: string;
+}): Promise<void> {
+  const message = await findGoverningMessage({ req, chatId });
+
+  if (!message) return;
+
+  await req.frogbot.update({
+    collection: messagesConfig(req).messagesSlug,
+    id: message.id,
+    data: { mode },
+    req,
+    overrideAccess: true,
+  });
 }
 
 export async function assertStoredSelection({

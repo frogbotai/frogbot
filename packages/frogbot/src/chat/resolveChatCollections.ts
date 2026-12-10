@@ -126,6 +126,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       'channelThread',
       'channelLabel',
       'instructions',
+      'toolGrants',
     ],
   });
 
@@ -163,6 +164,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       'delivery',
       'model',
       'reasoning',
+      'mode',
       'author',
       'settlements',
       'context',

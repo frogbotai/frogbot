@@ -24,6 +24,15 @@ export type TurnErrorCode =
   | 'turn.in-progress'
   | 'turn.write-conflict';
 
+/** One mode an app offers in the chat's composer, such as `plan` or `auto`. FrogBot never reads it. */
+export type ChatMode = {
+  /** What a message stores and hooks and tools read as `mode`. */
+  value: string;
+  label: string;
+  /** An icon name from the admin icon set. */
+  icon?: string;
+};
+
 /** What the chat UI loads from a backend before it renders: its agents and features. */
 export type ChatManifest<TModel extends string = string> = {
   defaultAgent: string;

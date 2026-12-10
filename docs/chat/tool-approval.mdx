@@ -2,7 +2,7 @@
 title: "Tool approval"
 sidebarTitle: "Tool approval"
 description: "Pause a tool call until a person approves it, in the chat, over HTTP or in a channel."
-keywords: ["approval", "approve", "deny", "auto-approve", "human in the loop", "settle", "needsApproval"]
+keywords: ["approval", "approve", "deny", "auto-approve", "allow for this chat", "grant", "human in the loop", "settle", "needsApproval"]
 ---
 
 A tool with [`approval`](/agents/overview#ask-before-a-tool-runs) pauses the reply before `execute` runs. The call is saved with the chat as waiting for approval, the turn stops as `awaiting`, and the reply continues in the same assistant message once someone answers. Other calls in the same step still run.
@@ -49,6 +49,14 @@ await frogbot.agents.support.generate({ prompt: 'Close SUP-42', chatId, req, aut
 
 [Tool hooks](/hooks/tools) never ask a person: `approval` is the only place that does. A `beforeToolCall` hook runs before `approval`, so the rule and the card see the input the hook returned, and that input is what runs when the person approves. A hook that throws blocks the call before anyone is asked.
 
+## Allow for this chat
+
+A person approving an `ask` can allow it once or for the whole chat. Allowing it for the chat saves a grant for the tool on the chat, and later calls of that tool that would ask run without asking in that chat.
+
+A grant never settles `approval: 'required'`, which is approved once each time. Grants are stored in the chat's `toolGrants` field, which only an approval writes: REST, and Local API calls that respect access, can't set it. Server code that passes `overrideAccess: true` can. They stay for the life of the chat, and a branched chat starts without them.
+
+A waiting call a person may allow for the chat has `approval.grant`, the grant it would save. A `'required'` call has none.
+
 ## Nobody to ask
 
 `agent.generate()`, workflows, jobs, the [MCP plugin](/plugins/mcp#tools) and channels whose piece can't ask questions can't pause. There, a call that needs approval is denied and the model reads:
@@ -86,7 +94,7 @@ A turn that pauses responds with `status: "awaiting-input"`. A waiting approval 
       "toolCallId": "call_1",
       "toolName": "refund",
       "input": { "order": "A-1", "amount": 5000 },
-      "approval": { "reason": "Refund $5000" },
+      "approval": { "reason": "Refund $5000", "grant": { "tool": "refund" } },
       "messageId": "MESSAGE_ID",
       "chatId": "CHAT_ID",
       "agentSlug": "support",
@@ -106,6 +114,14 @@ curl http://localhost:3000/api/agents/support/chats/CHAT_ID/settle \
   --data '{ "toolCallId": "call_1", "approved": false, "reason": "Refund half instead." }'
 ```
 
+| Field | Type | Description |
+| --- | --- | --- |
+| `toolCallId` | `string` | The waiting call. |
+| `approved` | `boolean` | Approve or deny it. |
+| `reason` | `string` | Optional. On a denial, what the model reads. |
+| `scope` | `'once' \| 'chat'` | Optional, default `'once'`. `'chat'` also saves the call's [grant](#allow-for-this-chat). A call without `approval.grant` refuses it with `400` and `code: "request.invalid"`. |
+| `mode` | `string` | Optional. Switches the chat's [mode](/chat/modes#switching-mode-with-an-approval) before the turn continues. |
+
 | Answer | Result |
 | --- | --- |
 | Approve, or deny with a `reason` | Continues the turn and responds like the original request, plus the `settlement`. |
@@ -116,7 +132,7 @@ Errors are the same as for [questions](/chat/questions#answer-over-http):
 - Sending an `output` for an approval, or `approved` for a question, is `400` with `code: "turn.invalid-output"`.
 - A second answer is `409` with `code: "turn.already-settled"`.
 
-A chat UI built on the AI SDK can also answer with `addToolApprovalResponse` and resubmit the assistant message. FrogBot reads only each part's `toolCallId`, `approval.approved` and `approval.reason`, and settles them against the stored call. A resubmitted denial needs a `reason`; deny without one through settle.
+A chat UI built on the AI SDK can also answer with `addToolApprovalResponse` and resubmit the assistant message. FrogBot reads only each part's `toolCallId`, `approval.approved` and `approval.reason`, and settles them against the stored call. A resubmitted denial needs a `reason`; deny without one through settle. The request body can add `approvalScopes`, the scope of each answer by tool call ID, such as `{ "call_1": "chat" }`, and `mode`.
 
 ## In channels
 

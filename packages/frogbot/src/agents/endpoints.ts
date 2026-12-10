@@ -6,6 +6,7 @@ import { aiError } from '../ai/aiError.js';
 import type { ChatContext } from '../chat/chatContext.js';
 import { resolveChatContext } from '../chat/chatContext.js';
 import { buildTurnEndpoints } from '../chat/turn/endpoints.js';
+import { assertChatMode } from '../chat/turn/selection.js';
 import { allClientTools, streamTurn } from '../chat/turn/streamTurn.js';
 import {
   describeMessagesError,
@@ -32,6 +33,8 @@ const bodySchema = z
     chatId: z.union([z.string(), z.number()]).optional(),
     model: z.string().min(1).optional(),
     reasoning: z.string().min(1).optional(),
+    mode: z.string().min(1).optional(),
+    approvalScopes: z.record(z.string(), z.enum(['once', 'chat'])).optional(),
     delivery: z.enum(['queue', 'steer']).optional(),
     autoApprove: z.boolean().optional(),
   })
@@ -60,7 +63,17 @@ export function buildAgentEndpoints() {
 
           if (!parsed.success) throw invalidBody(parsed.error.issues);
 
-          const { chatId, reasoning, delivery, prompt, messages, autoApprove } = parsed.data;
+          const {
+            chatId,
+            reasoning,
+            mode,
+            approvalScopes,
+            delivery,
+            prompt,
+            messages,
+            autoApprove,
+          } = parsed.data;
+
           const requested = parsed.data.model;
 
           let body: AgentRequestBody;
@@ -82,7 +95,10 @@ export function buildAgentEndpoints() {
           const selection: AgentSelection = {
             ...(requested ? { model: requested as AgentModelId } : {}),
             ...(reasoning ? { reasoning } : {}),
+            ...(mode ? { mode } : {}),
           };
+
+          assertChatMode({ config: req.frogbot.config.ai, mode });
 
           ({ model } = await assertAgentSelection({
             agent,
@@ -102,6 +118,7 @@ export function buildAgentEndpoints() {
             tools: agent.aiAgent.tools,
             delivery,
             autoApprove,
+            ...(approvalScopes ? { approvalScopes } : {}),
           });
 
           if (context.status === 'queued') return queuedResponse({ context, eventStream });

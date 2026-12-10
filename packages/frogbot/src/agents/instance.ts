@@ -27,7 +27,7 @@ import { persistAssistantMessage } from '../chat/messagePersistence.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
 import { promoteQueuedMessage, promoteSteerMessages } from '../chat/turn/queue.js';
-import { assertStoredSelection } from '../chat/turn/selection.js';
+import { assertChatMode, assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn, releaseTurn } from '../chat/turn/state.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
@@ -41,8 +41,8 @@ import { startAfterTurn, startBeforeCompaction } from '../memory/agent.js';
 import { lastUserIndex, recallHits, recallMemories, withRecalled } from '../memory/prompt.js';
 import { markMemoryAgentRun, memoryRun } from '../memory/run-context.js';
 import { canUseTool, NO_TOOL_ACCESS } from '../tools/access.js';
-import type { ToolApprovalOption } from '../tools/approval.js';
-import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
+import type { ToolApprovalOption, ToolGrant } from '../tools/approval.js';
+import { hasToolGrant, resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 import type { ToolCtx } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -116,6 +116,7 @@ type AgentRun = {
   toolInputs: Map<string, unknown>;
   askTool?: ToolSet[string];
   autoApprove: boolean;
+  grants: readonly ToolGrant[];
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
@@ -152,14 +153,22 @@ export function createAgentInstance(
   );
 
   const asks = approvals.size > 0 || mcpServers.some((server) => server.tools !== undefined);
+  const prepares = !!hooks?.beforeToolCall?.length;
 
   const guardedTools = (agentConfig.tools ?? []).filter(
     (tool) => !isClientTool(tool) && tool.access !== undefined,
   );
 
-  const deniedTools = async ({ req, agent }: { req: FrogBotRequest; agent: ToolCtx['agent'] }) => {
+  const deniedTools = async ({
+    req,
+    agent,
+    chat,
+    mode,
+  }: { req: FrogBotRequest; agent: ToolCtx['agent'] } & Pick<ToolCtx, 'chat' | 'mode'>) => {
     const allowed = await Promise.all(
-      guardedTools.map((tool) => canUseTool({ tool, req, agent, logger: frogbot.logger })),
+      guardedTools.map((tool) =>
+        canUseTool({ tool, req, agent, chat, mode, logger: frogbot.logger }),
+      ),
     );
 
     return new Set(guardedTools.filter((_, index) => !allowed[index]).map(({ slug }) => slug));
@@ -209,6 +218,7 @@ export function createAgentInstance(
         agent: agentConfig.memory ? markMemoryAgentRun(agent) : agent,
         overrideAccess: options.overrideAccess === true,
         ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
+        ...(options.selection?.mode === undefined ? {} : { mode: options.selection.mode }),
       };
 
       const base = hookBase(ctx);
@@ -319,16 +329,15 @@ export function createAgentInstance(
           const approval =
             approvals.get(toolCall.toolName) ?? run.mcpApprovals.get(toolCall.toolName);
 
-          const prepares =
-            !!hooks?.beforeToolCall?.length && !clientToolSlugs.has(toolCall.toolName);
+          const hooked = prepares && !clientToolSlugs.has(toolCall.toolName);
 
-          if (approval === undefined && !prepares) return { type: 'not-applicable' };
+          if (approval === undefined && !hooked) return { type: 'not-applicable' };
 
           let input = toolCall.input;
 
           if (run.toolInputs.has(toolCall.toolCallId)) {
             input = run.toolInputs.get(toolCall.toolCallId);
-          } else if (prepares && hooks) {
+          } else if (hooked && hooks) {
             const prepared = await prepareToolCall({
               hooks,
               base,
@@ -349,14 +358,24 @@ export function createAgentInstance(
             req,
             agent: ctx.agent,
             tool: { slug: toolCall.toolName },
+            chat: ctx.chat,
+            mode: ctx.mode,
             logger: frogbot.logger,
           });
 
-          return toApprovalStatus({
+          const grant = { tool: toolCall.toolName };
+          const status = toApprovalStatus({
             ...resolved,
             autoApprove: run.autoApprove,
+            granted: hasToolGrant(run.grants, grant),
             canAsk: options.clientTools?.approval === true,
           });
+
+          if (status.type === 'user-approval' && resolved.mode === 'ask') {
+            options.grantOffers?.set(toolCall.toolCallId, grant);
+          }
+
+          return status;
         },
         prepareStep: async ({ messages, stepNumber, steps = [], initialMessages = messages }) => {
           const steered =
@@ -582,7 +601,14 @@ export function createAgentInstance(
             abortSignal: call.abortSignal,
             logger: frogbot.logger,
           }),
-      overrideAccess ? new Set<string>() : deniedTools({ req, agent }),
+      overrideAccess
+        ? new Set<string>()
+        : deniedTools({
+            req,
+            agent,
+            ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
+            ...(options.selection?.mode === undefined ? {} : { mode: options.selection.mode }),
+          }),
     ]);
 
     const askTool = toolSlugs.has(ASK_AGENT_SLUG)
@@ -601,11 +627,12 @@ export function createAgentInstance(
       },
     });
 
-    const autoApprove =
-      options.autoApprove ??
-      (asks && options.chatId !== undefined
-        ? await readAutoApprove({ req, chatId: options.chatId })
-        : false);
+    const chatApprovals =
+      asks && options.chatId !== undefined
+        ? await readChatApprovals({ req, chatId: options.chatId })
+        : undefined;
+
+    const autoApprove = options.autoApprove ?? chatApprovals?.autoApprove ?? false;
 
     const cacheTtl = runCacheTtl(agentConfig.promptCache?.ttl, options.humanPaced === true);
     const run: AgentRun = {
@@ -618,6 +645,7 @@ export function createAgentInstance(
       mcpApprovals: mcp.approvals,
       ...(askTool ? { askTool } : {}),
       autoApprove,
+      grants: chatApprovals?.grants ?? [],
       denied,
       toolInputs: options.toolInputs ?? new Map(),
       cacheTtl,
@@ -872,11 +900,13 @@ export function createAgentInstance(
   const generate = async <O extends AIOutput = never>(
     opts: AgentGenerateOpts<O>,
   ): Promise<AgentGenerateResult<O>> => {
-    const { chatId, output, model: runModel, reasoning, ...runOpts } = opts;
+    const { chatId, output, model: runModel, reasoning, mode, ...runOpts } = opts;
     const req = await frogbot.createRequest(runOpts.req);
     const overrideAccess = runOpts.overrideAccess === true;
 
     if (!overrideAccess) await assertAgentAccess({ req, agent: instance });
+
+    assertChatMode({ config, mode });
 
     const requested = runSelection({ model: runModel, reasoning });
 
@@ -891,6 +921,7 @@ export function createAgentInstance(
       agentSlug: agentConfig.slug,
       chatId,
       incoming,
+      ...(mode === undefined ? {} : { selection: { mode } }),
       tools,
       queue: false,
       via: 'code',
@@ -901,7 +932,13 @@ export function createAgentInstance(
     }
 
     const { claim, uiMessages } = context;
-    const selection = requested ?? context.selection;
+    const { mode: storedMode, ...stored } = context.selection;
+    const runMode = mode ?? storedMode;
+    const selection: AgentSelection = {
+      ...(requested ?? stored),
+      ...(runMode === undefined ? {} : { mode: runMode }),
+    };
+
     const lease = holdTurn({ req, claim });
     const compaction = createCompactionParts();
 
@@ -977,9 +1014,12 @@ export function createAgentInstance(
     output,
     model,
     reasoning,
+    mode,
     ...opts
   }: AgentStreamOpts<O>): Promise<AgentStreamResult<O>> => {
-    const selection = runSelection({ model, reasoning });
+    assertChatMode({ config, mode });
+
+    const selection = runSelection({ model, reasoning, mode });
 
     return runStream(await buildCall(selection ? { ...opts, selection } : opts), output);
   };
@@ -1046,12 +1086,13 @@ export function createAgentInstance(
   return instance;
 }
 
-function runSelection({ model, reasoning }: AgentSelection): AgentSelection | undefined {
-  if (model === undefined && reasoning === undefined) return undefined;
+function runSelection({ model, reasoning, mode }: AgentSelection): AgentSelection | undefined {
+  if (model === undefined && reasoning === undefined && mode === undefined) return undefined;
 
   return {
     ...(model === undefined ? {} : { model }),
     ...(reasoning === undefined ? {} : { reasoning }),
+    ...(mode === undefined ? {} : { mode }),
   };
 }
 
@@ -1093,13 +1134,13 @@ async function canAsk({
   return depth < askDepthLimit(req);
 }
 
-async function readAutoApprove({
+async function readChatApprovals({
   req,
   chatId,
 }: {
   req: FrogBotRequest;
   chatId: number | string;
-}): Promise<boolean> {
+}): Promise<{ autoApprove: boolean; grants: readonly ToolGrant[] }> {
   const chat = (await req.frogbot.findByID({
     collection: messagesConfig(req).chatsSlug,
     id: chatId,
@@ -1107,9 +1148,9 @@ async function readAutoApprove({
     disableErrors: true,
     req,
     overrideAccess: true,
-  })) as { autoApprove?: boolean | null } | null;
+  })) as { autoApprove?: boolean | null; toolGrants?: ToolGrant[] | null } | null;
 
-  return chat?.autoApprove === true;
+  return { autoApprove: chat?.autoApprove === true, grants: chat?.toolGrants ?? [] };
 }
 
 async function toPersistentMessages(
