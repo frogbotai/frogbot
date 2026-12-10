@@ -123,7 +123,9 @@ test("totals each deal stage's amount in its column header", async ({ page }) =>
   await prepareView(page);
   await open(page, '/collections/deals');
 
-  await expect(page.getByText('$1,358,000', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.frog-board__column-total', { hasText: /\$1,358,000$/ }),
+  ).toBeVisible();
 });
 
 test('numbers invoices and reads time totals as hours and minutes', async ({ page }) => {
@@ -187,6 +189,7 @@ test('charts billed and paid on Revenue and splits them by client', async ({ pag
   const view = page.locator('.agency-revenue');
 
   await expect(view.getByText('Billed, last 30 days')).toBeVisible();
-  await expect(view.locator('.fb-chart__bar').first()).toBeVisible();
+  await expect(view.locator('.fb-chart__bar')).toHaveCount(8);
+  await expect(view.locator('.fb-chart__bar:not([height="0"])').first()).toBeVisible();
   await expect(view.getByRole('row', { name: /Lumen Labs/ })).toBeVisible();
 });

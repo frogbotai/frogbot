@@ -6,8 +6,8 @@ import type { FrogBotInstance, FrogBotRequest } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { homeLayout } from '../../templates/agency/src/components/home/layout.js';
 import { homeNumbers } from '../../templates/agency/src/components/home/numbers.js';
+import { homeSections } from '../../templates/agency/src/components/home/sections.js';
 import { revenue } from '../../templates/agency/src/components/revenue/revenue.js';
 import { isPastDue } from '../../templates/agency/src/days.js';
 import { day as seedDay } from '../../templates/agency/src/seed/dates.js';
@@ -65,8 +65,8 @@ describe('agency template Home and Revenue', () => {
     collection: 'users' as const,
   });
 
-  const as = (user: Doc): Promise<FrogBotRequest> =>
-    frogbot.createRequest({ user } as Partial<FrogBotRequest>);
+  const as = async (user: Doc): Promise<FrogBotRequest> =>
+    Object.assign(await frogbot.createRequest(), { user });
 
   async function studio() {
     const maya = await person('Maya', ['manager']);
@@ -226,12 +226,12 @@ describe('agency template Home and Revenue', () => {
 
   it('lays Home out with Invoices to chase for a manager and without it for a member', async () => {
     const { maya, theo } = await studio();
-    const titles = async (user: Doc) =>
-      (await homeLayout({ req: await as(user) })).map(
+    const titles = (user: Doc) =>
+      homeSections(user).map(
         ({ data, widgetSlug }) => (data as { title?: string } | undefined)?.title ?? widgetSlug,
       );
 
-    expect(await titles(maya)).toEqual([
+    expect(titles(maya)).toEqual([
       'welcome',
       'numbers',
       'My tasks',
@@ -239,13 +239,7 @@ describe('agency template Home and Revenue', () => {
       'Meetings today',
       'Invoices to chase',
     ]);
-    expect(await titles(theo)).toEqual([
-      'welcome',
-      'numbers',
-      'My tasks',
-      'projects',
-      'Meetings today',
-    ]);
+    expect(titles(theo)).toEqual(['welcome', 'numbers', 'My tasks', 'projects', 'Meetings today']);
   });
 
   it('totals revenue in 30-day periods, skipping drafts and void invoices', async () => {

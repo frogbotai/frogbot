@@ -47,15 +47,22 @@ describe('agency template rules', () => {
     await ensureAutonumbers(frogbot);
   });
 
-  const person = async (name: string, roles: string[]) =>
-    ({
-      ...(await frogbot.create({
-        collection: 'users',
-        data: { email: `${name.toLowerCase()}@example.com`, name, password: 'frogbot-test', roles },
-        overrideAccess: true,
-      } as never)),
-      collection: 'users',
-    }) as unknown as User;
+  const make = (collection: CollectionSlug, data: Record<string, unknown>) =>
+    (frogbot.create as (args: object) => Promise<Doc>)({
+      collection,
+      data,
+      overrideAccess: true,
+    });
+
+  const person = async (name: string, roles: string[]): Promise<User> => ({
+    ...(await make('users', {
+      email: `${name.toLowerCase()}@example.com`,
+      name,
+      password: 'frogbot-test',
+      roles,
+    })),
+    collection: 'users',
+  });
 
   const as = (user: User) => ({
     create: (collection: CollectionSlug, data: Record<string, unknown>, draft = false) =>
@@ -86,7 +93,7 @@ describe('agency template rules', () => {
 
   const inbox = async (user: User) =>
     (
-      await frogbot.find({
+      await (frogbot.find as (args: object) => Promise<{ docs: Doc[] }>)({
         collection: 'notifications',
         where: { user: { equals: user.id } },
         sort: 'createdAt',
@@ -94,7 +101,7 @@ describe('agency template rules', () => {
         overrideAccess: true,
         pagination: false,
       })
-    ).docs as Doc[];
+    ).docs;
 
   async function studio() {
     const maya = await person('Maya', ['manager']);
@@ -310,11 +317,7 @@ describe('agency template rules', () => {
     it("marks sent invoices past due as overdue and tells the client's owner, once", async () => {
       const { client, maya } = await studio();
       const invoice = (status: string, due: number) =>
-        frogbot.create({
-          collection: 'invoices',
-          data: { client: client.id, status, dueDate: day(due) },
-          overrideAccess: true,
-        } as never) as Promise<Doc>;
+        make('invoices', { client: client.id, status, dueDate: day(due) });
 
       const late = await invoice('sent', -3);
       const dueToday = await invoice('sent', 0);
@@ -365,11 +368,7 @@ describe('agency template rules', () => {
         const { client } = await studio();
         const morning = new Date('2026-12-10T20:00:00.000Z');
         const invoice = (data: Record<string, unknown>) =>
-          frogbot.create({
-            collection: 'invoices',
-            data: { client: client.id, status: 'sent', ...data },
-            overrideAccess: true,
-          } as never) as Promise<Doc>;
+          make('invoices', { client: client.id, status: 'sent', ...data });
 
         expect(morning.getDate()).toBe(11);
 
@@ -385,15 +384,11 @@ describe('agency template rules', () => {
 
     it('runs as a task scheduled daily on the frogbot queue', async () => {
       const { client } = await studio();
-      const late = (await frogbot.create({
-        collection: 'invoices',
-        data: {
-          client: client.id,
-          status: 'sent',
-          dueDate: new Date(Date.now() - 3 * DAY).toISOString(),
-        },
-        overrideAccess: true,
-      } as never)) as Doc;
+      const late = await make('invoices', {
+        client: client.id,
+        status: 'sent',
+        dueDate: new Date(Date.now() - 3 * DAY).toISOString(),
+      });
 
       expect(markOverdueTask.schedule).toEqual([{ cron: '0 6 * * *', queue: FROGBOT_QUEUE }]);
 
@@ -419,7 +414,7 @@ describe('agency template rules', () => {
 
   it('fires none of the rules while sample records load', async () => {
     const me = await person('Maya', ['admin']);
-    const req = await frogbot.createRequest({ user: me });
+    const req = Object.assign(await frogbot.createRequest(), { user: me });
 
     await seed({ req, today: new Date() });
 
