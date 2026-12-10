@@ -62,7 +62,7 @@ Runs once per call, before the tool's `approval`. Return a new input, or nothing
 | Returns a value | That value is the input. `approval`, the approval card and `execute` all get it. |
 | Throws | The tool never runs, and nobody is asked. The model reads the error's message as the call's result. |
 
-When the call waits for a person, FrogBot saves the hook's input with the approval. Approving runs the saved input; the hooks don't run again. Only the server writes an assistant message's `parts`, so neither a REST edit nor a resubmitted message can change the saved input.
+When the call waits for a person, FrogBot saves the hook's input with the approval. Approving runs the saved input; the hooks don't run again. Only the server writes assistant messages: REST can't create one, change one's `parts` or change a message's `role`, and a resubmitted message can't change the saved input either.
 
 The returned input goes to `execute` as is: FrogBot doesn't check it against the tool's schema again. Return the shape `execute` receives, after the schema has parsed it. The model's history keeps the input the model sent.
 

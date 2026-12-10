@@ -189,6 +189,7 @@ export function defaultMessagesCollection({
         type: 'select',
         options: ['user', 'assistant', 'system'],
         required: true,
+        access: { create: ({ data }) => data?.role === 'user', update: () => false },
       },
       {
         name: 'parts',

@@ -46,6 +46,10 @@ exports[`defaultMessagesCollection > produces the base config shape 1`] = `
       "type": "relationship",
     },
     {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
       "name": "role",
       "options": [
         "user",
