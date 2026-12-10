@@ -254,6 +254,43 @@ describe('agency template launch kit, with every key set', () => {
 
       expect((await saved(draft.id)).payUrl).toBeNull();
     });
+
+    it('still marks an invoice paid or void when Stripe refuses to switch its link off', async () => {
+      const { headers } = await manager();
+      const draft = await invoice();
+
+      await patch(headers, draft.id, { status: 'sent' });
+      stripeRefusal = { status: 401, message: 'Invalid API Key provided' };
+
+      const { status } = await patch(headers, draft.id, { status: 'paid' });
+
+      expect(status).toBe(200);
+      expect(await saved(draft.id)).toMatchObject({
+        status: 'paid',
+        payUrl: null,
+        stripePaymentLinkId: null,
+      });
+    });
+
+    it('switches the link off when a sent invoice goes to the trash or is deleted', async () => {
+      const { headers } = await manager();
+      const trashed = await invoice();
+      const deleted = await invoice();
+
+      await patch(headers, trashed.id, { status: 'sent' });
+      await patch(headers, deleted.id, { status: 'sent' });
+      await patch(headers, trashed.id, { deletedAt: new Date().toISOString() });
+      await booted.restClient.delete(`/api/invoices/${deleted.id}`, { headers });
+
+      expect(
+        stripeCalls()
+          .slice(2)
+          .map(({ url, body }) => [url, body]),
+      ).toEqual([
+        ['https://api.stripe.com/v1/payment_links/plink_1', 'active=false'],
+        ['https://api.stripe.com/v1/payment_links/plink_2', 'active=false'],
+      ]);
+    });
   });
 
   describe('Stripe webhook', () => {
@@ -320,6 +357,49 @@ describe('agency template launch kit, with every key set', () => {
       await deliver(signed(checkout('plink_unknown')));
 
       expect((await saved(draft.id)).status).toBe('sent');
+    });
+
+    it('marks the invoice paid even when Stripe refuses to switch the paid link off', async () => {
+      const { headers } = await manager();
+      const draft = await invoice();
+
+      await patch(headers, draft.id, { status: 'sent' });
+      stripeRefusal = { status: 404, message: 'No such payment link' };
+      await deliver(signed(checkout('plink_1')));
+
+      await expect.poll(async () => (await saved(draft.id)).status).toBe('paid');
+    });
+
+    it('records a payment on an invoice that went to the trash while the client paid', async () => {
+      const { headers } = await manager();
+      const draft = await invoice();
+
+      await patch(headers, draft.id, { status: 'sent' });
+
+      await frogbot.update({
+        collection: 'invoices',
+        id: draft.id,
+        data: { deletedAt: new Date().toISOString() },
+        context: { payLink: true },
+        overrideAccess: true,
+      } as never);
+
+      await deliver(signed(checkout('plink_1')));
+
+      await expect
+        .poll(
+          async () =>
+            (
+              await frogbot.findByID({
+                collection: 'invoices',
+                id: draft.id,
+                depth: 0,
+                overrideAccess: true,
+                trash: true,
+              })
+            ).status,
+        )
+        .toBe('paid');
     });
 
     it('answers 400 to an event with a wrong signature', async () => {
