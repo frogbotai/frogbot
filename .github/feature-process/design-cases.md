@@ -8,58 +8,71 @@ To add a case, copy the template at the end. Write what was proposed fairly: a l
 
 Cases about the private hosting platform live in `.idea/_process/design-cases-dojo.md`.
 
-| Case                                                     | Problem                                          | Lesson, short                                                                                                              |
-| -------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| [1](#1-two-places-asked-a-person-to-approve-a-tool-call) | Two places asked a person to approve a tool call | Before adding an option, find the one that already does that job.                                                          |
-| [2](#2-a-separate-hook-to-rewrite-a-tools-input)         | A separate hook to rewrite a tool's input        | A hook gets a value and returns the value, as the precedent's hooks do.                                                    |
-| [3](#3-hooks-at-the-root-of-the-config)                  | Hooks at the root of the config                  | Put a new option at the level where the precedent puts the same kind of thing, even when a higher level would save a line. |
-| [4](#4-a-turn-that-looked-like-several-turns)            | A turn that looked like several turns            | Define a lifecycle event by what is saved, not by how many requests carried it.                                            |
-| [5](#5-approval-and-mode-controls-in-the-chat-composer)  | Approval and mode controls in the chat composer  | Put a control where the person meets the question, not where there is room.                                                |
-| [6](#6-a-new-field-type-for-each-field-kind)             | A new field type for each field kind             | Extend with the precedent's own building block before inventing a new one.                                                 |
-| [7](#7-wrapping-or-keeping-what-payload-already-does)    | Wrapping or keeping what Payload already does    | When the precedent has the feature, use it as is, and delete ours when the precedent catches up.                           |
-| [8](#8-what-an-empty-value-shows)                        | What an empty value shows                        | Empty is not zero, and an empty cell shows nothing.                                                                        |
-| [9](#9-an-agent-to-fill-one-field)                       | An agent to fill one field                       | Keep a feature as simple as its job.                                                                                       |
-| [10](#10-supporting-every-payload-surface)               | Supporting every Payload surface                 | Following the precedent's design is not the same as exposing all of it.                                                    |
-| [11](#11-a-default-ai-provider)                          | A default AI provider                            | Turning a feature on by default (case 23) is different from choosing a vendor or a cost for someone.                       |
-| [12](#12-tying-the-sdk-to-nextjs)                        | Tying the SDK to Next.js                         | Don't couple a public piece to one framework because it is the one in use today.                                           |
-| [13](#13-a-one-off-component-for-one-screen)             | A one-off component for one screen               | Use and improve the shared component.                                                                                      |
-| [14](#14-frogbots-styles-beating-the-apps)               | FrogBot's styles beating the app's               | The developer's code wins over FrogBot's defaults.                                                                         |
-| [15](#15-access-rules-that-core-ships)                   | Access rules that core ships                     | Access is the app's.                                                                                                       |
-| [16](#16-guardrails-for-one-kind-of-app-in-core)         | Guardrails for one kind of app in core           | Opinionated rules for one kind of app go in that app's template.                                                           |
-| [17](#17-comments-and-activity-in-one-feed)              | Comments and activity in one feed                | Ship building blocks a developer composes, not a bundle.                                                                   |
-| [18](#18-a-plain-text-comment-box)                       | A plain text comment box                         | Build on the precedent's strongest feature instead of a lesser version of it.                                              |
-| [19](#19-a-new-plugin-for-something-that-already-exists) | A new plugin for something that already exists   | A plugin has to earn its place.                                                                                            |
-| [20](#20-api-key-limits-inside-the-api-keys-plugin)      | API key limits inside the API keys plugin        | Split two features when one is useful without the other.                                                                   |
-| [21](#21-the-first-run-of-a-polling-trigger)             | The first run of a polling trigger               | Do what the person starting the feature would expect, even when some existing integrations behave otherwise.               |
-| [22](#22-guarding-the-developer-against-their-own-app)   | Guarding the developer against their own app     | Trust the developer with their own app and spend guardrails on end users and agents.                                       |
-| [23](#23-a-feature-that-ships-off)                       | A feature that ships off                         | Default on, with one boolean to turn it off.                                                                               |
-| [24](#24-what-a-sign-in-or-an-agent-may-change)          | What a sign-in or an agent may change            | A credential acts as the person and can only narrow from there.                                                            |
-| [25](#25-a-second-deploy-command)                        | A second deploy command                          | One command per job, and product-specific verbs under their product's name.                                                |
-| [26](#26-keeping-the-old-shape-for-compatibility)        | Keeping the old shape for compatibility          | With zero users, choose the best design every time.                                                                        |
-| [27](#27-tools-a-plugin-adds-without-being-asked)        | Tools a plugin adds without being asked          | Composability over configurability: ship a piece the developer imports and places.                                         |
-| [28](#28-false-to-remove-a-slot)                         | False to remove a slot                           | Don't add a special value for what the normal value already says.                                                          |
-| [29](#29-a-slot-placed-after-an-optional-element)        | A slot placed after an optional element          | Replace a leaf, add items to a container, and never anchor a slot to something that may be absent.                         |
-| [30](#30-a-template-string-with-placeholders)            | A template string with placeholders              | When a value sometimes needs logic, take a string or a function, as the precedent's labels do.                             |
-| [31](#31-a-config-flag-for-a-different-look)             | A config flag for a different look               | A different look is a component override, not a new config option.                                                         |
-| [32](#32-where-a-per-person-setting-lives)               | Where a per-person setting lives                 | The default sits on the thing it describes, and a person's choice follows the person.                                      |
-| [33](#33-limits-and-guards-nobody-asked-for)             | Limits and guards nobody asked for               | Don't add a cap, timeout or guard that no app asked for and the precedent doesn't have.                                    |
-| [34](#34-a-new-api-for-events)                           | A new API for events                             | Before a new primitive, look for the lowest existing one that does the job.                                                |
-| [35](#35-automatic-behavior-reaching-the-apps-own-jobs)  | Automatic behavior reaching the app's own jobs   | Automatic behavior stops at FrogBot's own things.                                                                          |
-| [36](#36-payload-showing-through-in-app-code)            | Payload showing through in app code              | Payload is the engine and the precedent, not the surface a developer writes against.                                       |
-| [37](#37-an-inherited-option-nobody-should-use)          | An inherited option nobody should use            | An option FrogBot doesn't use is removed from the types and docs, and fails loudly if set.                                 |
-| [38](#38-payloads-token-names-as-the-theme-api)          | Payload's token names as the theme API           | Names a developer writes are FrogBot's own; the newer ruling replaced "reuse Payload's tokens".                            |
-| [39](#39-a-setting-for-the-default-view)                 | A setting for the default view                   | Let order or presence carry the meaning before adding an option.                                                           |
-| [40](#40-marking-a-record-done-by-matching-a-value)      | Marking a record done by matching a value        | Name the primitive, and model the option on the precedent's (`useAsTitle`).                                                |
-| [41](#41-a-new-name-where-the-precedent-has-one)         | A new name where the precedent has one           | Before naming a key, look for the precedent's name for it, and reopen a ruling when a clearer name turns up.               |
-| [42](#42-a-view-switcher-that-only-changes-the-layout)   | A view switcher that only changes the layout     | A view is a named, saved setup in plain data, not a layout mode.                                                           |
-| [43](#43-the-same-thing-shown-twice)                     | The same thing shown twice                       | Show a thing once, and delete the repeat instead of moving it.                                                             |
-| [44](#44-a-screen-designed-from-the-data)                | A screen designed from the data                  | Start from who opens the screen and what they do there.                                                                    |
-| [45](#45-a-number-or-rule-nobody-checked)                | A number or rule nobody checked                  | Check the product people already use, or the saved research, before asserting or asking.                                   |
-| [46](#46-the-skill-questioning-the-person)               | The skill questioning the person                 | An agent answers what it can and asks at most one optional, easy question.                                                 |
-| [47](#47-temporary-code-to-remove-later)                 | Temporary code to remove later                   | Leave a gap rather than write code someone has to remember to remove.                                                      |
-| [48](#48-an-error-that-stops-at-the-error)               | An error that stops at the error                 | Every error points to the docs page and heading that fixes it, and a check keeps the links alive.                          |
-| [49](#49-asking-for-a-ruling-on-a-summary)               | Asking for a ruling on a summary                 | Show the exact thing a developer will write, complete, before asking for a ruling or a merge.                              |
-| [50](#50-thirty-new-options-for-one-feature)             | Thirty new options for one feature               | Ask of each option: is it covered, would a real app change it, or does it only need a good default?                        |
+| Case                                                           | Problem                                              | Lesson, short                                                                                                              |
+| -------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [1](#1-two-places-asked-a-person-to-approve-a-tool-call)       | Two places asked a person to approve a tool call     | Before adding an option, find the one that already does that job.                                                          |
+| [2](#2-a-separate-hook-to-rewrite-a-tools-input)               | A separate hook to rewrite a tool's input            | A hook gets a value and returns the value, as the precedent's hooks do.                                                    |
+| [3](#3-hooks-at-the-root-of-the-config)                        | Hooks at the root of the config                      | Put a new option at the level where the precedent puts the same kind of thing, even when a higher level would save a line. |
+| [4](#4-a-turn-that-looked-like-several-turns)                  | A turn that looked like several turns                | Define a lifecycle event by what is saved, not by how many requests carried it.                                            |
+| [5](#5-approval-and-mode-controls-in-the-chat-composer)        | Approval and mode controls in the chat composer      | Put a control where the person meets the question, not where there is room.                                                |
+| [6](#6-a-new-field-type-for-each-field-kind)                   | A new field type for each field kind                 | Extend with the precedent's own building block before inventing a new one.                                                 |
+| [7](#7-wrapping-or-keeping-what-payload-already-does)          | Wrapping or keeping what Payload already does        | When the precedent has the feature, use it as is, and delete ours when the precedent catches up.                           |
+| [8](#8-what-an-empty-value-shows)                              | What an empty value shows                            | Empty is not zero, and an empty cell shows nothing.                                                                        |
+| [9](#9-an-agent-to-fill-one-field)                             | An agent to fill one field                           | Keep a feature as simple as its job.                                                                                       |
+| [10](#10-supporting-every-payload-surface)                     | Supporting every Payload surface                     | Following the precedent's design is not the same as exposing all of it.                                                    |
+| [11](#11-a-default-ai-provider)                                | A default AI provider                                | Turning a feature on by default (case 23) is different from choosing a vendor or a cost for someone.                       |
+| [12](#12-tying-the-sdk-to-nextjs)                              | Tying the SDK to Next.js                             | Don't couple a public piece to one framework because it is the one in use today.                                           |
+| [13](#13-a-one-off-component-for-one-screen)                   | A one-off component for one screen                   | Use and improve the shared component.                                                                                      |
+| [14](#14-frogbots-styles-beating-the-apps)                     | FrogBot's styles beating the app's                   | The developer's code wins over FrogBot's defaults.                                                                         |
+| [15](#15-access-rules-that-core-ships)                         | Access rules that core ships                         | Access is the app's.                                                                                                       |
+| [16](#16-guardrails-for-one-kind-of-app-in-core)               | Guardrails for one kind of app in core               | Opinionated rules for one kind of app go in that app's template.                                                           |
+| [17](#17-comments-and-activity-in-one-feed)                    | Comments and activity in one feed                    | Ship building blocks a developer composes, not a bundle.                                                                   |
+| [18](#18-a-plain-text-comment-box)                             | A plain text comment box                             | Build on the precedent's strongest feature instead of a lesser version of it.                                              |
+| [19](#19-a-new-plugin-for-something-that-already-exists)       | A new plugin for something that already exists       | A plugin has to earn its place.                                                                                            |
+| [20](#20-api-key-limits-inside-the-api-keys-plugin)            | API key limits inside the API keys plugin            | Split two features when one is useful without the other.                                                                   |
+| [21](#21-the-first-run-of-a-polling-trigger)                   | The first run of a polling trigger                   | Do what the person starting the feature would expect, even when some existing integrations behave otherwise.               |
+| [22](#22-guarding-the-developer-against-their-own-app)         | Guarding the developer against their own app         | Trust the developer with their own app and spend guardrails on end users and agents.                                       |
+| [23](#23-a-feature-that-ships-off)                             | A feature that ships off                             | Default on, with one boolean to turn it off.                                                                               |
+| [24](#24-what-a-sign-in-or-an-agent-may-change)                | What a sign-in or an agent may change                | A credential acts as the person and can only narrow from there.                                                            |
+| [25](#25-a-second-deploy-command)                              | A second deploy command                              | One command per job, and product-specific verbs under their product's name.                                                |
+| [26](#26-keeping-the-old-shape-for-compatibility)              | Keeping the old shape for compatibility              | With zero users, choose the best design every time.                                                                        |
+| [27](#27-tools-a-plugin-adds-without-being-asked)              | Tools a plugin adds without being asked              | Composability over configurability: ship a piece the developer imports and places.                                         |
+| [28](#28-false-to-remove-a-slot)                               | False to remove a slot                               | Don't add a special value for what the normal value already says.                                                          |
+| [29](#29-a-slot-placed-after-an-optional-element)              | A slot placed after an optional element              | Replace a leaf, add items to a container, and never anchor a slot to something that may be absent.                         |
+| [30](#30-a-template-string-with-placeholders)                  | A template string with placeholders                  | When a value sometimes needs logic, take a string or a function, as the precedent's labels do.                             |
+| [31](#31-a-config-flag-for-a-different-look)                   | A config flag for a different look                   | A different look is a component override, not a new config option.                                                         |
+| [32](#32-where-a-per-person-setting-lives)                     | Where a per-person setting lives                     | The default sits on the thing it describes, and a person's choice follows the person.                                      |
+| [33](#33-limits-and-guards-nobody-asked-for)                   | Limits and guards nobody asked for                   | Don't add a cap, timeout or guard that no app asked for and the precedent doesn't have.                                    |
+| [34](#34-a-new-api-for-events)                                 | A new API for events                                 | Before a new primitive, look for the lowest existing one that does the job.                                                |
+| [35](#35-automatic-behavior-reaching-the-apps-own-jobs)        | Automatic behavior reaching the app's own jobs       | Automatic behavior stops at FrogBot's own things.                                                                          |
+| [36](#36-payload-showing-through-in-app-code)                  | Payload showing through in app code                  | Payload is the engine and the precedent, not the surface a developer writes against.                                       |
+| [37](#37-an-inherited-option-nobody-should-use)                | An inherited option nobody should use                | An option FrogBot doesn't use is removed from the types and docs, and fails loudly if set.                                 |
+| [38](#38-payloads-token-names-as-the-theme-api)                | Payload's token names as the theme API               | Names a developer writes are FrogBot's own; the newer ruling replaced "reuse Payload's tokens".                            |
+| [39](#39-a-setting-for-the-default-view)                       | A setting for the default view                       | Let order or presence carry the meaning before adding an option.                                                           |
+| [40](#40-marking-a-record-done-by-matching-a-value)            | Marking a record done by matching a value            | Name the primitive, and model the option on the precedent's (`useAsTitle`).                                                |
+| [41](#41-a-new-name-where-the-precedent-has-one)               | A new name where the precedent has one               | Before naming a key, look for the precedent's name for it, and reopen a ruling when a clearer name turns up.               |
+| [42](#42-a-view-switcher-that-only-changes-the-layout)         | A view switcher that only changes the layout         | A view is a named, saved setup in plain data, not a layout mode.                                                           |
+| [43](#43-the-same-thing-shown-twice)                           | The same thing shown twice                           | Show a thing once, and delete the repeat instead of moving it.                                                             |
+| [44](#44-a-screen-designed-from-the-data)                      | A screen designed from the data                      | Start from who opens the screen and what they do there.                                                                    |
+| [45](#45-a-number-or-rule-nobody-checked)                      | A number or rule nobody checked                      | Check the product people already use, or the saved research, before asserting or asking.                                   |
+| [46](#46-the-skill-questioning-the-person)                     | The skill questioning the person                     | An agent answers what it can and asks at most one optional, easy question.                                                 |
+| [47](#47-temporary-code-to-remove-later)                       | Temporary code to remove later                       | Leave a gap rather than write code someone has to remember to remove.                                                      |
+| [48](#48-an-error-that-stops-at-the-error)                     | An error that stops at the error                     | Every error points to the docs page and heading that fixes it, and a check keeps the links alive.                          |
+| [49](#49-asking-for-a-ruling-on-a-summary)                     | Asking for a ruling on a summary                     | Show the exact thing a developer will write, complete, before asking for a ruling or a merge.                              |
+| [50](#50-thirty-new-options-for-one-feature)                   | Thirty new options for one feature                   | Ask of each option: is it covered, would a real app change it, or does it only need a good default?                        |
+| [51](#51-server-wiring-in-the-developers-code)                 | Server wiring in the developer's code                | Write the config, run one command. Every extra step needs a reason.                                                        |
+| [52](#52-ai-calls-on-a-side-namespace-with-string-model-names) | AI calls on a side namespace with string model names | Operations sit on the main object, and anything a developer types gets autocomplete.                                       |
+| [53](#53-tools-defined-with-another-librarys-helper)           | Tools defined with another library's helper          | A FrogBot thing is a typed plain object; the developer never imports the library underneath.                               |
+| [54](#54-a-shared-runner-for-hook-calls)                       | A shared runner for hook calls                       | Readable beats DRY in core's own code: write each operation out, as the precedent does.                                    |
+| [55](#55-many-hooks-with-mixed-names)                          | Many hooks with mixed names                          | A hook needs a real use case, and its name says when it runs: before or after.                                             |
+| [56](#56-logic-written-inside-an-endpoint)                     | Logic written inside an endpoint                     | Logic lives in a service, and an endpoint is a thin wrapper around it.                                                     |
+| [57](#57-a-frogbot-prefix-on-every-name)                       | A FrogBot prefix on every name                       | Name things as the precedent names them, with no brand prefix.                                                             |
+| [58](#58-a-new-feature-bent-to-fit-the-precedents-options)     | A new feature bent to fit the precedent's options    | Match the precedent where it has the feature; design a new one from the FrogBot user first.                                |
+| [59](#59-fixing-an-edge-case-nobody-has-hit)                   | Fixing an edge case nobody has hit                   | A rare edge case gets a line in the docs, and a fix when a real user hits it.                                              |
+| [60](#60-a-separate-registry-for-tool-ui)                      | A separate registry for tool UI                      | What belongs to a thing is set on that thing, and component paths go through the import map.                               |
+| [61](#61-two-things-to-set-up-for-one-outside-service)         | Two things to set up for one outside service         | One outside service is one thing to configure, once, in code.                                                              |
+| [62](#62-patching-a-dependency)                                | Patching a dependency                                | Never patch a dependency: change our side and report the bug upstream.                                                     |
+| [63](#63-a-separate-setup-for-each-surface)                    | A separate setup for each surface                    | One config and one UI package serve every surface.                                                                         |
 
 ## 1. Two places asked a person to approve a tool call
 
@@ -460,6 +473,110 @@ Cases about the private hosting platform live in `.idea/_process/design-cases-do
 - **Why not.** Most were covered by something that exists, or would never be changed by a real app, or only needed a good default. Every option is something a developer and an agent must read past.
 - **Chosen.** Three questions for each option: does something existing cover it, would a real app change it, and does it only need a good default? What survived was small: a `Card` slot, a search API and Payload preferences for per-person state.
 - **Lesson.** Run every proposed option through those three questions and keep only what survives. This is the working form of "leave it out until an app needs it".
+
+## 51. Server wiring in the developer's code
+
+- **Situation.** Early FrogBot needed a way to start an app.
+- **Proposed.** The developer writes the bootstrap, such as `await app.listen(3000)`, and installs a separate CLI package.
+- **Why not.** An agent framework should feel like Next.js: write the config and go. Every extra file or package needs a reason, and Payload has no separate CLI package either.
+- **Chosen.** `frogbot dev` starts everything from the config. The `frogbot` command ships inside the core package.
+- **Lesson.** Write the config, run one command. Every extra step a developer takes has to justify itself.
+
+## 52. AI calls on a side namespace with string model names
+
+- **Situation.** Developers call AI models directly and choose which models an app may use.
+- **Proposed.** A `.direct` namespace for the calls, model allowlists as strings such as `'openai:gpt-4o'`, and the AI SDK's provider objects passed straight in.
+- **Why not.** Payload puts its operations on the main object, so a side namespace is a second place to look. Strings get no autocomplete and no validation. Taking one SDK's objects in the config ties FrogBot to that SDK.
+- **Chosen.** AI operations sit on the FrogBot object beside the data operations (`req.frogbot.generateText`). Providers are an array of FrogBot's own provider functions, and model IDs are typed.
+- **Lesson.** Operations live on the main object, as the precedent's do. Anything a developer types gets autocomplete, and no vendor's types appear in the config.
+
+## 53. Tools defined with another library's helper
+
+- **Situation.** Developers define the tools an agent can call.
+- **Proposed.** Use the AI SDK's `tool()` helper and wrap the result.
+- **Why not.** Payload's configs are plain typed objects. A developer should not import one library's tool and also learn FrogBot's.
+- **Chosen.** A tool is a plain typed object, like a collection config. The developer never imports the AI SDK to define one.
+- **Lesson.** A FrogBot thing is a typed plain object. The developer never imports the library underneath to make one.
+
+## 54. A shared runner for hook calls
+
+- **Situation.** Every operation runs the same sequence of hooks around its work.
+- **Proposed.** A shared lifecycle runner (`runOperation`, `prepare`, `plan`) so the sequence is written once.
+- **Why not.** It makes each operation hard to read and buys nothing but less repetition. Payload writes each operation out in full.
+- **Chosen.** Each operation calls its hooks inline. The runner was deleted.
+- **Lesson.** In core's own code, readable beats DRY. Write each operation out, as the precedent does.
+
+## 55. Many hooks with mixed names
+
+- **Situation.** The gateway needed points where an app can step in.
+- **Proposed.** A long list of hooks and validators, some named `on…`, plus a separate idea called middleware.
+- **Why not.** Nobody could name a user for most of them, and mixed names hide when each one fires. Comparable gateways manage with about four.
+- **Chosen.** A few hooks, each with a real use case, all named `before…` or `after…` and all called hooks. What was called middleware is just a hook that runs before the upstream call.
+- **Lesson.** A hook needs a real use case, and its name says when it runs. One word for the concept.
+
+## 56. Logic written inside an endpoint
+
+- **Situation.** The API keys plugin needed a rotate action.
+- **Proposed.** A rotate endpoint with its own flow.
+- **Why not.** Logic inside an endpoint can't be reused by the Local API, a job or another endpoint, and it drifts from the code that does the same thing elsewhere.
+- **Chosen.** Rotate is the existing mint and revoke services put together. Across FrogBot, the logic lives in a service and the endpoint is a thin wrapper.
+- **Lesson.** Put the logic in a service and keep the endpoint a wrapper. A new action is usually two existing services combined.
+
+## 57. A FrogBot prefix on every name
+
+- **Situation.** FrogBot's public types and packages needed names.
+- **Proposed.** `FrogbotPlugin`, `FrogbotRequest` and a core package called `@frogbot/core`.
+- **Why not.** Payload calls them `Plugin` and `CollectionConfig`, and its core package is just `payload`. A prefix on everything is noise.
+- **Chosen.** Types carry no prefix unless Payload's own name has one. The core package is `frogbot`.
+- **Lesson.** Name things as the precedent names them. A brand prefix adds nothing.
+
+## 58. A new feature bent to fit the precedent's options
+
+- **Situation.** The board view needed a way to say which field groups its columns.
+- **Proposed.** Fit it into Payload's existing list settings, as `admin.groupBy` plus overrides.
+- **Why not.** That is working out how to hack Payload, not what is best for the person using FrogBot. Payload has no board, so its list options are the wrong starting point.
+- **Chosen.** A `views` array where each view carries its own settings. The mapping onto Payload happens inside.
+- **Lesson.** Match the precedent where it already has the feature. Where the feature is new, design it from the FrogBot user first and map it to the engine afterwards.
+
+## 59. Fixing an edge case nobody has hit
+
+- **Situation.** A review found that an async field hook can change a value after validation has run.
+- **Proposed.** A fix, or at least a ticket to track it.
+- **Why not.** Payload has the same behavior and documents it. No user has hit it, and a fix adds code for a case that may never happen.
+- **Chosen.** It is documented, with no fix and no ticket, until a real user runs into it.
+- **Lesson.** When the precedent lives with an edge case, document it and move on. Fix it when someone real hits it.
+
+## 60. A separate registry for tool UI
+
+- **Situation.** A tool call can draw its own component in chat.
+- **Proposed.** A separate map from tool names to components, written by hand or discovered automatically.
+- **Why not.** A developer looks at the tool to see everything about the tool. A second registry has to be kept in step with it.
+- **Chosen.** The tool definition takes an optional `component` path. Paths go through a generated import map, as Payload's component paths do, and a tool with none gets the default renderer.
+- **Lesson.** What belongs to a thing is set on that thing. Components are given as paths and resolved through the import map.
+
+## 61. Two things to set up for one outside service
+
+- **Situation.** An app that sends email through a service and also lets agents use that service needed an email adapter, a piece, and for chat platforms a channel adapter too.
+- **Proposed.** Keep them separate, with credentials typed into the admin.
+- **Why not.** It is the same service and the same key set up two or three times. The people building on FrogBot write code for colleagues who won't configure credentials in a UI.
+- **Chosen.** A piece is the one way to connect to an outside platform: its actions, triggers, channel and email all come from it. Credentials are set once, in code. A connection is the piece plus whether people may sign in with OAuth, bring their own key, or both.
+- **Lesson.** One outside service is one thing to configure, once, in code.
+
+## 62. Patching a dependency
+
+- **Situation.** A bug or a missing feature turned out to live in a dependency, more than once in Payload itself.
+- **Proposed.** A patch file applied at install time.
+- **Why not.** A patch doesn't reach the apps people create, it breaks on the next upgrade, and each one so far was for a fringe case.
+- **Chosen.** No patches. If a change needs one, it is out of scope: change FrogBot's own code instead and report the bug upstream with a reproduction.
+- **Lesson.** Never patch a dependency. Change our side, and report the bug where it belongs.
+
+## 63. A separate setup for each surface
+
+- **Situation.** FrogBot's UI runs on the web, in the browser extension and on other surfaces, for admins and for end users.
+- **Proposed.** An admin config plus a separate end-user UI config, a purpose-built app for each surface, and a second UI package for general components.
+- **Why not.** Developers would configure the same app several times, and each surface would be rewritten from scratch. Payload has one UI package.
+- **Chosen.** One config gives the admin for every surface, and admins simply see more of it. There is one UI package, `@frogbotai/ui`, and surfaces differ through slots.
+- **Lesson.** One config and one UI package serve every surface. An admin is the same app with more permissions.
 
 ## Template
 
