@@ -3,6 +3,7 @@ import type {
   CollectionAfterDeleteHook,
   CollectionBeforeChangeHook,
   FrogBotRequest,
+  Where,
 } from 'frogbot';
 import { APIError } from 'frogbot';
 
@@ -121,30 +122,34 @@ async function switchOff({
 }
 
 /**
- * Keeps an invoice's pay link as it is on every save, so only Stripe's hook below sets it. With
- * no Stripe key it stays empty.
+ * Keeps an invoice's pay link as it is on every save, so only Stripe's hook below sets it. A new
+ * or duplicated invoice starts with none, and with no Stripe key it stays empty.
  */
 export const keepPayLink: CollectionBeforeChangeHook = ({
   context,
   data,
+  operation,
   originalDoc,
 }) => {
   if (context?.[PAY_LINK]) return data;
 
+  const kept = operation === 'update' ? originalDoc : undefined;
+
   return {
     ...data,
-    payUrl: originalDoc?.payUrl ?? null,
-    stripePaymentLinkId: originalDoc?.stripePaymentLinkId ?? null,
+    payUrl: kept?.payUrl ?? null,
+    stripePaymentLinkId: kept?.stripePaymentLinkId ?? null,
   };
 };
 
 /**
  * Gives a sent invoice a Stripe pay link for its total, and takes the link away when the invoice
  * no longer needs paying (paid, void, back to draft, in the trash). A changed total gets a new link
- * and the old one stops working; if Stripe can't stop it, the save is refused, so a client can't
- * pay the old total. Each link takes one payment. A link that was taken away keeps its id, so a
- * payment already under way still finds its invoice. Stripe refusing a new link refuses the save,
- * so a client is never sent an invoice with a link that doesn't work.
+ * first, then the old one stops working; if Stripe refuses either step, the new link is switched
+ * off and the save is refused, so the invoice keeps its working link and a client can't pay the
+ * old total. Each link takes one payment, and carries the invoice id, so a payment already under
+ * way on a replaced link still finds its invoice. Stripe refusing a new link refuses the save, so a
+ * client is never sent an invoice with a link that doesn't work.
  */
 export function payLink({
   secretKey,
@@ -164,16 +169,6 @@ export function payLink({
 
     if (wanted && live && previousDoc?.total === doc.total) return doc;
     if (!wanted && !live) return doc;
-
-    if (live && wanted) {
-      await stripeRequest({
-        secretKey,
-        path: `payment_links/${encodeURIComponent(linkId)}`,
-        params: { active: false },
-      });
-    } else if (live) {
-      await switchOff({ linkId, req, secretKey });
-    }
 
     let link: { id: null | string; url: null | string } = {
       id: linkId,
@@ -200,6 +195,22 @@ export function payLink({
           payment_intent_data: { metadata: { invoice: String(doc.id) } },
         },
       });
+    }
+
+    if (live && wanted) {
+      try {
+        await stripeRequest({
+          secretKey,
+          path: `payment_links/${encodeURIComponent(linkId)}`,
+          params: { active: false },
+        });
+      } catch (err) {
+        if (link.id) await switchOff({ linkId: link.id, req, secretKey });
+
+        throw err;
+      }
+    } else if (live) {
+      await switchOff({ linkId, req, secretKey });
     }
 
     try {
@@ -237,14 +248,16 @@ export function dropPayLink({
 }
 
 type CheckoutSession = {
+  metadata?: null | Record<string, string>;
   payment_link?: null | string;
   payment_status?: string;
 };
 
 /**
  * Marks the invoice behind a paid Stripe checkout as paid today, even one moved to the trash while
- * the client paid. A payment that is still on its way, a link no invoice has, or an invoice already paid changes nothing, so Stripe can send the
- * same event again safely.
+ * the client paid. It finds the invoice by the link, or by the invoice id the link carries when a
+ * total change has replaced it since. A payment that is still on its way, a link no invoice has,
+ * or an invoice already paid changes nothing, so Stripe can send the same event again safely.
  */
 export async function markInvoicePaid({
   req,
@@ -257,17 +270,25 @@ export async function markInvoicePaid({
 }): Promise<null | number | string> {
   if (session.payment_status !== 'paid' || !session.payment_link) return null;
 
-  const {
-    docs: [invoice],
-  } = await req.frogbot.find({
-    collection: 'invoices',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    req,
-    trash: true,
-    where: { stripePaymentLinkId: { equals: session.payment_link } },
-  });
+  const find = async (where: Where) => {
+    const { docs } = await req.frogbot.find({
+      collection: 'invoices',
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+      req,
+      trash: true,
+      where,
+    });
+
+    return docs[0];
+  };
+
+  const invoiceId = session.metadata?.invoice;
+
+  const invoice =
+    (await find({ stripePaymentLinkId: { equals: session.payment_link } })) ??
+    (invoiceId ? await find({ id: { equals: invoiceId } }) : undefined);
 
   if (!invoice || invoice.status === 'paid') return null;
 

@@ -89,6 +89,7 @@ export const Invoices: CollectionConfig = {
       name: 'status',
       type: 'select',
       defaultValue: 'draft',
+      hooks: { beforeDuplicate: [() => 'draft'] },
       options: [
         { label: 'Draft', value: 'draft', color: 'gray' },
         { label: 'Sent', value: 'sent', color: 'blue' },
@@ -129,7 +130,13 @@ export const Invoices: CollectionConfig = {
       },
     }),
     { name: 'stripePaymentLinkId', type: 'text', admin: { hidden: true } },
-    { name: 'paidAt', type: 'date', label: 'Paid on', admin: dayOnly },
+    {
+      name: 'paidAt',
+      type: 'date',
+      label: 'Paid on',
+      admin: dayOnly,
+      hooks: { beforeDuplicate: [() => null] },
+    },
     { name: 'notes', type: 'textarea' },
   ],
 };

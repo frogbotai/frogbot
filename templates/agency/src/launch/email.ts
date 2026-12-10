@@ -48,30 +48,29 @@ export async function queueEmail(req: FrogBotRequest, message: EmailMessage) {
     queue: FROGBOT_QUEUE,
     overrideAccess: true,
     req,
-  } as never);
+  });
 }
 
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-/** The app's address, for links in mail: the address the change came through. */
-export function appOrigin(req: FrogBotRequest): string | undefined {
-  try {
-    return req.url ? new URL(req.url).origin : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** An admin path such as `/collections/tasks/3` as a full URL, or an `https://` link as it is. */
-function absolute(req: FrogBotRequest, link: unknown): string | undefined {
+/**
+ * An admin path such as `/collections/tasks/3` as a full URL on the app's `serverURL`, or an
+ * `https://` link as it is. With no `serverURL` there is no app link, never one built from the
+ * address a request came through, which a request can fake and a job doesn't have.
+ */
+export function appLink({
+  link,
+  serverURL,
+}: {
+  link: unknown;
+  serverURL: string | undefined;
+}): string | undefined {
   if (typeof link !== 'string' || !link) return undefined;
   if (/^https:\/\//i.test(link)) return link;
-  if (!link.startsWith('/')) return undefined;
+  if (!link.startsWith('/') || !serverURL) return undefined;
 
-  const origin = appOrigin(req);
-
-  return origin ? `${origin}${link}` : undefined;
+  return `${serverURL.replace(/\/+$/, '')}${link}`;
 }
 
 /** A short message with an optional button, as text and as HTML. */
@@ -102,50 +101,54 @@ function message({
 }
 
 /** Emails each new notification to the person it is for, with a link to open it in the app. */
-export const emailNotification: CollectionAfterChangeHook = async ({
-  context,
-  doc,
-  operation,
-  req,
-}) => {
-  const userId = relationId(doc.user);
+export const emailNotification =
+  ({
+    serverURL,
+  }: {
+    serverURL: string | undefined;
+  }): CollectionAfterChangeHook =>
+  async ({ context, doc, operation, req }) => {
+    const userId = relationId(doc.user);
 
-  if (
-    operation !== 'create' ||
-    fromSamples(req, context) ||
-    userId === undefined
-  ) {
+    if (
+      operation !== 'create' ||
+      fromSamples(req, context) ||
+      userId === undefined
+    ) {
+      return doc;
+    }
+
+    const {
+      docs: [user],
+    } = await req.frogbot.find({
+      collection: 'users',
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+      req,
+      select: { email: true },
+      where: { id: { equals: userId } },
+    });
+
+    if (!user?.email) return doc;
+
+    const url = appLink({ link: doc.link, serverURL });
+
+    await queueEmail(
+      req,
+      message({
+        to: user.email,
+        subject: String(doc.title),
+        lines: [
+          String(doc.title),
+          ...(doc.excerpt ? [String(doc.excerpt)] : []),
+        ],
+        action: url ? { label: 'Open it', url } : undefined,
+      }),
+    );
+
     return doc;
-  }
-
-  const {
-    docs: [user],
-  } = await req.frogbot.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    req,
-    select: { email: true },
-    where: { id: { equals: userId } },
-  });
-
-  if (!user?.email) return doc;
-
-  const url = absolute(req, doc.link);
-
-  await queueEmail(
-    req,
-    message({
-      to: user.email,
-      subject: String(doc.title),
-      lines: [String(doc.title), ...(doc.excerpt ? [String(doc.excerpt)] : [])],
-      action: url ? { label: 'Open it', url } : undefined,
-    }),
-  );
-
-  return doc;
-};
+  };
 
 const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',

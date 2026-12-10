@@ -172,7 +172,8 @@ it is: no Google button, no email, no pay links. The code is in `src/launch/`.
 - **Google**: create an OAuth client (type _Web application_) in Google Cloud and add the redirect
   URI `http://localhost:3000/api/users/sign-in/google/callback`, or your app's address in place of
   `http://localhost:3000`.
-- **Email**: mail comes from `EMAIL_FROM`, as `EMAIL_FROM_NAME` (default "Pondside Studio"). The
+- **Email**: set `SERVER_URL` to the app's public address, such as `https://studio.example.com`,
+  so emails link into the app; without it they carry no app link. Mail comes from `EMAIL_FROM`, as `EMAIL_FROM_NAME` (default "Pondside Studio"). The
   default sender, `onboarding@resend.dev`, only delivers to your own Resend account's address;
   [verify a domain](https://resend.com/docs/dashboard/domains/introduction) to email clients.
 - **Stripe**: use a test key (`sk_test_...`) to try it. To mark invoices paid locally, run

@@ -66,6 +66,7 @@ Each piece turns on when its keys are in `.env`. With none set, the app has no G
 | ---- | ------------- |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | **Continue with Google** on the sign-in page, for people already in the app. See [Sign-in](/authentication/sign-in). |
 | `RESEND_API_KEY` | Every notification is emailed to its person, and an invoice marked **Sent** is emailed to the client's billing email. See [Email](/email/overview). |
+| `SERVER_URL` | The app's public address, such as `https://studio.example.com`. Emails link into the app only when it is set, and Google sign-in returns there. |
 | `EMAIL_FROM`, `EMAIL_FROM_NAME` | The sender, by default `onboarding@resend.dev` as "Pondside Studio". Resend delivers that default only to your own account's address; verify a domain to email clients. |
 | `STRIPE_SECRET_KEY` | A single-use Stripe pay link for the total on each sent invoice. |
 | `STRIPE_WEBHOOK_SECRET` | Paying through the link marks the invoice **Paid**. The webhook is `POST /api/stripe/webhooks`; see [Stripe](/plugins/stripe). |

@@ -42,6 +42,7 @@ import { seedEndpoint } from './seed/endpoint';
 
 const config: FrogBotConfig = {
   secret: process.env.FROGBOT_SECRET || '',
+  serverURL: process.env.SERVER_URL || undefined,
   db: sqliteAdapter({
     client: { url: process.env.DATABASE_URL || '' },
   }),

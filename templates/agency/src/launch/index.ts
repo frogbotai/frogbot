@@ -23,7 +23,7 @@ const withAfterChange = (
 
 /**
  * Wires the keys that are set into the app: Google on the users' sign-in page, Resend as the
- * app's email, and Stripe pay links on invoices. It runs after the other plugins, so it reaches
+ * app's email, and Stripe pay links on invoices. Email links into the app use `serverURL`. It runs after the other plugins, so it reaches
  * the notifications collection.
  */
 const launchKitPlugin = definePlugin<LaunchKeys>({
@@ -67,7 +67,9 @@ const launchKitPlugin = definePlugin<LaunchKeys>({
       }
 
       if (collection.slug === 'notifications' && email) {
-        return withAfterChange(collection, [emailNotification]);
+        return withAfterChange(collection, [
+          emailNotification({ serverURL: config.serverURL }),
+        ]);
       }
 
       return collection;
