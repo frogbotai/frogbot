@@ -8,8 +8,6 @@ export type ToolActions = {
   addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
   dismissToolCall?: (toolCallId: string) => Promise<void>;
   answerApproval?: (toolCallId: string, answer: ApprovalAnswer) => Promise<void>;
-  /** The labels of the chat's modes by value, for an approval that switches mode. */
-  modeLabels?: Readonly<Record<string, string>>;
   /** Deny can end the turn without a reason; otherwise a denial needs one. */
   denyWithoutReason?: boolean;
   pendingToolCallIds: ReadonlySet<string>;

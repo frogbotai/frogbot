@@ -7,8 +7,6 @@ export type MessageDocument = {
   metadata?: unknown;
   status?: 'active' | 'queued' | null;
   createdAt?: string;
-  /** The mode a user message was sent with. */
-  mode?: string | null;
   /** The message's run summaries by run key, computed on read in the reader's language. */
   summaries?: Record<string, string> | null;
 };

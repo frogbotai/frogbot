@@ -67,12 +67,6 @@ describe('ToolApproval', () => {
     await waitFor(() => expect(onAnswer).toHaveBeenLastCalledWith({ approved: true }));
   });
 
-  it('names the mode an approval switches to', () => {
-    render(<ToolApproval switchTo="Build" onAnswer={vi.fn()} />);
-
-    expect(screen.getByRole('button', { name: 'Approve and switch to Build' })).toBeTruthy();
-  });
-
   it('needs a reason to deny when the adapter cannot end the turn', () => {
     render(<ToolApproval reasonRequired onAnswer={vi.fn()} />);
 
