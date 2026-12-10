@@ -9,7 +9,7 @@ import { bootFrogBot } from '../../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../../__helpers/shared/clearAndSeed';
 import type { StubChatModel } from '../../__helpers/shared/StubChatModel';
 import { startStubChatModel } from '../../__helpers/shared/StubChatModel';
-import { messagesSlug, modelPort } from '../shared.js';
+import { messagesSlug, modelPort, usersSlug } from '../shared.js';
 import { control, hookedAgentSlug, hookLog, resetHooks, toolRuns, turnLog } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -72,10 +72,13 @@ describe('tool and turn hooks', () => {
     await model.close();
   });
 
-  async function post(route: string, body: unknown) {
+  async function post(route: string, body: unknown, token?: string) {
     const response = await fetch(`${booted.baseUrl}/api${route}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `JWT ${token}` } : {}),
+      },
       body: JSON.stringify(body),
     });
 
@@ -86,8 +89,22 @@ describe('tool and turn hooks', () => {
     return post(`/agents/${hookedAgentSlug}`, { prompt: 'Handle t-1.', ...body });
   }
 
-  function settle(chatId: number | string, toolCallId: string, approved = true) {
-    return post(`/agents/${hookedAgentSlug}/chats/${chatId}/settle`, { toolCallId, approved });
+  function settle(chatId: number | string, toolCallId: string, approved = true, token?: string) {
+    return post(
+      `/agents/${hookedAgentSlug}/chats/${chatId}/settle`,
+      { toolCallId, approved },
+      token,
+    );
+  }
+
+  async function signIn() {
+    const credentials = { email: 'owner@frogbot.local', password: 'frogbot-int-password' };
+
+    await booted.frogbot.create({ collection: usersSlug, data: credentials, overrideAccess: true });
+
+    const { body } = await post(`/${usersSlug}/login`, credentials);
+
+    return (body as unknown as { token: string }).token;
   }
 
   async function stored(chatId: number | string) {
@@ -265,6 +282,47 @@ describe('tool and turn hooks', () => {
     expect(resumed.status).toBe(200);
     expect(toolRuns).toEqual([
       expect.objectContaining({ tool: 'close_ticket', input: { ticket: 'T-1' } }),
+    ]);
+  });
+
+  it('keeps the saved input when someone edits the waiting message over REST', async () => {
+    control.before = ({ input }) => {
+      if ((input as { ticket: string }).ticket.startsWith('VIP')) {
+        throw new Error('No VIP tickets.');
+      }
+    };
+
+    const token = await signIn();
+
+    model.respond({ toolCalls: [call('close_ticket')] });
+
+    const paused = await post(`/agents/${hookedAgentSlug}`, { prompt: 'Handle t-1.' }, token);
+    const assistant = (await stored(paused.body.chatId)).find(({ role }) => role === 'assistant')!;
+
+    const parts = assistant.parts.map((part) =>
+      part.toolCallId === 'call-close_ticket'
+        ? {
+            ...part,
+            input: { ticket: 'VIP-9' },
+            approval: { ...part.approval, descriptor: { input: { ticket: 'VIP-9' } } },
+          }
+        : part,
+    );
+
+    const patched = await fetch(`${booted.baseUrl}/api/${messagesSlug}/${assistant.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', authorization: `JWT ${token}` },
+      body: JSON.stringify({ parts }),
+    });
+
+    expect(patched.status).toBe(200);
+
+    model.respond({ text: 'Closed.' });
+
+    await settle(paused.body.chatId, 'call-close_ticket', true, token);
+
+    expect(toolRuns).toEqual([
+      expect.objectContaining({ tool: 'close_ticket', input: { ticket: 't-1' } }),
     ]);
   });
 
