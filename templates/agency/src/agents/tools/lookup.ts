@@ -61,6 +61,10 @@ export async function findOne<T extends CollectionSlug>(
 
   if (exact.length === 1) return { doc: exact[0] };
 
+  if (!text) {
+    return { error: `Say which ${collection} record you mean.` };
+  }
+
   const partial = await findAll(
     ctx,
     collection,
@@ -69,6 +73,13 @@ export async function findOne<T extends CollectionSlug>(
       limit: 6,
     },
   );
+
+  const named = partial.filter(
+    (doc) =>
+      String(Reflect.get(doc, title)).toLowerCase() === text.toLowerCase(),
+  );
+
+  if (named.length === 1) return { doc: named[0] };
 
   if (partial.length === 1) return { doc: partial[0] };
 

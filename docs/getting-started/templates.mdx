@@ -46,6 +46,8 @@ The agency template runs a small studio that does client work. Every collection 
 
 The rules live in `src/roles.ts`. Comments, notifications, an audit log, a Drive and CSV import and export come with it.
 
+The chat opens on an **Assistant** that answers from the studio's records and does the everyday jobs with the signed-in person's own access: `my_week`, `project_summary`, `create_task`, `log_time`, and, for admins and managers, `draft_invoice`, which asks for approval first. It searches playbooks, tasks and clients, remembers studio-wide facts that only admins and managers change, adds deep research when `BRAVE_API_KEY` is set, and the app serves MCP to clients with an [API key](/plugins/api-keys). With `--ai none` the assistant, memory and deep research are left out.
+
 ## The gateway template
 
 The home screen is a chat with an assistant on a cheap default model; people can pick any model the app allows them. **Connect a client** in the sidebar shows the base URL, the default model, a `curl` example, and links to create an API key, add a person and see usage. Clients sign in with a key (`gate_…`), as `Authorization: Bearer <key>` or `x-api-key: <key>`, so the OpenAI and Anthropic SDKs and opencode work unchanged.

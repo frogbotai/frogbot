@@ -45,6 +45,11 @@ export const myWeek: Tool<typeof input, MyWeek | { error: string }> = {
     const { start, end } = weekOf(new Date());
     const from = start.toISOString();
     const before = end.toISOString();
+    const days = {
+      from: `${dayOf(start)}T00:00:00.000Z`,
+      before: `${dayOf(end)}T00:00:00.000Z`,
+    };
+
     const mine: Where[] = [
       { assignee: { equals: me } },
       { completed: { not_equals: true } },
@@ -54,7 +59,7 @@ export const myWeek: Tool<typeof input, MyWeek | { error: string }> = {
       findAll(
         ctx,
         'tasks',
-        { and: [...mine, { dueDate: { less_than: before } }] },
+        { and: [...mine, { dueDate: { less_than: days.before } }] },
         { sort: 'dueDate' },
       ),
       findAll(ctx, 'tasks', { and: [...mine, { dueDate: { exists: false } }] }),
@@ -73,8 +78,8 @@ export const myWeek: Tool<typeof input, MyWeek | { error: string }> = {
       findAll(ctx, 'time-entries', {
         and: [
           { person: { equals: me } },
-          { date: { greater_than_equal: from } },
-          { date: { less_than: before } },
+          { date: { greater_than_equal: days.from } },
+          { date: { less_than: days.before } },
         ],
       }),
     ]);

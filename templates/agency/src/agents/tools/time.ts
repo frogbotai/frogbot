@@ -27,6 +27,11 @@ export function weekOf(today: Date): { start: Date; end: Date } {
   return { start, end };
 }
 
+/** A `YYYY-MM-DD` day stored at noon UTC, the way day-only date fields and the sample records store it. */
+export function storedDay(day: string): string {
+  return `${day}T12:00:00.000Z`;
+}
+
 /** `YYYY-MM-DD` for a date in the server's time zone. */
 export function dayOf(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');

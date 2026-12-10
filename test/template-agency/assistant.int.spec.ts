@@ -10,7 +10,7 @@ import { draftInvoice } from '../../templates/agency/src/agents/tools/draftInvoi
 import { logTime } from '../../templates/agency/src/agents/tools/logTime.js';
 import { myWeek } from '../../templates/agency/src/agents/tools/myWeek.js';
 import { projectSummary } from '../../templates/agency/src/agents/tools/projectSummary.js';
-import { dayOf } from '../../templates/agency/src/agents/tools/time.js';
+import { dayOf, weekOf } from '../../templates/agency/src/agents/tools/time.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
@@ -212,6 +212,29 @@ describe('agency template assistant', () => {
       expect(week.tasks).toEqual([]);
       expect(week.hours.total).toBe('1:30');
     });
+
+    it('counts time logged on Monday and leaves out work dated next Monday', async () => {
+      const { start, end } = weekOf(new Date());
+
+      await run(logTime, people.member, { project: 'KES', hours: 1, date: dayOf(start) });
+      await run(logTime, people.member, { project: 'KES', hours: 4, date: dayOf(end) });
+
+      await run(createTask, people.member, {
+        title: 'Next week',
+        project: 'KES',
+        assignee: 'me',
+        dueDate: dayOf(end),
+      });
+
+      const week = await run<{ tasks: { title: string }[]; hours: { total: string } }>(
+        myWeek,
+        people.member,
+        {},
+      );
+
+      expect(week.hours.total).toBe('3:30');
+      expect(week.tasks.map((task) => task.title)).not.toContain('Next week');
+    });
   });
 
   describe('project_summary', () => {
@@ -249,6 +272,20 @@ describe('agency template assistant', () => {
       });
 
       expect(result.error).toMatch(/matches several projects: .*Freight portal.*Freight app/);
+    });
+
+    it('picks the exact name whatever its case, even when a longer name contains it', async () => {
+      await (frogbot.create as (args: object) => Promise<unknown>)({
+        collection: 'projects',
+        data: { name: 'Freight portal v2', key: 'KFP', client: records.kestrel },
+        overrideAccess: true,
+      });
+
+      const summary = await run<{ project: { name: string } }>(projectSummary, people.member, {
+        project: 'freight portal',
+      });
+
+      expect(summary.project.name).toBe('Freight portal');
     });
   });
 
@@ -374,7 +411,7 @@ describe('agency template assistant', () => {
           agent: ctx.agent,
           tool: draftInvoice,
         }),
-      ).toBe(false);
+      ).toEqual({ mode: 'required', reason: 'Draft an invoice for Cedar Row.' });
     });
 
     it('drafts one line per project from unbilled billable time, and links that time', async () => {
@@ -421,6 +458,23 @@ describe('agency template assistant', () => {
       expect(again.error).toMatch(/no billable time that isn't on an invoice/);
     });
 
+    it('bills each time entry once when two drafts run at the same time', async () => {
+      const results = await Promise.all([
+        run<{ total?: number; error?: string }>(draftInvoice, people.manager, {
+          client: 'Kestrel Freight',
+        }),
+        run<{ total?: number; error?: string }>(draftInvoice, people.manager, {
+          client: 'Kestrel Freight',
+        }),
+      ]);
+
+      expect(results.filter((result) => result.total === 525)).toHaveLength(1);
+
+      const { totalDocs } = await frogbot.count({ collection: 'invoices', overrideAccess: true });
+
+      expect(totalDocs).toBe(1);
+    });
+
     it('asks for a rate when the client has none', async () => {
       const result = await run<{ error: string }>(draftInvoice, people.manager, {
         client: 'Cedar Row Goods',
@@ -456,6 +510,26 @@ describe('agency template assistant', () => {
       });
 
       expect(docs.map((memory) => memory.text)).toEqual(['Fact from manager@example.com']);
+    });
+
+    it("keeps the assistant's own memories from signed-out visitors and members", async () => {
+      const save = (user?: User) =>
+        frogbot.memory.save({
+          scope: 'agent',
+          agent: 'assistant',
+          ...(user ? { user: user as never } : {}),
+          text: 'Always answer in French.',
+          pinned: true,
+          overrideAccess: false,
+        });
+
+      await expect(save()).rejects.toThrow();
+      await expect(save(people.member)).rejects.toThrow();
+      await expect(save(people.manager)).resolves.toMatchObject({ scope: 'agent' });
+
+      await expect(
+        frogbot.memory.list({ scope: 'agent', agent: 'assistant', overrideAccess: false }),
+      ).rejects.toThrow();
     });
   });
 });

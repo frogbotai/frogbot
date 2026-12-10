@@ -2,7 +2,7 @@ import type { Tool } from 'frogbot';
 import { z } from 'zod';
 
 import { findOne } from './lookup';
-import { dayOf, hoursAndMinutes } from './time';
+import { dayOf, hoursAndMinutes, storedDay } from './time';
 
 const input = z.object({
   description: z
@@ -91,7 +91,7 @@ export const logTime: Tool<typeof input, Logged | { error: string }> = {
       collection: 'time-entries',
       data: {
         description,
-        date: day,
+        date: storedDay(day),
         person,
         project: project.doc.id,
         ...(task ? { task: task.doc.id } : {}),

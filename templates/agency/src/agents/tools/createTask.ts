@@ -2,6 +2,7 @@ import type { Tool } from 'frogbot';
 import { z } from 'zod';
 
 import { findOne, findPerson } from './lookup';
+import { storedDay } from './time';
 
 const day = z
   .string()
@@ -69,6 +70,8 @@ export const createTask: Tool<typeof input, Created | { error: string }> = {
       collection: 'tasks',
       data: {
         ...fields,
+        ...(fields.startDate ? { startDate: storedDay(fields.startDate) } : {}),
+        ...(fields.dueDate ? { dueDate: storedDay(fields.dueDate) } : {}),
         project: project.doc.id,
         ...(assignee ? { assignee: assignee.doc.id } : {}),
       },

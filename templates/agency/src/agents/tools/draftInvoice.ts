@@ -136,7 +136,7 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
   approval: async ({ input: args, req, agent }) => {
     const parsed = input.safeParse(args);
 
-    if (!parsed.success) return false;
+    if (!parsed.success) return 'required';
 
     const preview = await draft(parsed.data, {
       req,
@@ -144,7 +144,12 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
       overrideAccess: false,
     });
 
-    if ('error' in preview) return false;
+    if ('error' in preview) {
+      return {
+        mode: 'required',
+        reason: `Draft an invoice for ${parsed.data.client}.`,
+      };
+    }
 
     const projects =
       preview.lines.length === 1
@@ -174,13 +179,37 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
       overrideAccess: ctx.overrideAccess,
     });
 
-    await ctx.req.frogbot.update({
+    const linked = await ctx.req.frogbot.update({
       collection: 'time-entries',
-      where: { id: { in: preview.entries } },
+      where: {
+        and: [{ id: { in: preview.entries } }, { invoice: { exists: false } }],
+      },
       data: { invoice: invoice.id },
+      depth: 0,
       req: ctx.req,
       overrideAccess: ctx.overrideAccess,
     });
+
+    if (linked.docs.length !== preview.entries.length) {
+      await ctx.req.frogbot.update({
+        collection: 'time-entries',
+        where: { invoice: { equals: invoice.id } },
+        data: { invoice: null },
+        req: ctx.req,
+        overrideAccess: ctx.overrideAccess,
+      });
+
+      await ctx.req.frogbot.delete({
+        collection: 'invoices',
+        id: invoice.id,
+        req: ctx.req,
+        overrideAccess: ctx.overrideAccess,
+      });
+
+      return {
+        error: `Some of ${preview.client.name}'s time went on another invoice while this one was drafted, so nothing was drafted. Try again.`,
+      };
+    }
 
     return {
       id: invoice.id,
