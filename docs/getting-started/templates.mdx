@@ -53,8 +53,8 @@ Three rules run in code, as hooks in `src/hooks/rules.ts` and a job in `src/jobs
 | When | What happens |
 | ---- | ------------ |
 | A task gets a new assignee | The assignee is notified, unless they assigned it to themselves. |
-| An update is published | Its health becomes the project's health, and the project's lead and members are notified, except its author. |
-| Every day at 6 AM | Sent invoices past their due date become Overdue, and each client's owner is notified. |
+| An update is published for the first time | Its health becomes the project's health, and the project's lead and members are notified, except its author. Publishing it again after an edit does neither. |
+| Every day at 6 AM | Sent invoices past their due date become Overdue, and each client's owner is notified if they are an admin or a manager. |
 
 ## The gateway template
 

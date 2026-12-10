@@ -64,9 +64,30 @@ export const notifyAssignee: CollectionAfterChangeHook = async ({
 };
 
 /**
- * When an update is published, its health becomes the project's health, and the project's lead
+ * Whether the update had a published version before this save. The new version is saved
+ * before `afterChange` runs, so this one is always counted.
+ */
+const publishedBefore = async (req: FrogBotRequest, id: number | string) => {
+  const { totalDocs } = await req.frogbot.countVersions({
+    collection: 'updates',
+    overrideAccess: true,
+    req,
+    where: {
+      and: [
+        { parent: { equals: id } },
+        { 'version._status': { equals: 'published' } },
+      ],
+    },
+  });
+
+  return totalDocs > 1;
+};
+
+/**
+ * When an update is published for the first time, its health becomes the project's health, and the project's lead
  * and members hear about it, except its author and whoever published it. Saving a draft, or
- * saving a published update again, does neither. An update with no health leaves the project's
+ * publishing an update that was published before, even after a draft edit, does neither, so an
+ * older update never overwrites a newer one's health. An update with no health leaves the project's
  * health alone, and an update on a project in the trash tells nobody.
  */
 export const publishUpdate: CollectionAfterChangeHook = async ({
@@ -74,12 +95,17 @@ export const publishUpdate: CollectionAfterChangeHook = async ({
   previousDoc,
   req,
 }) => {
-  const published =
-    doc._status === 'published' && previousDoc?._status !== 'published';
-
   const projectId = relationId(doc.project);
 
-  if (loadingSamples(req) || !published || projectId === undefined) return doc;
+  if (
+    loadingSamples(req) ||
+    doc._status !== 'published' ||
+    previousDoc?._status === 'published' ||
+    projectId === undefined ||
+    (await publishedBefore(req, doc.id))
+  ) {
+    return doc;
+  }
 
   const {
     docs: [project],
