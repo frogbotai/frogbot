@@ -17,6 +17,12 @@ vi.mock('node:dns/promises', async (original) => {
   return {
     ...real,
     lookup: (host: string, options: never) => {
+      if (host.endsWith('.invalid')) {
+        return Promise.reject(
+          Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: 'ENOTFOUND' }),
+        );
+      }
+
       if (!lookups.rebind || host !== 'rebind.test') return real.lookup(host, options);
       lookups.calls += 1;
 
