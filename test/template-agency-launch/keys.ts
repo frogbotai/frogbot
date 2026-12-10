@@ -9,3 +9,6 @@ export const launchTestKeys = {
   },
   stripe: { secretKey: 'sk_test_key', webhookSecret: 'whsec_test_secret' },
 } satisfies LaunchKeys;
+
+/** The app's public address in tests: email links use it, never the address a request came through. */
+export const launchTestServerURL = 'https://studio.example';

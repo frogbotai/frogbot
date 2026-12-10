@@ -32,8 +32,12 @@ import { buildTestConfig } from '../__helpers/shared/buildTestConfig.js';
 import { brokenSeedError, brokenSeedPath, filesDir, importsDir, mediaDir } from './shared.js';
 
 /** The Agency template's config for tests, with the launch kit's `keys` (none by default). */
-export const agencyTestConfig = (keys: LaunchKeys = {}) =>
+export const agencyTestConfig = ({
+  keys = {},
+  serverURL,
+}: { keys?: LaunchKeys; serverURL?: string } = {}) =>
   buildTestConfig({
+    ...(serverURL ? { serverURL } : {}),
     editor: lexicalEditor(),
     collections: [
       Projects,

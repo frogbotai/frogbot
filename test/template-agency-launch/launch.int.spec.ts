@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { rm } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,11 +9,12 @@ import { FROGBOT_QUEUE } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { appLink } from '../../templates/agency/src/launch/email.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import { filesDir, importsDir, mediaDir, ownerCredentials } from '../template-agency/shared.js';
-import { launchTestKeys } from './keys.js';
+import { launchTestKeys, launchTestServerURL } from './keys.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,7 +24,7 @@ type Call = { body: string; method: string; url: string };
 
 const calls: Call[] = [];
 
-let stripeRefusal: { message: string; onlySwitchOff?: boolean; status: number } | undefined;
+let stripeRefusal: { message: string; only?: 'create' | 'switchOff'; status: number } | undefined;
 
 let links = 0;
 
@@ -41,13 +43,19 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
     return Response.json({ id: `email_${calls.length}` });
   }
 
-  if (stripeRefusal && !(stripeRefusal.onlySwitchOff && url.endsWith('/v1/payment_links'))) {
+  const creating = url.endsWith('/v1/payment_links');
+
+  if (
+    stripeRefusal &&
+    !(stripeRefusal.only === 'switchOff' && creating) &&
+    !(stripeRefusal.only === 'create' && !creating)
+  ) {
     const { message, status } = stripeRefusal;
 
     return Response.json({ error: { message } }, { status });
   }
 
-  if (url.endsWith('/v1/payment_links')) {
+  if (creating) {
     links += 1;
 
     return Response.json({ id: `plink_${links}`, url: `https://buy.stripe.com/test_${links}` });
@@ -174,7 +182,7 @@ describe('agency template launch kit, with every key set', () => {
       );
       expect(location.searchParams.get('client_id')).toBe(launchTestKeys.google.clientId);
       expect(location.searchParams.get('redirect_uri')).toBe(
-        `${booted.baseUrl}/api/users/sign-in/google/callback`,
+        `${launchTestServerURL}/api/users/sign-in/google/callback`,
       );
     });
   });
@@ -219,10 +227,10 @@ describe('agency template launch kit, with every key set', () => {
       });
 
       expect(stripeCalls().map(({ url }) => url.replace('https://api.stripe.com/v1/', ''))).toEqual(
-        ['payment_links', 'payment_links/plink_1', 'payment_links'],
+        ['payment_links', 'payment_links', 'payment_links/plink_1'],
       );
-      expect(form(stripeCalls()[1])).toEqual({ active: 'false' });
-      expect(form(stripeCalls()[2])['line_items[0][price_data][unit_amount]']).toBe('180000');
+      expect(form(stripeCalls()[1])['line_items[0][price_data][unit_amount]']).toBe('180000');
+      expect(form(stripeCalls()[2])).toEqual({ active: 'false' });
       expect((await saved(draft.id)).payUrl).toBe('https://buy.stripe.com/test_2');
 
       await patch(headers, draft.id, { status: 'void' });
@@ -243,7 +251,7 @@ describe('agency template launch kit, with every key set', () => {
       stripeRefusal = {
         status: 500,
         message: 'Something went wrong on our end',
-        onlySwitchOff: true,
+        only: 'switchOff',
       };
 
       const { status } = await patch(headers, draft.id, {
@@ -256,6 +264,56 @@ describe('agency template launch kit, with every key set', () => {
         payUrl: 'https://buy.stripe.com/test_1',
         stripePaymentLinkId: 'plink_1',
       });
+      expect(stripeCalls().at(-1)?.url).toBe('https://api.stripe.com/v1/payment_links/plink_2');
+    });
+
+    it('keeps the old link working when Stripe refuses the new total’s link', async () => {
+      const { headers } = await manager();
+      const draft = await invoice();
+
+      await patch(headers, draft.id, { status: 'sent' });
+      stripeRefusal = { status: 500, message: 'Something went wrong on our end', only: 'create' };
+
+      const { status } = await patch(headers, draft.id, {
+        lines: [{ description: 'Design sprint', hours: 12, rate: 150 }],
+      });
+
+      expect(status).toBe(502);
+      expect(await saved(draft.id)).toMatchObject({
+        total: 1500,
+        payUrl: 'https://buy.stripe.com/test_1',
+        stripePaymentLinkId: 'plink_1',
+      });
+      expect(stripeCalls().map(({ url }) => url)).not.toContain(
+        'https://api.stripe.com/v1/payment_links/plink_1',
+      );
+    });
+
+    it('duplicates a sent invoice as a draft with no link, and leaves the original’s link working', async () => {
+      const { headers } = await manager();
+      const draft = await invoice();
+
+      await patch(headers, draft.id, { status: 'sent' });
+
+      const { body, status } = await booted.restClient.post<{ doc?: Doc }>(
+        `/api/invoices/${draft.id}/duplicate`,
+        {},
+        { headers },
+      );
+
+      expect(status).toBe(200);
+      expect(await saved(body.doc!.id)).toMatchObject({
+        status: 'draft',
+        payUrl: null,
+        stripePaymentLinkId: null,
+        paidAt: null,
+      });
+      expect(await saved(draft.id)).toMatchObject({
+        status: 'sent',
+        payUrl: 'https://buy.stripe.com/test_1',
+        stripePaymentLinkId: 'plink_1',
+      });
+      expect(stripeCalls()).toHaveLength(1);
     });
 
     it('refuses to send the invoice when Stripe refuses the link', async () => {
@@ -329,7 +387,7 @@ describe('agency template launch kit, with every key set', () => {
       return { body, signature: `t=${timestamp},v1=${signature}` };
     };
 
-    const checkout = (paymentLink: string, paymentStatus = 'paid') => ({
+    const checkout = (paymentLink: string, paymentStatus = 'paid', invoiceId?: Doc['id']) => ({
       id: 'evt_1',
       object: 'event',
       type: 'checkout.session.completed',
@@ -339,6 +397,7 @@ describe('agency template launch kit, with every key set', () => {
           object: 'checkout.session',
           payment_link: paymentLink,
           payment_status: paymentStatus,
+          metadata: invoiceId === undefined ? {} : { invoice: String(invoiceId) },
         },
       },
     });
@@ -426,6 +485,23 @@ describe('agency template launch kit, with every key set', () => {
       await expect.poll(() => status(voided.id)).toBe('paid');
     });
 
+    it('marks the invoice paid when its client pays a link that a total change replaced', async () => {
+      const { headers } = await manager();
+      const draft = await invoice();
+
+      await patch(headers, draft.id, { status: 'sent' });
+
+      await patch(headers, draft.id, {
+        lines: [{ description: 'Design sprint', hours: 12, rate: 150 }],
+      });
+
+      expect((await saved(draft.id)).stripePaymentLinkId).toBe('plink_2');
+
+      await deliver(signed(checkout('plink_1', 'paid', draft.id)));
+
+      await expect.poll(async () => (await saved(draft.id)).status).toBe('paid');
+    });
+
     it('answers 400 to an event with a wrong signature', async () => {
       const response = await deliver(signed(checkout('plink_1'), 'whsec_wrong'));
 
@@ -502,10 +578,66 @@ describe('agency template launch kit, with every key set', () => {
           to: 'theo@example.com',
           subject: 'Maya assigned you “Write the launch post”',
           text: expect.stringContaining(
-            `Open it: ${booted.baseUrl}/collections/tasks/${body.doc.id}`,
+            `Open it: ${launchTestServerURL}/collections/tasks/${body.doc.id}`,
           ),
         }),
       ]);
+    });
+
+    it('links to the app’s address, not the Host a request claims', async () => {
+      const { headers, id: maya } = await manager();
+      const theo = await frogbot.create({
+        collection: 'users',
+        data: { email: 'theo@example.com', name: 'Theo', password: 'pw-theo-1', roles: ['member'] },
+        overrideAccess: true,
+      });
+
+      const client = await frogbot.create({
+        collection: 'clients',
+        data: { name: 'Lumen Labs', owner: maya },
+        overrideAccess: true,
+      });
+
+      const project = await frogbot.create({
+        collection: 'projects',
+        data: { name: 'Website relaunch', key: 'WEB', client: client.id },
+        overrideAccess: true,
+      });
+
+      const base = new URL(booted.baseUrl);
+      const payload = JSON.stringify({ title: 'Reset', project: project.id, assignee: theo.id });
+
+      await new Promise<void>((resolve, reject) => {
+        const req = httpRequest(
+          {
+            host: base.hostname,
+            port: base.port,
+            path: '/api/tasks',
+            method: 'POST',
+            headers: {
+              ...headers,
+              host: 'evil.example',
+              'content-type': 'application/json',
+              'content-length': Buffer.byteLength(payload),
+            },
+          },
+          (res) => {
+            res.resume();
+            res.on('end', () => resolve());
+          },
+        );
+
+        req.on('error', reject);
+        req.end(payload);
+      });
+
+      await sendQueuedEmail();
+
+      const [mail] = emails();
+
+      expect(mail?.to).toBe('theo@example.com');
+      expect(mail?.text).toContain(`Open it: ${launchTestServerURL}/collections/tasks/`);
+      expect(mail?.text).not.toContain('evil.example');
     });
 
     it('sends no mail and makes no links while sample records load', async () => {
@@ -518,5 +650,18 @@ describe('agency template launch kit, with every key set', () => {
 
       expect(calls).toHaveLength(0);
     });
+  });
+});
+
+describe('agency template email links', () => {
+  it('builds a link from the app’s address, and leaves it out when no address is set', () => {
+    expect(appLink({ serverURL: 'https://studio.example/', link: '/collections/tasks/3' })).toBe(
+      'https://studio.example/collections/tasks/3',
+    );
+    expect(appLink({ serverURL: undefined, link: '/collections/tasks/3' })).toBeUndefined();
+    expect(appLink({ serverURL: '', link: '/collections/tasks/3' })).toBeUndefined();
+    expect(appLink({ serverURL: undefined, link: 'https://buy.stripe.com/x' })).toBe(
+      'https://buy.stripe.com/x',
+    );
   });
 });
