@@ -527,6 +527,39 @@ describe('tool and turn hooks', () => {
     });
   });
 
+  it('blocks a waiting call whose transform changed before approval, on a tool whose schema transforms input', async () => {
+    control.transform = ({ tool, input }) =>
+      tool.slug === 'count' ? { n: Math.min((input as { n: number }).n, 3) } : undefined;
+
+    model.respond({ toolCalls: [{ id: 'call-count', name: 'count', input: { n: '5' } }] });
+
+    const paused = await start();
+
+    expect(paused.body.pending).toEqual([
+      expect.objectContaining({ toolName: 'count', input: { n: 3 } }),
+    ]);
+
+    delete control.transform;
+    model.respond({ text: 'Could not count.' });
+
+    await expect(settle(paused.body.chatId, 'call-count')).resolves.toMatchObject({
+      status: 200,
+      body: { status: 'completed' },
+    });
+    expect(toolRuns).toEqual([]);
+    expect(await assistantPart(paused.body.chatId, 'call-count')).toMatchObject({
+      state: 'output-denied',
+      approval: { approved: false },
+    });
+
+    model.respond({ text: 'Anything else?' });
+
+    await expect(start({ chatId: paused.body.chatId, prompt: 'Thanks' })).resolves.toMatchObject({
+      status: 200,
+      body: { status: 'completed' },
+    });
+  });
+
   it('keeps a chat loading after a transform returns input outside the tool schema', async () => {
     control.transform = ({ tool, input }) =>
       tool.slug === 'search' ? { ...(input as object), limit: 10 } : undefined;

@@ -23,13 +23,6 @@ export type ToolHookArgs = HookBase & {
   input: unknown;
 };
 
-/**
- * Returns the call's input, changed or not, before anyone approves it. Must be pure,
- * deterministic and idempotent: it runs again when an approval resumes and when the chat's
- * history loads, and the input it returns must match the stored one. `undefined` keeps the input.
- */
-export type TransformToolInputHook = (args: ToolHookArgs) => unknown;
-
 export type ToolCallDecision = {
   /** `deny` never runs the tool; `ask` waits for a person; `allow` settles a tool's own `ask`. */
   decision: 'allow' | 'ask' | 'deny';
@@ -49,7 +42,6 @@ export type AfterToolCallHook = (
 
 /** Hooks around tool calls and turns, on the root `hooks` and on an agent. Config hooks run first. */
 export type AgentHooks = {
-  transformToolInput?: TransformToolInputHook[];
   beforeToolCall?: BeforeToolCallHook[];
   afterToolCall?: AfterToolCallHook[];
   beforeTurn?: BeforeTurnHook[];
@@ -61,19 +53,10 @@ export type ToolCallVerdict = { decision?: ToolCallDecision['decision']; reason?
 /** What the model reads when a hook denies a call without a reason, or a hook fails. */
 export const HOOK_DENIED = 'Not run: a hook blocked this call.';
 
-/** What the model reads when a `transformToolInput` hook throws: the call never runs. */
-export const HOOK_INPUT_FAILED = 'Not run: a hook failed while preparing this call.';
-
 /** What the model reads when an `afterToolCall` hook throws: the result is never sent. */
 export const HOOK_FAILED = 'The tool ran, but a hook failed while checking its result.';
 
-const HOOK_NAMES = [
-  'transformToolInput',
-  'beforeToolCall',
-  'afterToolCall',
-  'beforeTurn',
-  'afterTurn',
-] as const;
+const HOOK_NAMES = ['beforeToolCall', 'afterToolCall', 'beforeTurn', 'afterTurn'] as const;
 
 const RANK = { allow: 1, ask: 2, deny: 3 } as const;
 
@@ -115,89 +98,6 @@ export function hookBase(ctx: ToolCtx): HookBase {
     ...(ctx.chat ? { chat: ctx.chat } : {}),
     ...(ctx.mode === undefined ? {} : { mode: ctx.mode }),
   };
-}
-
-/** Runs every `transformToolInput` hook in order on one call's input. */
-export async function transformToolInput({
-  hooks,
-  base,
-  tool,
-  input,
-}: {
-  hooks: AgentHooks;
-  base: HookBase;
-  tool: string;
-  input: unknown;
-}): Promise<unknown> {
-  let value = input;
-
-  for (const hook of hooks.transformToolInput ?? []) {
-    const next = await hook({ ...base, tool: { slug: tool }, input: structuredClone(value) });
-
-    if (next !== undefined) value = next;
-  }
-
-  return value;
-}
-
-/**
- * The `experimental_refineToolInput` map for these tools: each runs `transformToolInput`.
- * Undefined when no hook transforms input.
- */
-export function toolRefiners({
-  hooks,
-  base,
-  tools,
-  logger,
-}: {
-  hooks: AgentHooks | undefined;
-  base: HookBase;
-  tools: readonly string[];
-  logger: Pick<Logger, 'error'>;
-}): Record<string, (input: unknown) => Promise<unknown>> | undefined {
-  if (!hooks?.transformToolInput?.length || tools.length === 0) return undefined;
-
-  return Object.fromEntries(
-    tools.map((tool) => [
-      tool,
-      async (input: unknown) => {
-        try {
-          return await transformToolInput({ hooks, base, tool, input });
-        } catch (error) {
-          logger.error(
-            { err: error, tool, agent: base.agent.slug },
-            `[frogbot] A transformToolInput hook threw on '${tool}'; the call is not run.`,
-          );
-
-          throw new Error(HOOK_INPUT_FAILED);
-        }
-      },
-    ]),
-  );
-}
-
-/** The refiners a chat's messages validate with, so a transformed call's stored input checks out. */
-export function chatToolRefiners({
-  req,
-  agent,
-  chatId,
-  tools,
-}: {
-  req: FrogBotRequest;
-  agent: string;
-  chatId?: DocID;
-  tools: object | undefined;
-}): ReturnType<typeof toolRefiners> {
-  return toolRefiners({
-    hooks: req.frogbot.agents?.[agent]?.config.hooks,
-    base: {
-      req,
-      agent: { slug: agent },
-      ...(chatId === undefined ? {} : { chat: { id: chatId } }),
-    },
-    tools: Object.keys(tools ?? {}),
-    logger: req.frogbot.logger,
-  });
 }
 
 /**

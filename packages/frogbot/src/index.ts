@@ -107,7 +107,6 @@ export type {
   HookBase,
   ToolCallDecision,
   ToolHookArgs,
-  TransformToolInputHook,
 } from './agents/toolHooks.js';
 export type {
   AgentAccess,

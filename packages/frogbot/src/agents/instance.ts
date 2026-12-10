@@ -76,13 +76,7 @@ import {
   userDefaultModel,
   withAgentAccessChecked,
 } from './service.js';
-import {
-  chatToolRefiners,
-  decideToolCall,
-  hookBase,
-  toolRefiners,
-  withToolHooks,
-} from './toolHooks.js';
+import { decideToolCall, hookBase, withToolHooks } from './toolHooks.js';
 import { toAISDKTools, toAISDKToolsContext } from './tools.js';
 import type {
   AgentCallOptions,
@@ -139,10 +133,6 @@ export function createAgentInstance(
     hooks,
     logger: frogbot.logger,
   });
-
-  const serverToolSlugs = (agentConfig.tools ?? [])
-    .filter((tool) => !isClientTool(tool))
-    .map(({ slug }) => slug);
 
   const mcpServers = agentConfig.mcp ?? [];
   const toolSlugs = new Set(Object.keys(tools));
@@ -222,13 +212,6 @@ export function createAgentInstance(
       const run = runs.get(options)!;
 
       const mcpToolNames = Object.keys(run.mcpTools);
-      const refineToolInput = toolRefiners({
-        hooks,
-        base,
-        tools: [...serverToolSlugs, ...mcpToolNames],
-        logger: frogbot.logger,
-      });
-
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
       const build: BuildSections = (section) =>
         promptSections({
@@ -307,7 +290,6 @@ export function createAgentInstance(
               },
             }),
         toolsContext: toAISDKToolsContext(agentConfig.tools, ctx),
-        ...(refineToolInput ? { experimental_refineToolInput: refineToolInput } : {}),
         ...(clientTools.length === 0 && run.denied.size === 0
           ? {}
           : {
@@ -882,11 +864,7 @@ export function createAgentInstance(
       await assertStoredSelection({ agent: instance, config, selection: requested, req });
     }
 
-    const incoming = await toPersistentMessages(
-      runOpts,
-      tools,
-      chatToolRefiners({ req, agent: agentConfig.slug, chatId, tools }),
-    );
+    const incoming = await toPersistentMessages(runOpts, tools);
 
     const context = await resolveChatContext({
       req,
@@ -999,11 +977,7 @@ export function createAgentInstance(
 
     runOpts.abortSignal?.throwIfAborted();
 
-    const incoming = await toPersistentMessages(
-      runOpts,
-      tools,
-      chatToolRefiners({ req, agent: agentConfig.slug, chatId, tools }),
-    );
+    const incoming = await toPersistentMessages(runOpts, tools);
 
     const context = await resolveChatContext({
       req,
@@ -1121,7 +1095,6 @@ async function readAutoApprove({
 async function toPersistentMessages(
   opts: AgentStreamOpts,
   tools: ReturnType<typeof toAISDKTools>,
-  refineToolInput: ReturnType<typeof chatToolRefiners>,
 ): Promise<UIMessage[]> {
   if ('prompt' in opts && opts.prompt !== undefined) {
     return [
@@ -1138,5 +1111,5 @@ async function toPersistentMessages(
     throw frogbotError('request.invalid', 'Chat persistence requires UI messages');
   }
 
-  return validateChatMessages(messages, tools, refineToolInput);
+  return validateChatMessages(messages, tools);
 }
