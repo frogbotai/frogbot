@@ -157,6 +157,32 @@ such as an export from another tool or a spreadsheet, and match each column to a
 runs as you, so your role's rules apply. **Export** in the same place downloads a CSV or JSON file.
 See [Import and export](https://docs.frogbot.ai/plugins/import-export).
 
+## Sign-in, email and payments
+
+Three pieces turn on when you set their keys in `.env`, and restart. With none set, the app runs as
+it is: no Google button, no email, no pay links. The code is in `src/launch/`.
+
+| Keys                                       | What turns on                                                                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | **Continue with Google** on the sign-in page. It signs in people already in the app, matched by email; it doesn't let strangers sign up.                                  |
+| `RESEND_API_KEY`                           | Email through [Resend](https://resend.com): every notification goes to its person too, and an invoice marked **Sent** goes to the client's billing email.                 |
+| `STRIPE_SECRET_KEY`                        | A **Pay link** on each sent invoice: a Stripe page where the client pays the total by card, once. A changed total gets a new link; a paid or void invoice loses its link. |
+| `STRIPE_WEBHOOK_SECRET`                    | Paying through the link marks the invoice **Paid**, dated that day.                                                                                                       |
+
+- **Google**: create an OAuth client (type _Web application_) in Google Cloud and add the redirect
+  URI `http://localhost:3000/api/users/sign-in/google/callback`, or your app's address in place of
+  `http://localhost:3000`.
+- **Email**: mail comes from `EMAIL_FROM`, as `EMAIL_FROM_NAME` (default "Pondside Studio"). The
+  default sender, `onboarding@resend.dev`, only delivers to your own Resend account's address;
+  [verify a domain](https://resend.com/docs/dashboard/domains/introduction) to email clients.
+- **Stripe**: use a test key (`sk_test_...`) to try it. To mark invoices paid locally, run
+  `stripe listen --forward-to localhost:3000/api/stripe/webhooks` with the
+  [Stripe CLI](https://docs.stripe.com/stripe-cli) and set the `whsec_...` secret it prints. When
+  deployed, add a webhook endpoint at `https://<your app>/api/stripe/webhooks` for
+  `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+
+Sample records never send mail or make pay links.
+
 ## Project layout
 
 | Path                            | Description                                                        |
@@ -165,6 +191,7 @@ See [Import and export](https://docs.frogbot.ai/plugins/import-export).
 | `src/collections/`              | One file per collection, with its fields and views                 |
 | `src/hooks/`                    | Invoice references and totals, playbook search text, subtask moves |
 | `src/components/`               | Board column totals and the sample records panel                   |
+| `src/launch/`                   | Google sign-in, email and Stripe pay links, each on with its keys  |
 | `src/roles.ts`                  | The roles and who can do what                                      |
 | `src/importExport.ts`           | Which collections import and export                                |
 | `src/seed/`                     | The sample records, their images and files, and `POST /api/seed`   |
