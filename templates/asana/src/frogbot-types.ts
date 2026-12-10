@@ -267,6 +267,7 @@ export interface Config {
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'drive-recompute': TaskDriveRecompute;
+      'drive-backfill': TaskDriveBackfill;
       'drive-text': TaskDriveText;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
@@ -439,6 +440,7 @@ export interface Task {
   completed?: boolean | null;
   project?: (number | null) | Project;
   status?: ('todo' | 'in-progress' | 'in-review' | 'done') | null;
+  priority?: ('low' | 'medium' | 'high') | null;
   assignee?: (number | null) | User;
   dueDate?: string | null;
   description?: string | null;
@@ -488,6 +490,7 @@ export interface File {
   readers?: string[] | null;
   editors?: string[] | null;
   drivePending?: string | null;
+  name?: string | null;
   sha256?: string | null;
   text?: string | null;
   _h_folders?: (number | null) | Folder;
@@ -759,7 +762,9 @@ export interface Comment {
 export interface DrivePending {
   id: number;
   folder: string;
+  token: string;
   readers?: string[] | null;
+  editors?: string[] | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -1045,6 +1050,7 @@ export interface TasksSelect {
   completed?: boolean;
   project?: boolean;
   status?: boolean;
+  priority?: boolean;
   assignee?: boolean;
   dueDate?: boolean;
   description?: boolean;
@@ -1113,6 +1119,7 @@ export interface FilesSelect {
   readers?: boolean;
   editors?: boolean;
   drivePending?: boolean;
+  name?: boolean;
   sha256?: boolean;
   text?: boolean;
   _h_folders?: boolean;
@@ -1320,7 +1327,9 @@ export interface FoldersSelect {
  */
 export interface DrivePendingSelect {
   folder?: boolean;
+  token?: boolean;
   readers?: boolean;
+  editors?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -1537,7 +1546,7 @@ export interface ProjectsWidget {
   data?: {
     [k: string]: unknown;
   };
-  width: 'medium' | 'large' | 'x-large' | 'full';
+  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1590,6 +1599,7 @@ export interface CollectionQueryWidget {
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
+    fields?: string[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -1693,6 +1703,16 @@ export interface TaskPluginAiPolicyResetSpend {
 export interface TaskDriveRecompute {
   input: {
     folder: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-backfill".
+ */
+export interface TaskDriveBackfill {
+  input: {
+    owner?: string | null;
   };
   output?: unknown;
 }

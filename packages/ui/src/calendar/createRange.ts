@@ -1,0 +1,44 @@
+import { dayKey, snapWall, wallTimeToInstant } from './core/index.js';
+import type { CalendarCreate, CalendarMoveOptions } from './useCalendar.js';
+
+export function createCalendarRange(
+  start: string,
+  end: string,
+  snap: number,
+  timeZone = 'UTC',
+  {
+    dateOnly = false,
+    endDateOnly = false,
+  }: Pick<CalendarMoveOptions, 'dateOnly' | 'endDateOnly'> = {},
+): CalendarCreate {
+  const interval = snap * 60_000;
+  const firstTime = snapWall(Date.parse(start), timeZone, snap);
+  const secondTime = snapWall(Date.parse(end), timeZone, snap);
+  const startTime = Math.min(firstTime, secondTime);
+  const endTime = Math.max(firstTime, secondTime, startTime + interval);
+  const noon = (instant: number) => `${dayKey(instant, timeZone)}T12:00:00.000Z`;
+
+  return {
+    end: endDateOnly ? noon(Math.max(startTime, endTime - 1)) : new Date(endTime).toISOString(),
+    start: dateOnly ? noon(startTime) : new Date(startTime).toISOString(),
+  };
+}
+
+/**
+ * The range a click on an empty month or all-day cell creates (113): the whole day, `00:00 → 00:00`
+ * in the zone, or noon UTC for date-only values.
+ */
+export function createCalendarDay(
+  day: string,
+  timeZone = 'UTC',
+  {
+    dateOnly = false,
+    endDateOnly = false,
+  }: Pick<CalendarMoveOptions, 'dateOnly' | 'endDateOnly'> = {},
+): CalendarCreate {
+  const noon = `${day}T12:00:00.000Z`;
+  const start = new Date(wallTimeToInstant(day, 0, timeZone)).toISOString();
+  const end = new Date(wallTimeToInstant(day, 1_440, timeZone)).toISOString();
+
+  return { end: endDateOnly ? noon : end, start: dateOnly ? noon : start };
+}

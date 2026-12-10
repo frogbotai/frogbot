@@ -45,4 +45,45 @@
   .fb-list-group__add {
     margin: 0;
   }
+
+  .fb-list-more > tr > td {
+    height: var(--spacer-6);
+    padding-block: 0;
+    border-top: 1px solid var(--color-border);
+    vertical-align: middle;
+  }
+
+  .fb-list-more__button {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: var(--spacer-6);
+    cursor: pointer;
+    color: var(--color-text-secondary);
+    font-size: var(--text-body-small-font-size);
+    border-radius: var(--radius-small);
+  }
+
+  .fb-list-more__button:hover {
+    color: var(--color-text);
+  }
+
+  .fb-list-more__button:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: 2px;
+  }
+
+  .fb-list-more__bar {
+    width: 40%;
+    height: var(--spacer-2);
+    border-radius: var(--radius-small);
+  }
+
+  @media (pointer: coarse) {
+    .fb-list-more__button {
+      min-height: 44px;
+    }
+  }
 }

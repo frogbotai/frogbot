@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTelegramAdapter } from '../../../packages/pieces/piece-telegram-bot/node_modules/@chat-adapter/telegram/dist/index.js';
-import {
-  createFrogBotTelegramAdapter,
-  routableMessage,
-} from '../../../packages/pieces/piece-telegram-bot/src/adapter.js';
 
 const from = { id: 42, is_bot: false, first_name: 'Frog' };
 const bot = { id: 999, is_bot: true, first_name: 'FrogBot' };
@@ -53,8 +49,8 @@ const recorded = {
   },
 };
 
-function adapterWith(create: typeof createTelegramAdapter) {
-  const adapter = create({
+function adapterWith() {
+  const adapter = createTelegramAdapter({
     botToken: '999:token',
     secretToken: 'secret',
     userName: 'frogbot',
@@ -86,21 +82,16 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('Telegram adapter thread routing', () => {
   it('keeps a reply in a group without topics in the group conversation', () => {
-    const plain = adapterWith(createTelegramAdapter);
-    const routed = adapterWith(createFrogBotTelegramAdapter as typeof createTelegramAdapter);
+    const { chat, process } = adapterWith();
 
-    plain.process({ message: recorded.anchoredReply });
-    routed.process({ message: recorded.anchoredReply });
+    process({ message: recorded.anchoredReply });
 
-    expect(plain.chat.processMessage.mock.calls[0][1]).toBe('telegram:-100123:50');
-    expect(routed.chat.processMessage.mock.calls[0][1]).toBe('telegram:-100123');
-    expect(routed.chat.processMessage.mock.calls[0][2].replyTo.id).toBe('-100123:50');
+    expect(chat.processMessage.mock.calls[0][1]).toBe('telegram:-100123');
+    expect(chat.processMessage.mock.calls[0][2].replyTo.id).toBe('-100123:50');
   });
 
   it('keeps forum topics and private chats, and puts General-topic replies in the group', () => {
-    const { chat, process } = adapterWith(
-      createFrogBotTelegramAdapter as typeof createTelegramAdapter,
-    );
+    const { chat, process } = adapterWith();
 
     process({ message: recorded.topicMessage });
     process({ edited_message: recorded.forumGeneralReply });
@@ -114,9 +105,7 @@ describe('Telegram adapter thread routing', () => {
   });
 
   it('routes a tap on an anchored bot message to the group', () => {
-    const { chat, process } = adapterWith(
-      createFrogBotTelegramAdapter as typeof createTelegramAdapter,
-    );
+    const { chat, process } = adapterWith();
 
     process({
       callback_query: {
@@ -136,16 +125,8 @@ describe('Telegram adapter thread routing', () => {
   });
 
   it('normalizes messages parsed outside a webhook update', () => {
-    const { adapter } = adapterWith(createFrogBotTelegramAdapter as typeof createTelegramAdapter);
+    const { adapter } = adapterWith();
 
     expect(adapter.parseMessage(recorded.anchoredReply as never).threadId).toBe('telegram:-100123');
-  });
-
-  it('returns messages that need no change untouched', () => {
-    expect(routableMessage(recorded.topicMessage as never)).toBe(recorded.topicMessage);
-    expect(routableMessage(recorded.direct as never)).toBe(recorded.direct);
-    expect(routableMessage(recorded.anchoredReply as never)).not.toHaveProperty(
-      'message_thread_id',
-    );
   });
 });

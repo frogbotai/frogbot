@@ -119,9 +119,17 @@ export function fromPayloadField(field: PayloadField): Field {
   return field as unknown as Field;
 }
 
-/** Payload's `flattenTopLevelFields` for FrogBot fields; named tabs come back as `type: 'tab'`. */
-export function flattenTopLevelFields(fields: readonly Field[]): Array<Field | TabAsField> {
-  return flattenPayloadFields(toPayloadFields(fields)) as unknown as Array<Field | TabAsField>;
+/**
+ * Payload's `flattenTopLevelFields` for FrogBot fields; named tabs come back as `type: 'tab'`.
+ * `keepPresentationalFields` keeps `ui` fields, which store nothing but can be list columns.
+ */
+export function flattenTopLevelFields(
+  fields: readonly Field[],
+  options?: { keepPresentationalFields?: boolean },
+): Array<Field | TabAsField> {
+  return flattenPayloadFields(toPayloadFields(fields), options) as unknown as Array<
+    Field | TabAsField
+  >;
 }
 
 export function wrapPayloadPlugin(plugin: PayloadPlugin): Plugin {

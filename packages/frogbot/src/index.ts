@@ -22,7 +22,8 @@ export type {
   CustomView,
   GalleryView,
   ListView,
-  TimelineScale,
+  LoadingComponents,
+  TimelineMode,
   TimelineView,
   ViewAccess,
   ViewComponents,
@@ -299,7 +300,7 @@ export type {
   CollectionRefreshHook,
 } from './collections/config/types.js';
 export { buildConfig } from './config/build.js';
-export { GROUP_BY_FIELD_TYPES } from './config/collectionViews.js';
+export { GROUP_BY_FIELD_TYPES, LIST_DEFAULT_LIMIT } from './config/collectionViews.js';
 export type { FrogBotSanitizedConfig } from './config/sanitized.js';
 export type {
   AfterErrorHook,

@@ -1,0 +1,29 @@
+{
+  "id": "6a9c1750b37d513a43987b574953fceb50b03ce7",
+  "individual_note": false,
+  "notes": [
+    {
+      "id": 302,
+      "body": "closed",
+      "attachment": null,
+      "author": {
+        "id": 1,
+        "username": "raymond_smith",
+        "name": "Raymond Smith",
+        "state": "active",
+        "avatar_url": "https://gitlab.example.com/uploads/-/system/user/avatar/1/avatar.png",
+        "web_url": "https://gitlab.example.com/raymond_smith"
+      },
+      "created_at": "2026-12-01T10:05:00.000Z",
+      "updated_at": "2026-12-01T10:05:00.000Z",
+      "system": false,
+      "noteable_id": 377,
+      "noteable_type": "MergeRequest",
+      "noteable_iid": 7,
+      "resolvable": true,
+      "resolved": false,
+      "confidential": false,
+      "internal": false
+    }
+  ]
+}

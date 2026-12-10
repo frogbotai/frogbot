@@ -57,6 +57,33 @@ Read the smallest relevant reference before editing:
 | Parse typed server environment variables                                           | [ENV.md](reference/ENV.md)                                         |
 | Manage an app on Dojo: keys, domains, people, deployments, logs                    | [DOJO.md](reference/DOJO.md)                                       |
 
+## Built Bricks
+
+Before you build a feature from scratch, check this table. If a package covers it, install the package and follow its guide.
+
+| Need                                                                | Package                                                                  | Guide                                                                                              |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Roles, record ownership and role-aware access                       | `@frogbotai/plugin-roles`                                                | [PLUGINS-ROLES-KEYS.md](reference/PLUGINS-ROLES-KEYS.md)                                           |
+| Named API keys that can be revoked one at a time                    | `@frogbotai/plugin-api-keys`                                             | [PLUGINS-ROLES-KEYS.md](reference/PLUGINS-ROLES-KEYS.md)                                           |
+| Sign-in with Google, Microsoft, Okta or any OpenID Connect provider | `@frogbotai/piece-google`, `piece-microsoft`, `piece-okta`, `piece-oidc` | [Sign-in](https://docs.frogbot.ai/authentication/sign-in)                                          |
+| Two-factor codes after the password or sign-in provider             | `@frogbotai/plugin-two-factor`                                           | [Two-factor](https://docs.frogbot.ai/plugins/two-factor)                                           |
+| Comments with @mentions on any record                               | `@frogbotai/plugin-comments`                                             | [Comments](https://docs.frogbot.ai/plugins/comments)                                               |
+| A notification bell and inbox                                       | `@frogbotai/plugin-notifications`                                        | [Notifications](https://docs.frogbot.ai/plugins/notifications)                                     |
+| An audit log of every create, update and delete                     | `@frogbotai/plugin-audit-log`                                            | [Audit log](https://docs.frogbot.ai/plugins/audit-log)                                             |
+| Public forms that create records                                    | `@frogbotai/plugin-forms`                                                | [Forms](https://docs.frogbot.ai/plugins/forms)                                                     |
+| CSV and JSON import and export                                      | `@frogbotai/plugin-import-export`                                        | [Import and export](https://docs.frogbot.ai/plugins/import-export)                                 |
+| Parent and child records with breadcrumbs                           | `@frogbotai/plugin-nested-docs`                                          | [Nested docs](https://docs.frogbot.ai/plugins/nested-docs)                                         |
+| Stripe billing and webhooks                                         | `@frogbotai/plugin-stripe`                                               | [Stripe](https://docs.frogbot.ai/plugins/stripe)                                                   |
+| SEO fields and URL redirects                                        | `@frogbotai/plugin-seo`, `@frogbotai/plugin-redirects`                   | [SEO](https://docs.frogbot.ai/plugins/seo), [Redirects](https://docs.frogbot.ai/plugins/redirects) |
+| Error reporting to Sentry                                           | `@frogbotai/plugin-sentry`                                               | [Sentry](https://docs.frogbot.ai/plugins/sentry)                                                   |
+| Per-user model lists and monthly AI budgets                         | `@frogbotai/plugin-ai-policy`                                            | [AI policy](https://docs.frogbot.ai/plugins/ai-policy)                                             |
+| AI token and cost reports                                           | `@frogbotai/plugin-ai-usage`                                             | [AI usage](https://docs.frogbot.ai/plugins/ai-usage)                                               |
+| Scoring agents on saved test cases                                  | `@frogbotai/plugin-ai-evals`                                             | [AI evals](https://docs.frogbot.ai/plugins/ai-evals)                                               |
+| Capturing AI calls and exporting training data                      | `@frogbotai/plugin-ai-capture`                                           | [AI capture](https://docs.frogbot.ai/plugins/ai-capture)                                           |
+| Collections and tools as an MCP server                              | `@frogbotai/plugin-mcp`                                                  | [MCP.md](reference/MCP.md)                                                                         |
+| Hosting and deploys on Dojo                                         | `@frogbotai/plugin-dojo`                                                 | [DOJO.md](reference/DOJO.md)                                                                       |
+| Slack, Gmail, Stripe, HubSpot, Notion and 45 more services          | `@frogbotai/piece-*`                                                     | [PIECES.md](reference/PIECES.md)                                                                   |
+
 ## Quick Start
 
 The blank template keeps collections and agents in separate files and registers them in `src/frogbot.config.ts`:

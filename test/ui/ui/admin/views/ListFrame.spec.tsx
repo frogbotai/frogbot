@@ -1,16 +1,30 @@
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   data: { docs: [] as Record<string, unknown>[] },
+  hasActiveFilters: false,
   isGroupingBy: false,
+  query: {} as Record<string, unknown>,
+  refineListData: vi.fn(),
+}));
+
+const { reset, setPreference, toast } = vi.hoisted(() => ({
+  reset: vi.fn(),
+  setPreference: vi.fn(),
+  toast: { info: vi.fn() },
 }));
 
 vi.mock('@payloadcms/ui', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
 
   return {
+    Button: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
+      <button onClick={onClick} type="button">
+        {children}
+      </button>
+    ),
     ListSelection: () => null,
     PageControls: () => null,
     RelationshipProvider: Pass,
@@ -18,16 +32,21 @@ vi.mock('@payloadcms/ui', () => {
     TableColumnsProvider: Pass,
     useAuth: () => ({ permissions: {} }),
     useConfig: () => ({
+      config: { routes: { api: '/api' } },
       getEntityConfig: () => ({
         admin: { custom: { frogbot: { useAsDone: 'completed' } } },
         fields: [],
-        labels: { plural: 'Tasks' },
+        labels: { plural: 'Tasks', singular: 'Task' },
         slug: 'tasks',
       }),
     }),
     useListDrawerContext: () => ({ isInDrawer: false }),
     useListQuery: () => state,
+    usePathname: () => '/admin/collections/tasks',
+    toast,
+    usePreferences: () => ({ setPreference, syncPreference: () => undefined }),
     useRouter: () => ({ refresh: () => undefined }),
+    useRouteTransition: () => ({ isTransitioning: false }),
     useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k } }),
     useWindowInfo: () => ({ breakpoints: { s: false } }),
   };
@@ -40,6 +59,10 @@ vi.mock('../../../../../packages/ui/src/admin/views/CollectionViewFrame.client.j
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   useRecordPanel: () => ({ openId: '7' }),
   useRecordPanelEvents: () => undefined,
+}));
+
+vi.mock('../../../../../packages/ui/src/admin/views/ResetViewMenuItem.client.js', () => ({
+  useResetView: () => reset,
 }));
 
 vi.mock('../../../../../packages/ui/src/fields/AI/bulk.js', () => ({ aiBulkMenuFields: () => [] }));
@@ -70,6 +93,7 @@ const table = (ids: string[]) => (
 );
 
 const frame = (Table: ReactNode, doneIds: string[], groupedData?: unknown) => ({
+  createLabel: 'New task',
   doneIds,
   hasCreateButton: false,
   isEmpty: false,
@@ -168,5 +192,80 @@ describe('ListFrameClient done rows', () => {
     tbody?.append(row);
 
     await waitFor(() => expect(row.hasAttribute('data-done')).toBe(true));
+  });
+});
+
+describe('ListFrameClient dropped filter', () => {
+  it('announces a saved filter that no longer applies and deletes only its filter from storage', async () => {
+    state.data = { docs: [] };
+    state.isGroupingBy = false;
+
+    render(<ListFrameClient {...frame(table([]), [])} droppedFilter="Nope" viewSlug="list" />);
+
+    await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+
+    expect(toast.info).toHaveBeenCalledWith(
+      'Your saved filter on "Nope" no longer applies and was cleared.',
+      expect.anything(),
+    );
+    expect(setPreference).toHaveBeenCalledTimes(1);
+
+    const [key, update] = setPreference.mock.calls[0] as [
+      string,
+      (current: Record<string, unknown> | null) => Record<string, unknown>,
+    ];
+
+    expect(key).toBe('collection-tasks-view-list');
+    expect(update({ sort: 'title', where: { nope: { equals: '1' } } })).toEqual({ sort: 'title' });
+    expect(update(null)).toEqual({});
+  });
+});
+
+describe('ListFrameClient states', () => {
+  it('says "Clear search and filters" when clearing the search also clears filters', () => {
+    state.data = { docs: [] };
+    state.isGroupingBy = false;
+    state.query = { search: 'zzzq', where: { status: { equals: 'done' } } };
+    state.hasActiveFilters = true;
+
+    render(
+      <ListFrameClient
+        {...frame(table([]), [])}
+        empty={{ reason: 'search', search: 'zzzq' }}
+        viewSlug="list"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+
+    expect(state.refineListData).toHaveBeenCalledWith({ where: {} });
+
+    state.query = {};
+    state.hasActiveFilters = false;
+  });
+
+  it('clears a render error on Reset view, so the table shows once it renders again', () => {
+    state.data = { docs: [{ id: 'a' }] };
+    state.isGroupingBy = false;
+    let broken = true;
+
+    const Rows = () => {
+      if (broken) throw new Error('bad cell');
+
+      return <div data-testid="rows">rows</div>;
+    };
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const { rerender } = render(<ListFrameClient {...frame(<Rows />, [])} viewSlug="list" />);
+
+    broken = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Reset view' }));
+
+    expect(reset).toHaveBeenCalled();
+
+    rerender(<ListFrameClient {...frame(<Rows />, [])} viewSlug="list" />);
+
+    expect(screen.queryByTestId('rows')).not.toBeNull();
   });
 });

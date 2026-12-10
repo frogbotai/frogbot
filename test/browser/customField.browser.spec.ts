@@ -5,8 +5,9 @@ import { fetchMetadata, metadataValues } from './__helpers/metadata';
 import {
   collectionNavIcon,
   expandSidebar,
-  expectTwoPixelStroke,
+  expectStroke,
   iconStroke,
+  sidebarIconStroke,
 } from './__helpers/sidebar';
 
 test('renders a user-local client field built with useField and saves its value', async ({
@@ -58,7 +59,7 @@ test('renders the registered Reports view with the issued req.frogbot', async ({
   await expect
     .poll(async () => Number(await page.getByTestId('reports-collections').textContent()))
     .toBeGreaterThanOrEqual(2);
-  await expect(page.getByRole('button', { name: 'Reports' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Reports' })).toBeVisible();
 });
 
 test('renders built-in and component nav item icons', async ({ page }) => {
@@ -66,10 +67,10 @@ test('renders built-in and component nav item icons', async ({ page }) => {
 
   expect(response?.status()).toBe(200);
   await expect(
-    page.getByRole('button', { name: 'Reports' }).locator('svg.lucide-home-icon'),
+    page.getByRole('link', { name: 'Reports' }).locator('svg.lucide-home-icon'),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'All posts' }).getByTestId('nav-component-icon'),
+    page.getByRole('link', { name: 'All posts' }).getByTestId('nav-component-icon'),
   ).toBeVisible();
 });
 
@@ -96,11 +97,13 @@ test('lists ungrouped collections under one Collections heading, with internal o
     'Posts',
     'Notes',
     'Journals',
+    'Briefs',
     'Memos',
     'Cards',
     'Tickets',
     'Scraps',
     'Todos',
+    'Contacts',
     'API Keys',
     'Audit Logs',
   ]);
@@ -122,11 +125,13 @@ test('lists ungrouped collection cards directly under the Collections settings p
     'Posts',
     'Notes',
     'Journals',
+    'Briefs',
     'Memos',
     'Cards',
     'Tickets',
     'Scraps',
     'Todos',
+    'Contacts',
   ]);
 });
 
@@ -157,7 +162,7 @@ test('renders the documented New Chat nav item with its built-in icon', async ({
   await page.goto('/');
 
   await expect(
-    page.getByRole('button', { name: 'New Chat' }).locator('svg.lucide-pencil-edit'),
+    page.getByRole('link', { name: 'New Chat' }).locator('svg.lucide-pencil-edit'),
   ).toBeVisible();
 });
 
@@ -314,7 +319,9 @@ test.describe('tab titles with a custom suffix and site name', () => {
 
 test.describe('sidebar icon line weight', () => {
   for (const theme of ['light', 'dark'] as const) {
-    test(`top-level and grouped icons draw 2px in the ${theme} theme`, async ({ page }) => {
+    test(`top-level and grouped icons draw their 18px grid stroke in the ${theme} theme`, async ({
+      page,
+    }) => {
       await setAdminTheme(page, theme);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/');
@@ -323,18 +330,21 @@ test.describe('sidebar icon line weight', () => {
 
       await expandSidebar(page);
 
-      await expectTwoPixelStroke(
-        page.getByRole('button', { name: 'New Chat' }).locator('svg.lucide-pencil-edit'),
+      await expectStroke(
+        page.getByRole('link', { name: 'New Chat' }).locator('svg.lucide-pencil-edit'),
+        sidebarIconStroke,
       );
 
-      await expectTwoPixelStroke(
-        page.getByRole('button', { name: 'Reports' }).locator('svg.lucide-home-icon'),
+      await expectStroke(
+        page.getByRole('link', { name: 'Reports' }).locator('svg.lucide-home-icon'),
+        sidebarIconStroke,
       );
 
-      await expectTwoPixelStroke(collectionNavIcon(page, 'posts'));
+      await expectStroke(collectionNavIcon(page, 'posts'), sidebarIconStroke);
 
-      await expectTwoPixelStroke(
+      await expectStroke(
         page.locator('#frogbot-nav-section-collections svg.lucide-key-round-icon'),
+        sidebarIconStroke,
       );
     });
 
@@ -343,7 +353,7 @@ test.describe('sidebar icon line weight', () => {
       await page.goto('/');
 
       const { widths, effects } = await iconStroke(
-        page.getByRole('button', { name: 'All posts' }).getByTestId('nav-component-icon'),
+        page.getByRole('link', { name: 'All posts' }).getByTestId('nav-component-icon'),
       );
 
       expect(widths).toEqual(['1px']);

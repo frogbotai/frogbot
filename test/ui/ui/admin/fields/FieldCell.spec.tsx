@@ -15,7 +15,12 @@ const { CheckboxInput, DefaultCell, getEntityConfig, useTranslation } = vi.hoist
     ),
   ),
   DefaultCell: vi.fn(({ cellData }: { cellData?: unknown }) => (
-    <span data-testid="default-cell">{typeof cellData === 'string' ? cellData : null}</span>
+    <span data-testid="default-cell">
+      {typeof cellData === 'string' ||
+      (typeof cellData === 'object' && cellData !== null && '$$typeof' in cellData)
+        ? (cellData as ReactNode)
+        : null}
+    </span>
   )),
   getEntityConfig: vi.fn(),
   useTranslation: vi.fn(() => ({ i18n: { language: 'en' } })),
@@ -25,7 +30,7 @@ vi.mock('@payloadcms/ui', () => ({
   CheckboxInput,
   DefaultCell,
   useAuth: () => ({ permissions: { collections: { tasks: { update: true } } } }),
-  useConfig: () => ({ config: { routes: { api: '/api' } }, getEntityConfig }),
+  useConfig: () => ({ config: { admin: {}, routes: { api: '/api' } }, getEntityConfig }),
   useLocale: () => ({}),
   useTranslation,
   withCondition: <T,>(Component: T) => Component,
@@ -338,6 +343,17 @@ describe('FieldCell', () => {
     ]);
   });
 
+  it.each(['list', 'board', 'calendar', 'timeline'] as const)(
+    'draws the same pill in the %s view',
+    (viewType) => {
+      render(<FieldCell {...cell(statusField, 'done')} viewType={viewType} />);
+
+      expect(renderPills()).toStrictEqual([
+        { className: 'fb-option-pill fb-option-pill--green', text: 'Done' },
+      ]);
+    },
+  );
+
   it.each(['archived', 'constructor'])('draws the unmatched value %s as a gray pill', (value) => {
     render(<FieldCell {...cell(statusField, value)} />);
 
@@ -531,15 +547,12 @@ describe('FieldCell', () => {
       ]);
     });
 
-    it('passes a date source with its display format and the virtual label', () => {
-      const props = cell(virtualField('project.startsOn'), '2026-10-05T00:00:00.000Z');
+    it("writes a date source in its display format, under the virtual field's label", () => {
+      const props = cell(virtualField('project.startsOn'), '2026-10-05T12:00:00.000Z');
+      const { container } = render(<FieldCell {...props} />);
 
-      render(<FieldCell {...props} />);
-
-      expect(lastProps()).toStrictEqual({
-        ...props,
-        field: { ...startsOn, label: 'Lookup', name: 'lookup' },
-      });
+      expect(container.querySelector('time')?.textContent).toBe('5 Oct 2026');
+      expect(lastProps().field).toMatchObject({ label: 'Lookup', name: 'lookup', type: 'text' });
     });
 
     it.each([

@@ -49,7 +49,7 @@ function eventPayload() {
       type: 'app_mention',
       channel: 'C1',
       ts: '1.000001',
-      text: 'Hello',
+      text: '<@UBOT> Hello',
       user: 'U1',
       username: 'frog',
     },
@@ -122,6 +122,28 @@ describe('installed Slack adapter channel runtime', () => {
     expect(current.inputs).toHaveLength(1);
 
     await current.host.shutdown();
+  });
+
+  it('queues a message past the markdown parse limit with its text intact', async () => {
+    const current = fixture();
+    const payload = eventPayload();
+    const long = `**${'a'.repeat(20_000)}**`;
+
+    await current.host.initialize(false);
+
+    onTestFinished(async () => {
+      await current.host.shutdown();
+    });
+
+    await current.host.webhook(
+      'slack',
+      signedRequest({
+        payload: { ...payload, event: { ...payload.event, text: `<@UBOT> ${long}` } },
+      }),
+    );
+
+    expect(current.inputs).toHaveLength(1);
+    expect((current.inputs[0] as { message: { text: string } }).message.text).toContain(long);
   });
 
   it('rejects invalid signatures and forged forwarding headers without queueing', async () => {

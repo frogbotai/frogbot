@@ -36,7 +36,7 @@ Install the frogbot skill from github.com/frogbotai/frogbot and help me build my
 
 Your agent asks what the app is for, creates it, adds a login and sample records, and starts it on your computer. Every screenshot on this page is the `crm` template with its sample data, plus the short `find_deals` tool shown below.
 
-> **Coding agents:** in an empty folder, follow [skills/frogbot/reference/FIRST-APP.md](./skills/frogbot/reference/FIRST-APP.md). `create-frogbot-app` installs the [FrogBot skill](https://docs.frogbot.ai/skills/coding-agents) into the new app, so don't install it separately first.
+> **Coding agents:** in an empty folder, follow [skills/frogbot/reference/FIRST-APP.md](./skills/frogbot/reference/FIRST-APP.md). `create-frogbot-app` installs the [FrogBot skill](https://docs.frogbot.ai/skills/coding-agents) into the new app, so don't install it separately first. In an existing app, install the skill with `npx skills add frogbotai/frogbot`. Its [SKILL.md](./skills/frogbot/SKILL.md) lists every plugin and integration, so check it before you build a feature from scratch.
 
 ## Why FrogBot
 
