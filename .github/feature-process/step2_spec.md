@@ -7,7 +7,6 @@ A fresh drafter writes `step2_spec.md` from `issue.md` and the research Summary.
 - Number the requirements, and make each one testable.
 - `## Core changes` lists every change under `packages/frogbot`, or says `None.`. For each, name its generic seam and the existing hook, collection hook, access function or export that can't do the job; decide with [Core or plugin](../../CONTRIBUTING.md#core-or-plugin). `pnpm check ticket-docs` fails a Draft spec without it.
 - Name the precedent that fits the ticket: Payload for app-builder work, OpenCode v2 for agent-harness work (DR-041), and Claude for Chrome as well for Sidekick's browser tools. Where FrogBot does what it does, say so under `## Following <precedent>` with `path:line`; the owner may veto any line. A recommendation equal to the precedent is not a card: it goes there.
-- `## Public API` lists everything new or changed that a developer will write or read: each config key, hook, option, prop, endpoint, argument and return type. Give each a row with where it lives, the Payload or OpenCode v2 code it copies as `path:line`, and the existing option that does a similar job. The owner reviews this table, not the diff, so leave nothing out; write `None.` when nothing public changes. A row with no precedent, a row that overlaps an existing option, and a row that lives at a level its precedent doesn't use (for example a root hook where Payload has collection hooks) each need an [API card](#api-cards).
 - When the issue has a design image (a mock, a prototype screenshot), the image is the spec and the words only describe it. Add `## Design cases`: one row per case in the image, with the image's caption copied word for word, where that case happens in the real app (the view, collection or fixture), and what each part of the screen shows. A case that can't happen as drawn in the real app, or whose caption has a condition the app never meets (for example "no list behind it" for a panel that always opens over a list), is a card, not a guess. A case with no way to reach it in the app yet gets a test fixture, named in the row.
 - A card is for a choice only the owner can make. Facts are research: "which modes exist?" is not a card.
 - Write each card so the owner can answer without asking what it means: a concrete situation and public-API code.
@@ -45,14 +44,6 @@ Status: Draft | Approved (<date>)
 The owner can veto any of these.
 
 - <What FrogBot does the same way> (`~/code/<repo>/path:line`).
-
-## Public API
-
-<"None." or one row per new or changed public piece.>
-
-| Name     | Kind                                               | Where it lives         | Precedent                                                               | Overlaps                                    |
-| -------- | -------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------- | ------------------------------------------- |
-| `<name>` | <config key, hook, option, prop, endpoint, return> | <config path or level> | <what> (`~/code/<repo>/path:line`), or `no equivalent`: card D<k> (API) | <existing option>: card D<k> (API), or none |
 
 ## Out of scope
 
@@ -100,12 +91,6 @@ The fields, in this order. Card IDs are `D1`, `D2`… within the ticket.
 ### When a choice is a card
 
 A choice is a card only when the options change what a developer writes or what an end user does. Internal choices (how packages share code, a helper's name, where a file lives) are decided by the drafter and listed under Requirements or `Following …`, where the owner can veto them.
-
-### API cards
-
-A card about a `## Public API` row is an API card: its heading reads `### <n> D1 (API) — <question>`. It asks one thing: is this the right piece, in the right place, with the right shape? Its Example shows the config a developer writes, and its Options include "don't add it" whenever an existing option could do the job.
-
-An API card never takes its recommendation by default. The plan waits for the owner's own answer on it, however the stage was started ([From plan to build](cloud.md#from-plan-to-build)). An API shape that reaches a PR without an answer costs a rewrite, and the owner reads a ten-line table faster than the diff.
 
 ### Choosing the recommendation
 

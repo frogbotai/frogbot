@@ -11,7 +11,6 @@ A fresh planner writes `step3_plan.md` from the approved spec and the research S
 - With more than one stage, each stage says `Needs: stage <k>` when it builds on another stage's code, or `Needs: none`. Stages that need none get their own PRs off `main`, which can merge in any order.
 - A new decision found while planning becomes a card in the spec, with a recommended option, and goes back to the inbox. Don't settle it in the plan. In the cloud, an unanswered card stops the build from starting ([From plan to build](cloud.md#from-plan-to-build)). A new decision is anything in [What needs the owner](cloud.md#what-needs-the-owner) that the spec, the owner's answers and the rulings don't settle:
   - what users see or do, or the shape of an API, config or stored data;
-  - any public piece the spec's `## Public API` table doesn't list: add the row, and an [API card](step2_spec.md#api-cards) when the row needs one;
   - a change to data that can't be undone, or a new paid service or dependency;
   - dropping or changing something the spec promised, or finding the spec can't work as written.
 
