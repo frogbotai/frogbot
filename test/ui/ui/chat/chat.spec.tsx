@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ChatInit, UIMessage } from 'ai';
 import { APICallError } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ const state = vi.hoisted(() => ({
   executeClientTool: vi.fn(),
   adapter: undefined as unknown as ChatPlatformAdapter,
   agents: [] as ChatManifest['agents'],
+  modes: undefined as ChatManifest['modes'],
   toolRenderers: [] as ToolRenderer[],
   commands: [] as ComposerCommand[],
   dataRenderers: [] as DataRenderer[],
@@ -28,6 +30,12 @@ const state = vi.hoisted(() => ({
     queued: [] as UIMessage[],
     loadedChatId: undefined as string | undefined,
     loading: false,
+  } as {
+    messages: UIMessage[];
+    queued: UIMessage[];
+    loadedChatId: string | undefined;
+    loading: boolean;
+    mode?: string;
   },
 }));
 
@@ -43,7 +51,12 @@ vi.mock('../../../../packages/ui/src/chat/provider', () => ({
   useChatProvider: () => ({
     adapter: state.adapter,
     loading: false,
-    manifest: { defaultAgent: 'support', agents: state.agents, transcribe: false },
+    manifest: {
+      defaultAgent: 'support',
+      agents: state.agents,
+      transcribe: false,
+      ...(state.modes ? { modes: state.modes } : {}),
+    },
     toolRenderers: state.toolRenderers,
     dataRenderers: state.dataRenderers,
     commands: state.commands,
@@ -1435,6 +1448,7 @@ describe('Chat tool approval', () => {
     state.fetch.mockReset();
     state.history = { messages: [], queued: [], loadedChatId: undefined, loading: false };
     state.agents = [];
+    state.modes = undefined;
     state.toolRenderers = [];
     setAdapter();
   });
@@ -1517,6 +1531,11 @@ describe('Chat tool approval', () => {
     expect(state.addToolApprovalResponse).not.toHaveBeenCalled();
   });
 
+  const modes: NonNullable<ChatManifest['modes']> = [
+    { value: 'plan', label: 'Plan', icon: 'book-open' },
+    { value: 'build', label: 'Build', icon: 'bolt' },
+  ];
+
   const answered = (approval: Record<string, unknown>) => {
     const reply = approvalMessage({ ...approval, approved: true });
 
@@ -1524,6 +1543,68 @@ describe('Chat tool approval', () => {
 
     return reply;
   };
+
+  it('folds the mode and Auto-approve into one menu when the app lists modes', async () => {
+    state.agents = [{ ...supportAgent, approval: true }];
+    state.modes = modes;
+
+    render(<Chat agent="support" />);
+
+    expect(screen.queryByRole('switch', { name: 'Auto-approve' })).toBeNull();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Mode: Plan' }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Build' })).toBeTruthy();
+
+    const autoApprove = screen.getByRole('menuitemcheckbox', { name: 'Auto-approve' });
+
+    expect(autoApprove.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(autoApprove);
+
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Auto-approve' }).getAttribute('aria-checked'),
+    ).toBe('true');
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Build' }));
+
+    expect(screen.getByRole('button', { name: 'Mode: Build, Auto-approve on' })).toBeTruthy();
+    expect(await sendTransportMessage()).toEqual({
+      messages: [message],
+      autoApprove: true,
+      mode: 'build',
+    });
+  });
+
+  it('opens a chat in its stored mode, and keeps the menu without Auto-approve', async () => {
+    state.modes = modes;
+
+    state.history = {
+      messages: [],
+      queued: [],
+      loadedChatId: 'chat-1',
+      loading: false,
+      mode: 'build',
+    };
+
+    render(<Chat agent="support" defaultChatId="chat-1" />);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Mode: Build' }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Plan' })).toBeTruthy();
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Auto-approve' })).toBeNull();
+    expect(await sendTransportMessage()).toMatchObject({ chatId: 'chat-1', mode: 'build' });
+  });
+
+  it('sends no mode and keeps the plain switch when the app lists none', async () => {
+    state.agents = [{ ...supportAgent, approval: true }];
+
+    render(<Chat agent="support" />);
+
+    expect(screen.queryByRole('button', { name: /^Mode:/ })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Auto-approve' })).toBeTruthy();
+    expect(await sendTransportMessage()).toEqual({ messages: [message] });
+  });
 
   it('allows a call for the chat and sends its scope with the approval', async () => {
     state.messages = [
@@ -1552,30 +1633,48 @@ describe('Chat tool approval', () => {
     });
   });
 
-  it('sends no scope when a call is allowed once', async () => {
-    state.messages = [
-      message,
-      approvalMessage({ descriptor: { grant: { tool: 'close_ticket' } } }),
-    ];
+  it('switches mode with an approval that offers it', async () => {
+    state.modes = modes;
+
+    state.history = {
+      messages: [],
+      queued: [],
+      loadedChatId: 'chat-1',
+      loading: false,
+      mode: 'plan',
+    };
+
+    state.messages = [message, approvalMessage({ descriptor: { switchMode: 'build' } })];
 
     render(<Chat agent="support" defaultChatId="chat-1" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    expect(screen.queryByRole('button', { name: 'Allow for this chat' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and switch to Build' }));
 
     await waitFor(() => expect(state.addToolApprovalResponse).toHaveBeenCalled());
 
     const body = await sendTransportMessage([message, answered({})]);
 
+    expect(body.mode).toBe('build');
     expect(body.approvalScopes).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Mode: Build', hidden: true })).toBeTruthy();
   });
 
-  it('keeps a plain Approve when the call offers no chat grant', () => {
-    state.messages = [message, approvalMessage({})];
+  it('offers no mode switch the app does not list, and approves without a mode', async () => {
+    state.messages = [message, approvalMessage({ descriptor: { switchMode: 'build' } })];
 
     render(<Chat agent="support" defaultChatId="chat-1" />);
 
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Allow for this chat' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /switch to/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    await waitFor(() => expect(state.addToolApprovalResponse).toHaveBeenCalled());
+
+    const body = await sendTransportMessage([message, answered({})]);
+
+    expect(body.mode).toBeUndefined();
   });
 
   it('shows the Auto-approve switch only for an agent with approval tools', () => {

@@ -171,6 +171,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         ...(agents.pickers === false ? { pickers: false } : {}),
         ...(server.detail ? { detail: server.detail } : {}),
         ...(server.files ? { files: true } : {}),
+        ...(agents.modes ? { modes: [...agents.modes] } : {}),
       };
     },
     createTransport: ({ agent, request, onChatId }) =>
@@ -183,6 +184,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
           model: () => request().model,
           reasoning: () => request().reasoning,
           autoApprove: () => request().autoApprove,
+          mode: () => request().mode,
           approvalScopes: () => request().approvalScopes,
         }),
       }),
@@ -216,7 +218,12 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         `/${encodeURIComponent(await slug('messagesSlug'))}?${params}`,
       );
 
+      const mode = page.docs
+        .filter(({ role, status }) => role === 'user' && status !== 'queued')
+        .at(-1)?.mode;
+
       return {
+        ...(mode ? { mode } : {}),
         messages: page.docs
           .filter(({ status }) => status !== 'queued')
           .map(messageDocumentToUIMessage),
@@ -266,12 +273,13 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
     },
     dismissToolCall: (agent, chatId, toolCallId) =>
       settle(agent, chatId, { toolCallId, dismissed: true }),
-    answerApproval: (agent, chatId, toolCallId, { approved, reason, scope }) =>
+    answerApproval: (agent, chatId, toolCallId, { approved, reason, scope, mode }) =>
       settle(agent, chatId, {
         toolCallId,
         approved,
         ...(reason ? { reason } : {}),
         ...(scope === 'chat' ? { scope } : {}),
+        ...(mode ? { mode } : {}),
       }),
     setAutoApprove: (chatId, autoApprove) => patchChat(chatId, { autoApprove }),
     uploadAttachment: async (file) => {
