@@ -430,7 +430,11 @@ describe('agency template rules', () => {
     });
 
     it('tells no member about an invoice, even one who owns the client', async () => {
+      await person('Ada', ['admin']);
       const theo = await person('Theo', ['member']);
+
+      expect(theo.roles).toEqual(['member']);
+
       const client = await make('clients', { name: 'Lumen Labs', owner: theo.id });
       const invoice = await make('invoices', {
         client: client.id,
