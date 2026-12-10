@@ -189,6 +189,117 @@ describe('agency template roles', () => {
     expect(billed.invoice).toBe(invoice.id);
   });
 
+  async function login(email: string) {
+    const { body } = await booted.restClient.post<{ token?: string }>('/api/users/login', {
+      email,
+      password: 'frogbot-test',
+    });
+
+    return { Authorization: `JWT ${body.token}` };
+  }
+
+  async function secretInvoice(admin: User, manager: User) {
+    const { client } = await workspace(admin);
+
+    await as(manager).create('invoices', { client: client.id, notes: 'Secret retainer 98765' });
+
+    return client;
+  }
+
+  async function leaks(slug: 'exports' | 'imports', run: Doc, member: User, manager: User) {
+    const managerHeaders = await login(manager.email as string);
+    const { body: saved } = await booted.restClient.get<Doc>(`/api/${slug}/${run.id}`, {
+      headers: managerHeaders,
+    });
+
+    const url = String(saved.url ?? '');
+
+    expect(String((await booted.restClient.get(url, { headers: managerHeaders })).body)).toContain(
+      '98765',
+    );
+
+    const headers = await login(member.email as string);
+    const list = await booted.restClient.get<{ docs?: Doc[] }>(`/api/${slug}?depth=0`, { headers });
+    const file = await booted.restClient.get(url, { headers });
+
+    return {
+      listed: list.body.docs?.length ?? 0,
+      fileLeaks: file.status < 400 && String(file.body).includes('98765'),
+    };
+  }
+
+  it('keeps a manager’s saved export of invoices from members', async () => {
+    const { admin, manager, member } = await team();
+
+    await secretInvoice(admin, manager);
+
+    const run = await as(manager).create('exports', { collectionSlug: 'invoices', format: 'csv' });
+
+    expect(await leaks('exports', run, member, manager)).toEqual({ listed: 0, fileLeaks: false });
+  });
+
+  it('keeps a manager’s import of invoices from members', async () => {
+    const { admin, manager, member } = await team();
+    const client = await secretInvoice(admin, manager);
+    const csv = `client,notes\n${client.id},Secret retainer 98765\n`;
+    const run = await (frogbot.create as (args: object) => Promise<Doc>)({
+      collection: 'imports',
+      data: { collectionSlug: 'invoices', importMode: 'create' },
+      file: {
+        data: Buffer.from(csv),
+        mimetype: 'text/csv',
+        name: 'invoices.csv',
+        size: csv.length,
+      },
+      user: manager,
+      overrideAccess: false,
+      depth: 0,
+    });
+
+    expect(await leaks('imports', run, member, manager)).toEqual({ listed: 0, fileLeaks: false });
+  });
+
+  it('shows members their own runs of collections they can read', async () => {
+    const { admin, manager, member, other } = await team();
+
+    await workspace(admin);
+
+    const mine = await as(member).create('exports', { collectionSlug: 'clients', format: 'csv' });
+
+    await as(other).create('exports', { collectionSlug: 'clients', format: 'csv' });
+
+    const headers = await login(member.email as string);
+    const { body } = await booted.restClient.get<{ docs?: Doc[] }>('/api/exports?depth=0', {
+      headers,
+    });
+
+    expect(body.docs?.map((doc) => doc.id)).toEqual([mine.id]);
+    expect(await as(manager).count('exports')).toBe(2);
+  });
+
+  it('hides which invoice billed a time entry from members', async () => {
+    const { admin, manager, member } = await team();
+    const { client, project } = await workspace(admin);
+    const invoice = await as(manager).create('invoices', { client: client.id });
+
+    await as(manager).create('time-entries', {
+      description: 'Review',
+      project: project.id,
+      person: member.id,
+      duration: 3600,
+      invoice: invoice.id,
+    });
+
+    const { docs } = await (frogbot.find as (args: object) => Promise<{ docs: Doc[] }>)({
+      collection: 'time-entries',
+      depth: 0,
+      user: member,
+      overrideAccess: false,
+    });
+
+    expect(docs[0]?.invoice ?? null).toBeNull();
+  });
+
   it('lets only admins add people, and only admins and managers read the audit log', async () => {
     const { manager, member } = await team();
 

@@ -28,6 +28,19 @@ export const teamAccess: CollectionConfig['access'] = {
   delete: allow('admin', 'manager'),
 };
 
+/** Whether a user is an admin or a manager, so reads every record, deals and invoices included. */
+export function isManager(user: object | null | undefined): boolean {
+  const roles: unknown = user && 'roles' in user ? user.roles : [];
+
+  return (
+    Array.isArray(roles) &&
+    roles.some((role) => role === 'admin' || role === 'manager')
+  );
+}
+
+/** The collections only admins and managers read. */
+export const MONEY_COLLECTIONS = ['deals', 'invoices'];
+
 /** Deals and invoices: admins and managers only. */
 export const moneyAccess: CollectionConfig['access'] = {
   read: allow('admin', 'manager'),
@@ -52,10 +65,16 @@ export const mediaAccess: CollectionConfig['access'] = {
   delete: allow('admin', 'manager'),
 };
 
-/** Field access for a time entry's `person` and `invoice`: only admins and managers set them. */
+/** Field access for a time entry's `person`: only admins and managers set it. */
 export const managerFieldAccess = {
   create: allow('admin', 'manager'),
   update: allow('admin', 'manager'),
+};
+
+/** Field access for a time entry's `invoice`: only admins and managers see or set it. */
+export const invoiceFieldAccess = {
+  ...managerFieldAccess,
+  read: allow('admin', 'manager'),
 };
 
 /** Only admins and managers read the audit log. Nobody edits it. */

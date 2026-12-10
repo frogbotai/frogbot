@@ -278,6 +278,37 @@ describe('agency template sample records', () => {
     expect(await counts()).toEqual(FULL);
   });
 
+  it('tells a member who loads them about an overdue task, not an invoice they can’t open', async () => {
+    await signUp();
+
+    const credentials = { email: 'member@example.com', password: 'frogbot-test' };
+    const member = await booted.frogbot.create({
+      collection: 'users',
+      data: { ...credentials, name: 'Member', roles: ['member'] },
+      overrideAccess: true,
+    });
+
+    const { body } = await booted.restClient.post<{ token?: string }>(
+      '/api/users/login',
+      credentials,
+    );
+
+    expect((await post({ Authorization: `JWT ${body.token}` })).status).toBe(200);
+
+    const { docs } = await booted.frogbot.find({
+      collection: 'notifications',
+      where: { user: { equals: member.id } },
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(docs).toHaveLength(3);
+    expect(docs.map((doc) => `${doc.link} ${doc.title}`).join('\n')).not.toMatch(/invoice/i);
+    expect(docs.map((doc) => doc.link)).toContainEqual(
+      expect.stringMatching(/^\/collections\/tasks\//),
+    );
+  });
+
   it('answers a second, concurrent request with 409 and loads once', async () => {
     const { headers } = await signUp();
 

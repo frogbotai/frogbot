@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { notify } from '@frogbotai/plugin-notifications';
 import type { CollectionSlug, FrogBotRequest } from 'frogbot';
 
+import { isManager } from '../roles';
 import {
   DEALS,
   INVOICES,
@@ -19,7 +20,7 @@ import { MEETINGS } from './meetings';
 import { type Person, TEAMMATES } from './people';
 import { PROJECTS } from './projects';
 import { richText } from './richText';
-import { TASKS } from './tasks';
+import { OVERDUE_TASK, TASKS } from './tasks';
 import { PLAYBOOKS, UPDATES } from './team';
 
 /** The collections the sample records fill. Loading only runs while all of them are empty. */
@@ -393,6 +394,7 @@ async function addSample({
       task: tasks.get('Proofread the API reference'),
       update: updates[3],
       invoice: invoices[7],
+      overdueTask: tasks.get(OVERDUE_TASK),
     },
     actors: { theo: people.get('theo'), priya: people.get('priya') },
   });
@@ -493,7 +495,10 @@ async function firstUser(req: FrogBotRequest): Promise<ID | undefined> {
   return docs[0]?.id;
 }
 
-/** Three unread notifications for the person loading the records, each opening a record. */
+/**
+ * Three unread notifications for the person loading the records, each opening a record they can
+ * read: a member, who can't open invoices, hears about an overdue task instead.
+ */
 async function addNotifications({
   actors,
   added,
@@ -503,7 +508,7 @@ async function addNotifications({
 }: {
   actors: { priya?: ID; theo?: ID };
   added: Added[];
-  links: { invoice?: ID; task?: ID; update?: ID };
+  links: { invoice?: ID; overdueTask?: ID; task?: ID; update?: ID };
   me?: ID;
   req: FrogBotRequest;
 }) {
@@ -524,12 +529,19 @@ async function addNotifications({
       kind: 'update',
       source: 'updates',
     },
-    {
-      title: 'An invoice to Lumen Labs is 10 days overdue',
-      link: `/collections/invoices/${links.invoice}`,
-      kind: 'overdue',
-      source: 'invoices',
-    },
+    !req.user || isManager(req.user)
+      ? {
+          title: 'An invoice to Lumen Labs is 10 days overdue',
+          link: `/collections/invoices/${links.invoice}`,
+          kind: 'overdue',
+          source: 'invoices',
+        }
+      : {
+          title: `“${OVERDUE_TASK}” is 2 days overdue`,
+          link: `/collections/tasks/${links.overdueTask}`,
+          kind: 'overdue',
+          source: 'tasks',
+        },
   ];
 
   for (const note of notes) {

@@ -1,4 +1,7 @@
 import type { ImportExportPluginOptions } from '@frogbotai/plugin-import-export';
+import type { Where } from 'frogbot';
+
+import { isManager, MONEY_COLLECTIONS } from './roles';
 
 /** Imports and exports run at once, so a CSV lands as soon as it is saved. */
 const importable = [
@@ -16,24 +19,29 @@ const importable = [
   export: { disableJobsQueue: true },
 }));
 
-function isManager(user: object | null): boolean {
-  const roles: unknown = user && 'roles' in user ? user.roles : [];
-
-  return (
-    Array.isArray(roles) &&
-    roles.some((role) => role === 'admin' || role === 'manager')
-  );
-}
-
 type CollectionOverride = NonNullable<
   ImportExportPluginOptions['overrideImportCollection']
 >;
 
-/** Anyone signed in runs an import or export; only admins and managers delete one. */
+/**
+ * Anyone signed in runs an import or export. Admins and managers read and delete every run; anyone
+ * else reads only their own, and never a run of deals or invoices, since its file holds them.
+ */
 export const managedRuns: CollectionOverride = ({ collection }) => ({
   ...collection,
   access: {
     ...collection.access,
+    read: ({ req }): boolean | Where => {
+      if (!req.user) return false;
+      if (isManager(req.user)) return true;
+
+      return {
+        and: [
+          { 'createdBy.value': { equals: req.user.id } },
+          { collectionSlug: { not_in: MONEY_COLLECTIONS } },
+        ],
+      };
+    },
     delete: ({ req }) => isManager(req.user),
   },
 });

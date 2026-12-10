@@ -33,6 +33,9 @@ function t(
   return { project, title, status, priority, assignee, start, due, estimate };
 }
 
+/** An unassigned task two days overdue: a member's overdue notification, since invoices are hidden. */
+export const OVERDUE_TASK = 'Check the forms on every page';
+
 /** The day seven tasks fall due, so the calendar's month view shows "+N more" on it. */
 export const BUSY_DAY = 5;
 
@@ -389,7 +392,7 @@ export const TASKS: SampleTask[] = [
     3,
   ),
   t('TRK', 'Book the kickoff with Dana', 'todo', 'medium', 'me', 1, 1, null),
-  t('WEB', 'Check the forms on every page', 'todo', 'medium', null, -3, -2, 2),
+  t('WEB', OVERDUE_TASK, 'todo', 'medium', null, -3, -2, 2),
   t(
     'LMS',
     'Share the paused-project summary',
