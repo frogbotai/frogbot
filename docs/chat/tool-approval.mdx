@@ -47,22 +47,13 @@ await frogbot.agents.support.generate({ prompt: 'Close SUP-42', chatId, req, aut
 
 ## Hooks
 
-A [`beforeToolCall` hook](/hooks/tools#beforetoolcall) can join the decision for every tool, including tools without `approval`:
-
-- `deny` blocks the call, whatever `approval` says.
-- `ask` pauses the call even without `approval`, and Auto-approve doesn't settle it.
-- `allow` settles `approval: 'ask'`, never `'required'`.
-
-A [`transformToolInput` hook](/hooks/tools#transformtoolinput) rewrites the input before the card shows it, so the person approves what runs.
+[Tool hooks](/hooks/tools) never ask a person: `approval` is the only place that does. A `beforeToolCall` hook runs before `approval`, so the rule and the card see the input the hook returned, and that input is what runs when the person approves. A hook that throws blocks the call before anyone is asked.
 
 ## Allow for this chat
 
-A person approving an `ask` can allow it once or for the whole chat. Allowing it for the chat saves a grant on the chat, and later calls with the same grant run without asking in that chat:
+A person approving an `ask` can allow it once or for the whole chat. Allowing it for the chat saves a grant for the tool on the chat, and later calls of that tool that would ask run without asking in that chat.
 
-- A tool's own `approval: 'ask'` grants the whole tool.
-- A hook's `ask` grants the tool with the hook's [`grantKey`](/hooks/tools#beforetoolcall), so a hook can grant one ticket, one folder or one host at a time. Without a `grantKey`, it grants the whole tool. When several hooks ask, the grant covers only calls where the same hooks ask with the same keys, so a keyless hook can't widen a keyed one, and one hook's key can't stand in for several. The grant's stored `key` encodes the asking hooks' keys, so treat it as opaque.
-
-A grant never settles `approval: 'required'`, which is approved once each time, or a hook's `deny`. Grants are stored in the chat's `toolGrants` field, which only an approval writes: REST, and Local API calls that respect access, can't set it. Server code that passes `overrideAccess: true` can. They stay for the life of the chat, and a branched chat starts without them.
+A grant never settles `approval: 'required'`, which is approved once each time. Grants are stored in the chat's `toolGrants` field, which only an approval writes: REST, and Local API calls that respect access, can't set it. Server code that passes `overrideAccess: true` can. They stay for the life of the chat, and a branched chat starts without them.
 
 A waiting call a person may allow for the chat has `approval.grant`, the grant it would save. A `'required'` call has none.
 

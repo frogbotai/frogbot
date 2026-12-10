@@ -6,8 +6,8 @@ import type { Logger } from '../../frogbot.js';
 /** What the turn hooks get. `turnId` is the reply message's ID, the same across approvals. */
 export type TurnHookArgs = HookBase & { chat: NonNullable<HookBase['chat']>; turnId: string };
 
-/** How a turn ended: `awaiting` when it waits for a person, `stopped` when it was stopped. */
-export type TurnOutcome = 'completed' | 'awaiting' | 'failed' | 'stopped';
+/** How a turn ended. `stopped` covers a person stopping it and a denial that ends it. */
+export type TurnOutcome = 'completed' | 'failed' | 'stopped';
 
 /**
  * Runs once when a turn starts, not again when it resumes after an approval. `{ context }` is

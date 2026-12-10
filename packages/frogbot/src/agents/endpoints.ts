@@ -24,7 +24,6 @@ import {
   getAgentAuthorizations,
   getAgentManifest,
 } from './service.js';
-import { chatToolRefiners, resubmittedMode } from './toolHooks.js';
 import type { AgentModelId, AgentSelection } from './types.js';
 
 const bodySchema = z
@@ -81,19 +80,7 @@ export function buildAgentEndpoints() {
 
           try {
             body = messages
-              ? {
-                  messages: await validateChatMessages(
-                    messages,
-                    agent.aiAgent.tools,
-                    chatToolRefiners({
-                      req,
-                      agent: agent.slug,
-                      chatId,
-                      tools: agent.aiAgent.tools,
-                      mode: resubmittedMode(messages),
-                    }),
-                  ),
-                }
+              ? { messages: await validateChatMessages(messages, agent.aiAgent.tools) }
               : { prompt: prompt! };
           } catch (error) {
             throw frogbotError('request.invalid', {

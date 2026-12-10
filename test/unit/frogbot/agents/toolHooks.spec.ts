@@ -2,173 +2,90 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AgentHooks } from '../../../../packages/frogbot/src/agents/toolHooks.js';
 import {
-  decideToolCall,
-  HOOK_DENIED,
+  assertAgentHooks,
+  bindToolInputs,
+  HOOK_BLOCKED,
   HOOK_FAILED,
-  mergeAgentHooks,
+  inputForExecute,
+  prepareToolCall,
   runToolCall,
-  transformToolInput,
+  storedToolInputs,
 } from '../../../../packages/frogbot/src/agents/toolHooks.js';
 import {
   runAfterTurn,
   runBeforeTurn,
 } from '../../../../packages/frogbot/src/chat/turn/turnHooks.js';
+import type { ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 
 const req = { user: { id: 'user-1' } } as unknown as FrogBotRequest;
 const base = { req, agent: { slug: 'support' }, chat: { id: 'chat-1' } };
 
-function decide(hooks: AgentHooks, input: unknown = { ticket: 'T-1' }) {
+function prepare(hooks: AgentHooks, input: unknown = { ticket: 'T-1' }) {
   const logger = { error: vi.fn() };
 
   return {
     logger,
-    verdict: decideToolCall({ hooks, base, tool: 'close_ticket', input, logger }),
+    prepared: prepareToolCall({ hooks, base, tool: 'close_ticket', input, logger }),
   };
 }
 
-describe('mergeAgentHooks', () => {
-  it('puts the root hooks before the agent hooks and drops empty arrays', () => {
-    const root = vi.fn();
-    const agent = vi.fn();
-
-    expect(
-      mergeAgentHooks(
-        { beforeToolCall: [root], afterToolCall: [] },
-        { beforeToolCall: [agent] },
-        "Agent 'a'",
-      ),
-    ).toEqual({ beforeToolCall: [root, agent] });
-    expect(mergeAgentHooks(undefined, { afterTurn: [] }, "Agent 'a'")).toBeUndefined();
-  });
-
-  it('throws on a hook list that is not an array of functions', () => {
-    expect(() =>
-      mergeAgentHooks(undefined, { beforeToolCall: ['nope'] } as never, "Agent 'a'"),
-    ).toThrow("[frogbot] Agent 'a' `hooks.beforeToolCall` must be an array of functions.");
+describe('assertAgentHooks', () => {
+  it('accepts arrays of functions and throws on anything else', () => {
+    expect(() => assertAgentHooks({ beforeToolCall: [vi.fn()] }, "Agent 'a'")).not.toThrow();
+    expect(() => assertAgentHooks(undefined, "Agent 'a'")).not.toThrow();
+    expect(() => assertAgentHooks({ beforeToolCall: ['nope'] }, "Agent 'a'")).toThrow(
+      "[frogbot] Agent 'a' `hooks.beforeToolCall` must be an array of functions.",
+    );
   });
 });
 
-describe('transformToolInput', () => {
-  it('chains each hook on the previous input, and undefined keeps it', async () => {
-    const hooks: AgentHooks = {
-      transformToolInput: [
+describe('prepareToolCall', () => {
+  it('gives each hook the input the one before returned, and undefined keeps it', async () => {
+    const { prepared } = prepare({
+      beforeToolCall: [
         ({ input }) => ({ ...(input as object), a: 1 }),
         () => undefined,
         ({ input, tool, chat }) => ({ ...(input as object), tool: tool.slug, chat: chat?.id }),
       ],
-    };
+    });
 
-    await expect(
-      transformToolInput({ hooks, base, tool: 'close_ticket', input: { ticket: 'T-1' } }),
-    ).resolves.toEqual({ ticket: 'T-1', a: 1, tool: 'close_ticket', chat: 'chat-1' });
-  });
-
-  it('gives each hook a copy, so a mutation without a return changes nothing', async () => {
-    const input = { ticket: 'T-1' };
-    const hooks: AgentHooks = {
-      transformToolInput: [
-        ({ input: copy }) => {
-          (copy as { ticket: string }).ticket = 'changed';
-        },
-      ],
-    };
-
-    await expect(transformToolInput({ hooks, base, tool: 't', input })).resolves.toEqual({
-      ticket: 'T-1',
+    await expect(prepared).resolves.toEqual({
+      input: { ticket: 'T-1', a: 1, tool: 'close_ticket', chat: 'chat-1' },
     });
   });
-});
 
-describe('decideToolCall', () => {
-  it('lets deny win over an earlier ask, and stops at the deny', async () => {
+  it('blocks with the thrown message, skips the rest, and logs it', async () => {
     const after = vi.fn();
-    const { verdict } = decide({
+    const { prepared, logger } = prepare({
       beforeToolCall: [
-        () => ({ decision: 'ask', reason: 'Check it' }),
-        () => ({ decision: 'deny', reason: 'Closed tickets stay open on Fridays.' }),
+        () => {
+          throw new Error('Closed tickets stay open on Fridays.');
+        },
         after,
       ],
     });
 
-    await expect(verdict).resolves.toEqual({
-      decision: 'deny',
-      reason: 'Closed tickets stay open on Fridays.',
-    });
+    await expect(prepared).resolves.toEqual({ blocked: 'Closed tickets stay open on Fridays.' });
     expect(after).not.toHaveBeenCalled();
-  });
-
-  it('runs every hook when none denies, and ask wins over allow either way round', async () => {
-    const last = vi.fn();
-
-    await expect(
-      decide({ beforeToolCall: [() => ({ decision: 'ask' }), () => ({ decision: 'allow' }), last] })
-        .verdict,
-    ).resolves.toEqual({ decision: 'ask' });
-    await expect(
-      decide({ beforeToolCall: [() => ({ decision: 'allow' }), () => ({ decision: 'ask' })] })
-        .verdict,
-    ).resolves.toEqual({ decision: 'ask' });
-    expect(last).toHaveBeenCalledOnce();
-  });
-
-  it("keys a grant by every asking hook's grantKey, and rejects one that isn't a string", async () => {
-    await expect(
-      decide({
-        beforeToolCall: [
-          () => ({ decision: 'allow', grantKey: 'allowed' }),
-          () => ({ decision: 'ask', grantKey: 'only' }),
-        ],
-      }).verdict,
-    ).resolves.toEqual({ decision: 'ask', grantKey: '["only"]' });
-
-    await expect(
-      decide({ beforeToolCall: [() => ({ decision: 'ask' }), () => ({ decision: 'ask' })] })
-        .verdict,
-    ).resolves.toEqual({ decision: 'ask' });
-
-    await expect(
-      decide({
-        beforeToolCall: [
-          () => ({ decision: 'ask' }),
-          () => ({ decision: 'ask', grantKey: '/tmp/a' }),
-        ],
-      }).verdict,
-    ).resolves.toEqual({ decision: 'ask', grantKey: '[null,"/tmp/a"]' });
-
-    const { verdict, logger } = decide({
-      beforeToolCall: [() => ({ decision: 'ask', grantKey: 7 }) as never],
-    });
-
-    await expect(verdict).resolves.toEqual({ decision: 'deny', reason: HOOK_DENIED });
     expect(logger.error).toHaveBeenCalledOnce();
   });
 
-  it('leaves the call alone when every hook returns nothing', async () => {
-    await expect(decide({ beforeToolCall: [() => undefined] }).verdict).resolves.toEqual({});
-  });
-
-  it('denies with a generic reason when a hook throws or returns junk, and logs it', async () => {
-    const thrown = decide({
+  it('blocks with a generic reason when the error has no message', async () => {
+    const { prepared } = prepare({
       beforeToolCall: [
         () => {
-          throw new Error('policy service down');
+          throw new Error('  ');
         },
       ],
     });
 
-    await expect(thrown.verdict).resolves.toEqual({ decision: 'deny', reason: HOOK_DENIED });
-    expect(thrown.logger.error).toHaveBeenCalledOnce();
-
-    const junk = decide({ beforeToolCall: [() => ({ decision: 'maybe' }) as never] });
-
-    await expect(junk.verdict).resolves.toEqual({ decision: 'deny', reason: HOOK_DENIED });
-    expect(junk.logger.error).toHaveBeenCalledOnce();
+    await expect(prepared).resolves.toEqual({ blocked: HOOK_BLOCKED });
   });
 
-  it('gives hooks a frozen copy of the input', async () => {
+  it('gives hooks a frozen copy, so mutating the input blocks instead of changing it', async () => {
     const input = { ticket: 'T-1', tags: ['a'] };
-    const { verdict } = decide(
+    const { prepared } = prepare(
       {
         beforeToolCall: [
           ({ input: seen }) => {
@@ -179,8 +96,95 @@ describe('decideToolCall', () => {
       input,
     );
 
-    await expect(verdict).resolves.toEqual({ decision: 'deny', reason: HOOK_DENIED });
+    await expect(prepared).resolves.toHaveProperty('blocked');
     expect(input.tags).toEqual(['a']);
+  });
+});
+
+describe('inputForExecute', () => {
+  const logger = { error: vi.fn() };
+  const ctx = (): ToolCtx => ({
+    req,
+    agent: { slug: 'support', runId: 'r' },
+    overrideAccess: false,
+  });
+
+  it('runs the prepared input without running the hooks again', async () => {
+    const hook = vi.fn(() => ({ ticket: 'again' }));
+    const run = ctx();
+
+    bindToolInputs(run, new Map([['call-1', { ticket: 'T-2' }]]));
+
+    await expect(
+      inputForExecute({
+        hooks: { beforeToolCall: [hook] },
+        ctx: run,
+        tool: 'close_ticket',
+        toolCallId: 'call-1',
+        input: { ticket: 'T-1' },
+        logger,
+      }),
+    ).resolves.toEqual({ ticket: 'T-2' });
+    expect(hook).not.toHaveBeenCalled();
+  });
+
+  it('runs the hooks when nothing was prepared, and throws the block', async () => {
+    await expect(
+      inputForExecute({
+        hooks: { beforeToolCall: [({ input }) => ({ ...(input as object), checked: true })] },
+        ctx: ctx(),
+        tool: 'close_ticket',
+        toolCallId: 'call-1',
+        input: { ticket: 'T-1' },
+        logger,
+      }),
+    ).resolves.toEqual({ ticket: 'T-1', checked: true });
+
+    await expect(
+      inputForExecute({
+        hooks: {
+          beforeToolCall: [
+            () => {
+              throw new Error('No.');
+            },
+          ],
+        },
+        ctx: ctx(),
+        tool: 'close_ticket',
+        toolCallId: 'call-1',
+        input: {},
+        logger,
+      }),
+    ).rejects.toThrow('No.');
+  });
+});
+
+describe('storedToolInputs', () => {
+  it('reads the input saved with each approval', () => {
+    const inputs = storedToolInputs([
+      {
+        id: 'm1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-close_ticket',
+            toolCallId: 'call-1',
+            state: 'approval-responded',
+            input: { ticket: 't-1' },
+            approval: { id: 'a1', approved: true, descriptor: { input: { ticket: 'T-1' } } },
+          },
+          {
+            type: 'tool-note',
+            toolCallId: 'call-2',
+            state: 'output-available',
+            input: {},
+            output: 'ok',
+          },
+        ],
+      },
+    ] as never);
+
+    expect([...inputs]).toEqual([['call-1', { ticket: 'T-1' }]]);
   });
 });
 

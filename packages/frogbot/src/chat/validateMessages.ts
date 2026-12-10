@@ -12,12 +12,9 @@ const fileReferenceSchema = z
   })
   .strict();
 
-type ValidateOptions = Parameters<typeof validateUIMessages<UIMessage>>[0];
-
 export async function validateChatMessages(
   messages: unknown[],
-  tools?: ValidateOptions['tools'],
-  refineToolInput?: ValidateOptions['experimental_refineToolInput'],
+  tools?: Parameters<typeof validateUIMessages<UIMessage>>[0]['tools'],
 ): Promise<UIMessage[]> {
   const references = messages.map((message, index) => {
     if (
@@ -70,11 +67,7 @@ export async function validateChatMessages(
     };
   });
 
-  const validated = await validateUIMessages({
-    messages: filtered,
-    tools,
-    ...(refineToolInput ? { experimental_refineToolInput: refineToolInput } : {}),
-  });
+  const validated = await validateUIMessages({ messages: filtered, tools });
 
   return validated.map(
     (message, index) =>

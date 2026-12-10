@@ -121,13 +121,7 @@ export async function runQueuedTurn({
       return;
     }
 
-    const uiMessages = await loadChatHistory({
-      req,
-      chatId,
-      tools: agent.aiAgent.tools,
-      agent: agent.slug,
-    });
-
+    const uiMessages = await loadChatHistory({ req, chatId, tools: agent.aiAgent.tools });
     const selection = readSelection(message);
     const runner = chat.channelKey ? runners.get(frogbot) : undefined;
 

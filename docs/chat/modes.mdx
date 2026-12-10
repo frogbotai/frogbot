@@ -1,11 +1,11 @@
 ---
 title: "Chat modes"
 sidebarTitle: "Modes"
-description: "Give a chat a free-form mode, such as plan or auto, that hooks and tools read and FrogBot only passes along."
-keywords: ["mode", "modes", "plan mode", "auto", "ai.chat.modes", "composer", "hooks"]
+description: "Give a chat a free-form mode, such as plan or build, that hooks and tools read and FrogBot only passes along."
+keywords: ["mode", "modes", "plan mode", "ai.chat.modes", "hooks"]
 ---
 
-A chat's mode is a string your app chooses, such as `plan`, `build` or `auto`. FrogBot stores it with each message and passes it to tools and [hooks](/hooks/tools), and never reads it: what a mode does is up to your hooks. For example, a `plan` mode can deny tools that write, and an `auto` mode can allow tools that ask.
+A chat's mode is a string your app chooses, such as `plan` or `build`. FrogBot stores it with each message and passes it to tools, approval rules and [hooks](/hooks/tools), and never reads it: what a mode does is up to your app. For example, a `plan` mode can block tools that write.
 
 ```ts
 import { buildConfig } from 'frogbot'
@@ -21,20 +21,27 @@ export default buildConfig({
       ],
     },
   },
-  hooks: {
-    beforeToolCall: [
-      ({ mode, tool }) =>
-        mode === 'plan' && tool.slug !== 'search'
-          ? { decision: 'deny', reason: 'Plan mode: describe the change instead of making it.' }
-          : undefined,
-    ],
-  },
+  agents: [
+    {
+      slug: 'support',
+      // ...
+      hooks: {
+        beforeToolCall: [
+          ({ mode, tool }) => {
+            if (mode === 'plan' && tool.slug !== 'search') {
+              throw new Error('Plan mode: describe the change instead of making it.')
+            }
+          },
+        ],
+      },
+    },
+  ],
 })
 ```
 
 ## Listing modes
 
-`ai.chat.modes` lists the modes people pick from. Each mode has:
+`ai.chat.modes` lists the modes a chat accepts. Each mode has:
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -80,7 +87,7 @@ curl http://localhost:3000/api/agents/support/chats/CHAT_ID/settle \
   --data '{ "toolCallId": "call_1", "approved": true, "mode": "build" }'
 ```
 
-A [`transformToolInput`](/hooks/tools#transformtoolinput) hook that reads `mode` still sees the mode a call was made in whenever FrogBot rechecks that call's input, after the switch and when the chat reloads, so an approved call runs as approved.
+An approved call runs the input saved when it asked, so a switch never changes what the person approved.
 
 Only a person sets the mode: a tool or an agent can't change it. The turn's [`beforeTurn`](/hooks/turns) hooks don't run again on the continuation, so context they added for the old mode stays with that turn.
 
@@ -97,4 +104,4 @@ It is `undefined` when the turn has no mode.
 
 ## Modes and Auto-approve
 
-A mode doesn't replace the chat's [Auto-approve](/chat/tool-approval#auto-approve) switch. FrogBot reads `autoApprove` and never reads `mode`, so an `auto` mode is a hook that returns `{ decision: 'allow' }`, which settles `approval: 'ask'` but never `'required'`.
+A mode doesn't replace the chat's [Auto-approve](/chat/tool-approval#auto-approve) switch. FrogBot reads `autoApprove` and never reads `mode`. Only a tool's `approval` asks a person, so a mode that should ask less is an `approval` function that reads `mode`.

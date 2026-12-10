@@ -51,13 +51,7 @@ export async function continueTurn({
   let selection: AgentSelection;
 
   try {
-    uiMessages = await loadChatHistory({
-      req,
-      chatId: chat.id,
-      tools: agent.aiAgent.tools,
-      agent: agent.slug,
-    });
-
+    uiMessages = await loadChatHistory({ req, chatId: chat.id, tools: agent.aiAgent.tools });
     selection = await findGoverningSelection({ req, chatId: chat.id });
   } catch (error) {
     await releaseTurn({ req, claim, state: 'awaiting' });
