@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { aiField } from '../../../../../packages/frogbot/src/fields/baseFields/ai/index.js';
 import {
   buildBoardReorderBody,
+  describeBoardSort,
   getBoardCardColumns,
   getBoardGroupBy,
   getBoardPreferenceKey,
@@ -77,8 +78,8 @@ describe('collection board', () => {
     await expect(
       resolveGroups({ collectionSlug: 'posts', field, path: 'stage', req: {} as never }),
     ).resolves.toEqual([
-      { key: 'string:review', label: 'Review', value: 'review' },
-      { key: 'string:done', label: 'Done', value: 'done' },
+      { key: 'string:review', kind: 'option', label: 'Review', value: 'review' },
+      { key: 'string:done', kind: 'option', label: 'Done', value: 'done' },
     ]);
   });
 
@@ -103,10 +104,22 @@ describe('collection board', () => {
     });
 
     expect(columns).toStrictEqual([
-      { color: 'gray', key: 'string:backlog', label: 'Backlog', value: 'backlog' },
-      { color: 'green', key: 'string:done', label: 'Done', value: 'done' },
-      { color: 'gray', key: 'string:archived', label: 'archived', value: 'archived' },
-      { color: 'gray', key: 'string:constructor', label: 'constructor', value: 'constructor' },
+      { color: 'gray', key: 'string:backlog', kind: 'option', label: 'Backlog', value: 'backlog' },
+      { color: 'green', key: 'string:done', kind: 'option', label: 'Done', value: 'done' },
+      {
+        color: 'gray',
+        key: 'string:archived',
+        kind: 'option',
+        label: 'archived',
+        value: 'archived',
+      },
+      {
+        color: 'gray',
+        key: 'string:constructor',
+        kind: 'option',
+        label: 'constructor',
+        value: 'constructor',
+      },
     ]);
   });
 
@@ -130,7 +143,7 @@ describe('collection board', () => {
         path: 'stage',
         req,
       }),
-    ).resolves.toEqual([{ key: 'number:1', label: 'One', value: 1 }]);
+    ).resolves.toEqual([{ key: 'number:1', kind: 'relation', label: 'One', value: 1 }]);
     expect(findDistinct).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'posts', field: 'stage', overrideAccess: false, req }),
     );
@@ -241,9 +254,9 @@ describe('collection board', () => {
         req: {} as never,
       }),
     ).resolves.toEqual([
-      { key: 'string:bug', label: 'Bug', value: 'bug' },
-      { key: 'string:feature', label: 'feature', value: 'feature' },
-      { key: 'string:question', label: 'question', value: 'question' },
+      { key: 'string:bug', kind: 'option', label: 'Bug', value: 'bug' },
+      { key: 'string:feature', kind: 'option', label: 'feature', value: 'feature' },
+      { key: 'string:question', kind: 'option', label: 'question', value: 'question' },
     ]);
   });
 
@@ -305,6 +318,15 @@ describe('collection board', () => {
     expect(parseSort(['stage', '-priority'])).toEqual(rows);
     expect(parseSort('')).toEqual([]);
     expect(serializeSort(rows)).toBe('stage,-priority');
+  });
+
+  it('says how a sorted board is sorted: one field with its direction, or how many', () => {
+    const label = (field: string) => ({ due: 'Due date' })[field] ?? field;
+
+    expect(describeBoardSort(parseSort('due'), label)).toBe('Sorted by Due date ↑');
+    expect(describeBoardSort(parseSort('-due'), label)).toBe('Sorted by Due date ↓');
+    expect(describeBoardSort(parseSort('due,-title'), label)).toBe('Sorted by 2 fields');
+    expect(describeBoardSort([], label)).toBeUndefined();
   });
 
   it('synchronizes external sort while preserving unsaved empty rows', () => {

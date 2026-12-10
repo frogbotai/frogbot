@@ -1,7 +1,18 @@
 import { getPreferences, upsertPreferences } from '@payloadcms/ui/utilities/upsertPreferences';
 import type { ListQuery, PayloadRequest, Where } from 'payload';
 
+import { wherePaths } from './List/listEmpty.js';
 import { getViewPreferenceKey } from './preferences.js';
+import {
+  type ConfigBase,
+  configBase,
+  type ConfigKey,
+  dropStale,
+  isAdjusted,
+  staleKeys,
+  stampBase,
+  type ViewConfigValues,
+} from './viewBase.js';
 
 /** The query keys a view saves per user: columns, group, page size, sort and filters. */
 export const VIEW_SETUP_KEYS = ['columns', 'groupBy', 'limit', 'sort', 'where'] as const;
@@ -45,6 +56,7 @@ export function mergeViewSetup(
   existing: StoredViewPreference | undefined,
   incoming: ViewSetup,
   defaultLimit?: number,
+  base?: ConfigBase,
 ): StoredViewPreference {
   const {
     limit,
@@ -53,17 +65,23 @@ export function mergeViewSetup(
   } = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {};
 
   const kept = limit === undefined || isDefaultLimit(incoming.limit, defaultLimit) ? {} : { limit };
+  const written = withoutDefaultLimit(incoming, defaultLimit);
+  const merged = { ...rest, ...kept, ...written };
 
-  return { ...rest, ...kept, ...withoutDefaultLimit(incoming, defaultLimit) };
+  return base ? stampBase(merged, existing, base, Object.keys(written)) : merged;
 }
 
 /**
- * Removes a saved page size from a preference, such as Payload's `collection-<slug>`. It reads the
- * row directly: Payload caches preference reads per request, and its list view has already written
- * this row in the same request, so a cached merge would put back what that write changed.
+ * Removes keys from a stored preference, such as Payload's `collection-<slug>`. It reads the row
+ * directly: Payload caches preference reads per request, and its list view has already written this
+ * row in the same request, so a cached merge would put back what that write changed.
  */
-export async function clearStoredLimit(req: PayloadRequest, key: string): Promise<void> {
-  if (!req.user) return;
+export async function clearStoredKeys(
+  req: PayloadRequest,
+  key: string,
+  keys: readonly string[],
+): Promise<boolean> {
+  if (!req.user || !keys.length) return false;
   const { docs } = await req.payload.find({
     collection: 'payload-preferences',
     depth: 0,
@@ -82,11 +100,12 @@ export async function clearStoredLimit(req: PayloadRequest, key: string): Promis
   const doc = docs[0] as { id: number | string; value?: unknown } | undefined;
   const value = doc?.value;
 
-  if (!doc || !value || typeof value !== 'object' || Array.isArray(value) || !('limit' in value)) {
-    return;
-  }
+  if (!doc || !value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (!keys.some((name) => name in value)) return false;
 
-  const { limit: _limit, ...rest } = value as StoredViewPreference;
+  const rest = Object.fromEntries(
+    Object.entries(value as StoredViewPreference).filter(([name]) => !keys.includes(name)),
+  );
 
   await req.payload.update({
     id: doc.id,
@@ -97,19 +116,41 @@ export async function clearStoredLimit(req: PayloadRequest, key: string): Promis
     overrideAccess: true,
     user: req.user,
   });
+
+  return true;
+}
+
+/** Removes a saved page size from a preference, as {@link clearStoredKeys} does. */
+export async function clearStoredLimit(req: PayloadRequest, key: string): Promise<void> {
+  await clearStoredKeys(req, key, ['limit']);
 }
 
 /** Payload's error for a filter on a field that doesn't exist or that the user can't read. */
-export function isQueryError(error: unknown): boolean {
+export function isQueryError(error: unknown): error is Error {
   return error instanceof Error && error.name === 'QueryError';
 }
 
-async function acceptsWhere(
+type RefusedQuery = { message: string; paths: string[] };
+
+function refusedPaths(error: Error, where: unknown): string[] {
+  const data = (error as { data?: unknown }).data;
+  const paths = Array.isArray(data)
+    ? data.flatMap((item: unknown) =>
+        item && typeof item === 'object' && typeof (item as { path?: unknown }).path === 'string'
+          ? [(item as { path: string }).path]
+          : [],
+      )
+    : [];
+
+  return paths.length ? [...new Set(paths)] : wherePaths(where);
+}
+
+async function queryErrorOf(
   req: PayloadRequest,
   collectionSlug: string,
   where: unknown,
-): Promise<boolean> {
-  if (!where || typeof where !== 'object') return true;
+): Promise<RefusedQuery | undefined> {
+  if (!where || typeof where !== 'object') return undefined;
 
   try {
     await req.payload.count({
@@ -119,9 +160,9 @@ async function acceptsWhere(
       where: where as Where,
     });
 
-    return true;
+    return undefined;
   } catch (error) {
-    if (isQueryError(error)) return false;
+    if (isQueryError(error)) return { message: error.message, paths: refusedPaths(error, where) };
     throw error;
   }
 }
@@ -149,76 +190,153 @@ export async function readViewPreference(
  * never picked a different size.
  */
 export async function resolveViewSetup({
+  checkStoredWhere = false,
+  clearRefused = true,
   collectionSlug,
+  config,
   defaultLimit,
   query,
   req,
   viewSlug,
 }: {
+  /**
+   * Whether to check the stored filter on a URL that sets the setup, as the redirect that
+   * announces a refused filter does. A refused one is reported and kept stored, so a repeat render
+   * names it too; one that runs is left alone. The URL only asks for the check, so a crafted link
+   * can't clear a filter that works.
+   */
+  checkStoredWhere?: boolean;
+  /**
+   * Whether a saved filter that no longer applies is also deleted from storage; either way it is
+   * left out of the query and reported. A view that announces it keeps it stored and deletes it
+   * from the browser once shown: a browser can throw a rendered page away and request it again,
+   * as Chrome does to send its Critical-CH hints, and a filter deleted by the lost render would
+   * never be announced.
+   */
+  clearRefused?: boolean;
   collectionSlug: string;
+  /**
+   * The view's config value behind each stored key. Given, a stored key whose config changed since
+   * it was saved is dropped, and saved keys carry the config's fingerprint in `base`.
+   */
+  config?: ViewConfigValues;
   defaultLimit?: number;
   query: Record<string, unknown>;
   req: PayloadRequest;
   viewSlug: string;
 }): Promise<{
+  /** Whether the person's stored setup differs from the view's config, for the "Reset view" button. */
+  adjusted: boolean;
+  /** The config's fingerprints, for client patches to save with their values. */
+  base?: ConfigBase;
+  /**
+   * The stored keys dropped because the view's config changed since they were saved, leaving out
+   * those the URL sets itself.
+   */
+  dropped?: ConfigKey[];
   fresh: boolean;
   preference?: StoredViewPreference;
   preferenceKey: string;
   query: ListQuery;
+  /** Payload's message when the URL's filter can't run, so the list shows an error in place. */
+  queryError?: string;
+  /** The fields of a saved filter that no longer applies and was left out, for a notice. */
+  refusedWhere?: string[];
   saved: ViewSetup;
 }> {
   const preferenceKey = getViewPreferenceKey(collectionSlug, viewSlug);
   const fresh = isFreshQuery(query);
+  const base = config ? configBase(config) : undefined;
+  const current = (value: StoredViewPreference | undefined) =>
+    base ? dropStale(value, base) : value;
+
+  const read = async () => current(await readViewPreference(req, preferenceKey));
+  const done = (preference: StoredViewPreference | undefined) => ({
+    adjusted: isAdjusted(preference, config ?? {}),
+    ...(base ? { base } : {}),
+  });
 
   if (fresh || !req.user) {
-    const stored = await readViewPreference(req, preferenceKey);
-    const refused = fresh && req.user && !(await acceptsWhere(req, collectionSlug, stored?.where));
-    const preference = refused
-      ? await upsertPreferences<StoredViewPreference>({
-          customMerge: (existing) => mergeViewSetup(existing, {}),
-          key: preferenceKey,
-          req,
-          value: {},
-        })
-      : stored;
+    const raw = await readViewPreference(req, preferenceKey);
+    const stored = current(raw);
+    const dropped = base ? staleKeys(raw, base) : [];
+    const refused =
+      fresh && req.user ? await queryErrorOf(req, collectionSlug, stored?.where) : undefined;
+
+    const preference = !refused
+      ? stored
+      : clearRefused
+        ? await upsertPreferences<StoredViewPreference>({
+            customMerge: (existing) => mergeViewSetup(current(existing), {}, undefined, base),
+            key: preferenceKey,
+            req,
+            value: {},
+          })
+        : mergeViewSetup(stored, {}, undefined, base);
 
     const saved = withoutDefaultLimit(pickViewSetup(preference), defaultLimit);
 
     return {
+      ...done(preference),
+      ...(dropped.length ? { dropped } : {}),
       fresh,
       preference,
       preferenceKey,
       query: fresh ? { ...saved, ...query } : query,
+      ...(refused ? { refusedWhere: refused.paths } : {}),
       saved,
     };
   }
 
-  if (!(await acceptsWhere(req, collectionSlug, query.where))) {
+  const queryError = (await queryErrorOf(req, collectionSlug, query.where))?.message;
+
+  if (queryError !== undefined) {
     if (isDefaultLimit(query.limit, defaultLimit)) await clearStoredLimit(req, preferenceKey);
-    const preference = await readViewPreference(req, preferenceKey);
+    const preference = await read();
 
     return {
+      ...done(preference),
       fresh,
       preference,
       preferenceKey,
       query,
+      queryError,
       saved: withoutDefaultLimit(pickViewSetup(preference), defaultLimit),
     };
   }
 
+  const stored = checkStoredWhere ? await read() : undefined;
+  const refused =
+    stored?.where !== undefined && query.where === undefined
+      ? await queryErrorOf(req, collectionSlug, stored.where)
+      : undefined;
+
   const incoming = pickViewSetup(query);
+  let dropped: ConfigKey[] = [];
   const preference = await upsertPreferences<StoredViewPreference>({
-    customMerge: (existing) => mergeViewSetup(existing, incoming, defaultLimit),
+    customMerge: (existing) => {
+      dropped = base ? staleKeys(existing, base).filter((key) => !(key in incoming)) : [];
+      const kept = current(existing);
+      const merged = mergeViewSetup(kept, incoming, defaultLimit, base);
+
+      return refused && kept?.where !== undefined ? { ...merged, where: kept.where } : merged;
+    },
     key: preferenceKey,
     req,
-    value: withoutDefaultLimit(incoming, defaultLimit),
+    value: mergeViewSetup(undefined, incoming, defaultLimit, base),
   });
 
   return {
+    ...done(preference),
+    ...(dropped.length ? { dropped } : {}),
     fresh,
     preference,
     preferenceKey,
     query,
-    saved: withoutDefaultLimit(pickViewSetup(preference), defaultLimit),
+    ...(refused ? { refusedWhere: refused.paths } : {}),
+    saved: withoutDefaultLimit(
+      pickViewSetup(refused ? mergeViewSetup(preference, {}) : preference),
+      defaultLimit,
+    ),
   };
 }

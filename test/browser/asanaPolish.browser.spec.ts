@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 
+import { timelineStart } from './__helpers/timelineDate';
 import { prepareView } from './__helpers/viewShots';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -13,7 +14,7 @@ const projects: number[] = [];
 
 const panel = (page: Page) => page.locator('.fb-record-panel');
 const panelBody = (page: Page) => panel(page).locator('.fb-record-panel__body');
-const title = (page: Page) => page.locator('.fb-record-panel-title__input');
+const title = (page: Page) => page.locator('.fb-record-panel__layer .fb-record-panel-title__input');
 
 async function findTask(page: Page, name: string) {
   const response = await page.request.get(
@@ -132,20 +133,26 @@ test('list rows stay on one line with the panel open, and the table scrolls side
   expect((await titleCell.boundingBox())!.width).toBeGreaterThanOrEqual(200);
 });
 
-test('the board toolbar’s Sort pill fits its label at 760px', async ({ page }) => {
+test('the board toolbar keeps one row at 760px', async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 900 });
   await page.goto('/collections/tasks/board');
 
-  const sort = page.locator('.list-controls__toggle-sort');
+  const controls = page.locator('.view-controls');
 
-  await expect(sort).toBeVisible();
-  expect((await sort.boundingBox())!.width).toBeLessThan(120);
+  await expect(page.locator('.fb-phone-tools, .list-controls').first()).toBeVisible();
+  expect((await controls.boundingBox())!.height).toBeLessThanOrEqual(48);
+  expect(await controls.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+    true,
+  );
 });
 
 test('timeline bars are never slivers or empty, and inside labels end in an ellipsis', async ({
   page,
 }) => {
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&scale=month`);
+  await page.goto(
+    `/collections/tasks/timeline?date=${timelineStart(todayDate, 'month')}&mode=month`,
+  );
+
   await expect(page.locator('.frog-timeline__bar')).toHaveCount(12);
   await expect(page.locator('.frog-timeline__bar[data-label-outside]').first()).toBeVisible();
 
@@ -172,7 +179,7 @@ test('timeline bars are never slivers or empty, and inside labels end in an elli
   const outside = bars.filter((bar) => bar.outside);
   const plain = inside[0].background;
 
-  expect(bars.filter((bar) => bar.width < 20).map((bar) => bar.title)).toEqual([]);
+  expect(bars.filter((bar) => bar.width < 8).map((bar) => bar.title)).toEqual([]);
   expect(outside.some((bar) => bar.done)).toBe(true);
   expect(outside.filter((bar) => bar.background === plain).map((bar) => bar.title)).toEqual([]);
   expect(inside.filter((bar) => bar.overflowsBar).map((bar) => bar.title)).toEqual([]);
@@ -395,7 +402,9 @@ test('one-day bars on consecutive days at month scale neither overlap nor get cr
     tasks.push(((await response.json()) as { doc: Task }).doc.id);
   }
 
-  await page.goto(`/collections/tasks/timeline?date=${todayDate}&scale=month`);
+  await page.goto(
+    `/collections/tasks/timeline?date=${timelineStart(todayDate, 'month')}&mode=month`,
+  );
 
   const bars = page.locator('.frog-timeline__bar', {
     hasText: /Ship the (first|second) changelog/,

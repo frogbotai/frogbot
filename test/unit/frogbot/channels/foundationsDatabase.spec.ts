@@ -56,7 +56,13 @@ describe('channel foundations with SQLite', () => {
       const signingSecret = 'sqlite-slack-test';
       const current = channelFixture({
         slug: `slack-sqlite-${retry}`,
-        adapter: createSlackAdapter({ botToken: 'xoxb-test', botUserId: 'UBOT', signingSecret }),
+        adapter: createSlackAdapter({
+          botToken: 'xoxb-test',
+          botUserId: 'UBOT',
+          signingSecret,
+          apiUrl: 'http://127.0.0.1:1/',
+          webClientOptions: { retryConfig: { retries: 0 } },
+        }),
       });
 
       const queue = vi.fn(frogbot.queue.bind(frogbot));
@@ -73,7 +79,7 @@ describe('channel foundations with SQLite', () => {
             type: 'app_mention',
             channel: 'C1',
             ts: '1.000001',
-            text: 'Hello',
+            text: '<@UBOT> Hello',
             user: 'U1',
             username: 'frog',
           },

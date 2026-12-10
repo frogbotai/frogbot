@@ -189,7 +189,7 @@
           {
             "group": "Features",
             "pages": [
-              { "group": "Admin", "expanded": false, "pages": ["admin/overview", "admin/admin-navigation", "admin/collection-list", "admin/collection-board", "admin/collection-gallery", "admin/collection-calendar", "admin/collection-timeline", "admin/record-panel"]},
+              { "group": "Admin", "expanded": false, "pages": ["admin/overview", "admin/admin-navigation", "admin/collection-list", "admin/collection-board", "admin/collection-gallery", "admin/collection-calendar", "admin/collection-timeline", "admin/record-panel", "admin/mobile"]},
               { "group": "Authentication", "expanded": false, "pages": ["authentication/overview", "authentication/sign-in", "authentication/operations", "authentication/jwt", "authentication/cookies", "authentication/email", "authentication/api-keys", "authentication/token-data", "authentication/custom-strategies"]},
               { "group": "Upload", "expanded": false, "pages": ["upload/overview", "upload/storage-adapters", "upload/files"]},
               { "group": "Jobs Queue", "expanded": false, "pages": ["jobs-queue/overview", "jobs-queue/tasks", "jobs-queue/workflows", "jobs-queue/queues", "jobs-queue/schedules", "jobs-queue/waits", "jobs-queue/workers"]},
@@ -203,7 +203,7 @@
               { "group": "Live Preview", "expanded": false, "pages": ["live-preview/overview", "live-preview/frontend", "live-preview/server", "live-preview/client"]},
               { "group": "AI & Agents", "expanded": false, "pages": ["ai/overview", "agents/overview", "mcp/overview"]},
               { "group": "AI Chat", "expanded": false, "pages": ["chat/overview", "chat/questions", "chat/tool-approval", "chat/turns", "chat/manifest", "chat/training-data", "chat/ui-installation", "chat/ui-provider", "chat/ui-chat", "chat/ui-theming", "chat/ui-registries", "chat/side-panel", "chat/artifacts", "chat/build-your-own-panel", "chat/ui-custom-shell"]},
-              { "group": "Pieces", "expanded": false, "pages": ["pieces/overview", "pieces/index", "connections/overview", "pieces/triggers", "pieces/web-search", "pieces/slack", "pieces/discord", "pieces/teams", "pieces/microsoft-outlook", "pieces/telegram", "pieces/github", "pieces/asana", "pieces/jira", "pieces/linear", "pieces/zendesk", "pieces/salesforce", "pieces/openai", "pieces/channel-questions"]}
+              { "group": "Pieces", "expanded": false, "pages": ["pieces/overview", "pieces/index", "connections/overview", "pieces/triggers", "pieces/web-search", "pieces/slack", "pieces/discord", "pieces/teams", "pieces/microsoft-outlook", "pieces/telegram", "pieces/github", "pieces/gitlab", "pieces/asana", "pieces/jira", "pieces/linear", "pieces/zendesk", "pieces/salesforce", "pieces/openai", "pieces/channel-questions"]}
             ]
           },
           {

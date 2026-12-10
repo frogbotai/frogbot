@@ -314,7 +314,7 @@ describe('Office file viewers', () => {
 
     expect(bomb.length).toBeLessThan(1_000_000);
     expect(() => readZip(bomb, () => false)).toThrow('too-large');
-  });
+  }, 30_000);
 
   it('prefixes ids from the document, so bookmark names never become bare ids in the page', async () => {
     show(

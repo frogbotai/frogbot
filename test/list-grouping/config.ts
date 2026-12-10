@@ -7,7 +7,7 @@ const Items: CollectionConfig = {
   access: openAccess,
   admin: {
     useAsTitle: 'title',
-    views: [{ type: 'list', searchableFields: ['title', 'guarded'] }],
+    views: [{ type: 'list' }],
   },
   fields: [
     { name: 'title', type: 'text' },

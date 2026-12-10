@@ -6,6 +6,7 @@
       "@payloadcms/richtext-lexical": [
         "../packages/richtext-lexical/node_modules/@payloadcms/richtext-lexical"
       ],
+      "chat": ["../packages/frogbot/node_modules/chat"],
       "frogbot": ["../packages/frogbot/src/index.ts"],
       "frogbot/memory/testing": ["../packages/frogbot/src/exports/memory-testing.ts"],
       "frogbot/pieces/test": ["../packages/frogbot/src/exports/pieces-test.ts"],

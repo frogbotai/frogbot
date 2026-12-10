@@ -1,3 +1,4 @@
+import { createTelegramAdapter } from '@chat-adapter/telegram';
 import { definePiece, type PieceChannel, type PieceWebhook } from 'frogbot/pieces';
 import type { z } from 'zod';
 
@@ -22,7 +23,6 @@ import {
   sendTextMessage,
   unpinMessage,
 } from './actions/index.js';
-import { createFrogBotTelegramAdapter } from './adapter.js';
 import { createTelegramBotClient, type TelegramBotClient } from './client.js';
 import { telegramBotAuth, telegramBotOptions } from './config.js';
 import { telegramQuestions } from './questions/index.js';
@@ -66,7 +66,7 @@ const telegramBotChannel = {
       throw new Error('Telegram channels require a webhookSecret option.');
     }
 
-    return createFrogBotTelegramAdapter({
+    return createTelegramAdapter({
       botToken: auth.botToken,
       secretToken: options.webhookSecret,
       userName: options.botUsername,
