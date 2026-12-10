@@ -189,7 +189,7 @@ new DefaultChatTransport({
 })
 ```
 
-While a turn runs, FrogBot keeps its reply's parts in the hidden `frogbot-chat-turn-events` collection, written in batches every quarter second, at most 16 KiB, and at each tool call, step and end. Only the instance that holds the turn writes, so a turn whose lease another instance took over writes nothing more. The log is kept while the reply is `running` or `awaiting`, and deleted 30 seconds after the turn goes `idle`.
+While a turn runs, FrogBot keeps its reply's parts in the hidden `frogbot-chat-turn-events` collection, written in batches every quarter second, at most 16 KiB, and at each tool call, step and end. Only the instance that holds the turn writes, so a turn whose lease another instance took over writes nothing more. The log is kept while the reply is `running` or `awaiting`, deleted 30 seconds after the turn goes `idle`, and deleted with its chat.
 
 ## Retry a send
 
