@@ -652,6 +652,7 @@ test.describe('tasks columns', () => {
   }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto('/collections/tasks');
+
     await expect(
       page.locator('.fb-list-grid tbody .fb-list-done:not(:empty)').first(),
     ).toBeVisible();
@@ -714,6 +715,54 @@ test.describe('tasks columns', () => {
       );
 
     expect(spills).toEqual([]);
+  });
+
+  test('a row open in the panel draws one tint across its frozen and plain cells', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto(`/collections/tasks?search=${encodeURIComponent(long.slice(0, 40))}`);
+
+    const row = page.locator('.fb-list-grid tbody tr', { hasText: long.slice(0, 40) });
+
+    await row.locator('td.cell-title').getByRole('link').first().click();
+    await expect(row).toHaveAttribute('data-selected', '');
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+    await page.mouse.move(5, 890);
+
+    const image = (await row.screenshot({ animations: 'disabled', scale: 'css' })).toString(
+      'base64',
+    );
+
+    const colors = await row.evaluate(async (element, png) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${png}`)).blob(),
+      );
+
+      const canvas = document.createElement('canvas');
+
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+
+      const context = canvas.getContext('2d')!;
+
+      context.drawImage(bitmap, 0, 0);
+
+      const origin = element.getBoundingClientRect();
+      const corner = (selector: string) => {
+        const box = element.querySelector(selector)!.getBoundingClientRect();
+        const x = Math.round(box.right - origin.left - 4);
+        const y = Math.round(box.bottom - origin.top - 4);
+
+        return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+      };
+
+      return { frozen: corner('td.cell-_select'), plain: corner('td.cell-status') };
+    }, image);
+
+    for (const [index, channel] of colors.frozen.entries()) {
+      expect(Math.abs(channel - colors.plain[index])).toBeLessThanOrEqual(2);
+    }
   });
 
   test('marks rows with the priority color, and grouping keeps the column widths', async ({
