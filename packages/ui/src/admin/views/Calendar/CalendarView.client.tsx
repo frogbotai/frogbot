@@ -420,6 +420,7 @@ export function CalendarViewClient({
     defaultDuration: defaultDuration ?? DEFAULT_DURATION,
     end,
     endDateOnly,
+    field: cardColumns[0],
     filter,
     formatDate: when,
     normalizeRow,
@@ -461,6 +462,7 @@ export function CalendarViewClient({
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
             events={events}
+            failed={records.status === 'error'}
             loading={states.loading}
             mode={mode}
             modeLabels={getModeLabels(t)}

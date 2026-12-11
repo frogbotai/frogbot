@@ -26,6 +26,7 @@
 
   .fb-record__done-icon {
     color: var(--color-icon-success);
+    display: inline-block;
     flex: none;
     vertical-align: -3px;
   }

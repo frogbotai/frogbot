@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslation } from '@payloadcms/ui';
+import type { Column } from 'payload';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { getPath, mergePaths, setPath } from '../cells.js';
@@ -12,6 +13,7 @@ import {
 } from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
+import { BarField } from '../Timeline/BarHoverCard.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { TrayDragPill, UnscheduledButton, UnscheduledTray } from './UnscheduledTray.js';
 import { type TrayDrag, useTrayDrag } from './useTrayDrag.js';
@@ -37,19 +39,19 @@ export type ScheduleRow = { end?: string; id: string; start?: string };
  * the tray. A record dated or deleted in the record panel leaves the tray. With `autoOpen`, the tray opens itself once per person and view when nothing in range
  * has a date but undated records match.
  */
-export function useScheduleTray<T extends ScheduleRow>({
+export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>({
   apply,
   autoOpen,
   canUpdate,
   collectionSlug,
   end,
+  field,
   filter,
   formatDate,
   groupOf,
   groups,
   locate,
   normalizeRow,
-  renderAside,
   searchIndex,
   setRows,
   sort,
@@ -63,13 +65,14 @@ export function useScheduleTray<T extends ScheduleRow>({
   canUpdate: boolean;
   collectionSlug: string;
   end?: string;
+  /** The first card field, drawn at the end of each row as a timeline bar draws it (116, 308). */
+  field?: Pick<Column, 'accessor' | 'field'>;
   filter?: Record<string, unknown>;
   formatDate: (value: string) => string;
   groupOf?: (row: T) => string;
   groups?: { key: string; label?: ReactNode; name?: string }[];
   locate: (drag: TrayDrag, item: T) => ScheduleTarget | undefined;
   normalizeRow: (doc: Record<string, unknown>) => T;
-  renderAside?: (row: T) => ReactNode;
   searchIndex?: string;
   setRows: (update: (rows: T[]) => T[]) => void;
   sort?: string;
@@ -228,7 +231,20 @@ export function useScheduleTray<T extends ScheduleRow>({
           );
         }}
         onPress={(row, pointer) => drag.press(row.id, titleOf(row), pointer)}
-        renderAside={renderAside}
+        renderAside={
+          field
+            ? (row) =>
+                isEmptyValue(getPath(row, field.accessor)) ? null : (
+                  <BarField
+                    collectionSlug={collectionSlug}
+                    field={field.field}
+                    row={row}
+                    size={18}
+                    value={getPath(row, field.accessor)}
+                  />
+                )
+            : undefined
+        }
         rows={tray.rows}
         title="Unscheduled"
         titleOf={titleOf}

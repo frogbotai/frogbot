@@ -158,11 +158,13 @@ export function BarHoverCard({
                 {getTranslation(('label' in field ? field.label : undefined) || accessor, i18n)}
               </dt>
               <dd>
-                <BarField
+                <FieldCell
+                  cellData={getPath(row, accessor)}
                   collectionSlug={collectionSlug}
                   field={field}
-                  row={row}
-                  value={getPath(row, accessor)}
+                  link={false}
+                  rowData={row}
+                  viewType="list"
                 />
               </dd>
             </div>
