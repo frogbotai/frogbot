@@ -244,7 +244,12 @@ test.describe('the task panel', () => {
     ]);
     await expect(row(page, 'startDate').locator('#field-startDate')).toHaveText('Jun 11');
     await expect(row(page, 'dueDate').locator('#field-dueDate')).toHaveText('Jun 17');
-    await expect(panel(page).locator('.relationship--single-value__drawer-toggler')).toHaveCount(0);
+    await expect(
+      panel(page).locator('.relationship--single-value__drawer-toggler:not(.fb-panel-open)'),
+    ).toHaveCount(0);
+    await expect(
+      row(page, 'assignee').locator('.relationship--single-value__drawer-toggler'),
+    ).toHaveCount(0);
     await expect(
       panel(page).locator(
         ':is(#field-parent, #field-number, #field-key, #field-startDate, .file-field__upload):visible',
@@ -297,6 +302,30 @@ test.describe('the task panel', () => {
     await back.click();
     await expect(title(page)).toHaveValue('Design the pricing page');
     expect(errors).toEqual([]);
+  });
+
+  test('the Project chip’s arrow opens the project over the task, and Back returns', async ({
+    page,
+  }) => {
+    const task = await findTask(page, 'Design the pricing page');
+
+    await openTask(page, task.id, 'Design the pricing page');
+    await row(page, 'project').hover();
+
+    const open = row(page, 'project').getByRole('button', { name: 'Open Website relaunch' });
+
+    await expect(open).toBeVisible();
+    await expect(open).toHaveClass(/fb-panel-open/);
+    await expect(open.locator('svg')).toBeHidden();
+
+    await open.click();
+    await expect(title(page)).toHaveValue('Website relaunch');
+
+    const back = bar(page).getByRole('button', { name: 'Back to Design the pricing page' });
+
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(title(page)).toHaveValue('Design the pricing page');
   });
 
   test('a subtask opened from the list links back to its parent, with no Project row', async ({

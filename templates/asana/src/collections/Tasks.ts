@@ -59,7 +59,6 @@ export const Tasks: CollectionConfig = {
       relationTo: 'projects',
       required: true,
       admin: {
-        allowEdit: false,
         condition: (data) => !data?.parent,
         placeholder: 'No project',
       },
