@@ -282,7 +282,7 @@ export function withDrive(
   ]);
 
   const hooks = collection.hooks ?? {};
-  const access = driveAccess(runtime, collection.access, kind);
+  const access = driveAccess(runtime, collection.access);
 
   runtime.access[kind] = access;
 
