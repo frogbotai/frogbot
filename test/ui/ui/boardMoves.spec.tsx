@@ -263,3 +263,46 @@ describe('BoardView: column counts while moves save', () => {
     expect(counts(container)).toEqual({ doing: '1', review: '2', todo: '0' });
   });
 });
+
+describe('BoardView: count refreshes with no network', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves no unhandled rejection when a drop, a card save or a panel event cannot reach the server', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    const fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+
+    process.on('unhandledRejection', onUnhandled);
+    vi.stubGlobal('fetch', fetch);
+
+    const { container } = renderBoard();
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+
+    const alpha = state.board!.rows.find((row) => row.id === 'a')!;
+    let move: Promise<void> | undefined;
+
+    act(() => {
+      move = state.board!.onMove({ from: 'string:todo', row: alpha, to: 'string:doing' });
+    });
+
+    await act(async () => {
+      state.saves[0].reject(new TypeError('Failed to fetch'));
+      await move?.catch(() => undefined);
+    });
+
+    act(() => state.onSave!({ ...alpha, title: 'Alpha 2' }));
+    act(() => state.onPanelEvent!({ doc: alpha, operation: 'update', type: 'saved' }));
+    act(() => state.onPanelEvent!({ id: 'b', type: 'deleted' }));
+
+    await waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(5));
+    await act(() => new Promise((resolve) => setImmediate(resolve)));
+
+    process.off('unhandledRejection', onUnhandled);
+
+    expect(container.querySelectorAll('output')).toHaveLength(3);
+    expect(unhandled).toEqual([]);
+  });
+});
