@@ -1,3 +1,5 @@
+import { getFieldKind } from '../../../fields/kind.js';
+
 /** A list's row height step, saved per user per view. */
 export const ROW_HEIGHTS = ['compact', 'default', 'tall'] as const;
 
@@ -52,10 +54,7 @@ const TYPE_WIDTHS: Record<string, number> = {
 
 /** The parts of a field its default column width depends on. */
 export type WidthField = {
-  admin?: {
-    custom?: { frogbot?: { kind?: { type?: unknown } } };
-    date?: { pickerAppearance?: string };
-  };
+  admin?: { date?: { pickerAppearance?: string } };
   hasMany?: boolean;
   maxLength?: number;
   name?: string;
@@ -76,7 +75,7 @@ export function defaultColumnWidth(
   if (!field) return 160;
   if (
     field.name === 'id' ||
-    field.admin?.custom?.frogbot?.kind?.type === 'autonumberKey' ||
+    getFieldKind(field)?.type === 'autonumberKey' ||
     (field.type === 'text' && (field.maxLength ?? Infinity) <= 16)
   ) {
     return 96;
