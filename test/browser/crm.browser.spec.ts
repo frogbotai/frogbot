@@ -97,3 +97,41 @@ test('shoots the tasks board and list with the record panel open, with no errors
 
   expect(errors).toEqual([]);
 });
+
+async function resetBoardPreferences(page: Page, slug: string) {
+  for (const key of [
+    `frogbot:collection-view:${slug}`,
+    `collection-${slug}`,
+    `collection-${slug}-view-board`,
+  ]) {
+    await page.request.delete(`/api/payload-preferences/${key}`);
+  }
+}
+
+test('folds card facts into "+N" once relationship names arrive, instead of cutting them', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await resetBoardPreferences(page, 'deals');
+  await page.goto('/collections/deals/board');
+  await page.locator('.fb-card__meta').first().waitFor();
+
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const rows = [...document.querySelectorAll<HTMLElement>('.fb-card__meta')];
+          const folded = (row: HTMLElement) => row.querySelector('.fb-card__meta-more') !== null;
+
+          return {
+            cut: rows.filter((row) => row.scrollWidth > row.clientWidth + 1 && !folded(row)).length,
+            folded: rows.some(folded),
+            loading: rows.some((row) => /Loading/.test(row.textContent ?? '')),
+          };
+        }),
+      { timeout: 10_000 },
+    )
+    .toEqual({ cut: 0, folded: true, loading: false });
+
+  await resetBoardPreferences(page, 'deals');
+});
