@@ -133,6 +133,7 @@ export const Tasks: CollectionConfig = {
       collection: 'tasks',
       on: 'parent',
       defaultSort: 'createdAt',
+      where: { deletedAt: { exists: false } },
     },
     {
       name: 'attachments',

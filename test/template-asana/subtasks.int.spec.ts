@@ -93,6 +93,28 @@ describe('asana template subtasks', () => {
     expect(after).toMatchObject({ completed: true, parent: parent.id, project: web.id });
   });
 
+  it('drops a trashed subtask from its parent’s subtasks join and brings it back on restore', async () => {
+    const web = await project('WEB');
+    const parent = await task({ title: 'Pricing page', project: web.id });
+    const kept = await task({ title: 'Copy', parent: parent.id });
+    const gone = await task({ title: 'FAQ', parent: parent.id });
+    const ids = async () => {
+      const doc = (await read(parent.id)) as { subtasks?: { docs?: unknown[] } };
+
+      return (doc.subtasks?.docs ?? []).map((entry) =>
+        entry !== null && typeof entry === 'object' ? (entry as Task).id : entry,
+      );
+    };
+
+    await trash(gone.id);
+
+    expect(await ids()).toEqual([kept.id]);
+
+    await restore(gone.id);
+
+    expect(await ids()).toEqual([kept.id, gone.id]);
+  });
+
   it('refuses a trashed task as a new parent', async () => {
     const web = await project('WEB');
     const trashed = await task({ title: 'Pricing page', project: web.id });
