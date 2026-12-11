@@ -1187,4 +1187,24 @@ test.describe('the tasks timeline', () => {
 
     await expect(assignee).toHaveText('Browser Tester');
   });
+
+  test('phone header ticks are at least 12px, and desktop keeps 11px', async ({ page }) => {
+    const sizes = () =>
+      page
+        .locator('.frog-timeline__tick')
+        .evaluateAll((ticks) => [...new Set(ticks.map((tick) => getComputedStyle(tick).fontSize))]);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    for (const mode of ['day', 'week']) {
+      await page.goto(timelineUrl(mode));
+      await expect(page.locator('.frog-timeline__tick').first()).toBeVisible();
+      expect(await sizes(), mode).toEqual(['12px']);
+    }
+
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(timelineUrl());
+    await expect(page.locator('.frog-timeline__tick').first()).toBeVisible();
+    expect(await sizes()).toEqual(['11px']);
+  });
 });
