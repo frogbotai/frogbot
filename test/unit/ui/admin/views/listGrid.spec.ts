@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { autonumberKeyField } from '../../../../../packages/frogbot/src/fields/baseFields/autonumber/key.js';
 import {
   dateValue,
   parseDateInput,
@@ -143,6 +144,12 @@ describe('column widths by field type', () => {
     expect(defaultColumnWidth({ type: 'email' })).toBe(200);
     expect(defaultColumnWidth({ type: 'json' })).toBe(160);
     expect(defaultColumnWidth(undefined)).toBe(160);
+  });
+
+  it('gives an autonumber key the short key-like width', () => {
+    const key = autonumberKeyField({ name: 'key', number: 'number', prefix: 'project.prefix' });
+
+    expect(defaultColumnWidth(key)).toBe(96);
   });
 
   it('gives the title the spare room up to 480 pixels, unless someone resized it', () => {
