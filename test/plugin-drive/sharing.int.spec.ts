@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
 import { canRead, type DriveUser, file, folder, runJobs, share, signUp } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -362,7 +363,10 @@ describe('Drive sharing', () => {
       );
 
     const unreadable = await preview(hidden.id);
-    const missing = await preview(999_999);
+    const missing = await preview(
+      getCurrentDatabaseAdapter() === 'mongodb' ? '0123456789abcdef01234567' : 999_999,
+    );
+
     const notEditable = await preview(viewOnly.id);
 
     expect(unreadable.body.gains).toBeUndefined();
