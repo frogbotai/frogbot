@@ -192,6 +192,41 @@ describe('NavShell', () => {
     hostToggle.remove();
   });
 
+  it('leaves focus alone when a saved open drawer closes as the page loads on a phone', () => {
+    isMobile = true;
+
+    const hostToggle = document.createElement('button');
+    const focus = HTMLElement.prototype.focus;
+
+    document.body.append(hostToggle);
+
+    const hidden = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (!this.closest('.fb-nav-shell:not([data-nav-hydrated])')) focus.call(this, options);
+    });
+
+    function Host() {
+      const [open, setOpen] = useState(true);
+
+      return (
+        <NavAdapterProvider drawer={{ hydrated: false, open, setOpen, toggle: () => hostToggle }}>
+          <NavShell homePath="/" navItems={[{ label: 'Providers', path: '/providers' }]} />
+        </NavAdapterProvider>
+      );
+    }
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    render(<Host />);
+
+    expect(shell().dataset.navState).toBe('mobile-nav-closed');
+    expect(document.activeElement).toBe(document.body);
+
+    hidden.mockRestore();
+    hostToggle.remove();
+  });
+
   it('leaves the mobile toggle to a host that owns the drawer', () => {
     isMobile = true;
     const setOpen = vi.fn();

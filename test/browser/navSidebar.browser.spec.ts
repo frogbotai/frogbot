@@ -143,6 +143,14 @@ test.describe('phone drawer (614)', () => {
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-open');
   }
 
+  test('focuses nothing on load with the sidebar saved open', async ({ page }) => {
+    await open(page, tasksPath);
+    await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
+
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await expect(headerToggle(page)).not.toBeFocused();
+  });
+
   test('opens as a 272px modal and focuses the first nav link', async ({ page }) => {
     await openDrawer(page);
 
