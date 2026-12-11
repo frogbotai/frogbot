@@ -272,7 +272,7 @@ Custom views own their content, so they save no setup and have no reset.
 
 View entries are plain, serializable data: `filter` is a `Where` object and React lives only in `components`. `access` is the one function a view takes.
 
-Startup checks every view entry, which catches what TypeScript can't in a JavaScript config or behind a cast: unknown view types, unknown keys and component slots (with the closest name, such as `gropBy` → `groupBy`), retired keys (`scales`, `searchableFields`) with what replaced them, modes, `defaultFields` names, page sizes, board and timeline `collapsed` values and `admin.panel.hidden` names. In development a problem stops startup; in production it is logged as a warning, and a view with an unknown type is left out.
+Startup checks every view entry, which catches what TypeScript can't in a JavaScript config or behind a cast: unknown view types, unknown keys and component slots (with the closest name, such as `gropBy` → `groupBy`), retired keys (`scales`, `searchableFields`) with what replaced them, modes, calendar `workHours`, `defaultFields` names, page sizes, board and timeline `collapsed` values and `admin.panel.hidden` names. In development a problem stops startup; in production it is logged as a warning, and a view with an unknown type is left out.
 
 ```ts
 import type { CollectionConfig } from 'frogbot'
@@ -489,7 +489,7 @@ export const Companies: CollectionConfig = {
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`. |
 | `snap` | `number` | No; `30` | Minute interval used when creating, moving, or resizing events. |
 | `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160). Hours still grow to fill a tall screen, and each person can zoom from here. |
-| `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone. Week and day shade the hours outside them and open at `start` when today isn't shown. |
+| `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone. Week and day shade the hours outside them and open at `start` when today isn't shown. Both are hours from 0 to 24, with `start` before `end`; startup checks it. |
 | `components` | `ViewComponents & CalendarComponents` | No | Adds shared shell slots and calendar-specific components. |
 
 **Calendar components**

@@ -282,9 +282,26 @@ function checkModes(view: View, problems: string[], prefix: string) {
 function checkTiming(view: View, problems: string[], prefix: string) {
   if (view.type !== 'calendar') return;
 
-  const { defaultDuration, snap } = view as { defaultDuration?: unknown; snap?: unknown };
+  const { defaultDuration, snap, workHours } = view as {
+    defaultDuration?: unknown;
+    snap?: unknown;
+    workHours?: { end?: unknown; start?: unknown };
+  };
+
   const isMinutes = (value: unknown, least: number) =>
     Number.isInteger(value) && (value as number) >= least;
+
+  const isHour = (value: unknown): value is number =>
+    typeof value === 'number' && value >= 0 && value <= 24;
+
+  if (
+    workHours !== undefined &&
+    !(isHour(workHours?.start) && isHour(workHours.end) && workHours.start < workHours.end)
+  ) {
+    problems.push(
+      `${prefix} has workHours ${JSON.stringify(workHours)}; use hours from 0 to 24, with start before end.`,
+    );
+  }
 
   if (snap !== undefined && !isMinutes(snap, 1)) {
     problems.push(
@@ -454,7 +471,7 @@ export function isKnownViewType(type: unknown): type is CollectionView['type'] {
 
 /**
  * The problems in a collection's view and panel config that TypeScript can't catch in a JS config
- * or a cast: unknown view types, unknown and retired keys, modes, field names, page sizes, collapsed columns and panel
+ * or a cast: unknown view types, unknown and retired keys, modes, work hours, field names, page sizes, collapsed columns and panel
  * fields, each with a "Did you mean" where one is close.
  */
 export function findViewConfigProblems(

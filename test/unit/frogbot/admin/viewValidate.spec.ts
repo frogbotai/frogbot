@@ -53,6 +53,28 @@ describe('view config validation', () => {
     ]);
   });
 
+  it('wants workHours to start before they end, within the day', () => {
+    for (const workHours of [
+      { start: 18, end: 9 },
+      { start: 9, end: 9 },
+      { start: -1, end: 17 },
+      { start: 9, end: 25 },
+      { start: '9', end: 17 },
+      { start: 9 },
+    ]) {
+      expect(problems({ type: 'calendar', start: 'due', workHours })).toEqual([
+        `[frogbot] Collection "tasks" calendar view "calendar" has workHours ${JSON.stringify(workHours)}; use hours from 0 to 24, with start before end.`,
+      ]);
+    }
+
+    expect(
+      problems({ type: 'calendar', start: 'due', workHours: { start: 9, end: 17.5 } }),
+    ).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', workHours: { start: 0, end: 24 } })).toEqual(
+      [],
+    );
+  });
+
   it('accepts a valid view of every type', () => {
     expect(problems({ type: 'list', defaultFields: ['title', 'status'], summary: {} })).toEqual([]);
     expect(
