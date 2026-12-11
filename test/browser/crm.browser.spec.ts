@@ -351,4 +351,17 @@ test.describe('the calendar', () => {
 
     await expect.poll(() => readStart(fromGrid)).toBe(la(1, 15));
   });
+
+  test('the month "+N more" list shows no time on a multi-day item', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(calendarUrl('activities', 'month'));
+    await page.locator('.frog-calendar__more').first().click();
+
+    const list = page.locator('.frog-calendar__more-list');
+    const campaign = list.locator('[data-record-title="Summer outreach campaign"]');
+
+    await expect(campaign).toBeVisible();
+    await expect(campaign.locator('.collection-calendar__time')).toHaveCount(0);
+    await expect(list.locator('.collection-calendar__time').first()).toBeVisible();
+  });
 });

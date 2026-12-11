@@ -46,6 +46,7 @@ import { useGridEdges } from './useGridEdges.js';
 import { useNow } from './useNow.js';
 
 const DEFAULT_ROW_PX = 96;
+const BAR: CalendarEventLayout = { variant: 'bar' };
 const LINE: CalendarEventLayout = { variant: 'line' };
 
 function dayLabel(date: Date, locale: string, timeZone: string) {
@@ -331,7 +332,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                         )}
                         heading={dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
                         key={key}
-                        layout={LINE}
+                        layout={(event) => (isBar(event) ? BAR : LINE)}
                         onOpenDay={() => calendar.openDay(key)}
                         renderEvent={props.renderEvent}
                         style={{
