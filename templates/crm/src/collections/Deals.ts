@@ -55,7 +55,7 @@ export const Deals: CollectionConfig = {
       name: 'closeDate',
       type: 'date',
       admin: {
-        date: { pickerAppearance: 'dayOnly', displayFormat: 'MMM d, yyyy' },
+        date: { pickerAppearance: 'dayOnly' },
       },
     },
     {

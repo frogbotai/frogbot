@@ -26,6 +26,15 @@ const views = [
 
 test.use({ timezoneId });
 
+const createdTasks: number[] = [];
+const createdDeals: number[] = [];
+
+test.afterEach(async ({ page }) => {
+  for (const id of createdTasks.splice(0)) await page.request.delete(`/api/tasks/${id}`);
+
+  for (const id of createdDeals.splice(0)) await page.request.delete(`/api/deals/${id}`);
+});
+
 function watchErrors(page: Page) {
   const errors: string[] = [];
 
@@ -96,4 +105,69 @@ test('shoots the tasks board and list with the record panel open, with no errors
   }
 
   expect(errors).toEqual([]);
+});
+
+function dayThisYear() {
+  const now = new Date();
+  const day = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + (now.getUTCMonth() < 6 ? 1 : -1), 15, 12),
+  );
+
+  return {
+    stored: day.toISOString(),
+    text: new Intl.DateTimeFormat('en-US', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(day),
+  };
+}
+
+async function create<T extends { id: number }>(
+  page: Page,
+  collection: 'deals' | 'tasks',
+  data: Record<string, unknown>,
+) {
+  const response = await page.request.post(`/api/${collection}`, { data });
+  expect(response.ok()).toBe(true);
+  const { doc } = (await response.json()) as { doc: T };
+  (collection === 'deals' ? createdDeals : createdTasks).push(doc.id);
+
+  return doc;
+}
+
+test('task and deal dates read short, with no year, in every view', async ({ page }) => {
+  const due = dayThisYear();
+  const task = await create(page, 'tasks', { dueDate: due.stored, title: 'Short date task' });
+  const deal = await create(page, 'deals', {
+    closeDate: due.stored,
+    name: 'Short date deal',
+    stage: 'proposal',
+  });
+
+  const taskFilter = `where[title][equals]=${encodeURIComponent('Short date task')}`;
+
+  await page.goto(`/collections/tasks/board?${taskFilter}`);
+  await expect(page.locator('.frog-board__card .fb-card__date')).toHaveText(due.text);
+
+  await page.goto(`/collections/tasks?${taskFilter}`);
+  await expect(page.locator('td.cell-dueDate')).toHaveText(due.text);
+
+  await page.goto(`/collections/tasks?${taskFilter}&record=${task.id}`);
+  await expect(page.locator('.fb-record-panel #field-dueDate')).toHaveText(due.text);
+
+  await page.goto(`/collections/tasks/${task.id}`);
+  await expect(page.locator('#field-dueDate input')).toHaveValue(due.text);
+
+  await page.goto(
+    `/collections/deals/board?where[name][equals]=${encodeURIComponent('Short date deal')}`,
+  );
+
+  await expect(page.locator('.frog-board__card .fb-card__meta')).toContainText(due.text);
+  await expect(page.locator('.frog-board__card .fb-card__meta')).not.toContainText(
+    String(new Date().getUTCFullYear()),
+  );
+
+  await page.goto(`/collections/deals/${deal.id}`);
+  await expect(page.locator('#field-closeDate input')).toHaveValue(due.text);
 });

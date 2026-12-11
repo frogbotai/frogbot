@@ -81,7 +81,7 @@ export const Tasks: CollectionConfig = {
       name: 'dueDate',
       type: 'date',
       admin: {
-        date: { pickerAppearance: 'dayOnly', displayFormat: 'MMM d, yyyy' },
+        date: { pickerAppearance: 'dayOnly' },
       },
     },
     {
