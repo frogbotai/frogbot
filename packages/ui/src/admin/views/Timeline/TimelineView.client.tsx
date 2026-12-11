@@ -47,6 +47,7 @@ import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
+import { timelineUndoTarget } from '../undo/undoTarget.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { toggleBand } from './bands.js';
@@ -403,11 +404,7 @@ export function TimelineViewClient({
 
       apply(doc);
 
-      const moved = normalizeRow(doc);
-      const target =
-        moved.start && moved.end && moved.end !== moved.start
-          ? `${formatDate(moved.start)} – ${formatDate(moved.end)}`
-          : formatDate(moved.start ?? moved.end ?? '');
+      const target = timelineUndoTarget(normalizeRow(doc), { locale: i18n.language, timeZone });
 
       undo.offer({
         changes: [
