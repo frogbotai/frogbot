@@ -8,7 +8,6 @@ import {
   getAgentAuthorizations,
   getAgentManifest,
   hasAgentAccess,
-  listAgentPages,
   listAgents,
 } from '../../../../packages/frogbot/src/agents/service.js';
 import type {
@@ -367,13 +366,14 @@ describe('agent service', () => {
       allowed: [OPENAI_TEST],
     });
 
-    await expect(listAgentPages({ req })).resolves.toEqual([
-      {
-        slug: 'support',
-        label: 'Support',
-        profile: { name: 'Support', description: 'Answers.', starters: ['Hi'] },
-      },
-      { slug: 'primary', label: 'primary' },
+    await expect(listAgents({ req, pages: true })).resolves.toEqual([
+      { slug: 'support', profile: { name: 'Support', description: 'Answers.', starters: ['Hi'] } },
+      { slug: 'primary' },
+    ]);
+    expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual([
+      'support',
+      'primary',
+      'off',
     ]);
   });
 

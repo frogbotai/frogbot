@@ -1,5 +1,5 @@
 import { getCachedFrogBot } from 'frogbot';
-import { attachRegisteredFrogBot, listAgentPages, PERSON_CHATS } from 'frogbot/internal';
+import { attachRegisteredFrogBot, listAgents, PERSON_CHATS } from 'frogbot/internal';
 import type { PayloadRequest, ServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
@@ -28,7 +28,7 @@ export async function AgentsSection({ params, payload, req }: AgentsSectionProps
 
   if (!chat?.enabled || !req?.user || !payload) return null;
 
-  const pages = await listAgentPages({ req: attachRegisteredFrogBot(req) });
+  const pages = await listAgents({ pages: true, req: attachRegisteredFrogBot(req) });
 
   if (pages.length === 0) return null;
 
@@ -55,9 +55,9 @@ export async function AgentsSection({ params, payload, req }: AgentsSectionProps
     }));
   }
 
-  const agents: AgentsSectionLink[] = pages.map(({ label, profile, slug }) => ({
+  const agents: AgentsSectionLink[] = pages.map(({ profile, slug }) => ({
     slug,
-    label,
+    label: profile?.name ?? slug,
     path: formatAdminURL({ adminRoute, path: `/agents/${encodeURIComponent(slug)}` }),
     ...(profile?.avatar ? { avatar: profile.avatar } : {}),
   }));

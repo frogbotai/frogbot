@@ -3,7 +3,7 @@ import type { PayloadRequest, ServerProps } from 'payload';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const find = vi.fn();
-const listAgentPages = vi.fn();
+const listAgents = vi.fn();
 let pathname = '/control';
 const push = vi.fn();
 
@@ -26,7 +26,7 @@ vi.mock('frogbot', () => ({
 
 vi.mock('frogbot/internal', () => ({
   attachRegisteredFrogBot: (req: unknown) => req,
-  listAgentPages: (args: unknown) => listAgentPages(args),
+  listAgents: (args: unknown) => listAgents(args),
   PERSON_CHATS: { kind: { not_equals: 'consult' } },
 }));
 
@@ -40,8 +40,8 @@ import { AgentsSection } from '../../../../../../packages/ui/src/admin/elements/
 import { NavAdapterProvider } from '../../../../../../packages/ui/src/nav/adapter';
 
 const pages = [
-  { slug: 'questioner', label: 'Questioner agent', profile: { avatar: '/q.png' } },
-  { slug: 'searcher', label: 'Searcher agent' },
+  { slug: 'questioner', profile: { name: 'Questioner agent', avatar: '/q.png' } },
+  { slug: 'searcher', profile: { name: 'Searcher agent' } },
 ];
 
 function props(segments?: string[]): { req: PayloadRequest } & ServerProps {
@@ -67,8 +67,8 @@ function InNav({ children }: React.PropsWithChildren) {
 describe('AgentsSection', () => {
   beforeEach(() => {
     find.mockReset();
-    listAgentPages.mockReset();
-    listAgentPages.mockResolvedValue(pages);
+    listAgents.mockReset();
+    listAgents.mockResolvedValue(pages);
     pathname = '/control';
     push.mockReset();
 
@@ -89,6 +89,7 @@ describe('AgentsSection', () => {
       '/control/agents/searcher',
     );
     expect(find).not.toHaveBeenCalled();
+    expect(listAgents).toHaveBeenCalledWith(expect.objectContaining({ pages: true }));
     expect(screen.queryAllByRole('button', { name: 'Chat actions' })).toHaveLength(0);
   });
 
@@ -142,7 +143,7 @@ describe('AgentsSection', () => {
   });
 
   it('renders nothing when no agent has a page, or for a signed-out request', async () => {
-    listAgentPages.mockResolvedValueOnce([]);
+    listAgents.mockResolvedValueOnce([]);
 
     expect(await AgentsSection(props())).toBeNull();
 
