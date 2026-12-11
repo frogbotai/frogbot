@@ -225,6 +225,7 @@
   }
   .frog-calendar__event--compact {
     align-items: center;
+    container-type: inline-size;
     display: flex;
     padding-block: 0;
   }
@@ -345,6 +346,23 @@
     min-width: min(3em, 100%);
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* The time never shrinks: the title gives way down to nothing, and a time that still can't fit wraps out of sight whole (105 rule 3). */
+  .frog-calendar__event--compact .collection-calendar__line {
+    flex-wrap: wrap;
+    height: 16px;
+    overflow: hidden;
+  }
+  .frog-calendar__event--compact .collection-calendar__line .collection-calendar__title {
+    flex: 1 1 0;
+    max-width: max-content;
+    min-width: 0;
+  }
+  /* Chips under 60 px wide (44 px inside the 3 px and 1 px borders and 6 px padding) drop the time and keep the title. */
+  @container (width < 44px) {
+    .frog-calendar__event--compact .collection-calendar__time {
+      display: none;
+    }
   }
   .collection-calendar__time {
     color: var(--color-text-secondary);

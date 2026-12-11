@@ -6,7 +6,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { forgetViewSetup } from './__helpers/viewSetup';
 import { prepareView, shootView } from './__helpers/viewShots';
-import { timezoneId, todayDate } from './fixtures/crm/shared';
+import { la, timezoneId, todayDate } from './fixtures/crm/shared';
 
 const shots = path.join(path.dirname(fileURLToPath(import.meta.url)), 'test-results', 'crm-views');
 
@@ -100,6 +100,19 @@ test('shoots the tasks board and list with the record panel open, with no errors
 });
 
 test.describe('the calendar', () => {
+  const created: number[] = [];
+
+  const createActivity = async (page: Page, data: Record<string, unknown>) => {
+    const response = await page.request.post('/api/activities', { data });
+
+    expect(response.ok()).toBe(true);
+    const { doc } = (await response.json()) as { doc: { id: number } };
+
+    created.push(doc.id);
+
+    return doc;
+  };
+
   const calendarUrl = (collection: string, mode: string) =>
     `/collections/${collection}/calendar?mode=${mode}&date=${todayDate}`;
 
@@ -109,6 +122,8 @@ test.describe('the calendar', () => {
   });
 
   test.afterEach(async ({ page }) => {
+    for (const id of created.splice(0)) await page.request.delete(`/api/activities/${id}`);
+
     await forgetViewSetup(page, 'tasks', 'calendar');
     await forgetViewSetup(page, 'activities', 'calendar');
   });
@@ -138,5 +153,95 @@ test.describe('the calendar', () => {
         mode,
       ).toEqual([]);
     }
+  });
+
+  test('a short chip keeps its whole time from 60px wide, and drops it below that', async ({
+    page,
+  }) => {
+    const longTitle = 'Renewal terms review with the Kestrel procurement team';
+
+    await createActivity(page, {
+      end: la(3, 17, 45),
+      start: la(3, 17, 30),
+      title: 'Standup',
+      type: 'meeting',
+    });
+    await createActivity(page, {
+      end: la(3, 18),
+      start: la(3, 17, 45),
+      title: 'Quick sync',
+      type: 'meeting',
+    });
+
+    await createActivity(page, {
+      end: la(4, 6, 15),
+      start: la(4, 6),
+      title: longTitle,
+      type: 'meeting',
+    });
+
+    const chips = () =>
+      page.locator('.frog-calendar__event--compact').evaluateAll((elements) =>
+        elements.map((chip) => {
+          const box = chip.getBoundingClientRect();
+          const right = box.right - parseFloat(getComputedStyle(chip).borderRightWidth);
+          const time = chip.querySelector<HTMLElement>('.collection-calendar__time')!;
+          const title = chip.querySelector<HTMLElement>(
+            '.collection-calendar__line .collection-calendar__title',
+          )!;
+
+          const shown = time.getBoundingClientRect();
+          const hidden = !shown.width || shown.top >= box.bottom - 1;
+          const whole = shown.right <= right + 0.5 && time.scrollWidth === time.clientWidth;
+
+          return {
+            name: chip.querySelector('[data-record-title]')!.getAttribute('data-record-title')!,
+            time: hidden ? 'hidden' : whole ? 'whole' : 'cut',
+            titleShown: title.clientWidth,
+            titleTruncated: title.scrollWidth > title.clientWidth,
+            width: Math.round(box.width),
+          };
+        }),
+      );
+
+    const chip = async (name: string) => (await chips()).find((found) => found.name === name)!;
+
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.goto(calendarUrl('activities', 'week'));
+
+    await expect(
+      page.locator('.frog-calendar__event--compact [data-record-title="Standup"]'),
+    ).toBeVisible();
+
+    const folded = await chip('Standup');
+
+    expect(folded.width).toBeLessThan(60);
+    expect(folded).toMatchObject({ time: 'hidden' });
+    expect(folded.titleShown).toBeGreaterThan(0);
+    expect((await chips()).filter((found) => found.time === 'cut')).toEqual([]);
+
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(calendarUrl('activities', 'week'));
+
+    await expect(
+      page.locator('.frog-calendar__event--compact [data-record-title="Standup"]'),
+    ).toBeVisible();
+
+    const side = await chip('Standup');
+
+    expect(side.width).toBeGreaterThanOrEqual(60);
+    expect(side.time).toBe('whole');
+    expect(await chip(longTitle)).toMatchObject({ time: 'whole', titleTruncated: true });
+    expect((await chips()).filter((found) => found.time === 'cut')).toEqual([]);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/collections/activities/calendar?mode=week&date=${la(3, 12).slice(0, 10)}`);
+    await expect(page.locator('.frog-calendar__event--compact').first()).toBeVisible();
+
+    const phone = await chips();
+
+    expect(phone.filter((found) => found.time === 'cut')).toEqual([]);
+    expect(phone.filter((found) => found.width >= 60 && found.time !== 'whole')).toEqual([]);
+    expect(phone.filter((found) => found.width < 60 && found.time !== 'hidden')).toEqual([]);
   });
 });
