@@ -179,6 +179,8 @@ test('keeps the phone Undo button 32 px tall with a 44 px tap area inside its to
 
   const [task] = ((await found.json()) as { docs: Array<{ id: number }> }).docs;
 
+  await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: false } });
+
   await page.goto(`/collections/tasks/board?record=${task.id}`);
   await page.locator('.fb-record-panel-header__complete', { hasText: 'Mark complete' }).click();
 
@@ -187,8 +189,17 @@ test('keeps the phone Undo button 32 px tall with a 44 px tap area inside its to
 
   await expect(undo).toBeVisible();
 
-  const button = (await undo.boundingBox())!;
-  const box = (await toast.boundingBox())!;
+  const { box, button } = await toast.evaluate(async (element) => {
+    await Promise.all(element.getAnimations({ subtree: true }).map(({ finished }) => finished));
+
+    const rect = (node: Element) => {
+      const { height, width, x, y } = node.getBoundingClientRect();
+
+      return { height, width, x, y };
+    };
+
+    return { box: rect(element), button: rect(element.querySelector('.fb-undo-toast__action')!) };
+  });
 
   const hits = await page.evaluate(
     ({ x, above, below }) =>
