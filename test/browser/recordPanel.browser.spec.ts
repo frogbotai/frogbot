@@ -13,6 +13,7 @@ const board = `/collections/tasks/board?${filter}`;
 const list = `/collections/tasks?${filter}`;
 const created: number[] = [];
 const createdDeals: number[] = [];
+const createdContacts: number[] = [];
 
 async function createTask(page: Page, title: string, data: Record<string, unknown> = {}) {
   const response = await page.request.post('/api/tasks', {
@@ -48,6 +49,8 @@ test.afterEach(async ({ page }) => {
   for (const id of created.splice(0)) await page.request.delete(`/api/tasks/${id}`);
 
   for (const id of createdDeals.splice(0)) await page.request.delete(`/api/deals/${id}`);
+
+  for (const id of createdContacts.splice(0)) await page.request.delete(`/api/contacts/${id}`);
 
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
@@ -497,6 +500,52 @@ test('opens a related deal as a stacked panel and goes back to the task', async 
   await page.goto(`${board}&record=deals:${deal.id}`);
   await expect(panelTitle(page)).toHaveValue(`${prefix} stacked deal`);
   await expect(panel(page).getByRole('button', { name: /^Back to/ })).toHaveCount(0);
+});
+
+test('names the parent by its title at the third level and after going back', async ({ page }) => {
+  const contactResponse = await page.request.post('/api/contacts', {
+    data: { name: `${prefix} stacked contact` },
+  });
+
+  expect(contactResponse.ok()).toBe(true);
+  const contact = ((await contactResponse.json()) as { doc: { id: number } }).doc;
+  createdContacts.push(contact.id);
+
+  const dealResponse = await page.request.post('/api/deals', {
+    data: { contact: contact.id, name: `${prefix} deep deal`, stage: 'lead' },
+  });
+
+  expect(dealResponse.ok()).toBe(true);
+  const deal = ((await dealResponse.json()) as { doc: { id: number } }).doc;
+  createdDeals.push(deal.id);
+  const task = await createTask(page, 'deep task', { deal: deal.id });
+  const back = (name: string) => panel(page).getByRole('button', { name: `Back to ${name}` });
+
+  await page.goto(board);
+  await openOnBoard(page, task);
+
+  await panel(page)
+    .getByRole('button', { name: `Open ${prefix} deep deal` })
+    .click();
+  await expect(panelTitle(page)).toHaveValue(`${prefix} deep deal`);
+  await expect(back(task.title)).toBeVisible();
+
+  await panel(page)
+    .getByRole('button', { name: `Open ${prefix} stacked contact` })
+    .click();
+  await expect(panelTitle(page)).toHaveValue(`${prefix} stacked contact`);
+  await expect(back(`${prefix} deep deal`)).toBeVisible();
+
+  await back(`${prefix} deep deal`).click();
+  await expect(panelTitle(page)).toHaveValue(`${prefix} deep deal`);
+  await back(task.title).click();
+  await expect(panelTitle(page)).toHaveValue(task.title);
+
+  await panel(page)
+    .getByRole('button', { name: `Open ${prefix} deep deal` })
+    .click();
+  await expect(panelTitle(page)).toHaveValue(`${prefix} deep deal`);
+  await expect(back(task.title)).toBeVisible();
 });
 
 async function routePanelRender(page: Page, handle: (route: Route) => Promise<void>) {
