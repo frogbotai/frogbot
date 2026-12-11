@@ -462,28 +462,82 @@ test('opens as a full-width sheet on a phone with no sideways scroll', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test('the phone sheet header buttons are at least 44 px', async ({ page }) => {
-  const a = await createTask(page, 'sheet buttons');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${board}&record=${a.id}`);
-  await expect(panelTitle(page)).toHaveValue(a.title);
-  await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
+test.describe('on a touch phone', () => {
+  test.use({ hasTouch: true });
 
-  const header = page.locator('.fb-record-panel-header');
+  test('the sheet header buttons keep their 32 px look and take taps over 44 px', async ({
+    page,
+  }) => {
+    const a = await createTask(page, 'sheet buttons');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${board}&record=${a.id}`);
+    await expect(panelTitle(page)).toHaveValue(a.title);
+    await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
 
-  await panel(page).evaluate((node) =>
-    Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)),
-  );
+    await panel(page).evaluate((node) =>
+      Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    );
 
-  for (const button of [
-    header.getByRole('button', { exact: true, name: 'Close' }),
-    header.getByRole('button', { name: 'More options' }),
-    header.getByRole('button', { name: 'Mark complete' }),
-  ]) {
-    const box = (await button.boundingBox())!;
+    const measured = await page.evaluate(() => {
+      const header = document.querySelector('.fb-record-panel-header')!;
+      const bar = header.querySelector('.fb-side-panel-bar')!.getBoundingClientRect();
 
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-  }
+      const buttons = {
+        close: '[aria-label="Close"]',
+        complete: '.fb-record-panel-header__complete',
+        more: '[aria-label="More options"]',
+      };
+
+      return {
+        barHeight: bar.height,
+        buttons: Object.fromEntries(
+          Object.entries(buttons).map(([name, selector]) => {
+            const button = header.querySelector(selector)!;
+            const box = button.getBoundingClientRect();
+            const middleX = box.x + box.width / 2;
+            const middleY = box.y + box.height / 2;
+
+            const probes = {
+              above: [middleX, box.top - 5],
+              below: [middleX, box.bottom + 5],
+              left: [box.left - 5, middleY],
+              right: [box.right + 5, middleY],
+            };
+
+            const hits = Object.fromEntries(
+              Object.entries(probes).map(([side, [x, y]]) => {
+                const inBar = x >= bar.left && x < bar.right && y >= bar.top && y < bar.bottom;
+
+                return [
+                  side,
+                  inBar ? document.elementFromPoint(x, y)?.closest(selector) === button : 'outside',
+                ];
+              }),
+            );
+
+            return [name, { height: box.height, hits, width: box.width }];
+          }),
+        ),
+      };
+    });
+
+    const everySide = { above: true, below: true, left: true, right: true };
+
+    expect(measured).toEqual({
+      barHeight: 53,
+      buttons: {
+        close: { height: 32, hits: everySide, width: 32 },
+        complete: { height: 32, hits: everySide, width: 32 },
+        more: { height: 32, hits: everySide, width: 32 },
+      },
+    });
+
+    const close = (await panel(page)
+      .getByRole('button', { exact: true, name: 'Close' })
+      .boundingBox())!;
+    await page.touchscreen.tap(close.x + close.width / 2, close.y - 5);
+    await expect(panel(page)).toHaveCount(0);
+  });
 });
 
 test('the panel create form switches to the record it saved', async ({ page }) => {

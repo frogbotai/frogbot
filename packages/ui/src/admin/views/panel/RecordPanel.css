@@ -1115,19 +1115,56 @@
     padding-top: 0.75rem;
   }
 
-  .fb-record-panel[data-layout="sheet"] .fb-side-panel-bar__button {
-    height: 2.75rem;
-    width: 2.75rem;
-  }
-
-  .fb-record-panel[data-layout="sheet"] .fb-record-panel-header__complete {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
-  }
-
   .fb-record-panel[data-layout="sheet"]
     .fb-side-panel-bar__start:has(> .fb-side-panel-bar__title:only-child) {
     justify-content: center;
+  }
+
+  /* On a phone the bar's 32 px buttons keep their look and take taps over 44 px: 6 px around each, splitting the 10 to 12 px gaps to their neighbours. The start keeps 6 px of room above and below, so it doesn't clip Mark complete's area. */
+  .fb-record-panel[data-layout="sheet"] .fb-side-panel-bar__start {
+    margin-block: -6px;
+    padding-block: 6px;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-header__complete {
+    position: relative;
+  }
+
+  /* The area is placed from the padding box, so a 1 px border adds 1 px to each inset. Beside a back link, Mark complete's area stops halfway across the 10 px gap. */
+  .fb-record-panel[data-layout="sheet"] .fb-side-panel-bar__button::after,
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-header__complete::after {
+    content: "";
+    inset: -7px;
+    position: absolute;
+    z-index: 1;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-side-panel-bar__lead:has(+ .fb-side-panel-bar__back)
+    .fb-record-panel-header__complete::after {
+    inset-inline-end: -6px;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-header__complete--compact::after {
+    inset: -6px;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-side-panel-bar__lead:has(+ .fb-side-panel-bar__back)
+    .fb-record-panel-header__complete--compact::after {
+    inset-inline-end: -5px;
+  }
+
+  @container (width < 480px) {
+    .fb-record-panel[data-layout="sheet"] .fb-record-panel-header__complete::after {
+      inset: -6px;
+    }
+
+    .fb-record-panel[data-layout="sheet"]
+      .fb-side-panel-bar__lead:has(+ .fb-side-panel-bar__back)
+      .fb-record-panel-header__complete::after {
+      inset-inline-end: -5px;
+    }
   }
 
   .fb-record-panel[data-layout="sheet"] .fb-record-panel__footer {
