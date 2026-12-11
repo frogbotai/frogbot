@@ -314,6 +314,58 @@ test('empty person and relationship rows name what is missing', async ({ page })
   await expect(rowPlaceholder('Contact')).toHaveText('No contact');
 });
 
+test('wraps long values instead of cutting them off in a panel narrower than 420 px', async ({
+  page,
+}) => {
+  const me = ((await (await page.request.get('/api/users/me')).json()) as { user: { id: number } })
+    .user;
+
+  const response = await page.request.post('/api/deals', {
+    data: { name: `${prefix} Lumen Labs renewal for the whole team`, stage: 'lead' },
+  });
+
+  expect(response.ok()).toBe(true);
+  const deal = ((await response.json()) as { doc: { id: number } }).doc;
+  createdDeals.push(deal.id);
+  const a = await createTask(page, 'narrow values', { assignee: me.id, deal: deal.id });
+
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto(`${list}&record=${a.id}`);
+  await expect(panelTitle(page)).toHaveValue(a.title);
+  await expect(panel(page).locator('.fb-panel-person__name')).toBeVisible();
+  await expect(panel(page).locator('.rs__single-value', { hasText: 'Lumen Labs' })).toBeVisible();
+  expect((await panel(page).boundingBox())!.width).toBeLessThan(420);
+
+  const clipped = () =>
+    panel(page)
+      .locator('.fb-record-panel__layer .fb-record-panel-properties__row *')
+      .evaluateAll((elements) =>
+        elements
+          .filter(
+            (element) =>
+              element.children.length === 0 &&
+              element.textContent?.trim() &&
+              element.scrollWidth > element.clientWidth + 1 &&
+              getComputedStyle(element).overflow !== 'visible',
+          )
+          .map((element) => element.textContent),
+      );
+
+  await expect.poll(clipped).toEqual([]);
+
+  const dealText = panel(page).locator('.relationship--single-value__text', {
+    hasText: 'Lumen Labs',
+  });
+
+  const open = panel(page).getByRole('button', { name: `Open ${prefix} Lumen Labs` });
+  await expect(open).toHaveClass(/fb-panel-open/);
+  const text = (await dealText.boundingBox())!;
+  const arrow = (await open.boundingBox())!;
+
+  expect(text.height).toBeGreaterThan(24);
+  expect(Math.abs(arrow.y + arrow.height - (text.y + text.height))).toBeLessThanOrEqual(4);
+});
+
 test('marks a record complete, and the header pins and shows the title after scrolling', async ({
   page,
 }) => {

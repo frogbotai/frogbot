@@ -737,10 +737,32 @@
     }
   }
 
-  /* A narrow panel or a phone fixes the labels at 96 px, so values keep the rest of the line. */
+  /* A narrow panel or a phone fixes the labels at 96 px, so values keep the rest of the line, and long values wrap instead of cutting off. */
   @container (width < 420px) {
     .fb-record-panel-properties {
       grid-template-columns: 96px minmax(0, 1fr);
+    }
+
+    .fb-record-panel .fb-record-panel-properties__row .rs__single-value,
+    .fb-record-panel .fb-record-panel-properties__row .rs__multi-value__label {
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+
+    .fb-record-panel .fb-record-panel-properties__row .fb-panel-person__name {
+      flex-shrink: 1;
+      max-width: none;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+
+    .fb-record-panel .fb-record-panel-properties__row .relationship--single-value__label-text {
+      align-items: flex-end;
+    }
+
+    .fb-record-panel .fb-record-panel-properties__row .relationship--single-value__text {
+      overflow-wrap: anywhere;
+      white-space: normal;
     }
   }
 
