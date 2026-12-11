@@ -629,6 +629,40 @@ test.describe('tasks columns', () => {
     ).toBeLessThanOrEqual(480);
   });
 
+  test('draws a blue row strip in the blue the option pill uses, not the brand green', async ({
+    page,
+  }) => {
+    await page.goto('/collections/tasks');
+
+    const row = page.locator('.fb-list-grid tbody tr[data-row-color="blue"]').first();
+
+    await expect(row).toBeVisible();
+
+    const colors = await row.evaluate((element) => {
+      const resolve = (token: string) => {
+        const probe = document.createElement('span');
+
+        probe.style.backgroundColor = `var(${token})`;
+        element.closest('.fb-list-grid')!.append(probe);
+
+        const color = getComputedStyle(probe).backgroundColor;
+
+        probe.remove();
+
+        return color;
+      };
+
+      return {
+        blue: resolve('--special-multiplayer-blue'),
+        brand: resolve('--color-border-selected-strong'),
+        strip: getComputedStyle(element.firstElementChild!, '::before').backgroundColor,
+      };
+    });
+
+    expect(colors.blue).not.toBe(colors.brand);
+    expect(colors.strip).toBe(colors.blue);
+  });
+
   test('a deal name wider than its column ends in an ellipsis', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto('/collections/tasks');

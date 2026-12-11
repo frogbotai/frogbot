@@ -71,7 +71,7 @@
   }
 
   .fb-list-grid tr[data-row-color="blue"] {
-    --fb-row-color: var(--color-border-selected-strong);
+    --fb-row-color: var(--special-multiplayer-blue);
   }
 
   .fb-list-grid tr[data-row-color="gray"] {
