@@ -116,6 +116,16 @@ describe('PanelPersonField', () => {
     expect(screen.getByTestId('placeholder').textContent).toBe('Unassigned');
   });
 
+  it('never reads "No false" for a person field whose label is false', async () => {
+    state.value = null;
+    serve(() => []);
+    const unlabelled = { ...(field as object), label: false, name: 'accountOwner' } as never;
+    render(<PanelPersonField field={unlabelled} path="accountOwner" />);
+    await settle();
+
+    expect(screen.getByTestId('placeholder').textContent).toBe('No account owner');
+  });
+
   it('asks once for a person the API does not return, such as a deleted or unreadable user', async () => {
     state.value = 'gone';
     const fetchMock = serve(() => []);

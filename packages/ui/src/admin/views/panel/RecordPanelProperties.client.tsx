@@ -1,6 +1,6 @@
 'use client';
 
-import { getTranslation, type I18nClient } from '@payloadcms/translations';
+import type { I18nClient } from '@payloadcms/translations';
 import {
   RenderFields,
   useConfig,
@@ -26,6 +26,7 @@ import { hasOptionColors } from '../../fields/optionColor.js';
 import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
 import { type Translate } from '../notify.js';
 import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
+import { emptyText } from './emptyText.js';
 import { type PanelRow, usePanelLayout } from './PanelConfig.client.js';
 import { isPanelMenuField, PanelMenuProperty } from './PanelMenuProperty.client.js';
 import { isPersonField, PanelPersonField } from './PanelPersonField.client.js';
@@ -73,12 +74,14 @@ function rowComponent(
   return undefined;
 }
 
-function withEmptyText(field: ClientField, i18n: I18nClient) {
-  if (field.type !== 'relationship' || field.admin?.placeholder) return field;
+const EMPTY_TEXT_TYPES = new Set(['relationship', 'select']);
 
-  const label = getTranslation(field.label ?? field.name, i18n);
+function withEmptyText(field: ClientField, i18n: I18nClient): ClientField {
+  const admin = (field as { admin?: { placeholder?: unknown } }).admin;
 
-  return { ...field, admin: { ...field.admin, placeholder: `No ${String(label).toLowerCase()}` } };
+  if (!EMPTY_TEXT_TYPES.has(field.type) || admin?.placeholder) return field;
+
+  return { ...field, admin: { ...admin, placeholder: emptyText(field, i18n) } } as ClientField;
 }
 
 type PanelPropertyProps = PanelRow & {

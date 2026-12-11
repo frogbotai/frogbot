@@ -2,13 +2,14 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = {
-  field: { admin?: { placeholder?: string }; label?: string; name: string; type: string };
+  field: Record<string, unknown> & { name: string; type: string };
   parentPath: string;
   path: string;
 };
 
 const mocks = vi.hoisted(() => ({
   fields: {} as Record<string, { valid?: boolean }>,
+  language: 'en',
   rows: undefined as Row[] | undefined,
   setPreference: vi.fn(),
 }));
@@ -38,7 +39,9 @@ vi.mock('@payloadcms/ui', () => ({
     getPreference: () => Promise.resolve(undefined),
     setPreference: mocks.setPreference,
   }),
-  useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
+  useTranslation: () => ({
+    i18n: { fallbackLanguage: 'en', language: mocks.language, t: (key: string) => key },
+  }),
   withCondition: (Component: unknown) => Component,
 }));
 
@@ -62,9 +65,12 @@ const { RecordPanelProperties } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProperties.client.js');
 
 const shown = () => screen.getAllByTestId('row').map((row) => row.textContent);
+const placeholders = () =>
+  screen.getAllByTestId('row').map((row) => row.getAttribute('data-placeholder'));
 
 beforeEach(() => {
   mocks.fields = {};
+  mocks.language = 'en';
   mocks.rows = undefined;
   mocks.setPreference.mockReset();
 });
@@ -110,5 +116,93 @@ describe('RecordPanelProperties', () => {
     expect(screen.getAllByTestId('row').map((row) => row.getAttribute('data-placeholder'))).toEqual(
       ['No deal', 'Pick a contact', null],
     );
+  });
+
+  it('never reads "No false" for a relationship whose label is false', () => {
+    mocks.rows = [
+      {
+        field: { label: false, name: 'dealOwner', relationTo: 'deals', type: 'relationship' },
+        parentPath: '',
+        path: 'dealOwner',
+      },
+    ];
+
+    render(<RecordPanelProperties />);
+
+    expect(placeholders()).toEqual(['No deal owner']);
+  });
+
+  it('gives an empty hasMany select without colors "No <label>"', () => {
+    mocks.rows = [
+      {
+        field: {
+          hasMany: true,
+          label: 'Tags',
+          name: 'tags',
+          options: [
+            { label: 'Urgent', value: 'urgent' },
+            { label: 'Later', value: 'later' },
+          ],
+          type: 'select',
+        },
+        parentPath: '',
+        path: 'tags',
+      },
+    ];
+
+    render(<RecordPanelProperties />);
+
+    expect(placeholders()).toEqual(['No tags']);
+  });
+
+  it('leaves empty text, email, number, checkbox and upload rows without a placeholder', () => {
+    mocks.rows = [
+      {
+        field: { label: 'Job Title', name: 'jobTitle', type: 'text' },
+        parentPath: '',
+        path: 'jobTitle',
+      },
+      { field: { label: 'Email', name: 'email', type: 'email' }, parentPath: '', path: 'email' },
+      {
+        field: { label: 'Employees', name: 'employees', type: 'number' },
+        parentPath: '',
+        path: 'employees',
+      },
+      {
+        field: { label: 'Urgent', name: 'urgent', type: 'checkbox' },
+        parentPath: '',
+        path: 'urgent',
+      },
+      {
+        field: { label: 'File', name: 'file', relationTo: ['media', 'docs'], type: 'upload' },
+        parentPath: '',
+        path: 'file',
+      },
+    ];
+
+    render(<RecordPanelProperties />);
+
+    expect(placeholders()).toEqual([null, null, null, null, null]);
+  });
+
+  it('uses the label in the current language for an i18n label object', () => {
+    mocks.language = 'de';
+
+    mocks.rows = [
+      {
+        field: {
+          label: { de: 'Vertrag', en: 'Deal' },
+          name: 'deal',
+          relationTo: 'deals',
+          type: 'relationship',
+        },
+        parentPath: '',
+        path: 'deal',
+      },
+    ];
+
+    render(<RecordPanelProperties />);
+
+    expect(placeholders()).toEqual(['No vertrag']);
   });
 });
