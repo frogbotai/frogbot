@@ -261,6 +261,7 @@ test.describe('the calendar', () => {
           const bottom =
             chip.getBoundingClientRect().bottom -
             parseFloat(getComputedStyle(chip).borderBottomWidth);
+
           const below = Math.round(row.getBoundingClientRect().bottom - bottom);
 
           return below > 0
@@ -273,5 +274,81 @@ test.describe('the calendar', () => {
 
       expect(cut, `${width}px`).toEqual([]);
     }
+  });
+
+  test('a chip dragged out of the week "+N" list starts where it is dropped, like a grid chip', async ({
+    page,
+  }) => {
+    const ids = new Map<string, number>();
+
+    for (const name of ['A', 'B', 'C', 'D', 'E']) {
+      const doc = await createActivity(page, {
+        end: la(5, 10),
+        start: la(5, 9),
+        title: `Pop ${name}`,
+        type: 'meeting',
+      });
+
+      ids.set(`Pop ${name}`, doc.id);
+    }
+
+    const readStart = async (title: string) =>
+      (
+        (await (await page.request.get(`/api/activities/${ids.get(title)}?depth=0`)).json()) as {
+          start: string;
+        }
+      ).start;
+
+    const dragToTuesdayAt3 = async (fromGrid: boolean, open: () => Promise<unknown>, skip = '') => {
+      await page.goto(calendarUrl('activities', 'week'));
+
+      const tuesday = page.locator('.frog-calendar__day-column').nth(2);
+
+      await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
+        scroll.scrollTop = top;
+      }, 8 * 48);
+
+      await open();
+
+      const chips = page.locator('[data-record-title^="Pop "]');
+
+      await expect(chips.first()).toBeVisible();
+
+      const picked = await chips.evaluateAll(
+        (elements, { grid, skip }) =>
+          elements
+            .map((element, index) => ({
+              index,
+              inGrid: Boolean(element.closest('.frog-calendar__day-column')),
+              title: element.getAttribute('data-record-title')!,
+            }))
+            .find((chip) => chip.inGrid === grid && chip.title !== skip)!,
+        { grid: fromGrid, skip },
+      );
+
+      const chip = (await chips.nth(picked.index).boundingBox())!;
+      const column = (await tuesday.boundingBox())!;
+      const hour = column.height / 24;
+      const x = chip.x + chip.width / 2;
+      const y = chip.y + Math.min(6, chip.height / 2);
+
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 6, y + 6, { steps: 3 });
+      await page.mouse.move(column.x + column.width / 2, column.y + 15 * hour + 4, { steps: 15 });
+      await page.mouse.up();
+
+      return picked.title;
+    };
+
+    const fromList = await dragToTuesdayAt3(false, () =>
+      page.locator('.frog-calendar__more-chip').first().click(),
+    );
+
+    await expect.poll(() => readStart(fromList)).toBe(la(1, 15));
+
+    const fromGrid = await dragToTuesdayAt3(true, async () => {}, fromList);
+
+    await expect.poll(() => readStart(fromGrid)).toBe(la(1, 15));
   });
 });
