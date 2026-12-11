@@ -1207,4 +1207,27 @@ test.describe('the tasks timeline', () => {
     await expect(page.locator('.frog-timeline__tick').first()).toBeVisible();
     expect(await sizes()).toEqual(['11px']);
   });
+
+  test('a timeline with no records yet offers to create the first one', async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === '/api/tasks',
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as Record<string, unknown>;
+
+        await route.fulfill({
+          json: { ...body, docs: [], hasNextPage: false, totalDocs: 0, totalPages: 0 },
+          response,
+        });
+      },
+    );
+
+    await page.goto(timelineUrl('month'));
+
+    const empty = page.getByRole('status').filter({ hasText: 'No tasks yet' });
+
+    await expect(empty).toBeVisible();
+    await empty.getByRole('button', { name: 'New task' }).click();
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+  });
 });

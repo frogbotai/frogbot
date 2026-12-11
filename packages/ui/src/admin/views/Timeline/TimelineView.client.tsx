@@ -243,6 +243,7 @@ export function TimelineViewClient({
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
+    onCreate: canCreate ? () => panel.create({}) : undefined,
     rangeLabel: timeZone
       ? `in ${formatTimelineRange(getTimelineRange({ compact: phone, date, mode, timeZone }), i18n.language)}`
       : undefined,
