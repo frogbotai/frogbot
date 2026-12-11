@@ -65,6 +65,10 @@ once, with **Undo** in the toast, and admins and managers restore it or delete i
 there. Companies, contacts and activities have no trash, so deleting one asks first and can't be
 undone.
 
+Trash keeps a `deletedAt` column in the `deals` and `tasks` tables. If your app was created before the template had
+trash, `frogbot dev` adds the column by itself; a production PostgreSQL or SQLite database needs
+`npx frogbot migrate:create`, then `npx frogbot migrate`. MongoDB needs nothing.
+
 ## Sample data
 
 In development, the dashboard shows a **Load sample data** panel. Its button calls

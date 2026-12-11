@@ -36,6 +36,10 @@ Deleting a task from the panel's **⋯** menu moves it to the **Trash** tab at o
 the toast. Admins and managers restore it or delete it for good from the Trash tab. Tasks set
 `trash: true`; projects have no trash, so deleting one asks first and can't be undone.
 
+Trash keeps a `deletedAt` column in the `tasks` table. If your app was created before the template had
+trash, `frogbot dev` adds the column by itself; a production PostgreSQL or SQLite database needs
+`npx frogbot migrate:create`, then `npx frogbot migrate`. MongoDB needs nothing.
+
 ## Quick Start
 
 `create-frogbot-app` already wrote a `.env` with a generated `FROGBOT_SECRET`.
