@@ -1,4 +1,4 @@
-import { type FrogBotRequest, getCachedFrogBot } from 'frogbot';
+import { type AgentInstance, type FrogBotRequest, getCachedFrogBot } from 'frogbot';
 import { canUseAgent, toPayloadRequest } from 'frogbot/internal';
 
 import { ChatViewClient } from './ChatView.client.js';
@@ -36,7 +36,8 @@ export async function AgentChatView({
 
   if (!chat?.enabled || !user) return null;
 
-  const agent = Object.values(req.frogbot.agents).find((entry) => entry.slug === slug);
+  const agents: Record<string, AgentInstance> = req.frogbot.agents;
+  const agent = Object.hasOwn(agents, slug) ? agents[slug] : undefined;
 
   if (!agent || agent.config.mode === 'subagent' || !(await canUseAgent({ agent, req })).allowed) {
     return notFound();
