@@ -364,4 +364,43 @@ test.describe('the calendar', () => {
     await expect(campaign.locator('.collection-calendar__time')).toHaveCount(0);
     await expect(list.locator('.collection-calendar__time').first()).toBeVisible();
   });
+
+  test('the phone all-day label fits its gutter on one line, no smaller than before', async ({
+    page,
+  }) => {
+    const label = page.locator('.frog-calendar__all-day-label > span');
+
+    const measure = () =>
+      label.evaluate((span) => {
+        const gutter = span.parentElement!.getBoundingClientRect();
+        const row = span.closest('.frog-calendar__all-day')!.getBoundingClientRect();
+        const text = document.createRange();
+
+        text.selectNodeContents(span);
+        const box = text.getBoundingClientRect();
+
+        return {
+          below: Math.round(box.bottom - row.bottom),
+          fontSize: parseFloat(getComputedStyle(span).fontSize),
+          inside: box.left >= gutter.left && box.right <= gutter.right,
+          lines: new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size,
+          transform: getComputedStyle(span).textTransform,
+        };
+      });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(calendarUrl('activities', 'day'));
+    await expect(label).toBeVisible();
+
+    const phone = await measure();
+
+    expect(phone).toMatchObject({ inside: true, lines: 1, transform: 'none' });
+    expect(phone.below).toBeLessThanOrEqual(0);
+    expect(phone.fontSize).toBeGreaterThanOrEqual(11);
+
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(calendarUrl('activities', 'day'));
+    await expect(label).toBeVisible();
+    expect(await measure()).toMatchObject({ fontSize: 11, lines: 1, transform: 'uppercase' });
+  });
 });
