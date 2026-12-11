@@ -1,5 +1,6 @@
 'use client';
 
+import type { Column } from 'payload';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { type CalendarDrop, locateCalendarDrop } from '../../../calendar/locateDrop.js';
@@ -22,6 +23,7 @@ export function useCalendarTray({
   defaultDuration,
   end,
   endDateOnly,
+  field,
   filter,
   formatDate,
   normalizeRow,
@@ -40,6 +42,8 @@ export function useCalendarTray({
   defaultDuration: number;
   end?: string;
   endDateOnly?: boolean;
+  /** The first card field, shown at the end of each row (116). */
+  field?: Pick<Column, 'accessor' | 'field'>;
   filter?: Record<string, unknown>;
   formatDate: (value: string) => string;
   normalizeRow: (doc: Record<string, unknown>) => Row;
@@ -64,6 +68,7 @@ export function useCalendarTray({
     canUpdate,
     collectionSlug,
     end,
+    field,
     filter,
     formatDate,
     locate: (point) => {
