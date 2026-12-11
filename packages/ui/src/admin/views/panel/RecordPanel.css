@@ -756,6 +756,10 @@
       white-space: normal;
     }
 
+    .fb-record-panel .fb-record-panel-properties__row .rs__control {
+      height: auto;
+    }
+
     .fb-record-panel .fb-record-panel-properties__row .relationship--single-value__label-text {
       align-items: flex-end;
     }

@@ -353,17 +353,44 @@ test('wraps long values instead of cutting them off in a panel narrower than 420
 
   await expect.poll(clipped).toEqual([]);
 
-  const dealText = panel(page).locator('.relationship--single-value__text', {
-    hasText: 'Lumen Labs',
-  });
-
   const open = panel(page).getByRole('button', { name: `Open ${prefix} Lumen Labs` });
   await expect(open).toHaveClass(/fb-panel-open/);
-  const text = (await dealText.boundingBox())!;
-  const arrow = (await open.boundingBox())!;
 
-  expect(text.height).toBeGreaterThan(24);
-  expect(Math.abs(arrow.y + arrow.height - (text.y + text.height))).toBeLessThanOrEqual(4);
+  const fits = () =>
+    open.evaluate((button) => {
+      const row = button.closest('.fb-record-panel-properties__row')!.getBoundingClientRect();
+      const value = button.closest('.rs__single-value')!.getBoundingClientRect();
+      const text = button
+        .closest('.relationship--single-value__label-text')!
+        .querySelector('.relationship--single-value__text')!
+        .getBoundingClientRect();
+
+      const box = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+
+      return {
+        arrowBesideLastLine: Math.abs(box.bottom - text.bottom) <= 4,
+        arrowTakesTaps: button.contains(hit),
+        insideRow: value.bottom <= row.bottom,
+        wraps: text.height > 24,
+      };
+    });
+
+  const fitting = { arrowBesideLastLine: true, arrowTakesTaps: true, insideRow: true, wraps: true };
+
+  await expect.poll(fits).toEqual(fitting);
+
+  await page.setViewportSize({ width: 375, height: 844 });
+  await page.reload();
+  await expect(panelTitle(page)).toHaveValue(a.title);
+  await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
+
+  await panel(page).evaluate((node) =>
+    Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+
+  await expect.poll(clipped).toEqual([]);
+  await expect.poll(fits).toEqual(fitting);
 });
 
 test('marks a record complete, and the header pins and shows the title after scrolling', async ({
@@ -535,6 +562,7 @@ test.describe('on a touch phone', () => {
     const close = (await panel(page)
       .getByRole('button', { exact: true, name: 'Close' })
       .boundingBox())!;
+
     await page.touchscreen.tap(close.x + close.width / 2, close.y - 5);
     await expect(panel(page)).toHaveCount(0);
   });
