@@ -19,6 +19,8 @@ export type ToolApprovalProps = {
   reasonRequired?: boolean;
   /** The call can be allowed for the whole chat: Approve splits into Allow once and Allow for this chat. */
   allowForChat?: boolean;
+  /** The label of the mode approving switches the chat to, shown on Approve. */
+  switchTo?: string;
   onAnswer: (answer: ToolApprovalAnswer) => Promise<void> | void;
 };
 
@@ -30,6 +32,7 @@ export function ToolApproval({
   reason,
   reasonRequired = false,
   allowForChat = false,
+  switchTo,
   onAnswer,
 }: ToolApprovalProps) {
   const [denying, setDenying] = useState(false);
@@ -113,7 +116,11 @@ export function ToolApproval({
               disabled={submitting}
               onClick={() => void answer({ approved: true })}
             >
-              {allowForChat ? 'Allow once' : 'Approve'}
+              {switchTo
+                ? `Approve and switch to ${switchTo}`
+                : allowForChat
+                  ? 'Allow once'
+                  : 'Approve'}
             </Button>
           </>
         )}

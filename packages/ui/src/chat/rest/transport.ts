@@ -22,6 +22,7 @@ type ChatRequestFields = {
   model?: ChatRequestValue<string>;
   reasoning?: ChatRequestValue<string>;
   autoApprove?: () => boolean | undefined;
+  mode?: ChatRequestValue<string>;
   approvalScopes?: () => Readonly<Record<string, 'once' | 'chat'>> | undefined;
 };
 
@@ -56,6 +57,7 @@ export function prepareChatRequest<UI_MESSAGE extends UIMessage>({
   model,
   reasoning,
   autoApprove,
+  mode,
   approvalScopes,
 }: ChatRequestFields = {}): PrepareSendMessagesRequest<UI_MESSAGE> {
   return ({ messages }) => {
@@ -71,6 +73,7 @@ export function prepareChatRequest<UI_MESSAGE extends UIMessage>({
     const resolvedModel = resolveRequestValue(model);
     const resolvedReasoning = resolveRequestValue(reasoning);
     const resolvedAutoApprove = resolvedChatId === undefined ? autoApprove?.() : undefined;
+    const resolvedMode = resolveRequestValue(mode);
     const scopes = answeredScopes(messages, approvalScopes?.());
 
     return {
@@ -80,6 +83,7 @@ export function prepareChatRequest<UI_MESSAGE extends UIMessage>({
         ...(resolvedModel === undefined ? {} : { model: resolvedModel }),
         ...(resolvedReasoning === undefined ? {} : { reasoning: resolvedReasoning }),
         ...(resolvedAutoApprove ? { autoApprove: true } : {}),
+        ...(resolvedMode === undefined ? {} : { mode: resolvedMode }),
         ...(scopes ? { approvalScopes: scopes } : {}),
       },
     };
