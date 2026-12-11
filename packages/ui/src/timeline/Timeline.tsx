@@ -135,9 +135,16 @@ export function Timeline<T extends TimelineItem>({
   const nowOffset = getNowOffset({ days: range.days, mode, now, timeZone });
   const width = clampBandWidth(bandWidth ?? BAND_WIDTH.default);
 
+  const shownMode = useRef(mode);
+
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollLeft = 0;
-  }, [date, mode]);
+    const node = scroller.current;
+    const today = centerTimelineDate(todayKey(timeZone), mode, compact);
+    const middle = compact && (mode !== shownMode.current || date === today);
+
+    shownMode.current = mode;
+    if (node) node.scrollLeft = middle ? (node.scrollWidth - node.clientWidth) / 2 : 0;
+  }, [compact, date, mode, timeZone]);
 
   const layout = useTimelineLayout({
     bands,

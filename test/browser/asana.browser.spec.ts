@@ -1143,4 +1143,35 @@ test.describe('the tasks timeline', () => {
       expect(await border(done.id)).not.toBe(blue);
     }
   });
+
+  test('on a phone, a mode switch and Today keep the centre day in view', async ({ page }) => {
+    const inView = (selector: string) =>
+      page.locator('.frog-timeline__scroll').evaluate((scroll, target) => {
+        const box = scroll.getBoundingClientRect();
+
+        return [...document.querySelectorAll(target)].filter((element) => {
+          const shown = element.getBoundingClientRect();
+
+          return shown.right > box.left && shown.left < box.right;
+        }).length;
+      }, selector);
+
+    const mode = page.locator('.frog-calendar__mode-menu');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezoneId }).format(new Date());
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/collections/tasks/timeline?date=${today}`);
+    await mode.selectOption('week');
+    await expect(page).toHaveURL(/mode=week/);
+    await expect.poll(() => inView('.frog-timeline__now')).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await page.locator('.frog-calendar__today').click();
+    await expect.poll(() => inView('.frog-timeline__now')).toBeGreaterThan(0);
+
+    await page.goto(`/collections/tasks/timeline?date=${todayDate}`);
+    await mode.selectOption('month');
+    await expect(page).toHaveURL(/mode=month/);
+    await expect.poll(() => inView('.frog-timeline__bar')).toBeGreaterThan(0);
+  });
 });
