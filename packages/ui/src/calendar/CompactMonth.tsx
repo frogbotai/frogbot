@@ -88,8 +88,9 @@ export function CompactMonth<T extends CalendarEvent>({
   countLabel,
   dayLabel,
   days,
+  failed = false,
+  fetching = false,
   isBar,
-  loading = false,
   locale,
   month,
   onOpenDay,
@@ -104,9 +105,11 @@ export function CompactMonth<T extends CalendarEvent>({
   countLabel?: (count: number) => string;
   dayLabel: (date: Date) => string;
   days: Date[];
+  /** The last load failed, so an empty day shows no count of 0. */
+  failed?: boolean;
+  /** The records are loading, so an empty day shows no count of 0 (701). */
+  fetching?: boolean;
   isBar: (event: T) => boolean;
-  /** The records are loading or failed to load, so an empty day shows no count of 0 (701). */
-  loading?: boolean;
   locale: string;
   /** The shown month, `yyyy-MM`. */
   month: string;
@@ -169,7 +172,7 @@ export function CompactMonth<T extends CalendarEvent>({
           >
             {dayLabel(selectedDate)}
           </button>
-          {loading && !listed.length ? null : (
+          {(fetching || failed) && !listed.length ? null : (
             <span>{countLabel ? countLabel(listed.length) : listed.length}</span>
           )}
         </header>

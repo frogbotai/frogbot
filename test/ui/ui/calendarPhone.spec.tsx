@@ -123,7 +123,7 @@ describe('calendar on a phone (121)', () => {
     expect(within(list).getByText('Dec 8 – Dec 10')).toBeTruthy();
   });
 
-  it("doesn't count 0 records in the month day list while loading or after a failed load", () => {
+  describe('the month day list count', () => {
     const header = () =>
       document.querySelector('.frog-calendar__day-list-header span')?.textContent ?? '';
 
@@ -134,27 +134,52 @@ describe('calendar on a phone (121)', () => {
       width: 390,
     };
 
-    const loading = calendar({ ...month, loading: true });
+    it("doesn't count 0 records while loading or after a failed load", () => {
+      const loading = calendar({ ...month, loading: true });
 
-    expect(header()).toBe('');
+      expect(header()).toBe('');
 
-    loading.unmount();
+      loading.unmount();
 
-    const fetching = calendar({ ...month, refreshing: true });
+      const fetching = calendar({ ...month, refreshing: true });
 
-    expect(header()).toBe('');
+      expect(header()).toBe('');
 
-    fetching.unmount();
+      fetching.unmount();
 
-    const failed = calendar({ ...month, overlay: <div role="alert">Couldn’t load tasks</div> });
+      calendar({ ...month, failed: true, overlay: <div role="alert">Couldn’t load tasks</div> });
 
-    expect(header()).toBe('');
+      expect(header()).toBe('');
+    });
 
-    failed.unmount();
+    it('counts 0 records for a month that loaded empty, under its empty-state note', () => {
+      calendar({
+        ...month,
+        overlay: (
+          <div className="fb-view-state__pill" role="status">
+            <span>Nothing scheduled this month</span>
+          </div>
+        ),
+      });
 
-    calendar(month);
+      expect(header()).toBe('0 tasks');
+    });
 
-    expect(header()).toBe('0 tasks');
+    it("doesn't count 0 records after a failed refresh that keeps the old events", () => {
+      calendar({
+        ...month,
+        date: '2027-01-15T17:00:00.000Z',
+        events: rows,
+        failed: true,
+        status: (
+          <div className="fb-view-state__banner" role="alert">
+            Couldn’t refresh tasks
+          </div>
+        ),
+      });
+
+      expect(header()).toBe('');
+    });
   });
 
   it('opens day view from the day list heading', () => {

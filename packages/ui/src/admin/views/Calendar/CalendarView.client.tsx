@@ -462,6 +462,7 @@ export function CalendarViewClient({
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
             events={events}
+            failed={records.status === 'error'}
             loading={states.loading}
             mode={mode}
             modeLabels={getModeLabels(t)}

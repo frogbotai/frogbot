@@ -33,6 +33,11 @@ export type CalendarProps<T extends CalendarEvent> = TimeGridProps<T> & {
   actions?: ReactNode;
   /** Beside the grid, which narrows for it, such as the Unscheduled tray. */
   aside?: ReactNode;
+  /**
+   * The last load failed: the phone month's day list then shows no count for an empty day, whether
+   * the old events stay on screen or not.
+   */
+  failed?: boolean;
   /** The header's words, translated by the app. */
   labels?: CalendarLabels;
   /** Translated labels for the mode buttons. @default 'Day', 'Week' and 'Month' */
@@ -98,16 +103,7 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
       <div className="frog-calendar__frame">
         <div className="frog-calendar__body">
           {props.mode === 'month' ? (
-            <MonthGrid
-              {...grid}
-              compact={isCompactMonth(width)}
-              countLabel={props.labels?.count}
-              loading={
-                isCompactMonth(width)
-                  ? Boolean(props.loading || props.refreshing || props.overlay)
-                  : props.loading
-              }
-            />
+            <MonthGrid {...grid} compact={isCompactMonth(width)} countLabel={props.labels?.count} />
           ) : (
             <TimeGrid {...grid} />
           )}
