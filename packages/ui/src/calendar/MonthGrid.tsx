@@ -256,6 +256,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
           dayLabel={(day) => dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
           days={days}
           isBar={isBar}
+          loading={props.loading}
           locale={props.locale ?? 'en-US'}
           month={month}
           onOpenDay={calendar.openDay}

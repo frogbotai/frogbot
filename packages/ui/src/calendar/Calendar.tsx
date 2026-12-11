@@ -98,7 +98,16 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
       <div className="frog-calendar__frame">
         <div className="frog-calendar__body">
           {props.mode === 'month' ? (
-            <MonthGrid {...grid} compact={isCompactMonth(width)} countLabel={props.labels?.count} />
+            <MonthGrid
+              {...grid}
+              compact={isCompactMonth(width)}
+              countLabel={props.labels?.count}
+              loading={
+                isCompactMonth(width)
+                  ? Boolean(props.loading || props.refreshing || props.overlay)
+                  : props.loading
+              }
+            />
           ) : (
             <TimeGrid {...grid} />
           )}

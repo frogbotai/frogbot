@@ -123,6 +123,40 @@ describe('calendar on a phone (121)', () => {
     expect(within(list).getByText('Dec 8 – Dec 10')).toBeTruthy();
   });
 
+  it("doesn't count 0 records in the month day list while loading or after a failed load", () => {
+    const header = () =>
+      document.querySelector('.frog-calendar__day-list-header span')?.textContent ?? '';
+
+    const month = {
+      events: [],
+      labels: { count: (count: number) => `${count} tasks` },
+      mode: 'month' as const,
+      width: 390,
+    };
+
+    const loading = calendar({ ...month, loading: true });
+
+    expect(header()).toBe('');
+
+    loading.unmount();
+
+    const fetching = calendar({ ...month, refreshing: true });
+
+    expect(header()).toBe('');
+
+    fetching.unmount();
+
+    const failed = calendar({ ...month, overlay: <div role="alert">Couldn’t load tasks</div> });
+
+    expect(header()).toBe('');
+
+    failed.unmount();
+
+    calendar(month);
+
+    expect(header()).toBe('0 tasks');
+  });
+
   it('opens day view from the day list heading', () => {
     const onOpenDay = vi.fn();
 
