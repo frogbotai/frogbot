@@ -66,6 +66,41 @@ const background = (locator: Locator) =>
 const opaque = (color: string) =>
   !/rgba\(.*,\s*0(\.\d+)?\)$/.test(color) && color !== 'transparent';
 
+async function cornerPixels(row: Locator, selectors: string[]): Promise<number[][]> {
+  const image = (await row.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
+
+  return row.evaluate(
+    async (element, { png, cells }) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${png}`)).blob(),
+      );
+
+      const canvas = document.createElement('canvas');
+
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+
+      const context = canvas.getContext('2d')!;
+
+      context.drawImage(bitmap, 0, 0);
+
+      const origin = element.getBoundingClientRect();
+
+      return cells.map((selector) => {
+        const box = element.querySelector(selector)!.getBoundingClientRect();
+        const x = Math.round(box.right - origin.left - 4);
+        const y = Math.round(box.bottom - origin.top - 4);
+
+        return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+      });
+    },
+    { cells: selectors, png: image },
+  );
+}
+
+const near = (a: number[], b: number[]) =>
+  a.every((channel, index) => Math.abs(channel - b[index]) <= 2);
+
 async function swipeLeft(page: Page, on: Locator) {
   const box = await on.boundingBox();
 
@@ -581,6 +616,10 @@ test.describe('tasks columns', () => {
     cleanups.push(() => page.request.delete(`/api/tasks/${doc.id}`));
   });
 
+  test.afterEach(async ({ page }) => {
+    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
+  });
+
   test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {
     await page.request.post('/api/payload-preferences/collection-tasks-view-list', {
       data: { value: { phoneLayout: 'table' } },
@@ -623,6 +662,173 @@ test.describe('tasks columns', () => {
     expect(
       await width(page.locator('.fb-list-grid thead th[id="heading-title"]')),
     ).toBeLessThanOrEqual(480);
+  });
+
+  test('draws a blue row strip in the blue the option pill uses, not the brand green', async ({
+    page,
+  }) => {
+    await page.goto('/collections/tasks');
+
+    const row = page.locator('.fb-list-grid tbody tr[data-row-color="blue"]').first();
+
+    await expect(row).toBeVisible();
+
+    const colors = await row.evaluate((element) => {
+      const resolve = (token: string) => {
+        const probe = document.createElement('span');
+
+        probe.style.backgroundColor = `var(${token})`;
+        element.closest('.fb-list-grid')!.append(probe);
+
+        const color = getComputedStyle(probe).backgroundColor;
+
+        probe.remove();
+
+        return color;
+      };
+
+      return {
+        blue: resolve('--special-multiplayer-blue'),
+        brand: resolve('--color-border-selected-strong'),
+        strip: getComputedStyle(element.firstElementChild!, '::before').backgroundColor,
+      };
+    });
+
+    expect(colors.blue).not.toBe(colors.brand);
+    expect(colors.strip).toBe(colors.blue);
+  });
+
+  test('a deal name wider than its column ends in an ellipsis', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks');
+
+    const deals = page.locator('.fb-list-grid tbody td.cell-deal .relationship-cell');
+
+    await expect(deals.filter({ hasText: 'Harbor & Pine wholesale portal' }).first()).toBeVisible();
+
+    const overflowing = await deals.evaluateAll((elements) =>
+      elements
+        .filter((element) => element.scrollWidth > element.clientWidth + 1)
+        .map((element) => getComputedStyle(element).textOverflow),
+    );
+
+    expect(overflowing.length).toBeGreaterThan(0);
+    expect(new Set(overflowing)).toEqual(new Set(['ellipsis']));
+  });
+
+  test('Tall keeps the done check beside the title and every header label inside its column', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks');
+
+    await expect(
+      page.locator('.fb-list-grid tbody .fb-list-done:not(:empty)').first(),
+    ).toBeVisible();
+
+    await page.locator('#toggle-display').click();
+    await page.getByRole('menuitemradio', { name: 'Tall' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.fb-list-grid')).toHaveAttribute('data-row-height', 'tall');
+
+    const rows = await page.locator('.fb-list-grid tbody tr').evaluateAll((elements) =>
+      elements.map((row) => {
+        const done = row.querySelector('.fb-list-done:not(:empty)');
+        const title = done?.parentElement?.querySelector(
+          ':scope > :is(a, span, button):not(.fb-list-done, .fb-cell-pencil)',
+        );
+
+        const range = document.createRange();
+
+        if (title) range.selectNodeContents(title);
+
+        const line = title ? range.getClientRects()[0] : undefined;
+        const check = done?.getBoundingClientRect();
+
+        return {
+          beside: check && line ? Math.round(check.right) <= Math.round(line.left) : undefined,
+          height: Math.round(row.getBoundingClientRect().height),
+          offset:
+            check && line
+              ? Math.round(Math.abs(check.top + check.height / 2 - (line.top + line.height / 2)))
+              : undefined,
+        };
+      }),
+    );
+
+    const checked = rows.filter((row) => row.beside !== undefined);
+
+    expect(checked.length).toBeGreaterThan(5);
+
+    for (const row of rows) expect(row.height).toBeLessThanOrEqual(57);
+
+    for (const row of checked) {
+      expect(row.beside).toBe(true);
+      expect(row.offset).toBeLessThanOrEqual(3);
+    }
+
+    const spills = await page
+      .locator('.fb-list-grid thead tr')
+      .first()
+      .locator('th:has(.sort-column__label)')
+      .evaluateAll((headers) =>
+        headers
+          .filter((th) => {
+            const label = th.querySelector('.sort-column__label')!.getBoundingClientRect();
+            const edge =
+              th.getBoundingClientRect().right - parseFloat(getComputedStyle(th).paddingRight);
+
+            return label.right > edge + 1;
+          })
+          .map((th) => th.textContent?.trim()),
+      );
+
+    expect(spills).toEqual([]);
+  });
+
+  test('a row open in the panel draws one tint across its frozen and plain cells', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto(`/collections/tasks?search=${encodeURIComponent(long.slice(0, 40))}`);
+
+    const row = page.locator('.fb-list-grid tbody tr', { hasText: long.slice(0, 40) });
+
+    await row.locator('td.cell-title').getByRole('link').first().click();
+    await expect(row).toHaveAttribute('data-selected', '');
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+    await page.mouse.move(5, 890);
+
+    const [frozen, plain] = await cornerPixels(row, ['td.cell-_select', 'td.cell-status']);
+
+    expect(near(frozen, plain), `frozen ${frozen} vs plain ${plain}`).toBe(true);
+  });
+
+  test('a checked row open in the panel keeps the checked background', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks?limit=10');
+
+    const rows = page.locator('.fb-list-grid tbody tr');
+
+    await expect(rows.nth(3)).toBeVisible();
+
+    const [open, other] = [rows.nth(0), rows.nth(2)];
+
+    await open.locator('td.cell-title').getByRole('link').first().click();
+    await expect(open).toHaveAttribute('data-selected', '');
+    await open.locator('.select-row input').check();
+    await other.locator('.select-row input').check();
+    await page.mouse.move(5, 890);
+
+    const cellsOf = ['td.cell-_select', 'td.cell-status'];
+    const [checkedFrozen, checkedPlain] = await cornerPixels(other, cellsOf);
+    const [openFrozen, openPlain] = await cornerPixels(open, cellsOf);
+
+    expect(near(checkedFrozen, checkedPlain)).toBe(true);
+    expect(near(openFrozen, openPlain), `frozen ${openFrozen} vs plain ${openPlain}`).toBe(true);
+    expect(near(openFrozen, checkedFrozen), `open ${openFrozen} vs checked ${checkedFrozen}`).toBe(
+      true,
+    );
   });
 
   test('marks rows with the priority color, and grouping keeps the column widths', async ({

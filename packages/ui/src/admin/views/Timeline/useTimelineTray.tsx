@@ -8,11 +8,7 @@ import type { TimelineDropTarget } from '../../../timeline/useTimelineDrop.js';
 import { getPath, setPath } from '../cells.js';
 import { type SavedDoc } from '../records/saveRecord.js';
 import { useScheduleTray } from '../unscheduled/useScheduleTray.js';
-import { BarField } from './BarHoverCard.js';
 import type { TimelineRow } from './TimelineView.client.js';
-
-const isEmptyValue = (value: unknown) =>
-  value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
 
 /**
  * The timeline's Unscheduled tray (308) on the shared tray: a drag from a row onto a band saves the
@@ -87,6 +83,7 @@ export function useTimelineTray({
     canUpdate,
     collectionSlug,
     end,
+    field,
     filter,
     formatDate,
     groupOf: groupBy ? getBand : undefined,
@@ -113,18 +110,6 @@ export function useTimelineTray({
       };
     },
     normalizeRow,
-    renderAside: field
-      ? (row) =>
-          isEmptyValue(getPath(row, field.accessor)) ? null : (
-            <BarField
-              collectionSlug={collectionSlug}
-              field={field.field}
-              row={row}
-              size={18}
-              value={getPath(row, field.accessor)}
-            />
-          )
-      : undefined,
     searchIndex,
     setRows,
     sort,

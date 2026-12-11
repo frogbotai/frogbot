@@ -1,3 +1,5 @@
+import { getFieldKind } from '../../../fields/kind.js';
+
 /** A list's row height step, saved per user per view. */
 export const ROW_HEIGHTS = ['compact', 'default', 'tall'] as const;
 
@@ -61,8 +63,8 @@ export type WidthField = {
 };
 
 /**
- * A column's width when nobody has resized it, from its field's type: the title 320, short
- * key-like text 96, dates 120 (160 with a time), numbers 110, checkboxes 72, selects 140, people
+ * A column's width when nobody has resized it, from its field's type: the title 320, ids,
+ * autonumber keys and short key-like text 96, dates 120 (160 with a time), numbers 110, checkboxes 72, selects 140, people
  * 160, other relationships 180 (200 for many), long text 240, and 160 for anything else.
  */
 export function defaultColumnWidth(
@@ -71,7 +73,11 @@ export function defaultColumnWidth(
 ): number {
   if (isTitle) return TITLE_WIDTH.default;
   if (!field) return 160;
-  if (field.name === 'id' || (field.type === 'text' && (field.maxLength ?? Infinity) <= 16)) {
+  if (
+    field.name === 'id' ||
+    getFieldKind(field)?.type === 'autonumberKey' ||
+    (field.type === 'text' && (field.maxLength ?? Infinity) <= 16)
+  ) {
     return 96;
   }
 
