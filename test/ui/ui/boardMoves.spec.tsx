@@ -1,0 +1,265 @@
+import { act, render, waitFor } from '@testing-library/react';
+import { useEffect, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+type Row = Record<string, unknown> & { id: number | string };
+
+type BoardProps = {
+  onMove: (move: { from: string | null; row: Row; to: string | null }) => Promise<void>;
+  rows: Row[];
+  totals?: Record<string, number>;
+};
+
+type Deferred = { reject: (error: unknown) => void; resolve: (doc: Row) => void };
+
+const state = vi.hoisted(() => ({
+  board: undefined as BoardProps | undefined,
+  onPanelEvent: undefined as ((event: Record<string, unknown>) => void) | undefined,
+  onSave: undefined as ((doc: Row) => void) | undefined,
+  saves: [] as Deferred[],
+}));
+
+vi.mock('@payloadcms/ui', () => ({
+  RelationshipProvider: ({ children }: { children: unknown }) => children,
+  useConfig: () => ({
+    config: { admin: { dateFormat: 'MMM d' }, routes: { api: '/api' } },
+    getEntityConfig: () => ({
+      admin: { useAsTitle: 'title' },
+      fields: [{ name: 'title', type: 'text' }, statusField],
+      slug: 'tasks',
+    }),
+  }),
+  useListQuery: () => ({ query: { sort: 'title' } }),
+  useTableColumns: () => ({ columns: [] }),
+  useTranslation: () => ({
+    i18n: { fallbackLanguage: 'en', language: 'en', t: (key: string) => key },
+  }),
+}));
+
+vi.mock('@payloadcms/ui/shared', () => ({
+  formatDocTitle: ({ data }: { data: Row }) => String(data.title ?? data.id),
+}));
+
+vi.mock('../../../packages/ui/src/board/Board.js', () => ({
+  Board: (props: BoardProps) => {
+    state.board = props;
+
+    return (
+      <div>
+        {['string:todo', 'string:doing', 'string:review'].map((key) => (
+          <output data-key={key} key={key}>
+            {props.totals?.[key] ?? ''}
+          </output>
+        ))}
+      </div>
+    );
+  },
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/Board/useBoardRecords.js', () => ({
+  useBoardRecords: ({ onLoad }: { onLoad?: (where: unknown) => void }) => {
+    const [rows, setRows] = useState<Row[]>([
+      { id: 'a', status: 'todo', title: 'Alpha' },
+      { id: 'b', status: 'doing', title: 'Beta' },
+      { id: 'c', status: 'review', title: 'Gamma' },
+    ]);
+
+    useEffect(() => {
+      onLoad?.(undefined);
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the mock loads once, as the board's first load
+    }, []);
+
+    return {
+      columnStatus: () => ({}),
+      data: { columns: {} },
+      fetchColumn: () => Promise.resolve(),
+      isEmpty: false,
+      refetchColumns: () => Promise.resolve(),
+      rows,
+      setRows,
+    };
+  },
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/records/saveRecord.js', () => ({
+  useSaveRecord: () => () =>
+    new Promise<Row>((resolve, reject) => state.saves.push({ reject, resolve })),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/notify.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNotify: () => ({ error: () => undefined }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/records/recordLabels.js', () => ({
+  useRecordLabels: () => () => ({ plural: 'tasks', singular: 'task' }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
+  useUndoableChange: () => ({
+    offer: () => undefined,
+    record: (value: unknown) => value,
+    remove: (value: unknown) => value,
+  }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/states/useViewStates.js', () => ({
+  useViewStates: () => ({ covering: false, loading: false, overlay: null, status: null }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/states/ViewStates.js', () => ({
+  ViewError: () => null,
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+  useRecordPanel: () => ({ create: () => undefined }),
+  useRecordPanelEvents: (listener: (event: Record<string, unknown>) => void) => {
+    state.onPanelEvent = listener;
+  },
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/Board/useBoardColumnState.js', async () => {
+  const { useState: useReactState } = await import('react');
+
+  return {
+    useBoardColumnState: ({ initial }: { initial: unknown }) => useReactState(initial),
+  };
+});
+
+vi.mock('../../../packages/ui/src/admin/views/Board/BoardDocumentCard.js', () => ({
+  BoardDocumentCard: () => null,
+}));
+
+vi.mock('../../../packages/ui/src/admin/views/cards/blocks/CardContext.client.js', () => ({
+  CardProvider: ({ children, onSave }: { children: unknown; onSave: (doc: Row) => void }) => {
+    state.onSave = onSave;
+
+    return children;
+  },
+}));
+
+import { BoardViewClient } from '../../../packages/ui/src/admin/views/Board/BoardView.client';
+
+const statusField = {
+  name: 'status',
+  type: 'select',
+  options: [
+    { label: 'To do', value: 'todo' },
+    { label: 'Doing', value: 'doing' },
+    { label: 'Review', value: 'review' },
+  ],
+};
+
+const statusColumns = statusField.options.map(({ label, value }) => ({
+  key: `string:${value}`,
+  kind: 'option' as const,
+  label,
+  value,
+}));
+
+function stubAggregate(server: Record<string, number>) {
+  const aggregates: string[] = [];
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      aggregates.push(url);
+
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            groups: Object.entries(server).map(([status, count]) => ({
+              group: { status },
+              values: { count },
+            })),
+          }),
+        ),
+      );
+    }),
+  );
+
+  return aggregates;
+}
+
+function renderBoard() {
+  state.saves = [];
+
+  return render(
+    <BoardViewClient
+      canCreate={false}
+      canToggleDone={false}
+      canUpdate
+      collectionSlug="tasks"
+      columnState={{ collapsed: [], hidden: [] }}
+      columns={statusColumns}
+      groupBy="status"
+      inlineAdd={{ groupRequired: false, inline: false, required: [] }}
+      limit={20}
+      orderField="_order"
+      thumbnail={{} as never}
+      viewSlug="board"
+    />,
+  );
+}
+
+const counts = (container: HTMLElement) =>
+  Object.fromEntries(
+    [...container.querySelectorAll('output')].map((node) => [
+      node.dataset.key!.replace('string:', ''),
+      node.textContent,
+    ]),
+  );
+
+describe('BoardView: column counts while moves save', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the counts on the cards when one save settles while another is still saving', async () => {
+    const server = { doing: 1, review: 1, todo: 1 };
+    const aggregates = stubAggregate(server);
+    const { container } = renderBoard();
+
+    await waitFor(() => expect(counts(container)).toEqual({ doing: '1', review: '1', todo: '1' }));
+
+    const alpha = state.board!.rows.find((row) => row.id === 'a')!;
+    let first: Promise<void> | undefined;
+    let second: Promise<void> | undefined;
+
+    act(() => {
+      first = state.board!.onMove({ from: 'string:todo', row: alpha, to: 'string:doing' });
+    });
+
+    act(() => {
+      second = state.board!.onMove({
+        from: 'string:doing',
+        row: { ...alpha, status: 'doing' },
+        to: 'string:review',
+      });
+    });
+
+    expect(counts(container)).toEqual({ doing: '1', review: '2', todo: '0' });
+
+    const before = aggregates.length;
+
+    Object.assign(server, { doing: 2, todo: 0 });
+
+    await act(async () => {
+      state.saves[0].resolve({ ...alpha, status: 'doing' });
+      await first;
+    });
+
+    expect(counts(container)).toEqual({ doing: '1', review: '2', todo: '0' });
+    expect(aggregates).toHaveLength(before);
+
+    Object.assign(server, { doing: 1, review: 2 });
+
+    await act(async () => {
+      state.saves[1].resolve({ ...alpha, status: 'review' });
+      await second;
+    });
+
+    expect(aggregates).toHaveLength(before + 1);
+    expect(counts(container)).toEqual({ doing: '1', review: '2', todo: '0' });
+  });
+});

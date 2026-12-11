@@ -182,6 +182,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const titleOf = (row: Row) =>
     formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
 
+  const moving = useRef(0);
+
   const move = async (change: {
     after?: Row;
     before?: Row;
@@ -199,6 +201,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
       totals.adjust(from ?? '', -1, row);
       totals.adjust(to ?? '', 1, row);
+      moving.current += 1;
 
       const doc = await saveRecord({
         collectionSlug: props.collectionSlug,
@@ -207,10 +210,14 @@ export function BoardViewClient(props: BoardViewClientProps) {
         patch: setPath(props.groupBy, value),
         populate: props.populate,
         retry: () => void move(change).catch(() => undefined),
-      }).catch((error: unknown) => {
-        void totals.refresh();
-        throw error;
-      });
+      })
+        .finally(() => {
+          moving.current -= 1;
+        })
+        .catch((error: unknown) => {
+          if (moving.current === 0) void totals.refresh();
+          throw error;
+        });
 
       upsertRow(doc);
     }
@@ -220,7 +227,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
     await Promise.all([
       records.refetchColumns(isManual ? [to ?? ''] : [from ?? '', to ?? ''], row.id),
-      ...(from === to ? [] : [totals.refresh()]),
+      ...(from === to || moving.current > 0 ? [] : [totals.refresh()]),
     ]);
 
     undo.offer({
