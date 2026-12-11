@@ -1115,6 +1115,16 @@
     padding-top: 0.75rem;
   }
 
+  .fb-record-panel[data-layout="sheet"] .fb-side-panel-bar__button {
+    height: 2.75rem;
+    width: 2.75rem;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-header__complete {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
   .fb-record-panel[data-layout="sheet"]
     .fb-side-panel-bar__start:has(> .fb-side-panel-bar__title:only-child) {
     justify-content: center;

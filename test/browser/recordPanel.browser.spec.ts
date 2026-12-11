@@ -519,6 +519,30 @@ test('opens as a full-width sheet on a phone with no sideways scroll', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test('the phone sheet header buttons are at least 44 px', async ({ page }) => {
+  const a = await createTask(page, 'sheet buttons');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${board}&record=${a.id}`);
+  await expect(panelTitle(page)).toHaveValue(a.title);
+  await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
+
+  const header = page.locator('.fb-record-panel-header');
+
+  await panel(page).evaluate((node) =>
+    Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+
+  for (const button of [
+    header.getByRole('button', { exact: true, name: 'Close' }),
+    header.getByRole('button', { name: 'More options' }),
+    header.getByRole('button', { name: 'Mark complete' }),
+  ]) {
+    const box = (await button.boundingBox())!;
+
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test('the panel create form switches to the record it saved', async ({ page }) => {
   const seed = await createTask(page, 'create seed');
   await page.goto(board);
