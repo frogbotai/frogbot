@@ -1,8 +1,16 @@
 import type { Access, AccessArgs, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
-import { chunks, collectionOf, type DriveRuntime, driveUser, relationId } from './runtime.js';
-import type { DriveItem, DriveLevel } from './types.js';
+import {
+  chunks,
+  collectionOf,
+  type DriveRuntime,
+  driveUser,
+  loadItem,
+  parentOf,
+  relationId,
+} from './runtime.js';
+import type { DriveItem, DriveItemKind, DriveLevel } from './types.js';
 import { hasAccessToAll, visibleFolders } from './visible.js';
 
 type AccessResult = boolean | Where;
@@ -64,6 +72,7 @@ async function ownedBy(runtime: DriveRuntime, req: FrogBotRequest): Promise<Acce
 export function driveAccess(
   runtime: DriveRuntime,
   app: Partial<Record<'create' | 'read' | 'update' | 'delete', Access>> | undefined,
+  kind: DriveItemKind,
 ): Record<'create' | 'read' | 'update' | 'delete', Access> {
   const appRule = (operation: 'create' | 'read' | 'update' | 'delete', args: AccessArgs) =>
     (app?.[operation] ?? signedIn)(args);
@@ -78,7 +87,16 @@ export function driveAccess(
       if (target !== undefined && target !== null) {
         const parent = relationId(target);
 
-        if (parent === undefined || !(await canEditFolder(runtime, args.req, parent))) return false;
+        if (parent === undefined) return false;
+
+        const current =
+          args.id === undefined
+            ? undefined
+            : await loadItem(runtime, args.req, { kind, id: args.id });
+
+        const moving = !current || String(parentOf(runtime, current)) !== String(parent);
+
+        if (moving && !(await canEditFolder(runtime, args.req, parent))) return false;
       }
 
       return both(await appRule('update', args), await driveFilter(runtime, args.req, 'edit'));
