@@ -218,7 +218,9 @@ test.describe('the task panel', () => {
   });
 
   test.afterEach(async ({ page }) => {
-    for (const id of created.splice(0).reverse()) await page.request.delete(`/api/tasks/${id}`);
+    for (const id of created.splice(0).reverse()) {
+      await page.request.delete(`/api/tasks/${id}?trash=true`);
+    }
 
     for (const id of createdUsers.splice(0)) await page.request.delete(`/api/users/${id}`);
   });
@@ -365,6 +367,32 @@ test.describe('the task panel', () => {
 
     await bar(page).getByRole('button', { name: 'Close' }).click();
     await expect(panel(page)).toHaveCount(0);
+  });
+
+  test('a subtask edited while its parent is in the trash is back under it when the parent returns', async ({
+    page,
+  }) => {
+    const ref = await findTask(page, 'Design the pricing page');
+    const parent = await createTask(page, { title: 'Trash this parent', project: ref.project });
+    const child = await createTask(page, { title: 'Keep this subtask', parent: parent.id });
+
+    await openTask(page, parent.id, 'Trash this parent');
+    await panel(page).getByRole('button', { name: 'More options' }).click();
+    await page.locator('#action-panel-delete').click();
+    await expect(panel(page)).toHaveCount(0);
+
+    await openTask(page, child.id, 'Keep this subtask');
+    await title(page).fill('Keep this subtask edited');
+    await bar(page).locator('.fb-record-panel-header__save').click();
+    await expect.poll(async () => (await readTask(page, child.id)).parent).toBe(parent.id);
+    await expect(page.locator('.payload-toast-item', { hasText: /error|invalid/i })).toHaveCount(0);
+
+    await page.request.patch(`/api/tasks/${parent.id}?trash=true`, { data: { deletedAt: null } });
+    await openTask(page, parent.id, 'Trash this parent');
+
+    await expect(subtasks(page).locator('.fb-panel-join__title')).toHaveText([
+      'Keep this subtask edited',
+    ]);
   });
 
   test('a subtask opened from the list links back to its parent, with no Project row', async ({

@@ -68,6 +68,68 @@ describe('asana template subtasks', () => {
     expect(after.parent ?? null).toBeNull();
   });
 
+  const trash = (id: Task['id']) => update(id, { deletedAt: new Date().toISOString() });
+
+  const restore = (id: Task['id']) =>
+    frogbot.update({
+      collection: 'tasks',
+      id,
+      data: { deletedAt: null },
+      trash: true,
+      ...system,
+    } as never) as Promise<Task>;
+
+  it('keeps a subtask under its parent when the parent is trashed, the subtask edited, and the parent restored', async () => {
+    const web = await project('WEB');
+    const parent = await task({ title: 'Pricing page', project: web.id });
+    const subtask = await task({ title: 'FAQ', parent: parent.id });
+
+    await trash(parent.id);
+    await update(subtask.id, { completed: true });
+    await restore(parent.id);
+
+    const after = await read(subtask.id);
+
+    expect(after).toMatchObject({ completed: true, parent: parent.id, project: web.id });
+  });
+
+  it('refuses a trashed task as a new parent', async () => {
+    const web = await project('WEB');
+    const trashed = await task({ title: 'Pricing page', project: web.id });
+    const other = await task({ title: 'FAQ', project: web.id });
+
+    await trash(trashed.id);
+
+    await expect(update(other.id, { parent: trashed.id })).rejects.toThrow('Parent');
+    expect((await read(other.id)).parent ?? null).toBeNull();
+  });
+
+  it('refuses a cycle through a trashed ancestor', async () => {
+    const web = await project('WEB');
+    const top = await task({ title: 'Pricing page', project: web.id });
+    const middle = await task({ title: 'FAQ', parent: top.id });
+    const bottom = await task({ title: 'Answers', parent: middle.id });
+
+    await trash(middle.id);
+
+    await expect(update(top.id, { parent: bottom.id })).rejects.toThrow(
+      "A task can't be a subtask of itself or of its own subtask.",
+    );
+  });
+
+  it('gives a trashed subtask its parent’s new project when it is restored', async () => {
+    const web = await project('WEB');
+    const app = await project('APP');
+    const parent = await task({ title: 'Pricing page', project: web.id });
+    const subtask = await task({ title: 'FAQ', parent: parent.id });
+
+    await trash(subtask.id);
+    await update(parent.id, { project: app.id });
+    await restore(subtask.id);
+
+    expect(await read(subtask.id)).toMatchObject({ parent: parent.id, project: app.id });
+  });
+
   it('moves a task’s subtasks with it when the task changes project', async () => {
     const web = await project('WEB');
     const app = await project('APP');
