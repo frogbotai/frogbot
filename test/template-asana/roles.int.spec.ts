@@ -204,6 +204,69 @@ describe('asana template roles', () => {
     ).resolves.toMatchObject({ id: task.id, project: project.id });
   });
 
+  it('refuses a member restoring a trashed task assigned to them, and keeps their saves working', async () => {
+    const { manager, member } = await team();
+    const project = await as(manager).create('projects', { name: 'Website', key: 'WEB' });
+    const task = await as(member).create('tasks', { title: 'Write copy', project: project.id });
+    const live = await as(member).create('tasks', { title: 'Edit copy', project: project.id });
+    const deletedAt = async () =>
+      (
+        await frogbot.findByID({
+          collection: 'tasks',
+          id: task.id,
+          depth: 0,
+          overrideAccess: true,
+          trash: true,
+        })
+      ).deletedAt;
+
+    await as(manager).update('tasks', task.id, { deletedAt: new Date().toISOString() });
+
+    await expect(
+      frogbot.update({
+        collection: 'tasks',
+        id: task.id,
+        data: { deletedAt: null },
+        trash: true,
+        user: member,
+        overrideAccess: false,
+      } as never),
+    ).rejects.toThrow();
+    expect(await deletedAt()).toBeTruthy();
+
+    await expect(
+      as(member).update('tasks', live.id, { title: 'Edited copy', deletedAt: null }),
+    ).resolves.toMatchObject({ title: 'Edited copy' });
+    await expect(as(member).update('tasks', live.id, { status: 'done' })).resolves.toMatchObject({
+      status: 'done',
+    });
+  });
+
+  it('tells a member they can update their own live task but not their trashed one', async () => {
+    const { manager, member } = await team();
+    const project = await as(manager).create('projects', { name: 'Website', key: 'WEB' });
+    const live = await as(member).create('tasks', { title: 'Edit copy', project: project.id });
+    const trashed = await as(member).create('tasks', { title: 'Write copy', project: project.id });
+    const { body } = await booted.restClient.post<{ token: string }>('/api/users/login', {
+      email: 'member@example.com',
+      password: 'frogbot-test',
+    });
+
+    const canUpdate = async (id: Doc['id']) =>
+      (
+        await booted.restClient.post<{ update?: { permission?: boolean } }>(
+          `/api/tasks/access/${id}`,
+          undefined,
+          { headers: { Authorization: `JWT ${body.token}` } },
+        )
+      ).body.update?.permission;
+
+    await as(manager).update('tasks', trashed.id, { deletedAt: new Date().toISOString() });
+
+    expect(await canUpdate(live.id)).toBe(true);
+    expect(await canUpdate(trashed.id)).toBeFalsy();
+  });
+
   it('gives a member’s subtask its parent’s project and refuses a parent in another project', async () => {
     const { manager, member } = await team();
     const web = await as(manager).create('projects', { name: 'Website', key: 'WEB' });
