@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, type Page, test } from '@playwright/test';
 
+import { forgetViewSetup } from './__helpers/viewSetup';
 import { prepareView, shootView } from './__helpers/viewShots';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -96,4 +97,46 @@ test('shoots the tasks board and list with the record panel open, with no errors
   }
 
   expect(errors).toEqual([]);
+});
+
+test.describe('the calendar', () => {
+  const calendarUrl = (collection: string, mode: string) =>
+    `/collections/${collection}/calendar?mode=${mode}&date=${todayDate}`;
+
+  test.beforeEach(async ({ page }) => {
+    await forgetViewSetup(page, 'tasks', 'calendar');
+    await forgetViewSetup(page, 'activities', 'calendar');
+  });
+
+  test.afterEach(async ({ page }) => {
+    await forgetViewSetup(page, 'tasks', 'calendar');
+    await forgetViewSetup(page, 'activities', 'calendar');
+  });
+
+  test('a done task keeps its check and title on one line in the all-day row and month', async ({
+    page,
+  }) => {
+    for (const mode of ['week', 'month']) {
+      await page.goto(calendarUrl('tasks', mode));
+
+      const titles = page.locator(
+        '.frog-calendar__event .fb-record--done .collection-calendar__title',
+      );
+
+      await expect(titles.first()).toBeVisible();
+
+      const overflow = await titles.evaluateAll((elements) =>
+        elements.map((title) => {
+          const chip = title.closest('.frog-calendar__event')!.getBoundingClientRect();
+
+          return Math.round(title.getBoundingClientRect().bottom - chip.bottom);
+        }),
+      );
+
+      expect(
+        overflow.filter((below) => below > 0),
+        mode,
+      ).toEqual([]);
+    }
+  });
 });
