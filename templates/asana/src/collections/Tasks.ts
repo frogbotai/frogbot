@@ -30,6 +30,7 @@ export const Tasks: CollectionConfig = {
           'assignee',
           'dueDate',
         ],
+        editable: true,
       },
       {
         type: 'board',

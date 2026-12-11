@@ -668,7 +668,9 @@ test.describe('views and shell', () => {
 
   test.afterEach(async ({ page }) => {
     for (const task of restore.splice(0)) {
-      await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: task.completed } });
+      await page.request.patch(`/api/tasks/${task.id}`, {
+        data: { completed: task.completed, status: task.status },
+      });
     }
 
     await page.request.delete('/api/payload-preferences/dashboard-layout');
@@ -990,6 +992,38 @@ test.describe('views and shell', () => {
       );
 
     expect(visibleArrows).toBeLessThanOrEqual(1);
+  });
+
+  test('a list Status cell edits in place, and the title still opens the task', async ({
+    page,
+  }) => {
+    const task = await findTask(page, 'Write the homepage copy');
+
+    restore.push(task);
+    await page.request.patch(`/api/tasks/${task.id}`, { data: { status: 'todo' } });
+    await page.request.delete('/api/payload-preferences/collection-tasks-view-list');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/collections/tasks');
+
+    const row = page.locator('tbody > tr', { hasText: 'Write the homepage copy' });
+    const status = row.locator('td.cell-status');
+
+    await expect(status).toHaveAttribute('data-cell-edit');
+    await status.click();
+    await expect(page.locator('.fb-option-menu')).toBeVisible();
+    await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get('record')).toBeNull();
+
+    await page.locator('.fb-option-menu').getByRole('option', { name: 'In review' }).click();
+    await expect.poll(async () => (await readTask(page, task.id)).status).toBe('in-review');
+    await expect(status).toContainText('In review');
+
+    await row
+      .locator('td.cell-title')
+      .getByText('Write the homepage copy', { exact: true })
+      .click();
+
+    await expect(title(page)).toHaveValue('Write the homepage copy');
   });
 
   test('a completed task’s checkmark sits on its timeline bar, beside its title', async ({
