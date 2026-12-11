@@ -737,37 +737,132 @@
     }
   }
 
-  /* A narrow panel or a phone fixes the labels at 96 px, so values keep the rest of the line, and long values wrap instead of cutting off. */
+  /*
+   * In a panel narrower than 420 px, and on the phone sheet at any width, labels take a fixed
+   * 96 px column and long values wrap instead of cutting off, each row growing to fit, with an open
+   * arrow beside the last line. Pill corners stop at half a one-line pill (13 px for a record,
+   * 11 px for an option), so a wrapped pill stays a rounded box and its corners cut no letters.
+   * The same rules are written twice, in the same order: one trigger is a container query and the
+   * other an attribute, and CSS has no selector that says either.
+   */
   @container (width < 420px) {
     .fb-record-panel-properties {
       grid-template-columns: 96px minmax(0, 1fr);
     }
 
-    .fb-record-panel .fb-record-panel-properties__row .rs__single-value,
-    .fb-record-panel .fb-record-panel-properties__row .rs__multi-value__label {
+    .fb-record-panel-properties__row
+      :is(
+        .rs__single-value,
+        .relationship--single-value__text,
+        .relationship--multi-value-label__text,
+        .multi-value-label__text,
+        .multi-value-label__text > span,
+        .fb-panel-person__name,
+        .fb-panel-select__option .fb-option-pill
+      ) {
       overflow-wrap: anywhere;
       white-space: normal;
     }
 
-    .fb-record-panel .fb-record-panel-properties__row .fb-panel-person__name {
+    .fb-record-panel-properties__row .fb-panel-person__option .fb-panel-person__name {
       flex-shrink: 1;
       max-width: none;
-      overflow-wrap: anywhere;
-      white-space: normal;
     }
 
-    .fb-record-panel .fb-record-panel-properties__row .rs__control {
+    .fb-record-panel-properties__row .rs__control {
       height: auto;
     }
 
-    .fb-record-panel .fb-record-panel-properties__row .relationship--single-value__label-text {
+    .fb-record-panel-properties__row
+      :is(.relationship--single-value__label-text, .relationship--multi-value-label__content) {
       align-items: flex-end;
     }
 
-    .fb-record-panel .fb-record-panel-properties__row .relationship--single-value__text {
-      overflow-wrap: anywhere;
-      white-space: normal;
+    .fb-record-panel-properties__row
+      :is(.multi-value.rs__multi-value, .multi-value-label__drag-button) {
+      height: auto;
     }
+
+    .fb-record-panel-properties__row .multi-value.rs__multi-value {
+      border-radius: 0.8125rem;
+    }
+
+    .fb-record-panel-properties__row .fb-option-pill {
+      border-radius: 0.6875rem;
+    }
+
+    .fb-record-panel-properties__row .multi-value-label {
+      height: auto;
+      max-width: none;
+    }
+
+    .fb-record-panel-properties__row .relationship--multi-value-label__content {
+      max-width: none;
+    }
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    :is(
+      .rs__single-value,
+      .relationship--single-value__text,
+      .relationship--multi-value-label__text,
+      .multi-value-label__text,
+      .multi-value-label__text > span,
+      .fb-panel-person__name,
+      .fb-panel-select__option .fb-option-pill
+    ) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    .fb-panel-person__option
+    .fb-panel-person__name {
+    flex-shrink: 1;
+    max-width: none;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__control {
+    height: auto;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    :is(.relationship--single-value__label-text, .relationship--multi-value-label__content) {
+    align-items: flex-end;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    :is(.multi-value.rs__multi-value, .multi-value-label__drag-button) {
+    height: auto;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    .multi-value.rs__multi-value {
+    border-radius: 0.8125rem;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .fb-option-pill {
+    border-radius: 0.6875rem;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .multi-value-label {
+    height: auto;
+    max-width: none;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    .relationship--multi-value-label__content {
+    max-width: none;
   }
 
   /* Option pills: the value at rest, and every option in the picker with a check on the current one. */
@@ -1173,24 +1268,6 @@
 
   .fb-record-panel[data-layout="sheet"] .fb-record-panel__footer {
     padding-bottom: max(12px, env(safe-area-inset-bottom));
-  }
-
-  /* On a phone the labels take a fixed 96 px column and long values wrap instead of cutting off. */
-  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties {
-    grid-template-columns: 96px minmax(0, 1fr);
-  }
-
-  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__single-value,
-  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__multi-value__label {
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-
-  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .fb-panel-person__name {
-    flex-shrink: 1;
-    max-width: none;
-    overflow-wrap: anywhere;
-    white-space: normal;
   }
 
   .collection-view--panel-overlay {

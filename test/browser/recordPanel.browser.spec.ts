@@ -14,6 +14,7 @@ const list = `/collections/tasks?${filter}`;
 const created: number[] = [];
 const createdDeals: number[] = [];
 const createdContacts: number[] = [];
+const createdUrls: string[] = [];
 
 async function createTask(page: Page, title: string, data: Record<string, unknown> = {}) {
   const response = await page.request.post('/api/tasks', {
@@ -51,6 +52,8 @@ test.afterEach(async ({ page }) => {
   for (const id of createdDeals.splice(0)) await page.request.delete(`/api/deals/${id}`);
 
   for (const id of createdContacts.splice(0)) await page.request.delete(`/api/contacts/${id}`);
+
+  for (const url of createdUrls.splice(0)) await page.request.delete(url);
 
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
@@ -391,6 +394,239 @@ test('wraps long values instead of cutting them off in a panel narrower than 420
 
   await expect.poll(clipped).toEqual([]);
   await expect.poll(fits).toEqual(fitting);
+});
+
+async function createDoc(page: Page, collection: string, data: Record<string, unknown>) {
+  const response = await page.request.post(`/api/${collection}`, { data });
+
+  expect(response.ok(), await response.text()).toBe(true);
+  const { doc } = (await response.json()) as { doc: { id: number } };
+  createdUrls.unshift(`/api/${collection}/${doc.id}`);
+
+  return doc;
+}
+
+async function longValues(page: Page) {
+  const person = await createDoc(page, 'users', {
+    email: `panel-spec-${Date.now()}@example.com`,
+    name: 'Bartholomew Alexandria Featherstonehaugh-Wolfeschlegelsteinhausen',
+    password: 'panel-spec-password',
+  });
+
+  const company = await createDoc(page, 'companies', {
+    lifecycle: 'prospect',
+    name: `${prefix} Northwind Consolidated Holdings International Group`,
+  });
+
+  const first = await createDoc(page, 'contacts', {
+    company: company.id,
+    name: 'Maximiliana Konstantinopoulou-Vanderbilt-Rothschild',
+  });
+
+  const second = await createDoc(page, 'contacts', { name: 'Supercalifragilisticexpialidocious' });
+
+  const deal = await createDoc(page, 'deals', {
+    company: company.id,
+    contact: first.id,
+    name: `${prefix} Lumen Labs enterprise renewal for the whole regional sales team`,
+    owner: person.id,
+    stage: 'negotiation',
+  });
+
+  const task = await createTask(page, 'long values', {
+    assignee: person.id,
+    contact: first.id,
+    deal: deal.id,
+  });
+
+  const empty = await createTask(page, 'empty values');
+
+  const activity = await createDoc(page, 'activities', {
+    contacts: [first.id, second.id],
+    deal: deal.id,
+    owner: person.id,
+    start: new Date().toISOString(),
+    title: `${prefix} many contacts`,
+    type: 'meeting',
+  });
+
+  return {
+    records: [
+      `/collections/tasks?record=${task.id}`,
+      `/collections/tasks?record=${empty.id}`,
+      `/collections/activities?record=${activity.id}`,
+      `/collections/contacts?record=${first.id}`,
+      `/collections/companies?record=${company.id}`,
+      `/collections/deals?record=${deal.id}`,
+    ],
+    task,
+  };
+}
+
+async function openRecord(page: Page, path: string) {
+  await page.goto(path);
+  await expect(panelTitle(page)).toBeVisible();
+
+  await panel(page).evaluate((node) =>
+    Promise.allSettled(
+      node.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    ),
+  );
+
+  await expect(
+    panel(page).locator('.fb-record-panel-properties__row', { hasText: /Loading/ }),
+  ).toHaveCount(0);
+}
+
+const emptyPersonBesideAssignToMeIsTheOwnersLayoutCall = '.fb-panel-person .rs__placeholder';
+
+const valueProblems = (page: Page) =>
+  panel(page)
+    .locator('.fb-record-panel__layer .fb-record-panel-properties__row')
+    .evaluateAll(
+      (rows, leftOut) =>
+        rows.flatMap((row) => {
+          const box = row.getBoundingClientRect();
+          const label = row.querySelector('.field-label, label')?.textContent?.trim();
+
+          return [...row.querySelectorAll('*')].flatMap((element) => {
+            const shown = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+
+            if (
+              !shown.height ||
+              style.visibility === 'hidden' ||
+              element.closest(
+                '.rs__menu, .rs__input-container, .rs__indicators, .relationship-add-new',
+              )
+            ) {
+              return [];
+            }
+
+            const cut =
+              !element.closest(leftOut) &&
+              element.children.length === 0 &&
+              element.textContent?.trim() &&
+              element.clientWidth > 1 &&
+              element.scrollWidth > element.clientWidth + 1 &&
+              style.overflow !== 'visible';
+
+            const pill = element.closest('.rs__multi-value')?.getBoundingClientRect();
+
+            return [
+              ...(cut ? [`${label}: cut`] : []),
+              ...(shown.bottom > box.bottom + 1 ? [`${label}: below its row`] : []),
+              ...(shown.right > box.right + 1 ? [`${label}: past its row`] : []),
+              ...(pill && shown.bottom > pill.bottom + 1 ? [`${label}: out of its pill`] : []),
+            ];
+          });
+        }),
+      emptyPersonBesideAssignToMeIsTheOwnersLayoutCall,
+    )
+    .then((problems) => [...new Set(problems)]);
+
+const longOptionLabels = (page: Page) =>
+  panel(page)
+    .locator('.fb-record-panel__layer .fb-record-panel-properties__row .fb-option-pill')
+    .evaluateAll((pills) => {
+      for (const pill of pills) pill.textContent = 'An unusually long option label that runs on';
+    });
+
+const tapsMissed = (page: Page) =>
+  panel(page)
+    .locator(
+      '.fb-record-panel__layer .fb-record-panel-properties__row :is(.fb-panel-open, .rs__multi-value__remove)',
+    )
+    .evaluateAll((buttons) =>
+      buttons.flatMap((button) => {
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        const chip = button.closest('.rs__multi-value');
+        const text = chip?.querySelector('.relationship--multi-value-label__text');
+        const beside =
+          !text ||
+          !button.classList.contains('rs__multi-value__remove') ||
+          (box.left >= text.getBoundingClientRect().right - 1 &&
+            box.top < text.getBoundingClientRect().bottom &&
+            box.bottom > text.getBoundingClientRect().top);
+
+        return [
+          ...(button.contains(hit) ? [] : [`${button.getAttribute('aria-label')}: tap missed`]),
+          ...(beside ? [] : [`${button.getAttribute('aria-label')}: not beside its text`]),
+        ];
+      }),
+    );
+
+for (const width of [430, 700]) {
+  test(`wraps long values on a ${width} px phone sheet`, async ({ page }) => {
+    const { task } = await longValues(page);
+
+    await page.setViewportSize({ width, height: 900 });
+    await openRecord(page, `${list}&record=${task.id}`);
+    await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
+    await expect(panel(page).locator('.fb-panel-person__name')).toBeVisible();
+
+    await expect.poll(() => valueProblems(page)).toEqual([]);
+  });
+}
+
+test('wraps long hasMany relationship values in a panel narrower than 420 px', async ({ page }) => {
+  const { records } = await longValues(page);
+
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openRecord(page, records[2]);
+  expect((await panel(page).boundingBox())!.width).toBeLessThan(420);
+  await expect(panel(page).getByRole('button', { name: /^Open Maximiliana/ })).toBeVisible();
+
+  await expect.poll(() => valueProblems(page)).toEqual([]);
+  await expect.poll(() => tapsMissed(page)).toEqual([]);
+});
+
+test('every kind of long value wraps in a narrow panel and on the phone sheet at any width', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { records } = await longValues(page);
+
+  for (const width of [1000, 375, 430, 700]) {
+    await page.setViewportSize({ width, height: 900 });
+
+    for (const path of records) {
+      await openRecord(page, path);
+
+      await expect
+        .poll(
+          async () => {
+            await longOptionLabels(page);
+
+            return valueProblems(page);
+          },
+          { message: `${path} at ${width}` },
+        )
+        .toEqual([]);
+
+      await expect.poll(() => tapsMissed(page), { message: `${path} at ${width}` }).toEqual([]);
+    }
+  }
+});
+
+test('rows in a panel 420 px and wider stay 36 px', async ({ page }) => {
+  const { records } = await longValues(page);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  for (const path of records) {
+    await openRecord(page, path);
+
+    const heights = () =>
+      panel(page)
+        .locator('.fb-record-panel__layer .fb-record-panel-properties__row')
+        .evaluateAll((rows) => [
+          ...new Set(rows.map((row) => Math.round(row.getBoundingClientRect().height))),
+        ]);
+
+    await expect.poll(heights, { message: path }).toEqual([36]);
+  }
 });
 
 test('marks a record complete, and the header pins and shows the title after scrolling', async ({
