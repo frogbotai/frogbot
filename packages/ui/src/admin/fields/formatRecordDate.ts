@@ -45,8 +45,7 @@ const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
-/** How a date field's value reads: a day, a date and time, a month, a time, or a record stamp. */
-export type Kind = 'day' | 'dateTime' | 'month' | 'stamp' | 'time';
+type Kind = 'day' | 'dateTime' | 'month' | 'stamp' | 'time';
 
 /**
  * The app's date settings from the admin config: `admin.dateFormat` only when the app set it
@@ -98,8 +97,7 @@ export function resolveDateFormat(
   return field.admin?.date?.displayFormat || dateFormat || undefined;
 }
 
-/** How `formatRecordDate` reads a field's values, from its name and `pickerAppearance`. */
-export function kindOf(field: RecordDateField): Kind {
+function kindOf(field: RecordDateField): Kind {
   if (field.name && STAMPS.has(field.name)) return 'stamp';
 
   switch (field.admin?.date?.pickerAppearance) {
