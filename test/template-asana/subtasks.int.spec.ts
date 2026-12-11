@@ -46,8 +46,11 @@ describe('asana template subtasks', () => {
   const task = async (data: Record<string, unknown>) =>
     (await frogbot.create({ collection: 'tasks', data, ...system } as never)) as Task;
 
-  const update = async (id: Task['id'], data: Record<string, unknown>) =>
-    (await frogbot.update({ collection: 'tasks', id, data, ...system } as never)) as Task;
+  const update = async (
+    id: Task['id'],
+    data: Record<string, unknown>,
+    { trash = false }: { trash?: boolean } = {},
+  ) => (await frogbot.update({ collection: 'tasks', id, data, ...system, trash } as never)) as Task;
 
   const read = (id: Task['id']) => frogbot.findByID({ collection: 'tasks', id, ...system });
 
@@ -70,14 +73,7 @@ describe('asana template subtasks', () => {
 
   const trash = (id: Task['id']) => update(id, { deletedAt: new Date().toISOString() });
 
-  const restore = (id: Task['id']) =>
-    frogbot.update({
-      collection: 'tasks',
-      id,
-      data: { deletedAt: null },
-      trash: true,
-      ...system,
-    } as never) as Promise<Task>;
+  const restore = (id: Task['id']) => update(id, { deletedAt: null }, { trash: true });
 
   it('keeps a subtask under its parent when the parent is trashed, the subtask edited, and the parent restored', async () => {
     const web = await project('WEB');
@@ -99,10 +95,10 @@ describe('asana template subtasks', () => {
     const kept = await task({ title: 'Copy', parent: parent.id });
     const gone = await task({ title: 'FAQ', parent: parent.id });
     const ids = async () => {
-      const doc = (await read(parent.id)) as { subtasks?: { docs?: unknown[] } };
+      const doc = await read(parent.id);
 
       return (doc.subtasks?.docs ?? []).map((entry) =>
-        entry !== null && typeof entry === 'object' ? (entry as Task).id : entry,
+        typeof entry === 'object' && entry !== null && 'id' in entry ? entry.id : entry,
       );
     };
 

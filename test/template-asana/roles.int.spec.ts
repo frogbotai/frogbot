@@ -37,8 +37,8 @@ describe('asana template roles', () => {
     await ensureAutonumbers(frogbot);
   });
 
-  function as(user: User) {
-    const options = { user, overrideAccess: false };
+  function as(user: User, { trash = false }: { trash?: boolean } = {}) {
+    const options = { user, overrideAccess: false, trash };
 
     return {
       create: (collection: CollectionSlug, data: Record<string, unknown>) =>
@@ -190,14 +190,7 @@ describe('asana template roles', () => {
       frogbot.findByID({ collection: 'tasks', id: task.id, overrideAccess: true }),
     ).rejects.toThrow();
 
-    await frogbot.update({
-      collection: 'tasks',
-      id: task.id,
-      data: { deletedAt: null },
-      trash: true,
-      user: manager,
-      overrideAccess: false,
-    } as never);
+    await as(manager, { trash: true }).update('tasks', task.id, { deletedAt: null });
 
     await expect(
       frogbot.findByID({ collection: 'tasks', id: task.id, depth: 0, overrideAccess: true }),
@@ -223,14 +216,7 @@ describe('asana template roles', () => {
     await as(manager).update('tasks', task.id, { deletedAt: new Date().toISOString() });
 
     await expect(
-      frogbot.update({
-        collection: 'tasks',
-        id: task.id,
-        data: { deletedAt: null },
-        trash: true,
-        user: member,
-        overrideAccess: false,
-      } as never),
+      as(member, { trash: true }).update('tasks', task.id, { deletedAt: null }),
     ).rejects.toThrow();
     expect(await deletedAt()).toBeTruthy();
 

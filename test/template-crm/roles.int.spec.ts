@@ -70,8 +70,8 @@ describe('crm template roles', () => {
     };
   }
 
-  function as(user: User) {
-    const options = { user, overrideAccess: false };
+  function as(user: User, { trash = false }: { trash?: boolean } = {}) {
+    const options = { user, overrideAccess: false, trash };
 
     return {
       create: (collection: CollectionSlug, data: Record<string, unknown>) =>
@@ -204,14 +204,7 @@ describe('crm template roles', () => {
         frogbot.findByID({ collection, id: doc.id, overrideAccess: true }),
       ).rejects.toThrow();
 
-      await frogbot.update({
-        collection,
-        id: doc.id,
-        data: { deletedAt: null },
-        trash: true,
-        user: manager,
-        overrideAccess: false,
-      } as never);
+      await as(manager, { trash: true }).update(collection, doc.id, { deletedAt: null });
 
       await expect(
         frogbot.findByID({ collection, id: doc.id, depth: 0, overrideAccess: true }),
@@ -224,24 +217,11 @@ describe('crm template roles', () => {
     ['tasks', { title: 'Call Globex' }],
   ] as const;
 
-  const readRaw = (collection: CollectionSlug, id: Doc['id']) =>
-    frogbot.findByID({
-      collection,
-      id,
-      depth: 0,
-      overrideAccess: true,
-      trash: true,
-    }) as Promise<Doc>;
+  const readRaw = (collection: (typeof trashable)[number][0], id: Doc['id']) =>
+    frogbot.findByID({ collection, id, depth: 0, overrideAccess: true, trash: true });
 
   const restoreAs = (user: User, collection: CollectionSlug, id: Doc['id']) =>
-    (frogbot.update as (args: object) => Promise<Doc>)({
-      collection,
-      id,
-      data: { deletedAt: null },
-      trash: true,
-      user,
-      overrideAccess: false,
-    });
+    as(user, { trash: true }).update(collection, id, { deletedAt: null });
 
   async function trashedBy(user: User, collection: CollectionSlug, owner: User) {
     const [, data] = trashable.find(([slug]) => slug === collection)!;
