@@ -272,6 +272,28 @@ describe('Drive sharing', () => {
     expect((await rename()).status).toBe(200);
   });
 
+  it('lets an editor of a file save it in a folder they cannot edit, but not move it to another', async () => {
+    const team = await folder(booted, ana, 'Team');
+    const other = await folder(booted, ana, 'Other');
+    const doc = await file(booted, ana, { parent: team.id });
+
+    await share(booted, ana, { kind: 'file', id: doc.id }, { editors: [sam.id] });
+
+    const save = (data: Record<string, unknown>) =>
+      booted.restClient.patch(`/api/files/${doc.id}`, data, { headers: sam.headers });
+
+    expect((await save({ name: 'Renamed', _h_folders: team.id })).status).toBe(200);
+    expect((await save({ _h_folders: other.id })).status).toBe(403);
+
+    const access = await booted.restClient.post<{ update?: unknown }>(
+      `/api/files/access/${doc.id}`,
+      {},
+      { headers: sam.headers },
+    );
+
+    expect(access.body.update).toBeTruthy();
+  });
+
   it('refuses moving a folder into itself or a folder inside it', async () => {
     const top = await folder(booted, ana, 'Top');
     const child = await folder(booted, ana, 'Child', top.id);
