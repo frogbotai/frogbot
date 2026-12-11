@@ -1225,6 +1225,7 @@
     padding-block: 6px;
   }
 
+  .fb-record-panel[data-layout="sheet"] .fb-side-panel-bar__button,
   .fb-record-panel[data-layout="sheet"] .fb-record-panel-header__complete {
     position: relative;
   }

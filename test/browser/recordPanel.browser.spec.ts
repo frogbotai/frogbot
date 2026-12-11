@@ -795,6 +795,30 @@ test.describe('on a touch phone', () => {
       },
     });
 
+    const withoutSlide = await page.evaluate(() => {
+      const header = document.querySelector('.fb-record-panel-header')!;
+      const middle = header.getBoundingClientRect();
+
+      return ['[aria-label="Close"]', '[aria-label="More options"]'].map((selector) => {
+        const button = header.querySelector(selector)!;
+        button.classList.remove('fb-slide-up-1');
+        const box = button.getBoundingClientRect();
+        const near = document.elementFromPoint(box.x + box.width / 2, box.top - 5);
+        const far = document.elementFromPoint(middle.x + middle.width / 2, box.y + box.height / 2);
+
+        return {
+          far: far?.closest(selector) === button,
+          near: near?.closest(selector) === button,
+          position: getComputedStyle(button).position,
+        };
+      });
+    });
+
+    expect(withoutSlide).toEqual([
+      { far: false, near: true, position: 'relative' },
+      { far: false, near: true, position: 'relative' },
+    ]);
+
     const close = (await panel(page)
       .getByRole('button', { exact: true, name: 'Close' })
       .boundingBox())!;
