@@ -15,6 +15,7 @@ type Deferred = { reject: (error: unknown) => void; resolve: (doc: Row) => void 
 const state = vi.hoisted(() => ({
   board: undefined as BoardProps | undefined,
   onPanelEvent: undefined as ((event: Record<string, unknown>) => void) | undefined,
+  offers: [] as { changes: { onReverted: (doc: Row) => Promise<void> }[] }[],
   onSave: undefined as ((doc: Row) => void) | undefined,
   saves: [] as Deferred[],
 }));
@@ -97,7 +98,9 @@ vi.mock('../../../packages/ui/src/admin/views/records/recordLabels.js', () => ({
 
 vi.mock('../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
   useUndoableChange: () => ({
-    offer: () => undefined,
+    offer: (offer: (typeof state.offers)[number]) => {
+      state.offers.push(offer);
+    },
     record: (value: unknown) => value,
     remove: (value: unknown) => value,
   }),
@@ -163,6 +166,12 @@ function stubAggregate(server: Record<string, number>) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
+      if (!url.endsWith('/aggregate')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ id: 'b', status: 'doing', title: 'Beta 2' })),
+        );
+      }
+
       aggregates.push(url);
 
       return Promise.resolve(
@@ -182,6 +191,7 @@ function stubAggregate(server: Record<string, number>) {
 }
 
 function renderBoard() {
+  state.offers = [];
   state.saves = [];
 
   return render(
@@ -196,7 +206,7 @@ function renderBoard() {
       inlineAdd={{ groupRequired: false, inline: false, required: [] }}
       limit={20}
       orderField="_order"
-      thumbnail={{} as never}
+      thumbnail={false}
       viewSlug="board"
     />,
   );
@@ -261,6 +271,170 @@ describe('BoardView: column counts while moves save', () => {
 
     expect(aggregates).toHaveLength(before + 1);
     expect(counts(container)).toEqual({ doing: '1', review: '2', todo: '0' });
+  });
+});
+
+const flush = () => act(() => new Promise((resolve) => setImmediate(resolve)));
+
+describe('BoardView: count refreshes asked for while a move saves', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [
+      'a card save',
+      () => state.onSave!({ id: 'b', status: 'doing', title: 'Beta 2' }),
+      { doing: 2, review: 1, todo: 0 },
+    ],
+    [
+      'a panel save',
+      () =>
+        state.onPanelEvent!({
+          doc: { id: 'b', status: 'doing', title: 'Beta 2' },
+          operation: 'update',
+          type: 'saved',
+        }),
+      { doing: 2, review: 1, todo: 0 },
+    ],
+    [
+      'a removed card',
+      () => state.onPanelEvent!({ id: 'c', type: 'deleted' }),
+      { doing: 2, review: 0, todo: 0 },
+    ],
+  ])(
+    'keeps the moved card counted when %s asks for counts mid-move, then refreshes once',
+    async (_name, trigger, after) => {
+      const server = { doing: 1, review: 1, todo: 1 };
+      const aggregates = stubAggregate(server);
+      const { container } = renderBoard();
+
+      await waitFor(() =>
+        expect(counts(container)).toEqual({ doing: '1', review: '1', todo: '1' }),
+      );
+
+      const alpha = state.board!.rows.find((row) => row.id === 'a')!;
+      let move: Promise<void> | undefined;
+
+      act(() => {
+        move = state.board!.onMove({ from: 'string:todo', row: alpha, to: 'string:doing' });
+      });
+
+      const before = aggregates.length;
+
+      act(() => trigger());
+      await flush();
+
+      expect(aggregates).toHaveLength(before);
+      expect(counts(container)).toEqual({ doing: '2', review: '1', todo: '0' });
+
+      Object.assign(server, after);
+
+      await act(async () => {
+        state.saves[0].resolve({ ...alpha, status: 'doing' });
+        await move;
+      });
+
+      await flush();
+
+      expect(aggregates).toHaveLength(before + 1);
+      expect(counts(container)).toEqual({
+        doing: String(after.doing),
+        review: String(after.review),
+        todo: String(after.todo),
+      });
+    },
+  );
+
+  it("refreshes once with the server's counts when the move fails after a card save asked for counts", async () => {
+    const server = { doing: 1, review: 1, todo: 1 };
+    const aggregates = stubAggregate(server);
+    const { container } = renderBoard();
+
+    await waitFor(() => expect(counts(container)).toEqual({ doing: '1', review: '1', todo: '1' }));
+
+    const alpha = state.board!.rows.find((row) => row.id === 'a')!;
+    let move: Promise<void> | undefined;
+
+    act(() => {
+      move = state.board!.onMove({ from: 'string:todo', row: alpha, to: 'string:doing' });
+    });
+
+    const before = aggregates.length;
+
+    act(() => state.onSave!({ id: 'b', status: 'doing', title: 'Beta 2' }));
+    await flush();
+
+    expect(aggregates).toHaveLength(before);
+
+    await act(async () => {
+      state.saves[0].reject(new Error('Server error'));
+      await move?.catch(() => undefined);
+    });
+
+    await flush();
+
+    expect(aggregates).toHaveLength(before + 1);
+    expect(counts(container)).toEqual({ doing: '1', review: '1', todo: '1' });
+  });
+
+  it('keeps the moved card counted when undoing an earlier move lands mid-move, then refreshes once', async () => {
+    const server = { doing: 1, review: 1, todo: 1 };
+    const aggregates = stubAggregate(server);
+    const { container } = renderBoard();
+
+    await waitFor(() => expect(counts(container)).toEqual({ doing: '1', review: '1', todo: '1' }));
+
+    const [alpha, beta] = ['a', 'b'].map((id) => state.board!.rows.find((row) => row.id === id)!);
+    let first: Promise<void> | undefined;
+
+    act(() => {
+      first = state.board!.onMove({ from: 'string:doing', row: beta, to: 'string:review' });
+    });
+
+    Object.assign(server, { doing: 0, review: 2 });
+
+    await act(async () => {
+      state.saves[0].resolve({ ...beta, status: 'review' });
+      await first;
+    });
+
+    await flush();
+
+    expect(counts(container)).toEqual({ doing: '0', review: '2', todo: '1' });
+
+    let second: Promise<void> | undefined;
+
+    act(() => {
+      second = state.board!.onMove({ from: 'string:todo', row: alpha, to: 'string:doing' });
+    });
+
+    expect(counts(container)).toEqual({ doing: '1', review: '2', todo: '0' });
+
+    const before = aggregates.length;
+
+    Object.assign(server, { doing: 1, review: 1 });
+
+    await act(async () => {
+      await state.offers[0].changes[0].onReverted({ ...beta, status: 'doing' });
+    });
+
+    await flush();
+
+    expect(aggregates).toHaveLength(before);
+    expect(counts(container)).toEqual({ doing: '1', review: '2', todo: '0' });
+
+    Object.assign(server, { doing: 2, review: 1, todo: 0 });
+
+    await act(async () => {
+      state.saves[1].resolve({ ...alpha, status: 'doing' });
+      await second;
+    });
+
+    await flush();
+
+    expect(aggregates).toHaveLength(before + 1);
+    expect(counts(container)).toEqual({ doing: '2', review: '1', todo: '0' });
   });
 });
 
