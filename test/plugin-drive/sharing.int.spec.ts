@@ -131,6 +131,49 @@ describe('Drive sharing', () => {
     expect(await canRead(booted, sam, 'files', inside.id)).toBe(false);
   });
 
+  it('stops inheriting a share in the same request once a folder moves out of the shared folder', async () => {
+    const shared = await folder(booted, ana, 'Shared');
+    const inner = await folder(booted, ana, 'Inner', shared.id);
+    const doc = await file(booted, ana, { name: 'inner.txt', parent: inner.id });
+
+    await share(booted, ana, { kind: 'folder', id: shared.id }, { editors: [sam.id] });
+
+    const req = await booted.frogbot.createRequest({ user: sam.doc });
+    const countAs = async () =>
+      (
+        await booted.frogbot.count({
+          collection: 'files',
+          where: { id: { equals: doc.id } },
+          overrideAccess: false,
+          req,
+        })
+      ).totalDocs;
+
+    expect(await countAs()).toBe(1);
+
+    await booted.frogbot.update({
+      collection: 'folders',
+      id: inner.id,
+      data: { _h_folders: null },
+      depth: 0,
+      overrideAccess: false,
+      req,
+    });
+
+    expect(await canRead(booted, sam, 'files', doc.id)).toBe(false);
+    expect(await countAs()).toBe(0);
+    await expect(
+      booted.frogbot.update({
+        collection: 'files',
+        id: doc.id,
+        data: { name: 'still editing' },
+        depth: 0,
+        overrideAccess: false,
+        req,
+      }),
+    ).rejects.toThrow();
+  });
+
   it('lets a view-only folder never grant edit below it, and an editor share lower down still does', async () => {
     const team = await folder(booted, ana, 'Team');
     const plans = await folder(booted, ana, 'Plans', team.id);
