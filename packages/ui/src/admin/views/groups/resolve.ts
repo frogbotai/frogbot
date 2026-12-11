@@ -4,9 +4,9 @@ import { GROUP_BY_FIELD_TYPES, type OptionColor } from 'frogbot';
 import type { Field, PayloadRequest, PopulateType, SelectIncludeType, Where } from 'payload';
 import { fieldIsVirtual, flattenTopLevelFields } from 'payload/shared';
 
-import { formatRecordDate, kindOf, readDateSettings } from '../../fields/formatRecordDate.js';
+import { formatRecordDate, readDateSettings } from '../../fields/formatRecordDate.js';
 import { getOptionColor } from '../../fields/optionColor.js';
-import { readTimeZoneCookie, validTimeZone } from '../../fields/ViewerTime/zone.js';
+import { readTimeZoneCookie, viewerTimeZone } from '../../fields/ViewerTime/zone.js';
 import { getPath, toCellData } from '../cells.js';
 import { getGroupKey } from './keys.js';
 
@@ -54,28 +54,38 @@ export function resolveGroupField(fields: Field[], path: string): Field | undefi
   return resolveGroupField(field.fields, rest.join('.'));
 }
 
-function dateLabel(value: unknown, field: Field, req: PayloadRequest): string {
+function dateLabel({
+  field,
+  path,
+  req,
+  row,
+  value,
+}: {
+  field: Field;
+  path: string;
+  req: PayloadRequest;
+  row?: unknown;
+  value: unknown;
+}): string {
   const { admin } = req.payload.config;
 
-  if (field.type === 'date' && kindOf(field) === 'day') {
-    const timeZone =
-      readTimeZoneCookie(req.headers?.get('cookie') ?? '') ??
-      validTimeZone(admin.timezones?.defaultTimezone) ??
-      'UTC';
+  const text =
+    field.type === 'date'
+      ? formatRecordDate(value, {
+          dateFNS: req.i18n.dateFNS,
+          dateFormat: readDateSettings(admin).dateFormat,
+          field: { ...field, accessor: path },
+          locale: req.i18n.language,
+          now: Date.now(),
+          row,
+          timeZone: viewerTimeZone({
+            cookie: readTimeZoneCookie(req.headers?.get('cookie') ?? ''),
+            defaultTimezone: admin.timezones?.defaultTimezone,
+          }),
+        })?.text
+      : undefined;
 
-    const text = formatRecordDate(value, {
-      dateFNS: req.i18n.dateFNS,
-      dateFormat: readDateSettings(admin).dateFormat,
-      field,
-      locale: req.i18n.language,
-      now: Date.now(),
-      timeZone,
-    })?.text;
-
-    if (text) return text;
-  }
-
-  return formatDate({ date: String(value), i18n: req.i18n, pattern: admin.dateFormat });
+  return text || formatDate({ date: String(value), i18n: req.i18n, pattern: admin.dateFormat });
 }
 
 /** Whether a field's groups are its options, shown even when empty, rather than the values present. */
@@ -111,11 +121,13 @@ function optionGroups(field: Field, req: PayloadRequest): ResolvedGroup[] | unde
   });
 }
 
-/** A `select` that reads one dot path. */
-export function selectPath(path: string): SelectIncludeType {
+/** A `select` that reads one dot path, and its `_tz` sibling with `zone`. */
+export function selectPath(path: string, { zone }: { zone?: boolean } = {}): SelectIncludeType {
   const [first, ...rest] = path.split('.');
 
-  return { [first]: rest.length ? selectPath(rest.join('.')) : true };
+  if (rest.length) return { [first]: selectPath(rest.join('.'), { zone }) };
+
+  return zone ? { [first]: true, [`${first}_tz`]: true } : { [first]: true };
 }
 
 function compareValues(a: unknown, b: unknown): number {
@@ -129,6 +141,11 @@ function compareValues(a: unknown, b: unknown): number {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
+type GroupValue = {
+  row?: Record<string, unknown>;
+  value: unknown;
+};
+
 async function findGroupValues({
   collectionSlug,
   depth = 0,
@@ -137,6 +154,7 @@ async function findGroupValues({
   populate,
   req,
   where,
+  zone,
 }: {
   collectionSlug: string;
   depth?: number;
@@ -145,8 +163,9 @@ async function findGroupValues({
   populate?: PopulateType;
   req: PayloadRequest;
   where?: Where;
-}): Promise<unknown[]> {
-  if (!draft) {
+  zone?: boolean;
+}): Promise<GroupValue[]> {
+  if (!draft && !zone) {
     const result = await req.payload.findDistinct({
       collection: collectionSlug,
       depth,
@@ -157,33 +176,33 @@ async function findGroupValues({
       ...(where ? { where } : {}),
     });
 
-    return (result.values ?? []).map((entry) => entry[path]);
+    return (result.values ?? []).map((entry) => ({ value: entry[path] }));
   }
 
   const { docs } = await req.payload.find({
     collection: collectionSlug,
     depth,
-    draft: true,
+    draft,
     overrideAccess: false,
     pagination: false,
     populate,
     req,
-    select: selectPath(path),
+    select: selectPath(path, { zone }),
     ...(where ? { where } : {}),
   });
 
-  const values = new Map<string, unknown>();
+  const values = new Map<string, GroupValue>();
 
-  for (const doc of docs as Record<string, unknown>[]) {
-    const stored = getPath(doc, path);
+  for (const row of docs as Record<string, unknown>[]) {
+    const stored = getPath(row, path);
 
     for (const value of Array.isArray(stored) ? stored : [stored]) {
       const key = getGroupKey(toCellData(value));
-      if (!values.has(key)) values.set(key, value);
+      if (!values.has(key)) values.set(key, { row, value });
     }
   }
 
-  return [...values.values()].sort(compareValues);
+  return [...values.values()].sort((a, b) => compareValues(a.value, b.value));
 }
 
 /**
@@ -237,9 +256,10 @@ export async function resolveGroups({
     populate,
     req,
     where,
+    zone: field.type === 'date' && Boolean(field.timezone),
   });
 
-  return values.flatMap((populated) => {
+  return values.flatMap(({ row, value: populated }) => {
     const value = toCellData(populated);
     if (value === null || value === undefined) return [];
     let label: string;
@@ -271,7 +291,7 @@ export async function resolveGroups({
             }
           : { kind: 'relation' };
     } else if (field.type === 'date') {
-      label = dateLabel(value, field, req);
+      label = dateLabel({ field, path, req, row, value });
     } else {
       label = String(value);
     }
@@ -311,7 +331,7 @@ export async function resolveStrayGroups({
 
   const values = await findGroupValues({ collectionSlug, draft, path, req, where });
 
-  return values.flatMap((stored) => {
+  return values.flatMap(({ value: stored }) => {
     const value = toCellData(stored);
     if (value === null || value === undefined || options.has(getGroupKey(value))) return [];
 
