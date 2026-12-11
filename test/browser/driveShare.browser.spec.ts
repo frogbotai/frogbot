@@ -157,6 +157,46 @@ test('shares a file from its edit view, and saving the document keeps it', async
   expect(errors).toEqual([]);
 });
 
+test('lets an Editor of a file in a folder they cannot edit share it from the box', async ({
+  browser,
+  page,
+}) => {
+  const stamp = Date.now();
+  const eve = await person(page, 'Eve');
+  const parent = await folder(page, `Parent ${stamp}`);
+  const doc = await file(page, `eve-${stamp}.txt`, parent.id);
+
+  await page.request.post('/api/drive/share', {
+    data: { item: { kind: 'file', id: doc.id }, viewers: [], editors: [eve.id], everyone: null },
+  });
+
+  const email = (
+    (await (await page.request.get(`/api/users/${eve.id}`)).json()) as { email: string }
+  ).email;
+
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const as = await context.newPage();
+
+  expect(
+    (
+      await as.request.post('/api/users/login', { data: { email, password: 'teammate-pass-1' } })
+    ).ok(),
+  ).toBe(true);
+
+  await as.goto(`/collections/files/${doc.id}`);
+
+  const box = as.getByRole('region', { name: 'Share' });
+
+  await box.getByRole('combobox', { name: 'General access' }).click();
+  await as.getByRole('option', { name: 'Everyone signed in can view' }).click();
+
+  await expect
+    .poll(() => sharing(as, 'files', doc.id))
+    .toMatchObject({ editors: [eve.id], everyone: 'view' });
+
+  await context.close();
+});
+
 test('shows no Share box while a folder is being created', async ({ page }) => {
   await page.goto('/collections/folders/create');
   await expect(page.locator('input[name="name"]')).toBeVisible();

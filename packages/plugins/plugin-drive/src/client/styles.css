@@ -414,6 +414,10 @@
     margin-bottom: var(--spacing-field);
   }
 
+  * + .fb-drive-share-field {
+    margin-top: var(--spacing-field);
+  }
+
   .fb-drive-share-field__title {
     margin: 0;
     font-size: var(--fb-text-base);

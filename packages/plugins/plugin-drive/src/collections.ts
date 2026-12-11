@@ -71,7 +71,7 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
       relationTo: runtime.usersSlug,
       index: true,
       access: { create: SYSTEM_ONLY, update: SYSTEM_ONLY },
-      admin: { readOnly: true, disabled: { field: true } },
+      admin: { readOnly: true, components: { Field: '@frogbotai/ui/admin#NullField' } },
       hooks: { beforeChange: [refuseUneditableParent(runtime)] },
     },
     {
@@ -281,7 +281,7 @@ export function withDrive(
   ]);
 
   const hooks = collection.hooks ?? {};
-  const access = driveAccess(runtime, collection.access);
+  const access = driveAccess(runtime, collection.access, kind);
 
   runtime.access[kind] = access;
 
@@ -292,8 +292,8 @@ export function withDrive(
     access: { ...collection.access, ...access },
     fields: [
       ...collection.fields,
-      ...driveFields(runtime, kind),
       ...(kind === 'file' ? fileFields() : []),
+      ...driveFields(runtime, kind),
     ],
     hooks: {
       ...hooks,
