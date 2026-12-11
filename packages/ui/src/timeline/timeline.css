@@ -521,7 +521,8 @@
     .frog-timeline__corner {
       display: none;
     }
-    .frog-timeline__tick {
+    .frog-timeline__tick,
+    .frog-timeline__now-pill {
       font-size: 12px;
     }
     .frog-timeline__band-label {

@@ -1188,18 +1188,34 @@ test.describe('the tasks timeline', () => {
     await expect(assignee).toHaveText('Browser Tester');
   });
 
-  test('phone header ticks are at least 12px, and desktop keeps 11px', async ({ page }) => {
+  test('phone header ticks and Today pill are 12px, the pill fits its row, and desktop keeps 11px', async ({
+    page,
+  }) => {
     const sizes = () =>
       page
-        .locator('.frog-timeline__tick')
-        .evaluateAll((ticks) => [...new Set(ticks.map((tick) => getComputedStyle(tick).fontSize))]);
+        .locator('.frog-timeline__tick, .frog-timeline__now-pill')
+        .evaluateAll((nodes) => [...new Set(nodes.map((node) => getComputedStyle(node).fontSize))]);
+
+    const pillFit = () =>
+      page.locator('.frog-timeline__now-pill').evaluate((pill) => {
+        const box = pill.getBoundingClientRect();
+        const scale = pill.parentElement?.getBoundingClientRect();
+
+        return {
+          height: box.height,
+          inside: Boolean(scale && box.top >= scale.top && box.bottom <= scale.bottom),
+          scale: scale?.height,
+        };
+      });
 
     await page.setViewportSize({ width: 390, height: 844 });
 
     for (const mode of ['day', 'week']) {
       await page.goto(timelineUrl(mode));
-      await expect(page.locator('.frog-timeline__tick').first()).toBeVisible();
+      await page.locator('.frog-timeline .frog-calendar__today').click();
+      await expect(page.locator('.frog-timeline__now-pill')).toBeVisible();
       expect(await sizes(), mode).toEqual(['12px']);
+      expect(await pillFit(), mode).toEqual({ height: 18, inside: true, scale: 44 });
     }
 
     await page.setViewportSize({ width: 1600, height: 1000 });
