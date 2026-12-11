@@ -404,7 +404,11 @@ export function TimelineViewClient({
 
       apply(doc);
 
-      const target = timelineUndoTarget(normalizeRow(doc), { locale: i18n.language, timeZone });
+      const target = timelineUndoTarget(normalizeRow(doc), {
+        dateOnly,
+        locale: i18n.language,
+        timeZone,
+      });
 
       undo.offer({
         changes: [

@@ -6,12 +6,10 @@ import type { ClientField, Column } from 'payload';
 
 import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
-import { getItemDays, type TimelineDateOnly } from '../../../timeline/core.js';
+import { getItemEnds, type TimelineDateOnly } from '../../../timeline/core.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { getPath } from '../cells.js';
 import type { TimelineRow } from './TimelineView.client.js';
-
-const DAY = 86_400_000;
 
 function isEmpty(value: unknown): boolean {
   return (
@@ -38,38 +36,25 @@ export function formatBarDates({
   row: Pick<TimelineRow, 'end' | 'start'> & { id: string };
   timeZone: string;
 }): string {
-  const span = getItemDays(row, timeZone, dateOnly);
+  const ends = getItemEnds(row, timeZone, dateOnly);
 
-  if (!span) return '';
+  if (!ends) return '';
 
-  const format = (value: string | undefined, only: boolean | undefined, key: string) => {
-    if (!value || only) {
-      return new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'short',
-        timeZone: 'UTC',
-        weekday: 'short',
-      }).format(new Date(`${key}T12:00:00Z`));
-    }
-
-    return new Intl.DateTimeFormat(locale, {
+  const format = ({ date, timed, timeZone: zone }: typeof ends.first) =>
+    new Intl.DateTimeFormat(locale, {
       day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
       month: 'short',
-      timeZone,
+      timeZone: zone,
       weekday: 'short',
-    }).format(new Date(value));
-  };
+      ...(timed ? { hour: 'numeric', minute: '2-digit' } : {}),
+    }).format(date);
 
-  const from = format(row.start ?? row.end, row.start ? dateOnly.start : dateOnly.end, span.first);
-  const length = Math.round((Date.parse(span.last) - Date.parse(span.first)) / DAY) + 1;
+  const from = format(ends.first);
+  const { days } = ends;
 
-  if (!row.start || !row.end || (length === 1 && (dateOnly.start || dateOnly.end))) return from;
+  if (!ends.last || (days === 1 && (dateOnly.start || dateOnly.end))) return from;
 
-  const to = format(row.end, dateOnly.end, span.last);
-
-  return `${from} – ${to}\u00a0·\u00a0${length}\u00a0${length === 1 ? 'day' : 'days'}`;
+  return `${from} – ${format(ends.last)}\u00a0·\u00a0${days}\u00a0${days === 1 ? 'day' : 'days'}`;
 }
 
 /** One field's value as a board card shows it: a user as initials, the rest as in the list. */

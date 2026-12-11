@@ -1,4 +1,5 @@
 import { formatEventTime, plainSpaces } from '../../../calendar/core/locale.js';
+import { getItemEnds, type TimelineDateOnly } from '../../../timeline/core.js';
 
 /**
  * Where a calendar move or resize put an item, for its undo toast: the day and both times
@@ -47,28 +48,38 @@ export function calendarUndoTarget({
 }
 
 /**
- * Where a timeline move or resize put a bar, for its undo toast: "Jun 19 – Jun 26", with the
- * year only when either end falls outside `now`'s year.
+ * Where a timeline move or resize put a bar, for its undo toast: the days its hover card names
+ * ("Jun 19 – Jun 26"), with the year only when either end falls outside `now`'s year.
  */
 export function timelineUndoTarget(
   bar: { end?: string; start?: string },
-  { locale, now = new Date(), timeZone }: { locale: string; now?: Date; timeZone?: string | null },
+  {
+    dateOnly,
+    locale,
+    now = new Date(),
+    timeZone,
+  }: { dateOnly?: TimelineDateOnly; locale: string; now?: Date; timeZone?: string | null },
 ): string {
-  const zone = timeZone ?? undefined;
-  const yearOf = (value: Date) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric' }).format(value);
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const ends = getItemEnds(bar, zone, dateOnly);
 
-  const ends = bar.start ? [bar.start, ...(bar.end ? [bar.end] : [])] : [bar.end ?? ''];
-  const dates = ends.map((value) => new Date(value));
-  const otherYear = dates.some((value) => yearOf(value) !== yearOf(now));
+  if (!ends) return '';
 
-  const [from, to] = dates.map((value) =>
+  const dates = [ends.first, ...(ends.last ? [ends.last] : [])];
+  const yearOf = (value: Date, valueZone: string) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: valueZone, year: 'numeric' }).format(value);
+
+  const otherYear = dates.some(
+    ({ date, timeZone: dateZone }) => yearOf(date, dateZone) !== yearOf(now, zone),
+  );
+
+  const [from, to] = dates.map(({ date, timeZone: dateZone }) =>
     new Intl.DateTimeFormat(locale, {
       day: 'numeric',
       month: 'short',
-      timeZone: zone,
+      timeZone: dateZone,
       ...(otherYear ? { year: 'numeric' } : {}),
-    }).format(value),
+    }).format(date),
   );
 
   return to && to !== from ? `${from} – ${to}` : from;
