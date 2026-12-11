@@ -3,7 +3,14 @@ import { toPayloadRequest } from 'frogbot/internal';
 import type { Where } from 'payload';
 
 import { driveError } from './errors.js';
-import type { DriveCanShare, DriveGrant, DriveItemKind } from './types.js';
+import type {
+  DriveCanShare,
+  DriveItem,
+  DriveItemKind,
+  DriveLevel,
+  DriveSharing,
+  DriveUserHasAccessToAll,
+} from './types.js';
 
 /** What the plugin resolved from the app's config, shared by its hooks, access and endpoints. */
 export type DriveRuntime = {
@@ -14,9 +21,8 @@ export type DriveRuntime = {
   usersSlug: string;
   /** The users collection's title field, kept with the name and email when Drive trims a person it returns. */
   userTitle?: string;
-  resolveRoles: (req: FrogBotRequest) => string[];
   canShare?: DriveCanShare;
-  recomputeLimit: number;
+  userHasAccessToAll?: DriveUserHasAccessToAll;
   /** Each kind's access as Drive built it: the app's own rule joined with Drive's. */
   access: Partial<Record<DriveItemKind, Record<DriveOperation, Access>>>;
   /** The files collection's first search index, which `drive_search` uses. */
@@ -27,33 +33,18 @@ export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
 
 type AccessResult = boolean | Where;
 
-export const EVERYONE = 'everyone';
-
-export const PENDING_SLUG = 'drive-pending';
-
 export const MARKS_SLUG = 'drive-marks';
 
 export const PURGE_TASK = 'drive-purge';
 
-export const RECOMPUTE_TASK = 'drive-recompute';
-
-export const BACKFILL_TASK = 'drive-backfill';
-
 export const TEXT_TASK = 'drive-text';
-
-/** The access fields every Drive item stores. */
-export type DriveLists = { readers: string[]; editors: string[] };
-
-/** A parent folder's lists, and the recompute its subtree is still waiting for, if any. */
-export type DriveParent = DriveLists & { pending?: string };
 
 export type DriveItemDoc = {
   id: DocID;
   owner?: unknown;
-  grants?: DriveGrant[] | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
+  viewers?: unknown[] | null;
+  editors?: unknown[] | null;
+  everyone?: DriveLevel | null;
   deletedAt?: string | null;
   [field: string]: unknown;
 };
@@ -74,69 +65,112 @@ export function parentOf(runtime: DriveRuntime, doc: Record<string, unknown>): D
   return relationId(doc[runtime.folderField]);
 }
 
-/** Everything the request's user is known as in `readers` and `editors`. Empty when signed out. */
-export function requestSubjects(runtime: DriveRuntime, req: FrogBotRequest): string[] {
+/** An item's sharing as plain ids. */
+export function sharingOf(doc: Record<string, unknown>): DriveSharing {
+  const ids = (value: unknown) =>
+    Array.isArray(value) ? value.map(relationId).filter((id): id is DocID => id !== undefined) : [];
+
+  return {
+    viewers: ids(doc.viewers),
+    editors: ids(doc.editors),
+    everyone: doc.everyone === 'view' || doc.everyone === 'edit' ? doc.everyone : null,
+  };
+}
+
+/** The signed-in user's id when they are one of the app's users, who can own and be shared with. */
+export function driveUser(runtime: DriveRuntime, req: FrogBotRequest): DocID | undefined {
   const user = req.user as { id?: DocID; collection?: string } | null | undefined;
 
-  if (!user || user.id === undefined) return [];
+  if (!user || user.id === undefined) return undefined;
 
-  const subjects = [EVERYONE, ...runtime.resolveRoles(req).map((role) => `role:${role}`)];
-
-  if (user.collection === undefined || user.collection === runtime.usersSlug) {
-    subjects.unshift(`user:${user.id}`);
-  }
-
-  return subjects;
+  return (user.collection ?? runtime.usersSlug) === runtime.usersSlug ? user.id : undefined;
 }
 
-function grantSubject(grant: DriveGrant): string | undefined {
-  if (grant.to === 'everyone') return EVERYONE;
+/** Splits `values` into lists of at most `size`, so an `in` query never grows unbounded. */
+export function chunks<T>(values: readonly T[], size = 500): T[][] {
+  const out: T[][] = [];
 
-  if (grant.to === 'role') return grant.role ? `role:${grant.role}` : undefined;
-
-  const user = relationId(grant.user);
-
-  return user === undefined ? undefined : `user:${user}`;
-}
-
-/** An item's lists: its owner, its own grants, and everything its parent folder's lists hold. */
-export function itemLists({
-  owner,
-  grants,
-  parent,
-}: {
-  owner: unknown;
-  grants: DriveGrant[] | null | undefined;
-  parent: DriveLists | undefined;
-}): DriveLists {
-  const readers = new Set(parent?.readers ?? []);
-  const editors = new Set(parent?.editors ?? []);
-  const ownerId = relationId(owner);
-
-  if (ownerId !== undefined) {
-    readers.add(`user:${ownerId}`);
-    editors.add(`user:${ownerId}`);
+  for (let index = 0; index < values.length; index += size) {
+    out.push(values.slice(index, index + size));
   }
 
-  for (const grant of grants ?? []) {
-    const subject = grantSubject(grant);
-
-    if (!subject) continue;
-
-    readers.add(subject);
-
-    if (grant.level === 'edit') editors.add(subject);
-  }
-
-  return { readers: [...readers].sort(), editors: [...editors].sort() };
+  return out;
 }
 
-export function sameList(a: readonly string[] | null | undefined, b: readonly string[]): boolean {
-  if (!a || a.length !== b.length) return false;
+async function childIds(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  collection: string,
+  parents: DocID[],
+): Promise<DocID[]> {
+  const ids: DocID[] = [];
 
-  const sorted = [...a].sort();
+  for (const part of chunks(parents)) {
+    const { docs } = await req.frogbot.find({
+      collection,
+      where: { [runtime.folderField]: { in: part } },
+      select: { [runtime.folderField]: true },
+      depth: 0,
+      trash: true,
+      pagination: false,
+      overrideAccess: true,
+      req,
+    });
 
-  return sorted.every((value, index) => value === b[index]);
+    ids.push(...docs.map((doc) => (doc as { id: DocID }).id));
+  }
+
+  return ids;
+}
+
+/** Everything inside a folder, a level at a time from the top, trash included. */
+export async function subtree(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  folder: DocID,
+): Promise<DriveItem[][]> {
+  const levels: DriveItem[][] = [];
+  const seen = new Set([String(folder)]);
+  let parents: DocID[] = [folder];
+
+  while (parents.length > 0) {
+    const folders = (await childIds(runtime, req, runtime.foldersSlug, parents)).filter(
+      (id) => !seen.has(String(id)),
+    );
+
+    const files = await childIds(runtime, req, runtime.filesSlug, parents);
+
+    for (const id of folders) seen.add(String(id));
+
+    const level: DriveItem[] = [
+      ...folders.map((id) => ({ kind: 'folder' as const, id })),
+      ...files.map((id) => ({ kind: 'file' as const, id })),
+    ];
+
+    if (level.length > 0) levels.push(level);
+
+    parents = folders;
+  }
+
+  return levels;
+}
+
+/** Writes the same fields to each row straight to the database, without hooks or a new version. */
+export async function writeEach(
+  req: FrogBotRequest,
+  collection: string,
+  ids: DocID[],
+  data: Record<string, unknown>,
+): Promise<void> {
+  for (const id of ids) {
+    await req.frogbot.db.updateOne({
+      collection,
+      id,
+      data,
+      req: toPayloadRequest(req),
+      returning: false,
+    });
+  }
 }
 
 /** Reads one item with every field, trash included, skipping access. */
@@ -156,25 +190,6 @@ export async function loadItem(
       req,
     })
     .catch(() => undefined);
-}
-
-/** The lists of the folder an item sits in, and its pending recompute, or none at the root. */
-export async function parentLists(
-  runtime: DriveRuntime,
-  req: FrogBotRequest,
-  parent: DocID | undefined,
-): Promise<DriveParent | undefined> {
-  if (parent === undefined) return undefined;
-
-  const folder = await loadItem(runtime, req, { kind: 'folder', id: parent });
-
-  if (!folder) return undefined;
-
-  return {
-    readers: folder.readers ?? [],
-    editors: folder.editors ?? [],
-    ...(folder.drivePending ? { pending: folder.drivePending } : {}),
-  };
 }
 
 /**
@@ -220,7 +235,7 @@ const PERSON_FIELDS = ['id', 'name', 'email'];
 /**
  * A person as an item returns them: an id stays an id, and a populated user keeps only its id,
  * name, email and title field, so whoever can read a shared item never gets the owner's or a
- * grantee's sessions, budget or other private fields.
+ * viewer's or editor's sessions, budget or other private fields.
  */
 export function trimPerson(runtime: DriveRuntime, value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
@@ -233,7 +248,7 @@ export function trimPerson(runtime: DriveRuntime, value: unknown): unknown {
   );
 }
 
-/** An item's `owner` and grant users trimmed with `trimPerson`. */
+/** An item's `owner`, `viewers` and `editors` trimmed with `trimPerson`. */
 export function trimPeople<T extends Record<string, unknown>>(runtime: DriveRuntime, doc: T): T {
   if (typeof doc !== 'object' || doc === null) return doc;
 
@@ -241,12 +256,10 @@ export function trimPeople<T extends Record<string, unknown>>(runtime: DriveRunt
 
   if ('owner' in next) next.owner = trimPerson(runtime, next.owner);
 
-  if (Array.isArray(next.grants)) {
-    next.grants = next.grants.map((grant: unknown) =>
-      typeof grant === 'object' && grant !== null && 'user' in grant
-        ? { ...grant, user: trimPerson(runtime, grant.user) }
-        : grant,
-    );
+  for (const list of ['viewers', 'editors']) {
+    const people = next[list];
+
+    if (Array.isArray(people)) next[list] = people.map((person) => trimPerson(runtime, person));
   }
 
   return next as T;

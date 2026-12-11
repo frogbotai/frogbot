@@ -1,20 +1,11 @@
-import type { Access, AccessArgs, DocID, FrogBotRequest } from 'frogbot';
+import type { Access, AccessArgs, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
-import {
-  collectionOf,
-  type DriveRuntime,
-  PENDING_SLUG,
-  relationId,
-  requestSubjects,
-} from './runtime.js';
-import type { DriveItem } from './types.js';
+import { chunks, collectionOf, type DriveRuntime, driveUser, relationId } from './runtime.js';
+import type { DriveItem, DriveLevel } from './types.js';
+import { hasAccessToAll, visibleFolders } from './visible.js';
 
 type AccessResult = boolean | Where;
-
-const PENDING_CONTEXT_KEY = 'drivePendingFolders';
-
-type PendingFolder = { token: string; readers: string[]; editors: string[] };
 
 const signedIn: Access = ({ req }) => Boolean(req.user);
 
@@ -29,76 +20,44 @@ export function both(a: AccessResult, b: AccessResult): AccessResult {
   return { and: [a, b] };
 }
 
-async function pendingFolders(req: FrogBotRequest): Promise<PendingFolder[]> {
-  const cached = req.context[PENDING_CONTEXT_KEY] as PendingFolder[] | undefined;
-
-  if (cached) return cached;
-
-  const { docs } = await req.frogbot.find({
-    collection: PENDING_SLUG,
-    depth: 0,
-    pagination: false,
-    overrideAccess: true,
-    req,
-  });
-
-  const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
-  const pending = (docs as { token?: unknown; readers?: unknown; editors?: unknown }[]).map(
-    ({ token, readers, editors }) => ({
-      token: String(token),
-      readers: list(readers),
-      editors: list(editors),
-    }),
-  );
-
-  req.context[PENDING_CONTEXT_KEY] = pending;
-
-  return pending;
-}
-
-/** Forget the cached pending recomputes, after this request started or finished one. */
-export function forgetPending(req: FrogBotRequest): void {
-  delete req.context[PENDING_CONTEXT_KEY];
-}
-
 /**
- * The filter for items the request's user is in `list` of. Inside a subtree a job is still
- * recomputing, each list is gated by the changed folder's new list of the same name, so a person
- * who lost view or edit there loses it at once.
+ * Drive's filter for the items the request's user can `level`: their own, those shared with them
+ * or with everyone signed in at that level, and everything inside a folder they can `level`.
  */
-export async function listedFor(
+export async function driveFilter(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  list: 'readers' | 'editors',
+  level: DriveLevel,
 ): Promise<AccessResult> {
-  const subjects = requestSubjects(runtime, req);
+  if (!req.user) return false;
 
-  if (subjects.length === 0) return false;
+  if (await hasAccessToAll(runtime, req)) return true;
 
-  const listed: Where = { [list]: { in: subjects } };
-  const pending = await pendingFolders(req);
+  const me = driveUser(runtime, req);
+  const visible = await visibleFolders(runtime, req);
+  const or: Where[] = [
+    { everyone: level === 'edit' ? { equals: 'edit' } : { in: ['view', 'edit'] } },
+  ];
 
-  if (pending.length === 0) return listed;
+  if (me !== undefined) {
+    or.push({ owner: { equals: me } }, { editors: { in: [me] } });
 
-  const visible = pending
-    .filter((row) => row[list].some((subject) => subjects.includes(subject)))
-    .map(({ token }) => token);
+    if (level === 'view') or.push({ viewers: { in: [me] } });
+  }
 
-  const settled: Where = { drivePending: { exists: false } };
+  for (const part of chunks(level === 'edit' ? visible.edit : visible.read)) {
+    or.push({ [runtime.folderField]: { in: part } });
+  }
 
-  return {
-    and: [listed, visible.length ? { or: [settled, { drivePending: { in: visible } }] } : settled],
-  };
+  return { or };
 }
 
-function ownedBy(runtime: DriveRuntime, req: FrogBotRequest): AccessResult {
-  const user = req.user as { id?: DocID; collection?: string } | null | undefined;
+async function ownedBy(runtime: DriveRuntime, req: FrogBotRequest): Promise<AccessResult> {
+  if (await hasAccessToAll(runtime, req)) return true;
 
-  if (!user || user.id === undefined) return false;
+  const me = driveUser(runtime, req);
 
-  if ((user.collection ?? runtime.usersSlug) !== runtime.usersSlug) return false;
-
-  return { owner: { equals: user.id } };
+  return me === undefined ? false : { owner: { equals: me } };
 }
 
 /** Joins the app's own access with Drive's rule on every operation of a file or folder collection. */
@@ -111,7 +70,7 @@ export function driveAccess(
 
   return {
     read: async (args) =>
-      both(await appRule('read', args), await listedFor(runtime, args.req, 'readers')),
+      both(await appRule('read', args), await driveFilter(runtime, args.req, 'view')),
     update: async (args) => {
       const data = args.data as Record<string, unknown> | undefined;
       const target = data?.[runtime.folderField];
@@ -122,9 +81,9 @@ export function driveAccess(
         if (parent === undefined || !(await canEditFolder(runtime, args.req, parent))) return false;
       }
 
-      return both(await appRule('update', args), await listedFor(runtime, args.req, 'editors'));
+      return both(await appRule('update', args), await driveFilter(runtime, args.req, 'edit'));
     },
-    delete: async (args) => both(await appRule('delete', args), ownedBy(runtime, args.req)),
+    delete: async (args) => both(await appRule('delete', args), await ownedBy(runtime, args.req)),
     create: async (args) => {
       const allowed = await appRule('create', args);
 
@@ -142,24 +101,24 @@ export function driveAccess(
   };
 }
 
-/** Whether the request's user is in an item's `list`, pending recomputes included. */
-export async function isListed(
+/** Whether Drive's rule lets the request's user `level` an item, trash included when asked. */
+export async function canAccess(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   item: DriveItem,
-  list: 'readers' | 'editors',
+  level: DriveLevel,
   { trash = false }: { trash?: boolean } = {},
 ): Promise<boolean> {
-  const listed = await listedFor(runtime, req, list);
+  const filter = await driveFilter(runtime, req, level);
 
-  if (listed === false) return false;
+  if (filter === false) return false;
 
   const { totalDocs } = await req.frogbot.count({
     collection: collectionOf(runtime, item.kind),
     where:
-      listed === true
+      filter === true
         ? { id: { equals: item.id } }
-        : { and: [listed, { id: { equals: item.id } }] },
+        : { and: [filter, { id: { equals: item.id } }] },
     trash,
     overrideAccess: true,
     req,
@@ -168,21 +127,11 @@ export async function isListed(
   return totalDocs === 1;
 }
 
-/** Whether the request's user is an editor of an item, pending recomputes included. */
-export function isEditor(
-  runtime: DriveRuntime,
-  req: FrogBotRequest,
-  item: DriveItem,
-  options: { trash?: boolean } = {},
-): Promise<boolean> {
-  return isListed(runtime, req, item, 'editors', options);
-}
-
 /** Whether the request's user may put things into a folder that isn't in the trash. */
-export async function canEditFolder(
+export function canEditFolder(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   folder: string | number,
 ): Promise<boolean> {
-  return isEditor(runtime, req, { kind: 'folder', id: folder });
+  return canAccess(runtime, req, { kind: 'folder', id: folder }, 'edit');
 }

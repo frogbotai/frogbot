@@ -2,12 +2,11 @@ import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
-import { isListed } from './access.js';
+import { canAccess } from './access.js';
 import { PURGE_CONTEXT_KEY } from './collections.js';
 import { asItems, failure, isDocID, readBody, requireUser } from './endpoints/shared.js';
 import { driveError } from './errors.js';
 import { forgetMarks } from './marks.js';
-import { subtree, writeEach } from './recompute.js';
 import {
   assertAllowed,
   collectionOf,
@@ -15,6 +14,8 @@ import {
   type DriveRuntime,
   loadItem,
   parentOf,
+  subtree,
+  writeEach,
 } from './runtime.js';
 import type { DriveItem } from './types.js';
 
@@ -28,11 +29,11 @@ async function editable(
 ): Promise<DriveItemDoc> {
   const doc = await loadItem(runtime, req, item);
 
-  if (!doc || !(await isListed(runtime, req, item, 'readers', { trash: true }))) {
+  if (!doc || !(await canAccess(runtime, req, item, 'view', { trash: true }))) {
     throw driveError('drive.not-found');
   }
 
-  if (!(await isListed(runtime, req, item, 'editors', { trash: true }))) {
+  if (!(await canAccess(runtime, req, item, 'edit', { trash: true }))) {
     throw driveError('drive.forbidden');
   }
 

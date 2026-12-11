@@ -304,14 +304,13 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
           });
         }
 
-        const roles = runtime.resolveRoles(req);
         const sharedWithMe: Where[] = [
           { owner: { not_equals: me } },
           {
             or: [
-              { 'grants.user': { equals: me } },
-              { 'grants.to': { equals: 'everyone' } },
-              ...(roles.length > 0 ? [{ 'grants.role': { in: roles } }] : []),
+              { viewers: { in: [me] } },
+              { editors: { in: [me] } },
+              { everyone: { in: ['view', 'edit'] } },
             ],
           },
         ];

@@ -69,9 +69,7 @@ describe('Drive versions and duplicates', () => {
   it('keeps a version per upload, and lets an editor upload a new one but not a viewer', async () => {
     const doc = await file(booted, ana, { text: 'first' });
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'file', id: doc.id }, { viewers: [sam.id] });
 
     await expect(upload(doc.id, sam, 'from sam')).rejects.toThrow();
 
@@ -86,13 +84,11 @@ describe('Drive versions and duplicates', () => {
     const box = await folder(booted, ana, 'Box');
     const doc = await file(booted, ana, { text: 'first' });
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'file', id: doc.id }, { viewers: [sam.id] });
 
     const [shared] = await versions(doc.id);
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, []);
+    await share(booted, ana, { kind: 'file', id: doc.id }, {});
 
     await booted.restClient.post(
       '/api/drive/move',
@@ -151,9 +147,7 @@ describe('Drive versions and duplicates', () => {
     const doc = await file(booted, ana, { text: 'first' });
     const [first] = await versions(doc.id);
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'file', id: doc.id }, { viewers: [sam.id] });
 
     const [latest] = await versions(doc.id);
     const refused = await restore(sam, {
@@ -165,12 +159,12 @@ describe('Drive versions and duplicates', () => {
     expect(refused.status).toBe(403);
   });
 
-  it("doesn't add file versions when a folder's sharing recomputes the files inside it", async () => {
+  it("doesn't add file versions when a folder's sharing changes", async () => {
     const box = await folder(booted, ana, 'Box');
     const doc = await file(booted, ana, { parent: box.id });
     const before = (await versions(doc.id)).length;
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [{ to: 'everyone', level: 'view' }]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { everyone: 'view' });
 
     expect((await versions(doc.id)).length).toBe(before);
   });
