@@ -12,6 +12,7 @@ import {
   defaultColumnWidth,
   fitTitleWidth,
   readGridSettings,
+  type WidthField,
 } from '../../../../../packages/ui/src/admin/views/List/grid/grid.js';
 import {
   applyPreferencePatch,
@@ -149,7 +150,7 @@ describe('column widths by field type', () => {
   it('gives an autonumber key the short key-like width', () => {
     const key = autonumberKeyField({ name: 'key', number: 'number', prefix: 'project.prefix' });
 
-    expect(defaultColumnWidth(key)).toBe(96);
+    expect(defaultColumnWidth(key as WidthField)).toBe(96);
   });
 
   it('gives the title the spare room up to 480 pixels, unless someone resized it', () => {
