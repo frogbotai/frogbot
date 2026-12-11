@@ -742,6 +742,33 @@ describe('frogbot sanitize', () => {
     expect(() => sanitize(config)).toThrowError("[frogbot] Unknown admin icon 'hmoe'. Valid:");
   });
 
+  it.each([
+    [{ path: '/admin/x', icon: 'home' }, 'index 0 is a link without a label'],
+    [{ label: '', path: '/admin/x' }, 'index 0 is a link without a label'],
+    [{ label: 'Home', path: '' }, "index 0 ('Home') needs a path"],
+  ])('rejects the static navItems entry %j', (item, message) => {
+    const config = makeConfig({ admin: { components: { navItems: [item] } } });
+
+    expect(() => sanitize(config)).toThrowError(
+      `[frogbot] admin.components.navItems: the entry at ${message}.`,
+    );
+  });
+
+  it('accepts static navItems component objects', () => {
+    const config = makeConfig({
+      admin: {
+        components: {
+          navItems: [
+            '@frogbotai/ui/admin#SearchNavItem',
+            { path: './Item', exportName: 'Item', clientProps: { a: 1 }, serverProps: { b: 2 } },
+          ],
+        },
+      },
+    });
+
+    expect(() => sanitize(config)).not.toThrow();
+  });
+
   it('rejects unknown built-in settings icons', () => {
     const config = makeConfig({
       settings: [{ icon: 'Robot', label: 'Usage', path: 'usage', Component: './Usage#Page' }],
