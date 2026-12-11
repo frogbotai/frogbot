@@ -197,6 +197,13 @@ test('lets an Editor of a file in a folder they cannot edit share it from the bo
   await context.close();
 });
 
+test('offers Owner as a list column, and not the Share box', async ({ page }) => {
+  await page.goto('/collections/files');
+  await page.getByRole('button', { name: 'Display' }).click();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Owner' })).toBeVisible();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Share' })).toHaveCount(0);
+});
+
 test('shows no Share box while a folder is being created', async ({ page }) => {
   await page.goto('/collections/folders/create');
   await expect(page.locator('input[name="name"]')).toBeVisible();

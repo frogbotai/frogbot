@@ -60,6 +60,7 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
       label: 'Share',
       admin: {
         position: 'sidebar',
+        disabled: { column: true, filter: true, groupBy: true, bulkEdit: true },
         components: {
           Field: { path: '@frogbotai/plugin-drive/client#ShareField', clientProps: { kind } },
         },
