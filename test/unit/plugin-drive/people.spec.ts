@@ -18,30 +18,29 @@ const maya = {
 };
 
 describe('trimPeople', () => {
-  it("keeps only a populated owner's and grantee's id, name, email and title", () => {
+  it("keeps only a populated owner's, viewer's and editor's id, name, email and title", () => {
     const trimmed = trimPeople(runtime, {
       id: 2,
       owner: maya,
-      grants: [
-        { to: 'user', user: maya, level: 'view' },
-        { to: 'everyone', level: 'view' },
-      ],
+      viewers: [maya],
+      editors: [maya, 3],
+      everyone: 'view',
     });
 
     const person = { id: 1, name: 'Maya Chen', email: 'maya@example.com', displayName: 'Maya' };
 
     expect(trimmed.owner).toEqual(person);
-    expect(trimmed.grants).toEqual([
-      { to: 'user', user: person, level: 'view' },
-      { to: 'everyone', level: 'view' },
-    ]);
+    expect(trimmed.viewers).toEqual([person]);
+    expect(trimmed.editors).toEqual([person, 3]);
+    expect(trimmed.everyone).toBe('view');
   });
 
   it('leaves ids and empty values as they are', () => {
-    expect(trimPeople(runtime, { id: 2, owner: 1, grants: [{ to: 'user', user: 3 }] })).toEqual({
+    expect(trimPeople(runtime, { id: 2, owner: 1, viewers: [3], editors: [] })).toEqual({
       id: 2,
       owner: 1,
-      grants: [{ to: 'user', user: 3 }],
+      viewers: [3],
+      editors: [],
     });
     expect(trimPeople(runtime, { id: 2, owner: null })).toEqual({ id: 2, owner: null });
   });

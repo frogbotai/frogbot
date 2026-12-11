@@ -263,9 +263,7 @@ describe('asana template roles', () => {
     expect(await as(other).count('files')).toBe(1);
     await expect(as(manager).delete('files', file.id)).rejects.toThrow();
 
-    await as(member).update('files', file.id, {
-      grants: [{ to: 'role', role: 'manager', level: 'edit' }],
-    });
+    await as(member).update('files', file.id, { editors: [manager.id] });
 
     await expect(
       as(manager).update('files', file.id, { name: 'brief-v2.txt' }),
