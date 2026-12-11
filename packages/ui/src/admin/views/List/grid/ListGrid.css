@@ -285,16 +285,13 @@
     --fb-list-grid-row-bg: var(--color-bg-secondary);
   }
 
-  .fb-list-grid .table tbody tr:not([data-selected]):has(.select-row input:checked) {
-    --fb-list-grid-row-bg: var(--color-bg-selected);
+  .fb-list-grid .table tbody tr[data-selected] {
+    --fb-list-grid-row-bg:
+      linear-gradient(var(--fb-selected-bg), var(--fb-selected-bg)), var(--color-bg);
   }
 
-  .fb-list-grid .table tbody tr[data-selected] {
-    --fb-list-grid-row-bg: color-mix(
-      in srgb,
-      var(--color-border-selected-strong) 6%,
-      var(--color-bg)
-    );
+  .fb-list-grid .table tbody tr:has(.select-row input:checked) {
+    --fb-list-grid-row-bg: var(--color-bg-selected);
   }
 
   @media (min-width: 769px) {
