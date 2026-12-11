@@ -195,6 +195,70 @@ for (const { collection, data, noun } of [
   });
 }
 
+test('each deals board column header shows its stage total, from one aggregate request', async ({
+  page,
+}) => {
+  const prefix = `Pipeline total ${Date.now()}`;
+  const amounts = { lead: [1200], proposal: [1000, 2500.5, 340] };
+
+  for (const [stage, values] of Object.entries(amounts)) {
+    for (const [index, amount] of values.entries()) {
+      await create(page, 'deals', { amount, name: `${prefix} ${stage} ${index}`, stage });
+    }
+  }
+
+  const filter = `where[name][like]=${encodeURIComponent(prefix)}`;
+  const aggregates: string[] = [];
+
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/api\/deals\/aggregate/.test(request.url())) {
+      aggregates.push(request.url());
+    }
+  });
+
+  await page.goto(`/collections/deals/board?${filter}`);
+
+  const header = (label: string) =>
+    page.locator('.frog-board__column', {
+      has: page.locator('.frog-board__column-header', { hasText: label }),
+    });
+
+  const total = async (label: string) =>
+    Number(
+      (await header(label).locator('.frog-board__column-total').innerText()).replace(/[^\d.]/g, ''),
+    );
+
+  for (const [stage, label] of [
+    ['lead', 'Lead'],
+    ['proposal', 'Proposal'],
+  ] as const) {
+    const response = await page.request.get(
+      `/api/deals?${filter}&where[stage][equals]=${stage}&depth=0&pagination=false`,
+    );
+
+    const { docs } = (await response.json()) as { docs: Array<{ amount?: number }> };
+    const sum = docs.reduce((all, deal) => all + (deal.amount ?? 0), 0);
+
+    expect(docs).toHaveLength(amounts[stage].length);
+    await expect(header(label).locator('.frog-board__column-total')).toContainText('$');
+    await expect.poll(() => total(label)).toBe(sum);
+    await expect(header(label).locator('.frog-board__column-count')).toHaveText(
+      String(docs.length),
+    );
+  }
+
+  expect(aggregates).toHaveLength(1);
+
+  await page.goto('/collections/deals/board');
+  await expect(page.locator('.frog-board__column-header').first()).toBeVisible();
+
+  const headers = page.locator('.frog-board__column:not(.frog-board__column--collapsed)');
+
+  for (const column of await headers.all()) {
+    await expect(column.locator('.frog-board__column-total')).toContainText('$');
+  }
+});
+
 test('task and deal dates read short, with no year, in every view', async ({ page }) => {
   const due = dayThisYear();
   const task = await create(page, 'tasks', { dueDate: due.stored, title: 'Short date task' });

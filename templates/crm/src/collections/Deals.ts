@@ -31,6 +31,9 @@ export const Deals: CollectionConfig = {
         type: 'board',
         groupBy: 'stage',
         defaultFields: ['name', 'company', 'amount', 'closeDate'],
+        components: {
+          ColumnHeader: '/components/PipelineHeader#PipelineHeader',
+        },
       },
     ],
   },

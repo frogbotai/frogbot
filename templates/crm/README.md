@@ -44,15 +44,21 @@ Then open [http://localhost:3000](http://localhost:3000) and create your admin a
 
 ## Views
 
-| Collection | Views                                                                 |
-| ---------- | --------------------------------------------------------------------- |
-| Companies  | A list, and a board by lifecycle with each company's logo on its card |
-| Contacts   | A list                                                                |
-| Deals      | A board by stage, from lead to won or lost, and a list                |
-| Activities | A calendar of calls, meetings, demos and events, and a list           |
-| Tasks      | A list, a board by status, and a calendar by due date                 |
+| Collection | Views                                                                           |
+| ---------- | ------------------------------------------------------------------------------- |
+| Companies  | A list, and a board by lifecycle with each company's logo on its card           |
+| Contacts   | A list                                                                          |
+| Deals      | A board by stage, from lead to won or lost, with each stage's total, and a list |
+| Activities | A calendar of calls, meetings, demos and events, and a list                     |
+| Tasks      | A list, a board by status, and a calendar by due date                           |
 
 Each collection's views are in its file in `src/collections/`, under `admin.views`.
+
+Each deals board column header shows the stage's count and the sum of its deals' amounts, such as
+"Proposal 3 · $48,000.00". The board's `ColumnHeader` is
+`src/components/PipelineHeader.tsx`, which adds a `ColumnTotal` summing `amount`. See
+[Column headers](https://docs.frogbot.ai/admin/collection-board#column-headers) to total another
+field.
 
 Deals and tasks set `trash: true`: deleting one moves it to its collection's **Trash** tab at
 once, with **Undo** in the toast, and admins and managers restore it or delete it for good from
@@ -116,17 +122,18 @@ which fields changed. Admins and managers can read it; nobody can edit it.
 
 ## Project layout
 
-| Path                            | Description                                                      |
-| ------------------------------- | ---------------------------------------------------------------- |
-| `src/frogbot.config.ts`         | Your FrogBot config — collections, plugins and settings          |
-| `src/collections/`              | Companies, contacts, deals, activities, tasks, users and media   |
-| `src/roles.ts`                  | The roles and who can do what                                    |
-| `src/importExport.ts`           | Which collections import and export, and who deletes a run       |
-| `src/seed/`                     | The sample data, its logos and the `POST /api/seed` endpoint     |
-| `src/components/SeedPanel.tsx`  | The dashboard panel with the sample data button                  |
-| `src/app/(frogbot)/`            | Admin panel + API routes (owned by FrogBot, safe to leave alone) |
-| `src/app/(frogbot)/api/health/` | Health check, `GET /api/health`, for hosting                     |
-| `src/frogbot-types.ts`          | Generated types (the `generate:types` script)                    |
+| Path                                | Description                                                      |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| `src/frogbot.config.ts`             | Your FrogBot config — collections, plugins and settings          |
+| `src/collections/`                  | Companies, contacts, deals, activities, tasks, users and media   |
+| `src/roles.ts`                      | The roles and who can do what                                    |
+| `src/importExport.ts`               | Which collections import and export, and who deletes a run       |
+| `src/seed/`                         | The sample data, its logos and the `POST /api/seed` endpoint     |
+| `src/components/SeedPanel.tsx`      | The dashboard panel with the sample data button                  |
+| `src/components/PipelineHeader.tsx` | The deals board's column header, with the stage's total amount   |
+| `src/app/(frogbot)/`                | Admin panel + API routes (owned by FrogBot, safe to leave alone) |
+| `src/app/(frogbot)/api/health/`     | Health check, `GET /api/health`, for hosting                     |
+| `src/frogbot-types.ts`              | Generated types (the `generate:types` script)                    |
 
 <!-- ai -->
 
