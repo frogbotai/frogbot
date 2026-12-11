@@ -4,7 +4,9 @@ import { GROUP_BY_FIELD_TYPES, type OptionColor } from 'frogbot';
 import type { Field, PayloadRequest, PopulateType, SelectIncludeType, Where } from 'payload';
 import { fieldIsVirtual, flattenTopLevelFields } from 'payload/shared';
 
+import { formatRecordDate, kindOf, readDateSettings } from '../../fields/formatRecordDate.js';
 import { getOptionColor } from '../../fields/optionColor.js';
+import { readTimeZoneCookie, validTimeZone } from '../../fields/ViewerTime/zone.js';
 import { getPath, toCellData } from '../cells.js';
 import { getGroupKey } from './keys.js';
 
@@ -50,6 +52,30 @@ export function resolveGroupField(fields: Field[], path: string): Field | undefi
   if (!('fields' in field) || !Array.isArray(field.fields)) return undefined;
 
   return resolveGroupField(field.fields, rest.join('.'));
+}
+
+function dateLabel(value: unknown, field: Field, req: PayloadRequest): string {
+  const { admin } = req.payload.config;
+
+  if (field.type === 'date' && kindOf(field) === 'day') {
+    const timeZone =
+      readTimeZoneCookie(req.headers?.get('cookie') ?? '') ??
+      validTimeZone(admin.timezones?.defaultTimezone) ??
+      'UTC';
+
+    const text = formatRecordDate(value, {
+      dateFNS: req.i18n.dateFNS,
+      dateFormat: readDateSettings(admin).dateFormat,
+      field,
+      locale: req.i18n.language,
+      now: Date.now(),
+      timeZone,
+    })?.text;
+
+    if (text) return text;
+  }
+
+  return formatDate({ date: String(value), i18n: req.i18n, pattern: admin.dateFormat });
 }
 
 /** Whether a field's groups are its options, shown even when empty, rather than the values present. */
@@ -245,11 +271,7 @@ export async function resolveGroups({
             }
           : { kind: 'relation' };
     } else if (field.type === 'date') {
-      label = formatDate({
-        date: String(value),
-        i18n: req.i18n,
-        pattern: req.payload.config.admin.dateFormat,
-      });
+      label = dateLabel(value, field, req);
     } else {
       label = String(value);
     }

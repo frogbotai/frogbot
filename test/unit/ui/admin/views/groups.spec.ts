@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { enUS } from 'date-fns/locale';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getCollapsedKey,
@@ -27,6 +28,10 @@ const stage = {
 const req = { i18n: { t: (key: string) => key } } as never;
 
 describe('list groups', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('lists select groups in option order and checkbox groups as true then false', async () => {
     const groups = await resolveGroups({
       collectionSlug: 'deals',
@@ -109,6 +114,38 @@ describe('list groups', () => {
     expect(findDistinct).toHaveBeenCalledWith(
       expect.objectContaining({ overrideAccess: false, where }),
     );
+  });
+
+  it('heads day-only date groups with the short date their cells show', async () => {
+    vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00Z'), toFake: ['Date'] });
+
+    const findDistinct = vi.fn().mockResolvedValue({
+      values: [{ dueDate: '2026-06-06T12:00:00.000Z' }, { dueDate: '2026-06-16T12:00:00.000Z' }],
+    });
+
+    const dateReq = {
+      headers: new Headers({ cookie: 'frogbot-tz=Pacific%2FAuckland' }),
+      i18n: { dateFNS: enUS, language: 'en', t: (key: string) => key },
+      payload: {
+        config: { admin: { dateFormat: 'MMMM do yyyy, h:mm a' }, collections: [] },
+        findDistinct,
+      },
+    } as never;
+
+    const labels = (date: Record<string, unknown>) =>
+      resolveGroups({
+        collectionSlug: 'tasks',
+        field: { name: 'dueDate', type: 'date', admin: { date } } as never,
+        path: 'dueDate',
+        req: dateReq,
+      }).then((groups) => groups.map((group) => group.label));
+
+    await expect(labels({ pickerAppearance: 'dayOnly' })).resolves.toEqual(['Jun 6', 'Today']);
+    await expect(labels({ pickerAppearance: 'default' })).resolves.toEqual(['Jun 7', 'Tomorrow']);
+    await expect(labels({})).resolves.toEqual(['Jun 7', 'Tomorrow']);
+    await expect(
+      labels({ displayFormat: 'MMM d, yyyy', pickerAppearance: 'dayOnly' }),
+    ).resolves.toEqual(['Jun 6, 2026', 'Jun 16, 2026']);
   });
 
   it('treats only options as fixed groups', () => {
