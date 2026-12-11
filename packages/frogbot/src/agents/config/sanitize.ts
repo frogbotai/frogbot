@@ -205,10 +205,11 @@ function sanitizeAgentList({
       if (
         starters !== undefined &&
         (!Array.isArray(starters) ||
-          starters.some((starter) => typeof starter !== 'string' || !starter.trim()))
+          starters.some((starter) => typeof starter !== 'string' || !starter.trim()) ||
+          new Set(starters).size !== starters.length)
       ) {
         throw new Error(
-          `[frogbot] Agent '${agent.slug}' profile starters must be an array of non-empty strings.`,
+          `[frogbot] Agent '${agent.slug}' profile starters must be an array of distinct, non-empty strings.`,
         );
       }
     }

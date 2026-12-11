@@ -236,7 +236,7 @@ export const supportAgent: AgentConfig = {
 | `name` | `string` | The agent slug | Display name in the chat UI, the agent selector, and the manifest `label`. |
 | `avatar` | `string` | — | Image URL or app-relative path for the agent's avatar. Without one, the chat shows the app's logo and the selector shows the FrogBot face. |
 | `description` | `string` | — | Short description returned in the [chat manifest](/chat/manifest), and shown under the name on the agent's [page](#agent-pages). |
-| `starters` | `string[]` | — | Prompts offered on the agent's [page](#agent-pages) before the first message. A click puts the prompt in the composer, ready to edit or send. |
+| `starters` | `string[]` | — | Prompts offered on the agent's [page](#agent-pages) before the first message. Each must be distinct. A click puts the prompt in the composer, ready to edit or send. |
 
 Accessible profiles appear in both `GET /api/agents` and the [chat manifest](/chat/manifest). An agent rejected by its access rule exposes neither its slug nor its profile.
 
@@ -283,6 +283,10 @@ import { AgentChatView } from '@frogbotai/ui/admin/rsc'
 
 <AgentChatView agent="coordinator" basePath="/admin/projects/acme" chatId={chatId} payload={payload} user={user} />
 ```
+
+<Note>
+`AgentChatView` checks that the chat belongs to the agent, not that the person may use the agent. Check that on your route first, for example with `listAgentPages({ req })` from `frogbot/internal`. The API refuses turns for an agent the person can't use either way.
+</Note>
 
 ---
 

@@ -4525,12 +4525,12 @@ describe('frogbot sanitize', () => {
       ).not.toThrow();
     });
 
-    it('rejects agent starters that are not an array of non-empty strings', () => {
-      for (const starters of ['Plan a launch', ['Plan', '  '], [1]]) {
+    it('rejects agent starters that are not an array of distinct, non-empty strings', () => {
+      for (const starters of ['Plan a launch', ['Plan', '  '], [1], ['Plan', 'Plan']]) {
         expect(() =>
           sanitize(makeConfig({ ai, agents: [{ ...agent, profile: { starters } }] } as never)),
         ).toThrow(
-          "[frogbot] Agent 'support' profile starters must be an array of non-empty strings.",
+          "[frogbot] Agent 'support' profile starters must be an array of distinct, non-empty strings.",
         );
       }
 
