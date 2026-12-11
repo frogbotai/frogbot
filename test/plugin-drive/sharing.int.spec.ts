@@ -438,6 +438,22 @@ describe('Drive sharing', () => {
     ).toBe(200);
   });
 
+  it('drops a person who no longer exists from a share instead of failing it', async () => {
+    const box = await folder(booted, ana, 'Box');
+    const gone = getCurrentDatabaseAdapter() === 'mongodb' ? '0123456789abcdef01234567' : 999_999;
+    const shared = await share(
+      booted,
+      ana,
+      { kind: 'folder', id: box.id },
+      {
+        viewers: [sam.id, gone],
+      },
+    );
+
+    expect(shared.status).toBe(200);
+    expect(shared.body.viewers).toEqual([sam.id]);
+  });
+
   it('lets an all-access person past Drive but not past the collection, with their own views unchanged', async () => {
     const admin = await signUp(booted, 'admin');
     const adminBlocked = await signUp(booted, 'adminblocked');

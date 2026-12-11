@@ -1,4 +1,4 @@
-import type { DocID, Endpoint } from 'frogbot';
+import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
@@ -32,11 +32,34 @@ function asSharing(body: Record<string, unknown>): DriveSharing | undefined {
   return { viewers: viewers.filter((id) => !editing.has(String(id))), editors, everyone };
 }
 
+async function existing(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  ids: DocID[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+
+  const { docs } = await req.frogbot
+    .find({
+      collection: runtime.usersSlug,
+      where: { id: { in: ids } },
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+      req,
+    })
+    .catch(() => {
+      throw driveError('drive.invalid', '`viewers` and `editors` list people by id.');
+    });
+
+  return new Set(docs.map((doc) => String(doc.id)));
+}
+
 /**
  * `POST /api/drive/share`: replaces an item's sharing with `viewers` and `editors`, each up to 100
- * people's ids, and `everyone`, `view`, `edit` or `null`. A person in both is an editor. Needs edit
- * access, and the plugin's `canShare` when set. It writes this one item: what's inside a folder
- * follows it without being written.
+ * people's ids, and `everyone`, `view`, `edit` or `null`. A person in both is an editor, and one
+ * who no longer exists is dropped. Needs edit access, and the plugin's `canShare` when set. It
+ * writes this one item: what's inside a folder follows it without being written.
  */
 export function shareEndpoint(runtime: DriveRuntime): Endpoint {
   return {
@@ -71,10 +94,12 @@ export function shareEndpoint(runtime: DriveRuntime): Endpoint {
           throw driveError('drive.forbidden');
         }
 
+        const known = await existing(runtime, req, [...sharing.viewers, ...sharing.editors]);
+        const kept = (ids: DocID[]) => ids.filter((id) => known.has(String(id)));
         const doc = await req.frogbot.update({
           collection,
           id: item.id,
-          data: sharing,
+          data: { ...sharing, viewers: kept(sharing.viewers), editors: kept(sharing.editors) },
           depth: 0,
           overrideAccess: false,
           req,
