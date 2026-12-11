@@ -1174,4 +1174,17 @@ test.describe('the tasks timeline', () => {
     await expect(page).toHaveURL(/mode=month/);
     await expect.poll(() => inView('.frog-timeline__bar')).toBeGreaterThan(0);
   });
+
+  test('the hover card names the assignee as the list does', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(timelineUrl());
+    await page.locator('.frog-timeline__bar', { hasText: 'Write the escalation guide' }).hover();
+
+    const assignee = page
+      .locator('.collection-timeline__card-field')
+      .filter({ has: page.locator('dt', { hasText: 'Assignee' }) })
+      .locator('dd');
+
+    await expect(assignee).toHaveText('Browser Tester');
+  });
 });
