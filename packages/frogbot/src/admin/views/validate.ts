@@ -311,6 +311,14 @@ function checkTiming(view: View, problems: string[], prefix: string) {
     return;
   }
 
+  if (snap !== undefined && 60 % (snap as number) !== 0) {
+    problems.push(
+      `${prefix} has snap ${JSON.stringify(snap)}; use a whole number of minutes that divides 60.`,
+    );
+
+    return;
+  }
+
   const step = (snap as number | undefined) ?? 15;
 
   if (defaultDuration !== undefined && !isMinutes(defaultDuration, step)) {

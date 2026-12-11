@@ -75,6 +75,25 @@ describe('view config validation', () => {
     );
   });
 
+  it('wants snap to divide an hour', () => {
+    for (const snap of [7, 45, 90]) {
+      expect(problems({ type: 'calendar', start: 'due', snap })).toEqual([
+        `[frogbot] Collection "tasks" calendar view "calendar" has snap ${snap}; use a whole number of minutes that divides 60.`,
+      ]);
+    }
+
+    for (const snap of [1, 5, 15, 20, 30, 60]) {
+      expect(problems({ type: 'calendar', start: 'due', snap })).toEqual([]);
+    }
+
+    expect(problems({ type: 'calendar', start: 'due', snap: '15' })).toEqual([
+      '[frogbot] Collection "tasks" calendar view "calendar" has snap "15"; use a whole number of minutes above 0.',
+    ]);
+    expect(problems({ type: 'calendar', start: 'due', snap: 20, defaultDuration: 15 })).toEqual([
+      '[frogbot] Collection "tasks" calendar view "calendar" has defaultDuration 15; use whole minutes of at least its snap (20).',
+    ]);
+  });
+
   it('takes only false for inlineAdd', () => {
     for (const type of ['list', 'board']) {
       for (const inlineAdd of [true, { defaults: { status: 'todo' } }, 'false']) {
