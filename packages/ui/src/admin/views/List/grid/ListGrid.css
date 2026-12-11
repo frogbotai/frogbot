@@ -175,12 +175,32 @@
     .table
     tbody
     td:not(.cell-_select, .cell-_dragHandle, [data-cell-editing])
-    > :is(span, a, button):not(.fb-cell-pencil) {
+    > :is(span, a, button):not(.fb-cell-pencil, .fb-list-done) {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: var(--fb-row-lines, 2);
     white-space: normal;
+  }
+
+  .fb-list-grid[data-row-wrap] .table tbody td > .fb-list-done:not(:empty) {
+    align-items: center;
+    height: 1lh;
+    vertical-align: top;
+  }
+
+  .fb-list-grid[data-row-wrap] .table tbody td.cell--linked > .fb-list-done:not(:empty) {
+    margin-block-start: var(--spacer-1);
+  }
+
+  .fb-list-grid[data-row-wrap]
+    .table
+    tbody
+    td:has(> .fb-list-done:not(:empty))
+    > :is(span, a, button):not(.fb-cell-pencil, .fb-list-done) {
+    display: -webkit-inline-box;
+    max-width: calc(100% - 26px);
+    vertical-align: top;
   }
 
   .fb-list-grid[data-row-lines="3"] {
@@ -202,15 +222,16 @@
     text-overflow: ellipsis;
   }
 
-  .fb-list-grid:not([data-row-wrap]) .table th:has(.sort-column__label) {
+  .fb-list-grid .table th:has(.sort-column__label) {
     overflow: hidden;
+    white-space: nowrap;
   }
 
-  .fb-list-grid:not([data-row-wrap]) .table th .sort-column {
+  .fb-list-grid .table th .sort-column {
     max-width: 100%;
   }
 
-  .fb-list-grid:not([data-row-wrap]) .table th .sort-column__label {
+  .fb-list-grid .table th .sort-column__label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

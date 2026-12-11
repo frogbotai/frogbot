@@ -581,6 +581,10 @@ test.describe('tasks columns', () => {
     cleanups.push(() => page.request.delete(`/api/tasks/${doc.id}`));
   });
 
+  test.afterEach(async ({ page }) => {
+    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
+  });
+
   test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {
     await page.request.post('/api/payload-preferences/collection-tasks-view-list', {
       data: { value: { phoneLayout: 'table' } },
@@ -641,6 +645,75 @@ test.describe('tasks columns', () => {
 
     expect(overflowing.length).toBeGreaterThan(0);
     expect(new Set(overflowing)).toEqual(new Set(['ellipsis']));
+  });
+
+  test('Tall keeps the done check beside the title and every header label inside its column', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks');
+    await expect(
+      page.locator('.fb-list-grid tbody .fb-list-done:not(:empty)').first(),
+    ).toBeVisible();
+
+    await page.locator('#toggle-display').click();
+    await page.getByRole('menuitemradio', { name: 'Tall' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.fb-list-grid')).toHaveAttribute('data-row-height', 'tall');
+
+    const rows = await page.locator('.fb-list-grid tbody tr').evaluateAll((elements) =>
+      elements.map((row) => {
+        const done = row.querySelector('.fb-list-done:not(:empty)');
+        const title = done?.parentElement?.querySelector(
+          ':scope > :is(a, span, button):not(.fb-list-done, .fb-cell-pencil)',
+        );
+
+        const range = document.createRange();
+
+        if (title) range.selectNodeContents(title);
+
+        const line = title ? range.getClientRects()[0] : undefined;
+        const check = done?.getBoundingClientRect();
+
+        return {
+          beside: check && line ? Math.round(check.right) <= Math.round(line.left) : undefined,
+          height: Math.round(row.getBoundingClientRect().height),
+          offset:
+            check && line
+              ? Math.round(Math.abs(check.top + check.height / 2 - (line.top + line.height / 2)))
+              : undefined,
+        };
+      }),
+    );
+
+    const checked = rows.filter((row) => row.beside !== undefined);
+
+    expect(checked.length).toBeGreaterThan(5);
+
+    for (const row of rows) expect(row.height).toBeLessThanOrEqual(57);
+
+    for (const row of checked) {
+      expect(row.beside).toBe(true);
+      expect(row.offset).toBeLessThanOrEqual(3);
+    }
+
+    const spills = await page
+      .locator('.fb-list-grid thead tr')
+      .first()
+      .locator('th:has(.sort-column__label)')
+      .evaluateAll((headers) =>
+        headers
+          .filter((th) => {
+            const label = th.querySelector('.sort-column__label')!.getBoundingClientRect();
+            const edge =
+              th.getBoundingClientRect().right - parseFloat(getComputedStyle(th).paddingRight);
+
+            return label.right > edge + 1;
+          })
+          .map((th) => th.textContent?.trim()),
+      );
+
+    expect(spills).toEqual([]);
   });
 
   test('marks rows with the priority color, and grouping keeps the column widths', async ({
