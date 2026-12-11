@@ -22,7 +22,8 @@ export type DrawerModalProps = {
  * Makes `ref` a modal while `active`: focuses its first nav link, keeps Tab inside, locks page
  * scroll, closes on Escape, and returns focus to the element that opened it, or
  * to `toggle` when the opening tap left focus on the page, as Safari does. Focus returns only
- * if it entered the drawer, so a drawer that opens and shuts as the page loads moves nothing.
+ * if it entered the drawer, or if the drawer has nothing to focus, so a drawer that opens and
+ * shuts as the page loads, while it is still hidden, moves nothing.
  */
 export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProps) {
   const latestClose = useRef(onClose);
@@ -97,7 +98,7 @@ export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProp
       const focus = document.activeElement;
       const unclaimed = !focus || focus === document.body || drawer.contains(focus);
 
-      if (entered && opener?.isConnected && unclaimed) opener.focus();
+      if ((entered || !first) && opener?.isConnected && unclaimed) opener.focus();
     };
   }, [active, ref]);
 }
