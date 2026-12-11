@@ -14,7 +14,7 @@ const Users: CollectionConfig = {
   admin: { useAsTitle: 'email' },
   auth: true,
   access: openAccess,
-  fields: [{ name: 'roles', type: 'select', hasMany: true, options: ['sales', 'support'] }],
+  fields: [],
 };
 
 const Files: CollectionConfig = {
