@@ -699,4 +699,31 @@ describe('timeline on a phone (314)', () => {
     ).toEqual([12, 12]);
     expect(header.map((selector) => Number(size(desktop, selector)))).toEqual([11, 11]);
   });
+
+  it('Today centres today again after a sideways swipe on today’s range, and desktop keeps its scroll', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1344);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(356);
+
+    const onNavigate = vi.fn();
+    const scroller = () => document.querySelector('.frog-timeline__scroll') as HTMLElement;
+    const phone = renderTimeline({ compact: true, date: '2026-05-20', mode: 'week', onNavigate });
+
+    expect(scroller().scrollLeft).toBe(494);
+
+    scroller().scrollLeft = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+
+    expect(onNavigate).toHaveBeenLastCalledWith('2026-05-20');
+    expect(scroller().scrollLeft).toBe(494);
+
+    phone.unmount();
+    renderTimeline({ date: '2026-05-20', mode: 'week', onNavigate });
+
+    expect(scroller().scrollLeft).toBe(0);
+
+    scroller().scrollLeft = 120;
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+
+    expect(scroller().scrollLeft).toBe(120);
+  });
 });
