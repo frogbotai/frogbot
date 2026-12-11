@@ -403,4 +403,21 @@ test.describe('the calendar', () => {
     await expect(label).toBeVisible();
     expect(await measure()).toMatchObject({ fontSize: 11, lines: 1, transform: 'uppercase' });
   });
+
+  test('an Unscheduled row shows the first card field beside its title', async ({ page }) => {
+    const { docs } = (await (
+      await page.request.get(
+        `/api/tasks?where[title][equals]=${encodeURIComponent('Minimal task')}&depth=0`,
+      )
+    ).json()) as { docs: Array<{ status: string }> };
+
+    expect(docs[0].status).toBeTruthy();
+
+    await page.goto(calendarUrl('tasks', 'week'));
+    await page.getByRole('button', { name: /Unscheduled/ }).click();
+
+    const row = page.locator('.frog-tray__row', { hasText: 'Minimal task' });
+
+    await expect(row.locator('.frog-tray__aside .fb-option-pill')).toBeVisible();
+  });
 });

@@ -1,12 +1,18 @@
 'use client';
 
+import type { Column } from 'payload';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { type CalendarDrop, locateCalendarDrop } from '../../../calendar/locateDrop.js';
 import type { CalendarCreate } from '../../../calendar/useCalendar.js';
+import { FieldCell } from '../../fields/FieldCell/index.client.js';
+import { getPath } from '../cells.js';
 import { type SavedDoc } from '../records/saveRecord.js';
 import { useScheduleTray } from '../unscheduled/useScheduleTray.js';
 import type { Row } from './CalendarEvent.client.js';
+
+const isEmptyValue = (value: unknown) =>
+  value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
 
 /**
  * The calendar's Unscheduled tray (116) on the shared tray. A row dropped on a week or day time
@@ -22,6 +28,7 @@ export function useCalendarTray({
   defaultDuration,
   end,
   endDateOnly,
+  field,
   filter,
   formatDate,
   normalizeRow,
@@ -40,6 +47,8 @@ export function useCalendarTray({
   defaultDuration: number;
   end?: string;
   endDateOnly?: boolean;
+  /** The first card field, shown at the end of each row (116). */
+  field?: Pick<Column, 'accessor' | 'field'>;
   filter?: Record<string, unknown>;
   formatDate: (value: string) => string;
   normalizeRow: (doc: Record<string, unknown>) => Row;
@@ -72,6 +81,19 @@ export function useCalendarTray({
       return spot ? { range: { end: spot.end, start: spot.start } } : undefined;
     },
     normalizeRow,
+    renderAside: field
+      ? (row) =>
+          isEmptyValue(getPath(row, field.accessor)) ? null : (
+            <FieldCell
+              cellData={getPath(row, field.accessor)}
+              collectionSlug={collectionSlug}
+              field={field.field}
+              link={false}
+              rowData={row}
+              viewType="calendar"
+            />
+          )
+      : undefined,
     searchIndex,
     setRows,
     start,

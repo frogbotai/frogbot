@@ -420,6 +420,7 @@ export function CalendarViewClient({
     defaultDuration: defaultDuration ?? DEFAULT_DURATION,
     end,
     endDateOnly,
+    field: cardColumns[0],
     filter,
     formatDate: when,
     normalizeRow,
