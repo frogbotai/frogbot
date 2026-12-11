@@ -96,6 +96,10 @@ export function CardMeta({ children }: { children: ReactNode }) {
 
     observer.observe(element);
 
+    for (const item of element.querySelectorAll(':scope > .fb-card__meta-item')) {
+      observer.observe(item);
+    }
+
     return () => observer.disconnect();
   });
 

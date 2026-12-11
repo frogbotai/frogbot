@@ -32,7 +32,7 @@ export function BoardCard({
   label,
   onClick,
 }: BoardCardShellProps) {
-  const draggable = useDraggable({ disabled, id });
+  const draggable = useDraggable({ data: { label }, disabled, id });
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) {
       return;
