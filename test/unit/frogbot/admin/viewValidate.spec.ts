@@ -75,6 +75,19 @@ describe('view config validation', () => {
     );
   });
 
+  it('takes only false for inlineAdd', () => {
+    for (const type of ['list', 'board']) {
+      for (const inlineAdd of [true, { defaults: { status: 'todo' } }, 'false']) {
+        expect(problems({ type, inlineAdd })).toEqual([
+          `[frogbot] Collection "tasks" ${type} view "${type}" has inlineAdd ${JSON.stringify(inlineAdd)}, which can only be false; leave it out to keep inline add on.`,
+        ]);
+      }
+
+      expect(problems({ type, inlineAdd: false })).toEqual([]);
+      expect(problems({ type, inlineAdd: undefined })).toEqual([]);
+    }
+  });
+
   it('accepts a valid view of every type', () => {
     expect(problems({ type: 'list', defaultFields: ['title', 'status'], summary: {} })).toEqual([]);
     expect(

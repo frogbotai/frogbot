@@ -272,7 +272,7 @@ Custom views own their content, so they save no setup and have no reset.
 
 View entries are plain, serializable data: `filter` is a `Where` object and React lives only in `components`. `access` is the one function a view takes.
 
-Startup checks every view entry, which catches what TypeScript can't in a JavaScript config or behind a cast: unknown view types, unknown keys and component slots (with the closest name, such as `gropBy` → `groupBy`), retired keys (`scales`, `searchableFields`) with what replaced them, modes, calendar `workHours`, `defaultFields` names, page sizes, board and timeline `collapsed` values and `admin.panel.hidden` names. In development a problem stops startup; in production it is logged as a warning, and a view with an unknown type is left out.
+Startup checks every view entry, which catches what TypeScript can't in a JavaScript config or behind a cast: unknown view types, unknown keys and component slots (with the closest name, such as `gropBy` → `groupBy`), retired keys (`scales`, `searchableFields`) with what replaced them, modes, calendar `workHours`, `defaultFields` names, page sizes, board and timeline `collapsed` values, `inlineAdd` (only `false`) and `admin.panel.hidden` names. In development a problem stops startup; in production it is logged as a warning, and a view with an unknown type is left out.
 
 ```ts
 import type { CollectionConfig } from 'frogbot'

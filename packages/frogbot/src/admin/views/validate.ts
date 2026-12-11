@@ -437,6 +437,18 @@ function checkRowHeight(view: View, problems: string[], prefix: string) {
   );
 }
 
+function checkInlineAdd(view: View, problems: string[], prefix: string) {
+  if (view.type !== 'board' && view.type !== 'list') return;
+
+  const { inlineAdd } = view as { inlineAdd?: unknown };
+
+  if (inlineAdd === undefined || inlineAdd === false) return;
+
+  problems.push(
+    `${prefix} has inlineAdd ${JSON.stringify(inlineAdd)}, which can only be false; leave it out to keep inline add on.`,
+  );
+}
+
 function checkPanel(collection: CollectionConfig, problems: string[]) {
   const panel = collection.admin?.panel;
 
@@ -471,7 +483,7 @@ export function isKnownViewType(type: unknown): type is CollectionView['type'] {
 
 /**
  * The problems in a collection's view and panel config that TypeScript can't catch in a JS config
- * or a cast: unknown view types, unknown and retired keys, modes, work hours, field names, page sizes, collapsed columns and panel
+ * or a cast: unknown view types, unknown and retired keys, modes, work hours, field names, page sizes, collapsed columns, inlineAdd and panel
  * fields, each with a "Did you mean" where one is close.
  */
 export function findViewConfigProblems(
@@ -506,6 +518,7 @@ export function findViewConfigProblems(
     checkCollapsed(collection, view, problems, prefix);
     checkColor(collection, view, problems, prefix);
     checkRowHeight(view, problems, prefix);
+    checkInlineAdd(view, problems, prefix);
   }
 
   checkPanel(collection, problems);
