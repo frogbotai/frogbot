@@ -39,11 +39,11 @@ describe('Drive endpoints', () => {
   it('uploads a file into a folder whether the multipart body sends its id as text or a number', async () => {
     const board = await folder(booted, ana, 'Board Materials');
 
-    for (const parent of [String(board.id), board.id]) {
+    for (const [index, parent] of [String(board.id), board.id].entries()) {
       const body = new FormData();
 
       body.set('_payload', JSON.stringify({ _h_folders: parent }));
-      body.set('file', new Blob(['Q4 memo'], { type: 'text/plain' }), `memo-${typeof parent}.txt`);
+      body.set('file', new Blob(['Q4 memo'], { type: 'text/plain' }), `memo-${index}.txt`);
 
       const response = await booted.frogbot.handleRequest(
         new Request('http://localhost/api/files', {
@@ -67,10 +67,7 @@ describe('Drive endpoints', () => {
 
     const listed = await browse(ana, `?folder=${board.id}`);
 
-    expect(listed.body.items.map((item) => item.name).sort()).toEqual([
-      'memo-number.txt',
-      'memo-string.txt',
-    ]);
+    expect(listed.body.items.map((item) => item.name).sort()).toEqual(['memo-0.txt', 'memo-1.txt']);
   });
 
   it('lists child folders, then files, sorted, with the breadcrumb above the folder', async () => {

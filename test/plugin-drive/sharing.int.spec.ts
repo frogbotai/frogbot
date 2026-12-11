@@ -392,7 +392,10 @@ describe('Drive sharing', () => {
       );
 
     const unreadable = await preview(hidden.id);
-    const missing = await preview(999_999);
+    const missing = await preview(
+      getCurrentDatabaseAdapter() === 'mongodb' ? '0123456789abcdef01234567' : 999_999,
+    );
+
     const notEditable = await preview(viewOnly.id);
 
     expect(unreadable.body.gains).toBeUndefined();
