@@ -30,9 +30,13 @@ const createdTasks: number[] = [];
 const createdDeals: number[] = [];
 
 test.afterEach(async ({ page }) => {
-  for (const id of createdTasks.splice(0)) await page.request.delete(`/api/tasks/${id}`);
+  for (const id of createdTasks.splice(0)) {
+    await page.request.delete(`/api/tasks/${id}?trash=true`);
+  }
 
-  for (const id of createdDeals.splice(0)) await page.request.delete(`/api/deals/${id}`);
+  for (const id of createdDeals.splice(0)) {
+    await page.request.delete(`/api/deals/${id}?trash=true`);
+  }
 });
 
 function watchErrors(page: Page) {
@@ -134,6 +138,61 @@ async function create<T extends { id: number }>(
   (collection === 'deals' ? createdDeals : createdTasks).push(doc.id);
 
   return doc;
+}
+
+for (const { collection, data, noun } of [
+  { collection: 'tasks', data: { title: 'Trash this task' }, noun: 'Task' },
+  { collection: 'deals', data: { name: 'Trash this deal' }, noun: 'Deal' },
+] as const) {
+  test(`Delete moves a ${noun.toLowerCase()} to the trash with no dialog, and Undo brings it back`, async ({
+    page,
+  }) => {
+    const doc = await create(page, collection, data);
+
+    await page.goto(`/collections/${collection}?record=${doc.id}`);
+
+    const panel = page.locator('.fb-record-panel');
+
+    await expect(panel.locator('.fb-record-panel-title__input')).toHaveValue(
+      Object.values(data)[0],
+    );
+
+    await panel.getByRole('button', { name: 'More options' }).click();
+    await page.locator('#action-panel-delete').click();
+
+    await expect(page.locator(`#fb-record-panel-delete-${collection}`)).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
+    await expect
+      .poll(async () => (await page.request.get(`/api/${collection}/${doc.id}`)).status())
+      .toBe(404);
+    await expect(
+      page.getByRole('navigation', { name: 'Collection views' }).getByRole('link', {
+        name: 'Trash',
+      }),
+    ).toBeVisible();
+
+    const toast = page.locator('.payload-toast-item.fb-undo-toast', {
+      hasText: `${noun} deleted`,
+    });
+
+    await toast.getByRole('button', { name: 'Undo' }).click();
+
+    await expect(panel.locator('.fb-record-panel-title__input')).toHaveValue(
+      Object.values(data)[0],
+    );
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(`/api/${collection}/${doc.id}?depth=0`);
+
+        return (
+          response.ok() && (((await response.json()) as { deletedAt?: null }).deletedAt ?? null)
+        );
+      })
+      .toBeNull();
+
+    await panel.locator('.fb-record-panel-header').getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toHaveCount(0);
+  });
 }
 
 test('task and deal dates read short, with no year, in every view', async ({ page }) => {

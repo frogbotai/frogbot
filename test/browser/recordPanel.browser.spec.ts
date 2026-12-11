@@ -45,9 +45,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
-  for (const id of created.splice(0)) await page.request.delete(`/api/tasks/${id}`);
+  for (const id of created.splice(0)) await page.request.delete(`/api/tasks/${id}?trash=true`);
 
-  for (const id of createdDeals.splice(0)) await page.request.delete(`/api/deals/${id}`);
+  for (const id of createdDeals.splice(0)) {
+    await page.request.delete(`/api/deals/${id}?trash=true`);
+  }
 
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
@@ -341,18 +343,47 @@ test('copies a link, opens the full page, duplicates and deletes', async ({ page
   await panel(page).getByRole('button', { name: 'More options' }).click();
   await page.locator('#action-panel-delete').click();
 
-  await page
-    .locator('#fb-record-panel-delete-tasks')
-    .getByRole('button', { name: 'Delete' })
-    .click();
-
+  await expect(page.locator('#fb-record-panel-delete-tasks')).toHaveCount(0);
   await expect(panel(page)).toHaveCount(0);
   await expect(card(page, a)).toHaveCount(1);
-  expect((await page.request.get(`/api/tasks/${copyId}`)).status()).toBe(404);
+  await expect
+    .poll(async () => (await page.request.get(`/api/tasks/${copyId}`)).status())
+    .toBe(404);
 
   await openOnBoard(page, a);
   await page.getByRole('button', { name: 'Open full page' }).click();
   await expect(page).toHaveURL(new RegExp(`/collections/tasks/${a.id}$`));
+});
+
+test('deleting from the panel in a collection without trash asks first, and Cancel keeps it', async ({
+  page,
+}) => {
+  const response = await page.request.post('/api/contacts', {
+    data: { name: `${prefix} contact` },
+  });
+
+  const { doc } = (await response.json()) as { doc: { id: number } };
+
+  await page.goto(`/collections/contacts?record=${doc.id}`);
+  await expect(panelTitle(page)).toHaveValue(`${prefix} contact`);
+  await panel(page).getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
+
+  const confirm = page.locator('#fb-record-panel-delete-contacts');
+
+  await expect(confirm).toContainText('Are you sure');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toBeHidden();
+  expect((await page.request.get(`/api/contacts/${doc.id}`)).status()).toBe(200);
+
+  await panel(page).getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
+  await confirm.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(panel(page)).toHaveCount(0);
+  await expect
+    .poll(async () => (await page.request.get(`/api/contacts/${doc.id}`)).status())
+    .toBe(404);
 });
 
 test('resizes between 400 and 960 px and remembers the width', async ({ page }) => {

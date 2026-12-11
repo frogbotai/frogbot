@@ -328,6 +328,45 @@ test.describe('the task panel', () => {
     await expect(title(page)).toHaveValue('Design the pricing page');
   });
 
+  test('Delete moves the task to the trash with no dialog, and Undo brings it back', async ({
+    page,
+  }) => {
+    const parent = await findTask(page, 'Design the pricing page');
+    const task = await createTask(page, { title: 'Trash this task', project: parent.project });
+
+    await openTask(page, task.id, 'Trash this task');
+    await panel(page).getByRole('button', { name: 'More options' }).click();
+    await page.locator('#action-panel-delete').click();
+
+    await expect(page.locator('#fb-record-panel-delete-tasks')).toHaveCount(0);
+    await expect(panel(page)).toHaveCount(0);
+    await expect
+      .poll(async () => (await page.request.get(`/api/tasks/${task.id}`)).status())
+      .toBe(404);
+    await expect(
+      page.getByRole('navigation', { name: 'Collection views' }).getByRole('link', {
+        name: 'Trash',
+      }),
+    ).toBeVisible();
+
+    const toast = page.locator('.payload-toast-item.fb-undo-toast', { hasText: 'Task deleted' });
+
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect(title(page)).toHaveValue('Trash this task');
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(`/api/tasks/${task.id}?depth=0`);
+
+        return (
+          response.ok() && (((await response.json()) as { deletedAt?: null }).deletedAt ?? null)
+        );
+      })
+      .toBeNull();
+
+    await bar(page).getByRole('button', { name: 'Close' }).click();
+    await expect(panel(page)).toHaveCount(0);
+  });
+
   test('a subtask opened from the list links back to its parent, with no Project row', async ({
     page,
   }) => {

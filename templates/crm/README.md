@@ -54,6 +54,11 @@ Then open [http://localhost:3000](http://localhost:3000) and create your admin a
 
 Each collection's views are in its file in `src/collections/`, under `admin.views`.
 
+Deals and tasks set `trash: true`: deleting one moves it to its collection's **Trash** tab at
+once, with **Undo** in the toast, and admins and managers restore it or delete it for good from
+there. Companies, contacts and activities have no trash, so deleting one asks first and can't be
+undone.
+
 ## Sample data
 
 In development, the dashboard shows a **Load sample data** panel. Its button calls

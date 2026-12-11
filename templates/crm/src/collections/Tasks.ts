@@ -5,6 +5,7 @@ import { reassignAccess, recordAccess } from '../roles';
 export const Tasks: CollectionConfig = {
   slug: 'tasks',
   access: recordAccess('assignee'),
+  trash: true,
   admin: {
     icon: 'check-list',
     useAsTitle: 'title',

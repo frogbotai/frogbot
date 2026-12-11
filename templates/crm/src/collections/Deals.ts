@@ -8,6 +8,7 @@ import { reassignAccess, recordAccess } from '../roles';
 export const Deals: CollectionConfig = {
   slug: 'deals',
   access: recordAccess('owner'),
+  trash: true,
   admin: {
     icon: 'hand-coins',
     useAsTitle: 'name',

@@ -176,6 +176,34 @@ describe('asana template roles', () => {
     );
   });
 
+  it('lets a manager move a task to the trash and back, and no member trash one', async () => {
+    const { manager, member } = await team();
+    const project = await as(manager).create('projects', { name: 'Website', key: 'WEB' });
+    const task = await as(member).create('tasks', { title: 'Write copy', project: project.id });
+    const trashed = { deletedAt: new Date().toISOString() };
+
+    await expect(as(member).update('tasks', task.id, trashed)).rejects.toThrow();
+
+    await as(manager).update('tasks', task.id, trashed);
+
+    await expect(
+      frogbot.findByID({ collection: 'tasks', id: task.id, overrideAccess: true }),
+    ).rejects.toThrow();
+
+    await frogbot.update({
+      collection: 'tasks',
+      id: task.id,
+      data: { deletedAt: null },
+      trash: true,
+      user: manager,
+      overrideAccess: false,
+    } as never);
+
+    await expect(
+      frogbot.findByID({ collection: 'tasks', id: task.id, depth: 0, overrideAccess: true }),
+    ).resolves.toMatchObject({ id: task.id, project: project.id });
+  });
+
   it('gives a member’s subtask its parent’s project and refuses a parent in another project', async () => {
     const { manager, member } = await team();
     const web = await as(manager).create('projects', { name: 'Website', key: 'WEB' });

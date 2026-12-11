@@ -186,6 +186,39 @@ describe('crm template roles', () => {
     await expect(as(manager).delete('media', media.id)).resolves.toMatchObject({ id: media.id });
   });
 
+  it('lets a manager move tasks and deals to the trash and back, and no member trash them', async () => {
+    const { manager, member } = await team();
+
+    for (const [collection, data] of [
+      ['tasks', { title: 'Call Globex' }],
+      ['deals', { name: 'Renewal', stage: 'lead' }],
+    ] as const) {
+      const doc = await as(member).create(collection, data);
+      const trashed = { deletedAt: new Date().toISOString() };
+
+      await expect(as(member).update(collection, doc.id, trashed)).rejects.toThrow();
+
+      await as(manager).update(collection, doc.id, trashed);
+
+      await expect(
+        frogbot.findByID({ collection, id: doc.id, overrideAccess: true }),
+      ).rejects.toThrow();
+
+      await frogbot.update({
+        collection,
+        id: doc.id,
+        data: { deletedAt: null },
+        trash: true,
+        user: manager,
+        overrideAccess: false,
+      } as never);
+
+      await expect(
+        frogbot.findByID({ collection, id: doc.id, depth: 0, overrideAccess: true }),
+      ).resolves.toMatchObject({ id: doc.id });
+    }
+  });
+
   it('lets a manager change and delete anyone’s records but not manage users', async () => {
     const { manager, member } = await team();
     const deal = await as(member).create('deals', { name: 'Renewal', stage: 'lead' });
