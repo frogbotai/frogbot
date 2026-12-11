@@ -1,43 +1,53 @@
-import { getCachedFrogBot } from 'frogbot';
-import type { DocumentViewServerProps } from 'payload';
+import { type FrogBotRequest, getCachedFrogBot } from 'frogbot';
+import { canUseAgent, toPayloadRequest } from 'frogbot/internal';
 
 import { ChatViewClient } from './ChatView.client.js';
 import { buildChatViewProps, loadChatThread, toInitialChat } from './chatViewProps.js';
 
-export type AgentChatViewProps = Pick<DocumentViewServerProps, 'payload' | 'user'> & {
+export type AgentChatViewProps = {
   /** The agent the chat is locked to. */
   agent: string;
   /** The page's path: a new chat opens here, and an open chat at `<basePath>/<chatId>`. */
   basePath: string;
   /** The open chat, or none for a new one. */
   chatId?: string;
-  /** Called when `chatId` is missing, hidden from the person, or another agent's chat; by default
-   *  the view renders nothing. */
-  notFound?: () => never;
+  /** Called when the person can't chat with the agent, or `chatId` is missing, hidden from them, or
+   *  another agent's chat. A view passes its `server.notFound`. */
+  notFound: () => never;
+  /** The FrogBot request of the page being rendered. */
+  req: FrogBotRequest;
 };
 
 /**
  * The admin chat locked to one agent: no agent picker, the agent's home on a new chat, and URLs
- * under `basePath`. FrogBot's agent pages render it, and a plugin can render it on its own route.
+ * under `basePath`. It answers not found unless the person can chat with the agent, by the same
+ * check as `POST /api/agents/<slug>`. FrogBot's agent pages render it, and a plugin can render it on
+ * its own route.
  */
 export async function AgentChatView({
-  agent,
+  agent: slug,
   basePath,
   chatId,
   notFound,
-  payload,
-  user,
+  req,
 }: AgentChatViewProps) {
   const chat = getCachedFrogBot()?.config.chat;
+  const { payload, user } = toPayloadRequest(req);
 
   if (!chat?.enabled || !user) return null;
+
+  const agent = Object.values(req.frogbot.agents).find((entry) => entry.slug === slug);
+
+  if (!agent || agent.config.mode === 'subagent' || !(await canUseAgent({ agent, req })).allowed) {
+    return notFound();
+  }
 
   const componentProps = buildChatViewProps({ payload, user });
 
   if (chatId === undefined) {
     return (
       <ChatViewClient
-        agent={agent}
+        agent={slug}
         documentPath={basePath}
         initialMessages={[]}
         lockedAgent
@@ -47,16 +57,22 @@ export async function AgentChatView({
     );
   }
 
-  const doc = await payload.findByID({
-    collection: chat.chatsSlug,
-    depth: 0,
-    disableErrors: true,
-    id: chatId,
-    overrideAccess: false,
-    user,
-  });
+  let doc: Awaited<ReturnType<typeof payload.findByID>> | null = null;
 
-  if (!doc || doc.agent !== agent) return notFound ? notFound() : null;
+  try {
+    doc = await payload.findByID({
+      collection: chat.chatsSlug,
+      depth: 0,
+      disableErrors: true,
+      id: chatId,
+      overrideAccess: false,
+      user,
+    });
+  } catch (error) {
+    req.frogbot.logger.error({ err: error, chatId }, '[frogbot] Loading the agent chat failed');
+  }
+
+  if (!doc || doc.agent !== slug) return notFound();
 
   const thread = await loadChatThread({
     chatId,
@@ -67,7 +83,7 @@ export async function AgentChatView({
 
   return (
     <ChatViewClient
-      agent={agent}
+      agent={slug}
       chatId={chatId}
       documentPath={basePath}
       initialChat={toInitialChat({ doc, id: chatId })}

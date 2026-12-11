@@ -1,5 +1,5 @@
 import { handleAuthRedirect } from '@payloadcms/ui/utilities/handleAuthRedirect';
-import { attachRegisteredFrogBot, listAgentPages } from 'frogbot/internal';
+import { attachRegisteredFrogBot, listAgents } from 'frogbot/internal';
 import type { AdminViewServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
@@ -38,7 +38,9 @@ export async function AgentView(props: AgentViewProps) {
   if (!slug || rest.length > 0) return props.server.notFound();
 
   const frogbotReq = attachRegisteredFrogBot(req);
-  const page = (await listAgentPages({ req: frogbotReq })).find((entry) => entry.slug === slug);
+  const page = (await listAgents({ pages: true, req: frogbotReq })).find(
+    (entry) => entry.slug === slug,
+  );
 
   if (!page) return props.server.notFound();
 
@@ -58,8 +60,7 @@ export async function AgentView(props: AgentViewProps) {
         basePath={formatAdminURL({ adminRoute, path: `/agents/${encodeURIComponent(page.slug)}` })}
         {...(chatId === undefined ? {} : { chatId })}
         notFound={props.server.notFound}
-        payload={payload}
-        user={req.user ?? undefined}
+        req={frogbotReq}
       />
     </DefaultTemplate>
   );

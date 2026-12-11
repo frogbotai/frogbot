@@ -276,17 +276,30 @@ An agent gets no page when it's `mode: 'subagent'` or `hidden`, when `admin: { p
 
 New chat, at `/admin/collections/chats/create`, keeps the agent picker, so people can still pick any agent and switch mid-chat.
 
-To show the same locked chat on your own route, such as a project page in a plugin, render `AgentChatView` from `@frogbotai/ui/admin/rsc`:
+To show the same locked chat on your own route, such as a project page in a plugin, render `AgentChatView` from `@frogbotai/ui/admin/rsc` inside your [custom view](/custom-components/custom-views), with the view's request:
 
 ```tsx
+import { notFound } from 'next/navigation'
 import { AgentChatView } from '@frogbotai/ui/admin/rsc'
 
-<AgentChatView agent="coordinator" basePath="/admin/projects/acme" chatId={chatId} payload={payload} user={user} />
+<AgentChatView
+  agent="coordinator"
+  basePath="/admin/projects/acme"
+  chatId={chatId}
+  notFound={notFound}
+  req={initPageResult.req}
+/>
 ```
 
-<Note>
-`AgentChatView` checks that the chat belongs to the agent, not that the person may use the agent. Check that on your route first, for example with `listAgentPages({ req })` from `frogbot/internal`. The API refuses turns for an agent the person can't use either way.
-</Note>
+| Prop | Type | Description |
+| --- | --- | --- |
+| `agent` | `string` | The agent the chat is locked to. |
+| `basePath` | `string` | Where a new chat opens. An open chat is at `<basePath>/<chatId>`. |
+| `chatId` | `string` | The open chat. Leave it out for a new chat. |
+| `notFound` | `() => never` | Called when the person can't chat with the agent, or the chat is missing, hidden from them or another agent's. |
+| `req` | `FrogBotRequest` | The request of the page being rendered. |
+
+`AgentChatView` runs the same check as `POST /api/agents/<slug>`: the agent's `access`, and a model the person may use. It doesn't need an agent page, so an agent with `admin: { page: false }` or `hidden: true` still works on your route.
 
 ---
 
