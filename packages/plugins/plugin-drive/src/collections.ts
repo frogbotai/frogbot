@@ -372,7 +372,7 @@ export function withDrive(
               sharingKey(runtime, previousDoc as DriveItemDoc, withParent);
 
           if (kind === 'folder') {
-            if (operation === 'create' || changed(false)) forgetVisible(req);
+            if (operation === 'create' || changed(true)) forgetVisible(req);
 
             return doc;
           }
