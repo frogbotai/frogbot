@@ -135,3 +135,34 @@ test('folds card facts into "+N" once relationship names arrive, instead of cutt
 
   await resetBoardPreferences(page, 'deals');
 });
+
+test('keeps the phone column chip strip 32 px tall with its chips whole on tall boards', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  for (const slug of ['deals', 'tasks']) {
+    await resetBoardPreferences(page, slug);
+    await page.goto(`/collections/${slug}/board`);
+    await page.locator('.frog-board-chips__chip').first().waitFor();
+    await page.locator('.fb-card__title').first().waitFor();
+
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const strip = document.querySelector('.frog-board-chips')!.getBoundingClientRect();
+            const chip = document.querySelector('.frog-board-chips__chip')!.getBoundingClientRect();
+
+            return {
+              chipCut: chip.bottom > strip.bottom + 0.5 || chip.top < strip.top - 0.5,
+              strip: Math.round(strip.height),
+            };
+          }),
+        { message: slug },
+      )
+      .toEqual({ chipCut: false, strip: 32 });
+
+    await resetBoardPreferences(page, slug);
+  }
+});

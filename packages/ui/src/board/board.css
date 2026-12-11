@@ -479,6 +479,7 @@
 
   .frog-board-chips {
     display: flex;
+    flex: none;
     gap: 6px;
     height: 32px;
     overflow-x: auto;
