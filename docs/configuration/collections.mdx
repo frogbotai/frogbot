@@ -487,7 +487,7 @@ export const Companies: CollectionConfig = {
 | `color` | `string` | No | Dot path to a select or radio field whose value colors each event. |
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in display order. |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`. |
-| `snap` | `number` | No; `30` | Minute interval used when creating, moving, or resizing events: a whole number that divides 60. |
+| `snap` | `number` | No; `15` | Minute interval used when creating, moving, or resizing events: a whole number that divides 60. |
 | `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160). Hours still grow to fill a tall screen, and each person can zoom from here. |
 | `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone. Week and day shade the hours outside them and open at `start` when today isn't shown. Both are hours from 0 to 24, with `start` before `end`; startup checks it. |
 | `components` | `ViewComponents & CalendarComponents` | No | Adds shared shell slots and calendar-specific components. |
