@@ -26,7 +26,8 @@ export interface RootAdminGraphics {
   Logo?: FrogBotComponent;
 }
 
-export interface NavItem {
+/** A link in the sidebar's top items. */
+export interface NavLink {
   /** Icon shown next to the label in the sidebar. */
   icon?: AdminIcon;
   /** Text shown in the sidebar. */
@@ -34,6 +35,12 @@ export interface NavItem {
   /** Full path the link navigates to, e.g. `/admin/operations`. */
   path: string;
 }
+
+/**
+ * One of the sidebar's top items: a link, or a component such as
+ * `'@frogbotai/ui/admin#SearchNavItem'`. A component object has no `label`, which tells the two apart.
+ */
+export type NavItem = NavLink | FrogBotComponent;
 
 /** What a `navItems` function receives: the request and the page being rendered. */
 export interface NavItemsArgs {
@@ -50,8 +57,8 @@ export interface NavItemsArgs {
 }
 
 /**
- * Builds the sidebar links for the page being rendered. Runs on every admin page render, so keep
- * it fast. Icons it returns must be built-in icon names or component paths already in the import map.
+ * Builds the sidebar's top items for the page being rendered. Runs on every admin page render, so
+ * keep it fast. Components and icons it returns must already be in the import map.
  */
 export type NavItemsFunction = (args: NavItemsArgs) => NavItem[] | Promise<NavItem[]>;
 
@@ -116,11 +123,12 @@ export interface RootAdminComponents {
   logout?: { Button?: FrogBotComponent };
   /** Replace the entire admin sidebar navigation. */
   Nav?: FrogBotComponent;
-  /** Sidebar links above your collections, or a function of the page that returns them. Empty
-   *  by default. */
+  /** The sidebar's top items, links or components, or a function of the page that returns them.
+   *  Unset gives `defaultNavItems`: Search, then New chat when the person has an agent. Setting it
+   *  replaces that default, and nothing is added to what you set. */
   navItems?: NavItem[] | NavItemsFunction;
-  /** Sidebar sections below the links. Defaults to Collections; setting this
-   *  replaces that default. */
+  /** Sidebar sections below the items. Unset gives `defaultNavSections`: Agents, then Collections.
+   *  Setting it replaces that default, and nothing is added to what you set. */
   navSections?: FrogBotComponent[];
   /** Wrap the admin panel in custom context providers. */
   providers?: ProviderComponent[];

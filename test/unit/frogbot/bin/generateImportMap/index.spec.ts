@@ -55,7 +55,10 @@ async function makePayloadConfig({
               beforeAccountMenu: ['./components/BeforeAccount.tsx#BeforeAccount'],
               beforeBottomRail: ['./components/BeforeBottom.tsx#BeforeBottom'],
               beforeSidebarClose: ['./components/BeforeClose.tsx#BeforeClose'],
-              navItems: [{ icon: './components/HomeIcon.tsx#HomeIcon', label: 'Home', path: '/' }],
+              navItems: [
+                { icon: './components/HomeIcon.tsx#HomeIcon', label: 'Home', path: '/' },
+                './components/NavButton.tsx#NavButton',
+              ],
               navSections: ['./components/CustomSection.tsx#CustomSection'],
             }
           : {}),
@@ -92,6 +95,7 @@ describe('frogbot importMap generator', () => {
 
     payloadConfig.admin.importMap.baseDir = dir;
     (payloadConfig.admin.components as never as { navSections: string[] }).navSections = [];
+    (payloadConfig.admin.components as never as { navItems: string[] }).navItems = [];
 
     payloadConfig.admin.importMap.importMapFile = join(dir, 'a', 'importMap.js');
     await payloadGenerateImportMap(payloadConfig, { log: false });
@@ -110,6 +114,33 @@ describe('frogbot importMap generator', () => {
         singleQuote: true,
       }),
     );
+  });
+
+  it('maps component navItems and the default sidebar pieces', async () => {
+    const dir = await makeDir('frogbot-importmap-nav-items-');
+    const custom = await makePayloadConfig();
+    custom.admin.importMap.baseDir = dir;
+    custom.admin.importMap.importMapFile = join(dir, 'custom.js');
+    await generateImportMap(custom);
+
+    expect(await readFile(join(dir, 'custom.js'), 'utf-8')).toContain(
+      "'./components/NavButton.tsx#NavButton'",
+    );
+
+    const defaults = await makePayloadConfig({ includeNavIcons: false });
+    defaults.admin.importMap.baseDir = dir;
+    defaults.admin.importMap.importMapFile = join(dir, 'defaults.js');
+    await generateImportMap(defaults);
+    const output = await readFile(join(dir, 'defaults.js'), 'utf-8');
+
+    for (const entry of [
+      '@frogbotai/ui/admin#SearchNavItem',
+      '@frogbotai/ui/admin/rsc#NewChatNavItem',
+      '@frogbotai/ui/admin/rsc#AgentsSection',
+      '@frogbotai/ui/admin/rsc#CollectionsSection',
+    ]) {
+      expect(output).toContain(`'${entry}'`);
+    }
   });
 
   it('emits no Payload references for a minimal frogbot config', async () => {

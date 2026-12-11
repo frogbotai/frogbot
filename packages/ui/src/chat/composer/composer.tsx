@@ -57,6 +57,8 @@ export interface ComposerHandle {
   edit: (entry: ComposerQueued) => boolean;
   /** Drops a queued entry's held attachment cards. */
   discard: (entry: ComposerQueued) => void;
+  /** Replaces the prompt's text, keeping attachments, and focuses the composer. */
+  fill: (text: string) => void;
 }
 
 export interface ComposerProps {
@@ -187,6 +189,12 @@ export function Composer({
     },
     discard: (entry) => {
       if (entry.kind === 'message') state.current.attachments.clear(entry.keys);
+    },
+    fill: (text) => {
+      const editor = editorRef.current;
+
+      editor?.update(() => $writePrompt({ text, mentions: [] }));
+      editor?.focus();
     },
   }));
 

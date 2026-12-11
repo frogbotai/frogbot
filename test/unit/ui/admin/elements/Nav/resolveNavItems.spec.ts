@@ -60,6 +60,22 @@ describe('resolveNavItems', () => {
     expect(navItems).toHaveBeenCalledOnce();
   });
 
+  it('returns import-mapped components among the links, and leaves them out of the rail model and the palette', async () => {
+    const link = { label: 'Docs', path: '/admin/docs' };
+    const built = config(() => ['./Icon#Icon', { exportName: 'Icon', path: './Icon' }, link]);
+    const items = await resolveNavItems({ config: built, importMap });
+
+    expect(items).toEqual(['./Icon#Icon', { exportName: 'Icon', path: './Icon' }, link]);
+
+    const links = items.filter((item) => typeof item === 'object' && 'label' in item);
+    const modelProps = { config: built, i18n, navItems: links, permissions, visibleEntities };
+
+    expect(buildNavModel(modelProps).items).toEqual([link]);
+    expect(buildPaletteModel(modelProps).rows.filter(({ group }) => group === null)).toEqual([
+      expect.objectContaining(link),
+    ]);
+  });
+
   it('awaits an async navItems function', async () => {
     const items = await resolveNavItems({
       config: config(() => Promise.resolve([{ icon: 'home', label: 'Home', path: '/admin' }])),
@@ -91,7 +107,12 @@ describe('resolveNavItems', () => {
   });
 
   it.each([
-    ['a missing label', { path: '/a' }, 'index 0: it needs a label.'],
+    [
+      'a component that is not in the import map',
+      { path: '/a' },
+      'index 0: {"path":"/a"} is neither a { label, path } link nor a component path in the import map.',
+    ],
+    ['an empty label', { label: '', path: '/a' }, 'index 0: it needs a label.'],
     ['a missing path', { label: 'A' }, "index 0 ('A'): it needs a path."],
     [
       'an unknown icon name',

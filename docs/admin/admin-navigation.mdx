@@ -5,21 +5,57 @@ description: "Order, extend, customize, or replace FrogBot's admin sidebar."
 keywords: ["admin", "navigation", "sidebar", "components"]
 ---
 
-FrogBot's default admin sidebar lists your collections, followed by a bottom rail. It supports desktop collapse, mobile navigation, active links, and saved section state without additional configuration. Add navigation items and sections, such as a New Chat link or Recents, when your app needs them.
+FrogBot's admin sidebar shows top items, then sections, then a bottom rail. It supports desktop collapse, mobile navigation, active links, and saved section state without additional configuration.
 
-## Configure sections
+## Sidebar defaults
 
-`admin.components.navSections` is an ordered array of component import paths. By default, FrogBot renders only `CollectionsSection`:
+Two options shape the sidebar: `admin.components.navItems`, the items at the top, and `admin.components.navSections`, the sections below them. Each is all or nothing. Leave one unset and you get its whole default. Set it and the sidebar shows exactly what you set, with nothing added.
+
+| You set | Top items | Sections |
+| --- | --- | --- |
+| Neither | Search, then New chat | Agents, then Collections |
+| `navItems` | Exactly your items | Agents, then Collections |
+| `navSections` | Search, then New chat | Exactly your sections |
+
+- **Search** opens the [command palette](#search-with-cmdk). It needs no search index.
+- **New chat** opens a chat with the agent picker. It shows only when chat is on and the person can chat with an agent.
+- **Agents** lists each [agent page](/agents/overview#agent-pages) the person can open. It shows only when there's at least one.
+
+Each default piece is an exported component, so you can keep one and drop another. The defaults are exported from `frogbot` as `defaultNavItems` and `defaultNavSections`:
 
 ```ts
 admin: {
   components: {
-    navSections: ['@frogbotai/ui/admin/rsc#CollectionsSection']
-  }
+    // Search, then your Reports link. No New chat.
+    navItems: [
+      '@frogbotai/ui/admin#SearchNavItem',
+      { label: 'Reports', path: '/admin/reports', icon: 'chart-bar' },
+    ],
+  },
 }
 ```
 
-Setting `navSections` replaces that default array, so include every section you want rendered. Sections appear after configured `admin.components.navItems`, in array order. Plugin navigation items follow configured items. The bottom rail renders after all sections.
+A plugin that adds an item builds on the default, so an app that sets nothing keeps it:
+
+```ts
+import { defaultNavItems } from 'frogbot'
+
+navItems: [...(config.admin?.components?.navItems ?? defaultNavItems), driveLink]
+```
+
+| Component | Import path | Default in |
+| --- | --- | --- |
+| `SearchNavItem` | `@frogbotai/ui/admin#SearchNavItem` | `navItems` |
+| `NewChatNavItem` | `@frogbotai/ui/admin/rsc#NewChatNavItem` | `navItems` |
+| `AgentsSection` | `@frogbotai/ui/admin/rsc#AgentsSection` | `navSections` |
+| `CollectionsSection` | `@frogbotai/ui/admin/rsc#CollectionsSection` | `navSections` |
+| `RecentsSection` | `@frogbotai/ui/admin/rsc#RecentsSection` | Neither |
+
+`beforeNavLinks` and `afterNavLinks` hold components above and below the items and sections together, such as a workspace switcher.
+
+## Configure sections
+
+`admin.components.navSections` is an ordered array of component import paths. Setting it replaces the default Agents and Collections, so include every section you want rendered. Sections appear after the top items, in array order. The bottom rail renders after all sections.
 
 Add Recents by including `@frogbotai/ui/admin/rsc#RecentsSection` where you want it to appear:
 
@@ -27,6 +63,7 @@ Add Recents by including `@frogbotai/ui/admin/rsc#RecentsSection` where you want
 admin: {
   components: {
     navSections: [
+      '@frogbotai/ui/admin/rsc#AgentsSection',
       '@frogbotai/ui/admin/rsc#CollectionsSection',
       '@frogbotai/ui/admin/rsc#RecentsSection'
     ]
@@ -35,6 +72,10 @@ admin: {
 ```
 
 `NavSection` gives each section a title, collapsible body, and scrolling content. Its collapsed state is saved for the current user under `frogbot-nav-section:{id}` and restored on reload. Give every section a stable, unique `id`.
+
+## Agents section
+
+`AgentsSection` links to each agent page the person can open, with the agent's avatar or the FrogBot face. Under the agent whose page is open, it lists that agent's 10 latest chats, with Rename and Delete on each row, and keeps them fresh like Recents.
 
 ## Recents behavior
 
@@ -111,15 +152,19 @@ When the sidebar is collapsed, section headings and labels are hidden and each i
 
 ## Add a navigation item
 
-`admin.components.navItems` holds the links above your collections. It is empty by default, and can also be a [function of the page](#links-that-depend-on-the-page). Each item requires a `label` and a full `path`. Set `icon` to a built-in kebab-case icon name or a component import path, following the [icon rules](#collection-icons-and-placement).
+`admin.components.navItems` holds the items above your sections. Each item is a link or a component, and the list can also be a [function of the page](#links-that-depend-on-the-page). Setting it replaces the default Search and New chat, so list them too if you want them.
+
+A link needs a `label` and a full `path`. Set `icon` to a built-in kebab-case icon name or a component import path, following the [icon rules](#collection-icons-and-placement). A component is an import path, rendered in the item's place: use it for an item that isn't a plain link, such as Search, which opens the palette.
 
 ```ts
 admin: {
   components: {
     navItems: [
+      '@frogbotai/ui/admin#SearchNavItem',
+      '@frogbotai/ui/admin/rsc#NewChatNavItem',
       {
         label: 'Operations',
-        path: '/operations',
+        path: '/admin/operations',
         icon: './src/components/OperationsIcon#OperationsIcon'
       }
     ]
@@ -127,34 +172,23 @@ admin: {
 }
 ```
 
-To give users a one-click way to start a chat, add a New Chat item that points at the chats collection's create page:
+Paths include the admin route, which is `/admin` by default. Component items and component icons are added to the generated import map.
 
-```ts
-admin: {
-  components: {
-    navItems: [
-      { label: 'New Chat', path: '/collections/chats/create', icon: 'pencil-edit' },
-      { label: 'Operations', path: '/operations' }
-    ]
-  }
-}
-```
+To make your own component item look like the built-in ones, render `SidebarNavLink` from `@frogbotai/ui` for a link, or read the sidebar's state with `useSidebarState()` for anything else.
 
-Paths include the admin route, which is `/` by default. Use your own admin route and chats collection slug in that path when either is customized.
+Configured links are application-authored and are not filtered by collection permissions or visibility. Apply any required access behavior in the component or destination.
 
-Component icons receive `size` and `className` props and are added to the generated import map.
+### Navigation link options
 
-Configured items are application-authored links and are not filtered by collection permissions or visibility. Apply any required access behavior in the component or destination.
-
-### Navigation item options
-
-Each `navItems` entry is a `NavItem`:
+Each link in `navItems` is a `NavLink`:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `label` | `string` | Required | Text shown in the sidebar and in the collapsed-sidebar tooltip. |
 | `path` | `string` | Required | Link destination, used as is. Include the admin route, such as `/admin/operations` when the admin route is `/admin`. |
 | `icon` | `AdminIcon` | Folder icon | Built-in kebab-case icon name or component import path, following the [icon rules](#collection-icons-and-placement). An unknown built-in name stops startup. |
+
+An entry without a `label` is a component: an import path string, or `{ path, exportName?, clientProps?, serverProps? }`.
 
 ### Links that depend on the page
 
@@ -185,7 +219,7 @@ export default buildConfig({
 
 - The function runs once on every admin page render, and its items feed the sidebar, the phone drawer and Cmd+K. Keep it fast: FrogBot doesn't cache the result.
 - An error it throws isn't caught, and fails the sidebar like any component error.
-- Its items are checked when the page renders: each needs a `label` and a `path`, and an `icon` must be a built-in icon name or a component path that is already in the import map, because the import map is generated before the function ever runs. To use a custom icon, also reference it from a static place such as a collection's `admin.icon`, or use a built-in name.
+- Its items are checked when the page renders: a link needs a `label` and a `path`, and a component item or an `icon` must already be in the import map, because the import map is generated before the function ever runs. The built-in items are always in it. To use a custom component or icon, also reference it from a static place such as a collection's `admin.icon`, or use a built-in name.
 
 ### Active item
 
@@ -441,21 +475,7 @@ export const Tickets: CollectionConfig = {
 
 Each record shows its `useAsTitle` field, or its ID when that's empty. Every result comes from the REST API as the signed-in user, so collection and document read access apply: the palette never lists a collection the user can't read, and a request that fails hides only that collection's group.
 
-The sidebar has no Search item by default, so on a phone, where there's no keyboard, the palette is out of reach. To add one, put `SearchButton` in the `beforeNavLinks` or `afterNavLinks` slot:
-
-```ts
-import { buildConfig } from 'frogbot'
-
-export default buildConfig({
-  admin: {
-    components: {
-      beforeNavLinks: ['@frogbotai/ui/admin#SearchButton'],
-    },
-  },
-})
-```
-
-It opens the palette like Cmd+K. With the sidebar open it shows "Search" and the Cmd+K hint, on the collapsed rail an icon with a tooltip, and in the phone drawer it closes the drawer as the palette opens. To build your own sidebar item that follows the same states, read them with `useSidebarState()` from `@frogbotai/ui`: `open`, `labelsVisible` and `closeDrawer`.
+The default sidebar starts with a Search item, `SearchNavItem`, which opens the palette like Cmd+K. It matters most on a phone, where there's no keyboard. With the sidebar open it shows "Search" and the Cmd+K hint, on the collapsed rail an icon with a tooltip, and in the phone drawer it closes the drawer as the palette opens. When you set `navItems`, list `'@frogbotai/ui/admin#SearchNavItem'` to keep it.
 
 The palette is part of FrogBot's default sidebar. If you [replace the sidebar](#replace-the-sidebar), Cmd+K opens the built-in admin palette instead, which goes to collections and create pages but doesn't search records.
 

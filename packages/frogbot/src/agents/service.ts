@@ -1,5 +1,5 @@
 import type { ReasoningVariant } from '@frogbotai/gateway';
-import type { AgentModelNotice } from '@frogbotai/protocol';
+import type { AgentModelNotice, AgentProfile } from '@frogbotai/protocol';
 import { getTranslation } from '@payloadcms/translations';
 
 import { canUseAIModel } from '../ai/access.js';
@@ -168,6 +168,37 @@ export async function listAgents({
   }
 
   return agents;
+}
+
+/** An agent's admin page, as the sidebar's Agents section lists it. */
+export type AgentPage = {
+  slug: string;
+  label: string;
+  profile?: AgentProfile;
+};
+
+/**
+ * The agents with an admin page that this person can chat with: neither `subagent` nor `hidden`,
+ * not turned off with `admin.page: false`, allowed by `access`, and with a model they may use.
+ */
+export async function listAgentPages({ req }: { req: FrogBotRequest }): Promise<AgentPage[]> {
+  const pages: AgentPage[] = [];
+
+  for (const agent of await listableAgents({ req })) {
+    if (agent.config.admin?.page === false) continue;
+
+    const model = await userDefaultModel({ agent, req }).catch(() => undefined);
+
+    if (model === undefined) continue;
+
+    pages.push({
+      slug: agent.slug,
+      label: agent.config.profile?.name ?? agent.slug,
+      ...(agent.config.profile ? { profile: agent.config.profile } : {}),
+    });
+  }
+
+  return pages;
 }
 
 async function listableAgents({

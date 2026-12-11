@@ -2,6 +2,7 @@ import { buildConfig as payloadBuildConfig } from 'payload';
 
 import { sanitizeSettings, validateAppIcon, validateFaviconUrl } from '../admin/config/sanitize.js';
 import { validateAdminIcon } from '../admin/icons.js';
+import { validateNavItemIcons } from '../admin/navItems.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
 import { AGENT_SCHEDULE_TASK_SLUG, resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
 import { withAggregateRuntime } from '../aggregate/runtime.js';
@@ -203,11 +204,7 @@ export function sanitize(
     validateAdminIcon(collection.admin?.icon);
   }
 
-  const navItems = config.admin?.components?.navItems;
-
-  if (Array.isArray(navItems)) {
-    for (const item of navItems) validateAdminIcon(item.icon);
-  }
+  validateNavItemIcons(config.admin?.components?.navItems);
 
   validateAppIcon(config.admin?.meta?.appIcon);
   validateFaviconUrl(config.admin?.chat?.faviconUrl);
@@ -473,6 +470,7 @@ export function sanitize(
   const autonumberKeys: AutonumberKeyEntry[] = [];
 
   const payloadConfig = buildPayloadConfig({
+    chatEnabled: chat.enabled,
     config: {
       ...config,
       agents,

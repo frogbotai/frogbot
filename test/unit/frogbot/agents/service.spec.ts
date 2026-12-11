@@ -8,6 +8,7 @@ import {
   getAgentAuthorizations,
   getAgentManifest,
   hasAgentAccess,
+  listAgentPages,
   listAgents,
 } from '../../../../packages/frogbot/src/agents/service.js';
 import type {
@@ -343,6 +344,37 @@ describe('agent service', () => {
       message: "Access function for agent 'broken' threw. The server log has the error.",
       cause: crash,
     });
+  });
+
+  it('lists an agent page for each agent people can chat with, and none for the rest', async () => {
+    const withConfig = (agent: AgentInstance, extra: Partial<AgentInstance['config']>) => ({
+      ...agent,
+      config: { ...agent.config, ...extra },
+    });
+
+    const req = makeRequest({
+      agents: {
+        support: withConfig(makeAgent(), {
+          profile: { name: 'Support', description: 'Answers.', starters: ['Hi'] },
+        }),
+        primary: withConfig(makeAgent({ slug: 'primary' }), { mode: 'primary' }),
+        helper: withConfig(makeAgent({ slug: 'helper' }), { mode: 'subagent' }),
+        hidden: withConfig(makeAgent({ slug: 'hidden' }), { hidden: true }),
+        off: withConfig(makeAgent({ slug: 'off' }), { admin: { page: false } }),
+        denied: makeAgent({ slug: 'denied', access: () => false }),
+        modelless: makeAgent({ slug: 'modelless', model: OPENAI_OTHER }),
+      },
+      allowed: [OPENAI_TEST],
+    });
+
+    await expect(listAgentPages({ req })).resolves.toEqual([
+      {
+        slug: 'support',
+        label: 'Support',
+        profile: { name: 'Support', description: 'Answers.', starters: ['Hi'] },
+      },
+      { slug: 'primary', label: 'primary' },
+    ]);
   });
 
   it.each([

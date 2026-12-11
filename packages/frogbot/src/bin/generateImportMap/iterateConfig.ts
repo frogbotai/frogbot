@@ -3,6 +3,7 @@ import { genImportMapIterateFields } from 'payload';
 import { isUserMenuSettingsGroup } from 'payload/shared';
 
 import { isIconComponent } from '../../admin/icons.js';
+import { isNavLink } from '../../admin/navItems.js';
 import type { RootAdminComponents, SettingsEntry } from '../../admin/types.js';
 import type { AddToImportMap, Imports, InternalImportMap } from './index.js';
 import { iterateCollections } from './iterateCollections.js';
@@ -84,7 +85,8 @@ export function iterateConfig({
 
   if (Array.isArray(shellComponents.navItems)) {
     for (const item of shellComponents.navItems) {
-      if (isIconComponent(item.icon)) addToImportMap(item.icon);
+      if (!isNavLink(item)) addToImportMap(item);
+      else if (isIconComponent(item.icon)) addToImportMap(item.icon);
     }
   }
 
