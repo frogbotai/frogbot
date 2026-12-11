@@ -24,6 +24,33 @@
     max-width: 12rem;
   }
 
+  .fb-agent-label {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0 0.375rem;
+    font-weight: 600;
+  }
+
+  .fb-agent-label__icon {
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .fb-agent-label__image {
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .fb-agent-label__name {
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .fb-chat-title__separator {
     padding: 0 0.25rem;
     color: var(--color-text-tertiary);
@@ -38,6 +65,7 @@
 
   @media (max-width: 600px) {
     .fb-chat-title .fb-composer-select__trigger-label,
+    .fb-chat-title .fb-agent-label__name,
     .fb-chat-title__separator {
       display: none;
     }

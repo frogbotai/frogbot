@@ -89,6 +89,7 @@ vi.mock('@payloadcms/ui', async () => {
 });
 
 vi.mock('../../../../../packages/ui/src/chat/agent-selector.js', () => ({
+  AgentLabel: ({ agent }: { agent: string }) => <span className="fb-agent-label">{agent}</span>,
   AgentSelector: ({ onAgentChange }: { onAgentChange: (agent: string) => void }) => (
     <button onClick={() => onAgentChange('sales')}>Sales</button>
   ),
@@ -1126,6 +1127,84 @@ describe('ChatViewClient', () => {
 
     expect(lastChatProps()).toMatchObject({ agent: 'general' });
     expect(unmounted).not.toHaveBeenCalled();
+  });
+
+  describe('on a page locked to one agent', () => {
+    const basePath = '/admin/agents/sales';
+    const locked = {
+      agent: 'sales',
+      documentPath: basePath,
+      lockedAgent: true,
+      newChatPath: basePath,
+    };
+
+    beforeEach(() => {
+      mocks.pathname = basePath;
+    });
+
+    it('shows the agent as plain text in place of the picker, and its home on a new chat', async () => {
+      const { AgentHome } = await import('../../../../../packages/ui/src/chat/agent-home.js');
+
+      useManifest(agentEntry('general'), agentEntry('sales'));
+      renderChatView(locked);
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'sales' }));
+
+      expect(agentPicker()).toBeNull();
+      expect(document.querySelector('.fb-chat-title .fb-agent-label')?.textContent).toBe('sales');
+      expect((lastChatProps() as { greeting?: unknown }).greeting).toBe(AgentHome);
+    });
+
+    it('stays on its agent whatever agent New chat last picked', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+      mocks.getPreference.mockResolvedValue({ agent: 'general', model: 'openai/test' });
+
+      renderChatView(locked);
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'sales' }));
+    });
+
+    it("keeps New chat's saved agent when the person picks a model here", async () => {
+      useManifest(agentEntry('general'), { ...reasoningAgent, slug: 'sales', label: 'sales' });
+      mocks.getPreference.mockResolvedValue({ agent: 'general' });
+
+      renderChatView(locked);
+      await chooseModel('opus');
+
+      expect(mocks.setPreference).toHaveBeenLastCalledWith('frogbot-chat-picks', {
+        agent: 'general',
+        model: 'anthropic/opus',
+        reasoning: {},
+      });
+    });
+
+    it('moves the URL to the new chat under the agent page', async () => {
+      const replaceState = vi.spyOn(window.history, 'replaceState');
+
+      useManifest(agentEntry('general'), agentEntry('sales'));
+      renderChatView(locked);
+
+      await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+      reportChatId('chat-9');
+
+      expect(replaceState).toHaveBeenCalledExactlyOnceWith(
+        { frogbotShallowRoute: true },
+        '',
+        '/admin/agents/sales/chat-9',
+      );
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    });
+
+    it('never switches to the default agent when its agent leaves the manifest', async () => {
+      useManifest(agentEntry('general'));
+      renderChatView(locked);
+
+      await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+      await act(() => Promise.resolve());
+
+      expect(lastChatProps()).toMatchObject({ agent: 'sales' });
+      expect(lastChatProps()).not.toHaveProperty('model');
+    });
   });
 
   describe('with a chat home from ai.chat', () => {

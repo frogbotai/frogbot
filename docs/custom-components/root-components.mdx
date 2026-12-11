@@ -35,7 +35,7 @@ export default buildConfig({
 | `header` | `FrogBotComponent[]` | `[]` | Components above the admin panel's top bar, on every signed-in page. |
 | `beforeDashboard` | `FrogBotComponent[]` | `[]` | Components on the dashboard, above its content. Renders only on the default dashboard, not one replaced with `views.dashboard`. |
 | `afterDashboard` | `FrogBotComponent[]` | `[]` | Components on the dashboard, below its content. Renders only on the default dashboard, not one replaced with `views.dashboard`. |
-| `beforeNavLinks` | `FrogBotComponent[]` | `[]` | Components in the sidebar above the nav links. Add `'@frogbotai/ui/admin#SearchButton'` for a [Search item](/admin/admin-navigation#search-with-cmdk). |
+| `beforeNavLinks` | `FrogBotComponent[]` | `[]` | Components in the sidebar above the top items and sections. Search is one of the default [`navItems`](/admin/admin-navigation#sidebar-defaults). |
 | `afterNavLinks` | `FrogBotComponent[]` | `[]` | Components in the sidebar below the nav links and sections. |
 | `beforeBottomRail` | `FrogBotComponent[]` | `[]` | Components in the bottom sidebar rail, above Account and Settings. |
 | `afterBottomRail` | `FrogBotComponent[]` | `[]` | Components in the bottom sidebar rail, below Account and Settings. |
@@ -47,8 +47,8 @@ export default buildConfig({
 | `chat` | `{ Chat?, Greeting?, ChatTitle?, AgentPicker?, AddMenu?, composerMenuItems?, afterAddMenu?, beforeModelPicker?, ModelPicker?, MicButton?, SendButton?, AssistantMessageActions?, UserMessageActions?, fileViewers? }` | Built-in chat components | Admin chat slots. See [Chat](#chat). |
 | `graphics` | `{ Icon?: FrogBotComponent, Logo?: FrogBotComponent }` | FrogBot head mark and wordmark | `Icon` replaces the compact mark in navigation. `Logo` replaces the full mark on the login page and the empty-chat greeting fallback. |
 | `Nav` | `FrogBotComponent` | FrogBot sidebar | Replaces the complete sidebar navigation. See [Replace the sidebar](/admin/admin-navigation#replace-the-sidebar). |
-| `navItems` | `NavItem[] \| NavItemsFunction` | `[]` | Links above your collections, or a function of the current page that returns them. See [Links that depend on the page](/admin/admin-navigation#links-that-depend-on-the-page). |
-| `navSections` | `FrogBotComponent[]` | `['@frogbotai/ui/admin/rsc#CollectionsSection']` | Sidebar sections below the links. Setting it replaces the default array. See [Configure sections](/admin/admin-navigation#configure-sections). |
+| `navItems` | `NavItem[] \| NavItemsFunction` | `defaultNavItems`: Search, New chat | The sidebar's top items, links or components, or a function of the current page that returns them. Setting it replaces the default; nothing is added. See [Sidebar defaults](/admin/admin-navigation#sidebar-defaults). |
+| `navSections` | `FrogBotComponent[]` | `defaultNavSections`: Agents, Collections | Sidebar sections below the items. Setting it replaces the default; nothing is added. See [Configure sections](/admin/admin-navigation#configure-sections). |
 | `providers` | `ProviderComponent[]` | `[]` | Components that wrap the Admin Panel and render `children`, outermost first. See [Custom Providers](./custom-providers). |
 | `views` | `Record<string, AdminViewConfig>` | Built-in views, plus a `settings` view at `/settings` | Replaces built-in root views (`account`, `dashboard`, `settings`) or adds routes under any other key. See [View options](./custom-views#view-options). |
 
@@ -147,7 +147,7 @@ components: {
 }
 ```
 
-Navigation items are empty by default, and `navItems` can be a function of the current page that returns them: see [Links that depend on the page](/admin/admin-navigation#links-that-depend-on-the-page). Setting `navSections` replaces the default Collections section, so include `@frogbotai/ui/admin/rsc#CollectionsSection` to keep it. See [Admin navigation](/admin/admin-navigation) for New Chat and Recents examples.
+This config shows only Operations at the top and only your project section below it: a set option gets nothing added, so the default Search, New chat, Agents and Collections are gone. List their components to keep them; see [Sidebar defaults](/admin/admin-navigation#sidebar-defaults). `navItems` can also be a function of the current page: see [Links that depend on the page](/admin/admin-navigation#links-that-depend-on-the-page).
 
 ### Chat
 

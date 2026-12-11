@@ -12,8 +12,9 @@ export type {
   UploadedAttachment,
 } from '../chat/adapter.js';
 export { ChatAdapterError } from '../chat/adapter.js';
-export type { AgentSelectorProps } from '../chat/agent-selector.js';
-export { AgentSelector } from '../chat/agent-selector.js';
+export { AgentHome } from '../chat/agent-home.js';
+export type { AgentLabelProps, AgentSelectorProps } from '../chat/agent-selector.js';
+export { AgentLabel, AgentSelector } from '../chat/agent-selector.js';
 export type { ComposerAttachment, FileReference, PasteAttachment } from '../chat/attachments.js';
 export type { ChannelConversationNoticeProps } from '../chat/channel-conversation-notice.js';
 export { ChannelConversationNotice } from '../chat/channel-conversation-notice.js';

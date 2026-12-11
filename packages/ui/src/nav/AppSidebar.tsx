@@ -2,9 +2,14 @@
 
 import {
   type ComponentType,
+  createContext,
   createElement,
+  Fragment,
+  isValidElement,
   type MouseEvent,
+  type ReactElement,
   type ReactNode,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -44,7 +49,8 @@ export type AppSidebarProps = {
   logo?: ReactNode;
   logout?: ReactNode;
   logoutPath?: string;
-  navItems?: AppSidebarNavItem[];
+  /** The top items: links, or elements such as a Search button, in order. */
+  navItems?: (AppSidebarNavItem | ReactElement)[];
   /** The account page; without it the bottom rail has no account menu. */
   accountPath?: string;
   sections?: ReactNode;
@@ -61,23 +67,38 @@ const classes = (...values: (false | string | undefined)[]) => values.filter(Boo
 const isPlainClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-function SidebarNavItem({
-  currentPath,
-  exact,
-  item,
-  labelsVisible,
-  onNavigate,
-  open,
-}: {
+type SidebarLinks = {
   currentPath: string;
-  exact: boolean;
-  item: AppSidebarNavItem;
-  labelsVisible: boolean;
+  homePath: string;
   onNavigate: (path: string) => void;
-  open: boolean;
-}) {
-  const { Link } = useNavAdapter();
-  const active = useActiveLink(item.path, currentPath, { exact });
+};
+
+const SidebarLinksContext = createContext<SidebarLinks | undefined>(undefined);
+
+export type SidebarNavLinkProps = {
+  /** Marks the link active on its own page and below it; set when an item has its own rule. */
+  active?: boolean;
+  item: AppSidebarNavItem;
+};
+
+/**
+ * A link that looks and behaves like the sidebar's built-in top items: icon, label while open,
+ * tooltip on the collapsed rail. For a component in `navItems` that renders a link of its own.
+ */
+export function SidebarNavLink({ active: activeProp, item }: SidebarNavLinkProps) {
+  const adapter = useNavAdapter();
+  const links = useContext(SidebarLinksContext);
+  const { labelsVisible, open } = useContext(SidebarOpenContext);
+  const { Link } = adapter;
+  const currentPath = links?.currentPath ?? adapter.pathname;
+  const onNavigate = links?.onNavigate ?? adapter.navigate;
+  const exact = item.path === links?.homePath;
+  const chosen = useActiveLink(item.path, currentPath, {
+    exact,
+    skip: activeProp !== undefined,
+  });
+
+  const active = activeProp ?? chosen;
   const Icon =
     typeof item.icon === 'string'
       ? isIconName(item.icon)
@@ -99,7 +120,6 @@ function SidebarNavItem({
         onClick={(event) => {
           event.stopPropagation();
           if (!isPlainClick(event)) return;
-
           event.preventDefault();
           onNavigate(item.path);
         }}
@@ -114,6 +134,10 @@ function SidebarNavItem({
       </Link>
     </Tooltip>
   );
+}
+
+function isLinkItem(item: AppSidebarNavItem | ReactElement): item is AppSidebarNavItem {
+  return !isValidElement(item);
 }
 
 export function AppSidebar({
@@ -159,133 +183,134 @@ export function AppSidebar({
 
   const { Link } = useNavAdapter();
 
-  const renderItem = (item: AppSidebarNavItem, index: number) => (
-    <SidebarNavItem
-      currentPath={currentPath}
-      exact={item.path === homePath}
-      item={item}
-      key={`${index}:${item.path}`}
-      labelsVisible={labelsVisible}
-      onNavigate={onNavigate}
-      open={open}
-    />
-  );
+  const renderItem = (item: AppSidebarNavItem | ReactElement, index: number) =>
+    isLinkItem(item) ? (
+      <SidebarNavLink item={item} key={`${index}:${item.path}`} />
+    ) : (
+      <Fragment key={item.key ?? index}>{item}</Fragment>
+    );
 
   const showToggleIcon = !open && stripHovered;
   const sidebarState = useMemo(() => ({ labelsVisible, open }), [labelsVisible, open]);
+  const links = useMemo(
+    () => ({ currentPath, homePath, onNavigate }),
+    [currentPath, homePath, onNavigate],
+  );
 
   return (
     <SidebarOpenContext.Provider value={sidebarState}>
-      <div
-        className={classes(baseClass, !open && `${baseClass}--collapsed`)}
-        data-collapsed={!open}
-        onClick={!open ? onToggle : undefined}
-        onMouseEnter={() => setStripHovered(true)}
-        onMouseLeave={() => setStripHovered(false)}
-        role="presentation"
-      >
-        <div className={`${baseClass}__header`}>
-          {open ? (
-            <Link
-              aria-label="Home"
-              className={`${baseClass}__logo fb-slide-right-1`}
-              href={homePath}
-              onClick={(event) => {
-                if (!isPlainClick(event)) return;
-
-                event.preventDefault();
-                onNavigate(homePath);
-              }}
-            >
-              {logo || <BrandFrogBotHeadIcon size={40} />}
-            </Link>
-          ) : (
-            <Tooltip delay={0} label="Open sidebar" side="right">
-              <button
-                aria-label="Open sidebar"
-                className={classes(
-                  `${baseClass}__logo`,
-                  'fb-slide-right-1',
-                  showToggleIcon && `${baseClass}__logo--toggle`,
-                )}
-                type="button"
-              >
-                {showToggleIcon ? (
-                  <SidebarLeftIcon className="fb-sidebar-toggle-icon" size={20} />
-                ) : (
-                  logo || <BrandFrogBotHeadIcon size={40} />
-                )}
-              </button>
-            </Tooltip>
-          )}
-          {labelsVisible && (
-            <div className={`${baseClass}__header-controls`}>
-              {beforeSidebarClose}
-              <button
-                aria-label="Close sidebar"
-                className={`${baseClass}__collapse fb-slide-left-1`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onToggle();
-                }}
-                type="button"
-              >
-                <SidebarLeftIcon className="fb-sidebar-toggle-icon" size={20} />
-              </button>
-            </div>
-          )}
-        </div>
-
-        <nav className={`${baseClass}__nav`}>
-          {beforeNavLinks}
-          {navItems.map(renderItem)}
-          {open && sections}
-          {afterNavLinks}
-        </nav>
-
-        <div className={`${baseClass}__spacer`} />
+      <SidebarLinksContext.Provider value={links}>
         <div
-          className={`${baseClass}__bottom`}
-          onClick={(event) => event.stopPropagation()}
+          className={classes(baseClass, !open && `${baseClass}--collapsed`)}
+          data-collapsed={!open}
+          onClick={!open ? onToggle : undefined}
+          onMouseEnter={() => setStripHovered(true)}
+          onMouseLeave={() => setStripHovered(false)}
           role="presentation"
         >
-          {beforeBottomRail}
-          {accountPath && (
-            <AccountMenu
-              accountPath={accountPath}
-              afterMenuItems={afterAccountMenu}
-              avatar={accountIcon}
-              beforeMenuItems={beforeAccountMenu}
-              email={accountEmail}
-              logout={logout}
-              logoutPath={logoutPath}
-              name={accountName}
-              onNavigate={onNavigate}
-              settingsPath={settingsPath}
-            >
-              <Tooltip delay={0} disabled={open} label="Account" side="right">
+          <div className={`${baseClass}__header`}>
+            {open ? (
+              <Link
+                aria-label="Home"
+                className={`${baseClass}__logo fb-slide-right-1`}
+                href={homePath}
+                onClick={(event) => {
+                  if (!isPlainClick(event)) return;
+
+                  event.preventDefault();
+                  onNavigate(homePath);
+                }}
+              >
+                {logo || <BrandFrogBotHeadIcon size={40} />}
+              </Link>
+            ) : (
+              <Tooltip delay={0} label="Open sidebar" side="right">
                 <button
-                  aria-label="Account"
-                  className={classes(`${baseClass}__item`, 'fb-slide-right-1')}
-                  onClick={(event) => event.stopPropagation()}
+                  aria-label="Open sidebar"
+                  className={classes(
+                    `${baseClass}__logo`,
+                    'fb-slide-right-1',
+                    showToggleIcon && `${baseClass}__logo--toggle`,
+                  )}
                   type="button"
                 >
-                  {accountIcon != null ? (
-                    accountIcon
+                  {showToggleIcon ? (
+                    <SidebarLeftIcon className="fb-sidebar-toggle-icon" size={20} />
                   ) : (
-                    <FolderIcon className={`${baseClass}__icon`} size={24} />
-                  )}
-                  {labelsVisible && (
-                    <span className={`${baseClass}__label`}>{accountName || 'Account'}</span>
+                    logo || <BrandFrogBotHeadIcon size={40} />
                   )}
                 </button>
               </Tooltip>
-            </AccountMenu>
-          )}
-          {bottom}
-          {afterBottomRail}
+            )}
+            {labelsVisible && (
+              <div className={`${baseClass}__header-controls`}>
+                {beforeSidebarClose}
+                <button
+                  aria-label="Close sidebar"
+                  className={`${baseClass}__collapse fb-slide-left-1`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggle();
+                  }}
+                  type="button"
+                >
+                  <SidebarLeftIcon className="fb-sidebar-toggle-icon" size={20} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <nav className={`${baseClass}__nav`}>
+            {beforeNavLinks}
+            {navItems.map(renderItem)}
+            {open && sections}
+            {afterNavLinks}
+          </nav>
+
+          <div className={`${baseClass}__spacer`} />
+          <div
+            className={`${baseClass}__bottom`}
+            onClick={(event) => event.stopPropagation()}
+            role="presentation"
+          >
+            {beforeBottomRail}
+            {accountPath && (
+              <AccountMenu
+                accountPath={accountPath}
+                afterMenuItems={afterAccountMenu}
+                avatar={accountIcon}
+                beforeMenuItems={beforeAccountMenu}
+                email={accountEmail}
+                logout={logout}
+                logoutPath={logoutPath}
+                name={accountName}
+                onNavigate={onNavigate}
+                settingsPath={settingsPath}
+              >
+                <Tooltip delay={0} disabled={open} label="Account" side="right">
+                  <button
+                    aria-label="Account"
+                    className={classes(`${baseClass}__item`, 'fb-slide-right-1')}
+                    onClick={(event) => event.stopPropagation()}
+                    type="button"
+                  >
+                    {accountIcon != null ? (
+                      accountIcon
+                    ) : (
+                      <FolderIcon className={`${baseClass}__icon`} size={24} />
+                    )}
+                    {labelsVisible && (
+                      <span className={`${baseClass}__label`}>{accountName || 'Account'}</span>
+                    )}
+                  </button>
+                </Tooltip>
+              </AccountMenu>
+            )}
+            {bottom}
+            {afterBottomRail}
+          </div>
         </div>
-      </div>
+      </SidebarLinksContext.Provider>
     </SidebarOpenContext.Provider>
   );
 }

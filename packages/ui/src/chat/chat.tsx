@@ -1256,8 +1256,11 @@ function ChatInner({
               (GreetingComponent === false ? null : (
                 <GreetingComponent
                   avatar={profile?.avatar}
+                  description={profile?.description}
                   logo={logo}
                   name={displayName}
+                  onStarter={(text) => composerHandle.current?.fill(text)}
+                  starters={profile?.starters}
                   userName={userName}
                 />
               ))}

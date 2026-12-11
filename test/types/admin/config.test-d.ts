@@ -11,6 +11,7 @@ import type {
   IconName,
   ListView,
   NavItem,
+  NavLink,
   RootAdminConfig,
   SettingsEntry,
   ViewComponents,
@@ -232,7 +233,9 @@ expectTypeOf<{ exportName: 'Icon'; path: './Icon' }>().toExtend<AdminIcon>();
 expectTypeOf<AdminIcon>().not.toEqualTypeOf<string>();
 expectTypeOf<Extract<AdminIcon, IconName>>().toEqualTypeOf<IconName>();
 expectTypeOf<'message-square-text'>().toExtend<IconName>();
-expectTypeOf<NavItem['icon']>().toEqualTypeOf<AdminIcon | undefined>();
+expectTypeOf<NavLink['icon']>().toEqualTypeOf<AdminIcon | undefined>();
+expectTypeOf<'@frogbotai/ui/admin#SearchNavItem'>().toExtend<NavItem>();
+expectTypeOf<{ label: 'Docs'; path: '/admin/docs' }>().toExtend<NavItem>();
 expectTypeOf<SettingsEntry['icon']>().toEqualTypeOf<AdminIcon | undefined>();
 
 expectTypeOf<NonNullable<CollectionConfig['admin']>['icon']>().toEqualTypeOf<

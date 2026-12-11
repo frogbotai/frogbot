@@ -36,6 +36,7 @@ export const supportAgent: AgentConfig = {
 | `profile` | `AgentProfile` | — | Client-facing identity. See [Profile options](#profile-options). |
 | `mode` | `'primary' \| 'subagent' \| 'all'` | `'all'` | Who starts chats with the agent: people (`'primary'`), only other agents (`'subagent'`), or both. See [Set a mode](#set-a-mode). |
 | `hidden` | `boolean` | `false` | Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. |
+| `admin` | `{ page?: boolean }` | `{ page: true }` | `page: false` turns off the agent's [admin page](#agent-pages) and its link in the sidebar's Agents section. Subagents and hidden agents never get one. |
 | `asks` | `string[]` | — | Agents this agent may consult. Gives it the `ask_agent` tool. Each slug must name another configured agent that isn't `mode: 'primary'`. See [Consult other agents](#consult-other-agents). |
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
@@ -234,9 +235,71 @@ export const supportAgent: AgentConfig = {
 | --- | --- | --- | --- |
 | `name` | `string` | The agent slug | Display name in the chat UI, the agent selector, and the manifest `label`. |
 | `avatar` | `string` | — | Image URL or app-relative path for the agent's avatar. Without one, the chat shows the app's logo and the selector shows the FrogBot face. |
-| `description` | `string` | — | Short description returned in the [chat manifest](/chat/manifest). |
+| `description` | `string` | — | Short description returned in the [chat manifest](/chat/manifest), and shown under the name on the agent's [page](#agent-pages). |
+| `starters` | `string[]` | — | Prompts offered on the agent's [page](#agent-pages) before the first message. Each must be distinct. A click puts the prompt in the composer, ready to edit or send. |
 
 Accessible profiles appear in both `GET /api/agents` and the [chat manifest](/chat/manifest). An agent rejected by its access rule exposes neither its slug nor its profile.
+
+---
+
+## Agent pages
+
+Every agent people can chat with gets its own page in the admin, the way a collection gets its list:
+
+| Path | Opens |
+| --- | --- |
+| `/admin/agents/<slug>` | A new chat with the agent |
+| `/admin/agents/<slug>/<chatId>` | One of the agent's chats |
+
+The page belongs to its agent:
+
+- There's no agent picker. The top bar shows the agent's avatar and name, then the chat's title. The model and effort pickers stay.
+- A new chat opens on the agent's home: its avatar, `profile.name`, `profile.description` and `profile.starters`.
+- The first message keeps you on the page, at `/admin/agents/<slug>/<chatId>`.
+- The sidebar's [Agents section](/admin/admin-navigation#agents-section) links to each page and lists the open agent's recent chats.
+
+```ts
+agents: [
+  {
+    slug: 'questioner',
+    instructions: 'Ask clarifying questions before you plan the work.',
+    profile: {
+      name: 'Questioner agent',
+      description: 'Asks the right questions before it plans your work.',
+      starters: ['Plan a launch', 'Review my brief'],
+    },
+  },
+]
+```
+
+An agent gets no page when it's `mode: 'subagent'` or `hidden`, when `admin: { page: false }` turns it off, or for a person its `access` refuses or who may use none of its models. Its page answers Page not found for them. A chat that belongs to another agent is not found on the page too.
+
+New chat, at `/admin/collections/chats/create`, keeps the agent picker, so people can still pick any agent and switch mid-chat.
+
+To show the same locked chat on your own route, such as a project page in a plugin, render `AgentChatView` from `@frogbotai/ui/admin/rsc` inside your [custom view](/custom-components/custom-views), with the view's request:
+
+```tsx
+import { notFound } from 'next/navigation'
+import { AgentChatView } from '@frogbotai/ui/admin/rsc'
+
+<AgentChatView
+  agent="coordinator"
+  basePath="/admin/projects/acme"
+  chatId={chatId}
+  notFound={notFound}
+  req={initPageResult.req}
+/>
+```
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `agent` | `string` | The agent the chat is locked to. |
+| `basePath` | `string` | Where a new chat opens. An open chat is at `<basePath>/<chatId>`. |
+| `chatId` | `string` | The open chat. Leave it out for a new chat. |
+| `notFound` | `() => never` | Called when the person can't chat with the agent, or the chat is missing, hidden from them or another agent's. |
+| `req` | `FrogBotRequest` | The request of the page being rendered. |
+
+`AgentChatView` runs the same check as `POST /api/agents/<slug>`: the agent's `access`, and a model the person may use. It doesn't need an agent page, so an agent with `admin: { page: false }` or `hidden: true` still works on your route.
 
 ---
 
