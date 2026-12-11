@@ -1,5 +1,6 @@
 'use client';
 
+import { getTranslation, type I18nClient } from '@payloadcms/translations';
 import {
   RenderFields,
   useConfig,
@@ -72,6 +73,14 @@ function rowComponent(
   return undefined;
 }
 
+function withEmptyText(field: ClientField, i18n: I18nClient) {
+  if (field.type !== 'relationship' || field.admin?.placeholder) return field;
+
+  const label = getTranslation(field.label ?? field.name, i18n);
+
+  return { ...field, admin: { ...field.admin, placeholder: `No ${String(label).toLowerCase()}` } };
+}
+
 type PanelPropertyProps = PanelRow & {
   permissions: SanitizedFieldsPermissions;
   readOnly: boolean;
@@ -87,6 +96,7 @@ function PanelProperty({
   slug,
 }: PanelPropertyProps) {
   const shown = useRecordDateField(field, path);
+  const { i18n } = useTranslation();
   const operation = useOperation();
   const { getEntityConfig } = useConfig();
   const custom = useFormFields(([fields]) => fields?.[path]?.customComponents?.Field);
@@ -119,7 +129,7 @@ function PanelProperty({
     return (
       <RenderFields
         className="fb-record-panel-properties__row"
-        fields={[shown]}
+        fields={[withEmptyText(shown, i18n)]}
         forceRender
         parentIndexPath=""
         parentPath={parentPath}

@@ -297,6 +297,23 @@ test('lays out the title, the properties in order once, then the rest', async ({
   await expect(panel(page).locator('.field-label', { hasText: /^Notes/ })).toHaveCount(1);
 });
 
+test('empty person and relationship rows name what is missing', async ({ page }) => {
+  const a = await createTask(page, 'empty A');
+  await page.goto(board);
+  await openOnBoard(page, a);
+
+  const rowPlaceholder = (label: string) =>
+    panel(page)
+      .locator('.fb-record-panel-properties__row', {
+        has: page.locator('.field-label', { hasText: new RegExp(`^${label}`) }),
+      })
+      .locator('.rs__placeholder');
+
+  await expect(rowPlaceholder('Assignee')).toHaveText('No assignee');
+  await expect(rowPlaceholder('Deal')).toHaveText('No deal');
+  await expect(rowPlaceholder('Contact')).toHaveText('No contact');
+});
+
 test('marks a record complete, and the header pins and shows the title after scrolling', async ({
   page,
 }) => {
@@ -527,12 +544,14 @@ test('names the parent by its title at the third level and after going back', as
   await panel(page)
     .getByRole('button', { name: `Open ${prefix} deep deal` })
     .click();
+
   await expect(panelTitle(page)).toHaveValue(`${prefix} deep deal`);
   await expect(back(task.title)).toBeVisible();
 
   await panel(page)
     .getByRole('button', { name: `Open ${prefix} stacked contact` })
     .click();
+
   await expect(panelTitle(page)).toHaveValue(`${prefix} stacked contact`);
   await expect(back(`${prefix} deep deal`)).toBeVisible();
 
@@ -544,6 +563,7 @@ test('names the parent by its title at the third level and after going back', as
   await panel(page)
     .getByRole('button', { name: `Open ${prefix} deep deal` })
     .click();
+
   await expect(panelTitle(page)).toHaveValue(`${prefix} deep deal`);
   await expect(back(task.title)).toBeVisible();
 });

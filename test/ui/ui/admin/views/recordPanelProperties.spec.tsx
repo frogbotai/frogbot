@@ -1,10 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Row = { field: { name: string; type: string }; parentPath: string; path: string };
+type Row = {
+  field: { admin?: { placeholder?: string }; label?: string; name: string; type: string };
+  parentPath: string;
+  path: string;
+};
 
 const mocks = vi.hoisted(() => ({
   fields: {} as Record<string, { valid?: boolean }>,
+  rows: undefined as Row[] | undefined,
   setPreference: vi.fn(),
 }));
 
@@ -15,8 +20,14 @@ const rows: Row[] = Array.from({ length: 12 }, (_, index) => {
 });
 
 vi.mock('@payloadcms/ui', () => ({
-  RenderFields: ({ fields }: { fields: Array<{ name: string }> }) => (
-    <div data-testid="row">{fields[0].name}</div>
+  RenderFields: ({
+    fields,
+  }: {
+    fields: Array<{ admin?: { placeholder?: string }; name: string }>;
+  }) => (
+    <div data-placeholder={fields[0].admin?.placeholder} data-testid="row">
+      {fields[0].name}
+    </div>
   ),
   useConfig: () => ({ getEntityConfig: () => undefined }),
   useDocumentInfo: () => ({ docPermissions: { fields: true }, hasSavePermission: true }),
@@ -33,7 +44,7 @@ vi.mock('@payloadcms/ui', () => ({
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/PanelConfig.client.js', () => ({
   usePanelLayout: () => ({
-    autoRows: rows,
+    autoRows: mocks.rows ?? rows,
     collectionConfig: { slug: 'todos' },
     properties: [],
     ranges: {},
@@ -54,6 +65,7 @@ const shown = () => screen.getAllByTestId('row').map((row) => row.textContent);
 
 beforeEach(() => {
   mocks.fields = {};
+  mocks.rows = undefined;
   mocks.setPreference.mockReset();
 });
 
@@ -76,5 +88,27 @@ describe('RecordPanelProperties', () => {
     render(<RecordPanelProperties />);
 
     expect(shown()).toHaveLength(8);
+  });
+
+  it('gives an empty relationship row "No <label>" unless the field has its own placeholder', () => {
+    mocks.rows = [
+      {
+        field: { label: 'Deal', name: 'deal', type: 'relationship' },
+        parentPath: '',
+        path: 'deal',
+      },
+      {
+        field: { admin: { placeholder: 'Pick a contact' }, name: 'contact', type: 'relationship' },
+        parentPath: '',
+        path: 'contact',
+      },
+      { field: { name: 'notes', type: 'text' }, parentPath: '', path: 'notes' },
+    ];
+
+    render(<RecordPanelProperties />);
+
+    expect(screen.getAllByTestId('row').map((row) => row.getAttribute('data-placeholder'))).toEqual(
+      ['No deal', 'Pick a contact', null],
+    );
   });
 });

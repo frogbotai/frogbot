@@ -229,8 +229,15 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
           },
         ];
 
-  const placeholder = (field.admin as { placeholder?: Record<string, string> | string } | undefined)
-    ?.placeholder;
+  const ownPlaceholder = (
+    field.admin as { placeholder?: Record<string, string> | string } | undefined
+  )?.placeholder;
+
+  const fieldLabel = String(getTranslation(field.label ?? field.name, i18n));
+
+  const placeholder = ownPlaceholder
+    ? String(getTranslation(ownPlaceholder, i18n))
+    : `No ${fieldLabel.toLowerCase()}`;
 
   return (
     <div
@@ -284,7 +291,7 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
             }}
             onMenuOpen={() => load(search)}
             options={options}
-            placeholder={placeholder ? String(getTranslation(placeholder, i18n)) : undefined}
+            placeholder={placeholder}
             showError={showError}
             value={selected}
           />
