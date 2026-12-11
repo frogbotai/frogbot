@@ -166,6 +166,7 @@ test.describe('the calendar', () => {
       title: 'Standup',
       type: 'meeting',
     });
+
     await createActivity(page, {
       end: la(3, 18),
       start: la(3, 17, 45),
@@ -243,5 +244,34 @@ test.describe('the calendar', () => {
     expect(phone.filter((found) => found.time === 'cut')).toEqual([]);
     expect(phone.filter((found) => found.width >= 60 && found.time !== 'whole')).toEqual([]);
     expect(phone.filter((found) => found.width < 60 && found.time !== 'hidden')).toEqual([]);
+  });
+
+  test('a chip shows a whole row of field values or none, never a half row', async ({ page }) => {
+    for (const width of [1600, 1280]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(calendarUrl('activities', 'week'));
+
+      const rows = page.locator('.frog-calendar__event .collection-calendar__fields');
+
+      await expect(rows.first()).toBeVisible();
+
+      const cut = await rows.evaluateAll((elements) =>
+        elements.flatMap((row) => {
+          const chip = row.closest<HTMLElement>('.frog-calendar__event')!;
+          const bottom =
+            chip.getBoundingClientRect().bottom -
+            parseFloat(getComputedStyle(chip).borderBottomWidth);
+          const below = Math.round(row.getBoundingClientRect().bottom - bottom);
+
+          return below > 0
+            ? [
+                `${chip.querySelector('[data-record-title]')?.getAttribute('data-record-title')}: ${below}px`,
+              ]
+            : [];
+        }),
+      );
+
+      expect(cut, `${width}px`).toEqual([]);
+    }
   });
 });

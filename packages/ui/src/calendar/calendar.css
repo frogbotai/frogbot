@@ -383,6 +383,7 @@
     display: flex;
     font-size: 11px;
     gap: 4px;
+    height: 16px;
     line-height: 16px;
     margin-top: 2px;
     min-width: 0;
@@ -390,10 +391,16 @@
     white-space: nowrap;
   }
   .collection-calendar__field-value {
+    align-items: center;
+    display: inline-flex;
     flex: none;
+    height: 16px;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .collection-calendar__fields .fb-option-pill {
+    padding-block: 0;
   }
   .collection-calendar__field-value + .collection-calendar__field-value::before {
     color: var(--color-text-tertiary);
