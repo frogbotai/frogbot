@@ -4559,7 +4559,7 @@ describe('frogbot sanitize', () => {
         path: '/agents',
       });
 
-      const own = { Component: './src/Agents#Agents', path: '/agents' };
+      const own = { Component: './src/Agents#Agents', path: '/agents' } as const;
       const custom = await sanitize(
         makeConfig({ ai, agents: [agent], admin: { components: { views: { agents: own } } } }),
       )._internal.payloadConfig;

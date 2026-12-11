@@ -3,6 +3,7 @@ import type { ImportMap, SanitizedConfig, ServerProps } from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 
 import { validateAdminIcon } from '../../../../../../packages/frogbot/src/admin/icons';
+import { isNavLink } from '../../../../../../packages/frogbot/src/admin/navItems';
 import { buildPaletteModel } from '../../../../../../packages/ui/src/admin/elements/CommandPalette/buildPaletteModel';
 import { buildNavModel } from '../../../../../../packages/ui/src/admin/elements/Nav/buildNavModel';
 import { resolveNavItems } from '../../../../../../packages/ui/src/admin/elements/Nav/resolveNavItems';
@@ -50,7 +51,14 @@ describe('resolveNavItems', () => {
       viewType: 'document',
     });
 
-    const modelProps = { config: built, i18n, navItems: items, permissions, visibleEntities };
+    const modelProps = {
+      config: built,
+      i18n,
+      navItems: items.filter(isNavLink),
+      permissions,
+      visibleEntities,
+    };
+
     const versions = { label: 'Versions', path: '/admin/collections/posts/7/versions' };
 
     expect(buildNavModel(modelProps).items).toEqual([versions]);
@@ -67,7 +75,7 @@ describe('resolveNavItems', () => {
 
     expect(items).toEqual(['./Icon#Icon', { exportName: 'Icon', path: './Icon' }, link]);
 
-    const links = items.filter((item) => typeof item === 'object' && 'label' in item);
+    const links = items.filter(isNavLink);
     const modelProps = { config: built, i18n, navItems: links, permissions, visibleEntities };
 
     expect(buildNavModel(modelProps).items).toEqual([link]);
