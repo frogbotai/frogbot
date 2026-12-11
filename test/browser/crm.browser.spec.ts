@@ -166,3 +166,58 @@ test('keeps the phone column chip strip 32 px tall with its chips whole on tall 
     await resetBoardPreferences(page, slug);
   }
 });
+
+test('keeps the phone Undo button 32 px tall with a 44 px tap area inside its toast', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await resetBoardPreferences(page, 'tasks');
+
+  const found = await page.request.get(
+    `/api/tasks?where[title][equals]=${encodeURIComponent('Follow up #5')}&limit=1&depth=0`,
+  );
+
+  const [task] = ((await found.json()) as { docs: Array<{ id: number }> }).docs;
+
+  await page.goto(`/collections/tasks/board?record=${task.id}`);
+  await page.locator('.fb-record-panel-header__complete', { hasText: 'Mark complete' }).click();
+
+  const toast = page.locator('.payload-toast-item.fb-undo-toast', { hasText: 'completed' });
+  const undo = toast.getByRole('button', { name: 'Undo' });
+
+  await expect(undo).toBeVisible();
+
+  const button = (await undo.boundingBox())!;
+  const box = (await toast.boundingBox())!;
+
+  const hits = await page.evaluate(
+    ({ x, above, below }) =>
+      [above, below].map(
+        (y) => document.elementFromPoint(x, y)?.closest('.fb-undo-toast__action') !== null,
+      ),
+    {
+      above: button.y - 5,
+      below: button.y + button.height + 5,
+      x: button.x + button.width / 2,
+    },
+  );
+
+  expect(Math.round(button.height)).toBe(32);
+  expect(Math.round(box.height)).toBeLessThanOrEqual(48);
+  expect(button.y - 6).toBeGreaterThanOrEqual(box.y - 0.5);
+  expect(button.y + button.height + 6).toBeLessThanOrEqual(box.y + box.height + 0.5);
+  expect(hits).toEqual([true, true]);
+
+  await page.mouse.click(button.x + button.width / 2, button.y - 5);
+
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/tasks/${task.id}?depth=0`);
+
+      return ((await response.json()) as { completed?: boolean }).completed;
+    })
+    .toBe(false);
+
+  await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: false } });
+  await resetBoardPreferences(page, 'tasks');
+});
