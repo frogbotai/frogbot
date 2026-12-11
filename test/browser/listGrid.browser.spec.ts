@@ -66,6 +66,41 @@ const background = (locator: Locator) =>
 const opaque = (color: string) =>
   !/rgba\(.*,\s*0(\.\d+)?\)$/.test(color) && color !== 'transparent';
 
+async function cornerPixels(row: Locator, selectors: string[]): Promise<number[][]> {
+  const image = (await row.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
+
+  return row.evaluate(
+    async (element, { png, cells }) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${png}`)).blob(),
+      );
+
+      const canvas = document.createElement('canvas');
+
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+
+      const context = canvas.getContext('2d')!;
+
+      context.drawImage(bitmap, 0, 0);
+
+      const origin = element.getBoundingClientRect();
+
+      return cells.map((selector) => {
+        const box = element.querySelector(selector)!.getBoundingClientRect();
+        const x = Math.round(box.right - origin.left - 4);
+        const y = Math.round(box.bottom - origin.top - 4);
+
+        return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+      });
+    },
+    { cells: selectors, png: image },
+  );
+}
+
+const near = (a: number[], b: number[]) =>
+  a.every((channel, index) => Math.abs(channel - b[index]) <= 2);
+
 async function swipeLeft(page: Page, on: Locator) {
   const box = await on.boundingBox();
 
@@ -764,39 +799,36 @@ test.describe('tasks columns', () => {
     await expect(page.locator('.fb-record-panel')).toBeVisible();
     await page.mouse.move(5, 890);
 
-    const image = (await row.screenshot({ animations: 'disabled', scale: 'css' })).toString(
-      'base64',
+    const [frozen, plain] = await cornerPixels(row, ['td.cell-_select', 'td.cell-status']);
+
+    expect(near(frozen, plain), `frozen ${frozen} vs plain ${plain}`).toBe(true);
+  });
+
+  test('a checked row open in the panel keeps the checked background', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks?limit=10');
+
+    const rows = page.locator('.fb-list-grid tbody tr');
+
+    await expect(rows.nth(3)).toBeVisible();
+
+    const [open, other] = [rows.nth(0), rows.nth(2)];
+
+    await open.locator('td.cell-title').getByRole('link').first().click();
+    await expect(open).toHaveAttribute('data-selected', '');
+    await open.locator('.select-row input').check();
+    await other.locator('.select-row input').check();
+    await page.mouse.move(5, 890);
+
+    const cellsOf = ['td.cell-_select', 'td.cell-status'];
+    const [checkedFrozen, checkedPlain] = await cornerPixels(other, cellsOf);
+    const [openFrozen, openPlain] = await cornerPixels(open, cellsOf);
+
+    expect(near(checkedFrozen, checkedPlain)).toBe(true);
+    expect(near(openFrozen, openPlain), `frozen ${openFrozen} vs plain ${openPlain}`).toBe(true);
+    expect(near(openFrozen, checkedFrozen), `open ${openFrozen} vs checked ${checkedFrozen}`).toBe(
+      true,
     );
-
-    const colors = await row.evaluate(async (element, png) => {
-      const bitmap = await createImageBitmap(
-        await (await fetch(`data:image/png;base64,${png}`)).blob(),
-      );
-
-      const canvas = document.createElement('canvas');
-
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-
-      const context = canvas.getContext('2d')!;
-
-      context.drawImage(bitmap, 0, 0);
-
-      const origin = element.getBoundingClientRect();
-      const corner = (selector: string) => {
-        const box = element.querySelector(selector)!.getBoundingClientRect();
-        const x = Math.round(box.right - origin.left - 4);
-        const y = Math.round(box.bottom - origin.top - 4);
-
-        return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
-      };
-
-      return { frozen: corner('td.cell-_select'), plain: corner('td.cell-status') };
-    }, image);
-
-    for (const [index, channel] of colors.frozen.entries()) {
-      expect(Math.abs(channel - colors.plain[index])).toBeLessThanOrEqual(2);
-    }
   });
 
   test('marks rows with the priority color, and grouping keeps the column widths', async ({
