@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, type Page, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
+import { readAdminColor, setAdminTheme } from './__helpers/adminTheme';
 import { timelineStart } from './__helpers/timelineDate';
+import { forgetViewSetup } from './__helpers/viewSetup';
 import { prepareView, shootView, themes } from './__helpers/viewShots';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -1103,5 +1104,43 @@ test.describe('a member', () => {
         { timeout: 15000 },
       )
       .toEqual(['Website relaunch']);
+  });
+});
+
+test.describe('the tasks timeline', () => {
+  const timelineUrl = (mode = 'week') =>
+    `/collections/tasks/timeline?date=${timelineStart(todayDate, mode)}&mode=${mode}`;
+
+  test.beforeEach(async ({ page }) => {
+    await forgetViewSetup(page, 'tasks', 'timeline');
+  });
+
+  test.afterEach(async ({ page }) => {
+    await forgetViewSetup(page, 'tasks', 'timeline');
+  });
+
+  test('an In progress bar draws in the blue of its pill, not the green of Done', async ({
+    page,
+  }) => {
+    for (const theme of themes) {
+      await setAdminTheme(page, theme);
+      await page.goto(timelineUrl());
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+      const inProgress = await findTask(page, 'Add push notifications');
+      const done = await findTask(page, 'Build the sign-in screen');
+
+      expect([inProgress.status, done.status]).toEqual(['in-progress', 'done']);
+
+      const border = (id: number) =>
+        page
+          .locator(`.frog-timeline__bar[data-record-id="${id}"]`)
+          .evaluate((element) => getComputedStyle(element).borderLeftColor);
+
+      const blue = await readAdminColor(page, '--special-multiplayer-blue');
+
+      expect(await border(inProgress.id)).toBe(blue);
+      expect(await border(done.id)).not.toBe(blue);
+    }
   });
 });

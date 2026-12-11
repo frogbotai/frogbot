@@ -110,8 +110,9 @@ describe('collection calendar', () => {
     const color = (value: unknown) => resolveEventColor({ optionColors, value });
 
     expect(color('call')).toBe('var(--color-border-success-strong)');
-    expect(color('meeting')).toBe('var(--color-border-selected-strong)');
-    expect(color(['meeting', 'call'])).toBe('var(--color-border-selected-strong)');
+    expect(color('meeting')).toBe('var(--special-multiplayer-blue)');
+    expect(color('meeting')).not.toBe(color('call'));
+    expect(color(['meeting', 'call'])).toBe('var(--special-multiplayer-blue)');
     expect(color('unlisted')).toBe('var(--color-border-strong)');
     expect([undefined, null, '', []].map(color)).toEqual([
       undefined,
