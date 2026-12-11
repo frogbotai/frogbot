@@ -443,6 +443,99 @@ describe('BoardView: count refreshes with no network', () => {
     vi.unstubAllGlobals();
   });
 
+  it('still offers Undo, and keeps the counts, when the count refresh after a saved move fails', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    const server = { doing: 1, review: 1, todo: 1 };
+    const aggregates = stubAggregate(server);
+    const { container } = renderBoard();
+
+    process.on('unhandledRejection', onUnhandled);
+    await waitFor(() => expect(counts(container)).toEqual({ doing: '1', review: '1', todo: '1' }));
+
+    const alpha = state.board!.rows.find((row) => row.id === 'a')!;
+    let move: Promise<void> | undefined;
+
+    act(() => {
+      move = state.board!.onMove({ from: 'string:todo', row: alpha, to: 'string:doing' });
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+
+    let outcome: unknown = 'resolved';
+
+    await act(async () => {
+      state.saves[0].resolve({ ...alpha, status: 'doing' });
+
+      await move?.catch((error: unknown) => {
+        outcome = error;
+      });
+    });
+
+    await flush();
+
+    process.off('unhandledRejection', onUnhandled);
+
+    expect(outcome).toBe('resolved');
+    expect(state.offers).toHaveLength(1);
+    expect(counts(container)).toEqual({ doing: '2', review: '1', todo: '0' });
+    expect(aggregates).toHaveLength(1);
+    expect(unhandled).toEqual([]);
+  });
+
+  it('counts an undo as done, and keeps the counts, when the count refresh after the revert fails', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    const server = { doing: 1, review: 1, todo: 1 };
+
+    stubAggregate(server);
+
+    const { container } = renderBoard();
+
+    process.on('unhandledRejection', onUnhandled);
+    await waitFor(() => expect(counts(container)).toEqual({ doing: '1', review: '1', todo: '1' }));
+
+    const alpha = state.board!.rows.find((row) => row.id === 'a')!;
+    let move: Promise<void> | undefined;
+
+    act(() => {
+      move = state.board!.onMove({ from: 'string:todo', row: alpha, to: 'string:doing' });
+    });
+
+    Object.assign(server, { doing: 2, todo: 0 });
+
+    await act(async () => {
+      state.saves[0].resolve({ ...alpha, status: 'doing' });
+      await move;
+    });
+
+    await flush();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+
+    let outcome: unknown = 'resolved';
+
+    await act(async () => {
+      await state.offers[0].changes[0].onReverted({ ...alpha }).catch((error: unknown) => {
+        outcome = error;
+      });
+    });
+
+    await flush();
+
+    process.off('unhandledRejection', onUnhandled);
+
+    expect(outcome).toBe('resolved');
+    expect(counts(container)).toEqual({ doing: '2', review: '1', todo: '0' });
+    expect(unhandled).toEqual([]);
+  });
+
   it('leaves no unhandled rejection when a drop, a card save or a panel event cannot reach the server', async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown) => unhandled.push(reason);

@@ -233,7 +233,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
     await Promise.all([
       records.refetchColumns(isManual ? [to ?? ''] : [from ?? '', to ?? ''], row.id),
-      ...(from === to ? [] : [refreshTotals()]),
+      ...(from === to ? [] : [refreshTotals().catch(() => undefined)]),
     ]);
 
     undo.offer({
@@ -259,7 +259,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
             await Promise.all([
               records.refetchColumns([from ?? '', to ?? ''], row.id),
-              refreshTotals(),
+              refreshTotals().catch(() => undefined),
             ]);
           },
           save: { depth: 1, populate: props.populate },
