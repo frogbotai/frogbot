@@ -278,7 +278,8 @@ export type CalendarView = ViewConfig & {
    */
   modes?: CalendarMode[];
   /**
-   * Minutes create, move and resize snap to. Holding Alt (Option) snaps to 5 and Shift to 60.
+   * Minutes create, move and resize snap to: a whole number that divides 60. Holding Alt (Option)
+   * snaps to 5 and Shift to 60.
    * @default 15
    */
   snap?: number;

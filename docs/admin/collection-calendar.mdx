@@ -20,10 +20,10 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in button order, labelled Day, Week and Month in the admin language. Same key as the [timeline's](/admin/collection-timeline). |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`; button order doesn't change it. |
-| `snap` | `number` | No; `15` | Minute interval used when creating, moving, or resizing events. Hold Alt (Option) for 5 minutes or Shift for 60 while dragging. |
+| `snap` | `number` | No; `15` | Minute interval used when creating, moving, or resizing events: a whole number that divides 60. Hold Alt (Option) for 5 minutes or Shift for 60 while dragging. |
 | `defaultDuration` | `number` | No; `30` | Minutes an event lasts when created with one click on the time grid: whole minutes, at least `snap`. |
 | `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160; values outside are clamped with a server warning). Hours still grow to fill a tall screen. Each person can zoom from here with ⇧⌘. and ⇧⌘, while the grid has focus (⇧⌘0 resets); the zoom is saved in their preferences and resets when `hourHeight` changes. |
-| `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day shade the hours outside them and open at `start` when today isn't shown. |
+| `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day shade the hours outside them and open at `start` when today isn't shown. Both are hours from 0 to 24, with `start` before `end`; startup checks it. |
 | `defaultFields` | `string[]` | No | Dot paths to fields rendered on each week and day event as one row of values, in display order. Each value's label shows on hover. Month cells show only the time and title. |
 | `filter` | `Where` | No | Invisible base filter applied to every calendar query, as plain data. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial query sort. Prefix a field with `-` for descending order. |

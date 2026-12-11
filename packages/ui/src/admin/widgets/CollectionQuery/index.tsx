@@ -280,7 +280,7 @@ function RowFactValue({
 
   if (typeof value !== 'number') return null;
 
-  const kind = getFieldKind(fact.field as Parameters<typeof getFieldKind>[0]);
+  const kind = getFieldKind(fact.field);
 
   return (
     <Value
