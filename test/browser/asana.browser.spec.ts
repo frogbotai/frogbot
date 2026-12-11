@@ -299,6 +299,50 @@ test.describe('the task panel', () => {
     expect(errors).toEqual([]);
   });
 
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`the timeline toolbar stays usable beside a floating panel at ${viewport.width} px`, async ({
+      page,
+    }) => {
+      const task = await findTask(page, 'Design the pricing page');
+      const timeline = `/timeline?date=${timelineStart(todayDate, 'week')}&mode=week`;
+
+      const toolbar = () =>
+        page.evaluate(() => {
+          const hit = (selector: string) => {
+            const button = document.querySelector(selector)!;
+            const box = button.getBoundingClientRect();
+            const target = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+
+            return Boolean(target && button.contains(target));
+          };
+
+          const controls = document.querySelector('main.collection-view .view-controls')!;
+
+          return {
+            filters: hit('#toggle-list-filters'),
+            newTask: hit('#create-new-doc'),
+            oneRow: controls.getBoundingClientRect().height <= 48,
+            phone: controls.hasAttribute('data-phone'),
+          };
+        });
+
+      const usable = { filters: true, newTask: true, oneRow: true, phone: false };
+
+      await page.setViewportSize(viewport);
+      await page.goto(`/collections/tasks${timeline}`);
+      await expect(page.locator('#create-new-doc')).toBeVisible();
+      expect(await toolbar()).toEqual(usable);
+
+      await page.goto(`/collections/tasks${timeline}&record=${task.id}`);
+      await expect(title(page)).toHaveValue('Design the pricing page');
+      await expect(panel(page)).toHaveAttribute('data-layout', 'overlay');
+      await expect.poll(toolbar).toEqual(usable);
+    });
+  }
+
   test('a subtask opened from the list links back to its parent, with no Project row', async ({
     page,
   }) => {

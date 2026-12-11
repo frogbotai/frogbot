@@ -1124,6 +1124,13 @@
     padding-right: 0;
   }
 
+  /* The view keeps its full width under a floating panel; only the toolbar row steps clear of it, so its container query drops labels to icons. */
+  @media (min-width: 768px) {
+    .collection-view--panel-overlay .view-controls {
+      padding-inline-end: var(--fb-record-panel-width);
+    }
+  }
+
   @keyframes fb-record-panel-sheet-in {
     from {
       transform: translateY(100%);

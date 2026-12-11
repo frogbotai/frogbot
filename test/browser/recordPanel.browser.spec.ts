@@ -378,6 +378,63 @@ test('resizes between 400 and 960 px and remembers the width', async ({ page }) 
   await expect(panel(page)).toHaveCSS('width', '960px');
 });
 
+async function toolbarState(page: Page) {
+  return page.evaluate(() => {
+    const hit = (selector: string) => {
+      const button = document.querySelector(selector);
+      if (!button) return 'absent';
+
+      const box = button.getBoundingClientRect();
+      const target = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+
+      return target && button.contains(target) ? 'button' : 'covered';
+    };
+
+    const controls = document.querySelector('main.collection-view .view-controls')!;
+
+    return {
+      filters: hit('#toggle-list-filters'),
+      newTask: hit('#create-new-doc'),
+      phone: controls.hasAttribute('data-phone'),
+      oneRow: controls.getBoundingClientRect().height <= 48,
+    };
+  });
+}
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 800 },
+]) {
+  test(`keeps the toolbar usable in one row beside a floating panel at ${viewport.width} px`, async ({
+    page,
+  }) => {
+    const a = await createTask(page, 'toolbar A', { dueDate: la(0, 12) });
+    await page.setViewportSize(viewport);
+
+    for (const path of [list, board, `/collections/tasks/calendar?date=${todayDate}&${filter}`]) {
+      await page.goto(path);
+      await expect(page.locator('#create-new-doc')).toBeVisible();
+      const closed = await toolbarState(page);
+
+      expect(closed).toEqual({ filters: 'button', newTask: 'button', oneRow: true, phone: false });
+      const closedBox = await page.locator('#create-new-doc').boundingBox();
+
+      await page.goto(`${path}&record=${a.id}`);
+      await expect(panelTitle(page)).toHaveValue(a.title);
+      await expect(panel(page)).toHaveAttribute('data-layout', 'overlay');
+
+      await expect
+        .poll(() => toolbarState(page))
+        .toEqual({ filters: 'button', newTask: 'button', oneRow: true, phone: false });
+
+      await panel(page).getByRole('button', { exact: true, name: 'Close' }).click();
+      await expect(panel(page)).toHaveCount(0);
+      await expect.poll(() => toolbarState(page)).toEqual(closed);
+      await expect.poll(() => page.locator('#create-new-doc').boundingBox()).toEqual(closedBox);
+    }
+  });
+}
+
 test('opens as a full-width sheet on a phone with no sideways scroll', async ({ page }) => {
   const a = await createTask(page, 'narrow A');
   await page.setViewportSize({ width: 390, height: 844 });
