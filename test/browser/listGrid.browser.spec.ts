@@ -625,6 +625,24 @@ test.describe('tasks columns', () => {
     ).toBeLessThanOrEqual(480);
   });
 
+  test('a deal name wider than its column ends in an ellipsis', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks');
+
+    const deals = page.locator('.fb-list-grid tbody td.cell-deal .relationship-cell');
+
+    await expect(deals.filter({ hasText: 'Harbor & Pine wholesale portal' }).first()).toBeVisible();
+
+    const overflowing = await deals.evaluateAll((elements) =>
+      elements
+        .filter((element) => element.scrollWidth > element.clientWidth + 1)
+        .map((element) => getComputedStyle(element).textOverflow),
+    );
+
+    expect(overflowing.length).toBeGreaterThan(0);
+    expect(new Set(overflowing)).toEqual(new Set(['ellipsis']));
+  });
+
   test('marks rows with the priority color, and grouping keeps the column widths', async ({
     page,
   }) => {

@@ -227,6 +227,12 @@
     vertical-align: middle;
   }
 
+  .fb-list-grid:not([data-row-wrap]) .table td .relationship-cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .fb-list-grid:not([data-row-wrap])
     .table
     td.cell--linked:not(:has(> .fb-list-done:not(:empty)))
