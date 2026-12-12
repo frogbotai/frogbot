@@ -160,6 +160,15 @@ describe('warnMovedStaticDirs', () => {
     expect(await warnings()).toEqual([]);
   });
 
+  it.each(['.gitkeep', '.DS_Store'])(
+    'is silent when the old folder holds only %s',
+    async (name) => {
+      await put(`media/${name}`);
+
+      expect(await warnings()).toEqual([]);
+    },
+  );
+
   it('is silent when the new folder already holds files', async () => {
     await put('media/old-1.txt');
     await put('files/media/new-1.txt');
