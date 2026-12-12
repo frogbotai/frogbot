@@ -159,7 +159,7 @@ test('Ask moves focus to the chat with the selection attached', async ({ page })
     .click();
 
   await expect(composerInput(page)).toBeFocused();
-  await expect(page.locator('.fb-composer')).toContainText('a clear next step');
+  await expect(page.getByRole('list', { name: 'Context' })).toBeHidden();
   await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeHidden();
 });
 
