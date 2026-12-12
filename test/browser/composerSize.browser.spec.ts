@@ -132,6 +132,69 @@ for (const host of ['standalone', 'admin'] as const) {
   }
 }
 
+for (const host of ['standalone', 'admin'] as const) {
+  test(`${host} --fb-composer-action-size sizes the round buttons, keeps 18px icons and leaves them apart`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await renderGallery(page, { css: css[host], js, theme: 'light', admin: host === 'admin' });
+    await page.addStyleTag({ content: ':root { --fb-composer-action-size: 36px; }' });
+    await expect(page.locator('.fb-composer__stop')).toHaveCount(1);
+
+    const sized = ['.fb-composer__action', ...round.slice(1)];
+    const glyphs = [
+      '.fb-composer__action-icon',
+      '.fb-attachments__add-icon',
+      '.fb-mic-control__icon',
+      '.fb-page-context-button__trigger-icon',
+    ];
+
+    const measured = await page.evaluate(
+      ({ sized, glyphs }) => {
+        const boxes = (selector: string) =>
+          [...document.querySelectorAll(selector)].map((element) => {
+            const { width, height } = element.getBoundingClientRect();
+
+            return { width, height };
+          });
+
+        const overlaps = [...document.querySelectorAll('.fb-composer__controls')].flatMap((row) => {
+          const buttons = [...row.querySelectorAll(sized.join(','))].map((button) =>
+            button.getBoundingClientRect(),
+          );
+
+          return buttons.slice(1).map((box, index) => buttons[index].right - box.left);
+        });
+
+        return {
+          buttons: sized.flatMap(boxes),
+          icons: glyphs.flatMap(boxes),
+          overlaps,
+        };
+      },
+      { sized, glyphs },
+    );
+
+    expect(measured.buttons.length).toBeGreaterThanOrEqual(8);
+    expect(measured.icons.length).toBeGreaterThanOrEqual(8);
+    expect(measured.overlaps.length).toBeGreaterThan(0);
+
+    for (const box of measured.buttons) {
+      expect(box.width).toBeCloseTo(36, 0);
+      expect(box.height).toBeCloseTo(36, 0);
+    }
+
+    for (const box of measured.icons) {
+      expect(box.width).toBeCloseTo(18, 0);
+      expect(box.height).toBeCloseTo(18, 0);
+    }
+
+    for (const overlap of measured.overlaps) {
+      expect(overlap, 'neighbours overlap').toBeLessThanOrEqual(0.5);
+    }
+  });
+}
+
 for (const width of [1280, 375]) {
   test(`the mic's recording ring clears its neighbours and the panel edge at ${width}px, and is gone while transcribing`, async ({
     page,

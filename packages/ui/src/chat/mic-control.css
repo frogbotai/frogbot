@@ -25,7 +25,12 @@
   }
 
   .fb-mic-control__button {
-    padding: 0.3125rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--fb-composer-action-size);
+    height: var(--fb-composer-action-size);
+    padding: 0;
     border: 0;
     border-radius: 9999px;
     color: var(--color-text-secondary);
