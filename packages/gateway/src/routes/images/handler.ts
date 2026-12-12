@@ -15,6 +15,7 @@ import {
 } from '../../hooks.js';
 import { type GatewayLogger, resolveLogger } from '../../observability/logger.js';
 import { getProviderHooks, mergeHooks } from '../../providers/middleware.js';
+import { resolveModelAlias } from '../../providers/modelAlias.js';
 import {
   type ProviderModelPolicy,
   type ProviderRegistry,
@@ -72,8 +73,14 @@ export function imagesRoute(ctx: ImagesRouteContext) {
 
       const body = parseImagesRequest(await parseJsonBody(c, ctx.maxBodyBytes));
       assertSupportedResponseFormat(body.response_format);
+      const modelId = resolveModelAlias({
+        model: body.model,
+        aliases: ctx.aliases,
+        registry: ctx.registry,
+      });
+
       const resolved = resolveProvider({
-        modelId: body.model,
+        modelId,
         operation: 'images.generations',
         providers: ctx.registry,
         models: ctx.models,
@@ -90,7 +97,7 @@ export function imagesRoute(ctx: ImagesRouteContext) {
         startedAt,
         context,
         otel,
-        model: body.model,
+        model: modelId,
         provider: resolved.providerName,
       };
 

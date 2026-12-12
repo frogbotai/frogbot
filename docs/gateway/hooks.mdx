@@ -5,7 +5,7 @@ description: "The five-phase request lifecycle for auth, billing, rate limiting,
 keywords: ["hooks", "beforeOperation", "beforeUpstream", "afterUpstream", "afterError", "afterOperation"]
 ---
 
-Every route — HTTP and in-process — runs the same lifecycle: `beforeOperation` → `beforeUpstream` → `afterUpstream` or `afterError` → `afterOperation`. Register arrays of hooks per phase; each hook runs in array order.
+Every route — HTTP and in-process — runs the same lifecycle: `beforeOperation` → `beforeUpstream` → `afterUpstream` or `afterError` → `afterOperation`. Register arrays of hooks per phase; each hook runs in array order. The one exception is `POST /v1/messages/count_tokens`: it runs `beforeOperation` only, with `operation: 'messages'`, so auth and rate limits apply to it but it records no usage or cost.
 
 ```ts
 import { createGateway } from '@frogbotai/gateway'
@@ -67,8 +67,9 @@ Every phase except `beforeOperation` also receives:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `model` | `string` | The model ID the caller requested, such as `anthropic/claude-sonnet-5-5`. |
+| `model` | `string` | The `provider/model` ID the call resolved to, after [`aliases`](/gateway/configuration#config-options), such as `anthropic/claude-sonnet-5-5`. |
 | `provider` | `string` | The provider key the model resolved to, such as `anthropic`. |
+| `clientUserId` | `string \| undefined` | The end-user ID the client sent, such as Anthropic's `metadata.user_id` on `/v1/messages`. The client asserts it, so use it to group usage, never for auth or budgets. |
 
 The remaining fields depend on the phase.
 
