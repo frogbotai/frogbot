@@ -306,4 +306,97 @@ describe('syncSchema on a SQLite file', () => {
       ),
     ).toBe(1);
   });
+
+  describe('a rebuilt table keeps its unchanged UNIQUE index in the pass that rebuilds it', () => {
+    const items = (...fields: Field[]): CollectionConfig => ({ slug: 'items', fields });
+    const code: Field = { name: 'code', type: 'text', unique: true };
+    const stamp: Field = { name: 'stamp', type: 'text', index: true };
+    const flag: Field = { name: 'flag', type: 'checkbox', required: true, defaultValue: false };
+
+    type Kit = { pushSchema: (...args: unknown[]) => Promise<{ statementsToExecute: string[] }> };
+
+    const watch = (passes: string[][], stopAt?: number) => ({
+      afterSchemaInit: [
+        ({ adapter, schema }: { adapter: unknown; schema: unknown }) => {
+          const db = adapter as { requireDrizzleKit: () => Promise<Kit> };
+          const original = db.requireDrizzleKit.bind(db);
+
+          db.requireDrizzleKit = async () => {
+            const kit = await original();
+
+            return {
+              ...kit,
+              pushSchema: async (...args: unknown[]) => {
+                if (passes.length === stopAt) throw new Error('stopped between passes');
+
+                const push = await kit.pushSchema(...args);
+
+                passes.push(push.statementsToExecute);
+
+                return push;
+              },
+            };
+          };
+
+          return schema;
+        },
+      ],
+    });
+
+    async function seededItems(): Promise<string> {
+      const db = join(dir, `items-${++n}.db`);
+
+      expect(await sync(db, [items(code, { ...stamp, required: true } as Field)])).toMatchObject({
+        ok: true,
+      });
+
+      const conn = new DatabaseSync(db);
+
+      conn.prepare('INSERT INTO items (code, stamp) VALUES (?, ?)').run('a', 'x');
+      conn.prepare('INSERT INTO items (code, stamp) VALUES (?, ?)').run('b', 'y');
+      conn.close();
+
+      expect(
+        query(db, "SELECT name FROM sqlite_master WHERE name = 'items_code_idx'"),
+      ).toHaveLength(1);
+
+      return db;
+    }
+
+    it('creates the UNIQUE index again in the same pass as the DROP TABLE', async () => {
+      const db = await seededItems();
+      const passes: string[][] = [];
+
+      expect(await sync(db, [items(code, stamp, flag)], watch(passes) as never)).toMatchObject({
+        ok: true,
+      });
+
+      const first = passes[0];
+      const dropped = first.findIndex((s) => /^DROP TABLE `items`/.test(s));
+
+      expect(dropped).toBeGreaterThan(-1);
+      expect(first.slice(dropped)).toContain(
+        'CREATE UNIQUE INDEX `items_code_idx` ON `items` (`code`);',
+      );
+      expect(first.filter((s) => s.includes('`items_code_idx`'))).toHaveLength(1);
+    });
+
+    it('leaves no window where the table accepts a duplicate code when the sync stops after its first pass', async () => {
+      const db = await seededItems();
+
+      await expect(sync(db, [items(code, stamp, flag)], watch([], 1) as never)).rejects.toThrow(
+        'stopped between passes',
+      );
+
+      expect(count(db, 'SELECT count(*) FROM items')).toBe(2);
+
+      const conn = new DatabaseSync(db);
+      const insertDuplicate = () =>
+        conn.prepare('INSERT INTO items (code, stamp) VALUES (?, ?)').run('a', 'dup');
+
+      expect(insertDuplicate).toThrow(/UNIQUE constraint failed/);
+
+      conn.close();
+    });
+  });
 });
