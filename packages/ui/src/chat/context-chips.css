@@ -1,5 +1,5 @@
 @layer frogbot {
-  .fb-composer__start > .fb-context-chips {
+  .fb-composer__start .fb-context-chips {
     flex-shrink: 1;
   }
 
