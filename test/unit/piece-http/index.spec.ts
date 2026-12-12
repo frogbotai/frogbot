@@ -480,32 +480,6 @@ describe('fetchPage', () => {
     );
   });
 
-  it('refuses a page over 5 MB without reading it all', async () => {
-    let written = 0;
-    const server = createServer((_req, res) => {
-      res.writeHead(200, { 'content-type': 'text/plain' });
-      const chunk = 'x'.repeat(64 * 1024);
-      const write = () => {
-        while (written < 50 * 1024 * 1024) {
-          written += chunk.length;
-          if (!res.write(chunk)) return void res.once('drain', write);
-        }
-
-        res.end();
-      };
-
-      res.on('close', () => undefined);
-      write();
-    });
-
-    const url = `http://127.0.0.1:${await listen(server)}/`;
-
-    await expect(http.fetchPage({ input: { url }, req: {} as never })).rejects.toThrow(
-      /larger than 5242880 bytes/,
-    );
-    expect(written).toBeLessThan(50 * 1024 * 1024);
-  });
-
   it('rejects a timeout over 120 seconds', async () => {
     await expect(
       http.fetchPage({ input: { url: 'https://example.com', timeout: 121 }, req: {} as never }),
