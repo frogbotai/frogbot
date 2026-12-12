@@ -53,6 +53,7 @@ export type BoardColumnProps<T> = {
   color?: OptionColor;
   columnKey: string;
   count?: number;
+  /** Quiet text in an empty column. Without it the column keeps its drop height and shows nothing. */
   emptyLabel?: string;
   end?: ReactNode;
   /** A card to scroll into view and flash: one just dropped on a sorted board. */
@@ -93,7 +94,7 @@ export function BoardColumn<T>({
   color,
   columnKey,
   count,
-  emptyLabel = 'No cards',
+  emptyLabel,
   end,
   estimateSize = 96,
   flashId,
