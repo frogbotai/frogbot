@@ -2,23 +2,49 @@
 title: "Templates and sample data"
 sidebarTitle: "Templates"
 description: "Choose a create-frogbot-app template, load its sample data from the dashboard, and add a seed to your own app."
-keywords: ["templates", "create-frogbot-app", "seed", "sample data", "asana", "crm", "gateway", "API keys"]
+keywords: ["templates", "create-frogbot-app", "seed", "sample data", "agency", "asana", "crm", "gateway", "API keys"]
 ---
 
 `create-frogbot-app` asks which template to start from, or takes it from `--template`:
 
 ```bash
-npx create-frogbot-app@latest my-app --template asana
+npx create-frogbot-app@latest my-app --template agency
 ```
 
 | Template   | What you get                                                                                                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `blank`    | Users, file uploads, and the `general` and `assistant` agents. The default.                                                                                                                                           |
+| `agency`   | A client-services studio, Pondside Studio: projects, tasks, meetings, clients and contacts, deals, time, invoices and playbooks, on every kind of view, with `admin`, `manager` and `member` roles, a Drive and sample records. |
 | `asana`    | The Asana template: projects, tasks numbered per project with keys such as `WEB-12` ([autonumber](/fields/autonumber#numbering-per-project)) on a list, a board grouped by status and a timeline, and a task panel like Asana's with Mark complete, subtasks, attachments, comments and activity. With sample data. |
 | `crm`      | A CRM: companies with logos on a board by lifecycle, contacts, a deals board from lead to won or lost, a calendar of calls and meetings, tasks as a list, board and calendar, and sample data that only adds. |
 | `gateway`  | An AI gateway for your team: the [`/api/v1` routes](/ai/overview#call-over-http) on your provider keys, [API keys](/plugins/api-keys) per person, each person's models and monthly budget ([AI policy](/plugins/ai-policy)), a usage page, a chat home screen, and `admin` and `user` roles where only admins add people. Ready for production on PostgreSQL with migrations, S3 and email. |
 
 Every template works with SQLite, PostgreSQL and MongoDB, and with every AI provider. With `--ai none`, the template's agents, AI config and AI-only plugins are left out; its collections and sample data stay. `gateway` is the exception: it runs on PostgreSQL only, needs a provider (Bedrock, OpenAI or Anthropic; Bedrock with `--yes`), and refuses `--ai none`.
+
+## The agency template
+
+The agency template runs a small studio that does client work. Every collection opens on the view that suits it, and the sidebar groups them by job:
+
+| Group   | Collection | Opens on                                                                                         |
+| ------- | ---------- | ------------------------------------------------------------------------------------------------ |
+| Work    | Projects   | A gallery of covers, plus a list with budget totals, a board by status and a timeline by client  |
+| Work    | Tasks      | A list grouped by status, plus a board, a board by person, a timeline and a calendar              |
+| Work    | Meetings   | A week calendar with work hours, plus a list                                                     |
+| Clients | Clients    | A list, plus a logo gallery and a board by lifecycle                                             |
+| Clients | Contacts   | A list                                                                                           |
+| Clients | Deals      | A board by stage with each column's total, plus a list                                           |
+| Billing | Time       | A list grouped by project with hours totals, which people edit in place                           |
+| Billing | Invoices   | A list grouped by status, plus a board with totals. References such as `INV-0007` and totals fill in themselves |
+| Team    | Updates    | Project status posts, newest first, with drafts                                                  |
+| Team    | Playbooks  | How-to pages with drafts and search over the text                                                |
+
+| Role      | Can                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| `admin`   | Everything, including people and roles. The first person to sign up is an admin.                              |
+| `manager` | Everything in the app, including deals and invoices, and who logged a time entry and its invoice.              |
+| `member`  | Read and edit the work. Can't see deals or invoices, and adds and edits only their own time.                  |
+
+The rules live in `src/roles.ts`. Comments, notifications, an audit log, a Drive and CSV import and export come with it.
 
 ## The gateway template
 
@@ -35,7 +61,16 @@ The first person to sign up is an admin, and everyone an admin adds is a user. A
 
 ## Loading the sample data
 
-The `crm` and `asana` templates load their sample data differently.
+The `agency`, `crm` and `asana` templates load their sample data differently.
+
+### agency
+
+While the app has none of the template's records, the dashboard shows a **Load sample records** panel. Its button calls `POST /api/seed`, which fills the workspace of Pondside Studio around today: you and five teammates, eight clients with logos and contacts, ten projects with covers, about ninety tasks, a month of meetings, deals, invoices, time, updates, playbooks, a Drive with sample files and three unread notifications.
+
+- It only adds. When any of its collections has a record, even in the trash, it answers `409` and changes nothing.
+- The five teammates are sample people with random passwords, so they can't sign in. Delete them when you invite your own team.
+- If it fails partway, it deletes what it added, so you can press the button again.
+- It works on a deployed app too, including one on Dojo.
 
 ### crm
 

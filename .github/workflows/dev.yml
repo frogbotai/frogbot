@@ -8,7 +8,7 @@ on:
       - packages/next/**
       - packages/frogbot/src/bin/**
       - packages/**/package.json
-      - templates/asana/**
+      - templates/agency/**
       - scripts/test-dev-server.mjs
       - .github/workflows/dev.yml
 
@@ -34,7 +34,7 @@ jobs:
       - run: git worktree add "$RUNNER_TEMP/fb" HEAD
       - run: pnpm install --frozen-lockfile
         working-directory: ${{ runner.temp }}/fb
-      - run: pnpm --filter 'asana^...' build
+      - run: pnpm --filter 'agency^...' build
         working-directory: ${{ runner.temp }}/fb
       - run: node scripts/test-dev-server.mjs
         working-directory: ${{ runner.temp }}/fb

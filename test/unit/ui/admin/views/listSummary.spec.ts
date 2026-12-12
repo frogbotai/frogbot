@@ -33,6 +33,12 @@ const percent = {
   admin: { custom: { frogbot: { kind: { type: 'percent', precision: 1 } } } },
 } as unknown as ClientField;
 
+const duration = {
+  name: 'estimate',
+  type: 'number',
+  admin: { custom: { frogbot: { kind: { type: 'duration', format: 'h:mm' } } } },
+} as unknown as ClientField;
+
 describe('list summary', () => {
   it('reads only well-formed saved choices from the view preference', () => {
     expect(
@@ -158,6 +164,12 @@ describe('list summary', () => {
       expect(format({ value: 1500, field: money })).toBe('€1,500.00');
       expect(format({ value: 1000 / 3, operation: 'avg', field: money })).toBe('€333.33');
       expect(format({ value: 0.4567, operation: 'avg', field: percent })).toBe('45.7%');
+    });
+
+    it("writes a duration total in the duration cells' format, not as seconds", () => {
+      expect(format({ value: 27000, field: duration })).toBe('7:30');
+      expect(format({ value: 5400, operation: 'avg', field: duration })).toBe('1:30');
+      expect(format({ value: 3, operation: 'count', field: duration })).toBe('3');
     });
 
     it("formats date extremes with the field's display format, else the app's", () => {

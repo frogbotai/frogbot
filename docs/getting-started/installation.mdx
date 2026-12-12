@@ -45,6 +45,7 @@ Want a head start? Tell your agent which template to use, or pass `--template`:
 
 | Template | What you get |
 | --- | --- |
+| [`agency`](/getting-started/templates#agency) | A client-services studio: projects, tasks, meetings, clients, deals, time, invoices and playbooks, with roles and sample records |
 | [`asana`](/getting-started/templates#asana) | A task tracker: projects, tasks on a list, a board by status, and a timeline, with sample data |
 | [`crm`](/getting-started/templates#crm) | A sales CRM: companies, contacts, a deals board, and a calendar of calls, with sample data |
 | [`gateway`](/getting-started/templates#gateway) | An AI gateway for your team: one OpenAI- and Anthropic-compatible API, an API key per person, budgets and usage, and admins who add people |
@@ -109,7 +110,7 @@ Any choice passed as a flag skips its interactive prompt. Passing `--yes` (or ru
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `[project-name]`, `-n`, `--name` | name | Prompted | Project and folder name (required with `--yes`). Lowercase letters, numbers, `.`, `-`, or `_`. |
-| `-t`, `--template` | `blank` \| `asana` \| `crm` \| `gateway` | `blank` | Starter template. `asana` adds the Asana template, a task tracker with sample data, `crm` a CRM with companies, deals, activities and tasks and sample data that only loads in development, and `gateway` an AI gateway with API keys, budgets and admin and user roles; see [Templates and sample data](/getting-started/templates). |
+| `-t`, `--template` | `blank` \| `agency` \| `asana` \| `crm` \| `gateway` | `blank` | Starter template. `agency` adds a client-services studio with projects, tasks, meetings, clients, deals, time, invoices, playbooks, roles and sample records, `asana` adds the Asana template, a task tracker with sample data, `crm` a CRM with companies, deals, activities and tasks and sample data that only loads in development, and `gateway` an AI gateway with API keys, budgets and admin and user roles; see [Templates and sample data](/getting-started/templates). |
 | `-d`, `--db` | `sqlite` \| `postgres` \| `mongodb` | `sqlite`; `postgres` for `gateway` | Database adapter and connection string. The `gateway` template runs on PostgreSQL only. See [Database](/database/overview). |
 | `--ai` | `zen` \| `openai` \| `anthropic` \| `google` \| `bedrock` \| `none` | `none`; `bedrock` for `gateway` | AI provider configured in `src/frogbot.config.ts`. The `gateway` template lists Bedrock, OpenAI and Anthropic itself: it takes one of those as its default model and refuses `none`. |
 | `--api-key` | string | Prompted | Provider API key written to `.env` (ignored with `--ai none`). |

@@ -11,6 +11,7 @@ import { getOptionColor } from '../../fields/optionColor.js';
 import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 import { DateMenu, isDateMenuField } from '../List/cellEdit/DateMenu.client.js';
 import { OptionMenu } from '../List/cellEdit/OptionMenu.client.js';
+import { emptyText } from './emptyText.js';
 
 type MenuField = ClientField & {
   admin?: { placeholder?: unknown };
@@ -69,9 +70,7 @@ function PanelMenuPropertyComponent({
     i18n,
   );
 
-  const placeholder = menuField.admin?.placeholder
-    ? getTranslation(menuField.admin.placeholder as Record<string, string> | string, i18n)
-    : `No ${label.toLowerCase()}`;
+  const placeholder = emptyText(menuField, i18n);
 
   const id = `field-${path.replace(/\./g, '__')}`;
   const empty = value === undefined || value === null || value === '';
