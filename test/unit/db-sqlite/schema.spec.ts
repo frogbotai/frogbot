@@ -325,6 +325,13 @@ describe('withoutRepeatedIndexes', () => {
       withoutRepeatedIndexes([index, 'INSERT INTO x VALUES (1);', 'INSERT INTO x VALUES (1);']),
     ).toHaveLength(3);
   });
+
+  it('keeps a CREATE INDEX that follows a DROP INDEX of the same index', () => {
+    const create = 'CREATE INDEX `deals_title_idx` ON `deals` (`title`);';
+    const statements = [create, 'DROP INDEX `deals_title_idx`;', create];
+
+    expect(withoutRepeatedIndexes(statements)).toEqual(statements);
+  });
 });
 
 describe('changedTables', () => {
