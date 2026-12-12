@@ -229,4 +229,21 @@ describe('logUsage', () => {
 
     expect(createRequest).not.toHaveBeenCalled();
   });
+
+  it('records the client-asserted user id as clientUserId', async () => {
+    const { req, create } = makeReq();
+
+    await logUsage({
+      requestId: 'req-7',
+      operation: 'messages',
+      startedAt: 1,
+      context: { req },
+      model: 'anthropic/claude-haiku-4-5',
+      clientUserId: 'user_abc_session_1',
+    } as never);
+
+    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({ clientUserId: 'user_abc_session_1' });
+  });
 });

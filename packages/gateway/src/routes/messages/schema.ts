@@ -260,7 +260,7 @@ export const messagesRequestSchema = z
     context_management: z.unknown().nullish(),
     metadata: z
       .object({
-        user_id: z.string().nullish(),
+        user_id: z.string().max(256, 'metadata.user_id must be at most 256 characters').nullish(),
       })
       .loose()
       .nullish(),

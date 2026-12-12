@@ -32,6 +32,7 @@ export const logUsage: AfterOperationHook = (args) => {
           runId: context.agent?.runId,
           model: args.model,
           operation: args.operation,
+          ...(args.clientUserId !== undefined ? { clientUserId: args.clientUserId } : {}),
           inputTokens: usage?.inputTokens ?? 0,
           outputTokens: usage?.outputTokens ?? 0,
           cachedInputTokens: usage?.cachedInputTokens,

@@ -15,6 +15,7 @@ import {
 } from '../../hooks.js';
 import { type GatewayLogger, resolveLogger } from '../../observability/logger.js';
 import { getProviderHooks, mergeHooks } from '../../providers/middleware.js';
+import { resolveModelAlias } from '../../providers/modelAlias.js';
 import {
   type ProviderModelPolicy,
   type ProviderRegistry,
@@ -68,8 +69,14 @@ export function embeddingsRoute(ctx: EmbeddingsRouteContext) {
       });
 
       const body = parseEmbeddingsRequest(await parseJsonBody(c, ctx.maxBodyBytes));
+      const modelId = resolveModelAlias({
+        model: body.model,
+        aliases: ctx.aliases,
+        registry: ctx.registry,
+      });
+
       const resolved = resolveProvider({
-        modelId: body.model,
+        modelId,
         operation,
         providers: ctx.registry,
         models: ctx.models,
@@ -86,7 +93,7 @@ export function embeddingsRoute(ctx: EmbeddingsRouteContext) {
         startedAt,
         context,
         otel,
-        model: body.model,
+        model: modelId,
         provider: resolved.providerName,
       };
 

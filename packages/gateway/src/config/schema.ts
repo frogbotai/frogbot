@@ -7,6 +7,7 @@ import type { SignalLevelInput } from '../observability/signalLevel.js';
 import type { TracingOptions } from '../observability/tracing.js';
 import { DEFAULT_MODEL_CATALOG } from '../providers/catalog.data.js';
 import type { ModelCatalog } from '../providers/catalog.js';
+import type { ModelAliases } from '../providers/modelAlias.js';
 import {
   canonicalizeModelId,
   isProviderInstance,
@@ -64,6 +65,14 @@ export type GatewayConfig = {
    * Requires Node >= 20 (`AbortSignal.any`).
    */
   upstreamTimeoutMs?: number;
+  /**
+   * Model names clients may send in place of a `provider/model` ID, for example
+   * `{ 'claude-haiku-4-5': 'bedrock/anthropic.claude-haiku-4-5-20251001-v1:0' }`.
+   * Every HTTP model route resolves them before access, usage and cost; in-process calls such
+   * as `gw.chatModel()` take `provider/model` IDs only. Without an alias, a bare `claude-*` name
+   * on an HTTP route goes to `anthropic/<name>` when `anthropic` is configured.
+   */
+  aliases?: ModelAliases;
   hooks?: Hooks;
   /**
    * Either a ready logger instance (e.g. Payload's `payload.logger`, any

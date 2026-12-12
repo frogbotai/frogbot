@@ -52,7 +52,20 @@ export const claudeThinkingEffort: BeforeUpstreamHook = (args) => {
   };
 };
 
+/** Forwards the client's end-user ID as Anthropic's `metadata.user_id`. */
+export const anthropicClientUserId: BeforeUpstreamHook = (args) => {
+  if (!args.clientUserId) return;
+
+  args.providerOptions['anthropic'] = {
+    ...(args.providerOptions['anthropic'] ?? {}),
+    ...({ metadata: { userId: args.clientUserId } } satisfies AnthropicProviderOptions),
+  };
+};
+
 /**
  * All Anthropic beforeUpstream hooks, in registration order.
  */
-export const anthropicBeforeUpstream: BeforeUpstreamHook[] = [claudeThinkingEffort];
+export const anthropicBeforeUpstream: BeforeUpstreamHook[] = [
+  claudeThinkingEffort,
+  anthropicClientUserId,
+];

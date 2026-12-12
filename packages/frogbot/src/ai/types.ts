@@ -147,7 +147,8 @@ export type RouterConfig = {
 };
 
 /**
- * Decides whether `req` may call `model` (the ID or router slug the caller passed). Return
+ * Decides whether `req` may call `model`: the ID or router slug a local operation was given, or
+ * the resolved `provider/model` ID on an HTTP route. Return
  * `false` for a generic 403, or throw an error with a numeric `status` and a `code` to send
  * your own.
  */
