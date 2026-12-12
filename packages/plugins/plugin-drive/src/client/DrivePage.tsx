@@ -41,7 +41,7 @@ import type { DriveEntry, DriveItem, DriveView } from '../types.js';
 import type { DriveAdapter, DriveLocation } from './adapter.js';
 import { type DriveItemAction, DriveItems } from './DriveItems.js';
 import { DriveLoading } from './DriveLoading.js';
-import { DrivePanel, type DrivePanelTab } from './DrivePanel.js';
+import { DrivePanel, type DrivePanelTab, type DrivePanelTabName } from './DrivePanel.js';
 import { FolderPicker } from './FolderPicker.js';
 import { itemKey, toItem } from './format.js';
 import { NameDialog } from './NameDialog.js';
@@ -55,14 +55,21 @@ const VIEWS: { view: DriveView | undefined; label: string; icon: typeof FolderIc
   { view: 'trash', label: 'Trash', icon: DeleteIcon },
 ];
 
-const LAYOUT_KEY = 'frogbot-drive-layout';
+const PREFERENCE_KEY = 'frogbot:drive';
 
-function savedLayout(): 'list' | 'grid' {
-  try {
-    return window.localStorage.getItem(LAYOUT_KEY) === 'grid' ? 'grid' : 'list';
-  } catch {
-    return 'list';
-  }
+type DrivePreference = { layout?: 'list' | 'grid'; panelTab?: DrivePanelTabName };
+
+function readPreference(value: unknown): DrivePreference {
+  if (!value || typeof value !== 'object') return {};
+
+  const { layout, panelTab } = value as Record<string, unknown>;
+
+  return {
+    ...(layout === 'grid' || layout === 'list' ? { layout } : {}),
+    ...(panelTab === 'preview' || panelTab === 'details' || panelTab === 'sharing'
+      ? { panelTab }
+      : {}),
+  };
 }
 
 export type DrivePageProps = {
@@ -81,7 +88,8 @@ function viewTitle(view: DriveView | undefined): string {
 function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
   const panel = useSidePanel();
   const [location, setLocation] = useState<DriveLocation>(() => initialLocation ?? readLocation());
-  const [layout, setLayout] = useState<'list' | 'grid'>('list');
+  const [saved, setSaved] = useState<DrivePreference>({});
+  const layout = saved.layout ?? 'list';
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string>();
   const [panelTab, setPanelTab] = useState<DrivePanelTab>();
@@ -108,7 +116,10 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
   const parent = canWrite ? location.folder : undefined;
 
   useEffect(() => {
-    setLayout(savedLayout());
+    adapter.preferences?.get(PREFERENCE_KEY).then(
+      (value) => setSaved(readPreference(value)),
+      () => undefined,
+    );
 
     adapter.config().then(
       ({ user: id }) => setUser(id),
@@ -121,6 +132,13 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
 
     return () => window.removeEventListener('popstate', pop);
   }, [adapter]);
+
+  const remember = (next: DrivePreference) => {
+    const value = { ...saved, ...next };
+
+    setSaved(value);
+    adapter.preferences?.set(PREFERENCE_KEY, value).catch(() => undefined);
+  };
 
   const go = useCallback((next: DriveLocation, options?: { replace?: boolean }) => {
     writeLocation(next, options);
@@ -324,13 +342,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
             <Button
               aria-label={layout === 'list' ? 'Show as grid' : 'Show as list'}
               onClick={() => {
-                const next = layout === 'list' ? 'grid' : 'list';
-
-                setLayout(next);
-
-                try {
-                  window.localStorage.setItem(LAYOUT_KEY, next);
-                } catch {}
+                remember({ layout: layout === 'list' ? 'grid' : 'list' });
               }}
               size="icon"
               variant="ghost"
@@ -455,6 +467,8 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
       <SidePanelHost label="Drive panel" storageKey="fb-drive-panel-width">
         <DrivePanel
           adapter={adapter}
+          lastTab={saved.panelTab}
+          onTabChange={(tab) => remember({ panelTab: tab })}
           tab={panelTab}
           fileViewers={fileViewers}
           onChanged={list.reload}

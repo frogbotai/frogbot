@@ -488,4 +488,62 @@ describe('DrivePage', () => {
 
     expect(await screen.findByText('Loading preview…')).toBeTruthy();
   });
+
+  it('opens in the layout and panel tab the person last picked, and saves each new pick', async () => {
+    const user = userEvent.setup();
+    const set = vi.fn(() => Promise.resolve());
+    const adapter = {
+      ...fakeAdapter({ 'folder:': root }),
+      preferences: {
+        get: vi.fn(() => Promise.resolve({ layout: 'grid', panelTab: 'details' })),
+        set,
+      },
+    } satisfies DriveAdapter;
+
+    render(<DrivePage adapter={adapter} />);
+
+    expect(adapter.preferences.get).toHaveBeenCalledWith('frogbot:drive');
+    expect(await screen.findByRole('button', { name: 'Show as list' })).toBeTruthy();
+    expect(document.querySelector('.fb-drive__grid')).toBeTruthy();
+
+    fireEvent.click(await screen.findByText('report.txt'));
+
+    const panel = await screen.findByRole('complementary', { name: 'Drive panel' });
+
+    expect(
+      (await within(panel).findByRole('tab', { name: 'Details' })).getAttribute('aria-selected'),
+    ).toBe('true');
+
+    await user.click(within(panel).getByRole('tab', { name: 'Sharing' }));
+
+    expect(set).toHaveBeenLastCalledWith('frogbot:drive', { layout: 'grid', panelTab: 'sharing' });
+
+    await user.click(screen.getByRole('button', { name: 'Show as list' }));
+
+    expect(set).toHaveBeenLastCalledWith('frogbot:drive', { layout: 'list', panelTab: 'sharing' });
+  });
+
+  it("keeps the REST adapter's preferences in the app's preferences API", async () => {
+    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === 'POST'
+          ? Response.json({ doc: {} })
+          : String(input).endsWith('/api/payload-preferences/frogbot%3Adrive')
+            ? Response.json({ value: { layout: 'grid' } })
+            : Response.json({}, { status: 404 }),
+      ),
+    );
+
+    const adapter = createRestDriveAdapter({ fetch });
+
+    expect(await adapter.preferences?.get('frogbot:drive')).toEqual({ layout: 'grid' });
+
+    await adapter.preferences?.set('frogbot:drive', { layout: 'list' });
+
+    expect(fetch).toHaveBeenLastCalledWith('/api/payload-preferences/frogbot%3Adrive', {
+      body: JSON.stringify({ value: { layout: 'list' } }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+    });
+  });
 });
