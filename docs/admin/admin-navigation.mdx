@@ -87,9 +87,7 @@ Chats are grouped under Today, Yesterday, Previous 7 days, Previous 30 days, and
 
 Set `admin.icon` on a collection to a built-in kebab-case icon name or a component import path. Your editor autocompletes every built-in name, including `robot`, `bubble-chat`, `file`, `link-square`, `ai-search`, and `people`.
 
-The icon is the collection's icon everywhere it shows: the sidebar, gallery cards for records without an image, and the folder views (the folder tree and table, the record header and the move dialog). A collection with no icon shows a folder in the sidebar, a document icon on cards, and a document icon in folder views (a media icon for upload collections). `frogbot check` warns about each one that shows in the sidebar (`MISSING_ICON`), without failing.
-
-`admin.icon` is the only place to set it. A collection that sets `admin.components.Icon` stops startup with an error that points here.
+The icon is the collection's icon everywhere it shows: the sidebar, gallery cards for records without an image, and the folder views (the folder tree and table, the record header and the move dialog). A collection with no icon shows a folder in the sidebar, a document icon on cards, and a document icon in folder views (a media icon for upload collections; a folder, tag or diagram icon for folder, tag and hierarchy collections). `frogbot check` warns about each one that shows in the sidebar (`MISSING_ICON`), without failing.
 
 ```ts
 import type { CollectionConfig } from 'frogbot'
