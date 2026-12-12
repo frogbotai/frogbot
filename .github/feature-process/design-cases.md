@@ -325,15 +325,15 @@ To add a case, copy the template at the end. Write what was proposed fairly: a l
 - **Situation.** People can choose how much detail the chat shows for tool calls.
 - **Proposed.** The default in the root config, the person's choice in the browser's local storage, and the picker in the composer.
 - **Why not.** The right default differs per agent, so the root is the wrong level. A choice kept in the browser is lost on the next device. The composer is already crowded and this is not a per-message choice.
-- **Chosen.** The default is an option on the agent, the person's choice is saved on their user record, and the picker is on the account page.
-- **Lesson.** The default sits on the thing it describes, a person's choice follows the person (the user record or Payload preferences), and a rarely changed setting goes on a settings page.
+- **Chosen.** The default is an option on the agent, the person's choice is saved with their account preferences so it follows them across devices, and the picker is on the account page.
+- **Lesson.** The default sits on the thing it describes, a person's choice follows the person (their saved preferences, never the browser alone), and a rarely changed setting goes on a settings page.
 
 ## 33. Limits and guards nobody asked for
 
 - **Situation.** Several agent features came with protective extras: a timeout on one agent consulting another, a cap on how many memories a cleanup job may delete, and a scheduled agent that skipped real actions unless confirmed.
 - **Proposed.** Ship them as safe defaults.
 - **Why not.** No app asked for them and the precedent has none. An arbitrary number becomes a bug the first time real work crosses it, and an agent that was set up to do a job should do that job.
-- **Chosen.** None of them shipped. A limit is added when the precedent has it or a real app hits the problem, and then it is the app's to set.
+- **Chosen.** They were dropped. A limit is added when the precedent has it or a real app hits the problem, and then it is the app's to set.
 - **Lesson.** Don't add a cap, timeout or guard that no app asked for and the precedent doesn't have. This is case 22 applied to agents: what the developer set up runs as set up.
 
 ## 34. A new API for events
@@ -485,7 +485,7 @@ To add a case, copy the template at the end. Write what was proposed fairly: a l
 - **Situation.** Developers call AI models directly and choose which models an app may use.
 - **Proposed.** A `.direct` namespace for the calls, model allowlists as strings such as `'openai:gpt-4o'`, and the AI SDK's provider objects passed straight in.
 - **Why not.** Payload puts its operations on the main object, so a side namespace is a second place to look. Strings get no autocomplete and no validation. Taking one SDK's objects in the config ties FrogBot to that SDK.
-- **Chosen.** AI operations sit on the FrogBot object beside the data operations (`req.frogbot.generateText`). Providers are an array of FrogBot's own provider functions, and model IDs are typed.
+- **Chosen.** AI operations sit on the FrogBot object beside the data operations (`req.frogbot.generateText`). Providers are a map keyed by FrogBot's own provider names (`openai: true` reads the key from the environment), and model IDs are typed.
 - **Lesson.** Operations live on the main object, as the precedent's do. Anything a developer types gets autocomplete, and no vendor's types appear in the config.
 
 ## 53. Tools defined with another library's helper
