@@ -280,14 +280,17 @@ export const misspelledRootSlotsAdmin: RootAdminConfig = {
 expectTypeOf<RootAdminConfig['autoRefresh']>().toEqualTypeOf<boolean | undefined>();
 
 expectTypeOf<RootAdminConfig['autoLogin']>().toEqualTypeOf<
-  | false
-  | { email?: string; password?: string; prefillOnly?: boolean; username?: string }
-  | undefined
+  false | { email?: string; username?: string } | undefined
 >();
 
 export const autoLoginAdmin: RootAdminConfig = {
-  autoLogin: { email: 'dev@example.com', password: 'dev', prefillOnly: true },
+  autoLogin: { email: 'dev@example.com' },
   autoRefresh: true,
+};
+
+export const passwordAutoLoginAdmin: RootAdminConfig = {
+  // @ts-expect-error autoLogin signs in without a password, so it takes none
+  autoLogin: { email: 'dev@example.com', password: 'dev' },
 };
 
 export const misspelledAutoLoginAdmin: RootAdminConfig = {
