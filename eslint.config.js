@@ -286,6 +286,10 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', ...brandBans, ...testSyntaxBans, ...mockBans] },
   },
   {
+    files: ['packages/ui/src/**/*-worklet.js'],
+    languageOptions: { globals: globals.audioWorklet },
+  },
+  {
     files: SPECS,
     ignores: [BROWSER_SPECS],
     plugins: { vitest },

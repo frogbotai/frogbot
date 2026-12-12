@@ -21,6 +21,9 @@ import {
   $createParagraphNode,
   $getSelection,
   $isRangeSelection,
+  BLUR_COMMAND,
+  COMMAND_PRIORITY_LOW,
+  FOCUS_COMMAND,
   FORMAT_TEXT_COMMAND,
   type LexicalEditor,
   type TextFormatType,
@@ -30,6 +33,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -47,6 +51,7 @@ import CodeIcon from '../../../icons/icons/CodeIcon.js';
 import LinkIcon from '../../../icons/icons/LinkIcon.js';
 import ListIcon from '../../../icons/icons/ListIcon.js';
 import SparkleIcon from '../../../icons/icons/SparkleIcon.js';
+import { linkAddress } from './link-address.js';
 
 const baseClass = 'fb-document-toolbar';
 const GAP = 8;
@@ -121,6 +126,14 @@ function setBlock(editor: LexicalEditor, block: (typeof BLOCKS)[number]['block']
   });
 }
 
+function scrollParent(node: HTMLElement): HTMLElement | undefined {
+  for (let current = node.parentElement; current; current = current.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(current).overflowY)) return current;
+  }
+
+  return undefined;
+}
+
 function domRange(root: HTMLElement): Range | undefined {
   const selection = root.ownerDocument.getSelection();
 
@@ -141,9 +154,20 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
   const [dragging, setDragging] = useState(false);
   const [linking, setLinking] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [blurred, setBlurred] = useState(false);
+  const [linkError, setLinkError] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number }>();
   const toolbar = useRef<HTMLDivElement>(null);
   const linkInput = useRef<HTMLInputElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const errorId = useId();
+
+  const keeps = useCallback(
+    (next: EventTarget | null) =>
+      next instanceof Node &&
+      [editor.getRootElement(), toolbar.current, menu.current].some((area) => area?.contains(next)),
+    [editor],
+  );
 
   useEffect(() => {
     if (linking) linkInput.current?.focus();
@@ -158,6 +182,24 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
           setShown(next);
           if (!next) setLinking(false);
         }),
+        editor.registerCommand(
+          BLUR_COMMAND,
+          (event) => {
+            if (!keeps(event.relatedTarget)) setBlurred(true);
+
+            return false;
+          },
+          COMMAND_PRIORITY_LOW,
+        ),
+        editor.registerCommand(
+          FOCUS_COMMAND,
+          () => {
+            setBlurred(false);
+
+            return false;
+          },
+          COMMAND_PRIORITY_LOW,
+        ),
         editor.registerEditableListener((editable) => {
           if (!editable) setShown(undefined);
         }),
@@ -170,7 +212,7 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
           root?.addEventListener('pointerdown', down);
         }),
       ),
-    [editor],
+    [editor, keeps],
   );
 
   useEffect(() => {
@@ -196,14 +238,18 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
 
     const rect = range.getBoundingClientRect();
     const origin = frame.getBoundingClientRect();
-    const above = rect.top - origin.top - node.offsetHeight - GAP;
-    const top = above >= 0 ? above : rect.bottom - origin.top + GAP;
+    const ceiling = Math.max(origin.top, scrollParent(frame)?.getBoundingClientRect().top ?? 0);
+    const fitsAbove = rect.top - node.offsetHeight - GAP >= ceiling;
+    const top = fitsAbove
+      ? rect.top - origin.top - node.offsetHeight - GAP
+      : rect.bottom - origin.top + GAP;
+
     const widest = Math.max(0, frame.clientWidth - node.offsetWidth);
 
     setPosition({ top, left: Math.min(Math.max(0, rect.left - origin.left), widest) });
   }, [editor]);
 
-  const visible = Boolean(shown) && !dragging;
+  const visible = Boolean(shown) && !dragging && !blurred;
 
   useLayoutEffect(() => {
     if (visible && !linking && !menuOpen) place();
@@ -219,12 +265,18 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
   const submitLink = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const url = new FormData(event.currentTarget).get('url');
+    const typed = new FormData(event.currentTarget).get('url');
+    const url = typeof typed === 'string' ? linkAddress(typed) : undefined;
 
-    if (typeof url === 'string' && url.trim()) {
-      editor.dispatchCommand(TOGGLE_LINK_COMMAND, url.trim());
+    if (typeof typed === 'string' && typed.trim() && !url) {
+      setLinkError(true);
+
+      return;
     }
 
+    if (url) editor.dispatchCommand(TOGGLE_LINK_COMMAND, url);
+
+    setLinkError(false);
     setLinking(false);
     editor.focus();
   };
@@ -235,6 +287,9 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
     <div
       aria-label="Formatting"
       className={baseClass}
+      onBlur={(event) => {
+        if (!keeps(event.relatedTarget)) setBlurred(true);
+      }}
       onMouseDown={(event) => {
         if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
       }}
@@ -244,7 +299,7 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
       style={position ? { top: position.top, left: position.left } : undefined}
     >
       {linking ? (
-        <form className={`${baseClass}__link`} onSubmit={submitLink}>
+        <form className={`${baseClass}__link`} noValidate onSubmit={submitLink}>
           <input
             aria-label="Link address"
             ref={linkInput}
@@ -255,11 +310,21 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
 
               event.preventDefault();
               setLinking(false);
+              setLinkError(false);
               editor.focus();
             }}
+            aria-describedby={linkError ? errorId : undefined}
+            aria-invalid={linkError || undefined}
+            onChange={() => setLinkError(false)}
             placeholder="Paste a link"
-            type="url"
+            inputMode="url"
+            type="text"
           />
+          {linkError ? (
+            <span className={`${baseClass}__error`} id={errorId}>
+              Use a web, email or phone link
+            </span>
+          ) : null}
         </form>
       ) : (
         <>
@@ -276,7 +341,11 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
               {blockLabel}
               <ChevronDownIcon aria-hidden size={14} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" onCloseAutoFocus={(event) => event.preventDefault()}>
+            <DropdownMenuContent
+              align="start"
+              ref={menu}
+              onCloseAutoFocus={(event) => event.preventDefault()}
+            >
               {BLOCKS.map(({ block, label }) => (
                 <DropdownMenuItem key={block} onSelect={() => setBlock(editor, block)}>
                   {label}
@@ -302,11 +371,16 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
             aria-label={shown.link ? 'Remove link' : 'Link'}
             aria-pressed={shown.link}
             className={`${baseClass}__button fb-slide-up-1`}
-            onClick={() =>
-              shown.link
-                ? run(() => editor.dispatchCommand(TOGGLE_LINK_COMMAND, null))()
-                : setLinking(true)
-            }
+            onClick={() => {
+              if (shown.link) {
+                run(() => editor.dispatchCommand(TOGGLE_LINK_COMMAND, null))();
+
+                return;
+              }
+
+              setLinkError(false);
+              setLinking(true);
+            }}
             title={shown.link ? 'Remove link' : 'Link'}
             type="button"
           >

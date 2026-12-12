@@ -18,6 +18,7 @@ import { CHAT_ARTIFACTS_SLUG } from '../artifacts/collection.js';
 import { withArtifactContentStorage } from '../artifacts/contentStorage.js';
 import { withArtifactRevisionClaims } from '../artifacts/revisionClaim.js';
 import { collectArtifactKinds } from '../artifacts/sanitize.js';
+import { localSignInEndpoint } from '../auth/localSignIn.js';
 import { buildManifestEndpoint } from '../chat/manifest.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
 import { sanitizeCollection } from '../collections/config/sanitize.js';
@@ -239,6 +240,7 @@ export function buildPayloadConfig({
     ...(Array.isArray(userEndpoints) ? (config.endpoints ?? []) : []),
     buildManifestEndpoint(),
     ...appIconEndpoints(),
+    localSignInEndpoint,
     ...agentEndpoints,
     ...internalEndpoints,
   ];
@@ -288,7 +290,7 @@ export function buildPayloadConfig({
 
   const { admin } = config;
   const settings = sanitizeSettings(config.settings);
-  const { dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
+  const { autoLogin = {}, dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
 
   validateWeekStartsOn(weekStartsOn);
   const adaptedDashboard = dashboard ? wrapDashboard(dashboard, attachFrogBot) : undefined;
@@ -352,8 +354,11 @@ export function buildPayloadConfig({
     },
   };
 
+  out.custom = { ...out.custom, frogbot: { ...out.custom?.frogbot, autoLogin } };
+
   out.admin = {
     ...adminRest,
+    autoLogin: false,
     avatar: adminRest.avatar ?? 'default',
     ...(livePreview ? { livePreview: wrapLivePreview(livePreview, attachFrogBot) } : {}),
     ...(adaptedDashboard ? { dashboard: adaptedDashboard } : {}),
@@ -364,6 +369,14 @@ export function buildPayloadConfig({
             actions: [
               ...(admin?.components?.actions ?? []),
               '@frogbotai/ui/admin/rsc#CollectionViewActions',
+            ],
+          }
+        : {}),
+      ...(autoLogin !== false
+        ? {
+            beforeLogin: [
+              '@frogbotai/ui/admin/rsc#LocalSignIn',
+              ...(admin?.components?.beforeLogin ?? []),
             ],
           }
         : {}),
