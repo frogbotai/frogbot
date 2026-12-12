@@ -481,6 +481,7 @@ const testProjects = [
       'boxSizing.browser.spec.ts',
       'composerInsert.browser.spec.ts',
       'composerSize.browser.spec.ts',
+      'dictation.browser.spec.ts',
       'generalPicker.browser.spec.ts',
       'iconGeometry.browser.spec.ts',
       'listControls.browser.spec.ts',

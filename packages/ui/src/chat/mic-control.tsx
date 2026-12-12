@@ -1,25 +1,32 @@
 'use client';
 
-import { useEffect } from 'react';
+import { use, useEffect } from 'react';
 
 import { Tooltip } from '../components/tooltip.js';
 import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import MicIcon from '../icons/icons/MicIcon.js';
+import { ComposerDictationContext } from './composer/context.js';
 import { useChatProvider } from './provider.js';
-import { useTranscription } from './use-transcription.js';
+import { type TranscriptionUpdate, useMic } from './use-transcription.js';
 
 export function MicControl({
   onText,
   onWaveformChange,
 }: {
-  onText: (text: string) => void;
+  /** Each update is the whole dictation so far: show it in place of the last one. */
+  onText: (update: TranscriptionUpdate) => void;
   onWaveformChange?: (audioData: Float32Array | null | undefined) => void;
 }) {
   const provider = useChatProvider();
-  const adapter = provider?.manifest?.transcribe ? provider.adapter : undefined;
-  const transcription = useTranscription({
+  const dictate = provider?.adapter.dictate;
+  const transcribe = provider?.manifest?.transcribe ? provider.adapter.transcribe : undefined;
+  const dictation = use(ComposerDictationContext);
+  const transcription = useMic({
+    dictate,
+    onClose: dictation?.close,
+    onOpen: dictation?.open,
     onText,
-    transcribe: async (file) => (await adapter?.transcribe?.(file)) ?? '',
+    transcribe,
   });
 
   useEffect(() => {
@@ -27,7 +34,7 @@ export function MicControl({
   }, [onWaveformChange, transcription.audioData, transcription.status]);
 
   useEffect(() => () => onWaveformChange?.(undefined), [onWaveformChange]);
-  if (!adapter?.transcribe || !transcription.canRecord) return null;
+  if ((!dictate && !transcribe) || !transcription.canRecord) return null;
   const recording = transcription.status === 'recording';
   const transcribing = transcription.status === 'transcribing';
 
