@@ -4,7 +4,7 @@
 
 An app for a small studio that does client work: projects, tasks, meetings, clients and contacts,
 deals, time, invoices and playbooks, each on the view that suits it, with roles, a Drive, comments,
-notifications and a chat. A **Load sample records** button fills it with the work of Pondside
+notifications and an assistant that knows the studio's work. A **Load sample records** button fills it with the work of Pondside
 Studio. It runs on SQLite, PostgreSQL or MongoDB. No Docker is required.
 
 <!-- /ai -->
@@ -79,6 +79,33 @@ Three rules run by themselves. Change them in `src/hooks/rules.ts` and `src/jobs
 
 Click a task to open it in the side panel, with **Mark complete**, subtasks, attachments, and
 **Comments** and **Activity** tabs.
+
+<!-- ai -->
+
+## The assistant
+
+The chat opens on the **Assistant**. It answers from the studio's records and does the everyday jobs
+with the signed-in person's own access, so a member never sees deal or invoice money through it.
+
+| Ask                                            | Tool              | Who              |
+| ---------------------------------------------- | ----------------- | ---------------- |
+| "What's on my plate this week?"                | `my_week`         | Everyone         |
+| "How is the Freight portal going?"             | `project_summary` | Everyone         |
+| "Add a task to the website project for Friday" | `create_task`     | Everyone         |
+| "Log 2 hours on the website project"           | `log_time`        | Everyone         |
+| "Draft an invoice for Kestrel Freight"         | `draft_invoice`   | Admins, managers |
+
+- `draft_invoice` bills unbilled, billable time at the client's **Hourly rate**, and asks you to
+  approve the client, hours and total first.
+- It searches playbooks, tasks and clients, and a cited record opens beside the chat.
+- It remembers. Everyone reads the studio's shared memories; only admins and managers change them.
+  The sample records add three.
+- Set `BRAVE_API_KEY` in `.env` to add deep research on the web.
+- **API keys** and MCP are on, so Claude Code or another MCP client can work with the app's records.
+
+The agent is in `src/agents/assistant.ts` and its tools in `src/agents/tools/`.
+
+<!-- /ai -->
 
 ## Sample records
 

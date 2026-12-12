@@ -22,7 +22,7 @@ import { type Person, TEAMMATES } from './people';
 import { PROJECTS } from './projects';
 import { richText } from './richText';
 import { OVERDUE_TASK, TASKS } from './tasks';
-import { PLAYBOOKS, UPDATES } from './team';
+import { MEMORIES, PLAYBOOKS, UPDATES } from './team';
 
 /** The collections the sample records fill. Loading only runs while all of them are empty. */
 export const SAMPLE_COLLECTIONS = [
@@ -400,6 +400,20 @@ async function addSample({
     },
     actors: { theo: people.get('theo'), priya: people.get('priya') },
   });
+
+  await addMemories({ req });
+}
+
+/**
+ * The studio-wide facts, when the app keeps memories (`--ai none` turns memory off). Saving the
+ * same text twice updates the memory, so a retry after a failed load adds no duplicates.
+ */
+async function addMemories({ req }: { req: FrogBotRequest }) {
+  if (!req.frogbot.config.memory) return;
+
+  for (const text of MEMORIES) {
+    await req.frogbot.memory.save({ scope: 'team', req, text, pinned: true });
+  }
 }
 
 /**

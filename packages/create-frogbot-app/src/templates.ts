@@ -30,7 +30,7 @@ export const TEMPLATES: TemplateRegistryEntry[] = [
     supportedDatabases: ['sqlite', 'postgres', 'mongodb'],
   },
   {
-    aiPaths: [],
+    aiPaths: ['src/agents'],
     defaultDatabase: 'sqlite',
     description:
       "A client-services studio's app: projects, tasks, meetings, clients, deals, time, invoices and playbooks, on every kind of view, with sample records.",

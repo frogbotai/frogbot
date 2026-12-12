@@ -148,6 +148,16 @@ describe('agency template sample records', () => {
     }
   });
 
+  it('saves the three studio-wide facts as pinned team memories', async () => {
+    await signUp();
+    await seed({ req: await booted.frogbot.createRequest(), today });
+
+    const { docs } = await booted.frogbot.memory.list({ scope: 'team' });
+
+    expect(docs).toHaveLength(3);
+    expect(docs.every((memory) => memory.pinned)).toBe(true);
+  });
+
   it('dates every record from today, so two runs a day apart shift by exactly a day', async () => {
     await signUp();
     await seed({ req: await booted.frogbot.createRequest(), today });

@@ -1,18 +1,25 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
+import { createBraveSearch } from '@frogbotai/piece-brave-search';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
+import { apiKeysPlugin } from '@frogbotai/plugin-api-keys';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { commentsPlugin } from '@frogbotai/plugin-comments';
+import { deepResearchPlugin } from '@frogbotai/plugin-deep-research';
 import { dojo } from '@frogbotai/plugin-dojo';
 import { drivePlugin } from '@frogbotai/plugin-drive';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
+import { mcpPlugin } from '@frogbotai/plugin-mcp';
 import { notificationsPlugin } from '@frogbotai/plugin-notifications';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import { general } from 'frogbot/agents';
+import { databaseMemory } from 'frogbot/memory';
 import { todoTools } from 'frogbot/tools';
 
+import { assistant } from './agents/assistant';
+import { memoryAccess } from './agents/memory';
 import { Clients } from './collections/Clients';
 import { Contacts } from './collections/Contacts';
 import { Deals } from './collections/Deals';
@@ -70,7 +77,8 @@ const config: FrogBotConfig = {
     },
     dashboard: { widgets: homeWidgets, defaultLayout: homeLayout },
   },
-  agents: [general()],
+  agents: [assistant, general()],
+  memory: databaseMemory({ access: memoryAccess }),
   plugins: [
     aiPolicyPlugin(),
     dojo(),
@@ -80,6 +88,16 @@ const config: FrogBotConfig = {
     notificationsPlugin(),
     drivePlugin(),
     importExportPlugin(importExport),
+    apiKeysPlugin(),
+    mcpPlugin(),
+    deepResearchPlugin({
+      search: createBraveSearch(
+        process.env.BRAVE_API_KEY
+          ? { auth: { apiKey: process.env.BRAVE_API_KEY } }
+          : undefined,
+      ).searchWeb,
+      agents: process.env.BRAVE_API_KEY ? undefined : [],
+    }),
   ],
   upload: { transformers: [sharpTransformer()] },
 };
