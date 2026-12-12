@@ -71,7 +71,7 @@ admin: {
 }
 ```
 
-`NavSection` gives each section a title, collapsible body, and scrolling content. Its collapsed state is saved for the current user under `frogbot-nav-section:{id}` and restored on reload. Give every section a stable, unique `id`.
+`NavSection` gives each section a title, collapsible body, and scrolling content. Its collapsed state is saved for the current user under `frogbot-nav-section:{id}`, and the admin reads it on the server, so a collapsed section renders collapsed from the first frame. Give every section a stable, unique `id`.
 
 ## Agents section
 

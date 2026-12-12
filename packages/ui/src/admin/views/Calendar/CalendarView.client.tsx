@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  RelationshipProvider,
   useConfig,
   usePathname,
   useRouter,
@@ -25,6 +24,7 @@ import {
 import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getPath, setPath } from '../cells.js';
 import { type Translate, useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';

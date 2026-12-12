@@ -35,7 +35,9 @@ const RESERVED = ['share', 'owner', 'viewers', 'editors', 'everyone'];
 const FILE_RESERVED = ['name', 'sha256', 'text'];
 
 function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
-  return async ({ req, id, data }) => {
+  return async ({ req, id, data, doc }) => {
+    if (doc?.deletedAt) return false;
+
     if (!runtime.canShare) return true;
 
     if (id !== undefined) return runtime.canShare({ req, item: { kind, id } });
