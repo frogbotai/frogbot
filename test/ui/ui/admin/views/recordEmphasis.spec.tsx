@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(`packages/ui/src/admin/${path}`, 'utf8');
 
-/** The declarations of the first rule whose selector list contains `selector`. */
 function rule(css: string, selector: string) {
   const start = css.indexOf(selector);
   if (start < 0) throw new Error(`No rule for ${selector}`);
