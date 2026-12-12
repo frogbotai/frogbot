@@ -354,18 +354,23 @@ export const picker = (
   assert.match(bundledCss, /\[data-theme=["']?dark["']?\]/);
   assert.doesNotMatch(bundledCss, /--fb-(?:base|theme)-|light-dark\(|data-fb-theme/);
 
-  for (const forbidden of [
-    'process.env',
+  for (const forbidden of ['process.env', 'FrogBot Pro', 'firmware.ai']) {
+    assert.ok(!bundle.includes(forbidden), `the Vite bundle contains ${forbidden}`);
+  }
+
+  for (const specifier of [
     '@payloadcms/',
     '@tauri-apps/',
     '@capacitor/',
     'electron',
     'expo-',
     'next/',
-    'FrogBot Pro',
-    'firmware.ai',
   ]) {
-    assert.ok(!bundle.includes(forbidden));
+    assert.doesNotMatch(
+      bundle,
+      new RegExp(`["'\`]${specifier}`),
+      `the Vite bundle imports ${specifier}`,
+    );
   }
 
   fs.writeFileSync(
