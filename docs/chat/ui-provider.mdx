@@ -151,19 +151,22 @@ const adapter: ChatPlatformAdapter = {
 }
 ```
 
-A cloud speech service takes the audio from `stream`. Most streaming services want raw PCM rather than a compressed clip, and `pcmChunks(stream, { sampleRate })` from `@frogbotai/ui/chat` gives it: mono 16-bit little-endian samples at `sampleRate`, in chunks of 100 ms. It ends once the microphone stops and it has handed over the last audio, so a loop over it needs no `signal`:
+A cloud speech service takes the audio from `stream`. Most streaming services want raw PCM rather than a compressed clip, and `pcmChunks(stream, { sampleRate })` from `@frogbotai/ui/chat` gives it: mono 16-bit little-endian samples at `sampleRate`, in chunks of 100 ms. It starts capturing when you call it and holds the chunks until you read them, so call it before the socket opens: what the person says while it connects isn't lost. It ends once the microphone stops and it has handed over the last audio, so a loop over it needs no `signal`:
 
 ```ts
-import { type ChatPlatformAdapter, pcmChunks } from '@frogbotai/ui/chat'
+import { type ChatPlatformAdapter, pcmChunks, preparePcmChunks } from '@frogbotai/ui/chat'
+
+void preparePcmChunks({ sampleRate: 16000 })
 
 const adapter: ChatPlatformAdapter = {
   ...createRestChatAdapter(),
   dictate: ({ stream, onText }) =>
     new Promise((resolve, reject) => {
+      const audio = pcmChunks(stream, { sampleRate: 16000 })
       const socket = new WebSocket('wss://speech.example.com/stream?sample_rate=16000')
 
       const send = async () => {
-        for await (const chunk of pcmChunks(stream, { sampleRate: 16000 })) socket.send(chunk)
+        for await (const chunk of audio) socket.send(chunk)
 
         socket.send(JSON.stringify({ type: 'end' }))
       }
@@ -180,7 +183,7 @@ const adapter: ChatPlatformAdapter = {
 }
 ```
 
-Keep the service's credentials on your server, for example by having it sign a short-lived socket URL. `pcmChunks` converts the audio in an `AudioWorklet` loaded from its own file, `pcm-worklet.js`, next to it in the package, so a strict Content Security Policy, such as a browser extension's, allows it. Bundlers that handle `new URL('./file', import.meta.url)`, as Next.js does, copy that file into the build.
+Keep the service's credentials on your server, for example by having it sign a short-lived socket URL. `pcmChunks` converts the audio in an `AudioWorklet` loaded from its own file, `pcm-worklet.js`, next to it in the package, so a strict Content Security Policy, such as a browser extension's, allows it. It loads once per sample rate and stays loaded, suspended between dictations; `preparePcmChunks({ sampleRate })` loads it ahead of time, so the first dictation starts at once too. Bundlers that handle `new URL('./file', import.meta.url)`, as Next.js does, copy that file into the build.
 
 Adapters report failures the UI recovers from as a `ChatAdapterError`, exported from `@frogbotai/ui/chat`, with a `code`:
 

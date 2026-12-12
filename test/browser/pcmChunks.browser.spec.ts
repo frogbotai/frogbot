@@ -7,7 +7,7 @@ test.use({
   permissions: ['microphone'],
 });
 
-test('pcmChunks streams 16 kHz PCM from the bundled worklet and ends when the mic stops', async ({
+test('pcmChunks streams 16 kHz PCM from the bundled worklet, ends when the mic stops, and records again on the reused context', async ({
   page,
 }) => {
   await page.goto('/pcm-chunks');
@@ -17,17 +17,15 @@ test('pcmChunks streams 16 kHz PCM from the bundled worklet and ends when the mi
 
   await expect(output).not.toBeEmpty({ timeout: 15_000 });
 
-  const result: { sizes?: number[]; peak?: number; error?: string } = JSON.parse(
-    await output.innerText(),
-  );
+  const runs: { sizes: number[]; peak: number }[] = JSON.parse(await output.innerText());
 
-  expect(result.error).toBeUndefined();
+  expect(runs).toHaveLength(2);
 
-  const sizes = result.sizes ?? [];
-
-  expect(sizes.slice(0, -1).every((size) => size === 3200)).toBe(true);
-  expect(sizes.length).toBeGreaterThan(1);
-  expect(sizes.length).toBeLessThanOrEqual(32);
-  expect(sizes.every((size) => size > 0 && size <= 3200 && size % 2 === 0)).toBe(true);
-  expect(result.peak).toBeGreaterThan(1000);
+  for (const { sizes, peak } of runs) {
+    expect(sizes.slice(0, -1).every((size) => size === 3200)).toBe(true);
+    expect(sizes.length).toBeGreaterThan(1);
+    expect(sizes.length).toBeLessThanOrEqual(32);
+    expect(sizes.every((size) => size > 0 && size <= 3200 && size % 2 === 0)).toBe(true);
+    expect(peak).toBeGreaterThan(1000);
+  }
 });

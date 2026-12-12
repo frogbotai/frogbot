@@ -1,7 +1,7 @@
 'use client';
 
-import { pcmChunks } from '@frogbotai/ui/chat';
-import { useState } from 'react';
+import { pcmChunks, preparePcmChunks } from '@frogbotai/ui/chat';
+import { useEffect, useState } from 'react';
 
 const MAX_CHUNKS = 30;
 
@@ -27,15 +27,21 @@ const record = async () => {
   return { sizes, peak };
 };
 
+const recordTwice = async () => [await record(), await record()];
+
 export default function PcmChunksPage() {
   const [result, setResult] = useState('');
+
+  useEffect(() => {
+    void preparePcmChunks({ sampleRate: 16000 });
+  }, []);
 
   return (
     <main>
       <button
         type="button"
         onClick={() =>
-          void record().then(
+          void recordTwice().then(
             (value) => setResult(JSON.stringify(value)),
             (error: Error) => setResult(JSON.stringify({ error: error.message })),
           )
