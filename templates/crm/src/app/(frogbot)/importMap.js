@@ -27,6 +27,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_54ba8335448b80c9678012348095
 import { ExportListMenuItem as ExportListMenuItem_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { ImportListMenuItem as ImportListMenuItem_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { LLMInstructionsMenuItem as LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
+import { CollectionIcon as CollectionIcon_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ListView as ListView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { GalleryView as GalleryView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { BoardView as BoardView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -54,7 +55,6 @@ import { ImportPreview as ImportPreview_4174734ae0c0aa7fd57002a832979351 } from 
 import { ImportSaveButton as ImportSaveButton_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { MentionFeatureClient as MentionFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { ChatView as ChatView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
-import { FolderIcon as FolderIcon_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { LLMInstructionsDescription as LLMInstructionsDescription_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { FixedToolbarFeatureClient as FixedToolbarFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { LLMInstructionsCell as LLMInstructionsCell_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -145,6 +145,8 @@ export const importMap = {
     ImportListMenuItem_4174734ae0c0aa7fd57002a832979351,
   '@frogbotai/ui/admin#LLMInstructionsMenuItem':
     LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4,
+  '@frogbotai/ui/admin/rsc#CollectionIcon':
+    CollectionIcon_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#ListView': ListView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#GalleryView':
     GalleryView_a9b31afd548db1251f21130da6e46588,
@@ -194,7 +196,6 @@ export const importMap = {
   '@frogbotai/richtext-lexical/client#MentionFeatureClient':
     MentionFeatureClient_54ba8335448b80c9678012348095a8b7,
   '@frogbotai/ui/admin/rsc#ChatView': ChatView_a9b31afd548db1251f21130da6e46588,
-  '@frogbotai/ui/admin#FolderIcon': FolderIcon_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#LLMInstructionsDescription':
     LLMInstructionsDescription_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/richtext-lexical/client#FixedToolbarFeatureClient':
