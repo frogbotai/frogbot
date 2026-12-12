@@ -132,6 +132,19 @@ describe('AvatarField', () => {
     expect(setValue).not.toHaveBeenCalled();
   });
 
+  it('refuses a file that is not an image without uploading it', async () => {
+    render(<AvatarField {...props} />);
+
+    fireEvent.change(screen.getByLabelText('Upload photo'), {
+      target: { files: [new File(['plain text'], 'notes.txt', { type: 'text/plain' })] },
+    });
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pick an image file.'));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(setValue).not.toHaveBeenCalled();
+  });
+
   it('Remove clears the field', () => {
     setForm(12, '/api/files/file/ana.jpg');
     render(<AvatarField {...props} />);
