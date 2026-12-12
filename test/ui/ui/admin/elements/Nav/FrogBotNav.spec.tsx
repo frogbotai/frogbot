@@ -494,6 +494,7 @@ describe('FrogBotNav', () => {
     render(await FrogBotNav(navProps));
 
     const client = navClient.mock.calls[0]?.[0] as NavClientProps & {
+      initialOpen?: boolean;
       initialPreferences?: Record<string, unknown>;
     };
 
