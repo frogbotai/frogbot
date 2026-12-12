@@ -10,6 +10,7 @@ import { getFieldKind, isEmptyKindValue } from '../kind.js';
 import { hasOptionColors } from '../optionColor.js';
 import { OptionPills } from '../OptionPills/index.client.js';
 import { RecordDateCell } from '../RecordDate/index.client.js';
+import { RelationshipCell } from '../RelationshipCell/index.client.js';
 import { kindCells } from './kindCells.js';
 import { resolveVirtualSource } from './resolveVirtualSource.js';
 
@@ -20,6 +21,20 @@ function isEmptyValue(value: unknown): boolean {
     value === '' ||
     (Array.isArray(value) && value.length === 0)
   );
+}
+
+function isRelationshipCell({
+  field,
+  getEntityConfig,
+}: {
+  field: ClientField;
+  getEntityConfig: ReturnType<typeof useConfig>['getEntityConfig'];
+}): boolean {
+  if (field.type === 'join' || field.type === 'upload') return true;
+  if (field.type !== 'relationship') return false;
+  if (typeof field.relationTo !== 'string') return true;
+
+  return !getEntityConfig({ collectionSlug: field.relationTo })?.hierarchy;
 }
 
 function renderFromSource({
@@ -95,6 +110,10 @@ export function FieldCell(props: DefaultCellComponentProps) {
     !isEmptyValue(cellData)
   ) {
     return <OptionPills {...props} cellData={cellData} />;
+  }
+
+  if (isRelationshipCell({ field, getEntityConfig })) {
+    return <RelationshipCell {...props} cellData={cellData} />;
   }
 
   return <DefaultCell {...props} cellData={cellData} />;

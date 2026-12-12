@@ -46,7 +46,7 @@ Save this as `collections/Users.ts` and add `Users` to your root `collections`.
 
 The Google piece requests `openid`, `https://www.googleapis.com/auth/userinfo.email`, and `https://www.googleapis.com/auth/userinfo.profile`. It has no product actions or product scopes. Its account lookup uses Google's userinfo endpoint and only supplies `account.email` for a provider-verified email.
 
-The admin login page automatically renders methods from the collection selected by `admin.user`. With multiple auth collections, set `admin.user` explicitly. You can reuse the same Google instance in another collection's `auth.signIn`; each collection has its own routes and local users.
+The admin login page automatically renders methods from the collection selected by `admin.user`, each with its provider's mark: Google's "G" here, and Okta's sunburst, GitHub's Octocat and so on for the other built-in pieces. With multiple auth collections, set `admin.user` explicitly. You can reuse the same Google instance in another collection's `auth.signIn`; each collection has its own routes and local users.
 
 ### The first user
 
@@ -122,6 +122,7 @@ To start sign-in from the Okta dashboard, set the app's **Initiate login URI** t
 | `oauth` | `{ clientId: string; clientSecret: string }` | Required | Your Okta app integration's client credentials. |
 | `slug` | `string` | `'okta'` | Instance slug used in the sign-in routes. |
 | `label` | `string` | `'Okta'` | Button text after "Continue with". |
+| `icon` | `AdminIcon` | `'brand-okta'` | The button's icon: a built-in name such as `'key-round'`, or a component path such as `'./src/components/AcmeMark#AcmeMark'`, following the [icon rules](/admin/admin-navigation#collection-icons-and-placement). An unknown built-in name stops startup. |
 | `claims` | `string[]` | `[]` | Claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`, from the ID token or userinfo. On the org authorization server, `groups` also requests the `groups` scope. See [Pass groups to beforeSignIn](#pass-groups-to-beforesignin). |
 | `groupsClaim` | `string` | `'groups'` | The Okta claim read as `groups` when `claims` lists `groups`, for a groups claim you named otherwise. |
 | `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, such as `['groups']` on a custom authorization server that has a `groups` scope. |
@@ -183,6 +184,7 @@ createOidc({
 | `oauth` | `{ clientId: string; clientSecret: string }` | Required | Your provider app's client credentials. |
 | `slug` | `string` | `'oidc'` | Instance slug used in the sign-in routes. Set one per provider to add several. |
 | `label` | `string` | `'SSO'` | Button text after "Continue with". |
+| `icon` | `AdminIcon` | None | The button's icon, such as `'key-round'` or your provider's logo as a component path. Without it the button has no icon. |
 | `trustEmail` | `boolean` | `false` | Accept an email when the provider sends no `email_verified` claim. An email marked unverified is still refused. |
 | `claims` | `string[]` | `[]` | Claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`, from the ID token or userinfo. A sign-in that lacks a listed claim is refused, naming it. No scope is added on its own. |
 | `groupsClaim` | `string` | `'groups'` | The provider claim read as `groups` when `claims` lists `groups`, such as an Auth0 namespaced claim or Entra ID app roles (`roles`). It gets the same checks as `groups`. |

@@ -116,6 +116,7 @@ export function defineSalesforce(settings: SalesforceSettings = {}) {
   return definePiece({
     slug: 'salesforce',
     label: 'Salesforce',
+    icon: 'brand-salesforce',
     admin: {
       description:
         'Query, import, create and update Salesforce records, run reports, and react to record changes',

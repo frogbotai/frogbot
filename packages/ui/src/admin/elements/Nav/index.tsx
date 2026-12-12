@@ -8,6 +8,7 @@ import { Fragment, type ReactNode } from 'react';
 import FolderIcon from '../../../icons/icons/FolderIcon.js';
 import SettingIcon from '../../../icons/icons/SettingIcon.js';
 import TileIcon from '../../../icons/icons/TileIcon.js';
+import { NAV_SECTION_PREFERENCE_PREFIX } from '../../../nav/navSectionPreference.js';
 import {
   getSettingsCollections,
   getSettingsEntries,
@@ -21,27 +22,44 @@ import { FrogBotNavClient, FrogBotSettingsNavClient } from './index.client.js';
 import { renderNavIcon } from './renderNavIcon.js';
 import { resolveNavItems } from './resolveNavItems.js';
 
-async function getNavPreferences(
-  req?: PayloadRequest,
-): Promise<(NavPreferences & { width?: number | null }) | null> {
-  if (!req?.user?.collection) return null;
+type SavedNavPreferences = {
+  nav: (NavPreferences & { width?: number | null }) | null;
+  sections: Record<string, unknown>;
+};
+
+async function getNavPreferences(req?: PayloadRequest): Promise<SavedNavPreferences> {
+  const saved: SavedNavPreferences = { nav: null, sections: {} };
+
+  if (!req?.user?.collection) return saved;
+
   const result = await req.payload.find({
     collection: 'payload-preferences',
     depth: 0,
-    limit: 1,
     overrideAccess: true,
     pagination: false,
     req,
     where: {
       and: [
-        { key: { equals: PREFERENCE_KEYS.NAV } },
+        {
+          or: [
+            { key: { equals: PREFERENCE_KEYS.NAV } },
+            { key: { like: NAV_SECTION_PREFERENCE_PREFIX } },
+          ],
+        },
         { 'user.relationTo': { equals: req.user.collection } },
         { 'user.value': { equals: req.user.id } },
       ],
     },
   });
 
-  return result.docs[0]?.value as (NavPreferences & { width?: number | null }) | null;
+  for (const { key, value } of result.docs) {
+    if (key === PREFERENCE_KEYS.NAV) saved.nav = value as SavedNavPreferences['nav'];
+    else if (typeof key === 'string' && key.startsWith(NAV_SECTION_PREFERENCE_PREFIX)) {
+      saved.sections[key] = value;
+    }
+  }
+
+  return saved;
 }
 
 export type FrogBotNavProps = {
@@ -200,8 +218,8 @@ export async function FrogBotNav(props: FrogBotNavProps) {
         chatDetail={chatDetail}
         accountHref={settings.accountHref}
         backHref={settings.backHref}
-        initialOpen={navPreferences?.open}
-        initialWidth={navPreferences?.width ?? undefined}
+        initialOpen={navPreferences.nav?.open}
+        initialWidth={navPreferences.nav?.width ?? undefined}
         items={settings.items.map(({ href, icon, kind, label }) => ({
           href,
           icon:
@@ -272,8 +290,9 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       beforeNavLinks={beforeNavLinks}
       beforeSidebarClose={renderMany(shellComponents.beforeSidebarClose, 'before-sidebar-close')}
       homePath={homePath}
-      initialOpen={navPreferences?.open}
-      initialWidth={navPreferences?.width ?? undefined}
+      initialOpen={navPreferences.nav?.open}
+      initialWidth={navPreferences.nav?.width ?? undefined}
+      initialPreferences={navPreferences.sections}
       items={configuredItems}
       logo={logo}
       palette={palette}

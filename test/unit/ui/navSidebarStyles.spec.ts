@@ -8,7 +8,6 @@ const uiSource = resolve(import.meta.dirname, '../../../packages/ui/src');
 const read = (file: string) =>
   readFileSync(join(uiSource, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** The declarations of every rule whose selector list is exactly `selector`. */
 function declarations(css: string, selector: string): Map<string, string> {
   const bodies = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, prelude]) => prelude.replace(/\s+/g, ' ').trim() === selector)

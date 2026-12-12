@@ -374,6 +374,8 @@ export type { AutonumberFieldArgs } from './fields/baseFields/autonumber/index.j
 export { autonumberField } from './fields/baseFields/autonumber/index.js';
 export type { AutonumberKeyFieldArgs } from './fields/baseFields/autonumber/key.js';
 export { autonumberKeyField } from './fields/baseFields/autonumber/key.js';
+export type { AvatarFieldArgs } from './fields/baseFields/avatar/index.js';
+export { avatarField } from './fields/baseFields/avatar/index.js';
 export type { BarcodeFieldArgs } from './fields/baseFields/barcode/index.js';
 export { barcodeField } from './fields/baseFields/barcode/index.js';
 export type { ColorFieldArgs } from './fields/baseFields/color/index.js';

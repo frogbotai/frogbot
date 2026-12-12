@@ -52,6 +52,10 @@ vi.mock('@payloadcms/ui', () => {
   };
 });
 
+vi.mock('../../../../../packages/ui/src/admin/fields/RelationshipCell/provider.client.js', () => ({
+  RelationshipProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
 vi.mock('../../../../../packages/ui/src/admin/views/CollectionViewFrame.client.js', () => ({
   CollectionViewFrame: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));

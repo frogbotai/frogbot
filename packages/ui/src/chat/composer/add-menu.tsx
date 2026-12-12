@@ -12,7 +12,7 @@ import {
 import AttachmentIcon from '../../icons/icons/AttachmentIcon.js';
 import PlusSignIcon from '../../icons/icons/PlusSignIcon.js';
 import TerminalIcon from '../../icons/icons/TerminalIcon.js';
-import { useComposer } from './controls.js';
+import { useComposer, usePromptFocus } from './controls.js';
 
 export type ComposerAddMenuProps = {
   /** Items after "Add files or photos" and "Slash commands", such as `ComposerMenuItem`s. */
@@ -28,7 +28,7 @@ export function ComposerAddMenu({ children }: ComposerAddMenuProps) {
   const { addFiles: onFiles, disabled, openCommands: onCommands } = useComposer();
   const items = Children.toArray(children);
   const input = useRef<HTMLInputElement>(null);
-  const keepFocus = useRef(false);
+  const promptFocus = usePromptFocus();
 
   if (!onFiles && !onCommands && items.length === 0) return null;
 
@@ -70,17 +70,22 @@ export function ComposerAddMenu({ children }: ComposerAddMenuProps) {
   return (
     <>
       {fileInput}
-      <DropdownMenu>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) promptFocus.requested = false;
+        }}
+      >
         <DropdownMenuTrigger asChild>{trigger('Add files and more')}</DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
           side="top"
           className="fb-composer-add__content"
           onCloseAutoFocus={(event) => {
-            if (!keepFocus.current) return;
+            if (!promptFocus.requested) return;
 
-            keepFocus.current = false;
+            promptFocus.requested = false;
             event.preventDefault();
+            promptFocus.focus();
           }}
         >
           {onFiles && (
@@ -90,12 +95,7 @@ export function ComposerAddMenu({ children }: ComposerAddMenuProps) {
             </DropdownMenuItem>
           )}
           {onCommands && (
-            <DropdownMenuItem
-              onSelect={() => {
-                keepFocus.current = true;
-                onCommands();
-              }}
-            >
+            <DropdownMenuItem onSelect={onCommands}>
               <TerminalIcon />
               Slash commands
             </DropdownMenuItem>

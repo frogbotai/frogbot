@@ -5,6 +5,7 @@ import { isUserMenuSettingsGroup } from 'payload/shared';
 import { isIconComponent } from '../../admin/icons.js';
 import { isNavLink } from '../../admin/navItems.js';
 import type { RootAdminComponents, SettingsEntry } from '../../admin/types.js';
+import { signInMethods } from '../../config/rewriteComponentPaths.js';
 import type { AddToImportMap, Imports, InternalImportMap } from './index.js';
 import { iterateCollections } from './iterateCollections.js';
 import { iterateGlobals } from './iterateGlobals.js';
@@ -30,6 +31,12 @@ export function iterateConfig({
     importMap,
     imports,
   });
+
+  for (const collection of config.collections) {
+    for (const { icon } of signInMethods(collection)) {
+      if (icon && isIconComponent(icon)) addToImportMap(icon);
+    }
+  }
 
   iterateGlobals({
     addToImportMap,

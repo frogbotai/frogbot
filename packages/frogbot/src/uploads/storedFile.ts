@@ -6,6 +6,7 @@ import { getFileByPath } from 'payload';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { isMissingFileHandler } from './missingFile.js';
 
 export type StoredCollection = {
   slug: string;
@@ -50,7 +51,9 @@ export function storedFileReader({
   let handlerReq: Promise<FrogBotRequest> | undefined;
 
   const readFile: StoredFileReader = async (doc) => {
-    const handlers = collection.upload.handlers ?? [];
+    const handlers = (collection.upload.handlers ?? []).filter(
+      (handler) => !isMissingFileHandler(handler),
+    );
 
     if (handlers.length > 0) {
       handlerReq ??= req.frogbot.createRequest({ user: req.user, context: req.context });

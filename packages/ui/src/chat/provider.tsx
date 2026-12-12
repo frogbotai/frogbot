@@ -37,6 +37,10 @@ export type ChatProviderValue = {
   dataRenderers: readonly DataRenderer[];
   commands?: readonly ComposerCommand[];
   mentionSources?: readonly MentionSource[];
+  /**
+   * The composer's editor features. A list replaces the defaults, and the last feature with a key
+   * wins: spread `defaultComposerFeatures` to add one, `[...defaultComposerFeatures, tabs]`.
+   */
   composerFeatures?: readonly ComposerFeature[];
   composerHistory?: ComposerHistoryStorage;
   detail?: ChatDetail;
@@ -80,6 +84,10 @@ export function ChatProvider({
   artifactKinds?: ArtifactKinds;
   children: ReactNode;
   commands?: readonly ComposerCommand[];
+  /**
+   * The composer's editor features. A list replaces the defaults, and the last feature with a key
+   * wins: spread `defaultComposerFeatures` to add one, `[...defaultComposerFeatures, tabs]`.
+   */
   composerFeatures?: readonly ComposerFeature[];
   composerHistory?: ComposerHistoryStorage;
   dataRenderers?: readonly DataRenderer[];

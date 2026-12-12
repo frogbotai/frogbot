@@ -29,6 +29,8 @@ export type FrogBotNavClientProps = Omit<
   /** Chat is on, so the account page offers the chat detail level. */
   chatDetail?: boolean;
   CustomAvatar?: ReactNode;
+  /** Saved nav section states read on the server, by preference key. */
+  initialPreferences?: Readonly<Record<string, unknown>>;
   items: NonNullable<NavShellProps['navItems']>;
   palette: PaletteModel;
   settingsPath: string;
@@ -74,9 +76,11 @@ function PayloadLink({ onClick, ...props }: NavLinkProps) {
 function PayloadNavAdapter({
   chatDetail = false,
   children,
+  initialPreferences,
 }: {
   chatDetail?: boolean;
   children: ReactNode;
+  initialPreferences?: Readonly<Record<string, unknown>>;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -103,6 +107,7 @@ function PayloadNavAdapter({
       pathname={pathname}
       preferences={{
         get: (key) => getPreference(key),
+        initial: initialPreferences,
         set: (key, value) => setPreference(key, value, key === PREFERENCE_KEYS.NAV),
       }}
     >
@@ -117,12 +122,13 @@ function PayloadNavAdapter({
 export function FrogBotNavClient({
   CustomAvatar,
   chatDetail,
+  initialPreferences,
   items,
   palette,
   ...props
 }: FrogBotNavClientProps) {
   return (
-    <PayloadNavAdapter chatDetail={chatDetail}>
+    <PayloadNavAdapter chatDetail={chatDetail} initialPreferences={initialPreferences}>
       <NavShell
         {...props}
         accountIcon={CustomAvatar !== undefined ? CustomAvatar : <Account />}

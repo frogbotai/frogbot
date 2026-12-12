@@ -97,21 +97,44 @@ function capToolOutput(
 
   const kept: string[] = [];
   let bytes = 0;
+  let cut = false;
 
   for (const line of lines.slice(0, maxLines)) {
-    const size = Buffer.byteLength(line, 'utf8') + (kept.length > 0 ? 1 : 0);
+    const separator = kept.length > 0 ? 1 : 0;
+    const size = Buffer.byteLength(line, 'utf8') + separator;
 
-    if (bytes + size > maxBytes) break;
+    if (bytes + size > maxBytes) {
+      const start = utf8Start(line, maxBytes - bytes - separator);
+
+      if (start) {
+        kept.push(start);
+        cut = true;
+      }
+
+      break;
+    }
 
     kept.push(line);
     bytes += size;
   }
 
   const shown = kept.length > 0 ? `lines 1-${kept.length}` : '0 lines';
-  const marker = `[showing ${shown} of ${lines.length}; output truncated]`;
+  const cutNote = cut ? `, line ${kept.length} cut` : '';
+  const marker = `[showing ${shown} of ${lines.length}${cutNote}; output truncated]`;
 
   return {
     type: 'text' as const,
     value: kept.length > 0 ? `${kept.join('\n')}\n${marker}` : marker,
   };
+}
+
+function utf8Start(line: string, maxBytes: number): string {
+  if (maxBytes <= 0) return '';
+
+  const buffer = Buffer.from(line, 'utf8');
+  let end = Math.min(maxBytes, buffer.length);
+
+  while (end > 0 && (buffer[end] & 0b1100_0000) === 0b1000_0000) end -= 1;
+
+  return buffer.subarray(0, end).toString('utf8');
 }
