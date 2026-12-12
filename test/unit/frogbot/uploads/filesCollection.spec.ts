@@ -52,7 +52,10 @@ describe('files collection opt-in', () => {
 
   it('gives folders the folder icon and files the file icon, unless the app picks its own', async () => {
     const icon = (config: Awaited<ReturnType<typeof buildPayloadConfig>>, slug: string) =>
-      config.payloadConfig.collections.find((collection) => collection.slug === slug)?.admin.icon;
+      (
+        config.payloadConfig.collections.find((collection) => collection.slug === slug)?.admin as
+          { icon?: unknown } | undefined
+      )?.icon;
 
     const defaults = await buildPayloadConfig({
       collections: [
