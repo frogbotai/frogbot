@@ -137,6 +137,7 @@ The following arguments are provided to the `beforeValidate` hook:
 | `collection` | `SanitizedCollectionConfig` | Always set | The [Collection](/configuration/collections) in which this Hook is running against. |
 | `context` | `RequestContext` | Always set | Custom context passed between Hooks. [More details](/hooks/context). |
 | `data` | `object` | — | The incoming data passed through the operation. |
+| `draft` | `boolean` | — | Whether the operation saves a draft version. `undefined` during validation that doesn't save, such as the edit form's live validation. |
 | `operation` | `'create' \| 'update'` | Always set | The name of the operation that this hook is running within. |
 | `originalDoc` | `object` | — | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields. |
 | `req` | `FrogBotRequest` | Always set | The request, with the signed-in `user` and `req.frogbot`. For [Local API](/local-api/overview) operations without a `req`, FrogBot creates one. |
@@ -183,6 +184,7 @@ The following arguments are provided to the `beforeChange` hook:
 | `collection` | `SanitizedCollectionConfig` | Always set | The [Collection](/configuration/collections) in which this Hook is running against. |
 | `context` | `RequestContext` | Always set | Custom context passed between Hooks. [More details](/hooks/context). |
 | `data` | `object` | Always set | The incoming data passed through the operation. |
+| `draft` | `boolean` | — | Whether the operation saves a draft version. |
 | `operation` | `'create' \| 'update'` | Always set | The name of the operation that this hook is running within. |
 | `originalDoc` | `object` | — | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields. |
 | `req` | `FrogBotRequest` | Always set | The request, with the signed-in `user` and `req.frogbot`. For [Local API](/local-api/overview) operations without a `req`, FrogBot creates one. |
@@ -221,6 +223,7 @@ The following arguments are provided to the `afterChange` hook:
 | `collection` | `SanitizedCollectionConfig` | Always set | The [Collection](/configuration/collections) in which this Hook is running against. |
 | `context` | `RequestContext` | Always set | Custom context passed between Hooks. [More details](/hooks/context). |
 | `data` | `object` | Always set | The incoming data passed through the operation. |
+| `draft` | `boolean` | — | Whether the operation saves a draft version. |
 | `doc` | `object` | Always set | The resulting Document after changes are applied. |
 | `operation` | `'create' \| 'update'` | Always set | The name of the operation that this hook is running within. |
 | `previousDoc` | `object` | Always set | The Document before changes were applied. |

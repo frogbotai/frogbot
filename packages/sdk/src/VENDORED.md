@@ -4,8 +4,8 @@ Ported from the Payload monorepo — `packages/sdk/src/`.
 
 - Upstream: https://github.com/payloadcms/payload
 - Path: `packages/sdk/src`
-- Commit: `313d9da85e45815e3c7682656435ee37bb40d68e`
-- Tag: `v4.0.0-beta.12`
+- Commit: `a493e60a77e9116b29bd9ff026641f48b6184336`
+- Tag: `v4.0.0-beta.14`
 - License: MIT, reproduced in [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
 
 Ported so the SDK ships one FrogBot client whose requests match Payload's REST client byte for byte,
@@ -60,6 +60,8 @@ except for the options upstream drops (see Local modifications).
   `publishAllLocales` is on both update forms, as both REST endpoints read it.
 - `ForgotPasswordOptions['data']` is `{ email }`. The REST endpoint reads no other field; `disableEmail` and
   `expiration` are Local API options.
+- Upstream's `findOne`, `duplicate`, `validate`, `renameFile`, `docAccess`, `access`, `logout` and `unlock`
+  (and `logout`'s `allSessions` search param) are not ported yet.
 - JSDoc rewritten in FrogBot wording; comments stripped; house code style (semicolons).
 
 Run `pnpm vendored`, port what it lists, then update `Commit:` and `Tag:`.

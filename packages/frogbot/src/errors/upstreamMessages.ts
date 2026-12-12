@@ -6,6 +6,7 @@ const DOCS = 'https://docs.frogbot.ai';
  */
 export const UPSTREAM_DOCS: Record<string, string> = {
   'email/overview': 'email/overview',
+  'migration-guide/v4': 'database/migrations#sql-array-and-block-row-ids-045',
   'typescript/generating-types#block-interface-name-collisions':
     'typescript/generating-types#block-interface-name-collisions',
   'upload/overview#skip-safe-fetch': 'upload/overview#uploading-files-from-remote-urls',
@@ -18,12 +19,16 @@ const CODEMOD_HINT =
 
 const DOCS_LINK = /https:\/\/payloadcms\.com\/docs\/([\w/-]+(?:#[\w-]+)?)/g;
 
-const UPSTREAM_PACKAGE = /@payloadcms\/(transformer-sharp|storage-[\w-]+|richtext-lexical)\b/g;
+const UPSTREAM_PACKAGE =
+  /@payloadcms\/(transformer-sharp|storage-[\w-]+|richtext-lexical|db-[\w-]+)\b/g;
+
+const UPSTREAM_CLI = /\bpayload (migrate(?::[\w-]+)?)\b/g;
 
 /**
  * Rewrites a message from Payload so it points at FrogBot: its docs links go to the FrogBot page
  * that answers the same question (or the FrogBot docs home when there isn't one), its codemod
- * hint goes, and the packages it names become their `@frogbotai/` equivalents.
+ * hint goes, the packages it names become their `@frogbotai/` equivalents, and its `payload migrate`
+ * commands become `frogbot migrate`.
  */
 export function toFrogBotMessage(message: string): string {
   return message
@@ -33,5 +38,6 @@ export function toFrogBotMessage(message: string): string {
 
       return frogbotPage ? `${DOCS}/${frogbotPage}` : DOCS;
     })
-    .replace(UPSTREAM_PACKAGE, '@frogbotai/$1');
+    .replace(UPSTREAM_PACKAGE, '@frogbotai/$1')
+    .replace(UPSTREAM_CLI, 'frogbot $1');
 }

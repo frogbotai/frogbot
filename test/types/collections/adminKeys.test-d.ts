@@ -19,7 +19,11 @@ type Kept =
 type MovedToViews =
   'baseFilter' | 'baseListFilter' | 'defaultColumns' | 'listSearchableFields' | 'pagination';
 
-type Dropped = 'disableCopyToLocale' | 'enableRichTextLink' | 'enableRichTextRelationship';
+type Dropped =
+  | 'defaultDocumentLayout'
+  | 'disableCopyToLocale'
+  | 'enableRichTextLink'
+  | 'enableRichTextRelationship';
 
 type FrogBotOnly = 'icon' | 'panel' | 'settings' | 'useAsDone' | 'views';
 

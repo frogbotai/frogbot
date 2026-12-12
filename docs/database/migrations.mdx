@@ -172,6 +172,24 @@ The next `migrate:create` drops the old columns.
 
 Folders from earlier versions (`payload-folders`) aren't carried over: files keep everything else, and come back unfiled.
 
+#### SQL array and block row IDs (0.45)
+
+From 0.45, every SQL array and block table (including `users_sessions`, where sign-ins live) keeps its row ID in a `_uuid` column and uses a generated `id` as its primary key. Records still return the same row IDs. A new database gets this layout; an existing Postgres, SQLite or D1 database needs a conversion before it can sign anyone in.
+
+1. Back up the database, stop writes, and set `push: false` on the adapter.
+2. Make sure your latest migration snapshot (the `.json` beside each migration) matches the database. It must come from your last FrogBot version.
+3. Create the conversion before any other migration, then the migration for the rest of the schema, and apply both:
+
+```bash
+npx frogbot migrate:create row_ids --file @frogbotai/db-postgres/row-ids
+npx frogbot migrate:create schema
+npx frogbot migrate
+```
+
+Use your adapter's package in place of `@frogbotai/db-postgres`: `@frogbotai/db-vercel-postgres`, `@frogbotai/db-sqlite` or `@frogbotai/db-d1-sqlite`. Keep the snapshot the conversion writes. It only goes forward: restore your backup to undo it. MongoDB databases need nothing.
+
+A local SQLite database that dev mode built with schema push can't be converted by push; delete it to start fresh, or convert it as above.
+
 ### Status
 
 The `migrate:status` command will check the status of migrations and output a table of which migrations have been run,

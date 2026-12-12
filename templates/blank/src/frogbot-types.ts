@@ -170,7 +170,11 @@ export interface Config {
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    folders: {
+      _h_contents: 'folders' | 'files';
+    };
+  };
   collectionsSelect: {
     users: UsersSelect;
     files: FilesSelect;
@@ -314,15 +318,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -432,6 +430,20 @@ export interface Folder {
   deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'folders';
+          value: number | Folder;
+        }
+      | {
+          relationTo?: 'files';
+          value: number | File;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -806,6 +818,7 @@ export interface FoldersSelect {
   deletedAt?: boolean;
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
+  _h_contents?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

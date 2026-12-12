@@ -139,18 +139,18 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_5BEBF11C".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_5BEBF11C =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_5BEBF11C>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
-  | SerializedQuoteNode<LexicalNodes_5BEBF11C>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'companies'
       | 'contacts'
@@ -164,11 +164,11 @@ export type LexicalNodes_5BEBF11C =
       | 'frogbot-waitpoints'
       | 'folders'
     >
-  | SerializedAutoLinkNode<LexicalNodes_5BEBF11C, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_5BEBF11C, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_5BEBF11C>
-  | SerializedListItemNode<LexicalNodes_5BEBF11C>
-  | SerializedHeadingNode<LexicalNodes_5BEBF11C>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -203,7 +203,11 @@ export interface Config {
     'frogbot-waitpoints': FrogBotWaitpoint;
     folders: Folder;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    folders: {
+      _h_contents: 'folders' | 'media';
+    };
+  };
   collectionsSelect: {
     companies: CompaniesSelect;
     contacts: ContactsSelect;
@@ -295,7 +299,7 @@ export interface Company {
   website?: string | null;
   employees?: number | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_5BEBF11C> | null;
+  notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -369,6 +373,20 @@ export interface Folder {
   createdAt: string;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'folders';
+          value: number | Folder;
+        }
+      | {
+          relationTo?: 'media';
+          value: number | Media;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -449,15 +467,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -521,7 +533,7 @@ export interface Deal {
   amount?: number | null;
   closeDate?: string | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_5BEBF11C> | null;
+  notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -548,7 +560,7 @@ export interface Activity {
   deal?: (number | null) | Deal;
   contacts?: (number | Contact)[] | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_5BEBF11C> | null;
+  notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -1160,6 +1172,7 @@ export interface FoldersSelect {
   createdAt?: boolean;
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
+  _h_contents?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

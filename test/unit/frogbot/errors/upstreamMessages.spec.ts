@@ -47,6 +47,15 @@ describe('toFrogBotMessage', () => {
     expect(toFrogBotMessage(message)).toBe(expected);
   });
 
+  it('points the SQL row ID message at the frogbot commands and docs', () => {
+    const message =
+      'Table "users_sessions" needs the v4 SQL array/block row ID migration. Back up the database, set push: false, run payload migrate:create --file @payloadcms/db-postgres/row-ids using the previous schema snapshot, then payload migrate. See https://payloadcms.com/docs/migration-guide/v4. A fresh database already uses the new layout.';
+
+    expect(toFrogBotMessage(message)).toBe(
+      'Table "users_sessions" needs the v4 SQL array/block row ID migration. Back up the database, set push: false, run frogbot migrate:create --file @frogbotai/db-postgres/row-ids using the previous schema snapshot, then frogbot migrate. See https://docs.frogbot.ai/database/migrations#sql-array-and-block-row-ids-045. A fresh database already uses the new layout.',
+    );
+  });
+
   it('leaves a FrogBot message alone', () => {
     expect(toFrogBotMessage('[frogbot] `secret` is required.')).toBe(
       '[frogbot] `secret` is required.',

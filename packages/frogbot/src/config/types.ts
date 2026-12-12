@@ -119,6 +119,7 @@ type FrogBotOverridden =
   | 'globals'
   | 'hooks'
   | 'jobs'
+  | 'localAPI'
   | 'localization'
   | 'onInit'
   | 'plugins'

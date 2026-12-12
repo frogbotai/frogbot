@@ -139,19 +139,19 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_1D91C94D".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_1D91C94D =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_1D91C94D>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
-  | SerializedQuoteNode<LexicalNodes_1D91C94D>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -176,11 +176,11 @@ export type LexicalNodes_1D91C94D =
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_1D91C94D, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_1D91C94D, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_1D91C94D>
-  | SerializedListItemNode<LexicalNodes_1D91C94D>
-  | SerializedHeadingNode<LexicalNodes_1D91C94D>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -243,6 +243,9 @@ export interface Config {
       projects: 'projects';
       invoices: 'invoices';
       meetings: 'meetings';
+    };
+    folders: {
+      _h_contents: 'folders' | 'files';
     };
   };
   collectionsSelect: {
@@ -578,15 +581,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -880,6 +877,20 @@ export interface Folder {
   deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'folders';
+          value: number | Folder;
+        }
+      | {
+          relationTo?: 'files';
+          value: number | File;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -891,7 +902,7 @@ export interface Update {
   project: number | Project;
   health?: ('on-track' | 'at-risk' | 'off-track') | null;
   author?: (number | null) | User;
-  body?: LexicalRichText<LexicalNodes_1D91C94D> | null;
+  body?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -940,7 +951,7 @@ export interface Playbook {
   id: number;
   title: string;
   category?: ('sales' | 'delivery' | 'design' | 'operations' | 'people') | null;
-  body?: LexicalRichText<LexicalNodes_1D91C94D> | null;
+  body?: LexicalRichText<LexicalNodes_A61051A9> | null;
   bodyText?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -1151,7 +1162,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_1D91C94D> | null;
+  body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -1842,6 +1853,7 @@ export interface FoldersSelect {
   deletedAt?: boolean;
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
+  _h_contents?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

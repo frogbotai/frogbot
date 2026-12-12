@@ -139,30 +139,30 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_5BED233F".
+ * via the `definition` "LexicalNodes_7BE4CACA".
  */
-export type LexicalNodes_5BED233F =
+export type LexicalNodes_7BE4CACA =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_5BED233F>
+  | SerializedParagraphNode<LexicalNodes_7BE4CACA>
   | SerializedUploadNode<'media'>
-  | SerializedListNode<LexicalNodes_5BED233F>
-  | SerializedListItemNode<LexicalNodes_5BED233F>
-  | SerializedAutoLinkNode<LexicalNodes_5BED233F, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_5BED233F, LexicalLinkFields>;
+  | SerializedListNode<LexicalNodes_7BE4CACA>
+  | SerializedListItemNode<LexicalNodes_7BE4CACA>
+  | SerializedAutoLinkNode<LexicalNodes_7BE4CACA, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_7BE4CACA, LexicalLinkFields>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_732223E2".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_732223E2 =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_732223E2>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_732223E2>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'users'
       | 'customers'
@@ -173,11 +173,11 @@ export type LexicalNodes_732223E2 =
       | 'comments'
       | 'frogbot-waitpoints'
     >
-  | SerializedAutoLinkNode<LexicalNodes_732223E2, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_732223E2, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_732223E2>
-  | SerializedListItemNode<LexicalNodes_732223E2>
-  | SerializedHeadingNode<LexicalNodes_732223E2>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -327,15 +327,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -384,15 +378,9 @@ export interface Customer {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -577,8 +565,8 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_5BED233F> | null;
-  body_1?: LexicalRichText<LexicalNodes_732223E2> | null;
+  body_0?: LexicalRichText<LexicalNodes_7BE4CACA> | null;
+  body_1?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
     | {
         [k: string]: unknown;

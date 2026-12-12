@@ -155,7 +155,11 @@ export interface Config {
     'frogbot-waitpoints': FrogBotWaitpoint;
     folders: Folder;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    folders: {
+      _h_contents: 'folders' | 'files';
+    };
+  };
   collectionsSelect: {
     users: UsersSelect;
     media: MediaSelect;
@@ -247,15 +251,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -390,6 +388,20 @@ export interface Folder {
   createdAt: string;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'folders';
+          value: number | Folder;
+        }
+      | {
+          relationTo?: 'files';
+          value: number | File;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -821,6 +833,7 @@ export interface FoldersSelect {
   createdAt?: boolean;
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
+  _h_contents?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
