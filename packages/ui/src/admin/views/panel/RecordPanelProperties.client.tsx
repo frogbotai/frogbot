@@ -1,5 +1,6 @@
 'use client';
 
+import type { I18nClient } from '@payloadcms/translations';
 import {
   RenderFields,
   useConfig,
@@ -25,6 +26,7 @@ import { hasOptionColors } from '../../fields/optionColor.js';
 import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
 import { type Translate } from '../notify.js';
 import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
+import { emptyText } from './emptyText.js';
 import { type PanelRow, usePanelLayout } from './PanelConfig.client.js';
 import { isPanelMenuField, PanelMenuProperty } from './PanelMenuProperty.client.js';
 import { isPersonField, PanelPersonField } from './PanelPersonField.client.js';
@@ -72,6 +74,16 @@ function rowComponent(
   return undefined;
 }
 
+const EMPTY_TEXT_TYPES = new Set(['relationship', 'select']);
+
+function withEmptyText(field: ClientField, i18n: I18nClient): ClientField {
+  const admin = (field as { admin?: { placeholder?: unknown } }).admin;
+
+  if (!EMPTY_TEXT_TYPES.has(field.type) || admin?.placeholder) return field;
+
+  return { ...field, admin: { ...admin, placeholder: emptyText(field, i18n) } } as ClientField;
+}
+
 type PanelPropertyProps = PanelRow & {
   permissions: SanitizedFieldsPermissions;
   readOnly: boolean;
@@ -87,6 +99,7 @@ function PanelProperty({
   slug,
 }: PanelPropertyProps) {
   const shown = useRecordDateField(field, path);
+  const { i18n } = useTranslation();
   const operation = useOperation();
   const { getEntityConfig } = useConfig();
   const custom = useFormFields(([fields]) => fields?.[path]?.customComponents?.Field);
@@ -119,7 +132,7 @@ function PanelProperty({
     return (
       <RenderFields
         className="fb-record-panel-properties__row"
-        fields={[shown]}
+        fields={[withEmptyText(shown, i18n)]}
         forceRender
         parentIndexPath=""
         parentPath={parentPath}

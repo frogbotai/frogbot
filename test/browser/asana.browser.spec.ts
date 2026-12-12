@@ -300,6 +300,22 @@ test.describe('the task panel', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a sub-subtask links back to its parent by title', async ({ page }) => {
+    const top = await findTask(page, 'Design the pricing page');
+    const faq = await findTask(page, 'Write the pricing FAQ');
+    await createTask(page, { parent: faq.id, project: top.project, title: 'Check the FAQ links' });
+
+    await openTask(page, top.id, 'Design the pricing page');
+    await subtasks(page).getByRole('button', { name: 'Write the pricing FAQ' }).click();
+    await expect(title(page)).toHaveValue('Write the pricing FAQ');
+    await subtasks(page).getByRole('button', { name: 'Check the FAQ links' }).click();
+    await expect(title(page)).toHaveValue('Check the FAQ links');
+
+    await expect(
+      bar(page).getByRole('button', { name: 'Back to Write the pricing FAQ' }),
+    ).toBeVisible();
+  });
+
   test('a subtask opened from the list links back to its parent, with no Project row', async ({
     page,
   }) => {
