@@ -33,6 +33,8 @@ export default buildConfig({
 - Typing markdown makes headings, lists, task lists (`[ ] ` at the start of a line), quotes, code and rules as you go. Tables and footnotes are read from markdown, not made while typing, so a half-typed `| a |` stays text.
 - The bar has **Copy**, and its ••• menu has **Source**, to edit the markdown itself, **Download markdown**, and **Save to Files** when the app has a [files collection](/upload/files).
 - When the person selects text, the composer chip quotes it, and the next message sends it to the model. The chip goes away once the message is sent, until the person selects something else.
+- A selection also shows a formatting toolbar above it: text style (text, headings, quote), bold, italic, strikethrough, code, link, bulleted list, checklist, and **Ask**, which moves focus to the chat's message box with the selection attached. A link typed without a scheme, such as `example.com`, gets `https://`.
+- The text column stops at a readable width and centers in a wide panel. Change it with the `--fb-document-max-width` CSS variable (default `36rem`, about 75 characters a line), for example `.fb-document { --fb-document-max-width: 48rem; }`.
 
 ## The page kind
 
@@ -155,6 +157,7 @@ export function ChartArtifact(props: ArtifactViewProps<Chart>) {
 | `status` | `'idle' \| 'unsaved' \| 'saving' \| 'saved' \| 'error'` | Where the person's edits stand. `error` means the last save failed and is being retried. The panel bar already shows it. |
 | `setPanelContext` | `(context?: { label?, selection? }) => void` | Sets what the composer chip sends with the next message, such as the text the person selected. `Chat` sends it in any `ChatShell`, not only the admin's. A selection is sent once. |
 | `setActions` | `(actions: ArtifactAction[]) => void` | Sets the kind's actions. Set them once: `onSelect` gets `{ content, title }` when picked. |
+| `focusComposer` | `() => void` | Moves focus to the chat's message box, such as the document kind's **Ask**, so the person can type about what they selected. Unset in a read-only chat. |
 | `askAgent` | `(text: string) => void` | Sends `text` to the agent as the person's message, such as the page kind's **Ask agent to fix**. Unset while the agent is busy or the chat is read-only. The text goes out as the person's words, so fence anything the person didn't write, as the page kind fences page errors. |
 
 An `ArtifactAction` is `{ label, onSelect, icon?, primary?, disabled? }`. A `primary` action is a button in the bar, showing its `icon` when it has one; the others go in the ••• menu. A kind with no primary action gets a **Copy** button that copies its content, as text for a string and as JSON otherwise.

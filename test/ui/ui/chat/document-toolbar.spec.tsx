@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { $getRoot, $isTextNode, type LexicalEditor } from 'lexical';
+import { $getRoot, $isTextNode, BLUR_COMMAND, FOCUS_COMMAND, type LexicalEditor } from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DocumentArtifact } from '../../../../packages/ui/src/chat/artifacts/document/document-artifact';
+import { linkAddress } from '../../../../packages/ui/src/chat/artifacts/document/document-toolbar';
 
 const artifact = {
   id: 'd1',
@@ -133,5 +134,75 @@ describe('document selection toolbar', () => {
     selectFirstWord(editor, 4);
 
     expect(screen.queryByRole('button', { name: /Ask/ })).toBeNull();
+  });
+
+  it('hides when focus leaves the document, and comes back when it returns', () => {
+    const { editor } = renderDocument('Ship the plan today.');
+    const outside = document.createElement('button');
+
+    document.body.append(outside);
+    selectFirstWord(editor, 4);
+
+    act(() => {
+      editor.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur', { relatedTarget: outside }));
+    });
+
+    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
+
+    act(() => {
+      editor.dispatchCommand(FOCUS_COMMAND, new FocusEvent('focus'));
+    });
+
+    selectFirstWord(editor, 4);
+
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy();
+
+    outside.remove();
+  });
+
+  it('stays while focus moves into the toolbar itself', () => {
+    const { editor } = renderDocument('Ship the plan today.');
+
+    selectFirstWord(editor, 4);
+
+    const bold = screen.getByRole('button', { name: 'Bold' });
+
+    act(() => {
+      editor.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur', { relatedTarget: bold }));
+    });
+
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy();
+  });
+
+  it('refuses a link scheme that could run code, and keeps the field open', () => {
+    const { editor, setContent } = renderDocument('Ship the plan today.');
+
+    selectFirstWord(editor, 4);
+    fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+
+    const field = screen.getByRole('textbox', { name: 'Link address' });
+
+    fireEvent.change(field, { target: { value: 'javascript:alert(1)' } });
+    fireEvent.submit(field);
+
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(setContent).not.toHaveBeenCalled();
+  });
+});
+
+describe('linkAddress', () => {
+  it.each([
+    ['example.com', 'https://example.com'],
+    ['  example.com/a?b=1 ', 'https://example.com/a?b=1'],
+    ['localhost:3000/x', 'https://localhost:3000/x'],
+    ['https://frogbot.ai', 'https://frogbot.ai'],
+    ['HTTP://frogbot.ai', 'HTTP://frogbot.ai'],
+    ['mailto:a@b.co', 'mailto:a@b.co'],
+    ['tel:+15551234', 'tel:+15551234'],
+    ['javascript:alert(1)', undefined],
+    ['data:text/html,x', undefined],
+    ['', undefined],
+  ])('%s → %s', (typed, expected) => {
+    expect(linkAddress(typed)).toBe(expected);
   });
 });

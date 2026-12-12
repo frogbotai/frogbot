@@ -100,6 +100,10 @@
     width: 1px;
   }
 
+  .fb-document-toolbar__input[aria-invalid="true"] {
+    color: var(--color-text-danger);
+  }
+
   .fb-document-toolbar__input {
     background: transparent;
     border: 0;

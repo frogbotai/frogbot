@@ -21,6 +21,9 @@ import {
   $createParagraphNode,
   $getSelection,
   $isRangeSelection,
+  BLUR_COMMAND,
+  COMMAND_PRIORITY_LOW,
+  FOCUS_COMMAND,
   FORMAT_TEXT_COMMAND,
   type LexicalEditor,
   type TextFormatType,
@@ -121,6 +124,31 @@ function setBlock(editor: LexicalEditor, block: (typeof BLOCKS)[number]['block']
   });
 }
 
+const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:']);
+
+/** The address to link to, with `https://` added when it has no scheme; `undefined` for a scheme a link shouldn't use, such as `javascript:`. */
+export function linkAddress(typed: string): string | undefined {
+  const text = typed.trim();
+
+  if (!text) return undefined;
+
+  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(text)?.[1];
+
+  if (scheme && !/^\d+$/.test(text.slice(scheme.length + 1).split('/')[0] ?? '')) {
+    return LINK_SCHEMES.has(`${scheme.toLowerCase()}:`) ? text : undefined;
+  }
+
+  return `https://${text}`;
+}
+
+function scrollParent(node: HTMLElement): HTMLElement | undefined {
+  for (let current = node.parentElement; current; current = current.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(current).overflowY)) return current;
+  }
+
+  return undefined;
+}
+
 function domRange(root: HTMLElement): Range | undefined {
   const selection = root.ownerDocument.getSelection();
 
@@ -141,6 +169,8 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
   const [dragging, setDragging] = useState(false);
   const [linking, setLinking] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [blurred, setBlurred] = useState(false);
+  const [linkError, setLinkError] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number }>();
   const toolbar = useRef<HTMLDivElement>(null);
   const linkInput = useRef<HTMLInputElement>(null);
@@ -158,6 +188,29 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
           setShown(next);
           if (!next) setLinking(false);
         }),
+        editor.registerCommand(
+          BLUR_COMMAND,
+          (event) => {
+            const next = event.relatedTarget;
+            const kept =
+              next instanceof Element &&
+              (Boolean(toolbar.current?.contains(next)) || Boolean(next.closest('[role="menu"]')));
+
+            if (!kept) setBlurred(true);
+
+            return false;
+          },
+          COMMAND_PRIORITY_LOW,
+        ),
+        editor.registerCommand(
+          FOCUS_COMMAND,
+          () => {
+            setBlurred(false);
+
+            return false;
+          },
+          COMMAND_PRIORITY_LOW,
+        ),
         editor.registerEditableListener((editable) => {
           if (!editable) setShown(undefined);
         }),
@@ -196,14 +249,18 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
 
     const rect = range.getBoundingClientRect();
     const origin = frame.getBoundingClientRect();
-    const above = rect.top - origin.top - node.offsetHeight - GAP;
-    const top = above >= 0 ? above : rect.bottom - origin.top + GAP;
+    const ceiling = Math.max(origin.top, scrollParent(frame)?.getBoundingClientRect().top ?? 0);
+    const fitsAbove = rect.top - node.offsetHeight - GAP >= ceiling;
+    const top = fitsAbove
+      ? rect.top - origin.top - node.offsetHeight - GAP
+      : rect.bottom - origin.top + GAP;
+
     const widest = Math.max(0, frame.clientWidth - node.offsetWidth);
 
     setPosition({ top, left: Math.min(Math.max(0, rect.left - origin.left), widest) });
   }, [editor]);
 
-  const visible = Boolean(shown) && !dragging;
+  const visible = Boolean(shown) && !dragging && !blurred;
 
   useLayoutEffect(() => {
     if (visible && !linking && !menuOpen) place();
@@ -219,12 +276,18 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
   const submitLink = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const url = new FormData(event.currentTarget).get('url');
+    const typed = new FormData(event.currentTarget).get('url');
+    const url = typeof typed === 'string' ? linkAddress(typed) : undefined;
 
-    if (typeof url === 'string' && url.trim()) {
-      editor.dispatchCommand(TOGGLE_LINK_COMMAND, url.trim());
+    if (typeof typed === 'string' && typed.trim() && !url) {
+      setLinkError(true);
+
+      return;
     }
 
+    if (url) editor.dispatchCommand(TOGGLE_LINK_COMMAND, url);
+
+    setLinkError(false);
     setLinking(false);
     editor.focus();
   };
@@ -244,7 +307,7 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
       style={position ? { top: position.top, left: position.left } : undefined}
     >
       {linking ? (
-        <form className={`${baseClass}__link`} onSubmit={submitLink}>
+        <form className={`${baseClass}__link`} noValidate onSubmit={submitLink}>
           <input
             aria-label="Link address"
             ref={linkInput}
@@ -255,10 +318,15 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
 
               event.preventDefault();
               setLinking(false);
+              setLinkError(false);
               editor.focus();
             }}
+            aria-invalid={linkError || undefined}
+            onChange={() => setLinkError(false)}
             placeholder="Paste a link"
-            type="url"
+            title={linkError ? 'Use a web, email or phone link' : undefined}
+            inputMode="url"
+            type="text"
           />
         </form>
       ) : (
