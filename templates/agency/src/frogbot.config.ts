@@ -36,11 +36,13 @@ import { Users } from './collections/Users';
 import { homeLayout, homeWidgets } from './components/home/layout';
 import { importExport } from './importExport';
 import { markOverdueTask } from './jobs/markOverdue';
+import { launchKeys, launchKit } from './launch';
 import { auditLogAccess, roles } from './roles';
 import { seedEndpoint } from './seed/endpoint';
 
 const config: FrogBotConfig = {
   secret: process.env.FROGBOT_SECRET || '',
+  serverURL: process.env.SERVER_URL || undefined,
   db: sqliteAdapter({
     client: { url: process.env.DATABASE_URL || '' },
   }),
@@ -98,6 +100,7 @@ const config: FrogBotConfig = {
       ).searchWeb,
       agents: process.env.BRAVE_API_KEY ? undefined : [],
     }),
+    ...launchKit(launchKeys()),
   ],
   upload: { transformers: [sharpTransformer()] },
 };
