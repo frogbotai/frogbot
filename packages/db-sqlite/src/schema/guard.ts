@@ -75,19 +75,22 @@ export function findLosses(statements: string[], live: LiveSchema): Loss[] {
   return losses;
 }
 
-const dropIndex = new RegExp(
+export const dropIndex = new RegExp(
   String.raw`^\s*DROP\s+INDEX\s+(?:IF\s+EXISTS\s+)?${name}\s*;?\s*$`,
   'i',
 );
 
-const createIndex = new RegExp(
+export const createIndex = new RegExp(
   String.raw`^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?${name}`,
   'i',
 );
 
+const indexTable = new RegExp(String.raw`\sON\s+${name}`, 'i');
+
 /**
  * Drops `DROP INDEX x` when the same push recreates `x` exactly as it is: drizzle-kit can't compare a partial
- * index's `WHERE`, so it rebuilds FrogBot's `payload_jobs_job_id_live_idx` on every push.
+ * index's `WHERE`, so it rebuilds FrogBot's `payload_jobs_job_id_live_idx` on every push. An index on a table the
+ * push rebuilds stays, because dropping the old table drops it.
  */
 export function withoutNoOps(statements: string[], live: LiveSchema): string[] {
   const existing = new Map<string, string>();
@@ -96,11 +99,15 @@ export function withoutNoOps(statements: string[], live: LiveSchema): string[] {
     for (const [index, sql] of table.indexSql) existing.set(index, sql.trim());
   }
 
+  const rebuilt = new Set(statements.map((statement) => createNew.exec(statement)?.[1]));
   const same = new Set<string>();
 
   for (const statement of statements) {
     const index = createIndex.exec(statement)?.[1];
-    if (index && existing.get(index) === statement.trim().replace(/;$/, '')) same.add(index);
+    const table = indexTable.exec(statement)?.[1];
+    const unchanged = existing.get(index ?? '') === statement.trim().replace(/;$/, '');
+
+    if (index && unchanged && !rebuilt.has(table)) same.add(index);
   }
 
   return statements.filter((statement) => {

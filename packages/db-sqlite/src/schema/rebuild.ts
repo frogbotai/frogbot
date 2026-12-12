@@ -101,7 +101,7 @@ export function keepDefaultedRows(
   return kept;
 }
 
-/** Drops a `CREATE INDEX` the push already ran: drizzle-kit repeats a new index after a rebuild that adds it. */
+/** Drops a `CREATE INDEX` the push already ran: drizzle-kit repeats every index of a table it rebuilds. */
 export function withoutRepeatedIndexes(statements: string[]): string[] {
   const seen = new Set<string>();
 
