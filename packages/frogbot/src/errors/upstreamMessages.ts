@@ -20,7 +20,7 @@ const CODEMOD_HINT =
 const DOCS_LINK = /https:\/\/payloadcms\.com\/docs\/([\w/-]+(?:#[\w-]+)?)/g;
 
 const UPSTREAM_PACKAGE =
-  /@payloadcms\/(transformer-sharp|storage-[\w-]+|richtext-lexical|db-[\w-]+)\b/g;
+  /@payloadcms\/(transformer-sharp|storage-[\w-]+|richtext-lexical|db-[\w-]+\/row-ids)\b/g;
 
 const UPSTREAM_CLI = /\bpayload (migrate(?::[\w-]+)?)\b/g;
 

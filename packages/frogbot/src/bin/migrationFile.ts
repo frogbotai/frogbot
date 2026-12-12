@@ -1,5 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
+import { usageError } from './json.js';
+
 const SIGNATURE = /(export async function (?:up|down)\(\{)([^}]*)(\}: Migrate(?:Up|Down)Args\))/g;
 
 const ADAPTER_IMPORT = /from '@payloadcms\/(db-[\w-]+(?:\/migration-utils)?)'/g;
@@ -36,8 +38,8 @@ export function toPayloadPredefined(importPath: string | undefined): string | un
 
   if (!importPath?.startsWith('@payloadcms/')) return undefined;
 
-  throw new Error(
-    `migrate:create can't use ${importPath}: it's written for an argument FrogBot migrations don't get. ` +
+  throw usageError(
+    `[frogbot] migrate:create can't use ${importPath}: it's written for an argument FrogBot migrations don't get. ` +
       'Create the migration without --file and write it with { db, req }.',
   );
 }
