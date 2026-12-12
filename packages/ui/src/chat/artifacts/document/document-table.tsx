@@ -112,12 +112,13 @@ function $alignsOf(table: TableNode, count: number): string[] {
 }
 
 function $insertColumn(after: boolean): void {
+  const columns = $selectedColumns();
   const cell = $cellAtSelection();
   const table = cell && $findTableNode(cell);
 
-  if (!cell || !table) return;
+  if (!columns || !table) return;
 
-  const at = $getTableColumnIndexFromTableCellNode(cell) + (after ? 1 : 0);
+  const at = after ? columns[1] + 1 : columns[0];
   const aligns = $alignsOf(table, $columnCount(table));
 
   $insertTableColumnAtSelection(after);

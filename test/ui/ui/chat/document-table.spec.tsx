@@ -1,6 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { $getRoot, $isTextNode, type LexicalEditor, type LexicalNode } from 'lexical';
+import {
+  $createRangeSelection,
+  $getRoot,
+  $isTextNode,
+  $setSelection,
+  type LexicalEditor,
+  type LexicalNode,
+} from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DocumentArtifact } from '../../../../packages/ui/src/chat/artifacts/document/document-artifact';
@@ -69,6 +76,25 @@ function selectAll(editor: LexicalEditor, text: string) {
         const node = $findText(text);
 
         if ($isTextNode(node)) node.select(0, text.length);
+      },
+      { discrete: true },
+    );
+  });
+}
+
+function selectAcross(editor: LexicalEditor, from: string, to: string) {
+  act(() => {
+    editor.update(
+      () => {
+        const anchor = $findText(from);
+        const focus = $findText(to);
+        const selection = $createRangeSelection();
+
+        if (!anchor || !focus) return;
+
+        selection.anchor.set(anchor.getKey(), 0, 'text');
+        selection.focus.set(focus.getKey(), to.length, 'text');
+        $setSelection(selection);
       },
       { discrete: true },
     );
@@ -153,13 +179,19 @@ describe('document toolbar block actions', () => {
     expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
   });
 
-  it('has no Insert table inside a table', () => {
+  it('has no Insert table or Code block inside a table, since a cell holds one line', async () => {
+    const user = userEvent.setup();
     const { editor } = renderDocument(TABLE);
 
     selectAll(editor, 'Ship');
 
     expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Insert table' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Text/ }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Quote' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Code block' })).toBeNull();
   });
 });
 
@@ -207,6 +239,32 @@ describe('document table actions', () => {
     await waitFor(() =>
       expect(setContent).toHaveBeenLastCalledWith(
         '| Name |  | Owner | Due |\n| :--- | --- | :---: | ---: |\n| Ship |  | Ana | Fri |',
+      ),
+    );
+  });
+
+  it('inserts a column right of a selection across columns, after its last column', async () => {
+    const { editor, setContent } = renderDocument(TABLE);
+
+    selectAcross(editor, 'Ship', 'Fri');
+    await chooseTableAction('Insert column right');
+
+    await waitFor(() =>
+      expect(setContent).toHaveBeenLastCalledWith(
+        '| Name | Owner | Due |  |\n| :--- | :---: | ---: | --- |\n| Ship | Ana | Fri |  |',
+      ),
+    );
+  });
+
+  it('inserts a column left of a backwards selection, before its first column', async () => {
+    const { editor, setContent } = renderDocument(TABLE);
+
+    selectAcross(editor, 'Fri', 'Ship');
+    await chooseTableAction('Insert column left');
+
+    await waitFor(() =>
+      expect(setContent).toHaveBeenLastCalledWith(
+        '|  | Name | Owner | Due |\n| --- | :--- | :---: | ---: |\n|  | Ship | Ana | Fri |',
       ),
     );
   });
