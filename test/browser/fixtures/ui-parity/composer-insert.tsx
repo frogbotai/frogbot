@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 
 import { Composer } from '../../../../packages/ui/src/chat/composer/composer';
-import { useComposer } from '../../../../packages/ui/src/chat/composer/controls';
+import { ComposerMenuItem, useComposer } from '../../../../packages/ui/src/chat/composer/controls';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 
 const noop = () => {};
@@ -20,6 +20,12 @@ function Snippet() {
   );
 }
 
+function MenuSnippet() {
+  const { insertText } = useComposer();
+
+  return <ComposerMenuItem onSelect={() => insertText('{menu}')}>Menu snippet</ComposerMenuItem>;
+}
+
 createRoot(document.getElementById('root')!).render(
   <ChatProvider adapter={adapter}>
     <div id="g" style={{ padding: 16 }}>
@@ -30,6 +36,7 @@ createRoot(document.getElementById('root')!).render(
         submitContent="Send"
         stopContent="Stop"
         afterAddMenu={<Snippet />}
+        menuItems={<MenuSnippet />}
       />
     </div>
   </ChatProvider>,

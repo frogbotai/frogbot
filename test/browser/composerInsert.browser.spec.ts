@@ -41,3 +41,25 @@ test('a control in the composer row inserts at the caret and leaves the prompt f
   await page.keyboard.type('!');
   await expect(prompt).toHaveText('Hi {name}!{name} and');
 });
+
+test('a + menu item inserts at the caret and gives focus back to the prompt', async ({ page }) => {
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+  const prompt = page.getByRole('textbox', { name: 'Message' });
+
+  await prompt.click();
+  await page.keyboard.type('Hello world');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Add files and more' }).click();
+  await page.getByRole('menuitem', { name: 'Menu snippet' }).click();
+
+  await expect(prompt).toHaveText('{menu}Hello world');
+  await expect(prompt).toBeFocused();
+
+  await page.getByRole('button', { name: 'Add files and more' }).click();
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByRole('button', { name: 'Add files and more' })).toBeFocused();
+});
