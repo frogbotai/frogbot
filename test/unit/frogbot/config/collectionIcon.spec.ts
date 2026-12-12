@@ -97,4 +97,27 @@ describe("a collection's icon", () => {
     expect(importMap).toContain(`'${BUILT_IN}':`);
     expect(importMap).toContain("'./src/NotesIcon#NotesIcon':");
   });
+
+  it.each([
+    ['hierarchy', { hierarchy: { parentFieldName: 'parent' } }],
+    ['tags', { tags: true }],
+    ['folders', { folders: true }],
+  ])('emits no Payload path for a %s collection without admin.icon', async (_, option) => {
+    const dir = await mkdtemp(join(tmpdir(), 'frogbot-importmap-default-icon-'));
+    onTestFinished(() => rm(dir, { force: true, recursive: true }));
+
+    const config = await payloadConfigFor([
+      { slug: 'users', auth: true, fields: [] },
+      { slug: 'categories', ...option, fields: [] },
+    ]);
+
+    config.admin.importMap.baseDir = dir;
+    config.admin.importMap.importMapFile = join(dir, 'importMap.js');
+
+    await generateImportMap(config);
+
+    const importMap = await readFile(join(dir, 'importMap.js'), 'utf-8');
+
+    expect(importMap.split('\n').filter((line) => line.includes('@payloadcms'))).toEqual([]);
+  });
 });
