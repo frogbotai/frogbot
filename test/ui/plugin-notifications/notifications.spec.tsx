@@ -246,7 +246,7 @@ describe('Inbox', () => {
     render(<Inbox filter="unread" items={[]} slug="notifications" />);
 
     expect(screen.getByText('No unread notifications')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Show all' }).getAttribute('href')).toBe('?');
+    expect(screen.getByRole('link', { name: 'Show all' }).getAttribute('href')).toBe('?filter=all');
   });
 
   it('switches between all and unread with the count, and loads more in the same filter', () => {
@@ -255,7 +255,7 @@ describe('Inbox', () => {
     const all = screen.getByRole('link', { name: 'All' });
     const unread = screen.getByRole('link', { name: 'Unread (3)' });
 
-    expect(all.getAttribute('href')).toBe('?');
+    expect(all.getAttribute('href')).toBe('?filter=all');
     expect(all.getAttribute('aria-current')).toBeNull();
     expect(unread.getAttribute('href')).toBe('?filter=unread');
     expect(unread.getAttribute('aria-current')).toBe('page');

@@ -43,13 +43,13 @@ export const shared = {
 export const rsc = {
   included: {
     values: names(
-      'FieldDiffContainer FieldDiffLabel escapeDiffHTML getHTMLDiffComponents unescapeDiffHTML getColumns renderFilters renderTable resolveFilterOptions upsertPreferences handlePreview handleLivePreview copyDataFromLocaleHandler CollectionCards CollectionQueryWidget HierarchyButton HierarchyField HierarchySidebarTabServer HierarchyTypeFieldServer LLMInstructionsCell ActivityWidget UploadDropzoneWidget WelcomeWidget DefaultTemplate Logo',
+      'FieldDiffContainer FieldDiffLabel escapeDiffHTML getHTMLDiffComponents unescapeDiffHTML getColumns renderFilters renderTable resolveFilterOptions getPreferences upsertPreferences handlePreview handleLivePreview copyDataFromLocaleHandler CollectionCards CollectionQueryWidget HierarchyButton HierarchyField HierarchySidebarTabServer HierarchyTypeFieldServer LLMInstructionsCell ActivityWidget UploadDropzoneWidget WelcomeWidget DefaultTemplate Logo',
     ),
     types: names('DefaultTemplateProps'),
   },
   excluded: {
     values: names(
-      '_internal_renderFieldHandler File CheckIcon DocumentHeader FormHeader getNavPrefs DefaultNav renderTabHandler MinimalTemplate getPreferences addRecentlyViewedItem recentlyViewedMaxItems',
+      '_internal_renderFieldHandler File CheckIcon DocumentHeader FormHeader getNavPrefs DefaultNav renderTabHandler MinimalTemplate addRecentlyViewedItem recentlyViewedMaxItems',
     ),
     types: names('NavProps RenderTabServerFnArgs RenderTabServerFnReturnType MinimalTemplateProps'),
   },

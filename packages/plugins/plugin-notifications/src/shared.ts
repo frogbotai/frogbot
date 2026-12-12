@@ -6,6 +6,9 @@ export const defaultNotificationsSlug = 'notifications';
 /** The inbox's path under the admin route. */
 export const INBOX_PATH = '/notifications';
 
+/** The preference that remembers the inbox tab a user last picked, `{ filter: 'all' | 'unread' }`. */
+export const INBOX_PREFERENCE_KEY = 'frogbot:notifications-inbox';
+
 /** How many of the latest notifications the inbox shows. */
 export const INBOX_LIMIT = 50;
 
