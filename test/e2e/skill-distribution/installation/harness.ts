@@ -46,6 +46,7 @@ export const inventory = [
     'CHAT-UI',
     'COLLECTIONS',
     'CONNECTIONS',
+    'DESIGN-JUDGMENT',
     'DOJO',
     'ENDPOINTS',
     'ENV',
@@ -261,7 +262,7 @@ export function files(directory: string): string[] {
 export function expectFullSkill(directory: string): void {
   expect(files(canonicalSkill)).toEqual(inventory);
   expect(files(directory)).toEqual(inventory);
-  expect(inventory).toHaveLength(28);
+  expect(inventory).toHaveLength(29);
 
   for (const file of inventory) {
     const installed = path.join(directory, file);
