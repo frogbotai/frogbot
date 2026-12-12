@@ -64,7 +64,7 @@ describe('a stored upload whose bytes are missing', () => {
     expect(body.hint).toContain('upload.staticDir');
   });
 
-  it.each([adaptedSlug, mixedSlug])(
+  it.each<Slug>([adaptedSlug, mixedSlug])(
     'leaves %s, served by a storage adapter, to the adapter',
     async (collection) => {
       const { filename, url } = await created(collection);

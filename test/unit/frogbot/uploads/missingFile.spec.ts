@@ -32,11 +32,13 @@ function call(handler: Handler, upload: Partial<UploadConfig>, filename: string)
     payload: { collections: { media: { config: { upload } } } },
   } as unknown as PayloadRequest;
 
-  return handler(req, {
-    doc: undefined as never,
-    headers: new Headers(),
-    params: { collection: 'media', filename },
-  });
+  return Promise.resolve(
+    handler(req, {
+      doc: undefined as never,
+      headers: new Headers(),
+      params: { collection: 'media', filename },
+    }),
+  );
 }
 
 describe('missingFileHandler', () => {
