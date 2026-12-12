@@ -212,9 +212,11 @@ export interface RootAdminConfig {
    */
   user?: string;
   /**
-   * Account avatar shown in the admin header.
+   * How the admin draws a person who has no `avatarField()` photo. `'default'` shows their
+   * initials; `'gravatar'` asks gravatar.com for the picture of their email address, sending a hash
+   * of it. A `Component` you set is rendered as written.
    *
-   * @default 'gravatar'
+   * @default 'default'
    */
   avatar?: 'default' | 'gravatar' | { Component: FrogBotComponent };
   /** Component slots for admin branding and injected UI. */

@@ -98,6 +98,16 @@ Code uses JetBrains Mono, in the admin and on your own pages. It comes with `@fr
 }
 ```
 
+## Composer buttons
+
+The chat composer's round buttons (send, queue, stop, add, page context and microphone) are 28px square. To give them a bigger target, set `--fb-composer-action-size` on `:root` or on an element around the chat. Their icons stay 18px. The model and agent pickers don't change.
+
+```css
+:root {
+  --fb-composer-action-size: 32px; /* or 36px for touch screens */
+}
+```
+
 ## Glow
 
 The composer's animated rainbow ring is a reusable block. Put `fb-glow` on a wrapper and `fb-glow__ring` on the element inside it; the ring shows in a 5px band around that element's child, with 20px corners. Add `fb-glow--active` for the brighter glow the composer shows while you type.
@@ -110,7 +120,7 @@ The composer's animated rainbow ring is a reusable block. Put `fb-glow` on a wra
 </div>
 ```
 
-`@frogbotai/ui/styles.css` includes it. `@frogbotai/ui/glow.css` is the block on its own, with its colors set on `.fb-glow`, so it also works where FrogBot's tokens don't reach, such as a page's shadow root. With reduced motion the ring stops turning.
+`@frogbotai/ui/styles.css` includes it. `@frogbotai/ui/glow.css` is the block on its own, with fallback colors built in, so it also works where FrogBot's tokens don't reach, such as a page's shadow root. With reduced motion the ring stops turning.
 
 ## Light and dark modes
 

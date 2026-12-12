@@ -12,6 +12,7 @@ import remarkGfm from 'remark-gfm';
 
 import { useSidePanel } from '../components/side-panel-host.js';
 import { CodeBlock } from './code-block.js';
+import { useLinkedRecord } from './linked-records.js';
 import { markdownBlocks } from './markdown-blocks.js';
 import { recordEntry } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
@@ -147,7 +148,10 @@ function MarkdownLink({
 }: AnchorHTMLAttributes<HTMLAnchorElement> & { children?: ReactNode; href: string }) {
   const provider = useChatProvider();
   const panel = useSidePanel();
-  const record = panel && provider?.recordPanel ? provider.recordFromHref?.(href) : undefined;
+  const linked = provider?.recordFromHref?.(href);
+  const record = panel && provider?.recordPanel ? linked : undefined;
+
+  useLinkedRecord(linked);
 
   return (
     <a

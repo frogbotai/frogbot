@@ -17,6 +17,8 @@ export type NavLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: str
 export type NavPreferences = {
   get: <Value>(key: string) => Promise<Value | null | undefined>;
   set: <Value>(key: string, value: Value) => Promise<void> | void;
+  /** Values the host already read on the server, by key, so the first render matches them. */
+  initial?: Readonly<Record<string, unknown>>;
 };
 
 /**

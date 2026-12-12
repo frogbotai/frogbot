@@ -49,6 +49,7 @@ import {
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { interruptCalls } from './interrupted.js';
+import { LinkedRecords } from './linked-records.js';
 import { Message } from './message.js';
 import { MessageActions } from './message-actions.js';
 import { MessageEditor } from './message-editor.js';
@@ -1224,7 +1225,7 @@ function ChatInner({
             onSubmit={(prompt) => editMessage(message, prompt)}
           />
         ) : (
-          <>
+          <LinkedRecords>
             <MessageParts
               id={message.id}
               parts={message.parts}
@@ -1232,7 +1233,7 @@ function ChatInner({
               dataRenderer={(part) => (isFlagPart(part) ? renderFlagPart : undefined)}
             />
             <SourceList parts={message.parts} />
-          </>
+          </LinkedRecords>
         )}
       </Message>
     );

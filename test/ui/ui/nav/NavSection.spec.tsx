@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NavAdapterProvider } from '../../../../packages/ui/src/nav/adapter';
@@ -67,6 +68,49 @@ describe('NavSection', () => {
 
     expect(getPreference).toHaveBeenCalledTimes(1);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('server-renders a saved-collapsed section collapsed', () => {
+    const html = renderToString(
+      <NavAdapterProvider
+        preferences={{
+          get: getPreference,
+          initial: { 'frogbot-nav-section:recents': { collapsed: true } },
+          set: setPreference,
+        }}
+      >
+        <Section id="recents" title="Recents">
+          <span>Latest thread</span>
+        </Section>
+      </NavAdapterProvider>,
+    );
+
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('fb-nav-section--collapsed');
+    expect(html).not.toContain('fb-nav-section__content--open');
+    expect(html).toMatch(/<div hidden="">/);
+  });
+
+  it('stays collapsed while the client reads the saved preference', () => {
+    getPreference.mockReturnValue(new Promise(() => {}));
+
+    render(
+      <NavAdapterProvider
+        preferences={{
+          get: getPreference,
+          initial: { 'frogbot-nav-section:recents': { collapsed: true } },
+          set: setPreference,
+        }}
+      >
+        <Section id="recents" title="Recents">
+          <span>Latest thread</span>
+        </Section>
+      </NavAdapterProvider>,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Recents', hidden: true }).getAttribute('aria-expanded'),
+    ).toBe('false');
   });
 
   it('renders an accessible scroll region', async () => {

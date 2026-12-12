@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { CollectionConfig } from 'frogbot';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { connect, count, type Field, query } from './shared.js';
+import { connect, count, type Field, newConnections, oldConnections, query } from './shared.js';
 
 const title: Field = { name: 'title', type: 'text' };
 const company: Field = { name: 'company', type: 'text' };
@@ -96,7 +96,7 @@ describe('the schema sync when Payload connects outside production', () => {
     const changed = await connect(db, [deals(title, { name: 'company', type: 'number' })]);
 
     expect(changed.logs.error).toEqual([
-      "[db-sqlite] The schema sync changed nothing: deals.company holds 3 text values that aren't numbers; change the field back, or clear those values, then save again. The app keeps running on the current schema.",
+      "[db-sqlite] The schema sync changed nothing: deals.company holds 3 text values that aren't numbers; change the field back, or clear those values, then save again. The app keeps running, but may fail on deals, _deals_v until the schema is fixed.",
     ]);
     expect(await changed.payload.count({ collection: 'deals', overrideAccess: true })).toEqual({
       totalDocs: 3,
@@ -109,6 +109,27 @@ describe('the schema sync when Payload connects outside production', () => {
       { company: 'Co 1' },
       { company: 'Co 2' },
     ]);
+  });
+
+  it('starts on a pre-0.42 connections table with rows and reads them back', async () => {
+    const db = join(dir, 'connections.db');
+    const before = await connect(db, [oldConnections]);
+
+    await before.payload.create({
+      collection: 'conns',
+      data: { piece: 'slack', status: 'b' },
+      overrideAccess: true,
+    });
+
+    await before.close();
+
+    const after = await connect(db, [newConnections]);
+    const { docs } = await after.payload.find({ collection: 'conns', overrideAccess: true });
+
+    expect(after.logs.error).toEqual([]);
+    expect(docs).toMatchObject([{ piece: 'slack', status: 'b', isDefault: false }]);
+
+    await after.close();
   });
 
   it('changes the type of a column whose text values are all numbers', async () => {

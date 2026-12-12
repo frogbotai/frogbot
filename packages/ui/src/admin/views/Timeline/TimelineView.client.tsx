@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  RelationshipProvider,
   useConfig,
   usePathname,
   useRouter,
@@ -29,6 +28,7 @@ import { createTimelineRange, type TimelineCreateRange } from '../../../timeline
 import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
 import { getDatePath, getPath, mergePaths, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';

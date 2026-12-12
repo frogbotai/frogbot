@@ -1,14 +1,18 @@
 import { mergeCollection } from '../collections/config/merge.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import { validateCollectionMarkers } from '../collections/config/validateMarkers.js';
+import { resolveAvatarFields } from '../fields/baseFields/avatar/resolve.js';
+import type { Block } from '../fields/config/types.js';
 import { defaultFilesCollection, defaultFoldersCollection } from './collection.js';
 import type { SanitizedFilesConfig } from './types.js';
 
 export type ResolveFilesCollectionProps = {
+  blocks?: Block[];
   collections: CollectionConfig[];
 };
 
-export function resolveFilesCollection({ collections }: ResolveFilesCollectionProps): {
+/** Finds the `file: true` collection, fills in its defaults, and points avatar fields at it. */
+export function resolveFilesCollection({ blocks, collections }: ResolveFilesCollectionProps): {
   collections: CollectionConfig[];
   files?: SanitizedFilesConfig;
 } {
@@ -41,8 +45,10 @@ export function resolveFilesCollection({ collections }: ResolveFilesCollectionPr
 
     if (!collections.includes(folders)) resolved.push(folders);
 
-    return { collections: resolved, files: { slug } };
+    const files = { slug };
+
+    return { collections: resolveAvatarFields({ blocks, collections: resolved, files }), files };
   }
 
-  return { collections, files: undefined };
+  return { collections: resolveAvatarFields({ blocks, collections }), files: undefined };
 }

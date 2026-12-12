@@ -477,4 +477,36 @@ describe('FrogBotNav', () => {
       rows: [{ group: 'general:collections', label: 'Chats', path: '/admin/collections/chats' }],
     });
   });
+
+  it('passes the saved nav and section preferences so sections render collapsed on the server', async () => {
+    const navProps = props();
+    const find = vi.mocked(navProps.req.payload.find);
+
+    find.mockResolvedValue({
+      docs: [
+        { key: 'nav', value: { open: false } },
+        { key: 'frogbot-nav-section:recents', value: { collapsed: true } },
+        { key: 'frogbot-nav-section:agents', value: { collapsed: false } },
+        { key: 'list-view-posts', value: { columns: [] } },
+      ],
+    } as never);
+
+    render(await FrogBotNav(navProps));
+
+    const client = navClient.mock.calls[0]?.[0] as NavClientProps & {
+      initialOpen?: boolean;
+      initialPreferences?: Record<string, unknown>;
+    };
+
+    expect(client.initialOpen).toBe(false);
+    expect(client.initialPreferences).toEqual({
+      'frogbot-nav-section:agents': { collapsed: false },
+      'frogbot-nav-section:recents': { collapsed: true },
+    });
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find.mock.calls[0]?.[0]).toMatchObject({
+      collection: 'payload-preferences',
+      overrideAccess: true,
+    });
+  });
 });

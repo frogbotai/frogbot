@@ -6,7 +6,6 @@ import { getTranslation } from '@payloadcms/translations';
 import {
   CardGrid,
   PageControlsComponent,
-  RelationshipProvider,
   useConfig,
   useListQuery,
   useRouter,
@@ -16,6 +15,7 @@ import {
 import type { PopulateType } from 'payload';
 import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import type { CardRow } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
