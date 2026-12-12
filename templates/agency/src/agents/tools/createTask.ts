@@ -2,12 +2,9 @@ import type { Tool } from 'frogbot';
 import { z } from 'zod';
 
 import { findOne, findPerson } from './lookup';
-import { storedDay } from './time';
+import { daySchema, storedDay } from './time';
 
-const day = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .describe('A day as YYYY-MM-DD.');
+const day = daySchema.describe('A day as YYYY-MM-DD.');
 
 const input = z.object({
   title: z.string().min(1).max(300),

@@ -431,6 +431,16 @@ describe('agency template assistant', () => {
       expect(logTime.inputSchema.safeParse({ project: 'KES', hours: '25:00' }).success).toBe(false);
     });
 
+    it('refuses a day that does not exist', () => {
+      expect(
+        logTime.inputSchema.safeParse({ project: 'KES', hours: 1, date: '2026-02-31' }).success,
+      ).toBe(false);
+      expect(
+        createTask.inputSchema.safeParse({ title: 'Late', project: 'KES', dueDate: '2026-13-01' })
+          .success,
+      ).toBe(false);
+    });
+
     it('refuses a task from another project', async () => {
       const result = await run<{ error: string }>(logTime, people.member, {
         description: 'Palette',

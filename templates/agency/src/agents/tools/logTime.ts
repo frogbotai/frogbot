@@ -2,7 +2,7 @@ import type { Tool } from 'frogbot';
 import { z } from 'zod';
 
 import { findOne } from './lookup';
-import { dayOf, hoursAndMinutes, storedDay } from './time';
+import { dayOf, daySchema, hoursAndMinutes, storedDay } from './time';
 
 const input = z.object({
   description: z
@@ -39,9 +39,7 @@ const input = z.object({
     .describe(
       'Hours spent, as a decimal such as 1.5 or as h:mm such as "1:30".',
     ),
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
+  date: daySchema
     .optional()
     .describe('The day as YYYY-MM-DD. Leave out for today.'),
   billable: z.boolean().optional().describe('Leave out for billable.'),
