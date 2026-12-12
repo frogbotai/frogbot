@@ -7,6 +7,7 @@ import type { CollectionConfig } from 'frogbot';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  addFlagWithoutSqlDefault,
   columns,
   count,
   dropDealColumns,
@@ -135,6 +136,20 @@ describe('syncSchema on a SQLite file', () => {
     });
     expect(schemaDump(db)).toEqual(before);
     expect(count(db, 'SELECT count(company) FROM deals')).toBe(10);
+  });
+
+  it('still refuses emptying a table for a required column whose default is only set in JavaScript', async () => {
+    const db = await seeded();
+    const result = await sync(db, [deals(title, company), notes], {
+      afterSchemaInit: [addFlagWithoutSqlDefault],
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      applied: [],
+      error: expect.stringMatching(/would delete every row of deals \(10 rows\)/),
+    });
+    expect(count(db, 'SELECT count(*) FROM deals')).toBe(10);
   });
 
   it("refuses a type change that would hide text that isn't a number, applying nothing", async () => {

@@ -27,6 +27,24 @@ export const dropDealColumns: AfterSchemaInit = ({ schema }) => ({
   },
 });
 
+/** `deals` gaining a required `flag` whose default is set in JavaScript, so its column has no SQL default. */
+export const addFlagWithoutSqlDefault: AfterSchemaInit = ({ schema }) => ({
+  ...schema,
+  tables: {
+    ...schema.tables,
+    deals: sqliteTable('deals', {
+      id: integer('id').primaryKey(),
+      title: text('title'),
+      company: text('company'),
+      updatedAt: text('updated_at').notNull(),
+      createdAt: text('created_at').notNull(),
+      flag: integer('flag')
+        .notNull()
+        .$defaultFn(() => 1),
+    }),
+  },
+});
+
 /** A connections table as 0.38 made it. */
 export const oldConnections: CollectionConfig = {
   slug: 'conns',
