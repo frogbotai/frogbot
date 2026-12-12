@@ -1,0 +1,90 @@
+---
+title: Avatar Field
+sidebarTitle: Avatar
+description: Give each user a profile photo, stored in the app's files collection.
+keywords: avatar, profile photo, picture, user, upload, files, gravatar, fields, collections
+---
+
+`avatarField` returns an [Upload field](/fields/upload) that holds a user's profile photo. The photo is a file in the app's [files collection](/upload/overview), so it is stored by the same [storage adapter](/upload/storage-adapters) as every other upload. Every user read also carries the photo's address as `avatarURL`, so lists and pickers can draw it without loading the file.
+
+```ts
+import { avatarField } from 'frogbot'
+import type { CollectionConfig } from 'frogbot'
+
+export const Users: CollectionConfig = {
+  slug: 'users',
+  auth: true,
+  fields: [{ name: 'name', type: 'text' }, avatarField()],
+}
+
+export const Files: CollectionConfig = {
+  slug: 'files',
+  file: true,
+  fields: [],
+}
+```
+
+A user read at `depth: 0` then looks like this:
+
+```json
+{ "id": 1, "name": "Ana", "avatar": 12, "avatarURL": "/api/files/file/ana-400x400.jpg" }
+```
+
+`avatarURL` is the file's thumbnail when the files collection makes one, otherwise the file itself, and `null` when the user has no photo or the reader can't read the file. It is read-only and never stored, and it follows the avatar field's own read `access`. When you [`select`](/queries/select) fields, select `avatar` along with `avatarURL`.
+
+A user without a photo is drawn the way [`admin.avatar`](/admin/overview#admin-options) says: their initials by default, or their Gravatar when it is `'gravatar'`.
+
+## Rules
+
+- List it on an auth collection, such as `users`, as a top-level field. A row, a collapsible, or an unnamed group or tab around it is fine; an array, blocks, a named group or a named tab is not.
+- One `avatarField` per collection.
+- The app needs a collection marked `file: true`. The field points at it, so you don't name it.
+- The field accepts images only: a file whose type doesn't contain `image/`, such as `image/png`, is refused when the user is saved.
+- The field adds no access rule. Who may change a photo is the users collection's own `access`, and the field's `access` if you set one.
+
+Each rule fails at startup with an error naming the field:
+
+```text
+[frogbot] avatarField "avatar" in collection "users": the app has no files collection. Mark one collection `file: true`
+[frogbot] avatarField "avatar" in collection "members": it goes on an auth collection, such as users
+[frogbot] avatarField "avatar" in collection "users": a collection takes one avatarField, found avatar, photo
+[frogbot] avatarField "avatar" in collection "users": "avatarURL" is already used by another field
+```
+
+Crop, size limits and image variants are the files collection's own upload settings. The avatar field adds none, and photos are drawn round and cropped to fit, so any shape works.
+
+## Config options
+
+`avatarField()` needs no arguments. These options pass through to the [Upload field](/fields/upload#config-options) it returns:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | `'avatar'` | Property name of the stored photo. `avatarURL` keeps its name whatever this is. See [field names](/fields/overview#field-names). |
+| `filterOptions` | `Where \| (args) => boolean \| Where \| Promise<boolean \| Where>` | `{ mimeType: { contains: 'image/' } }` | Limits which files can be picked and saved. Setting it replaces the images-only rule. See [Filtering upload options](/fields/upload#filtering-upload-options). |
+| `maxDepth` | `number` | Request depth | Maximum population depth for this field, regardless of the remaining request depth. See [depth](/queries/depth#max-depth). |
+| `displayPreview` | `boolean` | The file collection's setting | Whether the field shows a file preview. See [File collection options](/upload/overview#collection-upload-options). |
+| `preview` | `'small' \| 'large'` | `'small'` | How big the picture shows on the record. `small` is a thumbnail beside the file name. `large` shows it across the form and hides the file size and type, for fields where the picture is the point, such as a product photo or a video thumbnail. Either way, clicking an image opens it full size. |
+| `graphQL` | `{ complexity?: number }` | `{ complexity: 10 }` | Query complexity for this field in [GraphQL](/graphql/overview). |
+| `label` | `string \| Record<string, string> \| (({ i18n, t }) => string) \| false` | Generated from `name` | Label shown in the admin panel. Use an object keyed by language code for translations, or `false` to hide the label. |
+| `required` | `boolean` | `false` | Requires every user to have a photo. |
+| `unique` | `boolean` | `false` | Creates a unique database index for the field path. See [indexes](/database/indexes). |
+| `index` | `boolean` | `false` | Creates a database index for faster queries. `unique` already creates one. |
+| `localized` | `boolean` | `false` | Stores one value per configured locale. Ignored without [localization](/configuration/localization) or inside a localized parent. |
+| `defaultValue` | `string \| number` or `({ locale, req, user }) => value` | — | Value used when the field has no value. See [default values](/fields/overview#default-values). |
+| `validate` | `Validate` | Built-in validator | Replaces the built-in validator. See [validation](/fields/overview#validation). |
+| `hooks` | `{ beforeValidate, beforeChange, afterChange, afterRead, beforeDuplicate }` | — | Arrays of `FieldHook` functions for each phase. See [field hooks](/hooks/fields). |
+| `access` | `{ create, read, update }` | Allowed | `FieldAccess` functions for each operation. See [field access control](/access-control/fields). |
+| `hidden` | `boolean` | `false` | Removes the field from API responses and the admin panel while keeping stored data. |
+| `saveToJWT` | `boolean \| string` | `false` | In an auth-enabled collection, copies the value into the user's token. A string sets the token key. See [token data](/authentication/token-data). |
+| `disableDuplicate` | `boolean` | `false` | Leaves the value out when a document is duplicated, so the copy uses `defaultValue`. |
+| `admin` | `object` | — | The [Upload field's admin options](/fields/upload#admin-options). |
+| `custom` | `Record<string, any>` | — | Server-only metadata for your own code and plugins. Use `admin.custom` for data the browser also needs. |
+| `jsonSchema` | `Array<({ jsonSchema }) => JSONSchema4>` | — | Functions that modify the JSON Schema used by [type generation](/typescript/generating-types) and agents. They run after the avatar field's own entry. |
+
+A user has one photo, so `relationTo`, `hasMany`, `minRows` and `maxRows` are not accepted. TypeScript rejects them, and passing one from JavaScript fails when the config is built:
+
+```text
+avatarField "avatar": relationTo is not supported
+```
+
+FrogBot marks the field in `admin.custom.frogbot.kind` as `{ type: 'avatar' }`. Your own `admin.custom` keys are kept.
