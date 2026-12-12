@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import { useNavAdapter } from './adapter.js';
+import { NAV_SECTION_PREFERENCE_PREFIX } from './navSectionPreference.js';
 
 export type NavSectionProps = {
   children: ReactNode;
@@ -27,16 +28,27 @@ function duration(): number {
   return reduced ? 0 : foldDuration;
 }
 
+function isCollapsed(preference: unknown): boolean {
+  return (
+    typeof preference === 'object' &&
+    preference !== null &&
+    (preference as Partial<NavSectionPreference>).collapsed === true
+  );
+}
+
 export function NavSection({ children, id, title }: NavSectionProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const { preferences } = useNavAdapter();
+  const preferenceKey = `${NAV_SECTION_PREFERENCE_PREFIX}${id}`;
+  const [collapsed, setCollapsed] = useState(() =>
+    isCollapsed(preferences.initial?.[preferenceKey]),
+  );
+
   const [hydrated, setHydrated] = useState(false);
   const [animating, setAnimating] = useState(false);
-  const [contentHidden, setContentHidden] = useState(false);
+  const [contentHidden, setContentHidden] = useState(collapsed);
   const previous = useRef(collapsed);
-  const { preferences } = useNavAdapter();
   const latestPreferences = useRef(preferences);
   const contentId = `frogbot-nav-section-${id}`;
-  const preferenceKey = `frogbot-nav-section:${id}`;
 
   useEffect(() => {
     latestPreferences.current = preferences;
@@ -47,7 +59,7 @@ export function NavSection({ children, id, title }: NavSectionProps) {
 
     void latestPreferences.current.get<NavSectionPreference>(preferenceKey).then((preference) => {
       if (current) {
-        setCollapsed(preference?.collapsed === true);
+        setCollapsed(isCollapsed(preference));
         setHydrated(true);
       }
     });
