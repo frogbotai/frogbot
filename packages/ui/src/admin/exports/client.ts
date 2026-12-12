@@ -4,6 +4,11 @@ export {
   type DefaultColumnHeaderProps,
 } from '../../board/ColumnHeader.js';
 export { BuildNotice, type BuildNoticeProps } from '../elements/BuildNotice/index.client.js';
+export {
+  AgentsSectionClient,
+  type AgentsSectionClientProps,
+  type AgentsSectionLink,
+} from '../elements/Nav/AgentsSection.client.js';
 export { FrogBotNavClient, type FrogBotNavClientProps } from '../elements/Nav/index.client.js';
 export {
   RecentsSectionClient,
@@ -14,7 +19,7 @@ export {
   type PanelIconButtonProps,
 } from '../elements/PanelIconButton/index.client.js';
 export { PanelSection, type PanelSectionProps } from '../elements/PanelSection/index.client.js';
-export { SearchButton } from '../elements/SearchButton/index.client.js';
+export { SearchNavItem } from '../elements/SearchNavItem/index.client.js';
 export {
   SignInButtonsClient,
   type SignInButtonsClientProps,

@@ -20,6 +20,8 @@ export type AgentProfile = {
   name?: string;
   avatar?: string;
   description?: string;
+  /** Prompts offered on the agent's page before the first message; a click puts one in the composer. */
+  starters?: string[];
 };
 
 export type AgentReasoningOption = {

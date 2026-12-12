@@ -395,6 +395,98 @@ describe('BoardCard name and drag state', () => {
   });
 });
 
+describe('Board screen reader text', () => {
+  const layout: { mockRestore: () => void }[] = [];
+
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+
+    for (const spy of layout.splice(0)) spy.mockRestore();
+  });
+
+  it('names the card and the column while dragging, and never promises a keyboard drag', async () => {
+    const live: string[] = [];
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    vi.stubGlobal(
+      'PointerEvent',
+      class extends MouseEvent {
+        isPrimary: boolean;
+        pointerId: number;
+        pointerType: string;
+
+        constructor(type: string, init: PointerEventInit = {}) {
+          super(type, init);
+          this.isPrimary = init.isPrimary ?? false;
+          this.pointerId = init.pointerId ?? 0;
+          this.pointerType = init.pointerType ?? '';
+        }
+      },
+    );
+
+    const box = { bottom: 400, height: 400, left: 0, right: 272, top: 0, width: 272, x: 0, y: 0 };
+
+    layout.push(
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(272),
+      vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ ...box, toJSON: () => box }),
+    );
+
+    const { container } = render(
+      <Board<Row>
+        columns={columns}
+        getId={(row) => row.id}
+        groupBy={(row) => row.status}
+        renderCard={(row) => (
+          <BoardCard id={row.id} label="Write the pricing FAQ, Backlog">
+            {row.id}
+          </BoardCard>
+        )}
+        rows={[{ id: 'faq', status: 'backlog' }]}
+      />,
+    );
+
+    const region = container.ownerDocument.querySelector('[id^="DndLiveRegion"]')!;
+    const observer = new MutationObserver(() => {
+      const text = region.textContent?.trim();
+
+      if (text) live.push(text);
+    });
+
+    observer.observe(region, { characterData: true, childList: true, subtree: true });
+
+    const card = container.querySelector<HTMLElement>('.frog-board__card[data-record-id="faq"]')!;
+    const pointer = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' };
+
+    fireEvent.pointerDown(card, { ...pointer, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(document, { ...pointer, clientX: 40, clientY: 40 });
+    fireEvent.pointerMove(document, { ...pointer, clientX: 60, clientY: 60 });
+    await act(() => Promise.resolve());
+    fireEvent.pointerUp(document, { ...pointer, clientX: 60, clientY: 60 });
+    await act(() => Promise.resolve());
+
+    observer.disconnect();
+
+    const instructions = container.ownerDocument.getElementById(
+      card.getAttribute('aria-describedby')!,
+    );
+
+    const said = live.join(' | ');
+
+    expect(live.length).toBeGreaterThan(0);
+    expect(said).toContain('Write the pricing FAQ');
+    expect(said).toContain('Dropped Write the pricing FAQ, Backlog in Done.');
+    expect(said).not.toMatch(/draggable item|droppable area|:header/i);
+    expect(instructions?.textContent).not.toMatch(/space bar|arrow keys/i);
+    expect(instructions?.textContent).toMatch(/Enter or Space/);
+  });
+});
+
 describe('useBoard blocked columns', () => {
   it('ignores a drop on a column that cannot take the card, and never saves', async () => {
     const onMove = vi.fn();

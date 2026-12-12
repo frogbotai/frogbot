@@ -1,3 +1,4 @@
+export { defaultNavItems, defaultNavSections } from './admin/config/sanitize.js';
 export type * from './admin/fields/types.js';
 export type { IconName } from './admin/icons.js';
 export type {
@@ -5,6 +6,7 @@ export type {
   NavItem,
   NavItemsArgs,
   NavItemsFunction,
+  NavLink,
   RootAdminComponents,
   RootAdminConfig,
   RootAdminGraphics,

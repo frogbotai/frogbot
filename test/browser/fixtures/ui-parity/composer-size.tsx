@@ -22,7 +22,7 @@ if (!navigator.mediaDevices?.getUserMedia) {
   });
 }
 
-const startSlot = (
+const afterAddMenu = (
   <>
     <ModelSelector
       models={[{ id: 'gpt', name: 'GPT' }]}
@@ -59,7 +59,7 @@ createRoot(document.getElementById('root')!).render(
         submitContent="Send"
         stopContent="Stop"
         defaultValue="Hello"
-        startSlot={startSlot}
+        afterAddMenu={afterAddMenu}
       />
       <Composer
         adapter={adapter}
@@ -68,7 +68,7 @@ createRoot(document.getElementById('root')!).render(
         stopContent="Stop"
         pending
         onStop={noop}
-        startSlot={startSlot}
+        afterAddMenu={afterAddMenu}
       />
     </div>
   </ChatProvider>,

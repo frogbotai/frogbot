@@ -18,6 +18,14 @@
     margin-inline-start: auto;
     min-block-size: var(--spacer-5);
     padding-inline: var(--spacer-2);
+    position: relative;
+  }
+
+  .fb-undo-toast__action::after {
+    content: "";
+    inset-block: -6px;
+    inset-inline: 0;
+    position: absolute;
   }
 
   .fb-undo-toast__actions {
