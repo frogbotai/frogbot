@@ -30,14 +30,14 @@ test.afterAll(async () => {
   await chat.close();
 });
 
-async function openDocument(page: Page) {
+async function openDocument(page: Page, markdown = content) {
   chat.respond(
     {
       toolCalls: [
         {
           id: 'call-1',
           name: 'artifact_create',
-          input: { kind: 'document', title: 'Passion project', content },
+          input: { kind: 'document', title: 'Passion project', content: markdown },
         },
       ],
     },
@@ -160,6 +160,7 @@ test('Ask moves focus to the chat with the selection attached', async ({ page })
 
   await expect(composerInput(page)).toBeFocused();
   await expect(page.locator('.fb-composer')).toContainText('a clear next step');
+  await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeHidden();
 });
 
 test('Text style turns the line into a heading', async ({ page }) => {
@@ -174,4 +175,73 @@ test('Text style turns the line into a heading', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Heading 2' }).click();
 
   await expect(page.locator('.fb-document__h2', { hasText: 'A good tool' })).toBeVisible();
+});
+
+test('in a scrolled panel, a selection at the top gets the toolbar below it, not under the bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const filler = Array.from(
+    { length: 30 },
+    (_, index) => `Filler paragraph ${index + 1} with enough words to wrap a line in the panel.`,
+  ).join('\n\n');
+
+  await openDocument(page, `# Long\n\n${filler}\n\nTarget sentence sits here.\n\n${filler}`);
+
+  const scroller = await page.getByText('Target sentence sits here.').evaluate((node) => {
+    const body = node.closest<HTMLElement>('.fb-chat-panel__body');
+
+    if (!body) return null;
+
+    body.scrollTop += node.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
+
+    return body.getBoundingClientRect().top;
+  });
+
+  expect(scroller).not.toBeNull();
+
+  const box = await selectText(page, 'Target sentence');
+  const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
+
+  await expect(toolbar).toBeVisible();
+
+  const bar = await toolbar.boundingBox();
+
+  expect(bar!.y).toBeGreaterThanOrEqual(scroller!);
+  expect(bar!.y).toBeGreaterThan(box.y1);
+  await page.screenshot({ path: test.info().outputPath('document-toolbar-scrolled.png') });
+});
+
+test('a link typed without a scheme gets https://', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await openDocument(page);
+  await selectText(page, 'A good tool');
+
+  await page
+    .getByRole('toolbar', { name: 'Formatting' })
+    .getByRole('button', { name: 'Link' })
+    .click();
+
+  await page.getByRole('textbox', { name: 'Link address' }).fill('example.com');
+  await page.keyboard.press('Enter');
+
+  await expect(page.locator('.fb-document__link', { hasText: 'A good tool' })).toHaveAttribute(
+    'href',
+    'https://example.com',
+  );
+});
+
+test('clicking outside the document hides the toolbar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await openDocument(page);
+  await selectText(page, 'A good tool');
+
+  const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
+
+  await expect(toolbar).toBeVisible();
+  await composerInput(page).click();
+  await expect(toolbar).toBeHidden();
 });
