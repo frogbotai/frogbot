@@ -37,6 +37,13 @@ const config = (auth: unknown = { signIn: [method] }, fields: unknown[] = []): F
   collections: [{ slug: 'users', auth, fields }] as FrogBotConfig['collections'],
 });
 
+const CREATE_FIRST_USER_VIEW = '@frogbotai/ui/admin/rsc#CreateFirstUserView';
+const dirs: string[] = [];
+
+afterAll(async () => {
+  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
 describe('collection sign-in configuration', () => {
   it('wires native methods, scoped endpoints and safe admin metadata without a connection collection', async () => {
     const result = sanitize({
@@ -128,6 +135,69 @@ describe('collection sign-in configuration', () => {
     expect(() => sanitize(config(undefined, [field]))).toThrow('email field');
   });
 
+  it('carries the method icon to the admin metadata and checks its name', async () => {
+    const withIcon = (icon?: string, admin?: object) =>
+      definePiece({
+        slug: 'branded',
+        label: 'Branded',
+        ...(icon ? { icon } : {}),
+        ...(admin ? { admin } : {}),
+        auth: z.object({ access_token: z.string() }),
+        client: ({ auth }: { auth: unknown }) => auth,
+        oauth: {
+          authorizationUrl: 'https://identity.example/authorize',
+          tokenUrl: 'https://identity.example/token',
+          scopes: { catalog: { email: 'email' }, defaults: ['email'] },
+          account: () => Promise.resolve({ id: 'a', label: 'A', email: 'a@example.com' }),
+        },
+        actions: [],
+      })({ oauth });
+
+    const signIn = async (piece: ReturnType<typeof withIcon>) =>
+      (await sanitize(config({ signIn: [piece] }))._internal.payloadConfig).collections.find(
+        ({ slug }) => slug === 'users',
+      )!.custom.frogbot.signIn;
+
+    expect(await signIn(withIcon('key-round'))).toEqual([
+      { slug: 'branded', piece: 'branded', label: 'Branded', icon: 'key-round' },
+    ]);
+    expect(() => sanitize(config({ signIn: [withIcon('not-an-icon')] }))).toThrow(
+      "Unknown admin icon 'not-an-icon'",
+    );
+    expect(
+      await signIn(withIcon(undefined, { icon: 'data:image/svg+xml;base64,PHN2Zy8+' })),
+    ).toEqual([{ slug: 'branded', piece: 'branded', label: 'Branded' }]);
+  });
+
+  it('maps a component-path method icon into the import map', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'frogbot-sign-in-icon-'));
+    dirs.push(dir);
+    const piece = definePiece({
+      slug: 'acme',
+      label: 'Acme',
+      icon: './src/components/AcmeMark#AcmeMark',
+      auth: z.object({ access_token: z.string() }),
+      client: ({ auth }: { auth: unknown }) => auth,
+      oauth: {
+        authorizationUrl: 'https://identity.example/authorize',
+        tokenUrl: 'https://identity.example/token',
+        scopes: { catalog: { email: 'email' }, defaults: ['email'] },
+        account: () => Promise.resolve({ id: 'a', label: 'A', email: 'a@example.com' }),
+      },
+      actions: [],
+    })({ oauth });
+
+    const payloadConfig = await sanitize(config({ signIn: [piece] }))._internal.payloadConfig;
+    payloadConfig.admin.importMap.baseDir = dir;
+    payloadConfig.admin.importMap.importMapFile = join(dir, 'importMap.js');
+
+    await generateImportMap(payloadConfig);
+
+    expect(await readFile(join(dir, 'importMap.js'), 'utf8')).toContain(
+      "'./src/components/AcmeMark#AcmeMark'",
+    );
+  });
+
   it('retains identity and session fields for an OAuth-only collection', async () => {
     const result = sanitize(
       config({
@@ -147,13 +217,6 @@ describe('collection sign-in configuration', () => {
       ]),
     );
   });
-});
-
-const CREATE_FIRST_USER_VIEW = '@frogbotai/ui/admin/rsc#CreateFirstUserView';
-const dirs: string[] = [];
-
-afterAll(async () => {
-  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
 describe('create-first-user view registration', () => {

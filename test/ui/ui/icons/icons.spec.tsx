@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import * as icons from '../../../../packages/ui/src/exports/icons';
 import { branchIcon } from '../../../../packages/ui/src/icons/icons/BranchIcon';
+import { brandOktaIcon } from '../../../../packages/ui/src/icons/icons/BrandOktaIcon';
+import { brandZoomIcon } from '../../../../packages/ui/src/icons/icons/BrandZoomIcon';
 import type { IconNode, LucideIcon, LucideProps } from '../../../../packages/ui/src/icons/types';
 import {
   excludedIcons,
@@ -65,12 +67,18 @@ const iconNames = [
   'FrogBotFavicon',
   'FolderIcon',
   'BrandGoogleGeminiIcon',
+  'BrandAsanaIcon',
   'BrandDropboxIcon',
   'BrandGitHubIcon',
+  'BrandGitLabIcon',
   'BrandGoogleIcon',
+  'BrandHubSpotIcon',
+  'BrandJiraIcon',
+  'BrandLinearIcon',
   'BrandMicrosoftIcon',
   'BrandNotionIcon',
   'BrandOktaIcon',
+  'BrandSalesforceIcon',
   'BrandSlackIcon',
   'BrandStripeIcon',
   'BrandXeroIcon',
@@ -277,6 +285,19 @@ describe('firmware icons', () => {
     expect(container.querySelector('circle')).toBeNull();
     expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
     expect(container.querySelector('path')?.getAttribute('d')).toMatch(/Z$/);
+  });
+
+  it("draws Okta's sunburst as separate radial strokes, not a ring", () => {
+    const [[, { d }]] = brandOktaIcon as [[string, { d: string }]];
+
+    expect(d.match(/z/gi)?.length).toBeGreaterThanOrEqual(16);
+  });
+
+  it("draws Zoom's tile with its mark cut out, not the wordmark", () => {
+    const [[, attrs]] = brandZoomIcon as [[string, { d: string; fillRule?: string }]];
+
+    expect(attrs.fillRule).toBe('evenodd');
+    expect(attrs.d.match(/M/g)).toHaveLength(2);
   });
 
   it('draws BranchIcon as a split on the 20 grid', () => {
