@@ -2,7 +2,9 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
+import { toAISDKTools } from '../../../packages/frogbot/src/agents/tools.js';
 import {
   cutIndex,
   MAX_PART_JSON_BYTES,
@@ -66,6 +68,19 @@ function readAll(text: string, maxCharacters: number): string[] {
   }
 
   return parts;
+}
+
+function modelSees(result: unknown): string {
+  const tool = toAISDKTools([
+    {
+      slug: 'fetchPage',
+      description: 'Read a page',
+      inputSchema: z.object({}),
+      execute: () => result,
+    },
+  ]).fetchPage as { toModelOutput: (options: { output: unknown }) => { value: unknown } };
+
+  return JSON.stringify(tool.toModelOutput({ output: result }).value);
 }
 
 const jsonBytes = (text: string) => Buffer.byteLength(JSON.stringify(text), 'utf8');
@@ -176,6 +191,18 @@ describe('withoutDataImages', () => {
       '![x]()\nNext',
     );
   });
+
+  it('keeps the first word of the next line after an unpadded data URI that ends a line', () => {
+    const uri = `data:image/png;base64,${'QUFB'.repeat(16)}`;
+
+    expect(withoutDataImages(`[logo]: ${uri}\nWelcome to the docs.`)).toBe(
+      '[logo]: \nWelcome to the docs.',
+    );
+    expect(withoutDataImages(`${uri}\n${'a1'.repeat(32)} fixed it`)).toBe(
+      `\n${'a1'.repeat(32)} fixed it`,
+    );
+    expect(withoutDataImages(`data:image/png;base64,${'A'.repeat(70)}\nBBBB)`)).toBe('\nBBBB)');
+  });
 });
 
 describe('fetchPage long pages', () => {
@@ -246,6 +273,39 @@ describe('fetchPage long pages', () => {
     await expect(fetchPage({ url })).resolves.toMatchObject({
       content: '[logo]: \n\nWelcome to the docs.',
     });
+  });
+
+  it('keeps the word after a wrapped markdown image reference', async () => {
+    const url = await serve(
+      `[logo]: data:image/png;base64,${'QUFB'.repeat(16)}\nWelcome to the docs.`,
+      'text/markdown',
+    );
+
+    await expect(fetchPage({ url })).resolves.toMatchObject({
+      content: '[logo]: \nWelcome to the docs.',
+    });
+  });
+
+  it('keeps nextOffset in what the model sees when a long URL or favicon fills the result', async () => {
+    const favicon = `https://cdn.example.com/icon.png?sig=${'s'.repeat(6000)}`;
+    const html = await serve(
+      `<html><head><title>${'標'.repeat(300)}</title><link rel="icon" href="${favicon}"></head><body><p>${'中'.repeat(60_000)}</p></body></html>`,
+      'text/html; charset=utf-8',
+    );
+
+    const plain = await serve('y'.repeat(100_000));
+
+    for (const input of [
+      { url: `${html}?sig=${'t'.repeat(5200)}` },
+      { url: `${plain}?token=${'t'.repeat(7000)}`, maxCharacters: 45_000 },
+    ]) {
+      const result = await fetchPage(input);
+      const seen = modelSees(result);
+
+      expect(result.nextOffset).toBe(result.content.length);
+      expect(seen).toContain(`"nextOffset":${result.nextOffset}`);
+      expect(seen).not.toContain('output truncated');
+    }
   });
 
   it('reads a page of many short lines after a data URI', async () => {
