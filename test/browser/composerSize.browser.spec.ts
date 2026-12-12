@@ -133,51 +133,60 @@ for (const host of ['standalone', 'admin'] as const) {
 }
 
 for (const width of [1280, 375]) {
-  test(`the mic's recording ring clears Send and the panel edge at ${width}px, and is gone while transcribing`, async ({
+  test(`the mic's recording ring clears its neighbours and the panel edge at ${width}px, and is gone while transcribing`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
     await renderGallery(page, { css: css.standalone, js, theme: 'light', admin: false });
 
-    const mic = page.locator('.fb-mic-control__button').first();
-    const indicator = page.locator('.fb-mic-control__indicator').first();
+    const mics = page.locator('.fb-mic-control__button');
+    const indicators = page.locator('.fb-mic-control__indicator');
 
-    await mic.click();
-    await expect(indicator).toHaveClass(/fb-mic-control__indicator--active/);
+    await mics.nth(0).click();
+    await mics.nth(1).click();
+    await expect(indicators.nth(0)).toHaveClass(/fb-mic-control__indicator--active/);
+    await expect(indicators.nth(1)).toHaveClass(/fb-mic-control__indicator--active/);
+    await page.mouse.move(0, 0);
 
-    const geometry = await indicator.evaluate((element) => {
-      const ring = Number.parseFloat(getComputedStyle(element).boxShadow.split(' ').at(-1)!);
-      const box = element.getBoundingClientRect();
-      const control = element.closest('.fb-mic-control')!;
-      const panel = element.closest('.fb-composer__panel')!.getBoundingClientRect();
-      const after = control.nextElementSibling?.getBoundingClientRect();
+    const rings = await indicators.evaluateAll((elements) =>
+      elements.map((element) => {
+        const shadow = getComputedStyle(element).boxShadow;
+        const width = Number.parseFloat(shadow.split(' ').at(-1)!);
+        const box = element.getBoundingClientRect();
+        const control = element.closest('.fb-mic-control')!;
+        const panel = element.closest('.fb-composer__panel')!.getBoundingClientRect();
+        const before = control.previousElementSibling?.getBoundingClientRect();
+        const after = control.nextElementSibling!.getBoundingClientRect();
 
-      return {
-        shadows: getComputedStyle(element).boxShadow.split('px,').length,
-        ring,
-        box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom },
-        panel: { left: panel.left, right: panel.right, top: panel.top, bottom: panel.bottom },
-        after: after && { left: after.left, top: after.top, bottom: after.bottom },
-      };
-    });
+        return {
+          shadows: shadow.split('px,').length,
+          width,
+          gapBefore: before ? box.left - width - before.right : Infinity,
+          gapAfter: after.left - (box.right + width),
+          inside:
+            box.left - width >= panel.left &&
+            box.right + width <= panel.right &&
+            box.top - width >= panel.top &&
+            box.bottom + width <= panel.bottom,
+        };
+      }),
+    );
 
-    expect(geometry.shadows, 'one ring').toBe(1);
-    expect(geometry.ring).toBe(3);
+    expect(rings).toHaveLength(2);
+    expect(rings[1]?.gapBefore, 'the Stop composer has a control before the mic').not.toBe(
+      Infinity,
+    );
 
-    const ring = {
-      left: geometry.box.left - geometry.ring,
-      right: geometry.box.right + geometry.ring,
-      top: geometry.box.top - geometry.ring,
-      bottom: geometry.box.bottom + geometry.ring,
-    };
+    for (const ring of rings) {
+      expect(ring.shadows, 'one ring').toBe(1);
+      expect(ring.width).toBe(3);
+      expect(ring.gapBefore, 'clear of the control before it').toBeGreaterThanOrEqual(1);
+      expect(ring.gapAfter, 'clear of Send or Stop').toBeGreaterThanOrEqual(1);
+      expect(ring.inside, 'inside the panel').toBe(true);
+    }
 
-    expect(geometry.after, 'Send after the mic').toBeTruthy();
-    expect(geometry.after!.left - ring.right, 'clear of Send').toBeGreaterThanOrEqual(1);
-
-    expect(ring.top, 'inside the panel').toBeGreaterThanOrEqual(geometry.panel.top);
-    expect(ring.bottom, 'inside the panel').toBeLessThanOrEqual(geometry.panel.bottom);
-    expect(ring.left, 'inside the panel').toBeGreaterThanOrEqual(geometry.panel.left);
-    expect(ring.right, 'inside the panel').toBeLessThanOrEqual(geometry.panel.right);
+    const mic = mics.nth(0);
+    const indicator = indicators.nth(0);
 
     await mic.click();
     await expect(mic).toHaveAttribute('aria-busy', 'true');

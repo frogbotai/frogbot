@@ -81,6 +81,15 @@ createRoot(document.getElementById('root')!).render(
         pending
         onStop={noop}
         afterAddMenu={afterAddMenu}
+        beforeModelPicker={
+          <PageContextButton
+            addPageContext={() => Promise.resolve()}
+            getOpenTabs={() => Promise.resolve({ success: true, tabs: [] })}
+            isLoading={false}
+            removePageContext={noop}
+            selectedTabIds={new Set()}
+          />
+        }
       />
     </div>
   </ChatProvider>,
