@@ -1,4 +1,4 @@
-import { columnList } from './guard.js';
+import { columnList, createIndex, dropIndex } from './guard.js';
 import type { LiveSchema } from './live.js';
 
 /** A column of the schema a push is building; `hasDefault` means an SQL DEFAULT, not a JavaScript one. */
@@ -14,7 +14,6 @@ const copy = new RegExp(
 const createNew = /^\s*CREATE\s+TABLE\s+[`"]?__new_([^`"\s;(]+)/i;
 const dropTable = new RegExp(String.raw`^\s*DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?${quoted}`, 'i');
 const deleteFrom = new RegExp(String.raw`^\s*DELETE\s+FROM\s+${quoted}\s*;?\s*$`, 'i');
-const createIndex = /^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\b/i;
 
 /**
  * Trims each drizzle-kit rebuild copy (`INSERT INTO __new_<t>(…) SELECT … FROM <t>`) to the columns the
@@ -101,18 +100,30 @@ export function keepDefaultedRows(
   return kept;
 }
 
-/** Drops a `CREATE INDEX` the push already ran: drizzle-kit repeats every index of a table it rebuilds. */
+/**
+ * Drops a `CREATE INDEX` the push already ran: drizzle-kit repeats every index of a table it rebuilds. A `DROP INDEX`
+ * in between makes the next `CREATE INDEX` of that index count again.
+ */
 export function withoutRepeatedIndexes(statements: string[]): string[] {
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
 
   return statements.filter((statement) => {
-    if (!createIndex.test(statement)) return true;
+    const dropped = dropIndex.exec(statement)?.[1];
+
+    if (dropped) {
+      seen.delete(dropped);
+
+      return true;
+    }
+
+    const index = createIndex.exec(statement)?.[1];
+    if (!index) return true;
 
     const key = statement.trim();
 
-    if (seen.has(key)) return false;
+    if (seen.get(index) === key) return false;
 
-    seen.add(key);
+    seen.set(index, key);
 
     return true;
   });
